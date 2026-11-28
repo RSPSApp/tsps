@@ -336,7 +336,7 @@ test('phase 2 rocks: 3 near the player, the rest across the roof, each shadowed 
     sent.length = 0;
     const { fight, player } = newFight(fakePlayer(1695, 4575));
     fight.dropRocks(player);
-    assert.ok(fight.rocks.length >= rockfall.rocks[0] && fight.rocks.length <= rockfall.rocks[1]);
+    assert.ok(fight.rocks.length >= 9 && fight.rocks.length <= 10, `Wiki: 9 or 10 rocks, got ${fight.rocks.length}`);
     assert.ok(fight.rocks.every((rock) => fakeRoof(null).contains(rock.tile)));
     assert.ok(fight.rocks.filter((rock) => Common.chebyshev(rock.tile, player.getLocation()) <= 3).length >= 3);
     if (fight.rocks.some((rock) => Common.chebyshev(rock.tile, player.getLocation()) === 0)) onPlayer += 1;

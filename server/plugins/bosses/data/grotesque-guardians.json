@@ -120,7 +120,7 @@
       "warnTicks": 2
     }
   },
-  "_rockfall": "Wiki (Grotesque Guardians/Strategies): 3x3 rocks, up to 22, a direct hit knocks out for 10 ticks. The rest is rsprox 1754, 1863 and 2189-2228: the first fall 16 ticks after Dawn takes off, then every 15 to 30; 3 rocks within 3 tiles of the player (none aimed at their tile), the others anywhere on the roof; each falls from 200 to 2 as a projectile starting 90 to 106 cycles on and landing 6 to 9 ticks later, over a shadow and with sound 1021; the knockout shows stunned_thieving at 124 with the block animation and sound 2727.",
+  "_rockfall": "Wiki (Grotesque Guardians/Strategies): 9 or 10 rocks a fall, 3x3, up to 22, a direct hit knocks out for 10 ticks. The recordings disagree on the count (mostly 11); the Wiki's is used. The rest is rsprox 1754, 1863 and 2189-2228: the first fall 16 ticks after Dawn takes off, then every 15 to 30; 3 rocks within 3 tiles of the player (none aimed at their tile), the others anywhere on the roof; each falls from 200 to 2 as a projectile starting 90 to 106 cycles on and landing 6 to 9 ticks later, over a shadow and with sound 1021; the knockout shows stunned_thieving at 124 with the block animation and sound 2727.",
   "rockfall": {
     "max": 22,
     "stunTicks": 10,
@@ -128,7 +128,7 @@
     "stunSound": 2727,
     "firstAfter": 16,
     "every": [15, 30],
-    "rocks": [9, 11],
+    "rocks": [9, 10],
     "aimed": 3,
     "aimedRange": 3,
     "startCycles": [90, 106],

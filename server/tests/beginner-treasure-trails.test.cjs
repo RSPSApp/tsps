@@ -53,6 +53,7 @@ function fixture() {
     event: (slot = 0) => ({player, slot, item: items[slot], itemId: items[slot]?.getId()}),
     move: target => { position = new core.Location(target.x, target.y, target.z); },
     finish: () => { for (const d of chain.getDialogues().values()) if (d instanceof core.ActionDialogue) d.send(player); },
+    said: () => [...chain.getDialogues().values()].filter(d => d instanceof core.NpcDialogue).map(d => d.getText()),
   };
 }
 
@@ -230,6 +231,40 @@ test("all six emote clues require location, actual equipment and talking to pers
     assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);f.finish();
     assert.equal(f.items[0].getId(),23245);assert.equal(uri.removed,true);
   }
+});
+
+// Live refuses and Uri stays (rsprox 235/1060 tick 483). Unhandled, the click would reach Uri's
+// transcript, which announces a new clue that was never given.
+test("Uri refuses a player out of the outfit and waits for it to go back on",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  f.worn.push(new core.Item(1153,1)); // anything else worn is allowed
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);assert.ok(uri);
+  const taken=f.worn.shift();
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, comrade."]);
+  f.finish();
+  assert.notEqual(uri.removed,true,"he stays");
+  assert.equal(f.items[0].getId(),23182,"no step is completed");
+  f.worn.push(taken);
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);f.finish();
+  assert.equal(f.items[0].getId(),23245);assert.equal(uri.removed,true);
+});
+
+test("Uri refuses and leaves once the clue he came for is gone",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);
+  f.items[0]=null;
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, comrade."]);
+  assert.equal(uri.removed,true);
 });
 
 test("canonical rewards cover all items with an exact full weighted probability table",()=>{

@@ -48,7 +48,10 @@ the held token/revision and proximity. Interrupted or repeated callbacks cannot
 grant another step or casket. Charlie accepts existing unnoted items, consumes
 one, and never accepts a noted substitute. Maps require the exact plane/tile;
 hot/cold digging allows the documented 9 by 9 target area. Emotes require the
-actual equipped items and spawn a player-owned Uri, who must be spoken to.
+actual equipped items (other worn items are allowed) and spawn a player-owned Uri,
+who must be spoken to. Out of the outfit he refuses and stays (rsprox 235/1060).
+The three beginner STASH units are handled with the other tiers
+([Treasure Trails](treasure-trails.md#stash-units)).
 
 The generic `onBeforeNpcInteraction` hook lets conditional content own a
 matching conversation before earlier quest handlers. Unmatched interactions

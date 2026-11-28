@@ -9,6 +9,8 @@ const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
 const COUNT_VARBIT_NAME = "collection_clues_beginner_completed";
 // The cache's collection log category name.
 const CATEGORY_NAME = "Beginner Treasure Trails";
+// rsprox 235/1060 tick 483.
+const URI_REFUSAL = "I do not believe we have any business, comrade.";
 let api;
 let core;
 let catalogue;
@@ -135,9 +137,15 @@ function talk(event) {
   if (npcId === data().uri) {
     const active = uris.get(player);
     if (!active || active.npc !== npc) return;
-    const trail = stillHeld(player, active.trail);
-    if (!trail || !emoteReady(player, trail.step)) { dismissUri(player); return; }
+    // Handled either way: falling through plays Uri's transcript, which announces a new clue.
     event.handled = true;
+    const trail = stillHeld(player, active.trail);
+    if (!trail || !emoteReady(player, trail.step)) {
+      dialogue(player, npcId, [URI_REFUSAL]);
+      // He waits for the outfit to go back on; without the clue he has no reason to stay.
+      if (!trail) dismissUri(player);
+      return;
+    }
     dialogue(player, npcId, ["Well done, you've completed the challenge!"], () => {
       const current = stillHeld(player, trail);
       if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current);

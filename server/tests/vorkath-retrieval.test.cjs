@@ -57,6 +57,7 @@ const api = {
   onInterfaceActionButton: (component, fn) => { (hooks.buttons ??= {})[component] = fn; },
   onCustomEvent: (name, fn) => { (hooks.events ??= {})[name] = fn; },
   onPlayerLogin: (fn) => { hooks.login = fn; },
+  onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
   emitCustomEvent(name, request) {
     if (name !== "gravestones:pay-fee") return;
     fees.push(request.amount);

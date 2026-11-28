@@ -182,8 +182,10 @@ function brundtBox(action) {
 
 const inventory = (player) => player.getInventory();
 const freeSlots = (player) => inventory(player).getFreeSlots();
+/** Unnoted only: Askeladden "will not accept noted items for these trades" (Wiki: Askeladden). */
+const unnoted = (item) => item?.getDefinition?.()?.isNoted?.() !== true;
 const holdsNamed = (player, name) => inventory(player).getValidItems().some((item) =>
-  String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
+  unnoted(item) && String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
 const petRockKept = (player) => inventory(player).getAmount(core.ItemIdentifiers.PET_ROCK) > 0
   || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(core.ItemIdentifiers.PET_ROCK));
 
@@ -192,6 +194,7 @@ const petRockKept = (player) => inventory(player).getAmount(core.ItemIdentifiers
  * one cooked lobster per dagannoth part, all at once or one group at a time.
  */
 const KEG_PRICE = 700;
+const MAX_COINS = 2147483647;
 const PART_GROUPS = [
   ["dagannoth hide"],
   ["rock-shell chunk", "rock-shell shard", "rock-shell splinter"],
@@ -204,8 +207,10 @@ const kegs = (player) => inventory(player).getAmount(core.ItemIdentifiers.KEG_OF
 const hasParts = (player, names = ALL_PARTS) => names.some((name) => holdsNamed(player, name));
 const everyGroup = (player) => PART_GROUPS.every((names) => hasParts(player, names));
 
+/** Only as many kegs as the coin stack can take: nothing is sold for coins that would not arrive. */
 function sellKegs(player, count) {
-  const sold = Math.min(count, kegs(player));
+  const room = Math.floor((MAX_COINS - inventory(player).getAmount(core.ItemIdentifiers.COINS)) / KEG_PRICE);
+  const sold = Math.min(count, kegs(player), room);
   if (sold <= 0) return;
   inventory(player).deleteNumber(core.ItemIdentifiers.KEG_OF_BEER, sold);
   inventory(player).adds(core.ItemIdentifiers.COINS, sold * KEG_PRICE);
@@ -216,7 +221,7 @@ function tradeParts(player, names) {
   const inv = inventory(player);
   let traded = 0;
   inv.getItems().forEach((item, slot) => {
-    if (!item || !names.includes(itemName(item))) return;
+    if (!item || !unnoted(item) || !names.includes(itemName(item))) return;
     traded += Math.max(1, item.getAmount?.() ?? 1);
     inv.setItem(slot, new core.Item(-1, 0));
   });

@@ -45,6 +45,23 @@ let core = null;
 const COMPONENT = {};
 const VARP = {};
 
+/** Torfinn's after-Dragon Slayer II talk asks whether he holds anything for the player. */
+function answerCondition({ player, text }) {
+  const value = String(text ?? "");
+  if (!/items in Torfinn's collection/.test(value)) return null;
+  const has = held(player) !== null;
+  return /does not have items/.test(value) ? !has : has;
+}
+
+/** "Torfinn's Item Retrieval Service" in that talk opens it. */
+function openService(request) {
+  if (request.action !== "open_interface" || !/^Torfinn's Item Retrieval Service/.test(request.target ?? "")) return;
+  request.handled = true;
+  // The talk only reaches it when he holds something (the condition above).
+  if (held(request.player)) open(request.player);
+  else request.player.getPacketSender().sendInterfaceRemoval();
+}
+
 function held(player) {
   const value = player.getAttribute?.(ATTR);
   return Array.isArray(value?.items) && value.items.length > 0 ? value : null;
@@ -274,6 +291,8 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("item-retrieval:items", retrievalItems);
   pluginApi.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   pluginApi.onPlayerLogin(loginReminder);
+  pluginApi.onNpcDialogueCondition(answerCondition);
+  pluginApi.onCustomEvent("npc-dialogue:action", openService);
 }
 
 module.exports = { attach, held, open, collect, button, clickItem, deathDrops, announce, summary, wipeForGroupIronman, FEE, ATTR };

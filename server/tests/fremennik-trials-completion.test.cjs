@@ -497,3 +497,28 @@ test("after Dragon Slayer II Torfinn plays his after-DS2 talk (review of #6942)"
   QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "dragon_slayer_ii")?.complete?.(f.player, { scroll: false, experience: false });
   assert.deepEqual(PM.emitNpcDialogueVariant({ player: f.player, npcId: 8131 }), { page: "Torfinn", variant: "after-dragon-slayer-ii-rellekka" });
 });
+
+test("Askeladden refuses noted parts, and keeps kegs the coin stack can't pay for (review of #6942)", async (t) => {
+  const f = actor(t, { stage: 8, trials: ALL_PASSED });
+  f.player.setLocation(new core.Location(2525, 3740, 0));
+  const inv = f.player.getInventory();
+  const NOTED_HIDE = core.ItemIdentifiers.DAGANNOTH_HIDE + 1;
+  inv.adds(NOTED_HIDE, 50);
+  const lines = await playTalk(f, 8402, ["Ask what Askeladden is doing here"]);
+  assert.equal(inv.getAmount(NOTED_HIDE), 50, JSON.stringify(lines));
+  assert.equal(inv.getAmount(core.ItemIdentifiers.LOBSTER), 0);
+  const g = actor(t, { stage: 8, trials: ALL_PASSED });
+  g.player.setLocation(new core.Location(2525, 3740, 0));
+  const ginv = g.player.getInventory();
+  ginv.adds(core.ItemIdentifiers.COINS, 2147483000).adds(core.ItemIdentifiers.KEG_OF_BEER, 1).adds(core.ItemIdentifiers.KEG_OF_BEER, 1);
+  await playTalk(g, 8402, ["Ask what Askeladden is doing here", "YES", "Sell all Kegs"]);
+  assert.equal(ginv.getAmount(core.ItemIdentifiers.KEG_OF_BEER), 2, "no keg sold for coins that would not arrive");
+  assert.equal(ginv.getAmount(core.ItemIdentifiers.COINS), 2147483000);
+});
+
+test("Torfinn after Dragon Slayer II answers by what he holds (review of #6942)", async (t) => {
+  const f = actor(t, { stage: 8, trials: ALL_PASSED });
+  const ask = (text) => PM.emitNpcDialogueCondition({ player: f.player, npcId: 8131, text });
+  assert.equal(ask("If the player has items in Torfinn's collection:"), false);
+  assert.equal(ask("If the player does not have items in Torfinn's collection:"), true);
+});

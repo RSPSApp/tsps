@@ -5,6 +5,7 @@
 const Catalogue = require("./Catalogue.TreasureTrails");
 const Runtime = require("./Runtime.TreasureTrails");
 const { TIERS } = require("./Tiers.TreasureTrails");
+const BeginnerData = require("../beginner/Data.BeginnerTreasureTrails");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
 const BUILT_ATTRIBUTE = "treasure-trails:stash-built";
@@ -16,6 +17,9 @@ const PLANKS_PER_UNIT = 2;
 // the unit's varbit is set and busy clears.
 const BUILD_SOUND = 938; // synth "poh_build_wood"
 const BUILD_TICKS = 1;
+// Beginner trails are their own runtime (beginner/), so their tier is not one of TIERS. Costs: Wiki
+// "STASH"; rsprox 227/1862 ticks 5132, 5305 and 5528 build all three beginner units.
+const BEGINNER = { name: "beginner", label: "Beginner", stash: { level: 12, xp: 150, plank: "PLANK" } };
 const building = new WeakSet();
 let api;
 let core;
@@ -25,12 +29,18 @@ let units;
 function stashes() {
   if (units) return units;
   units = new Map();
+  const add = (tier, step) => {
+    const definition = core.CacheDefinitions.getObject(step.stash.locId);
+    units.set(step.stash.locId, { tier, step, location: step.stash.location, varbit: definition?.transformVarbit ?? -1 });
+  };
+  for (const step of BeginnerData.load(core).steps) {
+    // A beginner outfit is a list of exact items; a unit takes one requirement per item.
+    if (step.stash) add(BEGINNER, { ...step, equipment: step.equipment.map(id => ({ anyOf: [id] })) });
+  }
   for (const tier of TIERS) {
     if (!tier.stash) continue;
     for (const step of Runtime.data(tier).steps) {
-      if (step.family !== "emote" || !step.stash) continue;
-      const definition = core.CacheDefinitions.getObject(step.stash.locId);
-      units.set(step.stash.locId, { tier, step, location: step.stash.location, varbit: definition?.transformVarbit ?? -1 });
+      if (step.family === "emote" && step.stash) add(tier, step);
     }
   }
   return units;

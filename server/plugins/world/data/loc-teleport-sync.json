@@ -80,6 +80,7 @@
       {"name": "ladder", "x": 3284, "y": 3165, "z": 0, "why": "Only seen on a Leagues world, from Al Kharid to Varlamore; not the normal game's."}
     ],
     "names": {
+      "ii_magic_wheat_m_zanaris": "Impetuous Impulses plays it: the player walks onto the circle and the portal takes them (Entry.ImpetuousImpulses.js).",
       "sailing_gangplank_shipyard": "In the shipyard; Sailing handles it.",
       "ge_keldagrim_trapdoor": "The Keldagrim minecarts ride it (KeldagrimMinecarts.plugin.js), as recorded.",
       "viking_warrior_ladder": "Only the way down is captured; its exit ladder (4188 at 2672,10099,2) has no handler, so an entry would strand the player.",

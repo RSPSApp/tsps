@@ -414121,7 +414121,7 @@
         },
         {
           "type": "choice",
-          "prompt": "What do you want to ask?",
+          "prompt": "What would you like to say?",
           "options": [
             {
               "text": "Where is this place?",
@@ -414213,9 +414213,96 @@
                   "npc": "Also, beware. Those imps walking around the maze do not like the fact that their kindred spirits are being captured and will attempt to steal any full jars you have on you, setting the implings free."
                 },
                 {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "kCxvOd"
+                  "type": "choice",
+                  "prompt": "What would you like to say?",
+                  "options": [
+                    {
+                      "text": "Tell me more about these jars.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:jars"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Tell me more about these thieving imps.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:imps"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "So what's this equipment you can give me then?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:equipment"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "What would you like to say?",
+                          "options": [
+                            {
+                              "text": "Tell me more about these jars.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:jars"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Tell me more about these thieving imps.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:imps"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Do you have some spare equipment I can use?",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:ask-equipment"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Thanks, I'll get going.",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Do you have some spare equipment I can use?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:ask-equipment"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Can you tell me about the wheat?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "elnock:wheat"
                 }
               ]
             },
@@ -414403,38 +414490,14 @@
                       "text": "Do you have some spare equipment I can use?",
                       "steps": [
                         {
-                          "type": "condition",
-                          "text": "If the player has not recieved free equipment from Elnock before:",
-                          "steps": [
-                            {
-                              "npc": "Yes! I have some spare equipment for you."
-                            },
-                            {
-                              "npc": "There you go. You have everything you need now."
-                            },
-                            {
-                              "type": "action",
-                              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
-                              "id": "YbxoJ0"
-                            }
-                          ],
-                          "id": "lGubNC"
+                          "player": "Do you have some spare equipment I can use?"
                         },
                         {
-                          "type": "condition",
-                          "text": "If the player has already recieved free equiment from Elnock before:",
-                          "steps": [
-                            {
-                              "npc": "I have already given you some equipment."
-                            }
-                          ],
-                          "id": "pthpXb"
+                          "type": "call",
+                          "branch": "elnock:free-equipment"
                         },
                         {
-                          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
-                        },
-                        {
-                          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                          "type": "end"
                         }
                       ]
                     }
@@ -414476,13 +414539,14 @@
               "text": "Do you have some spare equipment I can use?",
               "steps": [
                 {
-                  "npc": "I have already given you some equipment."
+                  "player": "Do you have some spare equipment I can use?"
                 },
                 {
-                  "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+                  "type": "call",
+                  "branch": "elnock:free-equipment"
                 },
                 {
-                  "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                  "type": "end"
                 }
               ]
             },
@@ -414700,6 +414764,239 @@
                     }
                   ],
                   "id": "gY5Fr3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "branches": {
+      "elnock:jars": [
+        {
+          "npc": "You cannot use an ordinary butterfly jar as a container as the implings will escape from them with ease. However, I have done some investigation and have come up with a solution - if a butterfly jar is coated"
+        },
+        {
+          "npc": "with a thin layer of a substance noxious to them they become incapable of escape."
+        },
+        {
+          "player": "What substance is that, then?"
+        },
+        {
+          "npc": "I have tried a few experiments with the help of a friend back home, and it turns out that a combination of anchovy oil and flowers - marigolds, rosemary or nasturtiums - will work."
+        },
+        {
+          "player": "How do you make anchovy oil then?"
+        },
+        {
+          "npc": "I'd grind up some cooked anchovies and pass them through a sieve."
+        },
+        {
+          "player": "Where do I make these jars?"
+        },
+        {
+          "npc": "Well, I believe there is a chemist in Rimmington that has a small still that you could use."
+        },
+        {
+          "player": "Is there anywhere I can buy these jars?"
+        },
+        {
+          "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
+        }
+      ],
+      "elnock:imps": [
+        {
+          "player": "Tell me more about these thieving imps."
+        },
+        {
+          "npc": "Imps and implings appear to be related, and the imps here are quite protective of their smaller relations. If you allow them to get too close then they will attempt to steal jarred implings from your pack, if you have them."
+        },
+        {
+          "npc": "They will then set them free, dropping your jar on the floor. So, if you're quick, you may be able to catch it again."
+        },
+        {
+          "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
+        }
+      ],
+      "elnock:equipment": [
+        {
+          "player": "So what's this equipment you can give me, then?"
+        },
+        {
+          "npc": "I have been given permission by my clients to give three pieces of equipment to able hunters."
+        },
+        {
+          "npc": "Firstly, I have some imp deterrent. If you bring me three baby implings, two young implings and one gourmet impling already jarred, I will give you a vial. Imps don't like the smell, so they will be less likely to"
+        },
+        {
+          "npc": "steal jarred implings from you."
+        },
+        {
+          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
+        },
+        {
+          "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
+        },
+        {
+          "npc": "a limited number of charges) without having to carry a pack full of them."
+        }
+      ],
+      "elnock:wheat": [
+        {
+          "player": "Can you tell me about the wheat?"
+        },
+        {
+          "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
+        },
+        {
+          "npc": "I call it the Farmer's Affinity."
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strengh XP on for pushing wheat:",
+          "steps": [
+            {
+              "player": "What if I didn't want to become stronger pushing through the wheat?"
+            },
+            {
+              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strengh XP OFF?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "text": "You will no longer get Strength XP pushing through the wheat.",
+                      "id": "0SHgjt"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "sGUF9g"
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strengh XP off for pushing wheat:",
+          "steps": [
+            {
+              "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
+            },
+            {
+              "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
+            },
+            {
+              "type": "unavailable",
+              "id": "-azHS5"
+            },
+            {
+              "type": "choice",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "text": "You will once again get Strength XP pushing through the wheat.",
+                      "id": "tkBmXQ"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": []
+                }
+              ]
+            }
+          ],
+          "id": "AttdzK"
+        }
+      ],
+      "elnock:free-equipment": [
+        {
+          "type": "condition",
+          "text": "If the player has already recieved free equiment from Elnock before:",
+          "steps": [
+            {
+              "npc": "I have already given you some equipment."
+            }
+          ],
+          "id": "pthpXb"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not recieved free equipment from Elnock before and does not have enough inventory space:",
+          "steps": [
+            {
+              "npc": "You'd better clear some space in your inventory for a butterfly net and 7 jars and a collector's scroll, then."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "elnock:no-room"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not recieved free equipment from Elnock before:",
+          "steps": [
+            {
+              "type": "action",
+              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
+              "id": "YbxoJ0"
+            },
+            {
+              "npc": "There you go. You have everything you need now."
+            }
+          ],
+          "id": "lGubNC"
+        },
+        {
+          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+        },
+        {
+          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+        }
+      ],
+      "elnock:ask-equipment": [
+        {
+          "player": "Do you have some spare equipment I can use?"
+        },
+        {
+          "type": "call",
+          "branch": "elnock:free-equipment"
+        },
+        {
+          "type": "choice",
+          "prompt": "What would you like to say?",
+          "options": [
+            {
+              "text": "Can you tell me about the wheat?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "elnock:wheat"
+                }
+              ]
+            },
+            {
+              "text": "Thanks, I'll get going.",
+              "steps": [
+                {
+                  "type": "end"
                 }
               ]
             }

@@ -149,11 +149,24 @@ function brundtMenu(notice) {
   const { player, npcId } = notice;
   if (!player || pageById.get(npcId) !== "Brundt the Chieftain" || !questComplete(player)) return;
   const options = notice.options ?? [];
-  if (!options.some((option) => option.text === ASK_FOR_QUEST)) return;
+  // Only his before-the-Exiles talk's own option: the Exiles start talk has an "Ask for a quest." too.
+  const own = beforeExilesAsk();
+  if (!own || !options.some((option) => option.text === ASK_FOR_QUEST && JSON.stringify(option.steps) === own)) return;
   notice.options = options
     .filter((option) => !BRUNDT_OPTIONS.has(option.text) || questBegun(player, BRUNDT_OPTIONS.get(option.text)))
     .map((option) => option.text !== ASK_FOR_QUEST ? option
       : { ...option, steps: [...notQuestSteps(), { type: "message", text: EXILES_REQUIREMENTS }] });
+}
+
+/** The steps (as JSON) of "Ask for a quest." in Brundt's standard-dialogue-before-the-fremennik-exiles. */
+let beforeExilesAskSteps;
+function beforeExilesAsk() {
+  if (beforeExilesAskSteps !== undefined) return beforeExilesAskSteps;
+  const steps = require("../../../data/definitions/npc-dialogues.json")["Brundt the Chieftain"]
+    ?.variants?.["standard-dialogue-before-the-fremennik-exiles"];
+  const option = (steps ?? []).flatMap((step) => step.type === "choice" ? step.options ?? [] : []).find((o) => o.text === ASK_FOR_QUEST);
+  beforeExilesAskSteps = option ? JSON.stringify(option.steps) : null;
+  return beforeExilesAskSteps;
 }
 
 /** His "Do you have any quests?" / "Not at the moment ..." from the same page's hello menu. */

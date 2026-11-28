@@ -41,13 +41,15 @@ function actor(t) {
   const player = new Player(new PlayerSession(channel));
   player.setIndex(index++); player.setUsername("lizard" + player.getIndex()); player.setRegistered(true);
   player.getSkillManager().setCurrentLevels(core.Skill.HUNTER, 99).setMaxLevel(core.Skill.HUNTER, 99);
-  const messages = [], varbits = new Map();
+  const messages = [], varbits = new Map(), sounds = [], areaSounds = [];
   const sender = player.getPacketSender();
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+  t.mock.method(sender, "sendAreaSound", (id, x, y) => { areaSounds.push([id, x, y]); return sender; });
   t.mock.method(sender, "sendMessage", (text) => { messages.push(text); return sender; });
   t.mock.method(player, "sendMessage", (text) => { messages.push(text); });
   t.mock.method(sender, "sendVarbit", (id, value) => { varbits.set(id, value); return sender; });
   t.after(() => { Dungeon.cleanup({ player }); player.setRegistered(false); });
-  return { player, messages, varbits };
+  return { player, messages, varbits, sounds, areaSounds };
 }
 
 function tick(times = 1) {
@@ -61,7 +63,7 @@ function click(player, op, id, x, y, from) {
 }
 
 test("two neighbouring rocks make a trap, a rustled bush sends three lizards, and the trap catches one", (t) => {
-  const { player, messages, varbits } = actor(t);
+  const { player, messages, varbits, sounds, areaSounds } = actor(t);
   const rock = core.ObjectIdentifiers.ROCK_167, bush = core.ObjectIdentifiers.BUSH_63;
   player.getInventory().adds(core.ItemIdentifiers.ROPE, 1);
 
@@ -85,18 +87,25 @@ test("two neighbouring rocks make a trap, a rustled bush sends three lizards, an
   assert.deepEqual(lizards.map((npc) => [npc.steps.getX(), npc.steps.getY()]), [[1382, 9679], [1380, 9680], [1378, 9681]],
     "the set trap first, then the other sites");
   assert.equal(lizards[0].run, 2, "running");
+  assert.equal(sounds.filter((id) => id === 607).length, 3, "one for each lizard leaving the bush");
 
   click(player, Dungeon.rustle, bush, 1380, 9684, [1380, 9683]);
   tick();
-  assert.deepEqual(messages.splice(0), ["This bush has been shaken too recently."]);
+  assert.deepEqual(messages.splice(0), []);
+  assert.equal(lizards.length, 3, "a bush just rustled stays quiet");
 
   for (const npc of lizards) npc.setLocation(npc.steps.clone());
   const xp = player.getSkillManager().getExperience(core.Skill.HUNTER);
   tick(3);
   assert.equal(varbits.get(9873), 2, "the trap springs three ticks after the lizard's last step");
   assert.deepEqual(lizards[0].animations, [11066]);
-  assert.deepEqual(lizards.slice(1).map((npc) => npc.removed), [true, true], "no trap where the others ran to");
+  assert.deepEqual(lizards.slice(1).map((npc) => [npc.removed, npc.steps.getX(), npc.steps.getY()]),
+    [[false, 1380, 9677], [false, 1380, 9677]], "no trap where they ran to, so on to the far bush");
+  assert.deepEqual(areaSounds, [[7912, 1380, 9677]]);
+  for (const npc of lizards.slice(1)) npc.setLocation(npc.steps.clone());
   tick();
+  assert.deepEqual(lizards.slice(1).map((npc) => npc.removed), [true, true]);
+  assert.deepEqual(areaSounds, [[7912, 1380, 9677], [606, 1380, 9677]]);
   assert.equal(varbits.get(9873), 0);
   assert.deepEqual(drops, [[core.ItemIdentifiers.RAW_MOSS_LIZARD, 1382, 9679]]);
   assert.ok(player.getSkillManager().getExperience(core.Skill.HUNTER) > xp);

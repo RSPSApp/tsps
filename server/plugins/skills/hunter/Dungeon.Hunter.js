@@ -8,10 +8,12 @@ const C = require("./Context.Hunter"), { H } = C;
  * - Trap on a rock sets up the first half of a trap; Trap on the rock next to it finishes the trap
  *   between the two (that rock is then the first half of the next one). The rope is not used up.
  * - Rustle on a bush spooks up to three lizards, which run to the trap sites. One that reaches a set
- *   trap is caught three ticks later and leaves a raw moss lizard on the trap.
+ *   trap is caught three ticks later and leaves a raw moss lizard on the trap. One that finds no trap
+ *   runs on into the bush at the other end.
  * The trap sites are on the map (pmoon_trap_1..3): the server only drives their varbits, which both
- * spots share. Estimates: how long a trap stays set, how long a bush rests, and the odds of the extra
- * lizards.
+ * spots share. Estimates: how long a trap stays set, how long a bush rests, the odds of the extra
+ * lizards, and the message for two of them (the capture's is for three). The capture has two lizards
+ * miss in one run and the sounds of the escape once, so only the first of a run is heard.
  */
 const LIZARD_SPOTS = [
   { rocks: [[1377, 9682], [1379, 9680], [1381, 9680], [1383, 9678]], sites: [[1378, 9681], [1380, 9680], [1382, 9679]], bushes: [[1380, 9676], [1380, 9684]] },
@@ -24,7 +26,8 @@ const LIZARD_LEVEL = 20;
 const TRAP_ANIM = 9401; // human_pickuptable_walkmerge
 const TRIGGER_ANIM = 11065; // pmoon_lizard_trap_trigger
 const TRAPPED_ANIM = 11066; // moss_lizard_trapped
-const FIRST_HALF_SOUND = 1774, FINISH_SOUND = 7924, RUSTLE_SOUND = 7925, TRIGGER_SOUND = 606;
+const FIRST_HALF_SOUND = 1774, FINISH_SOUND = 7924, RUSTLE_SOUND = 7925, SPOOK_SOUND = 607;
+const ESCAPE_SOUND = 7912, ESCAPED_SOUND = 606; // heard at the bush a lizard runs on into
 const TRAP_TICKS = 100;
 const BUSH_TICKS = 10;
 const SPOOK_TICKS = 2; // the message, then the first lizard; one more each tick after
@@ -146,21 +149,18 @@ function rustle({ player, object }) {
 function spook(player, bush, { spot, index }) {
   const hunt = huntOf(player);
   const key = `${spot}:${index}`;
-  if ((hunt.bushes.get(key) ?? 0) > H.tick) {
-    player.sendMessage("This bush has been shaken too recently.");
-    return;
-  }
+  if ((hunt.bushes.get(key) ?? 0) > H.tick) return;
   hunt.bushes.set(key, H.tick + BUSH_TICKS);
   player.setPositionToFace(bush.getLocation());
   player.performAnimation(new H.core.Animation(TRAP_ANIM));
   sound(player, RUSTLE_SOUND);
   const count = lizardCount(player);
-  if (count === 2) player.sendMessage("Your hunting knowledge allows you to spook another lizard!");
-  if (count === 3) player.sendMessage("Your hunting knowledge allows you to spook more lizards!");
+  if (count > 1) player.sendMessage("Your hunting knowledge allows you to spook more lizards!");
   // From the east end (capture: sites 3, 2, 1), the player's own traps first.
   const own = (site) => Number(hunt.sites[site]?.spot === spot);
   const order = [2, 1, 0].sort((a, b) => own(b) - own(a));
-  order.slice(0, count).forEach((site, i) => hunt.lizards.push({ spot, site, bush: index, spawnAt: H.tick + SPOOK_TICKS + i }));
+  const run = { escapeHeard: false };
+  order.slice(0, count).forEach((site, i) => hunt.lizards.push({ spot, site, bush: index, run, spawnAt: H.tick + SPOOK_TICKS + i }));
 }
 
 function lizardCount(player) {
@@ -186,7 +186,30 @@ function release(player, lizard) {
   npc.setPositionToFace(lizard.target);
   lizard.npc = npc;
   lizard.lostAt = H.tick + LOST_TICKS;
+  sound(player, SPOOK_SOUND);
   return true;
+}
+
+function areaSound(player, id, location) {
+  player.getPacketSender().sendAreaSound(id, location.getX(), location.getY(), location.getZ(), 1, 0, 8);
+}
+
+/**
+ * Past an empty site a lizard keeps running, into the bush opposite the one it left: straight on,
+ * then diagonally to the tile in front of that bush (capture: 1378,9681 > 1378,9679 > 1380,9677).
+ */
+function escape(player, lizard) {
+  const { bushes, sites } = LIZARD_SPOTS[lizard.spot];
+  const [siteX, siteY] = sites[lizard.site];
+  const [x, bushY] = bushes[1 - lizard.bush];
+  const y = bushY + Math.sign(siteY - bushY);
+  const turn = new H.core.Location(siteX, y + Math.abs(x - siteX) * Math.sign(siteY - y), 0);
+  lizard.escape = new H.core.Location(x, y, 0);
+  lizard.npc.getMovementQueue().addSteps(turn);
+  lizard.npc.getMovementQueue().addSteps(lizard.escape.clone());
+  if (lizard.run.escapeHeard) return;
+  lizard.run.escapeHeard = lizard.heard = true;
+  areaSound(player, ESCAPE_SOUND, lizard.escape);
 }
 
 /** One lizard's tick; false once it is done with. */
@@ -194,14 +217,20 @@ function advance(player, hunt, lizard) {
   if (!lizard.npc) return H.tick < lizard.spawnAt || release(player, lizard);
   const { npc, target } = lizard;
   if (!npc.isRegistered() || H.tick >= lizard.lostAt) return false;
+  if (lizard.escape) {
+    if (!npc.getLocation().equals(lizard.escape)) {
+      if (npc.getMovementQueue().size() === 0) npc.getMovementQueue().addSteps(lizard.escape.clone());
+      return true;
+    }
+    if (lizard.heard) areaSound(player, ESCAPED_SOUND, lizard.escape);
+    return false;
+  }
   if (lizard.arrivedAt == null) {
     if (!npc.getLocation().equals(target)) {
       if (npc.getMovementQueue().size() === 0) npc.getMovementQueue().addSteps(target.clone());
       return true;
     }
     lizard.arrivedAt = H.tick;
-    // No trap here: it is gone a tick after it gets there.
-    return hunt.sites[lizard.site]?.spot === lizard.spot;
   }
   if (lizard.caughtAt != null) {
     if (H.tick <= lizard.caughtAt) return true;
@@ -209,8 +238,8 @@ function advance(player, hunt, lizard) {
     return false;
   }
   const trap = hunt.sites[lizard.site];
-  if (trap?.spot !== lizard.spot || trap.triggered) return false;
-  if (H.tick >= lizard.arrivedAt + CATCH_TICKS) trigger(player, trap, lizard);
+  if (trap?.spot !== lizard.spot || trap.triggered) escape(player, lizard);
+  else if (H.tick >= lizard.arrivedAt + CATCH_TICKS) trigger(player, trap, lizard);
   return true;
 }
 
@@ -224,7 +253,6 @@ function trigger(player, trap, lizard) {
     { getId: () => SITE_LOCS[lizard.site], getLocation: () => target, getType: () => 10, getFace: () => 0 },
     new H.core.Animation(TRIGGER_ANIM),
   );
-  player.getPacketSender().sendAreaSound(TRIGGER_SOUND, target.getX(), target.getY(), target.getZ(), 1, 0, 8);
 }
 
 function land(player, hunt, lizard) {

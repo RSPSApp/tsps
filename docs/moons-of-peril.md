@@ -374,13 +374,16 @@ row with a trap site between each pair (locs `pmoon_trap_1..3`, 52994-52996, on 
 | --- | --- |
 | Trap on a rock (rope carried, not used up) | A tick after arriving: animation 9401, sound 1774, "You set up the first half of the trap." |
 | Trap on the rock next to it | The site between them is set: "You finish setting up the trap." (sound 7924), then the first-half line again for the new rock. |
-| Rustle a bush | A tick after arriving: animation 9401, sound 7925, "Your hunting knowledge allows you to spook more lizards!" (three) or "...another lizard!" (two). Moss lizards (13028) run from the bush to the sites, the first two ticks later and one a tick after. |
-| A lizard reaches a set site | Three ticks later: animation 11066, loc animation 11065, varbit 2, sound 606; a tick after, the varbit is 0, a raw moss lizard lies on the site and the xp is given. At an empty site it just goes. |
-| Rustle the same bush again too soon | "This bush has been shaken too recently." |
+| Rustle a bush | A tick after arriving: animation 9401, sound 7925, "Your hunting knowledge allows you to spook more lizards!" when there is more than one. Moss lizards (13028) run from the bush to the sites, the first two ticks later and one a tick after, each with sound 607. |
+| A lizard reaches a set site | Three ticks later: animation 11066, loc animation 11065, varbit 2; a tick after, the varbit is 0, a raw moss lizard lies on the site and the xp is given. |
+| A lizard reaches an empty site | It runs on into the bush at the other end (to 1380,9677 for the bush at 1380,9676) and is gone. Sound 7912 as it leaves the site and 606 when it gets there, both at that tile. |
+| Rustle the same bush again too soon | Nothing. |
 
 Estimates: a set trap lasts 100 ticks, a bush rests 10, each extra lizard is a 10% (level 20) to 80%
-(level 99) roll, and the order of sites after the set ones. Live also sent a second, unprompted run
-of lizards from the bush about 18 ticks later; that is not implemented.
+(level 99) roll, the order of sites after the set ones, and the message for two lizards (the
+capture's is for three). 1693 has two lizards miss in one run but 7912 and 606 once each, so only
+the first of a run is heard. Live also sends unprompted runs of lizards from the bushes (ticks 2184
+and 3088); that is not implemented.
 
 ## Lunar Chest
 

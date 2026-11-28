@@ -1,0 +1,55 @@
+---
+quest: The Dig Site
+key: the_dig_site
+status: passed-with-issues
+tested: 2026-11-28
+tester: agent
+model: claude-sonnet-5-5
+commit: c2202a64f
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
+---
+
+# The Dig Site
+
+A fresh account played the whole quest on the server over the agent MCP, from the examiner to the
+two gold bars. The run was split into segments with server restarts for fixes, and the character
+died once in the temple, which the notes below cover.
+
+## Findings
+
+Newest first. All are on the change for issue #6215.
+
+- **fixed** A lost stone tablet left the plinth showing bare floor, with no way to take another. #6215
+- **fixed** Students outside the exams showed their after-quest line. #6215
+- **fixed** The exams marked every answer wrong, students handed out the certificates, the trowel,
+  specimen jar and rock pick could not be had, and Terry Balando advanced the quest on Talk-to. #6215
+- **fixed** The students in the purple skirt and orange shirt were swapped (NPC 3633 and 3634). #6215
+- **open** The training, level 1 and level 2 digs are not built.
+- **open** The curator's reward for the level 3 certificate is not built.
+- **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
+
+## Runs
+
+### 2026-11-28 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account with Thieving 25, Herblore 10 and Agility 10 set, and a cup of tea, two
+  ropes, an empty vial, a pestle and mortar and a tinderbox spawned; placed at the Exam Centre.
+- **Route:** the stamped letter from Varrock Museum; the three lost items (bush, workman's pocket,
+  panning); exams 1 to 3 and a replacement trowel; both Exam Centre cupboards; the specimen tray
+  with and without a jar; the level 3 talisman dig (12 digs); Terry, the workman, both winches, Doug,
+  chest, barrel, identification and mixing; the blast, the tablet and the hand-in.
+- **Result:** varp 131 reached 9. 15,300 Mining and 2,000 Herblore XP, 2 gold bars, no second
+  talisman. Repeat talks with Terry, the examiner, the students and a workman, a relog, and the winches
+  and ropes after the quest behaved.
+- **Test setup used mid-run:** an uncut opal was spawned for the level 3 answer. After the death
+  (temple skeletons at 10 Hitpoints, items to the gravestone) Hitpoints were raised to 99 and the
+  character was teleported back to the Digsite, where the tablet was taken again.
+- **Not checked:** the quest points total and completion scroll on screen, dropping each explosive in
+  game (covered by server/tests/dig-site-quest.test.cjs for the compound), and moving an older save in
+  game (covered by the same test).
+
+No capture shows the exams, the level 3 dig, the explosive or Terry's hand-ins; those follow the
+OSRS Wiki, Quest Helper's stage keys and the dialogue transcript. Shaft landings, the specimen tray,
+cupboards and sacks follow https://rsprox.net/database captures.

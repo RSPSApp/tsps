@@ -532,3 +532,10 @@ test("after Dragon Slayer II Torfinn's 'Yes please.' sails to Ungael (review of 
   const at = f.player.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2277, 4034, 0]);
 });
+
+test("mid-quest, Jarvald's 'What Jarvald is doing.' goes on into his own page's talk (review of #6942)", async (t) => {
+  const f = actor(t, { stage: 1, trials: 0 });
+  f.player.setLocation(new core.Location(2620, 3686, 0));
+  const lines = await playTalk(f, 5937, ["What Jarvald is doing.", "Ok, 'bye."]);
+  assert.ok(lines.includes("So what are you doing here?"), JSON.stringify(lines));
+});

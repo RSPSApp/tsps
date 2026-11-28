@@ -253,7 +253,10 @@ function olafCapeAction(event) {
     event.handled = true;
     buyMusicCape(event.player);
   } else if (event.stepId === OLAF_GIVES_HOOD) {
-    event.player.getInventory().adds(core.ItemIdentifiers.MUSIC_HOOD, 1);
+    // "The bard hands you another hood": what does not fit goes on the floor (forceAdd).
+    const inventory = event.player.getInventory();
+    if (typeof inventory.forceAdd === "function") inventory.forceAdd(event.player, new core.Item(core.ItemIdentifiers.MUSIC_HOOD, 1));
+    else inventory.adds(core.ItemIdentifiers.MUSIC_HOOD, 1);
   }
 }
 

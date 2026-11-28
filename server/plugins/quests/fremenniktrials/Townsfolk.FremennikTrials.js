@@ -314,6 +314,53 @@ function torfinnTrip(event) {
   event.after = () => api.emitCustomEvent("ferries:travel", { player, route });
 }
 
+/**
+ * The quest page writes some "not a council member" options as continuing on the NPC's own page
+ * ({{topt|What Jarvald is doing.|quest=no}}): the dump gives them no steps. While the quest runs they
+ * take that option's steps from the NPC's own before-the-Trials talk (Jarvald's at Rellekka or on
+ * Waterbirth, by where the player is).
+ */
+function ownPageOptions(notice) {
+  ensurePages();
+  const { player, npcId } = notice;
+  if (!player || !notCouncilById.has(npcId) || !questRunning(player)) return;
+  const options = notice.options ?? [];
+  if (!options.some((option) => !option.steps?.length)) return;
+  const own = ownBeforeTrials(npcId, player);
+  if (!own) return;
+  notice.options = options.map((option) => {
+    if (option.steps?.length) return option;
+    const steps = optionSteps(own, option.text);
+    return steps ? { ...option, steps } : option;
+  });
+}
+
+/** The NPC's own page's before-the-Trials variant (the Waterbirth one when the player is there). */
+function ownBeforeTrials(npcId, player) {
+  const dialogues = require("../../../data/definitions/npc-dialogues.json");
+  const index = require("../../../data/definitions/npc-dialogue-index.json");
+  for (const entry of index[String(npcId)] ?? []) {
+    const page = String(entry.page ?? "").replace(/^Transcript:/, "");
+    if (page === QUEST_PAGE) continue;
+    const names = (entry.variants ?? []).filter((name) => name.includes("before-the-fremennik-trials"));
+    const name = names.find((n) => onWaterbirth(player) === n.includes("waterbirth")) ?? names[0];
+    const steps = name ? dialogues[page]?.variants?.[name] : null;
+    if (steps) return steps;
+  }
+  return null;
+}
+
+function optionSteps(steps, text) {
+  let found = null;
+  (function walk(value) {
+    if (found || !value || typeof value !== "object") return;
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (value.text === text && Array.isArray(value.steps) && value.steps.length) { found = value.steps; return; }
+    Object.values(value).forEach(walk);
+  })(steps);
+  return found;
+}
+
 function ensurePages() {
   if (pageById) return;
   ({ byId: pageById, notCouncil: notCouncilById } = pagesById(require("../../../data/definitions/npc-dialogue-index.json")));
@@ -328,4 +375,5 @@ module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api.onCustomEvent("npc-dialogue:action", brundtBox);
   api.onCustomEvent("npc-dialogue:menu", brundtMenu);
   api.onCustomEvent("npc-dialogue:line", torfinnTrip);
+  api.onCustomEvent("npc-dialogue:menu", ownPageOptions);
 };

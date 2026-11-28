@@ -129,6 +129,8 @@ test("entering walks onto the circle, draws the player up and lands them in Puro
   const tasks = captureTasks(t);
   t.mock.method(core.CacheDefinitions, "getSeqId", (name) => (name === "ii_human_teleport" ? 6601 : null));
   t.mock.method(core.CacheDefinitions, "getSpotanimId", (name) => (name === "ii_portal_spotanim" ? 1118 : null));
+  const sounds = [];
+  t.mock.method(core.Sounds, "playAreaSound", (sound) => sounds.push(sound));
   const p = player();
   p.location = new Location(2426, 4446, 0);
   plugin._test.enterCropCircle({ player: p, object: { getLocation: () => FIELD.clone() } });
@@ -138,14 +140,16 @@ test("entering walks onto the circle, draws the player up and lands them in Puro
   const [task] = tasks;
   const seen = [];
   for (let tick = 1; tick <= 12; tick++) {
-    const before = [p.steps.length, p.animations.length, p.moved.length];
+    const before = [p.steps.length, p.animations.length, p.moved.length, sounds.length];
     task.execute();
+    if (sounds.length > before[3]) seen.push([tick, "sound"]);
     if (p.steps.length > before[0]) seen.push([tick, "step"]);
     if (p.animations.length > before[1]) seen.push([tick, "portal"]);
     if (p.moved.length > before[2]) seen.push([tick, "arrive"]);
   }
   // rsprox database 1104 and seven more: the step, the portal two ticks later, the landing eleven after it.
-  assert.deepEqual(seen, [[1, "step"], [3, "portal"], [12, "arrive"]]);
+  assert.deepEqual(seen, [[1, "step"], [3, "sound"], [3, "portal"], [12, "arrive"]]);
+  assert.deepEqual(sounds, [{ soundId: 3727, x: 2427, y: 4446, level: 0, radius: 10 }]);
   assert.deepEqual(p.steps, [[1, 0]]);
   assert.deepEqual([p.animations, p.graphics], [[6601], [1118]]);
   assert.deepEqual([p.moved[0].getX(), p.moved[0].getY(), p.moved[0].getZ()], [2591, 4319, 0]);

@@ -406,13 +406,8 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
     if (hook === START_HOOK && WANDERER.has(npcId)) start.startHook(player);
   }
 
-  function handleChoice({ player, npcId, option }) {
-    if (!SPHINX.has(npcId) || stage(player) !== STAGE.SEE_SPHINX) return;
-    const value = String(option ?? "").trim().toLowerCase();
-    if (value === "9.") pendingAnswer.set(player, true);
-    else if (["7.", "12.", "14."].includes(value)) pendingAnswer.set(player, false);
-  }
-  const pendingAnswer = new WeakMap();
+  /** Every menu's answer is its own transcript branch; nothing to keep. */
+  function handleChoice() {}
 
 
   // ---------------------------------------------------------------------------

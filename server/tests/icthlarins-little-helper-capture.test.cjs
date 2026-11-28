@@ -82,6 +82,7 @@ function fixture(t, [x, y, z] = [3315, 2849, 0]) {
       core.TaskManager.process();
       core.TaskManager.processWalkTo?.(p.getIndex());
       p.getMovementQueue().process();
+      p.getCombat?.().getHitQueue?.().process?.(log.tick);
       core.World.getNpcs?.().forEach?.((other) => other?.getMovementQueue?.().process?.());
       require("../dist/game/model/areas/AreaManager").AreaManager.process(p);
       // The world update's placement, which the test has no loop for.
@@ -1103,4 +1104,43 @@ test('review fixes: no saved clipping flag after a logout mid-step, one flashbac
   await d.clickNpc(raetul);
   await d.talk();
   assert.equal(d.has(I().COINS), 100);
+});
+
+test('second review: a fall costs 5 hitpoints (t2204); a respawn mid-jump is not pulled back; an old save in the real pyramid goes out to the door', async (t) => {
+  const real = Math.random;
+  t.after(() => { Math.random = real; });
+
+  // The fall: 5 damage two ticks after the landing.
+  const a = fixture(t, [3294, 2779, 0]);
+  await enterPyramid(a, 13);
+  place(a, 3292, 9191);
+  a.p.setRunEnergy?.(100);
+  const hp = a.p.getHitpoints();
+  Math.random = () => 0.999;
+  await clickIn(a, 6632, 3292, 9194, 1);
+  until(a, () => a.log.some((e) => e[1] === 'sendCameraMoveTo'));
+  a.step(7 + 6 + 4);
+  assert.deepEqual(sourceOf(a), [3311, 9180, 0]);
+  assert.equal(a.p.getHitpoints(), hp - 5);
+
+  // Moved away mid-jump (a respawn, a teleport): the jump's remaining steps don't place them in the pyramid.
+  const b = fixture(t, [3294, 2779, 0]);
+  await enterPyramid(b, 13);
+  place(b, 3292, 9191);
+  b.p.setRunEnergy?.(100);
+  await clickIn(b, 6632, 3292, 9194, 1);
+  until(b, () => b.log.some((e) => e[1] === 'sendCameraMoveTo'));
+  b.step(7);
+  b.p.moveTo(new core.Location(3222, 3218, 0));
+  b.step(12);
+  const at = b.p.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3222, 3218, 0]);
+  assert.equal(b.p.getMovementQueue().isMovementBlocked?.() ?? false, false, 'not left locked');
+
+  // An old save standing on the real pyramid's tiles (the old plugin teleported there).
+  const c = fixture(t, [3278, 9171, 0]);
+  c.p.setAttribute(STAGE_KEY, 9);
+  PM.emitPlayerLogin({ player: c.p, username: c.p.getUsername() });
+  const out = c.p.getLocation();
+  assert.deepEqual([out.getX(), out.getY(), out.getZ()], [3294, 2781, 0]);
 });

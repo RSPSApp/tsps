@@ -135,6 +135,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     if (scene?.name !== "klenter's pyramid") return;
     // A door's step-through may not have finished: its clipping exemption never outlives the copy (or the save).
     player.removeFlag?.(IGNORE_CLIPPING);
+    if (!leavingOnPurpose) interrupt(player);
     pending.delete(player);
     const v = visits.get(player);
     visits.delete(player);
@@ -204,21 +205,44 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   // Fades (the hypnosis and the flashback's tint)
   // ---------------------------------------------------------------------------
 
+  /**
+   * A run of delayed steps (a deja-vu, a flashback's fades, the pit jump). A death or a teleport out of the copy
+   * interrupts it, and its remaining steps are dropped: they would rebuild a copy or place the player on the real
+   * pyramid's tiles after they had left. The quest's own way out (toTown) is not an interruption.
+   */
+  const runs = new WeakMap();
+  let leavingOnPurpose = false;
+  function steps(player) {
+    let token = runs.get(player);
+    if (!token) runs.set(player, (token = {}));
+    return (ticks, fn) => common.later(player, ticks, () => { if (runs.get(player) === token) fn(); });
+  }
+  function interrupt(player) {
+    if (!runs.has(player) && !pending.has(player)) return;
+    runs.delete(player);
+    pending.delete(player);
+    player.setForceMovement?.(null);
+    common.lock(player, false);
+    common.minimap(player, false);
+    player.getPacketSender().sendCameraReset();
+  }
+
   /** Into a flashback: hypnotise + black (t1033), the copy 2 ticks on, the sepia 2 ticks after (t1043). */
   function enterFlashback(player, stage, at, { line, setup } = {}) {
+    const later = steps(player);
     common.lock(player, true);
     common.sfx(player, "hypnotise");
     common.fade(player, common.FADE.TO_BLACK);
-    common.later(player, 1, () => common.minimap(player, true));
-    common.later(player, 2, () => {
+    later(1, () => common.minimap(player, true));
+    later(2, () => {
       if (stage !== null && state.stage(player) < stage) state.setStage(player, stage);
       swapToPast(player, presentItem(player, state.stage(player)));
       build(player, at, { flashback: true, setup });
-      common.later(player, 2, () => {
+      later(2, () => {
         common.minimap(player, false);
         common.fade(player, common.FADE.TO_PAST);
         common.lock(player, false);
-        common.later(player, 2, () => {
+        later(2, () => {
           if (line) line(player);
           common.flashbackOverlay(player, true);
         });
@@ -228,18 +252,19 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
 
   /** Out of a flashback: hypnotise + sepia to black (t1072), the copy (or the town) 2 ticks on. */
   function leaveFlashback(player, { stage = null, at = null, then, setup } = {}) {
+    const later = steps(player);
     common.lock(player, true);
     common.flashbackOverlay(player, false);
     common.sfx(player, "hypnotise");
     common.fade(player, common.FADE.FROM_PAST);
-    common.later(player, 1, () => common.minimap(player, true));
-    common.later(player, 2, () => {
+    later(1, () => common.minimap(player, true));
+    later(2, () => {
       if (stage !== null) state.setStage(player, stage);
       state.set(player, VARBIT.FLASHBACK, 0);
       restorePresent(player);
       if (at) build(player, at, { setup });
       else toTown(player);
-      common.later(player, at ? 2 : 4, () => {
+      later(at ? 2 : 4, () => {
         common.minimap(player, false);
         common.lock(player, false);
         then?.(player);
@@ -248,9 +273,19 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     });
   }
 
+  /** Whether a real-map tile is inside the pyramid's own bounds (where only the old plugin put players). */
+  function inBounds(location) {
+    const [x1, x2, y1, y2, z] = BOUNDS[0];
+    const x = location.getX(), y = location.getY();
+    return location.getZ() === z && x >= x1 && x <= x2 && y >= y1 && y <= y2;
+  }
+
   /** Out to the door, ending the copy (the ladder, a flashback's end in the town). */
   function toTown(player) {
-    if (Scenes.get(player)?.name === "klenter's pyramid") Scenes.end(player, false);
+    if (Scenes.get(player)?.name === "klenter's pyramid") {
+      leavingOnPurpose = true;
+      try { Scenes.end(player, false); } finally { leavingOnPurpose = false; }
+    }
     player.moveTo(new Location(...EXIT));
   }
 
@@ -262,7 +297,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     const { player } = event;
     const stage = state.stage(player);
     if (stage < STAGE.IN_SOPHANEM) return false;
-    if (state.isComplete?.(player) || stage >= STAGE.COMPLETE) {
+    if (stage >= STAGE.COMPLETE) {
       common.play(player, NpcIdentifiers.WANDERER_2, "finishing-up-trying-to-enter-the-pyramid-after-the-quest");
       return true;
     }
@@ -300,7 +335,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     if (!startPending(player, 3)) return;
     common.pickUpCat(player);
     common.mesbox(player, "As you touch the pyramid door, a sense of deja-vu sweeps over you...");
-    common.later(player, 3, () => {
+    steps(player)(3, () => {
       common.release(player);
       enterFlashback(player, STAGE.FLASHBACK_1, ENTRY, {
         line: (p) => common.play(p, NpcIdentifiers.WANDERER_2,
@@ -311,11 +346,12 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
 
   /** The cat opens the door (t1406-t1418): black, the copy, the music, back. */
   function catOpensDoor(player) {
+    const later = steps(player);
     common.sfx(player, "happy_meeoow");
     common.lock(player, true);
     common.fade(player, common.FADE.TO_BLACK);
-    common.later(player, 1, () => common.minimap(player, true));
-    common.later(player, 2, () => {
+    later(1, () => common.minimap(player, true));
+    later(2, () => {
       const stage = state.stage(player);
       if (stage === STAGE.RETURN_JAR) state.setStage(player, STAGE.IN_PYRAMID);
       const resume = resumeAt(player, state.stage(player));
@@ -326,11 +362,11 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
       } else {
         build(player, ENTRY, { setup: ceremonySetup });
       }
-      common.later(player, 2, () => {
+      later(2, () => {
         common.minimap(player, false);
         common.lock(player, false);
         common.fade(player, resume ? common.FADE.TO_PAST : common.FADE.FROM_BLACK, resume ? {} : { close: 2 });
-        if (resume) common.later(player, 2, () => common.flashbackOverlay(player, true));
+        if (resume) later(2, () => common.flashbackOverlay(player, true));
       });
     });
   }
@@ -360,7 +396,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
       return true;
     }
     common.animate(player, "reach_for_ladder");
-    common.later(player, 1, () => toTown(player));
+    steps(player)(1, () => toTown(player));
     return true;
   }
 
@@ -422,7 +458,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     if (!startPending(player, 5)) return true;
     common.pickUpCat(player);
     common.mesbox(player, "As you go to make the jump, another sense of deja-vu sweeps over you...");
-    common.later(player, 5, () => {
+    steps(player)(5, () => {
       common.release(player);
       enterFlashback(player, stage, at, {
         line: (p) => common.play(p, NpcIdentifiers.WANDERER_2, variant, onlyLines),
@@ -438,11 +474,13 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
    */
   const JUMP_ENERGY = 20;
   const JUMP_DRAIN = 15;
+  const PIT_FALL_DAMAGE = 5;
   function jumpChance(level) {
     return (Math.floor((80 * (99 - level)) / 98) + Math.floor((230 * (level - 1)) / 98) + 1) / 256;
   }
 
   function jump(player, event, north) {
+    const later = steps(player);
     if (player.getRunEnergy?.() !== undefined && player.getRunEnergy() < JUMP_ENERGY) {
       // Transcript ("Trying to jump the gap without enough run energy").
       common.chain(player, [{ player: "I need to rest a little before I make the jump." }]);
@@ -463,37 +501,39 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
       Scenes.place(player, [b[0], b[1], 0]);
       player.setForceMovement(new ForceMovement(start, new Location(b[0] - a[0], b[1] - a[1]), d1, d2, dir, anim));
     };
-    common.later(player, 3, () => {
+    later(3, () => {
       slide(from, legs[0], 30, 60, common.SEQ.ic_running);
       common.sfx(player, "pit_jump", 10);
     });
-    common.later(player, 5, () => slide(legs[0], legs[1], 0, 30, common.SEQ.ic_pit_jump));
-    common.later(player, 7, () => {
+    later(5, () => slide(legs[0], legs[1], 0, 30, common.SEQ.ic_pit_jump));
+    later(7, () => {
       player.setForceMovement?.(null);
       drainEnergy(player);
       if (success) {
         slide(legs[1], legs[2], 0, 30, common.SEQ.ic_up_ons);
         common.sfx(player, "pit_land");
-        common.later(player, 6, () => { player.setForceMovement?.(null); player.getPacketSender().sendCameraReset(); common.lock(player, false); });
+        later(6, () => { player.setForceMovement?.(null); player.getPacketSender().sendCameraReset(); common.lock(player, false); });
         return;
       }
       common.animate(player, "ic_pit_fall");
       common.sfx(player, "pit_fall", 10);
-      common.later(player, 1, () => common.fade(player, common.FADE.TO_BLACK));
-      common.later(player, 2, () => common.minimap(player, true));
-      common.later(player, 4, () => { Scenes.place(player, PIT_FALL_LANDING); player.getPacketSender().sendCameraReset(); });
+      later(1, () => common.fade(player, common.FADE.TO_BLACK));
+      later(2, () => common.minimap(player, true));
+      later(4, () => { Scenes.place(player, PIT_FALL_LANDING); player.getPacketSender().sendCameraReset(); });
       // The trapdoor the player drops out of (t2201: loc_anim ics_pit_secret_door 1997 on the wall at the landing tile).
-      common.later(player, 5, () => {
+      later(5, () => {
         const at = Scenes.tileFor(player, PIT_FALL_LANDING);
         const wall = api.core.MapObjects?.getType?.(at, 0, Scenes.get(player)?.area ?? null);
         if (wall) player.getPacketSender().sendObjectAnimation(wall, { id: PIT_SECRET_DOOR });
       });
-      common.later(player, 6, () => {
+      later(6, () => {
         Scenes.place(player, PIT_FALL_STEP);
         common.minimap(player, false);
         common.fade(player, common.FADE.FROM_BLACK, { close: 2 });
         common.sfx(player, "pit_shoot");
         common.lock(player, false);
+        // The landing hurts: 5 with human_hit_1, two ticks on (t2204; one recorded fall, so its value is the sample's).
+        later(2, () => player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(PIT_FALL_DAMAGE, api.core.HitMask.RED)]));
       });
     });
     return true;
@@ -736,6 +776,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
 
   /** Wiki (Flashback Mechanics): dying in a flashback costs the cat. */
   function died({ player }) {
+    if (player) interrupt(player);
     if (!player || !inPyramid(player) || !inFlashback(player)) return;
     common.loseCat(player);
   }
@@ -753,7 +794,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     LOC, Scenes, build, inPyramid, inFlashback, visit, syncJarTable, enterFlashback, leaveFlashback, toTown,
     pyramidDoor, catOpensDoor, ladder, leaveFlashbackEarly, pit, westDoor, eastDoor, jarClicked, apparitionDied,
     sarcophagus, symbolOnSarcophagus, symbolOnTable, dropJar, died, logout, setPuzzle, setCeremonySetup, onlyLines,
-    restorePresent, stepThrough, startPending, EXIT, ENTRY, SOUTH_OF_PIT, EAST_ROOM, EAST_DOOR,
+    restorePresent, stepThrough, startPending, steps, inBounds, EXIT, ENTRY, SOUTH_OF_PIT, EAST_ROOM, EAST_DOOR,
     _test: { jumpChance, resumeAt, TELEPORT_BLOCKED, MUMMIES, SCARAB_ZONE, RECOVERY_ATTRIBUTE },
   };
 }

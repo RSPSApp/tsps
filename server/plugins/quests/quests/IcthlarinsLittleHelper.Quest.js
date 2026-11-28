@@ -49,9 +49,14 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   pyramid.setPuzzle(puzzle);
   pyramid.setCeremonySetup(ceremony.ceremonySetup);
 
-  /** Login: an old save mapped once, every quest varbit sent again, quest items gone once it is complete. */
+  /**
+   * Login: an old save mapped once, every quest varbit sent again, quest items gone once it is complete. The old
+   * plugin teleported players onto the real pyramid's tiles; one saved there goes out to the door (Wiki: a logout
+   * in the pyramid puts you outside its entrance), as nothing inside works without the copy.
+   */
   function login({ player }) {
     state.migrate(player);
+    if (!pyramid.inPyramid(player) && pyramid.inBounds(player.getLocation())) player.moveTo(new api.core.Location(...pyramid.EXIT));
     state.resend(player);
     if (quest.isComplete(player)) ceremony.clearQuestItems(player);
     refreshQuestList(player);

@@ -97,7 +97,7 @@ uses 1 Het, 2 Apmeken, 3 Scabaras, 4 Crondis.
   pit_jump (1172), (x, 9193)->(x, 9196) with ic_pit_jump (1992), (x, 9196)->(x, 9197) with ic_up_ons (1993) and
   pit_land (1174); 15% run energy taken on landing; cam_smoothreset 6 ticks later. The way south mirrors it (2318).
   The fall (2189-2203): ic_pit_fall (1994) and pit_fall, black, the player at (3312, 9180), then (3311, 9180) with
-  pit_shoot. Wiki (Pit): 20% energy needed, 31% success at 1 Agility to 90% at 99.
+  pit_shoot, and a hit of 5 (human_hit_1) at 2204, the only fall recorded. Wiki (Pit): 20% energy needed, 31% success at 1 Agility to 90% at 99.
 - The doors (44059 west, 44060 east) are walked through onto their tile with icthalarins_door_opens (2000), the
   scrape (2410), and icthalarins_door_closes (1999) the next tick (2022).
 - The puzzle (interface 147, 1217 and 2282): a press turns the tile and its eight neighbours (its own, N, NE, E,

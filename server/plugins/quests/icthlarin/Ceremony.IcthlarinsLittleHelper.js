@@ -265,21 +265,22 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
   function lastFlashback(player) {
     if (!pyramid.startPending(player, 3)) return;
     inLastFlashback.add(player);
+    const later = pyramid.steps(player);
     common.mesbox(player, "All of a sudden, a final sense of deja-vu sweeps over you...");
-    common.later(player, 3, () => {
+    later(3, () => {
       common.release(player);
       common.sfx(player, "hypnotise");
       common.fade(player, common.FADE.TO_BLACK);
-      common.later(player, 2, () => {
+      later(2, () => {
         Scenes.controls(player, true, true);
         Scenes.hideTabs(player);
         pyramid.build(player, LAST_FLASHBACK_AT, {
           flashback: true,
           setup: (scene) => { roles.set(player, { icthlarin: Scenes.actor(scene, NPC.ICTHLARIN, [...ICTHLARIN_TILE, 0], [3274, 9172]) }); },
         });
-        common.later(player, 1, () => Scenes.camera(player, [3286, 9169, 510], [3277, 9171, 110], CAMERA_RATES));
-        common.later(player, 2, () => common.fade(player, common.FADE.TO_PAST));
-        common.later(player, 5, () => common.play(player, NPC.ICTHLARIN, "the-devourer-revealed-flashback-4-leaving-the-ceremonial-room",
+        later(1, () => Scenes.camera(player, [3286, 9169, 510], [3277, 9171, 110], CAMERA_RATES));
+        later(2, () => common.fade(player, common.FADE.TO_PAST));
+        later(5, () => common.play(player, NPC.ICTHLARIN, "the-devourer-revealed-flashback-4-leaving-the-ceremonial-room",
           (steps) => steps.filter((step) => step.id !== "9NX8C8")));
       });
     });

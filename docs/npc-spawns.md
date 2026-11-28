@@ -297,4 +297,5 @@ where, so all use 11241. No capture fights 11239 or 11241: they take the ordinar
 Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
-Slayer task, with Peeve's line. Peeve (11237) himself isn't spawned.
+Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
+himself isn't spawned.

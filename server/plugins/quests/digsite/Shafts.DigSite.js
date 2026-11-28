@@ -26,6 +26,8 @@ const WINCHES = {
     rope: S.EAST_ROPE_ATTRIBUTE,
     lines: ["You try to climb down the rope...", "You lower yourself into the shaft...", "You find yourself in a cavern."],
     landing: () => [3352, 9817],
+    // Wiki (Winch): the private dig's sign, in place of the workman.
+    refusal: ["There is a sign on the winch.", "Private area - invitation only."],
   },
 };
 /** The ropes back up: Doug's shaft (2352) and the temple's (2353). */
@@ -128,9 +130,11 @@ function blowTheBricks(player, event) {
   // The runtime closes the chatbox, runs this, and carries the transcript on when it resumes.
   event.wait = (resume) => {
     moveTo(player, BLAST_ENTRANCE);
+    const entrance = player.getLocation().clone();
     S.later(player, 3, () => {
       S.setStage(player, STAGE.TABLET);
-      moveTo(player, AFTER_BLAST);
+      // A player who teleported away meanwhile stays where they went.
+      if (player.getLocation().equals(entrance)) moveTo(player, AFTER_BLAST);
       resume();
     });
   };
@@ -172,11 +176,13 @@ function handleItemOnNpc(event) {
   }
 }
 
-const refusedAtWinch = (player) => {
+/** Before the invitation: the western winch gets a workman's word, the private dig's a sign. */
+function refusedAtWinch(player, winch) {
   if (S.stageOf(player) >= STAGE.SHAFTS) return false;
-  play(player, WORKMAN_NPC_ID, "standard-dialogue-trying-to-use-the-western-winch-before-getting-permission", WORKMAN_PAGE);
+  if (winch.refusal) for (const line of winch.refusal) player.sendMessage(line);
+  else play(player, WORKMAN_NPC_ID, "standard-dialogue-trying-to-use-the-western-winch-before-getting-permission", WORKMAN_PAGE);
   return true;
-};
+}
 
 function climbDown(player, winch) {
   const { Animation, Skill } = S.shared.core;
@@ -188,7 +194,7 @@ function climbDown(player, winch) {
   player.sendMessage(trying);
   player.sendMessage(lowering);
   player.performAnimation(new Animation(ROPE_DOWN_ANIMATION));
-  S.later(player, 3, () => {
+  S.laterIfStill(player, 3, () => {
     // A tablet lost since (dropped, or on death) is back on its plinth.
     S.syncVarbits(player);
     moveTo(player, winch.landing(S.stageOf(player)));
@@ -199,7 +205,7 @@ function climbDown(player, winch) {
 function operateWinch({ player, objectId }) {
   const winch = WINCHES[objectId];
   if (!winch) return false;
-  if (refusedAtWinch(player)) return true;
+  if (refusedAtWinch(player, winch)) return true;
   if (player.getAttribute(winch.rope) === true) {
     climbDown(player, winch);
     return true;
@@ -213,7 +219,7 @@ function operateWinch({ player, objectId }) {
 
 /** A rope on the winch is tied to the bucket during the quest; afterwards it goes straight down. */
 function ropeOnWinch(player, winch) {
-  if (refusedAtWinch(player)) return;
+  if (refusedAtWinch(player, winch)) return;
   if (S.stageOf(player) >= STAGE.COMPLETE || player.getAttribute(winch.rope) === true) return climbDown(player, winch);
   if (!S.takeOne(player, items().ROPE)) return;
   S.setFlag(player, winch.rope);
@@ -224,7 +230,7 @@ function climbRope({ player, objectId }) {
   const surface = SURFACE[objectId];
   if (!surface) return false;
   player.performAnimation(new S.shared.core.Animation(ROPE_UP_ANIMATION));
-  S.later(player, 1, () => moveTo(player, surface));
+  S.laterIfStill(player, 1, () => moveTo(player, surface));
   return true;
 }
 

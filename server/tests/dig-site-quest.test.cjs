@@ -138,6 +138,23 @@ function useOnObject(f, itemId, objectId, x, y) {
   return event.handled;
 }
 
+function clickLoc(f, id, x, y, option, object = { getId: () => id, getLocation: () => new core.Location(x, y, 0),
+  getType: () => 10, getFace: () => 0, getPrivateArea: () => null }) {
+  const definition = core.ObjectDefinition.forId(id);
+  const clickType = definition.getInteractions().findIndex((name) => name === option) + 1;
+  assert.ok(clickType > 0, `${id} has no ${option}`);
+  return PM.emitObjectInteraction({ player: f.player, object, objectId: id, definition, clickType, option,
+    location: { x, y, z: 0 }, sourceLocation: { x, y: y - 1, z: 0 }, handled: false });
+}
+
+function drop(f, itemId) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const event = { player: f.player, interfaceId: 149, item: f.player.getInventory().forSlot(slot), itemId, slot,
+    dropToGround: true, handled: false };
+  PM.emitItemDropPolicy(event);
+  return event;
+}
+
 function mix(f, first, second) {
   const inventory = f.player.getInventory();
   const a = inventory.getSlotForItemId(first);
@@ -314,12 +331,81 @@ test("dropping the explosives hurts without killing", (t) => {
   const I = core.ItemIdentifiers;
   f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1);
   f.player.setHitpoints(5);
-  const event = { player: f.player, interfaceId: 149, item: f.player.getInventory().forSlot(0),
-    itemId: I.CHEMICAL_COMPOUND, slot: 0, dropToGround: true, handled: false };
-  PM.emitItemDropPolicy(event);
+  const spoken = t.mock.method(f.player, "forceChat");
+  const event = drop(f, I.CHEMICAL_COMPOUND);
   assert.equal(event.handled, true);
   assert.equal(count(f, I.CHEMICAL_COMPOUND), 0);
-  assert.ok(f.messages.includes("Ow! That really hurt!"));
+  assert.deepEqual(spoken.mock.calls.map((call) => call.arguments[0]), ["Ow! That really hurt!"], "said overhead");
+});
+
+test("two explosives dropped on one tick still leave a hitpoint", (t) => {
+  const f = actor(t, 6);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1).adds(I.MIXED_CHEMICALS, 1);
+  f.player.setHitpoints(70);
+  drop(f, I.CHEMICAL_COMPOUND);
+  drop(f, I.MIXED_CHEMICALS);
+  f.player.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  assert.equal(f.player.getHitpoints(), 1);
+});
+
+test("a player who leaves while on a rope is not pulled after it", (t) => {
+  const f = actor(t, 6);
+  f.player.setAttribute("dig-site:west-winch-rope", true);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 10, false);
+  const at = () => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+  const away = [3213, 3424];
+  for (const [id, x, y, option] of [[2350, 3352, 3417, "Operate"], [2353, 3369, 9826, "Climb-up"]]) {
+    f.player.setLocation(new core.Location(x + 1, y - 1, 0));
+    assert.equal(clickLoc(f, id, x, y, option), true);
+    f.player.setLocation(new core.Location(...away, 0));
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    assert.deepEqual(at(), away, option);
+  }
+  f.player.setLocation(new core.Location(3353, 3416, 0));
+  clickLoc(f, 2350, 3352, 3417, "Operate");
+  for (let i = 0; i < 5; i++) core.TaskManager.process();
+  assert.deepEqual(at(), [3369, 9827], "staying put still climbs down");
+});
+
+test("before the invitation the private dig's winch shows its sign", (t) => {
+  const f = actor(t, 5);
+  clickLoc(f, 2351, 3370, 3428, "Operate");
+  assert.deepEqual(f.messages.slice(-2), ["There is a sign on the winch.", "Private area - invitation only."]);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined, "no workman");
+  clickLoc(f, 2350, 3352, 3417, "Operate");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /this area is private/);
+});
+
+test("Terry names one vial at a time during the quest, and all of them afterwards", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [stage, named] of [[6, 1], [9, 3]]) {
+    const f = actor(t, stage);
+    for (let i = 0; i < 3; i++) f.player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
+    await useOnNpc(f, I.UNIDENTIFIED_LIQUID, TERRY);
+    assert.equal(count(f, I.NITROGLYCERIN), named, `stage ${stage}`);
+    assert.equal(count(f, I.UNIDENTIFIED_LIQUID), 3 - named);
+  }
+});
+
+test("an earlier opening's timer does not shut the chest opened again", (t) => {
+  const f = actor(t, 6);
+  const at = () => new core.Location(3374, 3378, 0);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3374, 3378);
+  f.player.getInventory().adds(core.ItemIdentifiers.CHEST_KEY_2, 1);
+  const shut = () => core.MapObjects.get(2361, at());
+  const open = () => core.MapObjects.get(2360, at());
+  const wait = (ticks) => { for (let i = 0; i < ticks; i++) core.TaskManager.process(); };
+  const use = (object, id, option) => clickLoc(f, id, 3374, 3378, option, object);
+  use(shut(), 2361, "Open");
+  wait(200);
+  use(open(), 2360, "Close");
+  use(shut(), 2361, "Open");
+  wait(150);
+  assert.ok(open(), "the first timer has passed and the chest is still open");
+  wait(200);
+  assert.ok(shut(), "the second timer shuts it");
 });
 
 test("a character saved under the old stage layout moves to the matching stage once", (t) => {

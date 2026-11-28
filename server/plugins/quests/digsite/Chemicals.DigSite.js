@@ -16,6 +16,9 @@ const CHEST_LOCKED_SOUND = 2402; // RSProx 232/03231, tick 2416
 const CHEST_OPEN_TICKS = 300;
 const MIX_XP = 2.5;
 
+/** Counts openings of the one chest, so an earlier opening's timer cannot shut a later one. */
+let chestOpenings = 0;
+
 const items = () => S.shared.core.ItemIdentifiers;
 const barrelOpen = (player) => player.getAttribute(S.BARREL_OPEN_ATTRIBUTE) === true;
 
@@ -39,11 +42,12 @@ function unlockChest(player, object) {
   const { Task, TaskManager } = S.shared.core;
   const at = object.getLocation().clone();
   replaceChest(CHEST_SHUT_ID, CHEST_OPEN_ID, at);
+  const opening = ++chestOpenings;
   TaskManager.submit(new (class extends Task {
     constructor() { super(CHEST_OPEN_TICKS, false); }
     execute() {
       this.stop();
-      replaceChest(CHEST_OPEN_ID, CHEST_SHUT_ID, at);
+      if (opening === chestOpenings) replaceChest(CHEST_OPEN_ID, CHEST_SHUT_ID, at);
     }
   })());
 }
@@ -112,10 +116,10 @@ function handleItemOnObject(event) {
   if (BARREL_IDS.has(event.objectId)) event.handled = itemOnBarrel(event.player, event.itemId);
 }
 
-/** Terry names every vial or sample of it the player carries. */
+/** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */
 function identify(player, from, to) {
   const inventory = player.getInventory();
-  const amount = inventory.getAmount(from);
+  const amount = S.stageOf(player) >= STAGE.COMPLETE ? inventory.getAmount(from) : Math.min(1, inventory.getAmount(from));
   inventory.deleteNumber(from, amount);
   for (let i = 0; i < amount; i++) inventory.adds(to, 1);
 }
@@ -185,8 +189,9 @@ function dropExplosive(event) {
   const { HitDamage, HitMask } = S.shared.core;
   event.handled = true;
   player.getInventory().deleteAtSlot(slot, 1);
-  player.sendMessage(explosive.message);
-  const damage = Math.min(explosive.damage, player.getHitpoints() - 1);
+  // Wiki: forced speech, and "at most reducing them to a single hitpoint", counting hits not yet landed.
+  player.forceChat(explosive.message);
+  const damage = Math.min(explosive.damage, player.getHitpointsAfterPendingDamage() - 1);
   if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
 }
 

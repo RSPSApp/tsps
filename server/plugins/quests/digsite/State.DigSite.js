@@ -137,6 +137,14 @@ function later(player, ticks, action) {
   })());
 }
 
+/** `later`, skipped when the player has left the tile meanwhile (walked off or teleported). */
+function laterIfStill(player, ticks, action) {
+  const start = player.getLocation().clone();
+  later(player, ticks, () => {
+    if (player.getLocation().equals(start)) action();
+  });
+}
+
 function init(api, quest) {
   shared.api = api;
   shared.core = api.core;
@@ -150,5 +158,5 @@ module.exports = {
   BRICKS_SEARCHED_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, LEARNT_ATTRIBUTES,
   STATE_VERSION,
   init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne,
-  dialogue, playerSays, npcSays, itemBox, later,
+  dialogue, playerSays, npcSays, itemBox, later, laterIfStill,
 };

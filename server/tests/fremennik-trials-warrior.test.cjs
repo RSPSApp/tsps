@@ -259,11 +259,11 @@ test("one NPC transforms through the forms with each form's line; form 4 takes t
   const swings = [];
   const animate = npc.performAnimation.bind(npc);
   npc.performAnimation = (a) => { swings.push(f.tick); return animate(a); };
-  // A restore works, then drains a tenth a tick (rsprox 1002313 t5162-5168: 36, 32, 29, 26, 23, 21).
+  // A restore works, then drains 1 a tick (Wiki: "1-2 every second"; 1002313 t5162-5168 drained faster).
   f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 36, true);
   const drained = [];
   for (let i = 0; i < 5; i++) { tick(f); drained.push(prayer(f)); }
-  assert.deepEqual(drained, [32, 29, 26, 23, 21]);
+  assert.deepEqual(drained, [35, 34, 33, 32, 31]);
   ticks(f, 10);
   assert.ok(swings.length >= 9, `form 4 swings every tick: ${swings}`);
   assert.ok(hp(f) >= 73 - 11, "for at most 1 a hit");

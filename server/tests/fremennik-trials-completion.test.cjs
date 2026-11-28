@@ -476,3 +476,24 @@ test("Brundt's hello menu has no Charos rename option (rsprox 1002313 t7563); Mo
   tick(g);
   assert.deepEqual(shown(g), { who: "StatementDialogue", text: "You'll have to get to know Mord a little better before you can travel with him." });
 });
+
+test("Askeladden on Waterbirth buys kegs for 700 each and trades parts for lobsters (Transcript:Askeladden)", async (t) => {
+  const f = actor(t, { stage: 8, trials: ALL_PASSED });
+  f.player.setLocation(new core.Location(2525, 3740, 0));
+  const inv = f.player.getInventory();
+  inv.adds(core.ItemIdentifiers.KEG_OF_BEER, 1).adds(core.ItemIdentifiers.KEG_OF_BEER, 1);
+  const lines = await playTalk(f, 8402, ["Ask what Askeladden is doing here", "YES", "Sell all Kegs"]);
+  assert.ok(lines.some((line) => line.startsWith("Wanna sell me kegs of beer for 700 gold coins each")), JSON.stringify(lines));
+  assert.equal(inv.getAmount(core.ItemIdentifiers.KEG_OF_BEER), 0);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.COINS), 1400);
+  inv.adds(core.ItemIdentifiers.DAGANNOTH_HIDE, 1).adds(core.ItemIdentifiers.SKULL_PIECE, 1);
+  await playTalk(f, 8402, ["Ask what Askeladden is doing here", "YES", "Trade all parts"]);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.DAGANNOTH_HIDE) + inv.getAmount(core.ItemIdentifiers.SKULL_PIECE), 0);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.LOBSTER), 2);
+});
+
+test("after Dragon Slayer II Torfinn plays his after-DS2 talk (review of #6942)", async (t) => {
+  const f = actor(t, { stage: 8, trials: ALL_PASSED });
+  QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "dragon_slayer_ii")?.complete?.(f.player, { scroll: false, experience: false });
+  assert.deepEqual(PM.emitNpcDialogueVariant({ player: f.player, npcId: 8131 }), { page: "Torfinn", variant: "after-dragon-slayer-ii-rellekka" });
+});

@@ -478,8 +478,8 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
 
 Wiki only / Ours:
 
-- Form 4 drains prayer every tick; restores work (1002313 t5151-5188: 36, 32, 29, 26, 23, 21 ...). Ours:
-  a tenth of the current points, at least 1, fitted to that series (Protect from Melee was on too).
+- Form 4 drains prayer 1 point a tick, the Wiki's "1-2 every second"; restores work. Recorded difference:
+  1002313 t5151-5188 drained faster from high points (36, 32, 29, 26, 23, 21 ..., Protect from Melee on).
 - Wiki (data ppj2xU): 10 minutes (1000 ticks) in form 3 and he leaves with the two data messages; the
   fight starts over. Not form 4: 1002313 fought it 1409 ticks (t5138-t6547) with no timeout.
 - After the quest Thorvald plays his own page's after-the-Trials talk (1002313 t7853), and the hut ladder

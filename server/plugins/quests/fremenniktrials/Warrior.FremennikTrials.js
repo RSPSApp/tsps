@@ -111,10 +111,12 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const TIMEOUT_TICKS = 1000;
   const TIMEOUT_FORM = 3;
   /**
-   * Form 4 drains prayer every tick (data 8Ne7ZC "quickly depletes"); restores still work. Ours: a tenth
-   * of the current points, at least 1, fitted to 1002313 t5151-5188 (36, 32, 29, 26, 23, 21 ...).
+   * Form 4 drains prayer (data 8Ne7ZC "quickly depletes"); restores still work. Wiki (The Fremennik
+   * Trials): "in intervals of 1-2 every second", so 1 point a tick (1.7 a second). Recorded difference:
+   * 1002313 t5151-5188 drained faster from high points (36, 32, 29, 26, 23, 21 ...), with Protect from
+   * Melee on.
    */
-  const PRAYER_DRAIN_FRACTION = 10;
+  const PRAYER_DRAIN_PER_TICK = 1;
 
   const MSG_NO_DROP = "You cannot drop items in this area."; // 1001646 t2291
   /** Ours: the standard death line for the Wiki's safe death in forms 1-3 (no capture). */
@@ -380,7 +382,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     const skills = player.getSkillManager();
     const prayer = skills.getCurrentLevel(Skill.PRAYER);
     if (state.form === LAST_FORM && prayer > 0) {
-      skills.setCurrentLevel(Skill.PRAYER, prayer - Math.max(1, Math.round(prayer / PRAYER_DRAIN_FRACTION)), true);
+      skills.setCurrentLevel(Skill.PRAYER, Math.max(0, prayer - PRAYER_DRAIN_PER_TICK), true);
     }
     if (state.form === TIMEOUT_FORM && ++state.formTicks >= TIMEOUT_TICKS) timeout(player, state);
   }

@@ -21,6 +21,8 @@ const NOT_COUNCIL = "the-non-council-members-";
 const NOT_COUNCIL_EXTRA = "-travelling-to-miscellania-during-the-trials";
 /** Waterbirth Island lies west of Rellekka's harbour. */
 const WATERBIRTH_MAX_X = 2580;
+/** Ungael lies far west of Rellekka's harbour. */
+const UNGAEL_MAX_X = 2400;
 
 /** Page -> its after-quest variant, or a function of the player for pages with more than one. */
 const AFTER = new Map([
@@ -41,7 +43,9 @@ const AFTER = new Map([
   ["Jarvald", (player) => onWaterbirth(player)
     ? "standard-dialogue-after-the-fremennik-trials-waterbirth-island" : "standard-dialogue-after-the-fremennik-trials-rellekka"],
   ["Haskell", "after-the-fremennik-trials-but-before-the-fremennik-exiles"],
-  ["Torfinn", "after-the-fremennik-trials-but-before-dragon-slayer-ii"],
+  // After Dragon Slayer II his page has its own talks, at Rellekka and on Ungael (west of Rellekka).
+  ["Torfinn", (player) => !questDone(player, "dragon_slayer_ii") ? "after-the-fremennik-trials-but-before-dragon-slayer-ii"
+    : player.getLocation().getX() < UNGAEL_MAX_X ? "after-dragon-slayer-ii-ungael" : "after-dragon-slayer-ii-rellekka"],
   ["Agnar", "after-the-fremennik-trials"],
   ["Yrsa", "after-the-fremennik-trials"],
   ["Peer the Seer", "standard-dialogue-after-the-fremennik-trials-without-a-skeletal-piece"],
@@ -183,6 +187,43 @@ const holdsNamed = (player, name) => inventory(player).getValidItems().some((ite
 const petRockKept = (player) => inventory(player).getAmount(core.ItemIdentifiers.PET_ROCK) > 0
   || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(core.ItemIdentifiers.PET_ROCK));
 
+/**
+ * Askeladden on Waterbirth after the quest (Transcript:Askeladden): kegs of beer for 700 coins each, and
+ * one cooked lobster per dagannoth part, all at once or one group at a time.
+ */
+const KEG_PRICE = 700;
+const PART_GROUPS = [
+  ["dagannoth hide"],
+  ["rock-shell chunk", "rock-shell shard", "rock-shell splinter"],
+  ["fibula piece", "ribcage piece", "skull piece"],
+  ["circular hide", "flattened hide", "stretched hide"],
+];
+const ALL_PARTS = PART_GROUPS.flat();
+const itemName = (item) => String(item?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
+const kegs = (player) => inventory(player).getAmount(core.ItemIdentifiers.KEG_OF_BEER);
+const hasParts = (player, names = ALL_PARTS) => names.some((name) => holdsNamed(player, name));
+const everyGroup = (player) => PART_GROUPS.every((names) => hasParts(player, names));
+
+function sellKegs(player, count) {
+  const sold = Math.min(count, kegs(player));
+  if (sold <= 0) return;
+  inventory(player).deleteNumber(core.ItemIdentifiers.KEG_OF_BEER, sold);
+  inventory(player).adds(core.ItemIdentifiers.COINS, sold * KEG_PRICE);
+}
+
+/** Each part named goes, and a lobster for each (to the floor if it should not fit). */
+function tradeParts(player, names) {
+  const inv = inventory(player);
+  let traded = 0;
+  inv.getItems().forEach((item, slot) => {
+    if (!item || !names.includes(itemName(item))) return;
+    traded += Math.max(1, item.getAmount?.() ?? 1);
+    inv.setItem(slot, new core.Item(-1, 0));
+  });
+  inv.refreshItems();
+  if (traded > 0) QuestRuntime.giveReward(player, core.ItemIdentifiers.LOBSTER, traded);
+}
+
 /** Condition text -> answer, for the pages above only. */
 const CONDITIONS = new Map([
   ["If the player's inventory is full:", (player) => freeSlots(player) <= 0],
@@ -196,6 +237,19 @@ const CONDITIONS = new Map([
   // Brundt's "(Charm) Can I have a new name?" ends on "[new Fremennik name] [honorific]": ours has no
   // rename, so the option stays hidden (live showed four options, 1002313 t7563).
   ["If the player is wearing a ring of Charos(a):", () => false],
+  ["If the player has space in their inventory:", (player) => freeSlots(player) > 0],
+  ["If the player doesn't have any Kegs of Beer or animal parts in their inventory:", (player) => !kegs(player) && !hasParts(player)],
+  ["If the player only has Kegs of Beer in their inventory:", (player) => kegs(player) > 0 && !hasParts(player)],
+  ["If the player only has animal parts in their inventory:", (player) => !kegs(player) && hasParts(player)],
+  ["If the player has both Kegs of Beer and animal parts in their inventory:", (player) => kegs(player) > 0 && hasParts(player)],
+  ["If the player has no more Kegs of beer to sell:", (player) => kegs(player) <= 0],
+  ["If the player has more Kegs of beer to sell:", (player) => kegs(player) > 0],
+  ["If the player has doesn't have every type of animal part to sell:", (player) => !everyGroup(player)],
+  ["If the player has every type of animal part to sell:", (player) => everyGroup(player)],
+  ["If the player has any regular Dagannoth hides in their inventory:", (player) => hasParts(player, PART_GROUPS[0])],
+  ["If the player has any Rock-shell chunks, Rock-shell shards, or Rock-shell splinters in their inventory:", (player) => hasParts(player, PART_GROUPS[1])],
+  ["If the player has any Fibula pieces, Ribcage pieces, or Skull pieces in their inventory:", (player) => hasParts(player, PART_GROUPS[2])],
+  ["If the player has any Circular hides, Flattened hides, or Stretched hides in their inventory:", (player) => hasParts(player, PART_GROUPS[3])],
 ]);
 const HAS_ITEM = /^If the player has (?:an? )?([a-z' -]+):$/i;
 
@@ -217,10 +271,23 @@ const ACTIONS = new Map([
   ["-DoHQL", (player) => inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE)],
   // What does not fit goes on the floor: the coins are already paid (QuestRuntime.giveReward).
   ["7l2lk5", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1)],
+  ["w-VJub", (player) => sellKegs(player, kegs(player))],
+  ["Y5BiSE", (player) => tradeParts(player, ALL_PARTS)],
+  ["Lg0hW-", (player) => tradeParts(player, PART_GROUPS[0])],
+  ["nEmUve", (player) => tradeParts(player, PART_GROUPS[1])],
+  ["xYgTeC", (player) => tradeParts(player, PART_GROUPS[2])],
+  ["riWfdL", (player) => tradeParts(player, PART_GROUPS[3])],
 ]);
+
+/** "You sell Askeladden a Keg of Beer." is the one-keg sale itself (its line still shows). */
+const SELL_ONE_KEG = new Set(["8XXesy", "p60THq"]);
 
 function handleAction(event) {
   ensurePages();
+  if (event.kind === "message" && SELL_ONE_KEG.has(event.stepId) && event.player && questComplete(event.player)) {
+    sellKegs(event.player, 1);
+    return;
+  }
   const act = ACTIONS.get(event.stepId);
   if (!act || !event.player || !pageById.has(event.npcId) || !questComplete(event.player)) return;
   event.handled = true;

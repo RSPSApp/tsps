@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * Elnock Inquisitor (npc 5734) in Puro-Puro: the once-per-account equipment gift (butterfly
- * net, 7 impling jars, an impling scroll) on Talk-to, then his Wiki transcript, and the four
- * jar exchanges from Impetuous Impulses
+ * Elnock Inquisitor (npc 5734) in Puro-Puro: his Wiki transcript on Talk-to, the once-per-account
+ * equipment gift (butterfly net, 7 impling jars, an impling scroll) its "spare equipment" option
+ * hands over (rsprox database 67 and 1104), and the four jar exchanges from Impetuous Impulses
  * (https://oldschool.runescape.wiki/w/Impetuous_Impulses#Elnock's_Exchange).
  *
  * Trade opens Elnock's Exchange (interface 540), as rsprox captures (rev 237) show: the four
@@ -44,6 +44,12 @@ const WHEAT_XP_OFF_STEP = "0SHgjt";
 const WHEAT_XP_ON_STEP = "tkBmXQ";
 const WHEAT_ON_CONDITION = "If the player turned Strengh XP on for pushing wheat:";
 const WHEAT_OFF_CONDITION = "If the player turned Strengh XP off for pushing wheat:";
+/** His "spare equipment" answer: the three conditions, as the export words them, and the hand-over step. */
+const KIT_CLAIMED_CONDITION = "If the player has already recieved free equiment from Elnock before:";
+const KIT_NO_ROOM_CONDITION =
+  "If the player has not recieved free equipment from Elnock before and does not have enough inventory space:";
+const KIT_CONDITION = "If the player has not recieved free equipment from Elnock before:";
+const KIT_STEP = "YbxoJ0";
 const SCROLL_CONDITION = "If the player has an Impling scroll in their inventory:";
 /** The "Yes, please" outcome of his scroll offer, and the line the transcript attaches to it. */
 const SCROLL_STEP = "ttn9iM";
@@ -78,9 +84,11 @@ const SELECTED_ATTRIBUTE = "impetuous-impulses:elnex";
 let core;
 let trades;
 let jarIds;
+let kit;
 
 function build(coreApi) {
   const I = coreApi.ItemIdentifiers;
+  kit = [[I.BUTTERFLY_NET, 1], [I.IMPLING_JAR, 7], [I.IMPLING_SCROLL, 1]];
   jarIds = [I.BABY_IMPLING_JAR, I.YOUNG_IMPLING_JAR, I.GOURMET_IMPLING_JAR, I.EARTH_IMPLING_JAR,
     I.ESSENCE_IMPLING_JAR, I.ECLECTIC_IMPLING_JAR, I.NATURE_IMPLING_JAR, I.MAGPIE_IMPLING_JAR,
     I.NINJA_IMPLING_JAR, I.DRAGON_IMPLING_JAR, I.LUCKY_IMPLING_JAR, I.CRYSTAL_IMPLING_JAR];
@@ -182,29 +190,26 @@ function trade(player, key, recharge = null) {
   return true;
 }
 
+const claimed = (player) => player.getAttribute(GIFT_ATTRIBUTE) === true;
+/** None of the kit stacks: a slot for the net, each jar and the scroll. */
+const hasRoomForKit = (player) =>
+  player.getInventory().getFreeSlots() >= kit.reduce((sum, [, amount]) => sum + amount, 0);
+
+/** The free equipment, once per account. His transcript says why when there is none to give. */
 function gift(player) {
-  const I = core.ItemIdentifiers;
-  if (player.getAttribute(GIFT_ATTRIBUTE)) {
-    player.sendMessage("Elnock has no more equipment to spare.");
-    return false;
-  }
-  const items = [[I.BUTTERFLY_NET, 1], [I.IMPLING_JAR, 7], [I.IMPLING_SCROLL, 1]];
-  const needed = items.reduce((sum, [, amount]) => sum + amount, 0);
-  if (player.getInventory().getFreeSlots() < needed) {
-    player.sendMessage("You need more free inventory space for Elnock's equipment.");
-    return false;
-  }
-  for (const [id, amount] of items) player.getInventory().adds(id, amount);
+  if (claimed(player) || !hasRoomForKit(player)) return false;
+  for (const [id, amount] of kit) player.getInventory().adds(id, amount);
   player.setAttribute(GIFT_ATTRIBUTE, true);
-  player.sendMessage("Elnock Inquisitor gives you a butterfly net, 7 impling jars and an impling scroll.");
   return true;
 }
 
-/** The gift once; after that his transcript plays. */
-function talk({ player }) {
-  if (player.getAttribute(GIFT_ATTRIBUTE)) return false;
-  gift(player);
-  return true;
+/** Which of his three "spare equipment" answers applies. */
+function kitCondition({ player, npcId, text }) {
+  if (npcId !== ELNOCK_NPC_ID) return null;
+  if (text === KIT_CLAIMED_CONDITION) return claimed(player);
+  if (text === KIT_NO_ROOM_CONDITION) return !claimed(player) && !hasRoomForKit(player);
+  if (text === KIT_CONDITION) return !claimed(player) && hasRoomForKit(player);
+  return null;
 }
 
 /**
@@ -256,19 +261,24 @@ function wheatCondition({ player, npcId, text }) {
   // The transcript reads "If the player has an Impling scroll in their inventory:" but its steps are
   // what he says to someone who does NOT have one, so the branch runs on the opposite answer: with
   // the scroll in hand the step is skipped and his six-option menu follows. Leaving it unanswered
-  // offers the scroll every time and ends the conversation there.
-  if (text === SCROLL_CONDITION) return !player.getInventory().containsNumber(core.ItemIdentifiers.IMPLING_SCROLL);
+  // offers the scroll every time and ends the conversation there. Someone who has not had his kit yet
+  // gets the menu too (rsprox database 1104, tick 715): both answers to the offer end the talk, so it
+  // would keep them from the "spare equipment" option.
+  if (text === SCROLL_CONDITION) {
+    return claimed(player) && !player.getInventory().containsNumber(core.ItemIdentifiers.IMPLING_SCROLL);
+  }
   return null;
 }
 
-const HANDLED_STEPS = new Set([WHEAT_XP_OFF_STEP, WHEAT_XP_ON_STEP, SCROLL_STEP, PROMPT_GAP_STEP]);
+const HANDLED_STEPS = new Set([WHEAT_XP_OFF_STEP, WHEAT_XP_ON_STEP, SCROLL_STEP, PROMPT_GAP_STEP, KIT_STEP]);
 
-/** Confirming either wheat outcome sets the toggle; the scroll and the prompt gap are handled too. */
-function wheatAction(event) {
+/** Confirming either wheat outcome sets the toggle; the kit, the scroll and the prompt gap are handled too. */
+function dialogueAction(event) {
   if (event.npcId !== ELNOCK_NPC_ID || !HANDLED_STEPS.has(event.stepId)) return;
   if (event.stepId === WHEAT_XP_OFF_STEP) Wheat.setXpEnabled(event.player, false);
   else if (event.stepId === WHEAT_XP_ON_STEP) Wheat.setXpEnabled(event.player, true);
   else if (event.stepId === SCROLL_STEP) giveScroll(event.player);
+  else if (event.stepId === KIT_STEP) gift(event.player);
   // PROMPT_GAP_STEP needs no work of its own: marking it handled is the whole fix, because a
   // handled action carries on with the rest of the branch instead of ending it.
   event.handled = true;
@@ -293,8 +303,9 @@ function registerElnock(api) {
   api.onNpcDialogueVariant(variant);
   api.onCustomEvent("npc-dialogue:choice", onChoice);
   api.onNpcDialogueCondition(wheatCondition);
-  api.onCustomEvent("npc-dialogue:action", wheatAction);
-  api.onNpcInteraction("Elnock Inquisitor", { "Talk-to": talk, Trade: openExchange });
+  api.onNpcDialogueCondition(kitCondition);
+  api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onNpcInteraction("Elnock Inquisitor", { Trade: openExchange });
   api.onInterfaceActionButton(SHOP_FRAME_UID, selectOffer);
   api.onInterfaceActionButton(CONFIRM_UID, confirmOffer);
 }
@@ -302,10 +313,11 @@ function registerElnock(api) {
 module.exports = registerElnock;
 Object.assign(module.exports, {
   init, gift, trade, GIFT_ATTRIBUTE,
-  wheatCondition, wheatAction, variant, onChoice,
+  wheatCondition, dialogueAction, variant, onChoice,
   _test: {
-    init, gift, trade, talk, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,
-    MISSING_JARS_MESSAGE, wheatCondition, wheatAction, ELNOCK_NPC_ID,
+    init, gift, trade, kitCondition, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,
+    MISSING_JARS_MESSAGE, wheatCondition, dialogueAction, ELNOCK_NPC_ID,
+    KIT_CLAIMED_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CONDITION, KIT_STEP,
     WHEAT_ON_CONDITION, WHEAT_OFF_CONDITION, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP,
     variant, onChoice, taught, TAUGHT_ATTRIBUTE, BEFORE_LEARNING, AFTER_LEARNING, TEACH_OPTION,
     SCROLL_CONDITION, SCROLL_STEP, SCROLL_MESSAGE, PROMPT_GAP_STEP, giveScroll, HANDLED_STEPS,

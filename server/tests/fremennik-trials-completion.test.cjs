@@ -522,3 +522,13 @@ test("Torfinn after Dragon Slayer II answers by what he holds (review of #6942)"
   assert.equal(ask("If the player has items in Torfinn's collection:"), false);
   assert.equal(ask("If the player does not have items in Torfinn's collection:"), true);
 });
+
+test("after Dragon Slayer II Torfinn's 'Yes please.' sails to Ungael (review of #6942)", async (t) => {
+  const f = actor(t, { stage: 8, trials: ALL_PASSED });
+  f.player.setLocation(new core.Location(2640, 3696, 0));
+  QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "dragon_slayer_ii")?.complete?.(f.player, { scroll: false, experience: false });
+  await playTalk(f, 8131, ["Yes please."]);
+  for (let i = 0; i < 14; i++) tick(f);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2277, 4034, 0]);
+});

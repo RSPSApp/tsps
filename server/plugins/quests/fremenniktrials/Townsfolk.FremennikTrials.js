@@ -299,6 +299,21 @@ function handleAction(event) {
   act(event.player);
 }
 
+/**
+ * Torfinn after Dragon Slayer II: his "Yes please." branch ends before its "Player is transported to ..."
+ * step (Transcript:Torfinn writes {{tact|end}} first), so the runner never reaches it. The trip (the
+ * ferries' ungael / ungael-back routes) starts as the player's line is continued.
+ */
+const TORFINN_YES = "Yes please.";
+function torfinnTrip(event) {
+  ensurePages();
+  const { player, npcId } = event;
+  if (!player || pageById.get(npcId) !== "Torfinn" || String(event.text ?? "") !== TORFINN_YES) return;
+  if (!questComplete(player) || !questDone(player, "dragon_slayer_ii")) return;
+  const route = player.getLocation().getX() < UNGAEL_MAX_X ? "ungael-back" : "ungael";
+  event.after = () => api.emitCustomEvent("ferries:travel", { player, route });
+}
+
 function ensurePages() {
   if (pageById) return;
   ({ byId: pageById, notCouncil: notCouncilById } = pagesById(require("../../../data/definitions/npc-dialogue-index.json")));
@@ -312,4 +327,5 @@ module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", brundtBox);
   api.onCustomEvent("npc-dialogue:menu", brundtMenu);
+  api.onCustomEvent("npc-dialogue:line", torfinnTrip);
 };

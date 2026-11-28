@@ -165,7 +165,7 @@ test("the notices (Icy Path Area, Death Plateau) only inform", () => {
 });
 
 // rsprox local 1002252 ticks 2398-2403 and 1002220: the Wilderness's own screen (475), answered with a pause button.
-test("the Wilderness warning (7) opens wilderness_warningscreen, answered with a pause button, counted on Yes", () => {
+test("the Wilderness warning (7) opens wilderness_warningscreen, answered with a pause button, counted on either answer", () => {
   const player = createPlayer();
   let went = 0, stayed = 0;
   const answers = { proceed: () => { went++; }, stayOut: () => { stayed++; } };
@@ -181,12 +181,19 @@ test("the Wilderness warning (7) opens wilderness_warningscreen, answered with a
   const pause = (sub) => { const e = { player, groupId: 475, childId: 1, action: sub }; for (const h of hooks.clicks) h(e); return e; };
   assert.equal(pause(0).handled, true);
   assert.deepEqual([went, stayed], [0, 1], "sub 0 is No");
-  assert.equal(Shared.state(player, 7), 0, "No counts nothing");
+  assert.equal(Shared.state(player, 7), 1, "No counts the showing too (Wiki, Doomsayer; 1002252 tick 2401 didn't)");
 
   show(player, 7, answers);
   pause(1);
   assert.deepEqual([went, stayed], [1, 1], "sub 1 is Yes");
-  assert.equal(Shared.state(player, 7), 1, "Yes counts the showing (recorded 3 -> 4)");
+  assert.equal(Shared.state(player, 7), 2, "Yes counts the showing (recorded 3 -> 4)");
+
+  // The Wiki's way to the toggle: click the entrance and answer No until it appears.
+  const nos = createPlayer();
+  for (let i = 0; i < 6; i++) { show(nos, 7, answers); const e = { player: nos, groupId: 475, childId: 1, action: 0 }; for (const h of hooks.clicks) h(e); }
+  nos.log.length = 0;
+  show(nos, 7, answers);
+  assert.ok(nos.log.includes(`sendInterfaceDisplayState ${(475 << 16) | 13} false`), "six Nos: the 7th showing offers the toggle");
 
   player.setAttribute(Shared.stateAttribute(7), 6);
   player.log.length = 0;

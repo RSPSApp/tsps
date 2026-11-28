@@ -115,7 +115,10 @@ The gate between the zombies and the chaos druids (`membergatel` 1727 and `membe
 Going north, the Wilderness warning comes first (`WildernessGate.EdgevilleDungeon.js`, rsprox local 1002252 ticks
 2395-2404 and 1002220): warning 7's own screen, `wilderness_warningscreen` (475), with the gate shut.
 - **No** (pause button 475:1, sub 0) closes it and the gate stays shut; the next Open asks again.
-- **Yes** (sub 1) counts a showing (`cws_warning_7`, 3 to 4 recorded) and the gate opens the tick after.
+- **Yes** (sub 1) opens the gate the tick after.
+- Either answer counts a showing (`cws_warning_7`; 3 to 4 recorded on Yes). The Wiki (Doomsayer) says the toggle
+  comes after seven showings and that answering No is a quick way to get it. **Recorded difference:** the one
+  recorded No (local 1002252 tick 2401) left the count unchanged.
 - Once shown 6 times the screen offers its toggle (475:13); toggled off, or going south, the gate opens at once.
 
 North of it, from y 9920, is the Wilderness (single-way). The chaos druids there are in

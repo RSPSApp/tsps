@@ -152,7 +152,7 @@ test("going north, the Wilderness warning comes first; No leaves the gate shut",
   tick(3);
   assertClosed();
   assert.deepEqual(at(player), SOUTH);
-  assert.equal(Shared.state(player, 7), 0, "No counts nothing");
+  assert.equal(Shared.state(player, 7), 1, "No counts the showing (Wiki, Doomsayer)");
 });
 
 test("going north, Yes counts a showing and opens the gate the tick after", (t) => {

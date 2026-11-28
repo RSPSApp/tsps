@@ -15,7 +15,7 @@
  * (this plugin off) carries on as if warned.
  *
  * The Wilderness's own screen (warning 7, wilderness_warningscreen) is answered with a pause button and counts a
- * showing on Yes; see openPause.
+ * showing on either answer; see openPause.
  *
  * As captured: Shantay Pass (docs/shantay-pass.md), the Lumbridge cellar hole and the Observatory
  * stairs count their varbit up to 6; the fairy ring's warning sets its varbit on Confirm. Loc teleports
@@ -68,7 +68,7 @@ function open(player, entry, texts) {
 /**
  * A pause-button screen (the Wilderness's 475), as recorded: the warning's id, the modal opened, the screen with its
  * toggle hidden until it has been shown enough, its message, then both answers enabled. Its showing is counted
- * on Yes (cws_warning_7 3 -> 4 on sub 1, nothing on sub 0), not when it opens.
+ * when it is answered (cws_warning_7 3 -> 4 on Yes), not when it opens; No counts too (see pauseClick).
  */
 function openPause(player, entry, texts) {
   const id = entry.pauseInterfaceId;
@@ -139,13 +139,13 @@ function pauseClick(event, entry, child) {
   pending.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
   if (open?.entry !== entry) return;
-  if (Number(event.action) !== PAUSE_YES) {
-    open.stayOut();
-    return;
-  }
+  // Either answer counts the showing: the Wiki (Doomsayer) says the toggle comes "after the seventh time they are
+  // seen", and to get it sooner, click "No" until it appears. Recorded difference: rsprox local 1002252 tick 2401
+  // (the only recorded No) left cws_warning_7 unchanged. Yes counts on the answer tick, as recorded (2403: 3 -> 4).
   const shown = Shared.state(player, entry.warning);
   if (entry.varbit !== null && shown < Shared.SHOWN_ENOUGH) Shared.setState(player, entry.warning, shown + 1);
-  open.proceed();
+  if (Number(event.action) === PAUSE_YES) open.proceed();
+  else open.stayOut();
 }
 
 function click(event) {

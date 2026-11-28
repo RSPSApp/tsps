@@ -177,9 +177,9 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
     if (index < count) {
       // While Sigli's bowstring is wanted the earlier links answer the bowstring question (Wiki).
       if (bowPhase && link.bow) return { kind: "again", variant: link.bow };
-      // Thora's request heard and nothing held: only Thora, who wants the note, reminds; the earlier
-      // links are asked where it is (rsprox 1002313 t3069-t3600, every request heard and the items
-      // dropped). Askeladden sells it again below.
+      // Thora's request heard: only Thora, who wants the note, reminds; the earlier links (holding none
+      // of their own or later items, see "after" above) are asked where it is (rsprox 1002313
+      // t3069-t3600, every request heard and the items dropped). Askeladden sells it again below.
       if (count > THORA && index < THORA && link.promise) return { kind: "again", variant: link.promise };
       // A link with no reminder repeats its request. With every request heard and no chain item
       // held (one was lost), that is Askeladden selling the note again (Wiki).

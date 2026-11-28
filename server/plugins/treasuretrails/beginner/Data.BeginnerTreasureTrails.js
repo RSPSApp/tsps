@@ -55,7 +55,9 @@ function load(core) {
     const outfit = outfitId == null ? null : C.getDbRow(outfitId);
     const equipment = outfit ? C.getDbColumns(outfit.tableId).filter(name => name.startsWith("wearpos_") && !name.includes("param"))
       .flatMap(name => outfit.column(C.getDbColumn(outfit.tableId, name))).filter(id => id >= 0) : [];
-    steps.push({ ...step(row, "emote"), emote: EMOTE_SLOTS[index], radius: EMOTE_RADII[index], equipment });
+    const stashLoc = value(row, "hidey_hole_loc");
+    const stash = stashLoc == null ? null : { locId: stashLoc, location: coordinate(value(row, "hidey_hole_coord")) };
+    steps.push({ ...step(row, "emote"), emote: EMOTE_SLOTS[index], radius: EMOTE_RADII[index], equipment, stash });
   }
   const hotcold = table("cluehelper_clue_hotcold").map(row => step(row, "hotcold-target"));
   const tasks = table("cluehelper_clue_skillchallenge").map((row, index) => ({ ...step(row, "charlie-task"), itemId: core.ItemIdentifiers[CHARLIE_ITEMS[index]] }));

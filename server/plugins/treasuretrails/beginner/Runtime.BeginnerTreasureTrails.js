@@ -3,12 +3,16 @@
 const { randomUUID } = require("node:crypto");
 const Data = require("./Data.BeginnerTreasureTrails");
 const { playDig } = require("../trails/Dig.TreasureTrails");
+const Dialogue = require("../trails/Dialogue.TreasureTrails");
 const { TIERS, completedAttribute, sharedCompletedCount } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
 const COUNT_VARBIT_NAME = "collection_clues_beginner_completed";
 // The cache's collection log category name.
 const CATEGORY_NAME = "Beginner Treasure Trails";
+// Wiki Transcript:Uri, as the other tiers' Uri plays it; the line is the fallback.
+const URI_REFUSAL_VARIANT = "speaking-with-another-player-s-uri-or-with-incorrect-attire";
+const URI_REFUSAL = "I do not believe we have any business, Comrade.";
 let api;
 let core;
 let catalogue;
@@ -127,6 +131,11 @@ function dialogue(player, npcId, lines, onEnd) {
   player.getDialogueManager().startDialogues(chain);
 }
 
+function refuseUri(player, npc, npcId) {
+  const said = Dialogue.lines(Dialogue.transcript(player, npc, npcId, URI_REFUSAL_VARIANT));
+  Dialogue.play(player, npcId, said.length ? said : [{ npc: URI_REFUSAL }]);
+}
+
 function talk(event) {
   if (event.handled) return;
   const { player, npcId, npc } = event;
@@ -135,9 +144,15 @@ function talk(event) {
   if (npcId === data().uri) {
     const active = uris.get(player);
     if (!active || active.npc !== npc) return;
-    const trail = stillHeld(player, active.trail);
-    if (!trail || !emoteReady(player, trail.step)) { dismissUri(player); return; }
+    // Handled either way: falling through plays Uri's transcript, which announces a new clue.
     event.handled = true;
+    const trail = stillHeld(player, active.trail);
+    if (!trail || !emoteReady(player, trail.step)) {
+      refuseUri(player, npc, npcId);
+      // He waits for the outfit to go back on; without the clue he has no reason to stay.
+      if (!trail) dismissUri(player);
+      return;
+    }
     dialogue(player, npcId, ["Well done, you've completed the challenge!"], () => {
       const current = stillHeld(player, trail);
       if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current);
@@ -306,6 +321,8 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api = pluginApi;
   core = api.core;
   catalogue = null;
+  // Beginner trails also run on free worlds, where TreasureTrails never attaches the transcripts.
+  Dialogue.attach(api);
   api.persistAttribute(COMPLETED_ATTRIBUTE, 0);
   for (const tier of TIERS) api.persistAttribute(completedAttribute(tier), 0);
   api.onItemAction("Clue scroll (beginner)", { Read: read, "Check steps": checkSteps });

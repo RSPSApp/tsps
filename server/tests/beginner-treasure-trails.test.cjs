@@ -53,6 +53,7 @@ function fixture() {
     event: (slot = 0) => ({player, slot, item: items[slot], itemId: items[slot]?.getId()}),
     move: target => { position = new core.Location(target.x, target.y, target.z); },
     finish: () => { for (const d of chain.getDialogues().values()) if (d instanceof core.ActionDialogue) d.send(player); },
+    said: () => [...chain.getDialogues().values()].filter(d => d instanceof core.NpcDialogue).map(d => d.getText()),
   };
 }
 
@@ -232,6 +233,40 @@ test("all six emote clues require location, actual equipment and talking to pers
   }
 });
 
+// Wiki Transcript:Uri; a medium Uri stays after refusing (rsprox 235/1060). Unhandled, the click would
+// reach Uri's success transcript, which announces a new clue that was never given.
+test("Uri refuses a player out of the outfit and waits for it to go back on",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  f.worn.push(new core.Item(1153,1)); // anything else worn is allowed
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);assert.ok(uri);
+  const taken=f.worn.shift();
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, Comrade."]);
+  f.finish();
+  assert.notEqual(uri.removed,true,"he stays");
+  assert.equal(f.items[0].getId(),23182,"no step is completed");
+  f.worn.push(taken);
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);f.finish();
+  assert.equal(f.items[0].getId(),23245);assert.equal(uri.removed,true);
+});
+
+test("Uri refuses and leaves once the clue he came for is gone",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);
+  f.items[0]=null;
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, Comrade."]);
+  assert.equal(uri.removed,true);
+});
+
 test("canonical rewards cover all items with an exact full weighted probability table",()=>{
   assert.equal(Rewards.TABLE.entries.length,74);
   assert.equal(Rewards.TABLE.entries.reduce((sum,e)=>sum+e.weight,0),Rewards.TABLE.out_of);
@@ -374,4 +409,21 @@ test("impling clue ownership uses the beginner capacity query without changing e
     f.items[1]=new core.Item(24361,1);assert.equal(C.ownsClue(f.player,"BEGINNER"),true);
     f.items[2]=new core.Item(core.ItemIdentifiers.CLUE_SCROLL_EASY_,1);assert.equal(C.ownsClue(f.player,"EASY"),true);
   }finally{Object.assign(C.H,previous);}
+});
+
+test("Uri's refusal is read from his Wiki transcript",()=>{
+  const f=fixture();
+  const asked=[];
+  f.api.onCustomEvent("npc-dialogue:start",request=>{
+    asked.push([request.npcId,request.variant,request.exact]);
+    request.select([{npc:"A line from the transcript."}]);
+  });
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  Runtime.emote({player:f.player,slot:step.emote});
+  f.worn.shift();
+  f.talk(trail,Runtime.data().uri,f.spawned.at(-1));
+  assert.deepEqual(asked,[[Runtime.data().uri,"speaking-with-another-player-s-uri-or-with-incorrect-attire",true]]);
+  assert.deepEqual(f.said(),["A line from the transcript."]);
 });

@@ -44,7 +44,6 @@ module.exports = {
     mediumChance: Wheat.mediumChance,
     rollTier: Wheat.rollTier,
     pushThrough: Wheat.pushThrough,
-    process: Wheat.process,
     cancel: Wheat.cancel,
     TIERS: Wheat.TIERS,
     pushes: Wheat.pushes,

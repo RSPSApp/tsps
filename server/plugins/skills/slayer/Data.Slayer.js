@@ -242,6 +242,19 @@ function npcCountsFor(taskId, npcId, npcName) {
   return npcTaskId(npcId) === taskId || get().namedTaskNpcs.get(taskId)?.has(npcName) === true;
 }
 
+/**
+ * Every task an NPC counts for: its param 50, plus the named tasks whose monsters include it (some
+ * monsters carry another value there — a fever spider and an araxyte both hold 4 — so the named
+ * list in slayer-masters.json is the only link those tasks have).
+ */
+function npcTaskIdsFor(npcId, npcName) {
+  const tasks = new Set();
+  const taskId = npcTaskId(npcId);
+  if (taskId > 0) tasks.add(taskId);
+  for (const [task, names] of get().namedTaskNpcs) if (names.has(npcName)) tasks.add(task);
+  return tasks;
+}
+
 const taskMonsters = new Map();
 
 /**
@@ -289,6 +302,7 @@ module.exports = {
   npcTaskId,
   isBossNpc,
   npcCountsFor,
+  npcTaskIdsFor,
   isTaskMonster,
   taskLevel,
   taskQuests,

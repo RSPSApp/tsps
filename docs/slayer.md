@@ -482,6 +482,26 @@ Konar's lines are the Wiki's.
 | `::slayertask <amount> <task>` | Sets a task outright |
 | `::mortimertasks <amount>` | Sets how many Mortimer tasks are done (modifier unlocks, third choice) |
 
+## Slayer Kill Log
+
+The gem's Log and the ring's Rub → Open Log open the `kill_log` interface (549) with 54 Slayer rows
+under the title "Slayer Kill Log" (Log.Slayer.js). Rows and columns are captured, not derived: rsprox
+2905 (rev 230) shows the open (`if_opensub com=161:16 id=549`, `if_setevents_v1 com=549:16 start=0
+end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills array and a streak array —
+which rev 242's script 9525 takes. Rev 242's own capture (rsprox 4083) passes the same script 54
+rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
+and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
+the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+`slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
+carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
+filter splits a row where live splits one task into several (Basilisk knights out of
+Basilisks, Spiritual mages/rangers/warriors out of Spiritual Creatures, Vyrewatch out of Vampyres)
+and a separate row covers the superiors themselves. The log is not every Slayer task: Hellhounds,
+Dagannoths, cows, goblins and the other low-tier tasks have no row on live either, so they have none
+here. Every logged monster the player kills counts, on task or not (Wiki: the log records "every
+kill"), kept per player in `slayer:kill-log`; the streak is the kills since that row's own Reset
+Streak (`slayer:kill-log-bases`), the boss log's model.
+
 ## Not built
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
@@ -490,5 +510,5 @@ Konar's lines are the Wiki's.
   Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
   making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** the gem's, ring's and helmet's Partner and Log, killerwatts, fever
+- **Equipment and monsters:** the gem's, ring's and helmet's Partner (#6960), killerwatts, fever
   spiders, harpie bug swarms and mogres. Zygomites don't regenerate.

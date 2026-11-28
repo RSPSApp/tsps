@@ -28,8 +28,18 @@ const STREAK_BASES_ATTRIBUTE = "kill-log:streak-bases";
 const KILLCOUNTS_SCRIPT = 9525;
 const FLAG_OP1 = 1 << 1;
 const AWAKENED_STREAK = -1;
+/**
+ * A log with no data file here asks its owner for the rows: another plugin handles
+ * `kill-log:rows` { player, owner, log, rows, title } and fills them (the Slayer Kill Log,
+ * Log.Slayer.js). Its rows carry their own `count` and `streak` instead of a varp, and its Reset
+ * Streak op comes back through `kill-log:reset` { player, owner, log, name } for that plugin to
+ * persist before the log is drawn again.
+ */
+const ROWS_EVENT = "kill-log:rows";
+const RESET_EVENT = "kill-log:reset";
 
 let core = null;
+let api = null;
 let ids = null;
 /** The log each player has open: { owner, log, rows, pending } (pending: the row whose reset was clicked). */
 const openLogs = new WeakMap();
@@ -50,8 +60,9 @@ function resolveIds() {
   return ids;
 }
 
-/** The owner's count for one row: the value of its kill-count varp. */
+/** The owner's count for one row: the provider's own figure, or the value of its kill-count varp. */
 function kills(owner, row) {
+  if (Number.isInteger(row.count)) return Math.max(0, row.count);
   const varp = resolveIds().varps.get(row.varp);
   if (!Number.isInteger(varp)) return 0;
   return Math.max(0, Number(owner.getPacketSender().getVarp(varp)) || 0);
@@ -69,6 +80,7 @@ function streakKills(owner, rows, row) {
 }
 
 function streak(owner, rows, row) {
+  if (Number.isInteger(row.streak)) return row.streak;
   if (row.streakOf) return AWAKENED_STREAK;
   const base = Number(streakBases(owner)[row.name]) || 0;
   return Math.max(0, streakKills(owner, rows, row) - base);
@@ -83,23 +95,43 @@ function draw(player, state) {
     rows.map((row) => row.name),
     rows.map((row) => kills(owner, row)),
     rows.map((row) => streak(owner, rows, row)),
-    DATA[state.log].title,
+    state.title,
     canReset,
   );
 }
 
+/** The rows a log draws: this plugin's own data file, or the plugin that owns the log. */
+function source(owner, log) {
+  const data = DATA[log];
+  if (data) return { rows: data.rows, title: data.title };
+  const request = { player: owner, owner, log, rows: [], title: "" };
+  api?.emitCustomEvent(ROWS_EVENT, request);
+  return request.rows.length > 0 ? { rows: request.rows, title: request.title } : null;
+}
+
 function openLog(event) {
   const { player, owner = player, log = "boss" } = event ?? {};
-  const rows = DATA[log]?.rows;
-  if (!player || !rows) return;
+  if (!player) return;
+  const from = source(owner, log);
+  if (!from) return;
   const { interface: group, reset } = resolveIds();
   const sender = player.getPacketSender();
-  const state = { owner, log, rows, pending: null };
+  const state = { owner, log, rows: from.rows, title: from.title, pending: null };
   openLogs.set(player, state);
   sender.sendInterface(group);
-  if (owner === player) sender.sendInterfaceFlagsRange(reset, 0, rows.length - 1, FLAG_OP1);
+  if (owner === player) sender.sendInterfaceFlagsRange(reset, 0, from.rows.length - 1, FLAG_OP1);
   draw(player, state);
   event.handled = true;
+}
+
+/** Draws an open log again from fresh rows, after the log's owner changed them. */
+function redraw(player, state) {
+  const from = source(state.owner, state.log);
+  if (from) {
+    state.rows = from.rows;
+    state.title = from.title;
+  }
+  draw(player, state);
 }
 
 /** The open log, while the kill log is still the player's modal. */
@@ -129,6 +161,12 @@ function confirmReset(event) {
   const row = state.pending;
   state.pending = null;
   if (!row || state.owner !== event.player) return;
+  // A provider's rows reset through it: its own figures come back on the redraw.
+  if (!DATA[state.log]) {
+    api?.emitCustomEvent(RESET_EVENT, { player: event.player, owner: state.owner, log: state.log, name: row.name });
+    redraw(event.player, state);
+    return;
+  }
   const bases = { ...streakBases(event.player) };
   bases[row.name] = streakKills(event.player, state.rows, row);
   event.player.setAttribute(STREAK_BASES_ATTRIBUTE, bases);
@@ -142,8 +180,9 @@ function cancelReset(event) {
   state.pending = null;
 }
 
-function init(api) {
-  core = api.core;
+function init(pluginApi) {
+  api = pluginApi;
+  core = pluginApi.core;
 }
 
 module.exports = {

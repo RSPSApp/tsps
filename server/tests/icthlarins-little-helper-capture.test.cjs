@@ -1144,3 +1144,20 @@ test('second review: a fall costs 5 hitpoints (t2204); a respawn mid-jump is not
   const out = c.p.getLocation();
   assert.deepEqual([out.getX(), out.getY(), out.getZ()], [3294, 2781, 0]);
 });
+
+test('third review: leaving in the east door\'s wait starts no ceremony on the real map', async (t) => {
+  const f = fixture(t, [3294, 2779, 0]);
+  f.give(I().HOLY_SYMBOL_3);
+  await enterPyramid(f, 19, { [VARBIT.PRIESTS]: 1 });
+  place(f, 3306, 9200);
+  await clickIn(f, 44060, 3306, 9199);
+  f.step();
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  f.step(8);
+  assert.equal(stage(f), 19);
+  assert.equal(f.varbit(542) ?? 0, 0, 'no cutscene');
+  assert.equal(f.read(), null, 'no ceremony dialogue in town');
+  assert.equal(f.p.getMovementQueue().isMovementBlocked?.() ?? false, false);
+  const at = f.p.getLocation();
+  assert.deepEqual([at.getX(), at.getY()], [3222, 3218]);
+});

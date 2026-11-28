@@ -150,7 +150,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
       // Through the door (t3108: its opens/closes and scrape), then the scene in the room (t3111).
       request.handled = true;
       pyramid.stepThrough(player, request.object, pyramid.EAST_DOOR);
-      common.later(player, 3, () => ceremonyScene(player));
+      pyramid.steps(player)(3, () => ceremonyScene(player));
     } else if (request.stage === STAGE.CEREMONY || request.stage === STAGE.DEVOURER) {
       // A second click while the scene plays does nothing; a scene a logout broke starts again.
       request.handled = true;
@@ -163,13 +163,15 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
 
   /** The cutscene (t3111-t3149): cinematic on, the camera on the room, the variant's lines at the player's pace. */
   function ceremonyScene(player) {
+    // Only in the room's copy: a player who left in the door's wait (a teleport, a respawn) gets no scene.
+    if (!pyramid.inPyramid(player)) return;
     playing.add(player);
     state.setStage(player, STAGE.CEREMONY);
     state.setStage(player, STAGE.DEVOURER);
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     Scenes.camera(player, [3297, 9191, 520], [3310, 9197, 320], CAMERA_RATES);
-    common.later(player, 2, () => common.play(player, NPC.HIGH_PRIEST, "the-devourer-revealed-opening-the-door-to-the-eastern-chamber"));
+    pyramid.steps(player)(2, () => common.play(player, NPC.HIGH_PRIEST, "the-devourer-revealed-opening-the-door-to-the-eastern-chamber"));
   }
 
   function wandererArrives(player) {

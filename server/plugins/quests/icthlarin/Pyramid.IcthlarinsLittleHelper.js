@@ -553,7 +553,8 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     const here = Scenes.toSource(player);
     const inside = here.getY() <= doorY;
     const to = inside ? [doorX, doorY + 1, 0] : [doorX, doorY, 0];
-    common.later(player, 1, () => {
+    // The walk is guarded (a player gone from the copy would walk on the real map); the flag's removal is not.
+    steps(player)(1, () => {
       player.getPacketSender().sendObjectAnimation(object, { id: DOOR_OPENS });
       common.sfx(player, "scrape");
       player.setFlag?.(IGNORE_CLIPPING, true);
@@ -576,11 +577,11 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     const stage = state.stage(player);
     const flashback = inFlashback(player);
     if (flashback && stage === STAGE.FLASHBACK_1) {
-      common.later(player, 1, () => puzzle.start(player, firstPuzzleSolved));
+      steps(player)(1, () => puzzle.start(player, firstPuzzleSolved));
       return true;
     }
     if (!flashback && stage === STAGE.RETURNING_JAR) {
-      common.later(player, 1, () => puzzle.start(player, (p) => {
+      steps(player)(1, () => puzzle.start(player, (p) => {
         state.setStage(p, STAGE.JAR_ROOM_OPEN);
         stepThrough(p, object, WEST_DOOR);
       }));

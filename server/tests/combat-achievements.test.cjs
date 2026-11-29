@@ -337,6 +337,26 @@ test("fights: a rule reads how the monster died", () => {
   assert.equal(Progress.isComplete(player, named("Hide Penetration").id), true);
 });
 
+test("Preparation Is Key: a poison splat during the Bryophyta kill fails it", () => {
+  const killed = (poison) => {
+    const player = createPlayer();
+    player.getFightType = () => ({ getBonusType: () => 0 });
+    player.getEquipment = () => ({ getItems: () => [] });
+    let splats = 0;
+    player.getCombat = () => ({ getHitQueue: () => ({ getPoisonSplatCount: () => splats }) });
+    const npc = { isNpc: () => true, isPlayer: () => false, getId: () => 8195,
+      getHitpoints: () => 1, getMaxHitpoints: () => 115,
+      getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 0 }) }),
+      getCurrentDefinition: () => ({ getName: () => "Bryophyta" }) };
+    Fights.onDealt({ player, target: npc, hit: { getCombatType: () => 0, getTotalDamage: () => 1 } });
+    splats = poison;
+    Fights.onNpcDeath({ npc, killer: player, damagers: [player] });
+    return Progress.isComplete(player, named("Preparation Is Key").id);
+  };
+  assert.equal(killed(0), true, "no poison damage: completes");
+  assert.equal(killed(1), false, "one poison splat: does not complete");
+});
+
 /** An NPC and a hit for the fight tracker. */
 function fightNpc(name, hitpoints = 0) {
   return { isNpc: () => true, isPlayer: () => false, getHitpoints: () => hitpoints, getCurrentDefinition: () => ({ getName: () => name }) };

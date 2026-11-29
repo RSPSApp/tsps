@@ -70,8 +70,13 @@ function freeTileNear(npc, session) {
   return null;
 }
 
-/** On an attack: the 1/5 roll, when no batch is alive and the last was 20+ ticks ago. */
-function maybeSummon(npc, target) {
+/** The Wiki: after she has lost ~25% of her hitpoints, each attack (or hit on her) may summon. */
+const SUMMON_BELOW = 0.75;
+
+/** On an attack or a hit on her: the 1/5 roll, when no batch is alive and the last was 20+ ticks ago. */
+function maybeSummon(npc, target, hitpoints = npc.getHitpoints()) {
+  const max = npc.getMaxHitpoints?.() ?? 0;
+  if (max > 0 && hitpoints > max * SUMMON_BELOW) return;
   const session = Lair.sessionForNpc(npc);
   if (!session || !roll(DATA.growthlings.chance)) return;
   const growth = state(session);
@@ -157,7 +162,15 @@ function modifyHit({ npc, hit }) {
   const id = npc?.getId?.();
   if (id === LAIR.boss) {
     const session = Lair.sessionForNpc(npc);
-    if (session && liveGrowthlings(session).length > 0) zero(hit);
+    if (!session) return;
+    if (liveGrowthlings(session).length > 0) {
+      zero(hit);
+      return;
+    }
+    // Being attacked can summon her growthlings too, measured after this hit lands.
+    const attacker = hit?.getAttacker?.();
+    const damage = Number(hit?.getTotalDamage?.() ?? 0);
+    if (attacker?.isPlayer?.() && damage > 0) maybeSummon(npc, attacker, npc.getHitpoints() - damage);
     return;
   }
   if (id !== DATA.growthling) return;
@@ -178,6 +191,12 @@ function modifyHit({ npc, hit }) {
   const hits = hit.getHits();
   for (let i = 0; i < hits.length; i++) hits[i].setDamage(i === 0 ? Math.max(1, npc.getHitpoints()) : 0);
   hit.updateTotalDamage();
+}
+
+/** A pruned growthling costs no attack delay (like Scurrius's rat-bane weapons). */
+function removePruneDelay(event) {
+  if (event.target?.getId?.() !== DATA.growthling || !event.player?.isPlayer?.()) return;
+  if (canPrune(event.player)) event.player.getCombat().setAttackDelay(0);
 }
 
 /** The logs' bronze axe, for a player who has none; the logs grow it back. */
@@ -225,8 +244,9 @@ function attach(pluginApi) {
   LAIR = Common.data.lairs.bryophyta;
   pluginApi.registerNpcCombatMethodProvider([LAIR.boss], defineBryophytaCombatMethod(), { singleton: false });
   pluginApi.onNpcHitModify(modifyHit);
+  pluginApi.onPlayerDealtDamage(removePruneDelay);
   pluginApi.onObjectInteraction("Logs", { "Take-axe": takeAxe });
 }
 
 module.exports = attach;
-Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, takeAxe, canPrune, maybeSummon, liveGrowthlings });
+Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, removePruneDelay, takeAxe, canPrune, maybeSummon, liveGrowthlings });

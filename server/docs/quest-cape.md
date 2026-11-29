@@ -7,6 +7,18 @@ purchase, equip, emote, and teleport gates. This also means free-to-play worlds 
 members quests. The current runtime does not yet implement every cache quest, so this gate stays
 closed until those quest modules exist.
 
+Talk-to plays the Wiki's Wise Old Man menu. The "another hood" option appears only after the
+player has owned the cape (a persisted purchase flag covers a lost cape or a newly released
+quest), and the purchase option only while every main quest is complete. The hood is free and
+needs one inventory slot; the cape and hood cost 99,000 coins and need two free slots, less a
+slot freed when all the coins are spent. A full inventory, missing coins or an incomplete quest
+list shows the Wiki's refusal instead of a false hand-out.
+
+The same menu's "Could you check my items for junk, please?" option opens cache interface 371,
+the Wise Old Man's Recycling Centre. It lists junk items from the cache's quest enums whose
+quests the player has completed. "Remove All" clears every eligible item from the inventory and
+every bank tab, and an item's own "Remove" op clears every copy of that item.
+
 The cape can be trimmed or untrimmed after all tiers of every Achievement Diary are complete.
 The requirement is checked from diary progress, not by looking for an Achievement diary cape;
 OSRS permits this toggle even when a later quest temporarily removes the cape's wear requirement.

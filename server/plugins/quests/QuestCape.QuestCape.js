@@ -9,6 +9,11 @@ const QUEST_POINTS_COLUMN = 17; // `questpoints_override` from rev 242
 const HAS_SUBQUESTS_COLUMN = 22;
 const PRICE = 99000;
 const GATE_LOCATION = { x: 2727, y: 3349, z: 0 };
+const WISE_OLD_MAN = "Wise Old Man";
+const PURCHASED_ATTRIBUTE = "quest-cape:wise-old-man-purchased";
+const NO_ROOM = "You don't appear to have enough space in your inventory. Come back and see me when you do.";
+const SALE_NO_ROOM = "All skillcapes come with a hood - you're not going to be able to hold them now. Try again another time.";
+const SALE_NO_COINS = "I'll have to come back another time.";
 
 let pluginApi;
 let Items;
@@ -78,42 +83,114 @@ function allDiariesComplete(player) {
   return request.complete === true;
 }
 
-function showCapePurchase({ player }) {
-  if (!allQuestsComplete(player)) return false;
-  player.sendMessage("The Quest point cape and hood cost 99,000 coins.");
-  pluginApi.sendMultiChatboxPrompt(
-    player,
-    "Would you like to buy a Quest point cape and hood for 99,000 coins?",
-    "Yes, please.", buyCape,
-    "No, thanks.", cancelPurchase,
-  );
-  return true;
+function coins(player) {
+  return player.getInventory().getAmount(Items.COINS);
 }
 
-function cancelPurchase(player) {
-  player.sendMessage("Perhaps another time.");
+/** The cape and hood need two slots, one of which the coins free if they are all spent. */
+function hasCapeRoom(player) {
+  return player.getInventory().getFreeSlots() + (coins(player) === PRICE ? 1 : 0) >= 2;
 }
 
-function buyCape(player) {
-  if (!allQuestsComplete(player)) {
-    player.sendMessage("You need to complete every quest before I can sell you a Quest point cape.");
-    return;
-  }
+function owns(player, ids) {
+  const has = (container) => typeof container?.contains === "function" && ids.some((id) => container.contains(id));
+  return has(player.getInventory()) || has(player.getEquipment()) || player.getBanks().some(has);
+}
+
+/** The wiki only offers another hood to a player who has owned the cape. */
+function ownsCape(player) {
+  return player.getAttribute?.(PURCHASED_ATTRIBUTE) === true ||
+    owns(player, [Items.QUEST_POINT_CAPE, Items.QUEST_POINT_CAPE_T_]);
+}
+
+/** Sells the cape and free hood, returning the reason it could not when it fails. */
+function sellCape(player) {
+  if (!allQuestsComplete(player)) return "quests";
   const inventory = player.getInventory();
-  if (inventory.getAmount(Items.COINS) < PRICE) {
-    player.sendMessage("You need 99,000 coins to buy a Quest point cape and hood.");
-    return;
-  }
-  const freedCoinSlot = inventory.getAmount(Items.COINS) === PRICE ? 1 : 0;
-  if (inventory.getFreeSlots() + freedCoinSlot < 2) {
-    player.sendMessage("You need two free inventory spaces to buy the cape and hood.");
-    return;
-  }
+  if (coins(player) < PRICE) return "coins";
+  if (!hasCapeRoom(player)) return "space";
   inventory.deleteNumber(Items.COINS, PRICE);
   inventory.adds(Items.QUEST_POINT_CAPE, 1);
   inventory.adds(Items.QUEST_POINT_HOOD, 1);
   inventory.refreshItems();
+  player.setAttribute?.(PURCHASED_ATTRIBUTE, true);
+  return null;
+}
+
+function buyCape(player) {
+  const failure = sellCape(player);
+  if (failure === "quests") {
+    player.sendMessage("You need to complete every quest before I can sell you a Quest point cape.");
+    return;
+  }
+  if (failure === "coins") {
+    player.sendMessage("You need 99,000 coins to buy a Quest point cape and hood.");
+    return;
+  }
+  if (failure === "space") {
+    player.sendMessage("You need two free inventory spaces to buy the cape and hood.");
+    return;
+  }
   player.sendMessage("The Wise Old Man sells you a Quest point cape and hood for 99,000 coins.");
+}
+
+/** Which of the Wise Old Man's cape options this player may see. */
+function filterCapeMenu(notice) {
+  if (notice?.definition?.getName?.() !== WISE_OLD_MAN || !Array.isArray(notice.options)) return;
+  notice.options = notice.options.filter((option) => {
+    const text = String(option?.text ?? "");
+    if (/another hood for my Quest Point Cape/i.test(text)) return ownsCape(notice.player);
+    if (/buy a Quest Point Cape/i.test(text)) return allQuestsComplete(notice.player);
+    return true;
+  });
+}
+
+/** The transcript's cape conditions; the hand-outs themselves are actions below. */
+function answerCapeCondition(event) {
+  if (event?.definition?.getName?.() !== WISE_OLD_MAN || typeof event.text !== "string") return null;
+  const text = event.text;
+  if (/^If the player has no inventory space:$/i.test(text)) {
+    if (refused.has(event.player)) {
+      refused.delete(event.player);
+      return false;
+    }
+    return event.player.getInventory().getFreeSlots() === 0;
+  }
+  if (/^If the player only has one or no inventory space open:$/i.test(text)) return !hasCapeRoom(event.player);
+  if (/^If the player doesn't have enough coins:$/i.test(text) || /^If the player does not have at least 99,000 coins:$/i.test(text)) {
+    return coins(event.player) < PRICE;
+  }
+  return null;
+}
+
+/** A refusal is shown as a statement box; the action already made the decision. */
+const refused = new WeakSet();
+
+function statement(event, text) {
+  event.text = text;
+  event.box = { statement: true };
+  refused.add(event.player);
+}
+
+/** Hood reissue and cape sale, in place of the transcript's message-only hand-outs. */
+function handleCapeAction(event) {
+  if (event?.definition?.getName?.() !== WISE_OLD_MAN || typeof event.text !== "string") return;
+  if (/hands you a free hood/i.test(event.text)) {
+    if (event.player.getInventory().getFreeSlots() === 0) {
+      statement(event, NO_ROOM);
+      return;
+    }
+    event.player.getInventory().adds(Items.QUEST_POINT_HOOD, 1);
+    event.player.getInventory().refreshItems();
+    event.box = { items: [Items.QUEST_POINT_HOOD] };
+    return;
+  }
+  if (!/sells you a Quest Point Cape and a hood/i.test(event.text)) return;
+  const failure = sellCape(event.player);
+  if (failure === "quests") return statement(event, "You need to complete every quest before I can sell you a Quest point cape.");
+  if (failure === "coins") return statement(event, SALE_NO_COINS);
+  if (failure === "space") return statement(event, SALE_NO_ROOM);
+  event.box = { items: [Items.QUEST_POINT_CAPE, Items.QUEST_POINT_HOOD] };
 }
 
 function trimCape({ player, item, itemId }) {
@@ -202,7 +279,10 @@ function describeTeleports({ list }) {
 module.exports = function attachQuestCape(api) {
   pluginApi = api;
   Items = api.core.ItemIdentifiers;
-  api.onNpcInteraction("Wise Old Man", { "Talk-to": showCapePurchase });
+  api.persistAttribute(PURCHASED_ATTRIBUTE, false);
+  api.onNpcDialogueCondition(answerCapeCondition);
+  api.onCustomEvent("npc-dialogue:menu", filterCapeMenu);
+  api.onCustomEvent("npc-dialogue:action", handleCapeAction);
   api.onItemAction("Quest point cape", { Trim: trimCape, Teleport: teleport });
   api.onItemAction("Quest point cape (t)", { Untrim: untrimCape, Teleport: teleport });
   api.onCanEquip(canEquip);
@@ -212,4 +292,8 @@ module.exports = function attachQuestCape(api) {
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
 };
 
-module.exports._test = { allQuestsComplete, allDiariesComplete, answerCapeRequirement, canEquip, buyCape, trimCape, untrimCape, teleport, removeInvalidCape, canonicalQuestName };
+module.exports._test = {
+  allQuestsComplete, allDiariesComplete, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
+  filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, teleport, removeInvalidCape,
+  canonicalQuestName, PURCHASED_ATTRIBUTE,
+};

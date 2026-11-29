@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
-const { pickVariant, aliasKeys, flatten, combatLevelCondition, startDialogue, speakerIdIndex, collectMenuBefore } = require('../plugins/npcs/NpcDialogues.plugin');
+const { pickVariant, aliasKeys, flatten, mergeSplitMenus, combatLevelCondition, startDialogue, speakerIdIndex, collectMenuBefore } = require('../plugins/npcs/NpcDialogues.plugin');
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/definitions/npc-dialogues.json'), 'utf8'));
 const aliases = aliasKeys(data);
@@ -107,6 +107,43 @@ test('a condition branch that continues reaches the next sibling check', () => {
   ]);
   // The detour keeps its prompt, then falls through to the first following check.
   assert.deepEqual(steps.map((step) => step.npc).filter(Boolean), ['very strong', 'assigned']);
+});
+
+test('a menu split around a post-option check is rejoined', () => {
+  const tree = [
+    { npc: 'Greetings.' },
+    {
+      type: 'choice', options: [
+        { text: 'Hood', steps: [{ player: 'Hood' }, { type: 'message', text: 'hands you a hood' }] },
+      ],
+    },
+    {
+      type: 'condition', text: 'If the player has no inventory space:',
+      steps: [{ npc: 'No room' }, { type: 'jump', reference: 'above' }],
+    },
+    { type: 'choice', options: [{ text: 'Buy' }, { text: 'More...' }] },
+  ];
+  const merged = mergeSplitMenus(tree);
+  assert.equal(merged.length, 2);
+  assert.deepEqual(merged[1].options.map((option) => option.text), ['Hood', 'Buy', 'More...']);
+  assert.equal(merged[1].options[0].steps.at(-1).type, 'condition');
+  // The original tree is not mutated; every transcript run gets a fresh menu.
+  assert.equal(tree[1].options.length, 1);
+
+  // A condition that holds the next option gates it and must stay a separate step.
+  const gated = [
+    { type: 'choice', options: [{ text: 'A' }] },
+    { type: 'condition', text: 'If X:', steps: [{ type: 'choice', options: [{ text: 'B' }] }] },
+  ];
+  assert.equal(mergeSplitMenus(gated).length, 2);
+
+  // The Wise Old Man's exported subsequent dialogue has the same split.
+  const wiseOldMan = mergeSplitMenus(talk('Wise Old Man')).find((step) => step.type === 'choice');
+  assert.deepEqual(wiseOldMan.options.map((option) => option.text), [
+    'Can I get another hood for my Quest Point Cape?',
+    'Can I buy a Quest Point Cape, please?',
+    'More...',
+  ]);
 });
 
 test('a nested "jump above" reaches an unselected sibling instead of looping', () => {

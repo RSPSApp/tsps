@@ -12,7 +12,6 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
 
 let core, teleport;
-const landings = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
@@ -21,7 +20,6 @@ before(async () => {
     onNpcInteraction: (name, actions) => { if (name === "Mage of Zamorak") teleport = actions.Teleport; },
     emitCustomEvent: (name, request) => {
       if (name === "quest:is-complete") request.complete = true;
-      if (name === "lever:teleport") landings.push(request.destination);
     },
   }, { get: (object, name) => object[name] ?? real[name] ?? (() => {}) });
   require("../plugins/skills/Runecrafting.plugin").register(api);
@@ -35,6 +33,7 @@ test("the Mage of Zamorak lands the player in the Abyss's outer ring", (t) => {
   p.setLocation(new core.Location(3106, 3556, 0));
   t.after(() => core.TaskManager.cancelTasks(p));
   teleport({ player: p });
-  const to = landings.at(-1);
+  for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+  const to = p.getLocation();
   assert.deepEqual([to.getX(), to.getY(), to.getZ()], [3063, 4824, 0]);
 });

@@ -8,6 +8,13 @@
  * step (script 8159), is if_triggeroplocal on 926:21 with nothing; the client draws the tutorial
  * over the grid while `bingo_tutorial` is 3 or less (script 8093).
  *
+ * As recorded on Grid Master worlds (rsprox, rev 234, e.g. 3275): a finished tile is a chat line,
+ * the banner and jingle 283, and flashes the minimap orb (`bingo_icon_flash`) until the grid is
+ * next opened; the orb is if_triggeroplocal on 160:1; a finished row or column says nothing. A
+ * claim that gives items needs a bank (live also takes the Sage, whom this server does not spawn
+ * for the mode); a quest reward asks first; the grid closes, four sounds play, and five ticks
+ * later come the message box and the grid again.
+ *
  * Events:
  *   "gridmaster:progress" { player, tile, amount?, bit? }  adds `amount` (1) to a tile's count,
  *                                                          or sets part `bit` of a bit-counted one
@@ -20,11 +27,13 @@ const Common = require("./Common.GridMaster");
 const Data = require("./Data.GridMaster");
 const { triggerInts } = require("../../minigames/tfa/Shared.FracturedArchive");
 
-/** { progress: { tile: count or bit set }, claimed: { slot: choice + 1 } } */
+/** { progress: { tile: count or bit set }, claimed: { slot: choice + 1 }, flash: a tile since the grid was opened } */
 const STATE_ATTRIBUTE = "gridmaster:state";
 const GROUP = 926;
 const CLAIM_COMPONENT = (GROUP << 16) | 20;
 const TUTORIAL_COMPONENT = (GROUP << 16) | 21;
+const ORB_COMPONENT = (160 << 16) | 1;
+const COMPLETE_COLOUR = "<col=035920>";
 /** The tutorial tile's task row (action_bingo_tutorial), and the first `bingo_tutorial` value without the tutorial. */
 const TUTORIAL_ACTION = 6810;
 const TUTORIAL_DONE = 4;
@@ -37,7 +46,7 @@ function grid() {
 
 function state(player) {
   const saved = player.getAttribute(STATE_ATTRIBUTE);
-  return { progress: { ...saved?.progress }, claimed: { ...saved?.claimed } };
+  return { progress: { ...saved?.progress }, claimed: { ...saved?.claimed }, flash: saved?.flash === true };
 }
 
 function bits(value) {
@@ -109,10 +118,16 @@ function sync(player) {
   const values = variables(saved);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), isComplete(saved, tutorialTile()) ? TUTORIAL_DONE : 0);
   sender.sendConfig(CacheDefinitions.getVarpId(varp), 1 << bit);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_initial_setup_done"), 1);
+  sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash ? 1 : 0);
   values.complete.forEach((value, index) => sender.sendConfig(CacheDefinitions.getVarpId(`bingo_challenge_complete_var_${index}`), value));
   values.claimed.forEach((value, index) => sender.sendConfig(CacheDefinitions.getVarpId(`bingo_rewards_perm_${index}`), value));
   values.progress.forEach((value, tile) => sender.sendVarbit(CacheDefinitions.getVarbitId(`bingo_challenge_progress_${tile}`), value));
-  sender.sendConfig(CacheDefinitions.getVarpId("bingo_points"), values.points);
+  // Live moves `_claimed` up to `_completed` a tick later; the grid's point total is the same.
+  sender.sendConfig(CacheDefinitions.getVarpId("event_points_completed"), values.points);
+  sender.sendConfig(CacheDefinitions.getVarpId("event_points_claimed"), values.points);
+  const xpBonus = claimedRewards(player).reduce((sum, reward) => sum + reward.xpAllStats, 0);
+  sender.sendConfig(CacheDefinitions.getVarpId("event_rewards_temp_0"), xpBonus);
 }
 
 function tutorialTile() {
@@ -122,8 +137,7 @@ function tutorialTile() {
 /** Adds to a tile's progress; announces the tile, and any line it finishes, once. */
 function progress({ player, tile: id, amount = 1, bit }) {
   if (!Common.isPlaying(player)) return;
-  const { tiles, lines } = grid();
-  const tile = tiles[id];
+  const tile = grid().tiles[id];
   if (!tile) return;
   const saved = state(player);
   if (isComplete(saved, tile)) return;
@@ -136,14 +150,20 @@ function progress({ player, tile: id, amount = 1, bit }) {
     saved.progress[id] = Math.min(tile.count, before + Math.floor(amount));
   }
   if (saved.progress[id] === before) return;
+  const complete = isComplete(saved, tile);
+  if (complete) saved.flash = true;
   player.setAttribute(STATE_ATTRIBUTE, saved);
   sync(player);
-  if (!isComplete(saved, tile)) return;
-  const sender = player.getPacketSender();
-  sender.sendMessage(Common.message("tileComplete", { name: tile.name, points: tile.points }));
-  for (const line of lines) {
-    if (line.tiles.includes(id) && isEarned(saved, line.slot)) sender.sendMessage(Common.message("lineComplete", { line: line.label }));
+  const name = `${COMPLETE_COLOUR}${tile.name}</col>`;
+  if (!complete) {
+    player.getPacketSender().sendMessage(Common.message("tileProgress", { name, done: amountOf(tile, saved.progress[id]), count: tile.count }));
+    return;
   }
+  player.getPacketSender().sendMessage(Common.message("tileComplete", { name }));
+  Common.api.emitCustomEvent("notification:show", {
+    player, title: Common.message("popupTitle"), text: Common.message("popupText", { name: tile.name }),
+    colour: Common.DATA.popup.colour, jingle: Common.DATA.popup.jingle,
+  });
 }
 
 function playing(query) {
@@ -166,23 +186,59 @@ function giveItems(player, reward) {
   }
 }
 
+/** The recorded message box for a claim: the reward's own wording, else by its kind. */
+function claimedText(reward) {
+  const { claimedMessages } = Common.DATA;
+  if (Object.hasOwn(claimedMessages, reward.name)) return claimedMessages[reward.name];
+  const name = reward.name.replace(/;$/, "");
+  if (reward.quests.length) return Common.message("unlocked", { name });
+  return Common.message(reward.objects.length ? "received" : "claimed", { name });
+}
+
+/** Whether the claim hands over items (an item relic's come from modes/leaguerelics) and may not here. */
+function needsBank(player, reward) {
+  if (!reward.objects.length && !Common.DATA.itemRelics.includes(reward.name)) return false;
+  const bank = { player, distance: Common.DATA.bankReach, near: false };
+  Common.api.emitCustomEvent("league:near-bank", bank);
+  return !bank.near;
+}
+
+function say(player, text) {
+  const { DialogueChainBuilder, StatementDialogue } = Common.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+}
+
+/** Why slot `slot` cannot be claimed as `reward` now, or null. */
+function refusal(player, saved, slot, reward) {
+  if (saved.claimed[slot]) return Common.message("alreadyClaimed");
+  if (!isEarned(saved, slot)) return Common.message("notComplete");
+  if (needsBank(player, reward)) return Common.message(reward.relic ? "needsBankRelic" : "needsBankItem");
+  return null;
+}
+
+/** Five ticks after the claim: the message box, and the grid back. */
+function deliver(player, reward) {
+  if (player.isRegistered?.() === false) return;
+  const text = claimedText(reward);
+  player.getPacketSender().sendMessage(text);
+  open(player);
+  say(player, text);
+}
+
 /** Claims choice `choice` (from 0) of reward slot `slot`. The client's arguments are untrusted. */
 function claim(player, slot, choice) {
   const reward = grid().slots[slot]?.[choice];
   if (!reward) return false;
   const saved = state(player);
-  const sender = player.getPacketSender();
-  if (saved.claimed[slot]) {
-    sender.sendMessage(Common.message("alreadyClaimed"));
-    return false;
-  }
-  if (!isEarned(saved, slot)) {
-    sender.sendMessage(Common.message("notComplete"));
+  const reason = refusal(player, saved, slot, reward);
+  if (reason) {
+    say(player, reason);
     return false;
   }
   // Saved first: nothing a later step does can let the slot be claimed twice.
   saved.claimed[slot] = choice + 1;
   player.setAttribute(STATE_ATTRIBUTE, saved);
+  // ponytail: handed over at once, where live waits for the message box, so a logout in between loses nothing.
   giveItems(player, reward);
   if (reward.quests.length) {
     const name = Common.DATA.questNames[reward.name] ?? reward.name;
@@ -190,31 +246,68 @@ function claim(player, slot, choice) {
   }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
   sync(player);
-  sender.sendMessage(Common.message("claimed", { name: reward.name }));
+  const sender = player.getPacketSender();
+  sender.closeSubInterface(FLOATER_UID);
+  for (const [sound, delay] of Common.DATA.claimSounds) sender.sendSoundEffect(sound, 1, delay, 0);
+  later(Common.DATA.claimTicks, () => deliver(player, reward));
   return true;
 }
 
-/** The grid's two script triggers: Claim and Complete Tutorial. */
+function later(ticks, action) {
+  const { Task, TaskManager } = Common.core;
+  // Not keyed to the player: a click must not cancel it.
+  TaskManager.submit(new (class extends Task {
+    execute() {
+      this.stop();
+      action();
+    }
+  })(ticks));
+}
+
+/** A quest reward asks first; the second "Yes!" claims, checked again. */
+function askThenClaim(player, slot, choice) {
+  const reward = grid().slots[slot]?.[choice];
+  if (!reward?.quests.length || refusal(player, state(player), slot, reward)) {
+    claim(player, slot, choice);
+    return;
+  }
+  const { DialogueChainBuilder, StatementDialogue, OptionDialogue } = Common.core;
+  const confirm = new OptionDialogue(1, {
+    executeOption: (option) => {
+      player.getPacketSender().sendInterfaceRemoval();
+      if (Number(option) === 0) claim(player, slot, choice);
+    },
+  }, "Yes!", "No.").setTitle(Common.message("confirmClaim", { name: reward.name }));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, Common.message("questWarning")), confirm));
+}
+
+/** The grid's script triggers: the minimap orb, Claim and Complete Tutorial. */
 function gridTrigger(event) {
   if (!event.scriptTrigger || !Common.isPlaying(event.player)) return;
-  if (event.buttonId !== CLAIM_COMPONENT && event.buttonId !== TUTORIAL_COMPONENT) return;
+  if (![ORB_COMPONENT, CLAIM_COMPONENT, TUTORIAL_COMPONENT].includes(event.buttonId)) return;
   event.handled = true;
+  if (event.buttonId === ORB_COMPONENT) {
+    open(event.player);
+    return;
+  }
   if (event.buttonId === TUTORIAL_COMPONENT) {
     progress({ player: event.player, tile: tutorialTile().id });
     return;
   }
   const args = triggerInts(event.argsData);
   // This event has one grid.
-  if (args.length === 3 && args[0] === 0 && args[1] >= 0 && args[2] >= 0) claim(event.player, args[1], args[2]);
+  if (args.length === 3 && args[0] === 0 && args[1] >= 0 && args[2] >= 0) askThenClaim(event.player, args[1], args[2]);
 }
 
 function open(player) {
+  const saved = state(player);
+  if (saved.flash) player.setAttribute(STATE_ATTRIBUTE, { ...saved, flash: false });
   sync(player);
   player.getPacketSender().sendSubInterface(FLOATER_UID, GROUP, 1);
 }
 
 module.exports = function attach(api) {
-  api.persistAttribute(STATE_ATTRIBUTE, { progress: {}, claimed: {} });
+  api.persistAttribute(STATE_ATTRIBUTE, { progress: {}, claimed: {}, flash: false });
   api.onCustomEvent("gridmaster:progress", progress);
   api.onCustomEvent("gridmaster:is-playing", playing);
   api.onCustomEvent("gridmaster:tiles", tilesQuery);
@@ -234,4 +327,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

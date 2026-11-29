@@ -22,10 +22,24 @@ const plugin = require("../plugins/modes/GridMaster.plugin");
 
 const hooks = { events: new Map(), login: [], xp: [], clicks: [], commands: new Map(), persisted: [], emitted: [] };
 let worldProfile = null;
+let nearBank = true;
+const tasks = [];
+// Dialogue and task stand-ins: a test reads the last chain shown and runs the delayed tasks itself.
+class StatementDialogue { constructor(index, text) { this.text = text; } }
+class OptionDialogue {
+  constructor(index, action, ...options) { Object.assign(this, { action, options }); }
+  setTitle(title) { this.title = title; return this; }
+}
+class DialogueChainBuilder {
+  constructor() { this.chain = []; }
+  add(...dialogues) { this.chain.push(...dialogues); return this; }
+}
+class Task { constructor(ticks) { this.ticks = ticks; } stop() {} }
+const runTasks = () => tasks.splice(0).map((task) => (task.execute(), task.ticks));
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {} },
+    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
@@ -47,16 +61,21 @@ function makeApi(config) {
 
 function makePlayer(profile = "gridmaster") {
   const attributes = new Map();
-  const sent = { varps: new Map(), varbits: new Map(), messages: [], subs: [] };
+  const sent = { varps: new Map(), varbits: new Map(), messages: [], subs: [], closed: [], sounds: [] };
   const items = [];
+  const shown = [];
   const sender = {
+    closeSubInterface: (uid) => (sent.closed.push(uid), sender),
+    sendSoundEffect: (id, loops, delay) => (sent.sounds.push([id, delay]), sender),
+    sendInterfaceRemoval: () => sender,
     sendConfig: (id, value) => (sent.varps.set(id, value), sender),
     sendVarbit: (id, value) => (sent.varbits.set(id, value), sender),
     sendMessage: (text) => (sent.messages.push(text), sender),
     sendSubInterface: (...args) => (sent.subs.push(args), sender),
   };
   return {
-    sent, items, graphics: [],
+    sent, items, shown, graphics: [],
+    getDialogueManager: () => ({ startDialogues: (builder) => shown.push(builder.chain) }),
     performGraphic(graphic) { this.graphics.push(graphic.getId()); },
     getProfile: () => profile,
     getAttribute: (key) => attributes.get(key),
@@ -74,6 +93,7 @@ let grid;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   plugin.register(makeApi({ "GridMaster:enabled": true }));
+  hooks.events.set("league:near-bank", [(query) => { query.near = nearBank; }]);
   grid = Data.load(CacheDefinitions);
 });
 
@@ -129,7 +149,8 @@ test("a new character starts in Lumbridge with the kit, the quests and the clien
   const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests").payload;
   assert.equal(quests.items, false);
   assert.equal(varp(player, "feature_flags_cached") & 8, 8);
-  assert.equal(varp(player, "bingo_points"), 0);
+  assert.equal(varp(player, "event_points_completed"), 0);
+  assert.equal(varbit(player, "bingo_initial_setup_done"), 1);
 });
 
 test("a main character gets nothing", () => {
@@ -150,8 +171,64 @@ test("progress: the client reads the tile, its count and its points; it complete
   Grid.progress({ player, tile: 27 });
   assert.equal(varbit(player, "bingo_challenge_progress_27"), herbs.count);
   assert.equal(clientComplete(player, 27), true);
-  assert.equal(varp(player, "bingo_points"), herbs.points);
-  assert.equal(player.sent.messages.length, 1);
+  assert.equal(varp(player, "event_points_completed"), herbs.points);
+  assert.equal(varp(player, "event_points_claimed"), herbs.points);
+  // As recorded (rsprox 3275).
+  assert.deepEqual(player.sent.messages, [
+    "You've progressed the Grid Tile: <col=035920>Clean Grimy Herbs</col>. Your progress is now 1/3",
+    "Congratulations, you've completed the Grid Tile: <col=035920>Clean Grimy Herbs</col>.",
+  ]);
+  const popups = hooks.emitted.filter((entry) => entry.name === "notification:show" && entry.payload.player === player);
+  assert.deepEqual(popups.map((entry) => entry.payload), [{
+    player, title: "Grid Tile Completed!", text: "Tile Completed: <col=ffffff>Clean Grimy Herbs</col><br>", colour: 52292, jingle: { id: 283, length: 4500 },
+  }]);
+});
+
+test("a finished tile flashes the orb until the orb opens the grid", () => {
+  const player = makePlayer();
+  finish(player, 24);
+  assert.equal(varbit(player, "bingo_icon_flash"), 1);
+  assert.equal(click(player, [], { buttonId: (160 << 16) | 1 }).handled, true);
+  assert.equal(varbit(player, "bingo_icon_flash"), 0);
+  assert.equal(player.sent.subs.length, 1);
+});
+
+test("a claim that gives items needs a bank; delivery shows five ticks later", () => {
+  const player = makePlayer();
+  finish(player, 0);
+  finish(player, 24);
+  tasks.length = 0;
+  nearBank = false;
+  click(player, [0, grid.tiles[0].slot, 0]);
+  click(player, [0, grid.tiles[24].slot, 0]);
+  nearBank = true;
+  assert.deepEqual(Grid.state(player).claimed, {});
+  assert.deepEqual(player.shown.map((chain) => chain[0].text), [
+    "You must be within a bank or near the Sage to unlock this reward as it gives you items.",
+    "You must be within a bank or near the Sage to unlock this as it gives you items.",
+  ]);
+  click(player, [0, grid.tiles[24].slot, 0]);
+  assert.deepEqual(player.sent.sounds, [[4215, 8], [4211, 44], [4213, 80], [4212, 104]]);
+  assert.equal(player.sent.closed.length, 1);
+  assert.equal(player.shown.length, 2);
+  assert.deepEqual(runTasks(), [5]);
+  assert.equal(player.shown.at(-1)[0].text, "You receive an Echo pickaxe.");
+  assert.equal(player.sent.messages.at(-1), "You receive an Echo pickaxe.");
+});
+
+test("a quest reward warns and asks before it is claimed", () => {
+  const player = makePlayer();
+  const tile = grid.tiles.find((entry) => grid.slots[entry.slot][0].quests.length);
+  finish(player, tile.id);
+  click(player, [0, tile.slot, 0]);
+  const [warning, question] = player.shown.at(-1);
+  assert.match(warning.text, /pre-requisite quests/);
+  assert.deepEqual(question.options, ["Yes!", "No."]);
+  assert.equal(question.title, `Are you sure you want to claim the<br>'${grid.slots[tile.slot][0].name}' reward now?`);
+  question.action.executeOption(1);
+  assert.deepEqual(Grid.state(player).claimed, {});
+  question.action.executeOption(0);
+  assert.equal(clientTaken(player, tile.slot), 1);
 });
 
 test("a bit-counted tile needs each of its parts, not one part repeated", () => {
@@ -204,7 +281,8 @@ test("an item reward is given; a line pays only when all seven tiles are done", 
   assert.equal(Grid.isEarned(Grid.state(player), 0), false);
   finish(player, 6);
   assert.equal(Grid.isEarned(Grid.state(player), 0), true);
-  assert.ok(player.sent.messages.some((text) => /row 1/.test(text)));
+  // Live announces no row or column.
+  assert.ok(!player.sent.messages.some((text) => /row 1/i.test(text)));
 });
 
 test("XP is 5x, and each claimed XP reward adds its percentage", () => {

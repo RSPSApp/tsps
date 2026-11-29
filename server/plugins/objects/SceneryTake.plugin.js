@@ -18,7 +18,7 @@
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
  */
-const { afterArrival, isDelayed } = require("./ArriveDelay");
+const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 
 const SPADE_SOUND = 2733;
 const SPADE_RESPAWN_TICKS = 50;
@@ -104,6 +104,7 @@ module.exports = {
   description: "Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back after 30 seconds.",
   register(api) {
     core = api.core;
+    ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
     api.onObjectInteraction("Spade", { Take: takeSpade });
   },

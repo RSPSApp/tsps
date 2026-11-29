@@ -73,5 +73,31 @@ test("the passive: a landed ordinary melee hit with the khopesh, one time in fiv
   swing(hit(true), 0.5);
   swing(hit(false), 0.1);
   swing(hit(true, specials.get("thunder_khopesh").combatMethod), 0.1);
-  assert.deepEqual(called, [0.5]);
+  assert.deepEqual(called, ["passive"]);
+});
+
+test("a bolt shows the recorded charge, then three ticks later the strike on the target and its tile", () => {
+  const log = [];
+  const tasks = [];
+  Object.assign(core, {
+    Task: class { constructor(ticks) { this.ticks = ticks; } stop() {} },
+    TaskManager: { submit: (task) => tasks.push(task) },
+    DamageFormulas: { sourceMaxHit: () => 40 },
+    Graphic: { atHeight: (id) => id },
+    Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
+    World: { sendLocalGraphics: (id, at) => log.push(["tile", id, at.x, at.y]) },
+  });
+  const attacker = {
+    isRegistered: () => true, getHitpoints: () => 99, getLocalNpcs: () => [],
+    getPacketSender: () => ({ sendSoundEffect: (id, loops, delay) => log.push(["sound", id, delay]) }),
+  };
+  const hits = [];
+  const target = Object.assign(mobile(10, 10, hits), { performGraphic: (id) => log.push(["target", id]) });
+  Weapons.callLightning(attacker, target, "passive");
+  assert.deepEqual(log, [["target", 3032], ["sound", 6182, 0]]);
+  assert.equal(tasks[0].ticks, 3);
+  log.length = 0;
+  tasks[0].execute();
+  assert.deepEqual(log, [["target", 3031], ["tile", 3031, 10, 10], ["sound", 6182, 30]]);
+  assert.equal(hits.length, 1);
 });

@@ -62,7 +62,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Boosts** the Wiki lists that have no hook: the Penance Queen's kill count and abyssal pearls.
 - **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
   decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
-- **Thunder khopesh**: no bolt graphic or sound, and no full damage to the Corporeal Beast.
+- **Thunder khopesh**: no full damage to the Corporeal Beast.
 - **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
 - **Free-to-play worlds** and the Grid Point shop on main worlds.
 
@@ -84,20 +84,20 @@ Matching what was built from the cache:
 Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
 (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
 animation, graphic, delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
-(3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki).
+(3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki); the Thunder
+khopesh's lightning graphics, sounds, special animation and 3-tick delay (3267).
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
 whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
 not understood.
 
-Still to read: perk and reward-item effects (the khopesh's bolt and graphic, the dogsword's
-special), shops, and the interface events the grid is opened with.
+Still to read: perk and reward-item effects (the dogsword's special), shops, and the interface events the grid is opened with.
 
 ## Ours, with no source
 
 A second read of a used scroll's choice, and a click on a picked or blank menu row; the refusals for a reward not earned or already
 claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
-tiles); the khopesh bolt's delay; the dogsword's energy cost (50, as each godsword it combines) and
+tiles); the dogsword's energy cost (50, as each godsword it combines) and
 animation; Spiky Aura rounding its quarter up; the starter kit (a
 Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's; what the Sage does with a full inventory, and
 plain boxes for their pictured ones.

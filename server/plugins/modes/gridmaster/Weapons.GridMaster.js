@@ -7,7 +7,10 @@
  *    for up to the whole max hit.
  *  - The dogsword: Armadyl godsword's damage and accuracy, with the Bandos, Zamorak, Saradomin and
  *    Ancient godswords' effects on the hit, each run by that godsword's own special.
- * Not modelled: the bolt's graphic and sound, and the khopesh's full damage to the Corporeal Beast.
+ * The lightning's look is as recorded (rsprox 3267, rev 234): a charge graphic on the target as the
+ * bolt is called, the strike graphic on it and its tile three ticks later, and their sounds; the
+ * special also has its own animation, graphic on the wielder and charge graphic and sound.
+ * Not modelled: the khopesh's full damage to the Corporeal Beast.
  */
 const Common = require("./Common.GridMaster");
 
@@ -38,17 +41,35 @@ function strike(attacker, target, tile, maximum, random = Math.random) {
   }
 }
 
-/** Calls a bolt onto where `target` stands now, for up to `share` of the attacker's max hit. */
-function callLightning(attacker, target, share) {
+function graphic(gameval) {
+  const { CacheDefinitions, Graphic } = Common.core;
+  return Graphic.atHeight(CacheDefinitions.getSpotanimId(gameval), 0);
+}
+
+function sound(player, id, delay = 0) {
+  player.getPacketSender().sendSoundEffect(id, 1, delay, 0);
+}
+
+/** Calls a bolt onto where `target` stands now: `kind` is "passive" or "special" (data). */
+function callLightning(attacker, target, kind) {
   const { Task, TaskManager, DamageFormulas, CombatType } = Common.core;
   const at = target.getLocation();
   const tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  const { lightning, passiveShare, specialShare } = weapons.khopesh;
+  const share = kind === "special" ? specialShare : passiveShare;
   const maximum = Math.floor(DamageFormulas.sourceMaxHit(attacker, CombatType.MELEE) * share);
+  target.performGraphic(graphic(lightning[kind].charge));
+  sound(attacker, lightning[kind].sound.id, lightning[kind].sound.delay);
   TaskManager.submit(new (class extends Task {
     constructor() { super(weapons.khopesh.delayTicks); }
     execute() {
       this.stop();
-      if (attacker.isRegistered() && attacker.getHitpoints() > 0) strike(attacker, target, tile, maximum);
+      if (!attacker.isRegistered() || attacker.getHitpoints() <= 0) return;
+      const { World, Location, CacheDefinitions } = Common.core;
+      target.performGraphic(graphic(lightning.strike.graphic));
+      World.sendLocalGraphics(CacheDefinitions.getSpotanimId(lightning.strike.graphic), new Location(tile.x, tile.y, tile.z));
+      sound(attacker, lightning.strike.sound.id, lightning.strike.sound.delay);
+      strike(attacker, target, tile, maximum);
     }
   })());
 }
@@ -60,7 +81,7 @@ function passive({ attacker, target, hit }, call = callLightning, random = Math.
   if (!target || !Common.isPlaying(attacker) || hit.getCombatMethod() === lingeringLightning) return;
   if (!hit.isAccurate() || hit.getCombatType() !== Common.core.CombatType.MELEE) return;
   const weapon = attacker.getEquipment().get(Common.core.Equipment.WEAPON_SLOT)?.getId?.();
-  if (weapon === objId(weapons.khopesh.item) && random() < weapons.khopesh.chance) call(attacker, target, weapons.khopesh.passiveShare);
+  if (weapon === objId(weapons.khopesh.item) && random() < weapons.khopesh.chance) call(attacker, target, "passive");
 }
 
 function registerSpecials(api) {
@@ -70,10 +91,12 @@ function registerSpecials(api) {
   lingeringLightning = new (class extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, khopesh.drain);
+      character.performAnimation(new Animation(Common.core.CacheDefinitions.getSeqId(khopesh.special.animation)));
+      character.performGraphic(graphic(khopesh.special.graphic));
     }
 
     handleAfterHitEffects(hit) {
-      if (hit.isAccurate()) callLightning(hit.getAttacker(), hit.getTarget(), khopesh.specialShare);
+      if (hit.isAccurate()) callLightning(hit.getAttacker(), hit.getTarget(), "special");
     }
   })();
   api.registerCombatSpecial({
@@ -106,4 +129,4 @@ module.exports = function attach(api) {
   api.onCombatHitResolved((event) => passive(event));
 };
 
-Object.assign(module.exports, { struck, strike, passive, registerSpecials });
+Object.assign(module.exports, { struck, strike, passive, callLightning, registerSpecials });

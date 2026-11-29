@@ -167,9 +167,15 @@
     "ward": { "item": "thousand_bone_door", "immune": ["poison", "venom", "dragonfire", "disease"] },
     "bracers": { "item": "sunlight_cuffs", "healMultiplier": 2 }
   },
-  "_weapons": "Wiki 'Thunder khopesh' and 'The dogsword'. Not on the Wiki, so this server's: the bolt's delay, the dogsword's energy cost (every godsword it combines costs 50) and its animation (the Armadyl godsword's).",
+  "_weapons": "Wiki 'Thunder khopesh' and 'The dogsword'. The khopesh's delay (3 ticks in each of 24 recorded bolts), graphics, sounds and special animation are rsprox 3267's. Not on the Wiki, so this server's: the dogsword's energy cost (every godsword it combines costs 50) and its animation (the Armadyl godsword's).",
   "weapons": {
-    "khopesh": { "item": "thunder_khopesh", "chance": 0.2, "delayTicks": 2, "passiveShare": 0.5, "specialShare": 1, "drain": 50 },
+    "khopesh": { "item": "thunder_khopesh", "chance": 0.2, "delayTicks": 3, "passiveShare": 0.5, "specialShare": 1, "drain": 50,
+      "special": { "animation": "human_special02_voidwaker", "graphic": "fx_khopesh_special" },
+      "lightning": {
+        "passive": { "charge": "fx_khopesh_lightning_basic", "sound": { "id": 6182, "delay": 0 } },
+        "special": { "charge": "fx_khopesh_lightning_special", "sound": { "id": 9918, "delay": 0 } },
+        "strike": { "graphic": "fx_khopesh_lightning_special_extra", "sound": { "id": 6182, "delay": 30 } }
+      } },
     "dogsword": { "item": "echo_godsword", "drain": 50, "animation": 7644, "effects": ["BANDOS_GODSWORD", "ZAMORAK_GODSWORD", "SARADOMIN_GODSWORD", "ANCIENT_GODSWORD"] }
   },
   "_unlock": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285) for every claim and for binding a scroll: the animation, a graphic at that height (xp for XP rewards, Event lamps and scrolls; mastery for combat masteries; relic for the rest), sound and delay pairs, and ticks to the message box.",

@@ -98,6 +98,9 @@ test("Bottomless Brew keeps a dose, but not of the Wiki's exceptions or without 
   assert.equal(ask(claimed("Bottomless Brew"), "Saradomin brew"), true);
   assert.equal(ask(claimed("Bottomless Brew"), "Guthix rest"), false);
   assert.equal(ask(claimed(), "Saradomin brew"), false);
+  const dose = { player: claimed("Bottomless Brew"), name: "Super restore", keep: false };
+  Perks.keepDose(dose);
+  assert.equal(dose.keptLine, "Bottomless Brew prevents your potion from being consumed.", "as recorded");
 });
 
 test("Minimum Potential lifts a hit of 0-4 to 5 and leaves others; Exposure adds half to a special", () => {

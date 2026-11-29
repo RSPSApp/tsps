@@ -232,7 +232,7 @@
     "100k XP Lamp": "You received an Event lamp."
   },
   "messages": {
-    "_source": "Recorded: tile lines and popup, claim boxes, the scroll lines, the Sage's (sageFull is ours), needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
+    "_source": "Recorded: tile lines and popup, claim boxes, the scroll lines, the Sage's (sageFull is ours), potionKept, needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
     "lampGained": "Your wish has been granted! You have been awarded {amount} {skill} XP!",
     "claimed": "You have claimed {name}.",
     "unlocked": "You have unlocked {name}.",
@@ -243,6 +243,7 @@
     "confirmClaim": "Are you sure you want to claim the<br>'{name}' reward now?",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",
+    "potionKept": "Bottomless Brew prevents your potion from being consumed.",
     "sageTopic": "What would you like to ask about?",
     "sageAsk": "So... what do I do here, in Grid Master?",
     "sageAnswer": "Complete the Grid of course.",

@@ -2236,8 +2236,9 @@ function handlePotionDrink(player, itemId, slot) {
     && entry.replacementId === entry.potion.emptyItemId
     && player.getPacketSender().getVarbit?.(AUTO_SMASH_VIALS_VARBIT) === 1;
   const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
-  // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew).
-  const dose = { player, itemId, name: entry.potion.name, keep: false };
+  // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
+  // that then stands in for the doses left.
+  const dose = { player, itemId, name: entry.potion.name, keep: false, keptLine: null };
   pluginApi.emitCustomEvent("potions:dose", dose);
   if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading
@@ -2281,6 +2282,7 @@ function handlePotionDrink(player, itemId, slot) {
     const left = dosesOf(entry.replacementId);
     if (left > 0) spam(`You have ${left} ${left === 1 ? "dose" : "doses"} of potion left.`);
   }
+  if (dose.keep && dose.keptLine) spam(dose.keptLine);
   pluginApi.emitCustomEvent("potions:drunk", { player, itemId, name: entry.potion.name, meta });
 
   return true;

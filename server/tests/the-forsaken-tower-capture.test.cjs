@@ -237,6 +237,20 @@ test("Undor sends them to Ignisia first; her first talk; then his briefing and s
   assert.ok(heads(f).every((id) => id === NPC.UNDOR), "Undor's head is the spawned 8626 (if_setnpchead)");
 });
 
+test("Undor's briefing as live words it (t26980-27280): 'Hello there, laddie.', the commas, 'So the Doors aren't failing?'", async (t) => {
+  const f = actor(t, { tile: TILE.UNDOR, stage: 2, attributes: { "forsaken-tower:talked-to-ignisia": 1 } });
+  const undor = spawn(f, NPC.UNDOR, [1626, 3943, 0]);
+  const lines = await play(f, () => h.talk(f, undor), ["I've been sent to help you."]);
+  assert.equal(lines[0], "Undor: Hello there, laddie.");
+  for (const line of [
+    "Undor: Have you now, laddie? I was wondering when they'd send someone.",
+    "PLAYER: So the Doors aren't failing?",
+    "Undor: You're right with that one, laddie. Someone or something has made a small hole in the Doors.",
+    "Undor: Repair the damage of course, laddie. Now I should be able to fix the issue no problem. The only thing I'm missing is the right tools. That's where you come in.",
+  ]) assert.ok(lines.includes(line), line);
+  assert.deepEqual(expressions(f).slice(0, 3), [588, 567, 555], "chatneu1, chathap1, chatquiz2 (if_setanim t26980-26996)");
+});
+
 // --- The tower -----------------------------------------------------------------------------------
 
 test("t27381-27393: the door in makes it 4; the sealed display case beside the hammer, foundhammer 1", async (t) => {

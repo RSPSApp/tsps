@@ -1345432,7 +1345432,7 @@
         {
           "type": "line",
           "speaker": "Undor",
-          "text": "Hello there [laddie/lass].",
+          "text": "Hello there, [laddie/lass].",
           "speaker_ids": [
             8544,
             8545
@@ -1345519,7 +1345519,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Have you now [laddie/lassie]? I was wondering when they'd send someone.",
+                  "text": "Have you now, [laddie/lassie]? I was wondering when they'd send someone.",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1345538,7 +1345538,7 @@
                   ]
                 },
                 {
-                  "player": "So the doors aren't failing?"
+                  "player": "So the Doors aren't failing?"
                 },
                 {
                   "type": "line",
@@ -1345567,7 +1345567,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "You're right with that one [laddie/lassie]. Someone or something has made a small hole in the Doors.",
+                  "text": "You're right with that one, [laddie/lassie]. Someone or something has made a small hole in the Doors.",
                   "speaker_ids": [
                     8544,
                     8545
@@ -1345588,7 +1345588,7 @@
                 {
                   "type": "line",
                   "speaker": "Undor",
-                  "text": "Repair the damage of course [laddie/lassie]. Now I should be able to fix the issue no problem. The only thing I'm missing is the right tools. That's where you come in.",
+                  "text": "Repair the damage of course, [laddie/lassie]. Now I should be able to fix the issue no problem. The only thing I'm missing is the right tools. That's where you come in.",
                   "speaker_ids": [
                     8544,
                     8545

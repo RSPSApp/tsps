@@ -16,6 +16,7 @@
  */
 
 const Shared = require("./Shared.Tempoross");
+const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf } = require("./Cove.Tempoross");
 
 const { DATA, ITEM, VARBIT, ANIM, GFX, SOUND, SCRIPT } = Shared;
@@ -122,6 +123,7 @@ class Tethers {
     site.loc = this.cove.replaceLoc(site.loc, site.data.loc);
     player.sendMessage(`You repair the ${site.data.kind}.`);
     this.fight.addPoints(player, DATA.points.repair);
+    CombatAchievements.repaired(player);
     Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
   }
 }

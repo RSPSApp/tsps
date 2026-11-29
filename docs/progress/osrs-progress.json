@@ -30211,7 +30211,11 @@
             "server/plugins/bosses/KalphiteQueen.plugin.js",
             "server/src/main/typescript/elvarg/game/task/impl/TimedObjectReplacementTask.ts",
             "server/plugins/bosses/kalphitequeen/Encounter.KalphiteQueen.js",
-            "docs/kalphite-queen.md"
+            "server/plugins/bosses/kalphitequeen/Echo.KalphiteQueen.js",
+            "server/plugins/bosses/kalphitequeen/EchoFight.KalphiteQueen.js",
+            "server/plugins/bosses/data/kalphite-queen.json",
+            "docs/kalphite-queen.md",
+            "docs/echo-kalphite-queen.md"
           ],
           "devNotes": [
             "Main bce571cb3: #1470 attacks follow the Wiki's 50/25/25 style odds instead of reverting to Magic, and positive ranged rolls drain Prayer through Protect from Missiles.",
@@ -30220,7 +30224,8 @@
             "Status done; KQ is the reference for multi-id combat registration ({ singleton:false }).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3928 Levers: pull from the lever's tile, with the lever dropping and resetting as live.",
             "2026-11-24, main 74609edfe: Nothing hurts the Kalphite Queen while she molts (https://github.com/RSPSApp/tsps/pull/4550); the tunnel Look-inside gives the captured headcount for her chamber only (https://github.com/RSPSApp/tsps/pull/5291, https://github.com/RSPSApp/tsps/pull/5359); Hard Desert Diary ropes stay tied on per player (https://github.com/RSPSApp/tsps/pull/5711). Verified by server/tests/kalphite-queen.test.cjs, server/tests/kalphite-queen-molt.test.cjs and docs/kalphite-queen.md. Existing task statuses are unchanged.",
-            "2026-11-24, https://github.com/RSPSApp/tsps/pull/6705: the first form plays her death animation (sequence 6242) 4 ticks before the molt starts, as in all 154 recorded molts (rsprox 227/95, 96, 545, 1757, 1864, 234/3276). Verified by server/tests/kalphite-queen-molt.test.cjs and docs/kalphite-queen.md. Existing task statuses are unchanged."
+            "2026-11-24, https://github.com/RSPSApp/tsps/pull/6705: the first form plays her death animation (sequence 6242) 4 ticks before the molt starts, as in all 154 recorded molts (rsprox 227/95, 96, 545, 1757, 1864, 234/3276). Verified by server/tests/kalphite-queen-molt.test.cjs and docs/kalphite-queen.md. Existing task statuses are unchanged.",
+            "2026-11-29, branch fix/echo-kalphite-queen: the Leagues VI Echo replaces its normal-fight placeholder with the recorded encounter (rsprox 227/95 and 96, 40 Echo kills; Wiki Kalphite Queen (Echo)): her 4-tick cycle with magic every few attacks, the piercing attack out of reach, the 24-tick charge bar and both forms' lightning, the Echo molt, the chamber's larvae and guardians, and the timer from her first attack. Her loot, normal or Echo, lands on her middle tile as recorded. Verified by server/tests/echo-kalphite-queen.test.cjs, echo-kalphite-queen-drops.test.cjs, echo-boss-controllers.test.cjs and an agent MCP run from the prompt through the molt to the kill; see docs/echo-kalphite-queen.md. Not covered: the Wiki's prayer drain on an unprayed magic hit (no amount documented). Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

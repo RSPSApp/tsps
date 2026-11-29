@@ -46,7 +46,7 @@
  * Books and sacks are fallbacks, so a quest's, area's or minigame's own bookcase still answers
  * first. Loaded after Quests so a quest's own crate or box search claims its objects first.
  */
-const { afterArrival, isDelayed } = require("./ArriveDelay");
+const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 
 const NEEDLE_CHANCE = 0.1;
 const PRICK_CHANCE = 0.02;
@@ -247,6 +247,7 @@ module.exports = {
     core = api.core;
     pluginApi = api;
     ProduceSearch = produceSearchClass(core.Task);
+    ignoreInputWhenDue(api);
     api.onObjectInteraction("Haystack", { Search: searchHay });
     api.onObjectInteraction("Hay bale", { Search: searchHay });
     api.onObjectInteraction("Hay bales", { Search: searchHay });

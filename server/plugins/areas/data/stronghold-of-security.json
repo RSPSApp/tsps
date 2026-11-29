@@ -1,5 +1,5 @@
 {
- "$comment": "The Stronghold of Security. Object ids, positions and destinations: rsprox capture of a full run, plus the cache's map positions where it went unvisited (the up-ladders land next to the ladder above; floor 4's portal lands at the Cradle). Rewards and portal combat levels: Wiki. Questions: the Wiki's Doors table, with the capture's wording where it showed them (every answer passes; the response teaches). Boots ids: capture. A door speaks as its floor's door NPC (doorHead, with the door_chathead animation 4281) under doorSpeaker: captured for Rickety Door and Portal of Death; floors 1 and 3 use their NPC's name (unverified).",
+ "$comment": "The Stronghold of Security. Object ids, positions and destinations: rsprox capture of a full run, plus the cache's map positions where it went unvisited (floor 4's portal lands at the Cradle). The ropeUp ropes and chains climb back to the floor's own arrival tile (the Wiki's Stronghold notes: \"All ropes and chains will take you to the start of the level that you are on.\"). The up-ladders of floors 2-4 (upTo \"floorAboveStart\") land on the floor above's arrival tile: the Wiki's Dripping vine page (\"back to the start of the Catacomb of Famine\"); the others: the Shortest Path transports (plugins/agent/data/transports.json). Rewards and portal combat levels: Wiki. Questions: the Wiki's Doors table, with the capture's wording where it showed them (every answer passes; the response teaches). Boots ids: capture. A door speaks as its floor's door NPC (doorHead, with the door_chathead animation 4281) under doorSpeaker: captured for Gate of War (rsprox 1723), Rickety Door and Portal of Death; floor 3 uses its NPC's name (unverified).",
  "source": "https://oldschool.runescape.wiki/w/Stronghold_of_Security",
  "entrance": {
   "object": 20790,
@@ -26,6 +26,9 @@
    ],
    "up": [
     20784
+   ],
+   "ropeUp": [
+    20782
    ],
    "upTo": "surface",
    "down": 20785,
@@ -59,11 +62,10 @@
    "up": [
     19003
    ],
-   "upTo": [
-    1902,
-    5221,
-    0
+   "ropeUp": [
+    19001
    ],
+   "upTo": "floorAboveStart",
    "down": 19004,
    "portal": 19005,
    "treasure": [
@@ -95,11 +97,10 @@
    "up": [
     23705
    ],
-   "upTo": [
-    2025,
-    5218,
-    0
+   "ropeUp": [
+    23703
    ],
+   "upTo": "floorAboveStart",
    "down": 23706,
    "portal": 23707,
    "treasure": [
@@ -133,11 +134,7 @@
     23732,
     23921
    ],
-   "upTo": [
-    2148,
-    5283,
-    0
-   ],
+   "upTo": "floorAboveStart",
    "portal": 23922,
    "treasure": [
     2343,
@@ -619,15 +616,15 @@
    "question": "What is an example of a good bank PIN?",
    "options": [
     {
-     "text": "Who are you?",
+     "text": "Your real life bank PIN.",
      "response": "This is a bad idea as if someone happens to find out your bank PIN on Old School RuneScape, they then have your real life bank PIN! Never use personal details for passwords or bank PINs!"
     },
     {
-     "text": "Why are you here?",
+     "text": "Your birthday.",
      "response": "Not a good idea. You know how many presents you get for your birthday, so you can imagine how many people know this date. Never use personal details for passwords or bank PINs."
     },
     {
-     "text": "Bye!",
+     "text": "The birthday of a famous person or event.",
      "response": "Well done! Unless you tell someone, they are unlikely to guess who or what you have chosen, and you can always look it up. Never use personal details for passwords or bank PINs!"
     }
    ]

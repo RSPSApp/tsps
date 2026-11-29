@@ -302,3 +302,54 @@ test("a capture-confirmed second spawn beside a same-item legacy spawn is added;
  const other=importSpawns(source([row({page:"Logs",id:1511,x:2959,y:3206})]),[legacy]);
  assert.equal(other.report.counts["near-legacy-placement-review"],1);
 });
+
+test("a row with an empty coordinate names no tile and holds no other row of the item",()=>{
+ const placed=row({page:"Beer glass",id:1919,x:1380,y:2932,quantity:1,members:true});
+ const blank=row({page:"Beer glass",id:1919,x:null,y:null,quantity:1,members:true,coordinate_raw:"",
+  unresolved_reasons:["unparsed-coordinate"]});
+ const result=importSpawns(source([placed,blank]),[]);
+ assert.deepEqual(result.report.rows.map(r=>r.status),["added","unresolved-source"]);
+ // A coordinate that was written but could not be read may still be any tile.
+ const garbled=importSpawns(source([placed,{...blank,coordinate_raw:"x:?"}]),[]);
+ assert.equal(garbled.definitions.length,0);
+ assert.equal(garbled.report.counts["conflicting-source-alias-state"],2);
+});
+
+test("a capture-confirmed untyped respawn tile takes the infobox timer; others stay held",()=>{
+ const chaos=extra=>row({page:"Chaos rune",id:562,x:3021,y:3640,quantity:5,infobox_respawn_ticks:200,
+  tile_respawn_raw:"50",unresolved_reasons:["untyped-tile-respawn"],...extra});
+ const result=importSpawns(source([chaos()]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.amt,d.respawn]),[[5,200]]);
+ assert.deepEqual(importSpawns(source([chaos()]),result.definitions).definitions,result.definitions);
+ assert.equal(importSpawns(source([chaos({x:3022})]),[]).definitions.length,0);
+ const second=chaos({unresolved_reasons:["untyped-tile-respawn","coordinate-condition-or-unknown-qualifier"]});
+ assert.equal(importSpawns(source([second]),[]).definitions.length,0);
+});
+
+test("a capture-confirmed tile swaps its legacy item in place; other occupants stay held",()=>{
+ const candle=extra=>row({page:"Candle",id:33,x:2547,y:3114,quantity:1,members:true,...extra});
+ const legacy={id:36,location:{x:2547,y:3114,z:0},amt:1,respawn:100,description:"UNDIFINED"};
+ const neighbor={id:995,location:{x:3000,y:3000,z:0},amt:1,respawn:100};
+ const result=importSpawns(source([candle()]),[legacy,neighbor]);
+ assert.deepEqual(result.definitions,[{...legacy,id:33,members:true},neighbor]);
+ assert.equal(result.report.counts["replaced-capture-confirmed-id"],1);
+ assert.deepEqual(importSpawns(source([candle()]),result.definitions).definitions,result.definitions);
+ for (const held of [[{...legacy,id:34}],[legacy,{...legacy,id:34}]]) {
+  const kept=importSpawns(source([candle()]),held);
+  assert.deepEqual(kept.definitions,held);
+  assert.equal(kept.report.counts["possible-replaced-id-review"],1);
+ }
+ const axe={id:1351,location:{x:3368,y:3238,z:0},amt:1,respawn:100};
+ const coins=importSpawns(source([row({page:"Coins",id:995,x:3368,y:3238,quantity:1})]),[axe]);
+ assert.deepEqual(coins.definitions,[axe]);
+});
+
+test("committed swapped tiles hold only the item the captures show",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ const at=(x,y,z=0)=>data.filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ for (const [x,y,z] of [[1500,3431,0],[2547,3114,0],[2598,3211,0],[3208,3395,1],[3644,3360,0],[3698,3339,1],[3715,3302,0],[3750,3339,1]])
+  assert.deepEqual(at(x,y,z),[33]);
+ assert.deepEqual(at(2691,3203),[1895]);
+ assert.deepEqual(at(2691,3218),[1895]);
+ assert.deepEqual(at(3042,3952),[2333]);
+});

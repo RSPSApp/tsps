@@ -117,24 +117,17 @@ test("a garden refuses entry below its current Thieving level", () => {
   assert.equal(plugin._test.entryBlocked(player({ level: 1 }), plugin._test.SEASONS.winter), false);
 });
 
-test("an elemental catches only within two tiles with the hedge line clear", () => {
-  assert.equal(plugin._test.withinCatchRange(0, 0, 2, 2), true);
-  assert.equal(plugin._test.withinCatchRange(0, 0, 2, 3), false);
-
-  const wallAtOneZero = (x, y) => x === 1 && y === 0;
-  assert.equal(plugin._test.lineOfSightBlocked(0, 0, 3, 0, wallAtOneZero), true);
-  assert.equal(plugin._test.lineOfSightBlocked(0, 0, 3, 0, () => false), false);
-  assert.equal(plugin._test.shouldCatch(0, 0, 2, 0, () => false), true);
-  assert.equal(plugin._test.shouldCatch(0, 0, 2, 0, wallAtOneZero), false, "hedge blocks the view");
-  assert.equal(plugin._test.shouldCatch(0, 0, 3, 0, () => false), false, "out of range");
-});
-
-test("the patrol tracks are 2-6 tile straight runs derived from the map clips", () => {
-  const spawn = new core.Location(2891, 5470, 0);
-  const track = plugin._test.buildTrack(spawn, (x, y) => y === 5473);
-  assert.deepEqual(track, { dir: [1, 0], length: 6 });
-  // spawn + one step + end: the Wiki's image-only routes are approximated, not copied.
-  assert.equal(plugin._test.buildTrack(spawn, () => true), null);
+test("an elemental sees its own tile and up to three tiles straight ahead", () => {
+  const { sees } = plugin._test;
+  const clear = () => true;
+  const north = [0, 1];
+  for (const distance of [1, 2, 3]) assert.equal(sees(10, 10, north, 10, 10 + distance, clear), true);
+  assert.equal(sees(10, 10, north, 10, 14, clear), false, "four tiles off");
+  assert.equal(sees(10, 10, north, 10, 9, clear), false, "behind");
+  assert.equal(sees(10, 10, north, 11, 11, clear), false, "beside the line");
+  assert.equal(sees(10, 10, [-1, 1], 8, 12, clear), true, "walking diagonally");
+  assert.equal(sees(10, 10, north, 10, 10, () => false), true, "on its tile");
+  assert.equal(sees(10, 10, north, 10, 12, () => false), false, "hedge blocks the view");
 });
 
 test("a safe pick grants exactly one sq'irk, its Farming XP and sends the player back", () => {
@@ -310,22 +303,26 @@ test("gates check the maze's level before opening", () => {
   assert.equal(plugin._test.openGate({ player: ready, objectId: 12345 }), false);
 });
 
-test("the last player out clears the session and resets the patrol to its spawn", () => {
+test("the last player out clears the catch and puts the patrol back at its spawn", () => {
   const garden = plugin._test.createGarden(plugin._test.SEASONS.winter);
-  const spawn = new core.Location(2891, 5470, 0);
   const npc = {
-    id: 5797,
-    at: new core.Location(2893, 5470, 0),
-    getId: () => npc.id,
+    at: new core.Location(2894, 5470, 0),
+    getId: () => 5797,
     getLocation: () => npc.at,
+    getSpawnPosition: () => new core.Location(2891, 5470, 0),
     moveTo: (location) => {
       npc.at = location;
     },
     setScriptedMovement() {},
     getMovementCoordinator: () => ({ setRadius() {} }),
-    getMovementQueue: () => ({ reset() {}, size: () => 0, canWalk: () => false, walkStep() {} }),
+    getMovementQueue: () => ({ reset() {}, size: () => 0, walkStep() {} }),
   };
-  garden.patrols.set(npc, { spawn, dir: [1, 0], length: 6, forward: false, pause: 3 });
+  plugin._test.patrolTick(garden, npc);
+  assert.deepEqual([npc.at.getX(), npc.at.getY()], [2891, 5470], "taken over at its spawn");
+  npc.at = new core.Location(2892, 5470, 0);
+  plugin._test.patrolTick(garden, npc);
+  const state = garden.patrols.get(npc);
+  assert.deepEqual(state.facing, [1, 0]);
 
   const leaving = player();
   plugin._test.sessions.set(leaving, {});
@@ -333,21 +330,34 @@ test("the last player out clears the session and resets the patrol to its spawn"
 
   assert.equal(plugin._test.sessions.has(leaving), false);
   assert.deepEqual([npc.at.getX(), npc.at.getY()], [2891, 5470]);
-  const state = garden.patrols.get(npc);
-  assert.equal(state.forward, true);
-  assert.equal(state.pause, 0);
+  assert.equal(state.index, 0);
 });
 
-test("a caught player hears the live line and lands outside that maze's gate two ticks later", () => {
+test("a caught player hears the live line and lands outside that maze's gate", () => {
   const caught = { winter: [2905, 5470], spring: [2918, 5473], autumn: [2913, 5465], summer: [2910, 5478] };
+  const { message, teleport, close } = plugin._test.CAUGHT_TICKS;
   for (const [key, landing] of Object.entries(caught)) {
-    const garden = plugin._test.createGarden(plugin._test.SEASONS[key]);
     const p = player();
-    plugin._test.catchPlayer(p, garden, {});
+    const npc = {
+      getLocation: () => new core.Location(3321, 3141, 0),
+      getMovementQueue: () => ({ reset() {} }),
+      setPositionToFace() {},
+      performAnimation() {},
+    };
+    plugin._test.catchPlayer(p, npc, plugin._test.SEASONS[key]);
+    // One tick to the cast, then the recorded ticks from it.
+    let elapsed = 0;
+    const to = (ticks) => {
+      for (; elapsed < ticks; elapsed++) core.TaskManager.process();
+    };
+    to(message);
+    assert.deepEqual(p.messages, [], `${key}: not yet`);
+    to(1 + message);
     assert.deepEqual(p.messages, ["You've been spotted by an elemental and teleported out of its garden."]);
-    for (let tick = 1; tick < plugin._test.CAUGHT_TICKS; tick++) core.TaskManager.process();
+    to(teleport);
     assert.equal(p.moves.length, 0, `${key}: not yet`);
-    core.TaskManager.process();
+    to(1 + teleport);
     assert.deepEqual(p.moves.map((at) => [at.getX(), at.getY()]), [landing], key);
+    to(1 + close);
   }
 });

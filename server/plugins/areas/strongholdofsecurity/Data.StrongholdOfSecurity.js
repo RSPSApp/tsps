@@ -16,9 +16,10 @@ const CLAIMED_ATTRIBUTE = "sos.claimed";
 
 const toLocation = ([x, y, z]) => new Location(x, y, z ?? 0);
 
-/** Where a floor's up-ladder leads: the surface, or the given tile on the floor above. */
+/** Where a floor's up-ladder leads: the surface, or the start (arrival tile) of the floor above. */
 function upDestination(floor) {
-  return toLocation(floor.upTo === "surface" ? DATA.surface : floor.upTo);
+  if (floor.upTo === "surface") return toLocation(DATA.surface);
+  return toLocation(FLOORS[FLOORS.indexOf(floor) - 1].arrival);
 }
 
 function floorByObject(field, id) {

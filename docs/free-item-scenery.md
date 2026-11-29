@@ -8,7 +8,7 @@ Three kinds of scenery hand out an item:
 
 ## The arrive delay
 
-All three act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. A click on one of them on the tick a delayed op is due does nothing, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all three.
+All three act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. Any world click on the tick a delayed op is due does nothing, a walk click included, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all three.
 
 The captures show this on every walk-up: the player faces the loc a tick after arriving, and the op acts a tick later (rsprox 227/01858 ticks 13824-13827, 234/03275 ticks 9351-9354, 232/03179 ticks 15055-15057, 233/00468 ticks 247-249).
 

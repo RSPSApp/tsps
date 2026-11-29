@@ -67,6 +67,27 @@ Issue #1706: the Blue Moon Inn's bartender and Aubury walked out from behind the
 
 **The Prifddinas rabbit** (9118, the Elven rabbit cave) was set by hand to `wanderRadius` 7, wider than the default of 5. One recording (2026-11-15, live world 369, rev 242) watched it out of combat for 33 ticks after the player arrived. In that time it roamed the whole closed cave floor, x 3291–3300 and y 12574–12583, as far south as (3293, 12574). From its Wiki spawn at (3295, 12581), radius 5 stops at y 12576; radius 7 covers the floor, and the cave's walls bound the rest.
 
+### Measured radii, monsters included (2026-11-28)
+
+The client cache has no wander range (OSRS keeps it server-side), so it was measured again for every spawned NPC from 3,141 rsprox recordings, this time from the widest ground an NPC covers rather than where it spends 90% of its time.
+
+**Method:**
+- A sighting is one NPC while it stays in view and moves at most two tiles a tick, so relocations (fishing spots) don't count as walking.
+- Ticks where it faces someone are left out. Once it takes a hit, shows a health bar, chases or jumps, only what it did before counts.
+- Spawns are grouped by NPC id and current radius. The span is the widest x or y distance that at least three sightings from two recordings reached, and the radius is half of it, rounded up.
+- Confidence is high with at least 5,000 idle ticks over 5 recordings, 5 sightings of 200+ ticks, and 30% of the long sightings within a tile of the span.
+
+**Applied (5,460 spawns: 4,519 wider, 941 narrower, of which 93 now stand still):**
+- **High confidence** (2,363 spawns, 239 groups): the measured radius.
+- **At least this far** (3,097 spawns, 141 groups): NPCs seen walking further than their radius where the value isn't pinned down (rats, goblins, imps and others). They get the smaller of the measured radius and half the median long sighting, so the value errs low. A spawn already at 0 was left alone.
+
+**Left alone:** medium-confidence differences, spawns with too few sightings, groups where one or two sightings went much further than the rest, fishing spots at 0, and Junior Jim (a shipwright who stands at 0).
+
+**Cautions:**
+- The `refine:npc-spawns` wander step narrows to the 90th percentile and would pull some of these back in. Don't run it with the wander step over these rows until it measures the same way.
+- Radii of about 7 and more have a soft edge: read them as approximate.
+- Walls can hide a larger radius, which makes little difference in game.
+
 **Not done yet:**
-- **wander ranges for monsters**, which need sightings that leave out their fights (the rabbit above is the one exception so far);
+- **medium-confidence and unwatched spawns**, which need more recordings;
 - **ambient lines and animations**, which need a small feature to play them.

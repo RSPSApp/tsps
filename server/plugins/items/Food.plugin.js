@@ -208,9 +208,6 @@ function baseLevels(player) {
 
 function healBy(player, amount, overheal = 0) {
   if (!(amount > 0)) return 0;
-  const healing = { player, amount };
-  pluginApi?.emitCustomEvent("player:heal", healing);
-  amount = healing.amount;
   const skills = player.getSkillManager();
   const current = skills.getCurrentLevel(core.Skill.HITPOINTS);
   const cap = Math.max(current, skills.getMaxLevel(core.Skill.HITPOINTS) + overheal);

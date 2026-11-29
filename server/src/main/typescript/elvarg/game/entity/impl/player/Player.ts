@@ -439,10 +439,6 @@ export class Player extends Mobile {
         return this;
     }
     public heal(amount: number) {
-        // "player:heal": content may change what a heal restores (Grid Master's Sunlit bracers).
-        const healing = { player: this, amount };
-        PluginManager.emitCustomEvent("player:heal", healing);
-        amount = healing.amount;
         const current = this.getSkillManager().getCurrentLevel(Skill.HITPOINTS);
         const cap = Math.max(current, this.getSkillManager().getMaxLevel(Skill.HITPOINTS));
         this.setHitpoints(Math.min(current + amount, cap));

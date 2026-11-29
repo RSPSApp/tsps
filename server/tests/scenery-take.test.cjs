@@ -194,6 +194,32 @@ test("the net stays: taken again while one is carried, a net every other tick wh
   assert.ok(there.includes(NET_LOC), "the net is still there");
 });
 
+/** Net locs within two tiles of x,y, on any level. */
+function netLocsNear(x, y) {
+  core.RegionManager.loadMapFiles(x, y);
+  const found = [];
+  for (let z = 0; z < 4; z++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        const ids = core.MapObjects.getObjectsAt(new core.Location(x + dx, y + dy, z), null).map((o) => o.getId());
+        if (ids.includes(NET_LOC)) found.push(`${x + dx},${y + dy},${z}`);
+      }
+    }
+  }
+  return found;
+}
+
+test("no ground-item small fishing net lies on or beside a net loc: the loc is where live has the net", () => {
+  const rows = require("../data/definitions/ground-items.json").filter((row) => row.id === NET);
+  const swamp = netLocsNear(3244, 3157);
+  assert.deepEqual(swamp, ["3244,3159,0", "3245,3156,0"], "the check finds the Lumbridge Swamp nets");
+  const shipwreckCove = ({ location }) => location.x === 1572 && location.y === 3319;
+  assert.ok(rows.some(shipwreckCove), "Shipwreck Cove's ground net, an item spawn on the Wiki, stays");
+  const beside = rows.map(({ location: { x, y } }) => [`${x},${y}`, netLocsNear(x, y)])
+    .filter(([, near]) => near.length);
+  assert.deepEqual(beside, []);
+});
+
 test("the net with a full inventory: the no-room line a tick after the arrival, nothing else", async (t) => {
   core.RegionManager.loadMapFiles(NET_TILE[0], NET_TILE[1]);
   const f = actor(t, [3244, 3162, 0]);

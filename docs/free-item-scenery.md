@@ -24,6 +24,7 @@ From rsprox 227/01858 (ticks 13824-13835) and 234/03275 (ticks 9351-9354):
 - **The net stays:** it can be taken again, also with a net already carried (01858: five nets in a row). The Wiki (Small fishing net (scenery), revision 15392185) says it "does not disappear after being picked up".
 - **Clicked every tick:** a click on the tick the net arrives does nothing, so the player gets a net every other tick (01858 ticks 13826-13830).
 - **Full inventory:** no source has it. Ours: "You haven't got room to hold that.", the spade's captured line.
+- **No ground nets beside them:** the Wiki (Small fishing net, revision 15397475) lists every net as scenery except the one at Shipwreck Cove: "Most spawns are actually locations of a scenery version". `server/data/definitions/ground-items.json` had eight ground nets on or beside net locs, which are removed: Lumbridge Swamp (3244,3157), the Fishing Guild, the Corsair Cove dungeon, Camdozaal, the Wilderness, Burgh de Rott, the Isle of Souls and the Ruins of Unkah. Where a capture shows the area, no ground net spawns there (227/01858, 232/03174, 234/03275, 236/03929 and 227/00070). The Shipwreck Cove ground net stays; it is an item spawn on the Wiki and in rsprox 237/01106.
 
 ## Rimmington mine spade
 
@@ -52,4 +53,4 @@ From rsprox 232/03179 (ticks 15055-15186):
 
 ## Not covered
 
-- The ground spawns of a net by the Fishing tutor and of eggs by the coops (`server/data/definitions/ground-items.json`) are left as they are.
+- The ground spawns of eggs by the coops (`server/data/definitions/ground-items.json`) are left as they are; the Wiki lists them as item spawns (Egg, revision 15408299).

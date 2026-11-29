@@ -12,6 +12,7 @@ const UNITS = [
   require("./slayer/Combat.Slayer"),
   require("./slayer/Helper.Slayer"),
   require("./slayer/Checks.Slayer"),
+  require("./slayer/Log.Slayer"),
   require("./slayer/Contact.Slayer"),
   require("./slayer/Storage.Slayer"),
   require("./slayer/Rewards.Slayer"),

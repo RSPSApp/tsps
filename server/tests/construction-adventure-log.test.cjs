@@ -118,9 +118,23 @@ test("an account with no champions beaten draws none crossed out (captured argum
   assert.deepEqual(seen.scripts.at(-1), [CHAMPIONS_LOG_SCRIPT, 0]);
 });
 
-test("the logs this server doesn't have yet still say nothing happens", (t) => {
+test("Slayer log opens the owner's Slayer Kill Log (rsprox 2905, sub 0)", (t) => {
   const { player, seen } = openMenu(t);
   pick(player, "Slayer log");
+  assert.equal(seen.interfaces.at(-1), KILL_LOG);
+  const [id, names, kills, streaks, title, canReset] = seen.scripts.at(-1);
+  assert.equal(id, KILLCOUNTS);
+  assert.equal(title, "Slayer Kill Log");
+  assert.equal(names.length, 54);
+  assert.equal(kills.length, 54);
+  assert.equal(streaks.length, 54);
+  assert.equal(canReset, 1, "the owner can reset their own streaks");
+  assert.deepEqual(seen.messages, []);
+});
+
+test("a log this server still lacks says nothing happens", (t) => {
+  const { player, seen } = openMenu(t);
+  pick(player, "Counters");
   assert.deepEqual(seen.messages, ["Nothing interesting happens."]);
   assert.notEqual(seen.interfaces.at(-1), CHAMPIONS_LOG);
 });

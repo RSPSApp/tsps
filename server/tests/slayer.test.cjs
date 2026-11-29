@@ -2216,7 +2216,7 @@ test("registered Wilderness assignment and NPC death keep the first-four points 
   assert.equal(require("../dist/game/definition/WorldDefinition").isMembersWorld(), true);
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   assert.deepEqual(PluginManager.npcDeathHooks.filter((hook) => hook.pluginName === "Slayer").map((hook) => hook.handlerName),
-    ["npcKilled", "npcKilled"], "one full Slayer registration attaches both task and superior death handlers");
+    ["npcKilled", "npcKilled", "npcKilled"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers");
   RegionManager.init();
   RegionManager.loadMapFiles(3222, 3218);
   PluginManager.emitServerStartup({}); started = true;

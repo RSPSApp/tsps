@@ -4,8 +4,8 @@
  * Puro-Puro itself: a wheat push is cancelled when its player leaves, and a logout inside is
  * moved to the entry field so the saved position is outside.
  * No temporary NPCs or objects are spawned by this plugin, so there is nothing else to
- * clean up on leave. The roaming spawn points are Roaming.ImpetuousImpulses.js. Out of scope,
- * left to a later pass: the imp defenders (npc 5738) freeing jarred implings.
+ * clean up on leave. The roaming spawn points are Roaming.ImpetuousImpulses.js and the imp
+ * defenders Defenders.ImpetuousImpulses.js.
  */
 const Entry = require("./Entry.ImpetuousImpulses");
 const Wheat = require("./Wheat.ImpetuousImpulses");

@@ -326,6 +326,10 @@ function freed(player, def) {
  */
 function catchImpling(player, npc, npcId, def) {
   if (!available(npc) || !nearby(player, npc) || !active(player) || player.busy()) return;
+  // Content may refuse the catch (Puro-Puro: an impling an imp defender freed from someone else).
+  const attempt = { player, npc, allow: true };
+  H.api.emitCustomEvent("hunter:impling-catch", attempt);
+  if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
   const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);

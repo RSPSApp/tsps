@@ -4,13 +4,14 @@
  * Impetuous Impulses: Puro-Puro, reached through the Zanaris crop circle (Hunter 17, not
  * boostable), Elnock's equipment gift and jar exchanges, and the magical wheat push.
  * Catching implings is already the Hunter plugin's (skills/hunter/Catching.Hunter.js); this
- * plugin adds the entry gate, the exit portal, Elnock, the wheat and the roaming spawns. Each unit lives in
- * ./impetuousimpulses/.
+ * plugin adds the entry gate, the exit portal, Elnock, the wheat, the roaming spawns and the imp
+ * defenders. Each unit lives in ./impetuousimpulses/.
  */
 const Entry = require("./impetuousimpulses/Entry.ImpetuousImpulses");
 const Elnock = require("./impetuousimpulses/Elnock.ImpetuousImpulses");
 const Wheat = require("./impetuousimpulses/Wheat.ImpetuousImpulses");
 const Roaming = require("./impetuousimpulses/Roaming.ImpetuousImpulses");
+const Defenders = require("./impetuousimpulses/Defenders.ImpetuousImpulses");
 const JarGenerator = require("./impetuousimpulses/JarGenerator.ImpetuousImpulses");
 const Area = require("./impetuousimpulses/Area.ImpetuousImpulses");
 const Supplies = require("./impetuousimpulses/Supplies.ImpetuousImpulses");
@@ -18,7 +19,7 @@ const Storage = require("./impetuousimpulses/Storage.ImpetuousImpulses");
 
 module.exports = {
   name: "ImpetuousImpulses",
-  description: "Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment and jar exchanges, his equipment storage, the magical wheat and roaming spawns.",
+  description: "Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings.",
   members: true,
   _test: {
     init(api) {
@@ -28,6 +29,7 @@ module.exports = {
       Wheat.init(api);
       Area.init(api);
       Roaming.init(api);
+      Defenders.init(api);
     },
     enterCropCircle: Entry.enterCropCircle,
     fieldOf: Entry.fieldOf,
@@ -51,6 +53,7 @@ module.exports = {
     setXpEnabled: Wheat.setXpEnabled,
     WHEAT_XP_ATTRIBUTE: Wheat.WHEAT_XP_ATTRIBUTE,
     roaming: Roaming,
+    defenders: Defenders,
   },
   register(api) {
     Entry(api);
@@ -60,6 +63,7 @@ module.exports = {
     JarGenerator(api);
     Wheat(api);
     Roaming(api);
+    Defenders(api);
     Area(api);
   },
 };

@@ -156,6 +156,12 @@
       "Gatherer scroll": { "gameval": "reward_gatherer", "skills": ["MINING", "FISHING", "WOODCUTTING", "HUNTER", "AGILITY", "SLAYER", "THIEVING"] }
     }
   },
+  "_items": "Cache gamevals of the reward items; each item's Wiki page.",
+  "items": {
+    "battlehat": "event_battlehat",
+    "ward": { "item": "thousand_bone_door", "immune": ["poison", "venom", "dragonfire", "disease"] },
+    "bracers": { "item": "sunlight_cuffs", "healMultiplier": 2 }
+  },
   "_unlockGraphics": "Cache spotanim gamevals. rsprox's search finds all three in Grid Master recordings; when and at what height live plays them is unknown without decoding one.",
   "unlockGraphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
   "messages": {

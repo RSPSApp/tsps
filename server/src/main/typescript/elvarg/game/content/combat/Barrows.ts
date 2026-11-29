@@ -30,6 +30,7 @@ const SETS = {
 export class Barrows {
     public static readonly AMULET_OF_THE_DAMNED_FULL = 12851;
     public static readonly AMULET_OF_THE_DAMNED = 12853;
+    public static readonly GLOVES_OF_THE_DAMNED = 30380;
 
     /** A cosmetic family that degrades as the plain base item (100/75/50/25/broken). */
     public static registerVariantStages(base: number, stages: number[], baseId?: number): void {
@@ -117,7 +118,9 @@ export class Barrows {
 
     public static hasDamnedAmulet(player: any): boolean {
         const id = player?.getEquipment?.()?.get?.(Equipment.AMULET_SLOT)?.getId?.();
-        return id === this.AMULET_OF_THE_DAMNED_FULL || id === this.AMULET_OF_THE_DAMNED;
+        return id === this.AMULET_OF_THE_DAMNED_FULL || id === this.AMULET_OF_THE_DAMNED
+            // Wiki "Gloves of the Damned": they count as wearing the amulet.
+            || player?.getEquipment?.()?.get?.(Equipment.HANDS_SLOT)?.getId?.() === this.GLOVES_OF_THE_DAMNED;
     }
 
     public static hasDamnedSet(player: any, set: keyof typeof SETS): boolean {

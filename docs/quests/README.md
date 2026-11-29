@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 23 · ⚠️ passed with issues: 26 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 51 · untested: 82
+199 quests · ✅ passed: 23 · ⚠️ passed with issues: 26 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 52 · untested: 81
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -85,7 +85,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Heroes' Quest](heroes-quest/README.md) | untested |  |  |  | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
 | [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-11-02 | agent | claude-opus-5-5 | 4 |
-| Hopespear's Will | untested |  |  |  |  |
+| [Hopespear's Will](hopespears-will/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 3 |
 | [Horror from the Deep](horror-from-the-deep/README.md) | 🔄 in progress |  | agent |  |  |
 | [Icthlarin's Little Helper](ictlharins-little-helper/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | Imp Catcher | untested |  |  |  |  |

@@ -418,6 +418,25 @@ test("the worn ring's Master op reaches content as jewellery:action (#6923)", ()
   assert.equal(ring.getId(), ItemIds.SLAYER_RING_8_, "no charge spent");
 });
 
+test("the worn ring's Log op reaches content as jewellery:action (#6967 review)", () => {
+  const player = createPlayer();
+  const ring = new Item(ItemIds.SLAYER_RING_8_, 1);
+  player.equipment.setItem(Equipment.RING_SLOT, ring);
+
+  // Worn params 451-455: Check, Teleport, Master, Partner, Log. The Log row used to be dropped
+  // because it was not in actionRows, so the worn click did nothing at all.
+  const from = customEvents.length;
+  const event = equippedClick(player, ring, 6, "Log");
+  const actions = customEvents.slice(from).filter(([name]) => name === "jewellery:action").map(([, payload]) => payload);
+  assert.equal(event.handled, true, "the op is answered");
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].action, "Log");
+  assert.equal(actions[0].equipped, true);
+  assert.equal(actions[0].item, ring);
+  assert.equal(teleports.length, 0, "Log is not a destination");
+  assert.equal(ring.getId(), ItemIds.SLAYER_RING_8_, "no charge spent");
+});
+
 test("the slayer ring's Teleport submenu teleports to the row it names (#6870)", () => {
   const player = createPlayer();
   const ring = new Item(ItemIds.SLAYER_RING_8_, 1);

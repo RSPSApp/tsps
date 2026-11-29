@@ -136,6 +136,7 @@ function readLog(event) {
     }
     const open = { player, owner: house.owner ?? player, handled: false };
     if (LOGS[index] === "Champions log") api.emitCustomEvent("champions-challenge:open-log", open);
+    if (LOGS[index] === "Slayer log") api.emitCustomEvent("kill-log:open", Object.assign(open, { log: "slayer" }));
     if (LOGS[index] === "Boss log") api.emitCustomEvent("kill-log:open", Object.assign(open, { log: "boss" }));
     if (!open.handled) player.sendMessage("Nothing interesting happens.");
   });

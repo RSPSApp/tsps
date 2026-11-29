@@ -1,18 +1,28 @@
 "use strict";
 
 /**
- * Puro-Puro's way in and out. The Zanaris crop circle (object 24991 at 2427,4446) already
- * teleports to 2591,4319 through plugins/world's loc-teleport data, so this unit only gates
- * the click first: Hunter 17, non-boostable, refusing without letting the captured teleport
- * play. It also remembers the field the player entered from, which the exit portal (object
- * 25014) and a logout inside Puro-Puro return them to.
+ * Puro-Puro's way in and out. The Zanaris crop circle (object 24991 at 2427,4446) needs
+ * Hunter 17, non-boostable. It remembers the field the player entered from, which the exit
+ * portal (object 25014) and a logout inside Puro-Puro return them to.
  *
- * The gate hook registers before LocTeleports (plugin paths sort minigames/ before world/),
- * so returning false hands the click on to its generic handler.
+ * Entering plays as rsprox database 92, 95, 163, 543, 1104, 1749, 1850 and 1858 all do: the
+ * player, who arrived beside the circle, faces it, walks onto its centre tile on the next tick,
+ * is drawn up by the portal two ticks after that and lands in Puro-Puro eleven ticks after the
+ * step. The portal's sound comes with it, heard by anyone near the circle.
  */
 const ENTRY_ATTRIBUTE = "impetuous-impulses:entry-field";
 const DEFAULT_FIELD = [2427, 4446, 0];
 const HUNTER_LEVEL = 17;
+const DESTINATION = [2591, 4319, 0];
+const ENTRY_ANIMATION = "ii_human_teleport";
+const PORTAL_SPOTANIM = "ii_portal_spotanim";
+/** An area sound at the circle, as captured (synth id, range 10). */
+const PORTAL_SOUND = 3727;
+const PORTAL_SOUND_RADIUS = 10;
+/** Ticks from the click being handled (the capture's facing tick). */
+const STEP_TICK = 1;
+const PORTAL_TICK = 3;
+const ARRIVE_TICK = 12;
 
 let core;
 
@@ -33,7 +43,45 @@ function enterCropCircle({ player, object }) {
   }
   const at = object.getLocation();
   player.setAttribute(ENTRY_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
-  return false; // Not handled: LocTeleports plays its captured entry teleport.
+  playEntry(player, at.clone());
+  return true;
+}
+
+/** Walks the player onto the circle and teleports them, held still until they land. */
+function playEntry(player, centre) {
+  const movement = player.getMovementQueue();
+  if (movement.isMovementBlocked()) return;
+  movement.setBlockMovement(true).reset();
+  player.setPositionToFace(centre);
+  const start = player.getLocation().clone();
+  let tick = 0;
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      tick++;
+      const at = player.getLocation();
+      // Dead, gone, or moved somewhere else by something else.
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !(at.equals(start) || at.equals(centre))) {
+        this.stop();
+        return;
+      }
+      if (tick === STEP_TICK && !at.equals(centre)) {
+        movement.stepWhileHeld(centre.getX() - at.getX(), centre.getY() - at.getY());
+      } else if (tick === PORTAL_TICK) {
+        player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(ENTRY_ANIMATION)));
+        player.performGraphic(new core.Graphic(core.CacheDefinitions.getSpotanimId(PORTAL_SPOTANIM)));
+        core.Sounds.playAreaSound({ soundId: PORTAL_SOUND, x: centre.getX(), y: centre.getY(), level: centre.getZ(),
+          radius: PORTAL_SOUND_RADIUS });
+      } else if (tick === ARRIVE_TICK) {
+        this.stop();
+        player.moveTo(new core.Location(...DESTINATION));
+      }
+    }
+    stop() {
+      movement.setBlockMovement(false);
+      super.stop();
+    }
+  })());
 }
 
 function moveToField(player) {

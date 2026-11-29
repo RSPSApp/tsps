@@ -104,7 +104,10 @@ function createPlayer({ combat = 126, slayer = 99, task = false } = {}) {
   return player;
 }
 
-const handlerFor = (name) => handlers.events.get(name)?.[0];
+/** Every handler registered for one event, as PluginManager.emitCustomEvent runs them. */
+const handlerFor = (name) => (payload) => {
+  for (const fn of handlers.events.get(name) ?? []) fn(payload);
+};
 
 /** Every npc-dialogue:start the contact asked for, in order. */
 function contactFor(player) {

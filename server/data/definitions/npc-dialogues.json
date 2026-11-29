@@ -252278,7 +252278,7 @@
                   "type": "choice",
                   "options": [
                     {
-                      "text": "Stunning.",
+                      "text": "Stunning",
                       "steps": [
                         {
                           "type": "call",
@@ -252287,27 +252287,27 @@
                       ]
                     },
                     {
-                      "text": "Awe-inspiring.",
+                      "text": "Awe-inspiring",
                       "steps": [
                         {
                           "type": "jump",
                           "reference": "above",
-                          "id": "6IBMR3"
+                          "id": "qIlwLi"
                         }
                       ]
                     },
                     {
-                      "text": "Breathtaking.",
+                      "text": "Breathtaking",
                       "steps": [
                         {
                           "type": "jump",
                           "reference": "above",
-                          "id": "dpbsfH"
+                          "id": "6uCWUx"
                         }
                       ]
                     },
                     {
-                      "text": "Braindead.",
+                      "text": "Braindead",
                       "steps": [
                         {
                           "type": "line",
@@ -252329,7 +252329,7 @@
                           "type": "choice",
                           "options": [
                             {
-                              "text": "Combat.",
+                              "text": "Combat",
                               "steps": [
                                 {
                                   "player": "Combat.",
@@ -252343,27 +252343,27 @@
                               ]
                             },
                             {
-                              "text": "Magic.",
+                              "text": "Magic",
                               "steps": [
                                 {
                                   "type": "jump",
                                   "reference": "above",
-                                  "id": "fste-9"
+                                  "id": "t5ID97"
                                 }
                               ]
                             },
                             {
-                              "text": "Cooking.",
+                              "text": "Cooking",
                               "steps": [
                                 {
                                   "type": "jump",
                                   "reference": "above",
-                                  "id": "_XYjS7"
+                                  "id": "2-oOSE"
                                 }
                               ]
                             },
                             {
-                              "text": "Grave-digging.",
+                              "text": "Grave-digging",
                               "steps": [
                                 {
                                   "type": "line",
@@ -252461,14 +252461,71 @@
               "text": "No.",
               "steps": [
                 {
-                  "player": "No thanks, I wouldn't work here if you paid me."
+                  "type": "call",
+                  "branch": "XQ4MEG"
+                }
+              ]
+            },
+            {
+              "text": "What job?",
+              "steps": [
+                {
+                  "player": "What job do you mean, sir?"
                 },
                 {
                   "type": "line",
                   "speaker": "Dr Fenkenstrain",
-                  "text": "Charming.",
+                  "text": "Oh, doesn't anybody read signposts anymore???",
                   "speaker_ids": [
                     1269
+                  ]
+                },
+                {
+                  "player": "What signpost?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "The signpost in the middle of the village nearby! Oh never mind.",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "I need a new butler. Would you like to apply?",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Yes.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "xdWZ4z",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-ac282fc172fd71a0"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "No.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "XQ4MEG"
+                        }
+                      ]
+                    }
                   ]
                 }
               ]
@@ -252628,9 +252685,6 @@
                       "id": "W4MDwK"
                     },
                     {
-                      "player": "Can you tell me anything about Fenkenstrain?"
-                    },
-                    {
                       "type": "line",
                       "speaker": "Gardener Ghost",
                       "text": "Oi could tell you a few things about old Fenky, yeah.",
@@ -252715,16 +252769,16 @@
               "text": "What happened to your head?",
               "steps": [
                 {
-                  "player": "Can you tell me anything about Fenkenstrain?"
+                  "player": "What happened to your head?"
                 },
                 {
                   "type": "condition",
                   "text": "If the player is not wearing the amulet of ghostspeak:",
                   "steps": [
                     {
-                      "type": "jump",
-                      "reference": "above",
-                      "id": "gOLrG4"
+                      "type": "message",
+                      "text": "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking.",
+                      "id": "2F5Sem"
                     }
                   ],
                   "id": "7kR14F"
@@ -252737,9 +252791,6 @@
                       "type": "message",
                       "text": "You feel power emanate from the Amulet of Ghostspeak, and the air around you vibrates with the ghostly voice of the Headless Gardener...",
                       "steps": [
-                        {
-                          "player": "What happened to your head?"
-                        },
                         {
                           "type": "line",
                           "speaker": "Gardener Ghost",
@@ -252815,16 +252866,16 @@
               "text": "What's your name?",
               "steps": [
                 {
-                  "player": "Can you tell me anything about Fenkenstrain?"
+                  "player": "What's your name?"
                 },
                 {
                   "type": "condition",
                   "text": "If the player is not wearing the amulet of ghostspeak:",
                   "steps": [
                     {
-                      "type": "jump",
-                      "reference": "above",
-                      "id": "CZfjQH"
+                      "type": "message",
+                      "text": "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking.",
+                      "id": "Qz2TDw"
                     }
                   ],
                   "id": "iiuLie"
@@ -253504,13 +253555,34 @@
               "prompt": "Which book would you like to read?",
               "options": [
                 {
-                  "text": "1001 Ways To Eat Fried Gizzards"
+                  "text": "1001 Ways To Eat Fried Gizzards",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "This book leaves you contemplating vegetarianism.",
+                      "id": "VagZjV"
+                    }
+                  ]
                 },
                 {
-                  "text": "Practical Gardening For The Headless"
+                  "text": "Practical Gardening For The Headless",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "This book has some very enlightening points to make, but you are at a loss to know how anyone without a head could possibly read it.",
+                      "id": "bB0WIf"
+                    }
+                  ]
                 },
                 {
-                  "text": "Human Taxidermy for Nincompoops"
+                  "text": "Human Taxidermy for Nincompoops",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "This book seems to have been read hundreds of times, and has scribbles and formulae on every page. One such scribble says 'None good enough - have had to lock them in the caverns...'",
+                      "id": "BBBsa5"
+                    }
+                  ]
                 },
                 {
                   "text": "The Joy of Gravedigging",
@@ -253596,6 +253668,9 @@
                           "type": "message",
                           "text": "You find an obsidian amulet in the secret compartment.",
                           "id": "jHo2MB"
+                        },
+                        {
+                          "type": "end"
                         }
                       ],
                       "id": "GW76rD"
@@ -253615,7 +253690,14 @@
                   ]
                 },
                 {
-                  "text": "My Family and Other Zombies"
+                  "text": "My Family and Other Zombies",
+                  "steps": [
+                    {
+                      "type": "message",
+                      "text": "The book is appallingly dull.",
+                      "id": "Pt2CxA"
+                    }
+                  ]
                 }
               ]
             }
@@ -253894,42 +253976,6 @@
                 },
                 {
                   "type": "condition",
-                  "text": "If the player has the decapitated head with the brain:",
-                  "steps": [
-                    {
-                      "type": "line",
-                      "speaker": "Dr Fenkenstrain",
-                      "text": "Fantastic, you've brought me a head.",
-                      "speaker_ids": [
-                        1269
-                      ]
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ],
-                  "id": "DCVR7X"
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player has the torso:",
-                  "steps": [
-                    {
-                      "type": "line",
-                      "speaker": "Dr Fenkenstrain",
-                      "text": "Splendid, you've brought me a torso.",
-                      "speaker_ids": [
-                        1269
-                      ]
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ],
-                  "id": "3GHXfa"
-                },
-                {
-                  "type": "condition",
                   "text": "If the player has the arms:",
                   "steps": [
                     {
@@ -253939,9 +253985,6 @@
                       "speaker_ids": [
                         1269
                       ]
-                    },
-                    {
-                      "type": "end"
                     }
                   ],
                   "id": "C8FP_Z"
@@ -253957,12 +254000,39 @@
                       "speaker_ids": [
                         1269
                       ]
-                    },
-                    {
-                      "type": "end"
                     }
                   ],
                   "id": "lEsF5c"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has the torso:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Dr Fenkenstrain",
+                      "text": "Splendid, you've brought me a torso.",
+                      "speaker_ids": [
+                        1269
+                      ]
+                    }
+                  ],
+                  "id": "3GHXfa"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has the decapitated head with the brain:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Dr Fenkenstrain",
+                      "text": "Fantastic, you've brought me a head.",
+                      "speaker_ids": [
+                        1269
+                      ]
+                    }
+                  ],
+                  "id": "DCVR7X"
                 },
                 {
                   "type": "condition",
@@ -253972,6 +254042,14 @@
                       "type": "line",
                       "speaker": "Dr Fenkenstrain",
                       "text": "Superb!! Those are all the parts I need. Now to sew them together ...",
+                      "speaker_ids": [
+                        1269
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Dr Fenkenstrain",
+                      "text": "Oh bother! I haven't got a needle or thread!",
                       "speaker_ids": [
                         1269
                       ]
@@ -254092,9 +254170,6 @@
               "speaker_ids": [
                 1269
               ]
-            },
-            {
-              "type": "end"
             }
           ],
           "id": "oEzclq"
@@ -254110,9 +254185,6 @@
               "speaker_ids": [
                 1269
               ]
-            },
-            {
-              "type": "end"
             }
           ],
           "id": "hSMvAF"
@@ -254329,7 +254401,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-0911c5c033ac1a49"
+                      "branch": "jump-1113b45aa91ed906"
                     }
                   ]
                 }
@@ -254823,7 +254895,7 @@
         {
           "type": "line",
           "speaker": "Dr Fenkenstrain",
-          "text": "Yes, I'm afraid it did, LogWarden - all too well.",
+          "text": "Yes, I'm afraid it did, [player name] - all too well.",
           "speaker_ids": [
             1269
           ]
@@ -254876,6 +254948,27 @@
           ]
         }
       ],
+      "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again": [
+        {
+          "type": "line",
+          "speaker": "Dr Fenkenstrain",
+          "text": "So have you destroyed it?!!?",
+          "speaker_ids": [
+            1269
+          ]
+        },
+        {
+          "player": "Not yet."
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Fenkenstrain",
+          "text": "Please, hurry - save me!!!!",
+          "speaker_ids": [
+            1269
+          ]
+        }
+      ],
       "talking-to-the-gardener-ghost-after-using-the-conductor": [
         {
           "player": "How are you?"
@@ -254883,13 +254976,13 @@
         {
           "type": "line",
           "speaker": "Gardener Ghost",
-          "text": "Same as ever, mate, just getting' on with it regardless.",
+          "text": "Same as ever, mate, just gettin' on with it regardless.",
           "speaker_ids": [
             1272
           ]
         },
         {
-          "player": "Good for you...err...mate."
+          "player": "Good for you ... err ... mate."
         }
       ],
       "talking-to-the-creature-of-fenkenstrain": [
@@ -255137,7 +255230,7 @@
         {
           "type": "line",
           "speaker": "Rologarth",
-          "text": "I saw him climb up into the Tower to hide it. It doesn't matter - soon the werewolves will come for him, and his experiments will be forever ceased.",
+          "text": "I saw him climb up into the Tower to hide. It doesn't matter - soon the werewolves will come for him, and his experiments will be forever ceased.",
           "speaker_ids": [
             1270,
             1271
@@ -255179,6 +255272,244 @@
       ]
     },
     "branches": {
+      "jump-ac282fc172fd71a0": [
+        {
+          "player": "Yes, if it pays well."
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Fenkenstrain",
+          "text": "I'll have to ask you some questions first.",
+          "speaker_ids": [
+            1269
+          ]
+        },
+        {
+          "player": "Okay..."
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Fenkenstrain",
+          "text": "How would you describe yourself in one word?",
+          "speaker_ids": [
+            1269
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Stunning",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "Mmmm, I see.",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "I'm sorry, but I don't think you have the aptitude for this position.",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "end"
+                }
+              ]
+            },
+            {
+              "text": "Awe-inspiring",
+              "steps": [
+                {
+                  "type": "jump",
+                  "reference": "above",
+                  "id": "qIlwLi"
+                }
+              ]
+            },
+            {
+              "text": "Breathtaking",
+              "steps": [
+                {
+                  "type": "jump",
+                  "reference": "above",
+                  "id": "6uCWUx"
+                }
+              ]
+            },
+            {
+              "text": "Braindead",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "Mmmm, I see.",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Dr Fenkenstrain",
+                  "text": "Just one more question. What would you say is your greatest skill?",
+                  "speaker_ids": [
+                    1269
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Combat",
+                      "steps": [
+                        {
+                          "player": "Combat.",
+                          "steps": [
+                            {
+                              "type": "line",
+                              "speaker": "Dr Fenkenstrain",
+                              "text": "Mmmm, I see.",
+                              "speaker_ids": [
+                                1269
+                              ]
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Dr Fenkenstrain",
+                              "text": "I'm sorry, but I don't think you have the aptitude for this position.",
+                              "speaker_ids": [
+                                1269
+                              ]
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Magic",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "above",
+                          "id": "t5ID97"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Cooking",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "above",
+                          "id": "2-oOSE"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Grave-digging",
+                      "steps": [
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "Mmmm, I see.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "Looks like you're just the [man/woman] for the job! Welcome aboard!",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "Is there anything you'd like me to do for you, sir?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "Yes, there is. You're highly skilled at grave-digging, yes?",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "Err...yes, that's what I said."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "Excellent. Now listen carefully.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "I need you to find some...stuff...for me.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "Stuff?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "That's what I said...stuff.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "What kind of stuff?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "Well...dead stuff.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "Go on..."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Dr Fenkenstrain",
+                          "text": "I need you to get me enough dead body parts for me to stitch together a complete body, which I plan to bring to life.",
+                          "speaker_ids": [
+                            1269
+                          ]
+                        },
+                        {
+                          "player": "Right...okay...if you insist."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "jump-e15229853840dc48": [
         {
           "player": "What do you want me to do, again?"
@@ -255286,9 +255617,6 @@
               "id": "W4MDwK"
             },
             {
-              "player": "Can you tell me anything about Fenkenstrain?"
-            },
-            {
               "type": "line",
               "speaker": "Gardener Ghost",
               "text": "Oi could tell you a few things about old Fenky, yeah.",
@@ -255368,18 +255696,18 @@
           "id": "TmaBI8"
         }
       ],
-      "jump-0911c5c033ac1a49": [
+      "jump-1113b45aa91ed906": [
         {
-          "player": "Can you tell me anything about Fenkenstrain?"
+          "player": "What happened to your head?"
         },
         {
           "type": "condition",
           "text": "If the player is not wearing the amulet of ghostspeak:",
           "steps": [
             {
-              "type": "jump",
-              "reference": "above",
-              "id": "gOLrG4"
+              "type": "message",
+              "text": "The Headless Gardener's neck twitches at you, but the lack of any head prevents him from speaking.",
+              "id": "2F5Sem"
             }
           ],
           "id": "7kR14F"
@@ -255392,9 +255720,6 @@
               "type": "message",
               "text": "You feel power emanate from the Amulet of Ghostspeak, and the air around you vibrates with the ghostly voice of the Headless Gardener...",
               "steps": [
-                {
-                  "player": "What happened to your head?"
-                },
                 {
                   "type": "line",
                   "speaker": "Gardener Ghost",
@@ -255478,6 +255803,19 @@
           "type": "line",
           "speaker": "Dr Fenkenstrain",
           "text": "I'm sorry, but I don't think you have the aptitude for this position.",
+          "speaker_ids": [
+            1269
+          ]
+        }
+      ],
+      "XQ4MEG": [
+        {
+          "player": "No thanks, I wouldn't work here if you paid me."
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Fenkenstrain",
+          "text": "Charming.",
           "speaker_ids": [
             1269
           ]
@@ -414118,7 +414456,7 @@
         },
         {
           "type": "choice",
-          "prompt": "What do you want to ask?",
+          "prompt": "What would you like to say?",
           "options": [
             {
               "text": "Where is this place?",
@@ -414210,9 +414548,96 @@
                   "npc": "Also, beware. Those imps walking around the maze do not like the fact that their kindred spirits are being captured and will attempt to steal any full jars you have on you, setting the implings free."
                 },
                 {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "kCxvOd"
+                  "type": "choice",
+                  "prompt": "What would you like to say?",
+                  "options": [
+                    {
+                      "text": "Tell me more about these jars.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:jars"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Tell me more about these thieving imps.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:imps"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "So what's this equipment you can give me then?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:equipment"
+                        },
+                        {
+                          "type": "choice",
+                          "prompt": "What would you like to say?",
+                          "options": [
+                            {
+                              "text": "Tell me more about these jars.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:jars"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Tell me more about these thieving imps.",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:imps"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Do you have some spare equipment I can use?",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:ask-equipment"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Thanks, I'll get going.",
+                              "steps": [
+                                {
+                                  "type": "end"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Do you have some spare equipment I can use?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:ask-equipment"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Can you tell me about the wheat?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "elnock:wheat"
                 }
               ]
             },
@@ -414400,38 +414825,14 @@
                       "text": "Do you have some spare equipment I can use?",
                       "steps": [
                         {
-                          "type": "condition",
-                          "text": "If the player has not recieved free equipment from Elnock before:",
-                          "steps": [
-                            {
-                              "npc": "Yes! I have some spare equipment for you."
-                            },
-                            {
-                              "npc": "There you go. You have everything you need now."
-                            },
-                            {
-                              "type": "action",
-                              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
-                              "id": "YbxoJ0"
-                            }
-                          ],
-                          "id": "lGubNC"
+                          "player": "Do you have some spare equipment I can use?"
                         },
                         {
-                          "type": "condition",
-                          "text": "If the player has already recieved free equiment from Elnock before:",
-                          "steps": [
-                            {
-                              "npc": "I have already given you some equipment."
-                            }
-                          ],
-                          "id": "pthpXb"
+                          "type": "call",
+                          "branch": "elnock:free-equipment"
                         },
                         {
-                          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
-                        },
-                        {
-                          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                          "type": "end"
                         }
                       ]
                     }
@@ -414473,13 +414874,14 @@
               "text": "Do you have some spare equipment I can use?",
               "steps": [
                 {
-                  "npc": "I have already given you some equipment."
+                  "player": "Do you have some spare equipment I can use?"
                 },
                 {
-                  "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+                  "type": "call",
+                  "branch": "elnock:free-equipment"
                 },
                 {
-                  "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+                  "type": "end"
                 }
               ]
             },
@@ -414697,6 +415099,239 @@
                     }
                   ],
                   "id": "gY5Fr3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "branches": {
+      "elnock:jars": [
+        {
+          "npc": "You cannot use an ordinary butterfly jar as a container as the implings will escape from them with ease. However, I have done some investigation and have come up with a solution - if a butterfly jar is coated"
+        },
+        {
+          "npc": "with a thin layer of a substance noxious to them they become incapable of escape."
+        },
+        {
+          "player": "What substance is that, then?"
+        },
+        {
+          "npc": "I have tried a few experiments with the help of a friend back home, and it turns out that a combination of anchovy oil and flowers - marigolds, rosemary or nasturtiums - will work."
+        },
+        {
+          "player": "How do you make anchovy oil then?"
+        },
+        {
+          "npc": "I'd grind up some cooked anchovies and pass them through a sieve."
+        },
+        {
+          "player": "Where do I make these jars?"
+        },
+        {
+          "npc": "Well, I believe there is a chemist in Rimmington that has a small still that you could use."
+        },
+        {
+          "player": "Is there anywhere I can buy these jars?"
+        },
+        {
+          "npc": "Well I may be able to let you have a few - if it means you will start hunting these implings - although I do not have an infinite supply."
+        }
+      ],
+      "elnock:imps": [
+        {
+          "player": "Tell me more about these thieving imps."
+        },
+        {
+          "npc": "Imps and implings appear to be related, and the imps here are quite protective of their smaller relations. If you allow them to get too close then they will attempt to steal jarred implings from your pack, if you have them."
+        },
+        {
+          "npc": "They will then set them free, dropping your jar on the floor. So, if you're quick, you may be able to catch it again."
+        },
+        {
+          "npc": "I have some impling deterrent which I may trade if you prove that you can catch implings well."
+        }
+      ],
+      "elnock:equipment": [
+        {
+          "player": "So what's this equipment you can give me, then?"
+        },
+        {
+          "npc": "I have been given permission by my clients to give three pieces of equipment to able hunters."
+        },
+        {
+          "npc": "Firstly, I have some imp deterrent. If you bring me three baby implings, two young implings and one gourmet impling already jarred, I will give you a vial. Imps don't like the smell, so they will be less likely to"
+        },
+        {
+          "npc": "steal jarred implings from you."
+        },
+        {
+          "npc": "Secondly, I have magical butterfly nets. If you bring me three gourmet implings, two earth implings and one essence impling I will give you a new net. It will help you catch both implings and butterflies."
+        },
+        {
+          "npc": "Lastly, I have magical jar generators. If you bring me three essence implings, two eclectic implings and one nature impling I will give you a jar generator. This object will create either butterfly or impling jars (up to"
+        },
+        {
+          "npc": "a limited number of charges) without having to carry a pack full of them."
+        }
+      ],
+      "elnock:wheat": [
+        {
+          "player": "Can you tell me about the wheat?"
+        },
+        {
+          "npc": "The wheat here can be hard to push through and pushing through it definitely makes you stronger. I found it easier to push through it for about half an hour just after coming through a temporary crop circle."
+        },
+        {
+          "npc": "I call it the Farmer's Affinity."
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strengh XP on for pushing wheat:",
+          "steps": [
+            {
+              "player": "What if I didn't want to become stronger pushing through the wheat?"
+            },
+            {
+              "npc": "I could give you oil to rub on you to reduce friction. Still as hard to push but you don't get stronger."
+            },
+            {
+              "type": "choice",
+              "prompt": "Turn wheat Strengh XP OFF?",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "text": "You will no longer get Strength XP pushing through the wheat.",
+                      "id": "0SHgjt"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "sGUF9g"
+        },
+        {
+          "type": "condition",
+          "text": "If the player turned Strengh XP off for pushing wheat:",
+          "steps": [
+            {
+              "player": "You gave me oil to stop me getting stronger. What if I changed my mind?"
+            },
+            {
+              "npc": "I could lend you a cloth to wipe it off. That should let you become strong while pushing through the wheat."
+            },
+            {
+              "type": "unavailable",
+              "id": "-azHS5"
+            },
+            {
+              "type": "choice",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "action",
+                      "text": "You will once again get Strength XP pushing through the wheat.",
+                      "id": "tkBmXQ"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": []
+                }
+              ]
+            }
+          ],
+          "id": "AttdzK"
+        }
+      ],
+      "elnock:free-equipment": [
+        {
+          "type": "condition",
+          "text": "If the player has already recieved free equiment from Elnock before:",
+          "steps": [
+            {
+              "npc": "I have already given you some equipment."
+            }
+          ],
+          "id": "pthpXb"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not recieved free equipment from Elnock before and does not have enough inventory space:",
+          "steps": [
+            {
+              "npc": "You'd better clear some space in your inventory for a butterfly net and 7 jars and a collector's scroll, then."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "elnock:no-room"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not recieved free equipment from Elnock before:",
+          "steps": [
+            {
+              "type": "action",
+              "text": "(Elnock gives the player one Butterfly net and seven Impling jars.)",
+              "id": "YbxoJ0"
+            },
+            {
+              "npc": "There you go. You have everything you need now."
+            }
+          ],
+          "id": "lGubNC"
+        },
+        {
+          "npc": "If you are ready to start hunting implings, then enter the main part of the maze."
+        },
+        {
+          "npc": "Just push through the wheat that surrounds the centre of the maze and get catching!"
+        }
+      ],
+      "elnock:ask-equipment": [
+        {
+          "player": "Do you have some spare equipment I can use?"
+        },
+        {
+          "type": "call",
+          "branch": "elnock:free-equipment"
+        },
+        {
+          "type": "choice",
+          "prompt": "What would you like to say?",
+          "options": [
+            {
+              "text": "Can you tell me about the wheat?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "elnock:wheat"
+                }
+              ]
+            },
+            {
+              "text": "Thanks, I'll get going.",
+              "steps": [
+                {
+                  "type": "end"
                 }
               ]
             }
@@ -534245,10 +534880,10 @@
           "text": "If the player is wearing the ghostspeak amulet:",
           "steps": [
             {
-              "npc": "Same as ever, mate, just getting' on with it regardless."
+              "npc": "Same as ever, mate, just gettin' on with it regardless."
             },
             {
-              "player": "Good for you...err...mate."
+              "player": "Good for you ... err ... mate."
             }
           ],
           "id": "7HHh44"
@@ -631272,7 +631907,7 @@
       ],
       "figuring-out-what-on-gielinor-is-going-on-flashback-1-touching-the-door-of-klenter-s-pyramid-attempting-to-climb-up-the-ladder-during-the-flashback": [
         {
-          "player": "I must get to the heard of the pyramid..."
+          "player": "I must get to the heart of the pyramid..."
         },
         {
           "type": "choice",
@@ -631897,6 +632532,9 @@
           "text": "If the player has a cat follower or in the inventory:",
           "steps": [
             {
+              "player": "Good day."
+            },
+            {
               "type": "message",
               "text": "The Sphinx ignores you.",
               "id": "qgNLK9"
@@ -631911,45 +632549,123 @@
               ]
             },
             {
-              "type": "line",
-              "speaker": "Cat",
-              "text": "Meow.",
-              "speaker_ids": [
-                1619,
-                1620,
-                1621,
-                1622,
-                1623,
-                1624,
-                6662,
-                6663,
-                6664,
-                6665,
-                6666,
-                6667
-              ]
+              "type": "condition",
+              "text": "If the player still has the Sphinx's token:",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Cat",
+                  "text": "Meow.",
+                  "speaker_ids": [
+                    1619,
+                    1620,
+                    1621,
+                    1622,
+                    1623,
+                    1624,
+                    6662,
+                    6663,
+                    6664,
+                    6665,
+                    6666,
+                    6667
+                  ]
+                },
+                {
+                  "type": "message",
+                  "text": "Your cat and the Sphinx converse in a yeowling language for a short time.",
+                  "id": "e7Zb_e"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sphinx",
+                  "text": "Human, your cat tells me that you are yet to speak to the High Priest. I wonder why I tried to help at all.",
+                  "speaker_ids": [
+                    2637,
+                    4209
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Cat",
+                  "text": "Meow!",
+                  "speaker_ids": [
+                    1619,
+                    1620,
+                    1621,
+                    1622,
+                    1623,
+                    1624,
+                    6662,
+                    6663,
+                    6664,
+                    6665,
+                    6666,
+                    6667
+                  ]
+                },
+                {
+                  "player": "Could you remind me where he is?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sphinx",
+                  "text": "Try the large building in the south west of Sophanem.",
+                  "speaker_ids": [
+                    2637,
+                    4209
+                  ]
+                }
+              ],
+              "id": "Lu_-hc"
             },
             {
-              "type": "message",
-              "text": "Your cat and the Sphinx converse in a yeowling language for a short time.",
-              "id": "2zYNhf"
-            },
-            {
-              "player": "I lost that token you gave me. Could I have another please?"
-            },
-            {
-              "type": "line",
-              "speaker": "Sphinx",
-              "text": "Ah, you humans.",
-              "speaker_ids": [
-                2637,
-                4209
-              ]
-            },
-            {
-              "type": "message",
-              "text": "The Sphinx gives you another token.",
-              "id": "-btvsf"
+              "type": "condition",
+              "text": "If the player has lost the token:",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Cat",
+                  "text": "Meow.",
+                  "speaker_ids": [
+                    1619,
+                    1620,
+                    1621,
+                    1622,
+                    1623,
+                    1624,
+                    6662,
+                    6663,
+                    6664,
+                    6665,
+                    6666,
+                    6667
+                  ]
+                },
+                {
+                  "type": "message",
+                  "text": "Your cat and the Sphinx converse in a yeowling language for a short time.",
+                  "id": "p1YVHY"
+                },
+                {
+                  "player": "I lost that token you gave me. Could I have another please?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sphinx",
+                  "text": "Ah, you humans.",
+                  "speaker_ids": [
+                    2637,
+                    4209
+                  ]
+                },
+                {
+                  "type": "message",
+                  "text": "The Sphinx gives you another token.",
+                  "id": "12wLe4"
+                }
+              ],
+              "id": "1V5w9K"
             },
             {
               "player": "Thanks."
@@ -632655,7 +633371,7 @@
             {
               "type": "line",
               "speaker": "High Priest",
-              "text": "Please hurry. The people are beginning to... well...",
+              "text": "Please hurry. The people are begining to... well...",
               "speaker_ids": [
                 4206,
                 11502,
@@ -633925,23 +634641,6 @@
         },
         {
           "type": "condition",
-          "text": "If the player has a bucket of sap:",
-          "steps": [
-            {
-              "type": "message",
-              "text": "You hand a bucket of sap to the embalmer.",
-              "id": "wicewv"
-            },
-            {
-              "type": "jump",
-              "reference": "continue",
-              "id": "LMy1Pp"
-            }
-          ],
-          "id": "FipZzG"
-        },
-        {
-          "type": "condition",
           "text": "If the player has salt:",
           "steps": [
             {
@@ -633956,6 +634655,23 @@
             }
           ],
           "id": "vtJH1G"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has a bucket of sap:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You hand a bucket of sap to the embalmer.",
+              "id": "wicewv"
+            },
+            {
+              "type": "jump",
+              "reference": "continue",
+              "id": "LMy1Pp"
+            }
+          ],
+          "id": "FipZzG"
         },
         {
           "type": "condition",
@@ -634205,7 +634921,24 @@
               ]
             },
             {
-              "player": "Great. I guess I should go and see how the carpenter is getting on."
+              "type": "condition",
+              "text": "If the player has not spoken to the carpenter yet:",
+              "steps": [
+                {
+                  "player": "Great. I guess I'll go and see the carpenter then."
+                }
+              ],
+              "id": "nZ6h66"
+            },
+            {
+              "type": "condition",
+              "text": "If the player has spoken to the carpenter:",
+              "steps": [
+                {
+                  "player": "Great. I guess I should go and see how the carpenter is getting on."
+                }
+              ],
+              "id": "snNGyp"
             },
             {
               "type": "end"
@@ -634326,18 +635059,16 @@
                   ]
                 },
                 {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "maQ-5a"
+                  "player": "Okay, I'll get going."
                 }
               ],
               "id": "VaetBI"
             },
             {
-              "text": "Okay, I'll get going.",
+              "text": "I'll get going.",
               "steps": [
                 {
-                  "player": "Okay, I'll get going."
+                  "player": "I'll get going."
                 }
               ]
             }
@@ -634645,7 +635376,7 @@
             {
               "type": "line",
               "speaker": "Carpenter",
-              "text": "Well you should as soon as possible. He'll be down in the pyramid by now.",
+              "text": "Well you should do so as soon as possible. He'll be down in the pyramid by now.",
               "speaker_ids": [
                 4203,
                 5289
@@ -635009,105 +635740,135 @@
       ],
       "the-devourer-revealed-talking-to-the-high-priest-after-saving-the-ceremony": [
         {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "Thank you so much, adventurer. Thanks to you, we were able to complete the ceremony.",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
+          "type": "condition",
+          "text": "If the player has not given the holy symbol yet:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "Thank you so much, adventurer. Thanks to you, we were able to complete the ceremony.",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "player": "Well it was the least I could do. After all, it was sort of my fault all this happened."
+            },
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "Well on that note, what exactly did happen there? That was the Devourer!",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "player": "It seems the wanderer that hypnotised me was actually the Devourer all along."
+            },
+            {
+              "player": "I'm guessing the reason she had me steal that burial jar was because she knew you'd have to gather here to reconsecrate the tomb again."
+            },
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "She wanted to kill us all in one go?",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "player": "Yes, and she had me plant an unholy symbol here to allow her to teleport right in."
+            },
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "Well once again, thank you. Without you, the Devourer would have struck a devastating blow against Icthlarin.",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "player": "Here's that holy symbol, by the way."
+            },
+            {
+              "type": "message",
+              "text": "You give the holy symbol to the High Priest.",
+              "id": "mm9a1g"
+            },
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "Thank you. We wouldn't have been able to complete the ceremony without that in our presence.",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "player": "So what now?"
+            },
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "We have a few things to finish here, but then we'll head back up into the city. Please join us there.",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "02uBqg"
         },
         {
-          "player": "Well it was the least I could do. After all, it was sort of my fault all this happened."
-        },
-        {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "Well on that note, what exactly did happen there? That was the Devourer!",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
-        },
-        {
-          "player": "It seems the wanderer that hypnotised me was actually the Devourer all along."
-        },
-        {
-          "player": "I'm guessing the reason she had me steal that burial jar was because she knew you'd have to gather here to reconsecrate the tomb again."
-        },
-        {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "She wanted to kill us all in one go?",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
-        },
-        {
-          "player": "Yes, and she had me plant an unholy symbol here to allow her to teleport right in."
-        },
-        {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "Well once again, thank you. Without you, the Devourer would have struck a devastating blow against Icthlarin.",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
-        },
-        {
-          "player": "Here's that holy symbol, by the way."
-        },
-        {
-          "type": "message",
-          "text": "You give the holy symbol to the High Priest.",
-          "id": "Ochbk1"
-        },
-        {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "Thank you. We wouldn't have been able to complete the ceremony without that in our presence.",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
-        },
-        {
-          "player": "So what now?"
-        },
-        {
-          "type": "line",
-          "speaker": "High Priest",
-          "text": "We have a few things to finish here, but then we'll head back up into the city. Please join us there.",
-          "speaker_ids": [
-            4206,
-            11502,
-            11602,
-            11603,
-            11604,
-            11605
-          ]
+          "type": "condition",
+          "text": "If the player has already given the holy symbol:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "High Priest",
+              "text": "Hello again. We have a few things to finish here, but then we'll head back up into the city. Please join us there.",
+              "speaker_ids": [
+                4206,
+                11502,
+                11602,
+                11603,
+                11604,
+                11605
+              ]
+            }
+          ],
+          "id": "wZeHWh"
         }
       ],
       "the-devourer-revealed-flashback-4-leaving-the-ceremonial-room": [
@@ -754079,7 +754840,7 @@
         {
           "type": "line",
           "speaker": "Rologarth",
-          "text": "I saw him climb up into the Tower to hide it. It doesn't matter - soon the werewolves will come for him, and his experiments will be forever ceased.",
+          "text": "I saw him climb up into the Tower to hide. It doesn't matter - soon the werewolves will come for him, and his experiments will be forever ceased.",
           "speaker_ids": [
             1270,
             1271

@@ -36,11 +36,13 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Character** (Account): starts in Lumbridge with the starter kit and the Wiki's completed
   quests, an Ironman for good, 5x experience plus each claimed XP reward.
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
-  the grid interface, its Claim and Complete Tutorial buttons, row and column rewards.
+  the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
+  column rewards, the tile banner, and the claim flow (bank for items, a warning for quests).
 - **Tiles**: 48 complete from game events through the league task engine
   (`data/tile-triggers.json`); the 49th is the tutorial.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
-  minigame points, unlimited shop stock, no experience bought with Pest Control or Soul Wars points.
+  minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
+  Wars points.
 - **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
   combat masteries each, unlock graphics.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
@@ -55,21 +57,46 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 - **Guardian** (the Inferno speed tile's perk): the cache has no guardian horn.
 - **Sunlight spear**: Sunlight Stacks and Sol Slam. The Wiki gives no base damage for Sol Slam.
-- **Boosted minigames** the list lacks: Mining Guild minerals, the Rogues' Den safe, chompy bird
-  kill count and Trouble Brewing.
+- **Boosts** the Wiki lists that have no hook: the Penance Queen's kill count and abyssal pearls.
+- **The Sage**: live also lets item rewards be claimed next to this tutor, whom the mode does not spawn.
 - **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
   decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
 - **Thunder khopesh**: no bolt graphic or sound, and no full damage to the Corporeal Beast.
-- **Corrupted shark**: no extra heal from combat masteries, and nothing special in Tombs of
-  Amascut's On a Diet.
+- **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
 - **Free-to-play worlds**, the Grid Point shop on main worlds, and getting a lost scroll or shark
   back from the Sage.
 
+## Checked against recordings
+
+rsprox has about 200 decoded recordings of Grid Master worlds (revision 234, October 2025;
+https://rsprox.net/database). They carry account details: record facts only (agents/sources.md).
+
+Matching what was built from the cache:
+
+- The reward-slot and tile layout: 51 recorded claims each set the slot whose reward the message box
+  then named, and all but one of 47 tile lines named the tile whose completion bit had just been set
+  (the other shared a tick with it).
+- `event_points_completed` equalled the completed tiles' points at all 25 changes in 3275 and 3285.
+- The corrupted shark's message.
+
+Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
+(160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
+delay and message boxes; the Event lamp's message.
+
+Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
+whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
+not understood.
+
+Still to read: perk and reward-item effects (the khopesh's bolt and graphic, the dogsword's special,
+the scrolls' menus), shops, and the interface events the grid is opened with.
+
 ## Ours, with no source
 
-Messages and the scrolls' menus; the khopesh bolt's delay; the dogsword's energy cost (50, as each
-godsword it combines) and animation; Spiky Aura rounding its quarter up; when the unlock graphics
-play; the starter kit (a Leagues VI character's).
+The scrolls' menus and the messages for them; the refusals for a reward not earned or already
+claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
+tiles); the khopesh bolt's delay; the dogsword's energy cost (50, as each godsword it combines) and
+animation; Spiky Aura rounding its quarter up; when the unlock graphics play; the starter kit (a
+Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's.
 
 ## Looser than the tile
 
@@ -77,9 +104,3 @@ play; the starter kit (a Leagues VI character's).
 - The Barrows tile accepts any Barrows piece worn.
 - The four Awakened bosses count through their combat achievements.
 - The chaos altar and Wizards' Tower areas are this server's bounds around the Wiki's points.
-
-## Evidence still to take
-
-rsprox has recordings from Grid Master worlds (TSPS docs cite 821, 3282, 3315, 3329, 3432), so
-unlike Leagues III there is live evidence for packets. They have to be decoded with rsprox, and
-carry account details: record facts only (agents/sources.md).

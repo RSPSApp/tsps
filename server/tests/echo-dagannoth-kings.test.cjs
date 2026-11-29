@@ -178,11 +178,22 @@ test("a hit and a miss look and sound different, sent as the king attacks with t
     proto.accurate = accurate;
     const [hit] = EchoFight.shotHit(npc, target, role, {});
     const cycles = role === "prime" ? 71 : 76;
-    assert.equal(hit.delay, Math.ceil(cycles / 30), `${role}: the hit lands with the shot`);
+    assert.equal(hit.delay, Math.floor(cycles / 30), `${role}: the hitsplat after the flight's whole ticks`);
     assert.deepEqual(sounds, [[sound, cycles]], `${role} ${accurate ? "hit" : "miss"}: its sound`);
     assert.deepEqual(graphics.map((g) => g[0]), spotanim === null ? [] : [spotanim], `${role} ${accurate ? "hit" : "miss"}: its spotanim`);
     if (spotanim !== null) assert.equal(graphics[0][2], cycles);
   }
+});
+
+test("from the entry tile the hitsplats land: Rex's on his swing, Prime's and Supreme's after their flights' whole ticks", () => {
+  const far = { getLocation: () => new core.Location(2900, 4449, 0) };
+  const { kings } = setup();
+  assert.equal(EchoFight.landTicks(EchoFight.flightCycles(kings.prime, far, ECHO.attacks.prime.arc)), 3, "Prime, 101 cycles: 3 ticks after his cast");
+  assert.equal(EchoFight.landTicks(EchoFight.flightCycles(kings.supreme, far, ECHO.attacks.supreme.arc)), 2, "Supreme, 76 cycles: 2 ticks after his");
+  Common.init({ core: { ...core, PendingHit: class { constructor(a, t, m, delay) { this.delay = delay; } } } });
+  const Rex = require("../plugins/bosses/dagannothkings/Fight.Rex.DagannothKings").methodClass();
+  const [blow] = new Rex().hits({ __echoKings: {} }, far);
+  assert.equal(blow.delay, 0, "the Echo Rex's blow lands on the tick he swings");
 });
 
 test("damage to any king comes off all three, and the other two show it", () => {

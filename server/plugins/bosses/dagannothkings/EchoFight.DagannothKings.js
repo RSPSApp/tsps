@@ -423,15 +423,20 @@ function launch(npc, target, role) {
     .withSource(npc).withAngle(arc.angle).withProgress(arc.progress).sendProjectile();
 }
 
+/** Ticks from an Echo shot's cast to its hitsplat: the whole ticks of its flight. */
+function landTicks(cycles) {
+  return Math.max(1, Math.floor(cycles / 30));
+}
+
 /**
- * The shot's hit, landing with it, and its impact: decided as it is cast, and sent then with the
- * flight's delay (a hit and a miss look and sound different).
+ * The shot's hit and its impact: decided as it is cast, the impact sent then with the flight's
+ * delay (a hit and a miss look and sound different), the hitsplat after the flight's whole ticks.
  */
 function shotHit(npc, target, role, method) {
-  const { Graphic, PendingHit, Projectile } = Common.core;
+  const { Graphic, PendingHit } = Common.core;
   const attack = ECHO.attacks[role];
   const cycles = flightCycles(npc, target, attack.arc);
-  const hit = new PendingHit(npc, target, method, Projectile.ticksToLand(cycles));
+  const hit = new PendingHit(npc, target, method, landTicks(cycles));
   const impact = hit.isAccurate() ? attack.hit : attack.miss;
   const spotanim = Common.cacheId("spotanim", impact.spotanim);
   if (spotanim >= 0) target.performGraphic(Graphic.delayed(spotanim, cycles, impact.height));
@@ -462,4 +467,4 @@ function begin(session, random, options) {
   return fight;
 }
 
-module.exports = { begin, EchoFight, launch, shotHit, flightCycles, unprotectedAfter };
+module.exports = { begin, EchoFight, launch, shotHit, flightCycles, landTicks, unprotectedAfter };

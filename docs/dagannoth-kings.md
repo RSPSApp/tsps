@@ -183,7 +183,10 @@ Echo profile applies (EchoBosses).
   delay: Prime's hit `echo_dagannoth_whirlpool` (3170) with sound 1072, his miss
   `echo_failedspell_impact` (3169, height 124) with 227; Supreme's hit sound 214 and no spotanim,
   his miss `failedspell_impact` (85, height 124) with 227. Launch sounds 213 (Prime) and 1624
-  (Supreme) at the king.
+  (Supreme) at the king. The hitsplat comes the flight's whole ticks after the cast (end / 30,
+  rounded down: 303 of 303 clean Prime shots and 1,182 of 1,182 Supreme's whose landing ticks
+  are unambiguous), and Rex's on the tick he swings (319 of 319 in 89). So from the entry tile
+  Rex's splat shows first and Prime's and Supreme's land together the tick after.
 - **Prayers:** Prime and Rex pray against all three styles (headicon 9 of `headicons_prayer`),
   Supreme none (209 of 209). Once 250 damage has been dealt since the last change, the prayers move
   on at the next Prime tick (980 of 980 rotations on Prime's tick): the open king prays again and a `gargboss_healing_sphere_large` (1441) goes from him
@@ -227,7 +230,11 @@ Echo profile applies (EchoBosses).
   not on the tick it lands: of the shots in 89 cast with the prayer up and landing with it down,
   Prime's were all blocked (20 of 20), Supreme's too (335 of 335), and Rex's melee lands on his attack tick (319
   of 319 blocked). Prime's and Supreme's shots can land together, but magic, missiles and melee on
-  three consecutive ticks block all three. The engine reads an NPC's hit the same way.
+  three consecutive ticks block all three. The engine reads an NPC's hit the same way. A
+  scripted perfect flick (magic on the tick before and of Prime's attack, missiles on Supreme's,
+  melee on Rex's) takes no damage from any king. The prayer has to be up on the tick a king's
+  animation is sent, so the click goes in the tick before. The splats come later and can land
+  together, so flicking to them, or reacting to the animation, is too late, in live as here.
 
 ### Loot, simulated against the recordings
 

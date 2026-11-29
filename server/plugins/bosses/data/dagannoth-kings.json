@@ -84,6 +84,7 @@
         "hit": { "spotanim": null, "height": 0, "sound": 214 },
         "miss": { "spotanim": "failedspell_impact", "height": 124, "sound": 227 }
       },
+      "rex": { "hitDelay": 0 },
       "soundRange": 10
     },
     "prayers": {

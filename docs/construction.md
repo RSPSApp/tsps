@@ -632,6 +632,13 @@ building mode.", "You need a tinderbox to light the fire." and "Incense burners 
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
 checks after building mode, and lit torches lasting until the house unloads.
 
+Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
+and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
+organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
+interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
+player who plays (a plain `synth_sound`); no guest was recorded.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.

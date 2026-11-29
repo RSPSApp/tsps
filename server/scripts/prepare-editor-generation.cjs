@@ -5,6 +5,10 @@ function prepareEditorGeneration(
   source = path.resolve(__dirname, "../../client/game/plugins/editmode/generation"),
   destination = path.resolve(__dirname, "../dist/editor-generation"),
 ) {
+  if (!fs.existsSync(source)) {
+    if (fs.existsSync(path.join(destination, "landscapes/LandscapePlans.js"))) return;
+    throw new Error("Editor generation sources are missing. Build the server from a full checkout before packaging a server-only install.");
+  }
   fs.rmSync(destination, { recursive: true, force: true });
   function copy(directory, output) {
     fs.mkdirSync(output, { recursive: true });

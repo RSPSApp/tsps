@@ -47,7 +47,7 @@ test("editor generation sources have no server-source imports or generation HTTP
     }
     for (const file of ["install.ts", "EditorLandscape.ts"]) {
         const source = fs.readFileSync(path.join(editor, file), "utf8");
-        assert.doesNotMatch(source, /\/api\/world\/(?:map-plans|landscapes|templates)/, `${file} uses a generation endpoint`);
-        assert.doesNotMatch(source, /loadLocalEditorData\(["'`](?:map-plans|templates)/, `${file} loads generator data from the server`);
+        assert.doesNotMatch(source, /\/api\/world\/(?:map-plans|landscapes)/, `${file} uses a generation endpoint`);
+        assert.doesNotMatch(source, /loadLocalEditorData\(["'`](?:map-plans|landscapes)/, `${file} loads generator data from the server`);
     }
 });

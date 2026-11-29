@@ -233,10 +233,10 @@ export class EditorTravel {
                 for (const destination of route.destinations) {
                     const output = document.createElement("output");
                     output.setAttribute("aria-label", `${label} destination`);
-                    output.value = `${destination.label} · ${textOf(destination.to)}`;
+                    output.value = `${route.mapDerived ? "Estimated: " : ""}${destination.label} · ${textOf(destination.to)}`;
                     row.append(output, this.button("Go to destination", `Go to ${label} destination at ${textOf(destination.to)}`, () => this.goTo(destination.to)));
                 }
-                if (route.mapDerived) row.append(this.help("Map-derived game destination; the landing tile can vary with the approach."));
+                if (route.mapDerived) row.append(this.help("Scripted actions may use a different destination; landing also depends on your approach."));
                 if (route.conditional) row.append(this.help("Game requirements and confirmation still apply."));
             } else row.append(this.help("No travel destination available for this action."));
             const change = this.button("Change destination", `Change destination for ${label}`, () => {

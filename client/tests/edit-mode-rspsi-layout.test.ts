@@ -7,12 +7,16 @@ Object.assign(globalThis, {
     window: dom.window, document: dom.window.document, self: dom.window, HTMLElement: dom.window.HTMLElement, HTMLAnchorElement: dom.window.HTMLAnchorElement, HTMLInputElement: dom.window.HTMLInputElement,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window)
 });
+const browserErrors: unknown[] = [];
+dom.window.addEventListener("error", event => browserErrors.push(event.error));
+const canvas = document.querySelector("canvas")!;
 const { mountEditorUi } = require('../game/plugins/editmode/EditorUi');
 const plugin = new EditModePlugin({ load: () => ({ ghostUi: false } as any), save: () => { } });
 const tile = { tileX: 3200, tileY: 3200, plane: 0 };
 let objectUnderPointer: any;
 const deletions: unknown[][] = [];
 plugin.attach({
+    getCanvas: () => canvas,
     selectPointer: () => objectUnderPointer,
     onLocDel: (...args: unknown[]) => deletions.push(args),
     restoreLoc: () => { },
@@ -174,5 +178,6 @@ assert.equal(document.querySelector('.game-canvas-shell')!.getAttribute('style')
 assert.equal(document.querySelector('[data-map-editor="swatch-dock"]'), null);
 assert.equal(document.querySelector('.rspsi-sidebar-resizer'), null);
 assert.equal(document.body.style.getPropertyValue('--rspsi-dock-width'), '');
+assert.deepEqual(browserErrors, [], "browser event handlers must not throw silently in the fixture");
 dom.window.close();
 console.log('RSPSi layout, material selection, legacy preferences and height controls pass');

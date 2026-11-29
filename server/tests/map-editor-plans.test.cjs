@@ -407,6 +407,67 @@ test("server-only snapshots resolve the editor planners and assets from the gene
     const library = require(templates);
     assert.equal(library.readTemplate("varrock-house-a").width, 8);
     assert.equal(library.listTemplates().length, 3);
+    const previousStyles = process.env.AGENT_MCP_STYLES_FILE;
+    delete process.env.AGENT_MCP_STYLES_FILE;
+    try {
+      for (const name of ["EditTemplates.AgentMcp.js", "EditStyles.AgentMcp.js", "EditGeometry.AgentMcp.js", "EditSizes.AgentMcp.js"]) {
+        fs.copyFileSync(path.resolve(__dirname, "../plugins/agent/mcp", name), path.join(path.dirname(templates), name));
+      }
+      const tools = new Map();
+      const object = { getId: () => 10, getType: () => 0, getFace: () => 0,
+        getLocation: () => ({ getX: () => 100, getY: () => 200, getZ: () => 0 }) };
+      const core = { RegionManager: { loadMapFiles() {} },
+        MapObjects: { getHash: (x, y, z) => `${x},${y},${z}`, mapObjects: new Map([["100,200,0", [object]]]) },
+        ObjectDefinition: { forId: () => ({ getName: () => "Wall", hasActions: () => false, getSizeX: () => 1, getSizeY: () => 1 }) } };
+      const ctx = { core, z, tool: (name, _description, _schema, handler) => tools.set(name, handler) };
+      const terrain = { tileAt: () => ({ overlay: null, underlay: null, height: null, flag: null }) };
+      require(path.join(path.dirname(templates), "EditTemplates.AgentMcp.js"))(ctx, { build: {}, terrain });
+      const styles = require(path.join(path.dirname(templates), "EditStyles.AgentMcp.js"));
+      styles(ctx, { build: {}, terrain, objectsIn: () => [object] });
+      const capture = { x1: 100, y1: 200, x2: 100, y2: 200, planes: [0], terrain: false };
+      assert.throws(() => tools.get("capture_template")({ ...capture, name: "varrock-tent" }), /overwrite:true/,
+        "bundled templates still require explicit overwrite before a runtime override can shadow them");
+      const captured = tools.get("capture_template")({ ...capture, name: "runtime-house" });
+      assert.equal(fs.realpathSync(captured.file), fs.realpathSync(path.join(runtime, "plugins/agent/data/templates/runtime-house.json")));
+      tools.get("capture_template")({ ...capture, name: "varrock-tent", overwrite: true });
+      tools.get("capture_style")({ ...capture, name: "runtime-style" });
+      tools.get("capture_style")({ ...capture, name: "varrock-house" });
+      const stylesFile = path.join(runtime, "plugins/agent/data/edit-styles.json");
+      assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(stylesFile, "utf8"))).sort(), ["runtime-style", "varrock-house"],
+        "capture writes only runtime overrides, never duplicates bundled styles into writable data");
+      const assertCaptures = () => {
+        assert.equal(library.readTemplate("runtime-house").width, 1);
+        assert.equal(library.readTemplate("varrock-tent").width, 1, "runtime templates override bundled defaults");
+        assert.equal(library.listTemplates().length, 4);
+        assert.equal(styles.readStyles()["runtime-style"].wall, 10);
+        assert.equal(styles.readStyles()["varrock-house"].wall, 10, "runtime styles override bundled defaults");
+        assert.ok(styles.readStyles()["falador-white"], "uncaptured bundled styles remain available");
+      };
+      assertCaptures();
+      const source = path.resolve(__dirname, "../../client/game/plugins/editmode/generation");
+      const checkoutSource = path.join(directory, "client/game/plugins/editmode/generation");
+      fs.cpSync(source, checkoutSource, { recursive: true });
+      fs.rmSync(destination, { recursive: true, force: true });
+      prepareEditorGeneration(checkoutSource, destination);
+      assertCaptures();
+      // Installing client dependencies changes the read-only planner resolver, not writable captures.
+      const pako = path.join(directory, "client/node_modules/pako");
+      fs.mkdirSync(pako, { recursive: true }); fs.writeFileSync(path.join(pako, "index.js"), "module.exports = {};");
+      assert.equal(fs.realpathSync(editorGenerationPath("templates")), fs.realpathSync(path.join(checkoutSource, "templates")));
+      assertCaptures();
+      assert.equal(JSON.parse(fs.readFileSync(path.join(checkoutSource, "templates/varrock-tent.json"), "utf8")).width, 7,
+        "capturing never modifies canonical editor defaults");
+      fs.rmSync(path.join(directory, "client"), { recursive: true, force: true });
+      prepareEditorGeneration(checkoutSource, destination);
+      assertCaptures();
+      assert.throws(() => prepareEditorGeneration(checkoutSource, path.join(runtime, "missing-artifact")), /Build the server from a full checkout/);
+      const scripts = require("../package.json").scripts;
+      for (const name of ["dev", "dev:panel", "dev:stress"]) assert.match(scripts[name], /prepare-editor-generation\.cjs.*(?:nodemon|local-panel)/,
+        `${name} prepares portable planners before starting a server with only server dependencies installed`);
+    } finally {
+      if (previousStyles === undefined) delete process.env.AGENT_MCP_STYLES_FILE;
+      else process.env.AGENT_MCP_STYLES_FILE = previousStyles;
+    }
   } finally {
     if (previous === undefined) delete process.env.AGENT_MCP_TEMPLATES_DIR;
     else process.env.AGENT_MCP_TEMPLATES_DIR = previous;

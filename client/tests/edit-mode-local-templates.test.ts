@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadEditorTemplate, loadEditorTemplateCatalog } from "../game/plugins/editmode/EditorTemplates";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createEditorTemplateLibrary } from "../game/plugins/editmode/EditorTemplates";
 import { parseAreaStamp, planAreaStamp, stampSize } from "../game/plugins/editmode/AreaStamp";
+
+const bundledDirectory = path.resolve(__dirname, "../game/plugins/editmode/generation/templates");
+const directoryContext = (directory: string) => Object.assign((key: string) => JSON.parse(fs.readFileSync(path.join(directory, key), "utf8")), {
+    keys: () => fs.readdirSync(directory).filter(name => name.endsWith(".json")).map(name => `./${name}`),
+});
+const bundled = createEditorTemplateLibrary(directoryContext(bundledDirectory));
+const loadEditorTemplateCatalog = () => bundled.catalog();
+const loadEditorTemplate = (name: string) => bundled.load(name);
 
 test("built-in templates load and stamp offline on every rotation", async () => {
     const fetch = globalThis.fetch;
@@ -42,6 +53,49 @@ test("template instances are independent and unknown names cannot escape the bun
     catalog[0].source.planes.length = 0;
     assert.deepEqual((await loadEditorTemplateCatalog())[0].source.planes, planes);
     for (const name of ["../world", "__proto__", "missing-template"]) {
-        await assert.rejects(loadEditorTemplate(name), /No built-in template/);
+        await assert.rejects(loadEditorTemplate(name), /No template/);
     }
+});
+
+test("a fourth committed capture is discovered from the template directory without a manual import", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "editor-templates-"));
+    try {
+        for (const file of fs.readdirSync(bundledDirectory)) fs.copyFileSync(path.join(bundledDirectory, file), path.join(directory, file));
+        fs.copyFileSync(path.join(bundledDirectory, "varrock-tent.json"), path.join(directory, "new-captured-template.json"));
+        const library = createEditorTemplateLibrary(directoryContext(directory));
+        assert.equal((await library.catalog()).length, 4);
+        assert.ok((await library.catalog()).some(entry => entry.name === "new-captured-template"));
+        assert.ok(parseAreaStamp(await library.load("new-captured-template")).objects.length > 0);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("development captures merge over bundled templates and load by name, with an offline fallback", async () => {
+    const template = JSON.parse(fs.readFileSync(path.join(bundledDirectory, "varrock-tent.json"), "utf8"));
+    const requests: (string | undefined)[] = [];
+    let offline = false;
+    let captureAvailable = false;
+    const captured = { ...template, name: "runtime-capture", about: "A newly captured template" };
+    const library = createEditorTemplateLibrary(directoryContext(bundledDirectory), async name => {
+        requests.push(name);
+        if (offline) throw new Error("Development server offline");
+        if (name) return captured;
+        return [
+            ...(captureAvailable ? [{ ...captured, objects: captured.objects.length, tiles: captured.tiles.length }] : []),
+            { name: "varrock-tent", width: 7, height: 7, about: "Updated server capture", objects: 1, tiles: 1, source: template.source },
+        ];
+    });
+    assert.equal((await library.catalog()).length, 3);
+    captureAvailable = true;
+    const catalog = await library.catalog();
+    assert.equal(catalog.length, 4, "server captures supplement rather than replace bundled templates");
+    assert.equal(catalog.find(entry => entry.name === "varrock-tent")?.about, "Updated server capture", "runtime captures override the matching bundled name");
+    assert.equal((await library.load("runtime-capture") as typeof captured).about, captured.about);
+    assert.deepEqual(requests, [undefined, undefined, "runtime-capture"], "reopening the library refreshes development captures without a page rebuild");
+    offline = true;
+    assert.deepEqual((await library.catalog()).map(entry => entry.name), (await bundled.catalog()).map(entry => entry.name));
+    assert.ok(parseAreaStamp(await library.load("varrock-tent")).objects.length > 0, "bundled templates still place when the dev API is unavailable");
+    await assert.rejects(library.load("runtime-capture"), /No template/);
+    const count = requests.length;
+    await assert.rejects(library.load("../invalid"), /No template/);
+    assert.equal(requests.length, count, "invalid names never reach the development endpoint");
 });

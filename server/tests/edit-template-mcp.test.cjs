@@ -175,7 +175,7 @@ test("the default agent template library uses the editor's canonical bundled ass
   delete process.env.AGENT_MCP_TEMPLATES_DIR;
   try {
     const { templatesDir, listTemplates, readTemplate } = require("../plugins/agent/mcp/MapTemplateFiles");
-    assert.match(templatesDir(), /client[/\\]game[/\\]plugins[/\\]editmode[/\\]generation[/\\]templates$/);
+    assert.match(templatesDir(), /plugins[/\\]agent[/\\]data[/\\]templates$/);
     assert.deepEqual(listTemplates().map(({ name }) => name), ["varrock-house-a", "varrock-house-west", "varrock-tent"]);
     assert.equal(readTemplate("varrock-house-a").width, 8);
   } finally {

@@ -1967,7 +1967,7 @@ class EditorChrome {
         const savedGroup = document.createElement("optgroup");
         savedGroup.label = "Saved presets";
         const bundledGroup = document.createElement("optgroup");
-        bundledGroup.label = "Built-in templates";
+        bundledGroup.label = "Templates";
         const name = document.createElement("input");
         const terrain = document.createElement("select");
         for (const input of [presets, name, terrain]) Object.assign(input.style, INPUT_STYLE);
@@ -2036,7 +2036,7 @@ class EditorChrome {
             ));
             bundledGroup.hidden = bundledGroup.childElementCount === 0;
         }).catch(() => {
-            loadingOption.textContent = "Built-in templates unavailable";
+            loadingOption.textContent = "Templates unavailable";
         });
         presets.onchange = () => {
             const selected = presets.value;

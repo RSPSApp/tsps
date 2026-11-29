@@ -443,6 +443,10 @@ async function loadLocalEditorData(resource = ""): Promise<string> {
     return response.text();
 }
 
+const developmentTemplates = process.env.NODE_ENV === "development"
+    ? (name?: string): Promise<unknown> => fetchContent(`/api/world/templates${name ? `/${encodeURIComponent(name)}` : ""}`)
+    : undefined;
+
 async function loadWorldDefinition(): Promise<EditModeWorldDefinition> {
     const params = new URLSearchParams(window.location.search);
     if (isBrowserHostClient()) {
@@ -2413,8 +2417,8 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         removeNewRegion: clearEditorReplacement,
         isRegionOccupied,
         landscapeData,
-        loadTemplateCatalog: loadEditorTemplateCatalog,
-        loadTemplate: loadEditorTemplate,
+        loadTemplateCatalog: () => loadEditorTemplateCatalog(developmentTemplates),
+        loadTemplate: (name) => loadEditorTemplate(name, developmentTemplates),
         loadMapPlans: async () => buildingCatalog(),
         previewMapPlan: (query) => previewEditorBuilding(query, (id: number) => {
             const type = client.locTypeLoader.load(id);

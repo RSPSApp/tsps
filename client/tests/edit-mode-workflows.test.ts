@@ -608,6 +608,8 @@ test("map tools use the rail and inspector, with cancellable previews", async ()
         await new Promise<void>((resolve) => setImmediate(resolve));
         assert.match(find(panel("travel-links")).textContent!, /Climb-up.*3201, 3200, 1/,
             "map-derived ladder routes appear alongside the object's other actions");
+        assert.match(find(panel("travel-links")).textContent!, /Estimated: Climb up/);
+        assert.match(find(panel("travel-links")).textContent!, /Scripted actions may use a different destination/);
         assert.equal(find('[data-map-editor="travel-nearby"]').hidden, true);
         click("Change destination for Climb-up");
         const destinationInput = [...document.querySelectorAll<HTMLLabelElement>(`${panel("travel-links")} label`)]

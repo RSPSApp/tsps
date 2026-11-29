@@ -5,16 +5,18 @@ const { getWorldDefinition } = require("../../src/main/typescript/elvarg/game/de
 const { listWarps } = require("./MapWarps");
 const { readGroundItemEdits } = require("./GroundItemsEditor.plugin");
 const { effectiveFile, readLayers } = require("./MapEditFiles");
+const { listTemplates, readTemplate } = require("../agent/mcp/MapTemplateFiles");
 
 function readTravelEditorResource(core, query, segments) {
   if (segments.length === 1 && segments[0] === "map-warps") return listWarps();
   if (segments.length === 1 && segments[0] === "object-travel") {
     const values = ["id", "x", "y", "z"].map(key => query.get(key));
-    if (values.some(value => value === null || !/^\d+$/.test(value))) throw new Error("Invalid object location");
+    if (values.some(value => value === null || !/^\d{1,10}$/.test(value))) return [];
     const [id, x, y, z] = values.map(Number);
-    if (!Number.isSafeInteger(id) || id > 0x7fffffff || x > 16383 || y > 16383 || z > 3) throw new Error("Invalid object location");
-    core.RegionManager.loadMapFiles(x, y);
-    const object = core.MapObjects.get(id, new core.Location(x, y, z), null);
+    if (!Number.isSafeInteger(id) || id > 0x7fffffff || x > 16383 || y > 16383 || z > 3) return [];
+    if (!core.RegionManager.getRegionid(core.RegionManager.regionIdForTile(x, y))?.isLoaded()) return [];
+    const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(x, y, z)) ?? [];
+    const object = objects.find(object => object.getId() === id);
     if (!object) return [];
     const actions = core.ObjectDefinition.forId(id)?.getInteractions?.() ?? [];
     const { travelDestinations } = require("../objects/Ladders.plugin");
@@ -37,6 +39,11 @@ function readTravelEditorResource(core, query, segments) {
 }
 
 function readWorldEditorResource(core, query, segments) {
+  if (segments[0] === "templates") {
+    if (segments.length === 1) return listTemplates();
+    if (segments.length === 2 && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(segments[1])) return readTemplate(segments[1]);
+    return undefined;
+  }
   if (["map-warps", "game-warps", "object-travel"].includes(segments[0])) return readTravelEditorResource(core, query, segments);
   if (segments.length === 0) return getWorldDefinition();
   if (segments.length === 1 && segments[0] === "map-save-base") return { latest: readLayers().latest };
@@ -60,11 +67,12 @@ function readWorldEditorResource(core, query, segments) {
  * spawns the editor renders, and `/api/world/npc-spawns-custom` serves the editor's
  * existing spawn patch (empty when none has been exported yet). World-data endpoints are
  * development-only; browser hosts provide world data through host messaging.
- * Public travel inspection uses /api/editor-travel over HTTP or WebRTC in every build.
+ * Public travel inspection uses /api/editor-travel over HTTP or WebRTC in every build,
+ * and object lookups inspect loaded map regions only.
  */
 module.exports = {
   name: "EditModeApi",
-  description: "Serves public object travel lookups and development-only map editor world data over the content API.",
+  description: "Serves public loaded-map travel lookups and development-only map editor world data over the content API.",
   register(api) {
     api.registerContentEndpoint("editor-travel", readTravelEditorResource.bind(null, api.core));
     if (Server.PRODUCTION) return;

@@ -1,7 +1,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-// Developer checkouts use editor sources; server-only installs and host snapshots use dist.
+// Read-only planners/defaults: developer checkouts use editor sources, server-only installs use dist.
+// Runtime captures belong in plugins/agent/data, never in this dependency-dependent path.
 function editorGenerationPath(...parts) {
   const source = path.resolve(__dirname, "../../../client/game/plugins/editmode/generation");
   let useSource = fs.existsSync(source);

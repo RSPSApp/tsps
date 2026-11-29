@@ -98,7 +98,7 @@ and paste it anywhere instead of designing from scratch:
 | --- | --- |
 | `find_buildings` | Roofed buildings in an area (up to 256×256), each with a capture rectangle |
 | `capture_template` | Save every loc (all planes) and the terrain in a rectangle as a template |
-| `list_templates` | Templates in `client/game/plugins/editmode/generation/templates/` |
+| `list_templates` | Runtime captures in `server/plugins/agent/data/templates/`, merged over bundled editor templates |
 | `paste_template` | Place one at a tile, rotated 0/90/180/270; `dryRun` reports first |
 
 ```jsonc
@@ -358,7 +358,14 @@ the selection filter also supports ground-only and whole buildings.
   area** generates and stamps the design directly into that selection; **Place on
   map** arms a stamp for pointer placement. Structure and landscape generation run
   locally from the editor cache, using the same canonical planners as the MCP tools.
-  Built-in templates, imported areas and browser presets use the stamp inspector.
+  Templates, imported areas and browser presets use the stamp inspector. Committed
+  JSON templates in `client/game/plugins/editmode/generation/templates` are discovered
+  automatically when the client builds. In development, the catalog also refreshes
+  server captures from `capture_template` whenever the stamp library opens.
+  Runtime captures live under `server/plugins/agent/data/templates`; styles captured
+  by MCP use `server/plugins/agent/data/edit-styles.json`. These writable overrides
+  are separate from bundled defaults and survive server builds. Explicit MCP data
+  directory environment overrides keep their existing replacement behavior.
 - **Settings → Brush settings** groups Paint, Sculpt and Flags. Flags chooses which
   tile bits **Set flags** or **Clear flags** paints, preserving every unchecked bit.
   The flag icon opens these controls directly. **View** independently toggles
@@ -386,7 +393,9 @@ the selection filter also supports ground-only and whole buildings.
   Choose an arrival tile or object, optionally add a return action, then stage the
   link for the next Save. Object arrivals resolve a clear tile beside the object.
   Multiple destinations open an in-game choice; game requirements remain in force.
-  Public travel inspection uses the HTTP/WebRTC content API, including browser hosts.
+  Public travel inspection uses the HTTP/WebRTC content API, including browser hosts,
+  and only inspects already-loaded map squares. Unloaded destinations remain unavailable
+  until ordinary game activity loads them; editor requests never load server regions.
 - **MCP:** `list_map_warps` returns saved links, and `set_map_warp` adds or updates one.
   Use `actionLabel` to name a menu action, `destinations[].beside: { id, at: [x,y,z] }`
   for object arrivals, and `returnFrom: { id, op, from, actionLabel }` to set a return.

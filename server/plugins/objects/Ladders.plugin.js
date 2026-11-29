@@ -254,7 +254,7 @@ function travelDestinations(object, action) {
   const name = ObjectDefinition.forId(object.getId())?.getName();
   const label = action.toLowerCase();
   if (name === "Gangplank" && label === "cross") {
-    const at = ClimbLinks.crossDestination(object);
+    const at = ClimbLinks.crossDestination(object, null, false);
     return at ? [{ label: action, to: [at.getX(), at.getY(), at.getZ()] }] : [];
   }
   if (!CLIMBABLE_NAMES.includes(name)) return [];
@@ -263,7 +263,7 @@ function travelDestinations(object, action) {
     : [...DOWN_OPTIONS, ...BOTTOM_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [-1] : [];
   return directions.flatMap(direction => {
     const toEnd = [...TOP_FLOOR_OPTIONS, ...BOTTOM_FLOOR_OPTIONS].some(option => option.toLowerCase() === label);
-    const at = ClimbLinks.destination(object, direction, object.getLocation(), null, toEnd);
+    const at = ClimbLinks.destination(object, direction, object.getLocation(), null, toEnd, false);
     return at ? [{ label: direction > 0 ? "Climb up" : "Climb down", to: [at.getX(), at.getY(), at.getZ()] }] : [];
   });
 }

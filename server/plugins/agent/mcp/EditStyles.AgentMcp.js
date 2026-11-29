@@ -24,14 +24,19 @@ const ROLES = ["wall", "corner", "post", "diagonal", "door", "gate", "floor", "r
 // Overridable for tests. Kept out of nodemon's watch (server/nodemon.json): a capture
 // must not restart the server under its players.
 const stylesFile = () =>
-  process.env.AGENT_MCP_STYLES_FILE ?? editorGenerationPath("buildings/data/edit-styles.json");
-const readStyles = () => {
+  process.env.AGENT_MCP_STYLES_FILE ?? path.resolve(__dirname, "../data/edit-styles.json");
+const readStyleOverrides = () => {
   try {
     return JSON.parse(fs.readFileSync(stylesFile(), "utf8"));
   } catch (error) {
     if (error?.code === "ENOENT") return {};
     throw error;
   }
+};
+
+const readStyles = () => process.env.AGENT_MCP_STYLES_FILE !== undefined ? readStyleOverrides() : {
+  ...JSON.parse(fs.readFileSync(editorGenerationPath("buildings/data/edit-styles.json"), "utf8")),
+  ...readStyleOverrides(),
 };
 
 const { styleNamed, diagonalJoinOf, planWall } = require(editorGenerationPath("buildings/Styles")).createStylePlanner(readStyles, sizeOf);
@@ -43,6 +48,7 @@ module.exports = function registerEditStyleTools(ctx, { build, terrain, objectsI
   const writeStyles = (styles) => {
     const names = Object.keys(styles).sort();
     const body = names.map((name) => `  ${JSON.stringify(name)}: ${JSON.stringify(styles[name])}`).join(",\n");
+    fs.mkdirSync(path.dirname(stylesFile()), { recursive: true });
     fs.writeFileSync(stylesFile(), names.length === 0 ? "{}\n" : `{\n${body}\n}\n`);
   };
   const definitionOf = (id) => {
@@ -122,7 +128,7 @@ module.exports = function registerEditStyleTools(ctx, { build, terrain, objectsI
         variants: [...byShape[0]].filter(([id]) => id !== wall).sort((a, b) => b[1] - a[1]).slice(0, 8)
           .map(([id, count]) => ({ id, count })),
       };
-      const styles = readStyles();
+      const styles = readStyleOverrides();
       styles[name] = style;
       writeStyles(styles);
       // Pieces that will stand side by side should be about as tall as the wall: a corner or a

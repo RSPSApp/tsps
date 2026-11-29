@@ -203,7 +203,9 @@ test("250 dealt moves the prayers on at the next cycle's start: Supreme prays, R
   const transfer = log.filter((e) => e[1] === "proj" && e[2] === 1441);
   assert.deepEqual(transfer.map((e) => [e[0], e[3], e[4], e[5], e[6]]), [[9, 2907, 4449, 2914, 4446]], "a sphere from Supreme to Rex");
   assert.deepEqual(log.filter((e) => e[1] === "sound" && e[0] === 9).map((e) => e[2]), [619, 10044], "the cave rumbles");
-  assert.deepEqual(log.filter((e) => e[1] === "shake").map((e) => e[3]), [2, 2, 2]);
+  const shakes = log.filter((e) => e[1] === "shake");
+  assert.deepEqual(shakes.map((e) => e[2]), [0, 1, 2], "all three axes");
+  assert.ok(shakes.every((e) => e[3] >= 2 && e[3] <= 5), "2-5 on each");
   run(10);
   const globs = log.filter((e) => e[1] === "proj" && e[2] === 3034);
   assert.ok(globs.every((e) => e[0] === 10), "the volley comes the tick after");
@@ -219,22 +221,23 @@ test("250 dealt moves the prayers on at the next cycle's start: Supreme prays, R
   assert.ok(log.filter((e) => e[1] === "loc" && e[0] === 14 && e[2] === 55813).length > 0, "the poison lands 4 ticks on");
 });
 
-test("the open king goes Supreme, Rex, Prime, then round again", () => {
+test("the open king goes Supreme, Rex, Prime, then round again, up to six changes", () => {
+  assert.equal(ECHO.prayers.rotations, 6);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(EchoFight.unprotectedAfter), ["supreme", "rex", "prime", "supreme", "rex", "prime"]);
 });
 
-test("at 350 the kings enrage: no prayers, and a volley every cycle on Rex's tick", () => {
+test("at 350 the kings enrage: no prayers, a volley the tick after, then every cycle on Supreme's tick", () => {
   const { kings, damage, run, log } = setup();
-  run(7);
+  run(6);
   damage(kings.prime, 1450);
   assert.equal(kings.prime.hp, 350);
   assert.deepEqual([kings.prime.headIcon, kings.supreme.headIcon, kings.rex.headIcon], [-1, -1, -1]);
   const transfer = log.filter((e) => e[1] === "proj" && e[2] === 1441);
   assert.equal(transfer.length, 2, "from the open king to the two who prayed");
-  assert.deepEqual(log.filter((e) => e[1] === "shake").map((e) => e[3]), [3, 4, 3]);
+  assert.equal(log.filter((e) => e[1] === "shake").length, 3);
   run(30);
   const volleys = [...new Set(log.filter((e) => e[1] === "proj" && e[2] === 3034).map((e) => e[0]))];
-  assert.deepEqual(volleys, [11, 16, 21, 26], "Rex's ticks");
+  assert.deepEqual(volleys, [7, 10, 15, 20, 25, 30], "the tick after the enrage (on Rex's tick), then Supreme's");
 });
 
 test("standing on poison: 6-7 a tick as a poison splat, and poisoned", () => {

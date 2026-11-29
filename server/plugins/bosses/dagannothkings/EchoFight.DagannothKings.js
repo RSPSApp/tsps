@@ -14,8 +14,8 @@
  *   prayers move on, at the start of the next cycle: Rex is left unprotected next, then Prime,
  *   then Supreme again. The cave rumbles and, a tick later, the water creatures round the room
  *   spit poison: one glob at the player's tile, the rest at random floor tiles.
- * - At 350 hitpoints they enrage: all three drop their prayers and the creatures spit every cycle,
- *   on Rex's tick.
+ * - At 350 hitpoints they enrage: all three drop their prayers and the creatures spit the tick
+ *   after, then every cycle on Supreme's tick.
  * - Poison lands 4 ticks after it is spat and stays on the floor until the kings die. Standing on
  *   it hurts every tick and poisons.
  * - When the pool runs out, the king struck dies; the other two die the tick after.
@@ -111,7 +111,7 @@ class EchoFight {
     if (this.over) return;
     const phase = this.phase();
     if (phase === ECHO.cycle.offsets.prime && this.rotationDue && !this.enraged) this.rotate();
-    if (this.enraged && phase === ECHO.volley.enragedOffset) this.volley();
+    if (this.enraged && phase === ECHO.volley.enragedOffset && this.lastVolley !== this.tick) this.volley();
     this.engage();
     this.alignAttacks();
     this.poisonDamage();
@@ -202,7 +202,7 @@ class EchoFight {
     const to = unprotectedAfter(this.rotations);
     this.pray(this.kings[from], true);
     this.pray(this.kings[to], false);
-    this.transfer(from, [to], ECHO.prayers.shake);
+    this.transfer(from, [to]);
     this.at(ECHO.volley.afterRotationTicks, () => this.volley());
     // A rotation earned before the last one landed waits for the next cycle.
     if (this.rotations < ECHO.prayers.rotations && this.dealt >= ECHO.prayers.damagePerRotation * (this.rotations + 1)) this.rotationDue = true;
@@ -214,11 +214,12 @@ class EchoFight {
     const open = ROLES.find((role) => !this.protecting(role)) ?? "prime";
     const praying = ROLES.filter((role) => this.protecting(role));
     for (const role of ROLES) this.pray(this.kings[role], false);
-    this.transfer(open, praying, ECHO.prayers.enrageShake);
+    this.transfer(open, praying);
+    this.at(ECHO.volley.afterEnrageTicks, () => this.volley());
   }
 
-  /** The prayer passing between kings: a sphere from `from` to each of `to`, a rumble and a shake. */
-  transfer(from, to, shake) {
+  /** The prayer passing between kings: a sphere from `from` to each of `to`, a rumble and a shake (2-5 on each axis). */
+  transfer(from, to) {
     const { Projectile } = this.core;
     const arc = ECHO.prayers.transfer;
     const source = this.kings[from];
@@ -232,7 +233,8 @@ class EchoFight {
     const sender = this.player.getPacketSender();
     for (const sound of ECHO.prayers.sounds) sender.sendSoundEffect(sound, 1, 0, 255);
     const CameraShake = require("../../interface/CameraShake.plugin");
-    shake.forEach((random, slot) => CameraShake.send(sender, "combat", slot, random, 0, 0));
+    const { axes, random: [low, high] } = ECHO.prayers.shake;
+    for (let slot = 0; slot < axes; slot++) CameraShake.send(sender, "combat", slot, randomInt(low, high, this.random), 0, 0);
     this.shaking = true;
     this.at(1, () => this.resetCamera());
   }
@@ -245,7 +247,8 @@ class EchoFight {
 
   /** The creatures spit poison: one glob at the player's tile, the rest at random floor tiles. */
   volley() {
-    if (this.over || !this.playerPresent() || this.creatures.length === 0) return;
+    if (this.over || !this.playerPresent() || this.creatures.length === 0 || this.lastVolley === this.tick) return;
+    this.lastVolley = this.tick;
     const [min, max] = this.volleys === 0 ? ECHO.volley.first : ECHO.volley.later;
     this.volleys++;
     const count = randomInt(min, max, this.random);

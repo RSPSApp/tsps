@@ -91,11 +91,10 @@
       "protectedAtStart": ["prime", "rex"],
       "unprotectedOrder": ["supreme", "rex", "prime"],
       "damagePerRotation": 250,
-      "rotations": 5,
+      "rotations": 6,
       "transfer": { "spotanim": "gargboss_healing_sphere_large", "delay": 0, "end": 30, "angle": 255, "progress": 0, "startHeight": 100, "endHeight": 100 },
       "sounds": [619, 10044],
-      "shake": [2, 2, 2],
-      "enrageShake": [3, 4, 3]
+      "shake": { "axes": 3, "random": [2, 5] }
     },
     "enrage": { "hitpoints": 350 },
     "creatures": {
@@ -109,7 +108,8 @@
     },
     "volley": {
       "afterRotationTicks": 1,
-      "enragedOffset": 2,
+      "afterEnrageTicks": 1,
+      "enragedOffset": 1,
       "first": [12, 28],
       "later": [4, 26],
       "launchSound": 898,

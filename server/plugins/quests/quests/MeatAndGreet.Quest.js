@@ -794,6 +794,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const leave = () => {
       if (scenes.get(player) !== scene || scene.leaving) return;
       scene.leaving = true;
+      // An object click does not close the chatbox, so an exit that skips the question must
+      // close the one an earlier Exit left open.
+      if (MultiChatboxPrompt?.getPending?.(player)?.title === LEAVE_PROMPT) player.getPacketSender().sendInterfaceRemoval();
       crawl(player, () => {
         endScene(player, false);
         player.moveTo(new Location(...DEN_EXIT_TILE));

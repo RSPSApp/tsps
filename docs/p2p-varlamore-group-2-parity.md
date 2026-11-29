@@ -57,9 +57,9 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   its captured tile. The instance `Cave` (54691) is placed over the map's own at the mouth, as
   captured: Exit and Quick-exit during the fight, Exit alone once the alpha falls. Exit asks for
   confirmation while the alpha lives (Wiki: "the Wolf Den requires confirmation to exit");
-  Quick-exit leaves at once, and after the kill Exit does too. A click during the crawl is
-  ignored. The alpha calls one pack wolf ("The dire wolf calls to its pack!"); its death sets
-  meat 3 at once and the pack wolf flees.
+  Quick-exit leaves at once, closing the question it interrupts, and after the kill Exit does
+  too. A click during the crawl is ignored. The alpha calls one pack wolf ("The dire wolf
+  calls to its pack!"); its death sets meat 3 at once and the pack wolf flees.
 - **Recipe:** Emelio's menus show the current portions ("Adjust meat (currently at four
   portions).", "Four (current)."), set each portion varbit as chosen and speak the summary in
   words; 4/2/1/3 passes the taste test. Connoisseurs eat (829) and keep their own heads.

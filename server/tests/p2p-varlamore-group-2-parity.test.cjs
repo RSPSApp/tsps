@@ -495,12 +495,14 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   assert.equal(p.varbits.get(11184), 4); assert.equal(h.quest.getStage(p), 6);
 });
 
-test('MAG wolf den: Quick-exit leaves at once while the alpha still lives', () => {
+test('MAG wolf den: Quick-exit leaves at once while the alpha still lives, closing an open question', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 2 << 11);
   at(p, 1497, 3130); h.namedObjects.get('Wolf Den').Enter({ player: p }); h.tick(2);
   assert.equal(p.getLocation().getZ(), 1);
+  h.namedObjects.get('Cave').Exit({ player: p });
+  assert.equal(p.prompt.title, 'Are you sure you want to leave?');
   h.namedObjects.get('Cave')['Quick-exit']({ player: p, option: 'quick-exit' });
-  assert.equal(p.prompt, null, 'Quick-exit does not ask');
+  assert.equal(p.prompt, null, 'Quick-exit closes the question it interrupts');
   h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
 });

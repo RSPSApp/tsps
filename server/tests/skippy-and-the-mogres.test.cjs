@@ -125,6 +125,20 @@ test('the water goes over him after "What?": the bucket is spent and he complain
   assert.deepEqual(p.messages.filter((m) => /miniquest|completed/.test(m)), [], 'live announces nothing');
 });
 
+test("the empty bucket takes the first free slot, not the water's (rsprox 105705 tick 15770)", (t) => {
+  const { BUCKET, BUCKET_OF_WATER, NETTLE_TEA } = core.ItemIdentifiers;
+  const p = makePlayer(t);
+  // As captured: slot 1 free, the water in slot 4.
+  for (const [slot, item] of [[0, NETTLE_TEA], [2, NETTLE_TEA], [3, NETTLE_TEA], [4, BUCKET_OF_WATER]]) {
+    p.getInventory().setItem(slot, new core.Item(item, 1));
+  }
+  useItem(p, BUCKET_OF_WATER, skippyAt(2976, 3196));
+  advance(p);
+  advance(p);
+  const ids = p.getInventory().getItems().slice(0, 5).map((item) => item.getId());
+  assert.deepEqual(ids, [NETTLE_TEA, BUCKET, NETTLE_TEA, NETTLE_TEA, -1]);
+});
+
 test('Sober-Up refuses once he has wandered more than five tiles off', (t) => {
   const { BUCKET_OF_WATER } = core.ItemIdentifiers;
   const p = makePlayer(t, 0, [BUCKET_OF_WATER], [2978, 3195]);

@@ -21,6 +21,10 @@ miniquest; 468 (rev 233) has the post-quest talk.
 | completion and start | nothing but the varbit: no message, jingle or scroll |
 | forlorn boot used on him | the boot goes, "Thanks! Now I have two right boots!", and he stands facing the player for about 8 ticks |
 
+The empty bucket goes where the pack puts a new item, not back into the water's slot: in 105705 the
+water sat in slot 4 with slot 1 free, and the same packet cleared slot 4 and filled slot 1 (3299 and
+101150 had no free slot ahead of the water, so they cannot tell the two apart).
+
 The chathead follows the form of each line (2587 drunk, 2588 damp, 2589 hungover, 2590 sober), and
 every captured line has its own chathead animation, written beside it in the plugin.
 

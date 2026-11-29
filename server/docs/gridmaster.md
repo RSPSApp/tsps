@@ -104,6 +104,8 @@ plain boxes for their pictured ones.
 
 ## Looser than the tile
 
+- The 30-minute Inferno tile accepts up to 30:59: a recorded 30:05 completed it (rsprox 3299), so
+  live reads whole minutes, or something as lenient; one recording.
 - A rare drop tile completes when the item is obtained; only Vorkath's also asks where from.
 - The Barrows tile accepts any Barrows piece worn.
 - The four Awakened bosses count through their combat achievements.

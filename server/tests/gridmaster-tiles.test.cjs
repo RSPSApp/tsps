@@ -161,10 +161,11 @@ test("Vorkath's tile: a draconic visage only from Vorkath", () => {
 test("the Doom needs depth 8, and the Inferno 30 minutes or less", () => {
   const player = makePlayer();
   emit("doom:delve-defeated", { player, level: 7 });
-  emit("inferno:completed", { player, seconds: 1801 });
+  emit("inferno:completed", { player, seconds: 1860 });
   assert.deepEqual(done(player), []);
   emit("doom:delve-defeated", { player, level: 8 });
-  emit("inferno:completed", { player, seconds: 1800 });
+  // Recorded: a 30:05 run completes the tile (rsprox 3299).
+  emit("inferno:completed", { player, seconds: 1805 });
   assert.deepEqual(done(player), [0, 13]);
 });
 

@@ -632,6 +632,16 @@ building mode.", "You need a tinderbox to light the fire." and "Incense burners 
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
 checks after building mode, and lit torches lasting until the house unloads.
 
+Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
+stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
+`docs/makeover.md`, through the `makeover:open` event) and Preen plays `poh_pose_at_dresser` with
+one of five held player lines, each with its own chathead anim ("Looking good!" 567, "Do I look
+okay?" 575, "How about this?" 554, "Hmm, how do I look?" 588, "Hmm..." 592), then three ticks
+later "Select an option": "Change hair", "Change facial hair" (each opens that category) or
+"Finish". Preen on the plain shaving stand is only "Looking good!" (567) with a continue. Ours:
+Shave opening facial hair (no Shave click is recorded; the hairdressers' Shave and Preen's "Change
+facial hair" both open it), the hairdressers' hat refusal applying here, and guests using them.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.

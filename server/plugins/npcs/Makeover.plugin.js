@@ -27,6 +27,11 @@ const TYPE_ARMS = 4;
 const TYPE_LEGS = 5;
 const TYPE_SHOES = 6;
 const TYPE_WRISTWEAR = 7;
+/** The categories other providers name: exported as TYPES and read by `makeover:open`. */
+const MAKEOVER_TYPES = Object.freeze({
+  HAIR: TYPE_HAIR, FACIAL_HAIR: TYPE_FACIAL_HAIR, TOP: TYPE_TOP, ARMS: TYPE_ARMS,
+  LEGS: TYPE_LEGS, SHOES: TYPE_SHOES, WRISTWEAR: TYPE_WRISTWEAR,
+});
 
 /** makeover_init: enum18 (styles, int -> dbrow) and enum16 (colour rgbs) per category. */
 const ENUM_HAIR_STYLES = 496;
@@ -322,6 +327,16 @@ function shave({ player }) {
   return openMakeover(player, TYPE_FACIAL_HAIR);
 }
 
+/**
+ * `makeover:open` { player, category, handled }: another plugin's provider (a POH shaving stand or
+ * dresser) opens a category by its TYPES key ("HAIR", "FACIAL_HAIR", ...).
+ */
+function openForProvider(event) {
+  const type = Object.hasOwn(MAKEOVER_TYPES, event.category ?? "") ? MAKEOVER_TYPES[event.category] : undefined;
+  if (type === undefined || !event.player) return;
+  event.handled = openMakeover(event.player, type);
+}
+
 function isHairdresser(npcId) {
   const { HAIRDRESSER, EMMA, SONALO } = core.NpcIdentifiers;
   return npcId === HAIRDRESSER || npcId === EMMA || npcId === SONALO;
@@ -365,10 +380,7 @@ module.exports = {
   name: "Makeover",
   description: "Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel.",
   openMakeover,
-  TYPES: Object.freeze({
-    HAIR: TYPE_HAIR, FACIAL_HAIR: TYPE_FACIAL_HAIR, TOP: TYPE_TOP, ARMS: TYPE_ARMS,
-    LEGS: TYPE_LEGS, SHOES: TYPE_SHOES, WRISTWEAR: TYPE_WRISTWEAR,
-  }),
+  TYPES: MAKEOVER_TYPES,
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onNpcInteraction("Thessalia", { Makeover: thessaliaMakeover });
@@ -381,5 +393,6 @@ module.exports = {
     pluginApi.onInterfaceActionButton(ids().selectAndClose, confirm);
     pluginApi.onInterfaceActionButton(ids().burgerMenuFrame, switchCategory);
     pluginApi.onCustomEvent("interface:closed", closed);
+    pluginApi.onCustomEvent("makeover:open", openForProvider);
   },
 };

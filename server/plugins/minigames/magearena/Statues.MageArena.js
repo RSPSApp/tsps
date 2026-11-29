@@ -41,6 +41,9 @@ function statueFor(objectId) {
 const chantLine = (statue) => `You kneel and chant to ${statue.name}...`;
 const floorLine = (statue) => `${chantLine(statue)} ${CHANTED} Suddenly a cape appears before you.`;
 const packLine = (statue) => `${chantLine(statue)} ${CHANTED} Suddenly a cape appears in your pack.`;
+/** A later prayer with a full pack (Transcript:Mage Arena I). */
+const noRoomLine = (statue) =>
+  `${chantLine(statue)} ... but there is no response. You feel that making space in your inventory could help.`;
 
 /** Runs `action` after `ticks` game ticks. */
 function later(ticks, action) {
@@ -89,8 +92,7 @@ function capesToPack(player, statue, amount) {
 function askHowMany(player, statue) {
   const free = player.getInventory().getFreeSlots();
   if (free <= 0) {
-    player.getPacketSender().sendInterfaceRemoval();
-    player.sendMessage("You don't have enough inventory space.");
+    core.StatementDialogue.send(player, noRoomLine(statue));
     return;
   }
   player.getPacketSender().sendCreationMenu(new core.CreationMenu(
@@ -151,6 +153,7 @@ Object.assign(module.exports, {
     statueFor,
     floorLine,
     packLine,
+    noRoomLine,
     capeOnFloor,
     capesToPack,
     askHowMany,

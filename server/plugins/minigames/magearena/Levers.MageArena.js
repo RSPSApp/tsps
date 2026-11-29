@@ -29,6 +29,11 @@ const LEVERS = Object.freeze({
   [ARENA_LEVER_TO_INSIDE]: Object.freeze({ to: [3105, 3951], landed: "... and get teleported into the arena!" }),
   [ARENA_LEVER_TO_OUTSIDE]: Object.freeze({ to: [3105, 3956], landed: "... and get teleported out of the arena!" }),
 });
+/** Each pool's draw-order merge while the player jumps in, offsets from its tile (rsprox 3344, 4155). */
+const POOL_MERGES = Object.freeze({
+  [BANK_POOL]: Object.freeze({ start: 0, end: 120, minX: 0, minZ: 2, maxX: 2, maxZ: -1 }),
+  [CHAMBER_POOL]: Object.freeze({ start: 0, end: 120, minX: 0, minZ: 3, maxX: 2, maxZ: 0 }),
+});
 const POOL_DESTINATIONS = Object.freeze({
   [BANK_POOL]: Object.freeze([2509, 4689]),
   [CHAMBER_POOL]: Object.freeze([2542, 4718]),
@@ -80,6 +85,7 @@ function poolSteps(objectId, poolTile) {
   const to = POOL_DESTINATIONS[objectId];
   return [
     { wait: 1 },
+    { merge: POOL_MERGES[objectId] },
     { move: [poolTile[0] + 1, poolTile[1] + 1], anim: ANIM.JUMP, delay: 5, speed: [20, 35], ticks: 0 },
     { wait: 2 },
     { gfx: GFX.SPLASH, delay: 20 },

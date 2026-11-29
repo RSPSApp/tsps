@@ -143,9 +143,16 @@ function arrival(arena) {
   return Common.tileAt(arena.moon, Common.data.glyphs[focus]);
 }
 
+/**
+ * Content with something to play first (Perilous Moons' Eclipse meeting) sets `handled` on
+ * moons-of-peril:before-enter and calls `proceed` to put the player in the arena afterwards.
+ */
 function enter(player, moon) {
   const arena = Cycle.arenaOf(moon);
   if (!arena) return;
+  const request = { player, moon, handled: false, proceed: () => arrive(player, arena, moon) };
+  Common.api.emitCustomEvent("moons-of-peril:before-enter", request);
+  if (request.handled) return;
   const spec = Common.data.moons[moon];
   player.getMovementQueue().reset();
   Common.varbit(player, "focus", arena.focus());
@@ -156,6 +163,14 @@ function enter(player, moon) {
     player.moveTo(arrival(arena));
     Common.closePortal(player);
   });
+}
+
+/** Into the arena without the statue's portal overlay. */
+function arrive(player, arena, moon) {
+  if (!player.isRegistered()) return;
+  Common.varbit(player, "focus", arena.focus());
+  Common.closeHud(player);
+  player.moveTo(arrival(arena));
 }
 
 // ------------------------------------------------------------------ the stairs

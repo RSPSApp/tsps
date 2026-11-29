@@ -175,3 +175,19 @@ if (process.env.ECHO_KQ_DROP_SIM) {
     }
   });
 }
+
+test("her loot lands on her middle tile, as recorded for both the Echo and the normal Queen", (t) => {
+  const player = character(t, 0);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.DESERT_ECHO_ORB, 1));
+  PM.emitCustomEvent("echo-boss:start", { player, boss: "kalphite-queen", handled: false });
+  const session = Echo._test.sessions.get(player);
+  try {
+    const npc = session.npc;
+    const at = npc.getLocation();
+    const where = { player, npc, npcId: npc.getId(), location: at, public: false };
+    PM.emitCustomEvent("npc-drops:location", where);
+    assert.deepEqual([where.location.getX(), where.location.getY(), where.location.getZ()], [at.getX() + 2, at.getY() + 2, at.getZ()]);
+  } finally {
+    Echo._test.end(session);
+  }
+});

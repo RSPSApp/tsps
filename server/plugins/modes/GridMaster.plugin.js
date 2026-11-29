@@ -13,6 +13,7 @@
  *  - Scrolls: the three skill scrolls
  *  - Items: reward items' effects
  *  - Weapons: the Thunder khopesh and the dogsword
+ *  - Sage: the tutor who hands lost items back
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
@@ -37,5 +38,6 @@ module.exports = {
     require("./gridmaster/Scrolls.GridMaster")(api);
     require("./gridmaster/Items.GridMaster")(api);
     require("./gridmaster/Weapons.GridMaster")(api);
+    require("./gridmaster/Sage.GridMaster")(api);
   },
 };

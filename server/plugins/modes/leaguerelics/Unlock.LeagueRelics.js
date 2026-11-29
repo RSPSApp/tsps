@@ -144,6 +144,19 @@ function grant(player, relic) {
   }
 }
 
+/** A Grid Master perk's relic: Raging Echoes' catalog's, or else Trailblazer Reloaded's. */
+function perkRelic(key) {
+  return [Common.GRID_EFFECT_LEAGUE, 4]
+    .flatMap((type) => Common.catalog(type)?.tiers.flatMap((tier) => tier.relics) ?? [])
+    .find((relic) => relic.key === key);
+}
+
+/** `league:relic-items` { relic: key } -> items: what that perk hands out, for a tutor to give back. */
+function perkItems(query) {
+  const found = perkRelic(query?.relic);
+  if (found) query.items = grantedItems(found);
+}
+
 /**
  * `league:grant-relic` { player, relic: key } -> found: a Grid Master perk just claimed hands out
  * its relic's items (the inventory, else the bank), taken from Raging Echoes' catalog or else
@@ -152,9 +165,7 @@ function grant(player, relic) {
 function grantPerk(request) {
   const { player } = request ?? {};
   if (!player || Common.gridPerks(player) === null) return;
-  const found = [Common.GRID_EFFECT_LEAGUE, 4]
-    .flatMap((type) => Common.catalog(type)?.tiers.flatMap((tier) => tier.relics) ?? [])
-    .find((relic) => relic.key === request.relic);
+  const found = perkRelic(request.relic);
   request.found = found !== undefined;
   if (!found) return;
   if (canDeliver(player, found)) grant(player, found);
@@ -323,6 +334,7 @@ function reset(player) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("league:grant-relic", grantPerk);
+  api.onCustomEvent("league:relic-items", perkItems);
   api.persistAttribute(Common.RELICS_ATTRIBUTE, {});
   api.persistAttribute(Common.RELOADED_ATTRIBUTE, null);
   api.onCustomEvent("league:login", login);

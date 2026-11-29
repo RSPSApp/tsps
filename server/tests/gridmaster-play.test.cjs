@@ -48,6 +48,8 @@ function makeApi(config) {
     onCanGainExperience: (handler) => hooks.xp.push(handler),
     onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
     onItemAction: (name, actions) => hooks.commands.set(`item:${name}`, actions),
+    onServerStartup: () => {},
+    onNpcInteraction: () => {},
     onSpellRuneBypass: () => {},
     onCombatHitResolved: () => {},
     registerCombatSpecial: () => {},

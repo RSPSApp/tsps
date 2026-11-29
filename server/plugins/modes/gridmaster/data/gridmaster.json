@@ -180,8 +180,15 @@
     "sounds": [[4215, 8], [4211, 44], [4213, 80], [4212, 104]],
     "ticks": 5
   },
-  "_bankReach": "Ours, as the leagues' is.",
+  "_bankReach": "How near a bank, or the Sage, a claim that gives items may be made. Ours, as the leagues' is.",
   "bankReach": 4,
+  "_sage": "The tutor (Wiki infobox: NPC 14799 at 3223,3214); the supplies they always hand back, and the item rewards whose destroy text or page names them.",
+  "sage": {
+    "npc": "event_sage",
+    "spawn": [3223, 3214, 0],
+    "supplies": ["dramen_staff"],
+    "rewards": ["Corrupted Shark", "Combatant", "Craftsman", "Gatherer"]
+  },
   "popup": { "colour": 52292, "jingle": { "id": 283, "length": 4500 } },
   "_itemRelics": "The relics whose claim hands over an item, so needs a bank (their recorded claim messages each name it).",
   "itemRelics": ["Animal Wrangler", "Bank Heist", "Banker's Note", "Corner Cutter", "Fairy's Flight", "Friendly Forager", "Grimoire", "Guardian", "Lumberjack", "Power Miner", "Total Recall"],
@@ -219,7 +226,7 @@
     "100k XP Lamp": "You received an Event lamp."
   },
   "messages": {
-    "_source": "Recorded: tile lines and popup, claim boxes, the scroll lines, needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
+    "_source": "Recorded: tile lines and popup, claim boxes, the scroll lines, the Sage's (sageFull is ours), needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
     "lampGained": "Your wish has been granted! You have been awarded {amount} {skill} XP!",
     "claimed": "You have claimed {name}.",
     "unlocked": "You have unlocked {name}.",
@@ -230,6 +237,16 @@
     "confirmClaim": "Are you sure you want to claim the<br>'{name}' reward now?",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",
+    "sageTopic": "What would you like to ask about?",
+    "sageAsk": "So... what do I do here, in Grid Master?",
+    "sageAnswer": "Complete the Grid of course.",
+    "sageGrid1": "Complete various challenges within the Grid Master interface.",
+    "sageGrid2": "To earn powerful rewards for Grid Master, and Grid Points for Main Game Cosmetics.",
+    "sageGrid3": "You can view the Grid Master interface by selecting it's Orb",
+    "sageNothing": "It doesn't look like you need any Grid Master items right now. I'll be here if you ever do.",
+    "sageItem": "You receive an item from the Sage.",
+    "sageItems": "You receive some items from the Sage.",
+    "sageFull": "You don't have any room for the Sage's items.",
     "scroll": "Link three {kind} skills together.  When you recieve XP in one, you'll also recieve 50% XP in the other two.",
     "link1": "What's the first skill you'd like to link?",
     "link2": "What's the second skill you'd like to link?",

@@ -11,8 +11,7 @@
  * As recorded on Grid Master worlds (rsprox, rev 234, e.g. 3275): a finished tile is a chat line,
  * the banner and jingle 283, and flashes the minimap orb (`bingo_icon_flash`) until the grid is
  * next opened; the orb is if_triggeroplocal on 160:1; a finished row or column says nothing. A
- * claim that gives items needs a bank (live also takes the Sage, whom this server does not spawn
- * for the mode); a quest reward asks first; the grid closes, four sounds play, and five ticks
+ * claim that gives items needs a bank or the Sage; a quest reward asks first; the grid closes, four sounds play, and five ticks
  * later come the message box and the grid again.
  *
  * Events:
@@ -200,7 +199,11 @@ function needsBank(player, reward) {
   if (!reward.objects.length && !Common.DATA.itemRelics.includes(reward.name)) return false;
   const bank = { player, distance: Common.DATA.bankReach, near: false };
   Common.api.emitCustomEvent("league:near-bank", bank);
-  return !bank.near;
+  if (bank.near) return false;
+  // `gridmaster:near-sage` (Sage), which requires this unit, so it cannot be required back.
+  const sage = { player, near: false };
+  Common.api.emitCustomEvent("gridmaster:near-sage", sage);
+  return !sage.near;
 }
 
 function say(player, text) {

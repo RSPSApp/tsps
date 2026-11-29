@@ -45,6 +45,8 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   Wars points.
 - **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
   combat masteries each.
+- **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
+  items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
   Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
 - **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
@@ -58,13 +60,11 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Guardian** (the Inferno speed tile's perk): the cache has no guardian horn.
 - **Sunlight spear**: Sunlight Stacks and Sol Slam. The Wiki gives no base damage for Sol Slam.
 - **Boosts** the Wiki lists that have no hook: the Penance Queen's kill count and abyssal pearls.
-- **The Sage**: live also lets item rewards be claimed next to this tutor, whom the mode does not spawn.
 - **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
   decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
 - **Thunder khopesh**: no bolt graphic or sound, and no full damage to the Corporeal Beast.
 - **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
-- **Free-to-play worlds**, the Grid Point shop on main worlds, and getting a lost scroll or shark
-  back from the Sage.
+- **Free-to-play worlds** and the Grid Point shop on main worlds.
 
 ## Checked against recordings
 
@@ -84,7 +84,7 @@ Matching what was built from the cache:
 Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
 (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
 animation, graphic, delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
-(3275).
+(3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki).
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
 whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
@@ -99,7 +99,8 @@ A second read of a used scroll's choice, and a click on a picked or blank menu r
 claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
 tiles); the khopesh bolt's delay; the dogsword's energy cost (50, as each godsword it combines) and
 animation; Spiky Aura rounding its quarter up; the starter kit (a
-Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's.
+Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's; what the Sage does with a full inventory, and
+plain boxes for their pictured ones.
 
 ## Looser than the tile
 

@@ -25,7 +25,7 @@ let worldProfile = null;
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic },
+    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {} },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
@@ -35,6 +35,7 @@ function makeApi(config) {
     onItemAction: (name, actions) => hooks.commands.set(`item:${name}`, actions),
     onSpellRuneBypass: () => {},
     onCombatHitResolved: () => {},
+    registerCombatSpecial: () => {},
     registerCommand: (name, handler) => hooks.commands.set(name, handler),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
     emitCustomEvent: (name, payload) => {

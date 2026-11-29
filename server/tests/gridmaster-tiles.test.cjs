@@ -27,7 +27,7 @@ const handlers = new Map();
 const hooks = new Map();
 const emit = (name, payload) => { for (const handler of handlers.get(name) ?? []) handler(payload); return payload; };
 const api = new Proxy({
-  core: { CacheDefinitions, Skill, Item, Location, PlayerRights, World: { getProcessCycle: () => 0 } },
+  core: { CacheDefinitions, Skill, Item, Location, PlayerRights, World: { getProcessCycle: () => 0 }, ItemIdentifiers: {}, MeleeCombatMethod: class {} },
   getPluginConfig: (key, fallback) => (key === "GridMaster:enabled" ? true : fallback),
   onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
   emitCustomEvent: emit,

@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 24 · ⚠️ passed with issues: 24 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 49 · untested: 85
+199 quests · ✅ passed: 24 · ⚠️ passed with issues: 23 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 51 · untested: 84
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -38,7 +38,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |
 | [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 2 |
-| Creature of Fenkenstrain | untested |  |  |  |  |
+| [Creature of Fenkenstrain](creature-of-fenkenstrain/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [Current Affairs](current-affairs/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | Curse of the Empty Lord | untested |  |  |  |  |
 | [Daddy's Home](daddys-home/README.md) | 🔁 needs recheck | 2026-11-22 | agent | claude-opus-5-5 | 1 |
@@ -91,7 +91,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Imp Catcher | untested |  |  |  |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
 | In Search of Knowledge | untested |  |  |  |  |
-| [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
+| [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
 | Land of the Goblins | untested |  |  |  |  |

@@ -302,7 +302,7 @@ test("portals need the floor done (or the Wiki's combat level); entrance, up-lad
   for (const floor of Data.FLOORS.slice(0, 3)) {
     const below = createPlayer({ combat: floor.portalCombat - 1 });
     Travel.usePortal({ player: below, object: { getId: () => floor.portal } });
-    assert.deepEqual(below.log, ["You must have completed this level to take this shortcut."], `floor ${floor.name} below ${floor.portalCombat}`);
+    assert.deepEqual(below.log, ["You are not of sufficient experience to take the shortcut through this level."], `floor ${floor.name} below ${floor.portalCombat}`);
     const at = createPlayer({ combat: floor.portalCombat });
     Travel.usePortal({ player: at, object: { getId: () => floor.portal } });
     assert.deepEqual(at.log, [

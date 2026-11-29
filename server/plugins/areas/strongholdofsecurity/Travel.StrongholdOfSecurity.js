@@ -148,7 +148,10 @@ function usePortal(event) {
   // claimed (26, 51, 76), so the first portal opening "right away" at 26+ is intended.
   const highEnough = floor.portalCombat != null && player.getSkillManager().getCombatLevel() >= floor.portalCombat;
   if (!Data.isClaimed(player, floor) && !highEnough) {
-    player.sendMessage("You must have completed this level to take this shortcut.");
+    // Floors 1-3: a player's report on the Wiki (Talk:Portal (Stronghold of Security), revision 14995018).
+    player.sendMessage(floor.portalCombat != null
+      ? "You are not of sufficient experience to take the shortcut through this level."
+      : "You must have completed this level to take this shortcut.");
     return true;
   }
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You enter the portal to be whisked through to the treasure room.");

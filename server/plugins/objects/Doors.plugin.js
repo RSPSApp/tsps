@@ -67,6 +67,10 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   FENK_MAUSOLEUM_DOOR_OPEN: 5171, // fenk_mausoleum_door_open
   FENK_TOWER_DOOR_OPEN: 5173, // fenk_tower_door_open
   FENK_SHED_DOOR_OPEN: 5175, // fenk_shed_door_open
+  // Clock Tower's cellar (local recording 1002024): the blue cog cell's pushed wall and the
+  // white cog room's unhinged gate open into these actionless leaves (pass-through gates).
+  CLOCK_TOWER_SECRET_WALL_OPEN: 1599, // inactivesecretdoor2
+  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
   LARGE_DOOR_100_OPEN: 39252, // Sins of the Father Arboretum; capture 1637
@@ -1329,6 +1333,39 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.FENK_TOWER_DOOR_OPEN, 3548, 3552, 1, 2],
       ],
       crossY: 3552,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // Clock Tower's cellar (the user's revision 242 capture, local recording 1002024). The blue cog
+    // cell's wall (secretdoor2 1597, east edge, face 2, at 2575,9631; the cell is west): Push puts
+    // inviswall on the wall's tile and inactivesecretdoor2 on the tile east, turned a quarter, with
+    // scrape (2410); the player steps on to the wall's tile the same tick and the wall is back two
+    // ticks later (ticks 11135-11139). Any player may push it, so ClockTower.Quest asks for it with
+    // door:open.
+    Object.freeze({
+      closed: [[O.WALL_5, 2575, 9631, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2575, 9631, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.CLOCK_TOWER_SECRET_WALL_OPEN, 2576, 9631, 0, 3],
+      ],
+      crossX: 2576,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
+    // The white cog room's gate (ctratgatec 39, west edge, face 0, at 2579,9656; the room is west),
+    // once the rats are poisoned: after the message box is continued, inviswall on the gate's tile
+    // and inactiveprisondoor on the tile west, iron_door_open (71); the player walks west the same
+    // tick and the gate is back two ticks later (ticks 11466-11469). ClockTower.Quest decides and
+    // asks with door:open.
+    Object.freeze({
+      closed: [[O.GATE_3, 2579, 9656, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2579, 9656, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.CLOCK_TOWER_RAT_GATE_OPEN, 2578, 9656, 0, 1],
+      ],
+      crossX: 2579,
       walkOver: true,
       closeTicks: 2,
       openSoundId: 71,

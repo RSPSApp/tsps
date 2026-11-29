@@ -10,6 +10,7 @@
  *  - Rates: Slayer points, minigame points and boosted drops
  *  - Rewards: all diaries, all combat achievements and the Event lamps
  *  - Perks: the perks that are no league relic's
+ *  - Scrolls: the three skill scrolls
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
@@ -31,5 +32,6 @@ module.exports = {
     require("./gridmaster/Rates.GridMaster")(api);
     require("./gridmaster/Rewards.GridMaster")(api);
     require("./gridmaster/Perks.GridMaster")(api);
+    require("./gridmaster/Scrolls.GridMaster")(api);
   },
 };

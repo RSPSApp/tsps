@@ -147,6 +147,15 @@
     "minimumPotential": { "damage": 5 },
     "spikyAura": { "share": 0.25 }
   },
+  "_scrolls": "The Wiki's Combatant, Craftsman and Gatherer scroll pages.",
+  "scrolls": {
+    "share": 0.5,
+    "items": {
+      "Combatant scroll": { "gameval": "reward_combatant", "skills": ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS", "RANGED", "MAGIC", "PRAYER"] },
+      "Craftsman scroll": { "gameval": "reward_craftsman", "skills": ["CONSTRUCTION", "COOKING", "CRAFTING", "FIREMAKING", "FLETCHING", "HERBLORE", "RUNECRAFTING", "SMITHING"] },
+      "Gatherer scroll": { "gameval": "reward_gatherer", "skills": ["MINING", "FISHING", "WOODCUTTING", "HUNTER", "AGILITY", "SLAYER", "THIEVING"] }
+    }
+  },
   "_unlockGraphics": "Cache spotanim gamevals. rsprox's search finds all three in Grid Master recordings; when and at what height live plays them is unknown without decoding one.",
   "unlockGraphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
   "messages": {
@@ -155,6 +164,8 @@
     "claimed": "You claim your reward: {name}.",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",
+    "bonded": "You bond your skills: {skills}.",
+    "alreadyBonded": "You've already made that choice.",
     "ironmanLocked": "You can't change your mode on a Grid Master character.",
     "tileComplete": "Grid Tile Complete: {name} ({points} Grid Points).",
     "lineComplete": "You've completed {line}: its reward is ready to claim."

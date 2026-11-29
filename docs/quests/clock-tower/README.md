@@ -2,13 +2,13 @@
 quest: Clock Tower
 key: clock_tower
 status: passed
-tested: 2026-10-23
+tested: 2026-11-29
 tester: agent
-model:
-commit:
-cache: osrs-241_2026-10-20
-start: checkpoint
-travel:
+model: claude-opus-5-5
+commit: 86530be4d
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Clock Tower
@@ -77,6 +77,9 @@ Ticks are the capture's.
   like Take (Black cog, Clock Tower).
 - The gate before the poison: "This door does not seem to be openable." (Transcript:Clock Tower).
 - Duplicates before completion and none after (the four cog pages).
+- The cage gate's own Open (not recorded): from outside "The door doesn't seem to open from here..."
+  (2004 wording, ours); from inside it opens as lever A does and lever A goes up with it. Left as an
+  ordinary Doors gate it let players in without the lever and put lever and gate out of step.
 - Ours, from the 2004 script wording, with no OSRS source: "The cog doesn't seem to fit.", "You have
   already placed a cog here.", "The cogs are too heavy to carry more than one at a time.", "You must speak
   to Brother Kojo to begin this quest.", "You have already completed this quest."; a full pack refused
@@ -90,9 +93,26 @@ Ticks are the capture's.
 
 ## Findings
 
+- **fixed** Open on the rat cage gate (37) bypassed the lever and left lever and gate out of step; the
+  quest owns the gate now (feat/quest-clock-tower).
+- **open** The Firemaking level-up from the reward is sent with the scroll; live sends it after the scroll
+  and the quest rating box (983, not in tsps) are closed.
 - **fixed** An earlier attempt stopped at stage 3; cog handling, shared lever, trough scope and white-ladder surface exit were then fixed.
 
 ## Runs
+
+### 2026-11-29 · agent · claude-opus-5-5
+
+- **Start:** fresh account, 50 melee stats, rune gear, a bucket of water, stamina potions and lobsters;
+  placed by Brother Kojo with `::tele` (the only teleport).
+- **Route:** every ladder, the stairs, the cell's wall, the lever, the trough and the gate through their
+  normal options with `travel_to`/`walk_to`; off-route tries: wrong spindles, two cogs, the gate before the
+  poison, the black cog without water.
+- **Result:** varp 10 0, 1 (on "Well, I'll do my best."), 2, 3, 4, 5, 8; 1 QP, 500 coins, 1,000 Firemaking
+  XP, once. Kojo after the quest, relog (varp 10 = 8, Quest Helper FINISHED), offline save checked.
+- **Found:** the cage gate bypass (fixed, above).
+- **Not checked:** a full pack at the black cog or the reward, the quest scroll and Quest Helper overlay
+  visually; the dungeon's ogres were not fought.
 
 ### 2026-10-23 · agent · model not recorded
 

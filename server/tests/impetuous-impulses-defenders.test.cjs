@@ -54,11 +54,12 @@ function setup(t) {
   return world;
 }
 
-function defender() {
+function defender(home = TILE) {
   const npc = {
     animations: [], graphics: [], said: [], facing: undefined, blocked: false,
     getId: () => N.IMP_DEFENDER,
     getLocation: () => TILE,
+    getSpawnPosition: () => home,
     getPrivateArea: () => null,
     performAnimation: (animation) => npc.animations.push(animation.getId()),
     performGraphic: (graphic) => npc.graphics.push(graphic.id),
@@ -180,6 +181,27 @@ test("a defender gives up after two failed tries and waits before the next", (t)
   queue.push(0, 0);
   defenders.process();
   assert.equal(p.messages[2], defenders.STOLEN_MESSAGE);
+});
+
+test("a defender never tries again after its one theft, a respawn included", (t) => {
+  const world = setup(t), queue = rolls(t);
+  const p = player({ jars: { 0: I.BABY_IMPLING_JAR, 1: I.BABY_IMPLING_JAR, 2: I.BABY_IMPLING_JAR } });
+  world.players.push(p); world.npcs.push(defender());
+  queue.push(0, 0);
+  defenders.process();
+  assert.deepEqual(p.messages, [defenders.STOLEN_MESSAGE]);
+
+  const idle = (ticks) => { for (let tick = 0; tick < ticks; tick++) { queue.push(0, 0); defenders.process(); queue.length = 0; } };
+  idle(500);
+  // A new npc from the same spawn tile is the same defender.
+  world.npcs.splice(0, 1, defender());
+  idle(20);
+  assert.deepEqual(p.messages, [defenders.STOLEN_MESSAGE]);
+
+  world.npcs.push(defender(new Location(2563, 4292, 0)));
+  queue.push(0, 0);
+  defenders.process();
+  assert.deepEqual(p.messages, [defenders.STOLEN_MESSAGE, defenders.STOLEN_MESSAGE], "another defender still has its theft");
 });
 
 test("carried repellent turns a theft into a failed try", (t) => {
@@ -326,4 +348,13 @@ test("ordinary Catch refuses another player's freed impling and lets its owner j
   assert.equal(owner.getInventory().getAmount(I.IMPLING_JAR), 0);
   assert.equal(owner.getInventory().getAmount(I.BABY_IMPLING_JAR), 1);
   assert.ok(defenders.freed.get(npc).removeAt > 0 && npc.untargetable);
+
+  // That defender has had its one theft.
+  approach(owner, guard);
+  const robbed = () => owner.messages.filter(message => message === defenders.STOLEN_MESSAGE).length;
+  assert.equal(robbed(), 1);
+  t.mock.method(Math, "random", () => 0);
+  for (let tick = 0; tick < 50; tick++) defenders.process();
+  assert.equal(robbed(), 1);
+  assert.equal(owner.getInventory().getAmount(I.BABY_IMPLING_JAR), 1);
 });

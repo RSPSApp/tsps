@@ -145,6 +145,10 @@ From the Wiki (Imp defender, Imp repellent): they try whenever the player is nea
 jarred impling goes first, never a crystal one; Thieving and carried imp repellent lower the chance;
 the freed impling can't be caught by another player; the jar is knocked a few steps away.
 
+The Wiki's Bug note says a defender that has freed one impling never tries again until the server
+restarts, even if it respawns. That is how the live game plays, so it is copied: each of the map's
+defenders gets one theft per server run. Failed tries don't use it up.
+
 Guessed (no capture or Wiki figure; constants at the top of the file):
 
 - A defender works from one tile away.
@@ -157,5 +161,3 @@ Guessed (no capture or Wiki figure; constants at the top of the file):
 - A freed impling stays for 100 ticks and isn't replaced.
 - Another player trying to catch it reads "You can't catch that impling."
 
-The Wiki also reports that a defender never tries again after one theft, as a live bug, until the
-server restarts. That is not copied.

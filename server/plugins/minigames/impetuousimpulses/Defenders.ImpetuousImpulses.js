@@ -5,14 +5,15 @@
  *
  * Wiki (Imp defender, Imp repellent): they try whenever the player is near; the lowest tier jarred
  * impling is freed first (never a crystal one); Thieving and carried imp repellent lower the chance;
- * the freed impling can't be caught by another player; the jar is knocked a few steps away.
+ * the freed impling can't be caught by another player; the jar is knocked a few steps away. Its Bug
+ * note: a defender that has freed one impling never tries again until the server restarts, a
+ * respawn included. That is how the live game plays, so it is kept.
  *
  * One theft is recorded (rsprox database 100688, ticks 1651-1653): the messages, animations,
  * sounds, spotanims, projectile and the one-tick gaps below are its.
  *
  * Guessed, as neither source gives them: the numbers under "Guesses", the formula in
- * stealChance, where the jar lands, how long a freed impling stays and the refusal line. The Wiki
- * also reports defenders that never try again after one theft, as a live bug; that is not copied.
+ * stealChance, where the jar lands, how long a freed impling stays and the refusal line.
  */
 const Roaming = require("./Roaming.ImpetuousImpulses");
 const Area = require("./Area.ImpetuousImpulses");
@@ -68,6 +69,8 @@ let task;
 let tick = 0;
 /** defender npc -> { player, tries, resumeAt, readyAt }; player is set while it is still trying */
 const defenders = new Map();
+/** Spawn tiles of the defenders that have had their one theft; by tile, so a respawn stays spent. */
+const spent = new Set();
 /** thefts waiting to land */
 let landing = [];
 /** freed impling npc -> { owner, removeAt } */
@@ -131,6 +134,11 @@ function jarTile(from, area) {
   return tiles.length ? pick(tiles) : from.clone();
 }
 
+const spawnKey = (npc) => {
+  const home = npc.getSpawnPosition();
+  return `${home.getX()},${home.getY()},${home.getZ()}`;
+};
+
 /** Stop trying; the defender stands until `ticks` from now. */
 function finish(state, ticks) {
   state.player = null;
@@ -169,6 +177,7 @@ function attempt(npc, state) {
   player.getInventory().deleteAtSlot(jar.slot, 1);
   player.sendMessage(STOLEN_MESSAGE);
   landing.push({ at: tick + LAND_TICKS, player, area, tier: jar.tier, from: at, tile });
+  spent.add(spawnKey(npc));
   finish(state, RESUME_TICKS);
 }
 
@@ -189,7 +198,7 @@ function land({ player, area, tier, from, tile }) {
 /** The first idle defender beside the player that notices them. */
 function notice(player) {
   for (const npc of core.World.getNpcsNear(player.getLocation(), RANGE, player.getPrivateArea())) {
-    if (npc.getId() !== core.NpcIdentifiers.IMP_DEFENDER) continue;
+    if (npc.getId() !== core.NpcIdentifiers.IMP_DEFENDER || spent.has(spawnKey(npc))) continue;
     const state = defenders.get(npc);
     if (state && (state.resumeAt || state.player || tick < state.readyAt)) continue;
     if (roll() >= NOTICE_CHANCE) continue;
@@ -259,6 +268,7 @@ function shutdown() {
   for (const [npc, state] of defenders) if (state.player || state.resumeAt) resume(npc, state);
   for (const npc of freed.keys()) api.removeNpc(npc);
   defenders.clear();
+  spent.clear();
   freed.clear();
   landing = [];
 }

@@ -203,7 +203,7 @@ module.exports = function createState(api, getQuest) {
     if (!legacy) return;
     const quest = getQuest();
     const current = stage(player);
-    if (current > STAGE.NOT_STARTED && current < STAGE.COMPLETE) {
+    if (current > STAGE.NOT_STARTED) {
       const electricity = read(LEGACY.ELECTRICITY);
       const furnace = read(LEGACY.FURNACE);
       const refinery = read(LEGACY.REFINERY);

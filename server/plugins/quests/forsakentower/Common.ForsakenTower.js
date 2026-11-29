@@ -7,7 +7,7 @@ const PAGE = "The Forsaken Tower";
 
 module.exports = function createCommon(api, state) {
   const {
-    CacheDefinitions, ItemIdentifiers: I, Animation, Task, TaskManager,
+    CacheDefinitions, ItemIdentifiers: I, Animation, Task, TaskManager, HitDamage, HitMask, CombatFactory,
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, ActionDialogue,
   } = api.core;
 
@@ -106,6 +106,17 @@ module.exports = function createCommon(api, state) {
     player.performAnimation(new Animation(id));
   }
 
+  /** A hit on the player through the hit queue, so the hitsplat shows. */
+  function hurt(player, damage) {
+    if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+  }
+
+  /** Poisoned, at a strength ours picks: the Wiki says only that a wrong fluid poisons. */
+  const POISON = 6;
+  function poison(player) {
+    CombatFactory.poisonEntity(player, POISON);
+  }
+
   function later(player, ticks, fn) {
     const task = new (class extends Task {
       constructor() { super(ticks, player, false); }
@@ -186,7 +197,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, LOC, SEQ, SOUND,
-    loc, held, owns, freeSlots, sound, animate, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
+    loc, held, owns, freeSlots, sound, animate, hurt, poison, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
   };
 };
 

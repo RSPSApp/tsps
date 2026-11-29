@@ -121,10 +121,24 @@ module.exports = function registerForsakenTowerQuest(api) {
     }
   }
 
+  /**
+   * Past the puzzles (8 on), every machine shows done: a save from the earlier plugin, or a completion
+   * not played (a quest pack), keeps the lit furnace's Smelt and the solved pylons (16).
+   */
+  function restoreSolved(player) {
+    const solved = [[VARBIT.ELECTRICITY, 4], [VARBIT.FURNACE, 4], [VARBIT.REFINERY, 4], [VARBIT.ALTAR, 2],
+      [VARBIT.PYLON_1, 16], [VARBIT.PYLON_2, 16], [VARBIT.PYLON_3, 16], [VARBIT.PYLON_SETUP, 1]];
+    for (const [varbit, value] of solved) if (state.get(player, varbit) !== value) state.set(player, varbit, value);
+  }
+
   function login({ player }) {
     state.migrate(player);
     const stage = quest.getStage(player);
-    if (stage >= STAGE.STARTED && stage < STAGE.COMPLETE && state.get(player, VARBIT.PYLON_SETUP) === 0) setUpTower(player);
+    if (stage >= STAGE.ALL_PUZZLES) restoreSolved(player);
+    else if (state.get(player, VARBIT.ALTAR) >= 2) {
+      for (const varbit of [VARBIT.PYLON_1, VARBIT.PYLON_2, VARBIT.PYLON_3]) state.set(player, varbit, 16);
+    } else if (stage >= STAGE.STARTED && state.get(player, VARBIT.PYLON_SETUP) === 0) setUpTower(player);
+    if (stage >= STAGE.COMPLETE && state.get(player, VARBIT.REWARD) === 0) state.set(player, VARBIT.REWARD, 1);
     state.publish(player);
     refreshQuestList(player);
   }

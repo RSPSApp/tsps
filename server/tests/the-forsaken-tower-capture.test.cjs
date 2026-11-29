@@ -55,6 +55,8 @@ const count = (f, id) => f.player.getInventory().getAmount(id);
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.length = 0; };
 const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]);
+/** Damage queued on the player's hit queue, recorded as it is added. */
+const pendingHits = (f) => f.hits.map((hit) => hit.getDamage());
 const expressions = (f) => f.calls.filter((c) => c.name === "sendInterfaceAnimation").map((c) => c.args[1]);
 const heads = (f) => f.calls.filter((c) => c.name === "sendNpcHeadOnInterface").map((c) => c.args[0]);
 const ITEM = () => ({ HAMMER: 22761, CRANK: 22762, LARGE: 22763, SMALL: 22764, DISK: [null, 22768, 22767, 22766, 22765],
@@ -65,6 +67,10 @@ function actor(t, { tile = TILE.VULCANA, stage: value = 0, items = [], attribute
   const sender = f.player.getPacketSender();
   const animation = sender.sendInterfaceAnimation.bind(sender);
   sender.sendInterfaceAnimation = (...args) => { f.calls.push({ tick: f.tick, name: "sendInterfaceAnimation", args }); return animation(...args); };
+  f.hits = [];
+  const queue = f.player.getCombat().getHitQueue();
+  const add = queue.addPendingDamage.bind(queue);
+  queue.addPendingDamage = (hits) => { f.hits.push(...hits); return add(hits); };
   for (const [id, amount] of items) f.player.getInventory().add(new h.core.Item(id, amount ?? 1), false);
   clear(f);
   return f;
@@ -415,6 +421,8 @@ test("the wrong amount is refused and the furnace won't light without coolant (o
   h.ticks(f, 5);
   assert.equal(varbit(f, VB.FURNACE), 2);
   assert.equal(stage(f), 5);
+  const max = f.player.getSkillManager().getMaxLevel(h.core.Skill.HITPOINTS);
+  assert.deepEqual(pendingHits(f), [Math.floor(max * 0.4)], "40% of total hitpoints (the Wiki's furnace warning)");
 });
 
 test("interruption: a second light during the attempt starts nothing; a logout part way leaves it unlit and it lights after a relog", async (t) => {
@@ -544,6 +552,11 @@ test("a wrong fluid is used up and the warning stays (ours: no recording)", asyn
   const lines = await play(f, () => useOnLoc(f, LOC.REFINERY, ITEM().FLUID[2]), ["Yes."]);
   assert.equal(lines.at(-1), "ItemStatementDialogue: You pour the fluid into the refinery, but the warning on the control panel remains.");
   assert.equal(count(f, ITEM().FLUID[2]), 0);
+  h.ticks(f, 2);
+  const hits = pendingHits(f);
+  assert.equal(hits.length, 1, "one hit (the Wiki: up to 40 damage)");
+  assert.ok(hits[0] >= 1 && hits[0] <= 40, String(hits[0]));
+  assert.ok(f.player.getPoisonDamage() > 0, "poisoned (the Wiki)");
   assert.equal(varbit(f, VB.REFINERY), 2);
 });
 
@@ -710,6 +723,41 @@ test("the earlier plugin's attributes carry over: its machines into the varps, t
   assert.equal(varbit(f, VB.FURNACE), 4);
   assert.equal(stage(f), 6, "in the tower with two machines done");
   assert.equal(f.player.getAttribute("quest.the_forsaken_tower.electricity"), 0);
+});
+
+test("a save completed under the earlier plugin keeps its solved machines: the lit furnace still smelts, the pylons stay solved", async (t) => {
+  const f = actor(t, { tile: TILE.FURNACE, stage: 11, attributes: {
+    "quest.the_forsaken_tower.electricity": 4, "quest.the_forsaken_tower.furnace": 4, "quest.the_forsaken_tower.refinery": 4,
+    "quest.the_forsaken_tower.altar": 2, "quest.the_forsaken_tower.pylons": 0 } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  assert.deepEqual([VB.ELECTRICITY, VB.FURNACE, VB.REFINERY, VB.ALTAR, VB.REWARD].map((id) => varbit(f, id)), [4, 4, 4, 2, 1]);
+  assert.deepEqual([VB.PYLON_1, VB.PYLON_2, VB.PYLON_3].map((id) => varbit(f, id)), [16, 16, 16]);
+  assert.equal(h.core.ObjectDefinition.forPlayer(34591, f.player).id, 33504, "the lit furnace, with Smelt");
+  const g = actor(t, { tile: TILE.FURNACE, stage: 11, done: ["client_of_kourend"] });
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+  assert.equal(varbit(g, VB.FURNACE), 4, "a completion with no saved machines (a quest pack, ::quest) shows them done too");
+  const m = actor(t, { tile: TILE.CASE, stage: 8, attributes: { "quest.the_forsaken_tower.altar": 2, "quest.the_forsaken_tower.electricity": 4,
+    "quest.the_forsaken_tower.furnace": 4, "quest.the_forsaken_tower.refinery": 4 } });
+  h.PM.emitPlayerLogin({ player: m.player, username: m.player.getUsername(), isNewAccount: false });
+  assert.deepEqual([VB.PYLON_1, VB.PYLON_2, VB.PYLON_3].map((id) => varbit(m, id)), [16, 16, 16], "a solved altar's pylons, not 15/0/0");
+});
+
+test("the tower's furnace once lit: Smelt with adamantite ore and coal credits the Kourend & Kebos task", async (t) => {
+  const f = midway(t, 11, { [VB.FURNACE]: 4 }, { tile: TILE.FURNACE, items: [[I.ADAMANTITE_ORE], ...[...Array(6)].map(() => [I.COAL])] });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 70);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 70, false);
+  const tasks = [];
+  diaryTasks.push(tasks);
+  t.after(() => diaryTasks.splice(diaryTasks.indexOf(tasks), 1));
+  await click(f, LOC.FURNACE, 2);
+  const menu = f.player.getCreationMenu();
+  assert.ok(menu, "Smelt on the lit furnace (33504's op 2, clicked on 34591) opens the bar menu");
+  const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
+  const child = menu.getItems().indexOf(I.ADAMANTITE_BAR);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (CREATION_MENU_GROUP_ID << 16) | (CREATION_MENU_FIRST_ITEM_COMPONENT + child), childIndex: 1 }]);
+  for (let i = 0; i < 12 && !tasks.includes("smelt-an-adamantite-bar-in-the-forsaken-tower"); i++) h.tick(f);
+  assert.equal(count(f, I.ADAMANTITE_BAR), 1);
+  assert.ok(tasks.includes("smelt-an-adamantite-bar-in-the-forsaken-tower"), JSON.stringify(tasks));
 });
 
 // --- What it unlocks ------------------------------------------------------------------------------

@@ -19,7 +19,9 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
   const FURNACE = Object.freeze({ NONE: 0, INSPECTED: 1, CONTAINER_FOUND: 2, COOLED: 3, LIT: 4 });
   const CAPACITY = Object.freeze({ small: 5, large: 8 });
   const COOLANT_NEEDED = 4;
-  const LIGHT_TICKS = 4; // "You attempt to light the furnace..." at t27894, lit at t27898
+  const LIGHT_TICKS = 4;
+  const EARLY_LIGHT_SHARE = 0.4;
+  const { Skill } = api.core; // "You attempt to light the furnace..." at t27894, lit at t27898
 
   const JUGS_MENU = "There are some coolant jugs in the cupboard.";
   // Ours: the tinderbox cupboard (lovaquest_tower_shelves_tinderbox) is in no recording; the Wiki
@@ -56,7 +58,11 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
   /** Takes the jugs asked for that the player hasn't got; each comes empty. True when one was taken. */
   function takeJugs(player, keys) {
     const missing = keys.filter((key) => !common.held(player, itemOf(key)));
-    if (missing.length === 0) return false;
+    if (missing.length === 0) {
+      // Ours: no recording takes a jug that is already carried.
+      player.sendMessage(keys.length === 2 ? "You already have both jugs." : `You already have ${keys[0] === "small" ? "a 5" : "an 8"}-gallon jug.`);
+      return false;
+    }
     if (!common.room(player, missing.length)) return false;
     for (const key of missing) {
       player.getInventory().adds(itemOf(key), 1);
@@ -99,7 +105,8 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
     const { player, objectId } = event;
     if (objectId !== LOC.SHELVES_JUGS && objectId !== LOC.SHELVES_TINDERBOX) return false;
     if (!inTower(player)) return false;
-    if (objectId === LOC.SHELVES_JUGS) searchJugCupboard(player);
+    if (objectId === LOC.SHELVES_JUGS && furnace(player) >= FURNACE.COOLED) player.sendMessage(CUPBOARD_EMPTY); // ours: the jugs' work is done
+    else if (objectId === LOC.SHELVES_JUGS) searchJugCupboard(player);
     else searchTinderboxCupboard(player);
     return true;
   }
@@ -255,7 +262,11 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
       common.later(player, LIGHT_TICKS, () => {
         lighting.delete(player);
         common.animate(player, -1);
-        if (furnace(player) !== FURNACE.COOLED) return common.box(player, NO_COOLANT);
+        if (furnace(player) !== FURNACE.COOLED) {
+          // The Wiki's furnace warning: 40% of total hitpoints (its Assembly tip says up to 34).
+          common.hurt(player, Math.floor(player.getSkillManager().getMaxLevel(Skill.HITPOINTS) * EARLY_LIGHT_SHARE));
+          return common.box(player, NO_COOLANT);
+        }
         state.set(player, VARBIT.FURNACE, FURNACE.LIT);
         ft.puzzleSolved(player);
         common.sound(player, SOUND.FIRE_LIT);

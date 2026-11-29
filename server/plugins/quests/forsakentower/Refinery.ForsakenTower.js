@@ -47,6 +47,7 @@ module.exports = function attachForsakenTowerRefinery(api, ft) {
   // Ours: a wrong fluid is in no recording; the Wiki says it hurts and poisons (amounts differ
   // between its pages), which is not played here.
   const WRONG_FLUID = "You pour the fluid into the refinery, but the warning on the control panel remains.";
+  const WRONG_FLUID_MAX_HIT = 40;
   const NEED_FLUID = "You need some fluid to cleanse the refinery.";
   const CUPBOARD_EMPTY = "You search the cupboard but find nothing.";
 
@@ -185,7 +186,12 @@ module.exports = function attachForsakenTowerRefinery(api, ft) {
     if (refinery(player) !== REFINERY.MUST_CLEANSE) return player.getPacketSender().sendInterfaceRemoval();
     player.getInventory().deleteNumber(used, 1);
     common.sound(player, SOUND.LIQUID);
-    if (used !== cleansingFluid(player)) return common.box(player, WRONG_FLUID, { item: used });
+    if (used !== cleansingFluid(player)) {
+      // The Wiki: "up to 40 damage and poisoning" (its quick guide: 25+).
+      common.hurt(player, 1 + Math.floor(Math.random() * WRONG_FLUID_MAX_HIT));
+      common.poison(player);
+      return common.box(player, WRONG_FLUID, { item: used });
+    }
     player.getInventory().deleteNumber(ITEM.NOTES, 1);
     state.set(player, VARBIT.REFINERY, REFINERY.CLEANSED);
     common.box(player, CLEANSED, { item: used, then: () => activatePrompt(player) });

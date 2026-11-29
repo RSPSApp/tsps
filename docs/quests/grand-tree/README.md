@@ -109,6 +109,23 @@ transcript's text.
 cupboard's Close and its sound; Femi and her cart stay 100 ticks after the drop; the office foreman's login tile;
 the Daconia rock's root is drawn once per player from the cave's roots (Wiki: "It may be in any of the roots").
 
+## Femi's boxes and the stronghold gate (rsprox local 105527, 105728, 105974, 105978, 105981, 106205)
+
+Before the quest, the first Open of the main gate from outside does not open it: Femi says "Hello there." and asks
+for help with her boxes. After "Okay then." and her "Thanks traveller!", the player walks to 2461,3380; at +4 from
+that continue turns to the Boxes (361, at 2460,3380), reaches at +5 (seq 827), the Boxes go at +6, reaches again at
++7, and at +8 her Cart (307, 2458,3378) becomes the loaded one (308); "Thanks again friend!" at +9. Clicks meanwhile
+are dropped. Both locs change for everyone.
+
+The gate itself (also rsprox 1694, 2769 and 2916 going out) is passed, not left open: the player lines up on x 2461,
+it opens into 191/192 with an inviswall down the passage, the player walks the three tiles from the next tick, and it
+shuts 4 ticks after opening, with no sound.
+
+**Ours:** the Boxes and the empty Cart come back 100 ticks after they change (still changed after 54 ticks in 105981,
+reset by 1,168 in 105728). "Sorry, I'm a bit busy." and Talk-to afterwards ("The little gnome is too busy to talk.")
+follow the Wiki; no capture shows either. The player's line after the choice stays the transcript's "OK then." (live:
+"Okay then.").
+
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.

@@ -541,3 +541,61 @@ test('Kojo between the cogs: the Wiki transcript\'s line for each count placed',
     assert.deepEqual(texts(await f.talk()), lines, `stage ${stage}`);
   }
 });
+
+// ----- Interruptions -----------------------------------------------------------------------------------------
+
+test('walking off: Kojo\'s start, the black cog\'s box and the gate\'s box closed early change nothing; again works', async (t) => {
+  const f = fixture(t, [2569, 3248, 0]);
+  const kojo = f.npc(KOJO(), [2568, 3248, 0]);
+  await f.clickNpc(kojo, 1);
+  await f.talk([1], { stop: (line) => line[2] === "Well, I'll do my best." });
+  f.p.getPacketSender().sendInterfaceRemoval();
+  f.step(2);
+  assert.equal(quest.getStage(f.p), 0, 'closed before the warning: not started (live starts on that continue)');
+  await f.clickNpc(kojo, 1);
+  await f.talk([1]);
+  assert.equal(quest.getStage(f.p), 1, 'starts on a second talk');
+
+  const g = fixture(t, [2613, 9640, 0]);
+  started(g, 3, (1 << 4) | (1 << 1));
+  g.give(I().BUCKET_OF_WATER);
+  spawn(I().BLACK_COG, 2613, 9639);
+  await g.take(I().BLACK_COG, 2613, 9639);
+  g.step(2);
+  assert.equal(g.read()?.[0], 'box');
+  g.p.getPacketSender().sendInterfaceRemoval();
+  g.step(2);
+  assert.equal(g.amount(I().BLACK_COG), 0);
+  assert.equal(g.amount(I().BUCKET_OF_WATER), 1, 'the water is kept');
+  assert.ok(ground(I().BLACK_COG, 2613, 9639));
+  await g.take(I().BLACK_COG, 2613, 9639);
+  g.step(2);
+  await g.cont();
+  g.step(2);
+  assert.equal(g.amount(I().BLACK_COG), 1, 'taken the second time');
+
+  const h = fixture(t, [2580, 9656, 0]);
+  started(h, 4, 1 << 5);
+  await h.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+  h.step(3);
+  assert.equal(h.read()?.[0], 'box');
+  h.p.getPacketSender().sendInterfaceRemoval();
+  h.step(3);
+  assert.ok(h.at()[0] >= 2579, 'not through');
+  assert.ok(loc(locId('ctratgatec'), 2579, 9656));
+});
+
+test('the trough again after the poison, and before the quest, does nothing', async (t) => {
+  const f = fixture(t, [2587, 9655, 0]);
+  started(f, 4, 1 << 5);
+  f.give(I().RAT_POISON);
+  await f.useOnLoc(I().RAT_POISON, locId('ctfoodtrough'), 2586, 9654);
+  f.step(2);
+  assert.equal(f.amount(I().RAT_POISON), 1);
+  const g = fixture(t, [2587, 9655, 0]);
+  g.give(I().RAT_POISON);
+  await g.useOnLoc(I().RAT_POISON, locId('ctfoodtrough'), 2586, 9654);
+  g.step(2);
+  assert.equal(g.amount(I().RAT_POISON), 1);
+  assert.equal(g.p.getAttribute(BITS) ?? 0, 0);
+});

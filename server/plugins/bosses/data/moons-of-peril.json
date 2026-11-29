@@ -95,7 +95,7 @@
     "sapling": 51365,
     "$sapling": "pmoon_grub_sapling, Grubby sapling: Collect-from",
     "grub": { "delay": 2, "anim": 13149, "xpPerLevel": 0.05, "sound": 7925, "extra": [0.1, 0.6], "extraMessage": "Your hunting knowledge allows you to find an extra grub.", "fullMessage": "Your inventory is too full to hold any more grubs." },
-    "$grub": "capture 1104 (rev 237) ticks 23548-23971: hunting_searching_bushes_norestart (13149; rec 1693, rev 226, sent 10792, a thrall walk in the rev 242 cache); capture 1693 tick 2062: one grub 2 ticks after arriving (sometimes two, a sound each) and Hunter xp; wiki: 0.05 x Hunter level per grub; extra chance by Hunter level: estimate",
+    "$grub": "capture 1104 (rev 237) ticks 23971-23973: one click keeps collecting, every `delay` ticks; ticks 23548-23971: hunting_searching_bushes_norestart (13149; rec 1693, rev 226, sent 10792, a thrall walk in the rev 242 cache); capture 1693 tick 2062: one grub 2 ticks after arriving (sometimes two, a sound each) and Hunter xp; wiki: 0.05 x Hunter level per grub; extra chance by Hunter level: estimate",
     "crush": { "anim": 11095, "sound": [2608, 25], "extra": [0.1, 0.6], "extraMessage": "Your herblore knowledge allows you to crush an extra grub." },
     "potion": {
       "anim": 363,
@@ -118,8 +118,8 @@
     "anim": 11042,
     "fish": 2799,
     "spots": [
-      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[0, -9], [0, -5], [0, 0]], "$path": "the fish swim from the south" },
-      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [3, 0], [0, 0]], "$path": "the fish swim from the east" },
+      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[4, -9], [1, -5], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the south; rec 1693: the river bends, the first leg starts 4 columns east of the lanes and turns 1 east of them" },
+      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [3, 0], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the east" },
       { "method": "leechfin", "tile": [2710, 7819], "axis": "x", "lanes": [2709, 2710, 2711], "zones": { "x": [2709, 2711], "y": [7819, 7822] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "Vampyrium, south of the Ruined Village: the spot and its click zones are the cache's; the fish swim in from the north, the zones' side (the legs' distances are Neypotzli's)" },
       { "method": "leechfin", "tile": [2721, 7825], "axis": "x", "lanes": [2720, 2721, 2722], "zones": { "x": [2720, 2722], "y": [7825, 7828] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "the second Vampyrium spot, laid out like the first" }
     ],
@@ -145,7 +145,7 @@
         "timeout": 50
       }
     },
-    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; the fish's two legs as captured (90 and 80 cycles)",
+    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; the fish's two legs as captured (90 and 80 cycles); rec 1693 ticks 1869-2400: a fish every 2 ticks at each spot, the second leg 3 ticks after the first, and the start, turn and end columns each one of the three independently (265 and 173 whole fish); `arrive` is ours, the tick the second leg reaches the net",
     "legs": [90, 80],
     "every": 2,
     "arrive": 5,

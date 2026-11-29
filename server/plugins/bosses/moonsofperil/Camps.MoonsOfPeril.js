@@ -8,10 +8,11 @@
  *   energised!" (spam).
  * - Supply crates: each kit hands over the tools the player lacks (and two vials of water every
  *   time), named in an object box.
- * - Grubby sapling: a moonlight grub two ticks after arriving, sometimes two ("Your hunting
- *   knowledge allows you to find an extra grub."), with the collecting animation and 0.05 Hunter
- *   xp per level for each grub (Wiki). As many as there are free slots: nothing stops a player who
- *   already holds grubs or paste.
+ * - Grubby sapling: a moonlight grub two ticks after arriving and every two ticks from then on,
+ *   sometimes two ("Your hunting knowledge allows you to find an extra grub."), with the
+ *   collecting animation and 0.05 Hunter xp per level for each grub (Wiki), until the inventory
+ *   is full, the player moves or turns to the grubs in hand. Nothing stops a player who already
+ *   holds grubs or paste.
  * - Pestle and mortar on a grub: paste, sometimes from two grubs ("Your herblore knowledge allows
  *   you to crush an extra grub."). Paste on a vial of water: a moonlight potion of 2-4 doses by
  *   Herblore (38 needed), with the captured lines for the extra doses.
@@ -193,27 +194,44 @@ function crateChoice({ player, objectId }) {
 
 // ------------------------------------------------------------------ grubs, paste and potions
 
+/** One click keeps collecting (rec 1104 ticks 23971-23973); a second click does not restart it. */
 function collectGrub({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.sapling || !afterGathering(player)) return false;
+  const running = player.__moonsAction;
+  if (running?.grubsAt?.equals(player.getLocation())) return true;
   const { grub } = s;
-  const { Skill, Item } = Common.core;
-  Common.later(grub.delay, () => {
-    if (!player.isRegistered()) return;
-    const inventory = player.getInventory();
-    if (inventory.getFreeSlots() < 1) {
-      player.sendMessage(grub.fullMessage);
-      return;
-    }
-    Common.animate(player, grub.anim);
-    const hunter = level(player, Skill.HUNTER);
-    const two = inventory.getFreeSlots() >= 2 && Math.random() < chance(hunter, 1, grub.extra);
-    for (let i = 0; i < (two ? 2 : 1); i++) Common.sound(player, grub.sound);
-    inventory.add(new Item(itemId("MOONLIGHT_GRUB"), two ? 2 : 1), true);
-    xp(player, Skill.HUNTER, grub.xpPerLevel * hunter * (two ? 2 : 1));
-    if (two) player.sendMessage(grub.extraMessage);
+  let ticks = -1;
+  repeat(player, () => {
+    ticks++;
+    if (ticks > 0 && ticks % grub.delay === 0) return takeGrubs(player, grub);
+    // The collecting animation carries on between grubs, not before the first.
+    if (ticks > grub.delay) Common.animate(player, grub.anim);
+    return true;
   });
+  if (player.__moonsAction) player.__moonsAction.grubsAt = player.getLocation().clone();
   return true;
+}
+
+/** One or two grubs; false once there is no room for more. */
+function takeGrubs(player, grub) {
+  const { Skill, Item } = Common.core;
+  const inventory = player.getInventory();
+  if (inventory.getFreeSlots() < 1) {
+    player.sendMessage(grub.fullMessage);
+    return false;
+  }
+  Common.animate(player, grub.anim);
+  const hunter = level(player, Skill.HUNTER);
+  const two = inventory.getFreeSlots() >= 2 && Math.random() < chance(hunter, 1, grub.extra);
+  for (let i = 0; i < (two ? 2 : 1); i++) Common.sound(player, grub.sound);
+  inventory.add(new Item(itemId("MOONLIGHT_GRUB"), two ? 2 : 1), true);
+  xp(player, Skill.HUNTER, grub.xpPerLevel * hunter * (two ? 2 : 1));
+  if (two) player.sendMessage(grub.extraMessage);
+  if (inventory.getFreeSlots() > 0) return true;
+  // The grub that fills the inventory says so in the same tick (rec 1104 tick 23551).
+  player.sendMessage(grub.fullMessage);
+  return false;
 }
 
 function crushGrub(event) {
@@ -223,6 +241,7 @@ function crushGrub(event) {
   const inventory = player.getInventory();
   const grub = itemId("MOONLIGHT_GRUB");
   if (!inventory.contains(grub)) return true;
+  player.__moonsAction = null;
   Common.animate(player, crush.anim);
   Common.sound(player, crush.sound);
   const two = inventory.getAmount(grub) >= 2 && Math.random() < chance(level(player, Skill.HERBLORE), 1, crush.extra);
@@ -244,6 +263,7 @@ function makePotion(event) {
   const paste = itemId("MOONLIGHT_GRUB_PASTE");
   const vial = itemId("VIAL_OF_WATER");
   if (!inventory.contains(paste) || !inventory.contains(vial)) return true;
+  player.__moonsAction = null;
   Common.animate(player, potion.anim);
   Common.sound(player, potion.sound);
   const odds = chance(level(player, Skill.HERBLORE), potion.level, potion.extra);

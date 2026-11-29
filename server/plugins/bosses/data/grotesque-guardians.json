@@ -790,15 +790,17 @@
         "shadow150": "gargboss_debris_shadow_150"
       }
     },
-    "_arena": "Dusk (Echo) waits on the roof's middle facing south and jumps 3 tiles south when phase 2 begins; Dawn lands on her perch from 4 tiles east, Definitely Not Dusk on his from 4 tiles west; the bell is its no-op form for the whole visit.",
+    "_arena": "Recorded: Dawn and Definitely Not Dusk step onto their perches a tile a tick as teleports without the jump flag (a glide). Dusk (Echo) waits on the roof's middle facing south and jumps 3 tiles south when phase 2 begins; Dawn lands on her perch from 4 tiles east, Definitely Not Dusk on his from 4 tiles west; the bell is its no-op form for the whole visit.",
     "arena": {
       "dusk": [1694, 4575],
       "duskFaceAngle": 2033,
       "duskPhase2": [1694, 4572],
       "dawnSpawn": [1705, 4573],
       "dawnFaceAngle": 469,
+      "dawnSpawnFace": "WEST",
       "dndSpawn": [1685, 4573],
       "dndFaceAngle": 1593,
+      "dndSpawnFace": "EAST",
       "perchSteps": 4,
       "bell": [1695, 4583],
       "bellShape": 10,
@@ -917,14 +919,14 @@
       "max": 17,
       "stunTicks": 12
     },
-    "_death": "Recorded: Dusk's death takes Dawn and Definitely Not Dusk with him a tick later (17 of 19): Definitely Not Dusk's smash at 1, Dawn's death at 1 and smash at 2, his own smash at 3; Definitely Not Dusk gone at 5, Dawn at 6, Dusk at 7, when the kill count, the time, the statues and the loot (on his middle tile) come. Fight duration is sent the tick he dies.",
+    "_death": "Recorded: Dusk's death takes Dawn and Definitely Not Dusk with him a tick later (17 of 19): Definitely Not Dusk's smash at 1, Dawn's death at 1 and smash at 2, his own smash at 3; Definitely Not Dusk gone at 5, Dawn at 6, Dusk at 7, when the kill count, the time, the statues and the loot (on his middle tile) come. Fight duration is sent the tick he dies. Ours: Dawn or Definitely Not Dusk killed first plays the same death at once (no recording kills either first).",
     "death": {
       "duskSmashTicks": 3,
-      "dndSmashTicks": 1,
-      "dawnDeathTicks": 1,
-      "dawnSmashTicks": 2,
-      "dndGoneTicks": 5,
-      "dawnGoneTicks": 6
+      "duskGoneTicks": 7,
+      "othersAfterTicks": 1,
+      "dawnSmashAfter": 1,
+      "dawnGoneAfter": 5,
+      "dndGoneAfter": 4
     }
   }
 }

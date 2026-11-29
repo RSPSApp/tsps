@@ -50,6 +50,8 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     exactMove: (to, options) => { npc.exact = { to, options }; tile = to; },
+    glides: 0,
+    teleportInView: (to) => { npc.glides += 1; tile = to; },
     getSize: () => size,
     getHitpoints: () => npc.hitpoints,
     setHitpoints: (value) => { npc.hitpoints = value; },
@@ -58,6 +60,7 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     setUntargetable: (value) => { npc.untargetable = value; },
     faceAngle: undefined,
     setFaceAngle: (angle) => { npc.faceAngle = angle; },
+    setFace: (direction) => { npc.spawnFace = direction; },
     setMobileInteraction: (mobile) => { npc.interacting = mobile; },
     setHitpointsLocked: () => {},
     getCombat: () => ({ reset: () => {} }),
@@ -219,7 +222,7 @@ test('Dawn appears below 90% to the east, lands on her perch and blasts three ti
   assert.equal(player.varbits[Common.ids.varbits.dawnStatueHidden], 1, 'her statue goes');
   assert.equal(dawn.untargetable, true);
   ticks(fight, player, 8);
-  assert.equal(dawn.getLocation().getX(), 1701, '4 tiles west, a tile a tick');
+  assert.equal(dawn.getLocation().getX(), 1701, '4 tiles west, off her plinth');
   assert.equal(dawn.getId(), ids.npcs.dawn);
   assert.equal(dawn.untargetable, false, 'attackable once landed');
   ticks(fight, player, 8);
@@ -365,10 +368,11 @@ test("Dusk's death takes the other two with him, sends the duration, and his own
   assert.equal(dnd.getId(), ids.npcs.duskDeath);
   ticks(fight, player, 1);
   assert.equal(dawn.anims[1], ids.seqs.dawnSmash);
-  ticks(fight, player, 3);
-  assert.deepEqual(roof.removed, [dnd], 'Definitely Not Dusk goes 5 ticks after');
+  // Each queued a tick early: the world drains removals at the start of the next tick, the recorded one.
+  ticks(fight, player, 2);
+  assert.deepEqual(roof.removed, [dnd], 'Definitely Not Dusk queued at 4, gone at 5');
   ticks(fight, player, 1);
-  assert.deepEqual(roof.removed, [dnd, dawn], 'Dawn 6');
+  assert.deepEqual(roof.removed, [dnd, dawn], 'Dawn queued at 5, gone at 6');
   assert.equal(dusk.getId(), ids.npcs.duskDeath, 'his smash at 3');
   assert.deepEqual(roof.redressed, ['definitely-not-dusk-death', 'dawn-death', 'dusk-death'], 'each in its Echo death model');
   const claim = { npc: dawn, handled: false };
@@ -376,10 +380,57 @@ test("Dusk's death takes the other two with him, sends the duration, and his own
   dawn.__ggRoof = roof;
   Kills.claimEchoDrops(claim);
   assert.equal(claim.handled, true, 'an Echo gargoyle drops nothing through NpcDrops');
-  Kills.guardianDeath({ npc: dawn, killer: player });
-  assert.equal(roof.completed, 0, "Dawn's death completes nothing");
-  Kills.guardianDeath({ npc: dusk, killer: player });
-  assert.equal(roof.completed, 1, "Dusk's does");
+  assert.equal(roof.completed, 0);
+  ticks(fight, player, 1);
+  assert.deepEqual(roof.removed, [dnd, dawn, dusk], 'Dusk queued at 6, gone at 7');
+  assert.equal(roof.completed, 0);
+  ticks(fight, player, 1);
+  assert.equal(roof.completed, 1, 'his death played out (7 ticks): the encounter completes');
+  assert.equal(dusk.anims[0], ids.seqs.duskDeath, "his own death animation, not the core's");
+});
+
+test("an Echo gargoyle's death is the fight's: the core's is prevented, and one killed first dies as it does with Dusk", () => {
+  const { fight, dusk, roof, player } = newFight(1696, 4574);
+  const ids = Common.echoIds;
+  fight.nextDuskAttack = Infinity;
+  roof.echo = { token: 'tok' };
+  roof.fight = fight;
+  const dawn = fakeNpc(ids.npcs.dawn, 1701, 4573, { hp: 0 });
+  Object.assign(dawn, { __ggActive: true, __ggRoof: roof });
+  fight.dawn = dawn;
+  const event = { npc: dawn, preventDeath: false };
+  Kills.echoBeforeDeath(event);
+  assert.equal(event.preventDeath, true, 'no core death: it would turn her back to her base form as she leaves');
+  Kills.echoBeforeDeath({ npc: dawn, preventDeath: false });
+  ticks(fight, player, 1);
+  assert.deepEqual(dawn.anims, [ids.seqs.dawnDeath], 'once, at once');
+  ticks(fight, player, 1);
+  assert.deepEqual(dawn.anims, [ids.seqs.dawnDeath, ids.seqs.dawnSmash]);
+  assert.deepEqual(roof.redressed, ['dawn-death']);
+  ticks(fight, player, 4);
+  assert.deepEqual(roof.removed, [dawn]);
+  assert.equal(fight.over, false, 'Dusk fights on');
+  const other = { npc: fakeNpc(1, 0, 0, { hp: 0 }), preventDeath: false };
+  Kills.echoBeforeDeath(other);
+  assert.equal(other.preventDeath, false, 'anything else dies as usual');
+});
+
+test('Dawn and Definitely Not Dusk glide off their plinths over the 4 ticks of their jump or flight', () => {
+  const { fight, dusk, roof, player } = newFight(1696, 4574);
+  const { arena } = Common.data.echo;
+  fight.nextDuskAttack = Infinity;
+  dusk.hitpoints = 700;
+  ticks(fight, player, 9);
+  for (const { npc, role } of roof.spawned) {
+    const dawn = role === 'dawn';
+    assert.equal(npc.glides, 0, `${role}: no tile-a-tick walk held behind the sequence`);
+    assert.deepEqual([npc.exact.to.getX(), npc.exact.to.getY()], dawn ? [1701, 4573] : [1689, 4573]);
+    assert.deepEqual(npc.exact.options, { endCycles: 120, angle: dawn ? arena.dawnFaceAngle : arena.dndFaceAngle });
+  }
+  // Added facing along their way down, as live's spawn angle: Dawn west, Definitely Not Dusk east.
+  const face = (role) => roof.spawned.find((s) => s.role === role).npc.spawnFace;
+  assert.equal(face('dawn'), core.Direction.WEST);
+  assert.equal(face('definitely-not-dusk'), core.Direction.EAST);
 });
 
 test('the completion rolls the normal table on his middle tile and completes the Echo encounter once', () => {

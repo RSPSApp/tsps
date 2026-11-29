@@ -60,6 +60,11 @@ player. A rock hits the player who stood on its tile at the end of the tick befo
 recorded hit for a step onto it on the landing tick). Wiki: each rock on one tile, 10-17 and a
 12-tick knockout, every 12 ticks, every 6 from phase 2.
 
+Both are added on their plinth (the Stone Plinth stands on the tile Definitely Not Dusk is added at),
+and their jump and flight sequences delay a walk until they end. Ours sends the 4 tiles as one exact
+move over the same 4 ticks, at their recorded angle, so they leave the plinth as the sequence plays
+instead of landing inside it and stepping off afterwards.
+
 The bell is the no-op form for the whole visit: each recorded Echo kill starts from a new Yes at
 the entrance.
 
@@ -78,7 +83,8 @@ with the cone's hit) or not (4 of 5); Dusk (Echo)'s infobox gives the flame wall
 
 **The kill.** Dusk's death (`gg_dusk_death`, 7 ticks) takes the others with him a tick later (17
 of 19): Definitely Not Dusk his smash and death form at 1, gone at 5; Dawn `gg_dawn_death` at 1,
-her smash and death form at 2, gone at 6; Dusk's smash at 3 (19 of 19). Each death form wears its
+her smash and death form at 2, gone at 6; Dusk's smash at 3 (19 of 19). Each leaves the world in
+its death form. Each death form wears its
 Echo death model: Dusk's and Definitely Not Dusk's 60407 (`league_6_gg_dusk_death`), Dawn's 60404
 (`league_6_gg_dawn_death`). "Fight duration: … (new personal best)" (the
 Guardians' own line and record) comes the tick he dies; 7 ticks later the statues return, "Your

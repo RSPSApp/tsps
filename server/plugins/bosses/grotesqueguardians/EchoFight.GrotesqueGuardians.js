@@ -27,6 +27,11 @@ const echo = () => Common.data.echo;
 const engineHeight = (wire) => Math.round(wire / 4);
 const key = (x, y) => `${x},${y}`;
 const CYCLES_PER_TICK = 30;
+/**
+ * The world drains its NPC removals at the start of the next tick, so a body taken out a tick
+ * before the recorded tick leaves the client on that tick, not a tick after its death has played.
+ */
+const REMOVAL_LEAD = 1;
 
 let rangedMethod = null;
 /** The orbs' hit style (they are not combat-engine attacks). */
@@ -151,9 +156,12 @@ class EchoFight {
     dusk.__ggActive = true;
   }
 
-  /** Runs `action` `ticks` from now, unless the fight has stopped. */
+  /**
+   * Runs `action` `ticks` from now, unless the fight has stopped. From outside the fight's own tick
+   * (a hit's death, before this server tick's fight tick has run) "now" is the coming fight tick.
+   */
   at(ticks, action) {
-    this.events.push({ tick: this.tickCount + Math.max(0, ticks), action });
+    this.events.push({ tick: this.tickCount + Math.max(0, ticks) + (this.inTick ? 0 : 1), action });
   }
 
   /** Whether a hit on this gargoyle lands: any of them once it can be attacked, until Dusk is down. */
@@ -170,6 +178,15 @@ class EchoFight {
   tick(players) {
     if (this.stopped) return;
     this.tickCount += 1;
+    this.inTick = true;
+    try {
+      this.runTick(players);
+    } finally {
+      this.inTick = false;
+    }
+  }
+
+  runTick(players) {
     const player = players[0] ?? null;
     if (!this.over && this.dusk.getHitpoints() <= 0) this.duskDown();
     this.runEvents();
@@ -235,16 +252,27 @@ class EchoFight {
     npc.__ggActive = false;
     npc.setUntargetable?.(true);
     npc.getMovementQueue?.().setBlockMovement?.(true);
+    // Added already turned toward their perch (live's spawn angle), then held at the recorded angle.
+    npc.setFace?.(Common.core.Direction[dawn ? arena.dawnSpawnFace : arena.dndSpawnFace]);
     npc.setFaceAngle?.(dawn ? arena.dawnFaceAngle : arena.dndFaceAngle);
     npc.performAnimation(new Animation(dawn ? ids.seqs.dawnSpawn : ids.seqs.dndSpawn));
     const statue = dawn ? Common.ids.varbits.dawnStatueHidden : Common.ids.varbits.duskStatueHidden;
     this.roof.player.getPacketSender().sendVarbit(statue, 1);
     const step = dawn ? -1 : 1;
     const moveAt = dawn ? settings.flyAfterTicks : settings.jumpAfterTicks;
-    this.at(moveAt, () => npc.performAnimation(new Animation(dawn ? ids.seqs.dawnFly : ids.seqs.dndJump)));
-    for (let i = 0; i < arena.perchSteps; i++) {
-      this.at(moveAt + i, () => npc.moveTo(npc.getLocation().transform(step, 0)));
-    }
+    // Live moves them a tile a tick without the jump flag (to the tile beside the plinth they were
+    // added on) while the jump or flight plays. That sequence delays a walk until it ends, so
+    // clients that queue those moves as walks hold them on the plinth and the jump lands inside it.
+    // One exact move over the same ticks carries them off it as the sequence plays, at their angle.
+    this.at(moveAt, () => {
+      npc.performAnimation(new Animation(dawn ? ids.seqs.dawnFly : ids.seqs.dndJump));
+      const to = npc.getLocation().transform(step * arena.perchSteps, 0);
+      if (npc.exactMove) {
+        npc.exactMove(to, { endCycles: arena.perchSteps * CYCLES_PER_TICK, angle: dawn ? arena.dawnFaceAngle : arena.dndFaceAngle });
+      } else {
+        npc.moveTo(to);
+      }
+    });
     this.at(settings.activeTicks, () => {
       if (npc.getHitpoints() <= 0) return;
       npc.setNpcTransformationId(dawn ? ids.npcs.dawn : ids.npcs.dnd);
@@ -402,7 +430,7 @@ class EchoFight {
   // ------------------------------------------------------------------ Dawn and Definitely Not Dusk
 
   minionAttack(npc, player, attack) {
-    if (!npc || npc.__ggActive !== true || npc.getHitpoints() <= 0 || this.tickCount < npc.__ggNextAttack) return;
+    if (!npc || npc.__ggDown || npc.__ggActive !== true || npc.getHitpoints() <= 0 || this.tickCount < npc.__ggNextAttack) return;
     const settings = npc === this.dawn ? echo().dawn : echo().dnd;
     npc.__ggNextAttack = this.tickCount + (this.phase === 2 ? settings.phase2Ticks : settings.phase1Ticks);
     attack();
@@ -514,40 +542,67 @@ class EchoFight {
     this.downAt = this.tickCount;
     this.downCycle = Common.core.World.getProcessCycle();
     this.events = [];
+    this.silence(this.dusk);
     this.dusk.setMobileInteraction?.(null);
+    this.dusk.performAnimation(new Animation(ids.seqs.duskDeath));
     this.at(death.duskSmashTicks, () => {
       this.dusk.performAnimation(new Animation(ids.seqs.duskSmash));
       this.dusk.setNpcTransformationId(ids.npcs.duskDeath);
       this.roof.redressEcho(this.dusk, "dusk-death");
     });
-    if (this.dawn && this.dawn.getHitpoints() > 0) {
-      const dawn = this.dawn;
-      this.silence(dawn);
-      this.at(death.dawnDeathTicks, () => {
-        dawn.performAnimation(new Animation(ids.seqs.dawnDeath));
-        dawn.setNpcTransformationId(ids.npcs.dawnDying);
-      });
-      this.at(death.dawnSmashTicks, () => {
-        dawn.performAnimation(new Animation(ids.seqs.dawnSmash));
-        dawn.setNpcTransformationId(ids.npcs.dawnDeath);
-        this.roof.redressEcho(dawn, "dawn-death");
-      });
-      this.at(death.dawnGoneTicks, () => this.roof.removeNpc(dawn));
-    }
-    if (this.dnd && this.dnd.getHitpoints() > 0) {
-      const dnd = this.dnd;
-      this.silence(dnd);
-      this.at(death.dndSmashTicks, () => {
-        dnd.performAnimation(new Animation(ids.seqs.duskSmash));
-        dnd.setNpcTransformationId(ids.npcs.duskDeath);
-        this.roof.redressEcho(dnd, "definitely-not-dusk-death");
-      });
-      this.at(death.dndGoneTicks, () => this.roof.removeNpc(dnd));
-    }
+    for (const npc of [this.dnd, this.dawn]) if (npc && !npc.__ggDown) this.minionDies(npc, death.othersAfterTicks);
+    this.at(death.duskGoneTicks - REMOVAL_LEAD, () => this.roof.removeNpc(this.dusk));
+    this.at(death.duskGoneTicks, () => this.roof.completeEcho(this));
     require("./Kills.GrotesqueGuardians").echoDuskDown(this.roof);
   }
 
-  /** A gargoyle that dies with Dusk: out of the fight, no credit of its own. */
+  /**
+   * An Echo gargoyle at 0 hitpoints: its death is the fight's, not the core's (which would turn it
+   * back into its base form as it leaves). Answers whether `npc` is one of this fight's.
+   */
+  gargoyleDown(npc) {
+    if (npc === this.dusk) {
+      this.duskDown();
+      return true;
+    }
+    if (npc !== this.dawn && npc !== this.dnd) return false;
+    if (!npc.__ggDown && !this.over) this.minionDies(npc, 0);
+    return true;
+  }
+
+  /**
+   * Dawn or Definitely Not Dusk dying, `lead` ticks from now (a tick after Dusk when they go with
+   * him): Dawn's death in her dying form, then her smash in her death form; Definitely Not Dusk's
+   * smash in his; each gone a few ticks later, with no credit of its own.
+   */
+  minionDies(npc, lead) {
+    const { Animation } = Common.core;
+    const { death } = echo();
+    const ids = Common.echoIds;
+    npc.__ggDown = true;
+    this.silence(npc);
+    if (npc === this.dawn) {
+      this.at(lead, () => {
+        npc.performAnimation(new Animation(ids.seqs.dawnDeath));
+        npc.setNpcTransformationId(ids.npcs.dawnDying);
+      });
+      this.at(lead + death.dawnSmashAfter, () => {
+        npc.performAnimation(new Animation(ids.seqs.dawnSmash));
+        npc.setNpcTransformationId(ids.npcs.dawnDeath);
+        this.roof.redressEcho(npc, "dawn-death");
+      });
+      this.at(lead + death.dawnGoneAfter - REMOVAL_LEAD, () => this.roof.removeNpc(npc));
+      return;
+    }
+    this.at(lead, () => {
+      npc.performAnimation(new Animation(ids.seqs.duskSmash));
+      npc.setNpcTransformationId(ids.npcs.duskDeath);
+      this.roof.redressEcho(npc, "definitely-not-dusk-death");
+    });
+    this.at(lead + death.dndGoneAfter - REMOVAL_LEAD, () => this.roof.removeNpc(npc));
+  }
+
+  /** A gargoyle that is dying: out of the fight, nothing more to take. */
   silence(npc) {
     npc.__ggActive = false;
     npc.setUntargetable?.(true);

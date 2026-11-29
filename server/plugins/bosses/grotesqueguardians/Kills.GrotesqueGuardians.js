@@ -70,13 +70,13 @@ function echoDuskDown(roof) {
 }
 
 /**
- * An Echo gargoyle's death. Dusk's ends the encounter once his death has played (7 ticks): the
- * Guardians' loot and the Echo completion (Roof.completeEcho). Dawn and Definitely Not Dusk give
- * nothing of their own.
+ * An Echo gargoyle at 0 hitpoints dies the fight's way (EchoFight.gargoyleDown), not the core's:
+ * live's death and smash in the Echo death models, then out of the world as it is, with Dusk's
+ * ending the encounter (Roof.completeEcho) and the others giving nothing of their own.
  */
-function echoDeath(npc, roof) {
-  if (npc !== roof.dusk) return;
-  roof.completeEcho(roof.fight);
+function echoBeforeDeath(event) {
+  const fight = event?.npc?.__ggRoof?.echo ? event.npc.__ggRoof.fight : null;
+  if (fight?.gargoyleDown?.(event.npc)) event.preventDeath = true;
 }
 
 /** "npc-drops:claim": an Echo gargoyle drops nothing of its own; the encounter's loot comes on completion. */
@@ -86,10 +86,8 @@ function claimEchoDrops(claim) {
 
 function guardianDeath({ npc, killer }) {
   const echoRoof = npc?.__ggRoof?.echo ? npc.__ggRoof : null;
-  if (echoRoof) {
-    echoDeath(npc, echoRoof);
-    return;
-  }
+  // Its death is the fight's (echoBeforeDeath); nothing of the ordinary kill.
+  if (echoRoof) return;
   const fight = npc?.__ggFight;
   if (Common.isDawn(npc)) {
     fight?.dawnDied();
@@ -143,10 +141,11 @@ function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.onNpcDeath(guardianDeath);
+  api.onNpcBeforeDeath(echoBeforeDeath);
   api.onCustomEvent("npc-drops:generated", duskGenerated);
   api.onCustomEvent("npc-drops:claim", claimEchoDrops);
   api.onCustomEvent("slayer:task-kill", slayerXp);
   api.onCustomEvent("slayer:target-eligible", dawnKillEligible);
 }
 
-module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated, echoDuskDown, claimEchoDrops };
+module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated, echoDuskDown, claimEchoDrops, echoBeforeDeath };

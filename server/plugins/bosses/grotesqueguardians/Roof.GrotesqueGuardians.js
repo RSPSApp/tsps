@@ -188,8 +188,6 @@ class Roof {
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
       this.echo.token = null;
     }
-    // His own death takes him out of the world.
-    this.dusk = null;
     this.clearGuardians();
   }
 

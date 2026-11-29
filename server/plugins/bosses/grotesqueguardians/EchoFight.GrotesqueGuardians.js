@@ -286,7 +286,7 @@ class EchoFight {
     return npc;
   }
 
-  /** At 35%: Dusk leaps south and the player is flung against the bell, which swings. */
+  /** Below a third: Dusk leaps south and the player is flung against the bell, which swings. */
   beginPhase2() {
     if (this.over || this.phase === 2) return;
     const { Animation, ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;

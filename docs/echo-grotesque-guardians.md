@@ -13,7 +13,10 @@ Sources: the Wiki ([Grotesque Guardians (Echo)](https://oldschool.runescape.wiki
 behaviour; private captures 2001338, 2001339 and 2001341 (rev 237, Leagues VI; 19 Echo kills
 between them) for ids, tiles and ticks. Public rsprox.net 1754 (rev 227) records Leagues V's Echo,
 with the same fire loc and projectiles under `leagues_5_` names but a different cone; it is not
-used.
+used. The Leagues VI cache has a `leagues_6_` copy of each Guardians spotanim (the
+`leagues_5_` ones are Leagues V's); the Echo sends the Leagues VI ones, as recorded, and the shared
+assets that have no Leagues VI copy (the rocks and their shadows, `windwave_impact`,
+`gargoyle_stoning_impact`, `echo_gargboss_fire`) as they are.
 
 ## What live does
 
@@ -42,28 +45,26 @@ gaps).
 
 **Dawn** appears on the hit that takes Dusk below 90% (14 of 19; on the next hit in the other 5): `gargboss_dawn_spawn` at
 (1705, 4573) with `gg_dawn_spawn`, her statue varbit set; 4 ticks on `gg_dawn_spawn_fly` and a
-tile west a tick to (1701, 4573); 8 ticks after she appeared she becomes `gargboss_dawn_phase1`
+tile west a tick to (1701, 4573), added facing west (spawn angle) and held at angle 469; 8 ticks after she appeared she becomes `gargboss_dawn_phase1`
 (level 228, model 60403, no name change) and can be attacked; 8 ticks after that her first
 `gg_dawn_attack_stun`: three `leagues_6_gargboss_stun_ranged_projectile` blasts, one on the player's
 tile from the end of the tick before (194 of 194), each with a shadow (the shortest of 90/120/150 cycles that lasts until it lands),
-`windwave_impact` and sound 9959 as it lands (flight about 35 + 10 cycles a tile). Wiki: up to 12 (1 with
-Protect from Missiles) and frozen 4 ticks ("You have been trapped in stone!"), every 12 ticks, every
+`windwave_impact` and sound 9959 as it lands (flight about 35 + 10 cycles a tile). A blast traps
+the player who was on its tile at the end of the tick before it lands and is still there as it
+lands (17 of 19; none of 6 who stepped off, none of 4 who stepped on): the hit, "You have been
+trapped in stone!" and `gargoyle_stoning_impact` on the player, on its landing tick. Wiki: up to 12 (1 with
+Protect from Missiles) and frozen 4 ticks, every 12 ticks, every
 6 from phase 2; a kick beside her; plain melee can't reach her.
 
 **Definitely Not Dusk** appears on the hit that takes Dusk below about 65% (16 of 19; the Wiki
 says 60%): `gargboss_dusk_spawn`
 at (1685, 4573) named "Definitely Not Dusk", `gg_dusk_spawn`; 4 ticks on `gg_dusk_spawn_jump` and a
-tile east a tick to (1689, 4573); 8 ticks after he appeared `gargboss_dusk_phase2_attacking` (level
+tile east a tick to (1689, 4573), added facing east and held at angle 1593; 8 ticks after he appeared `gargboss_dusk_phase2_attacking` (level
 248, model 60405). 4 ticks later his first `gg_dusk_attack_forcefield`: 8-11 rocks (9-11 in 155 of
 160 volleys) as the normal rockfall falls (`gg_falling_projectile`, 6-9 ticks), a few near the
 player. A rock hits the player who stood on its tile at the end of the tick before it lands (no
 recorded hit for a step onto it on the landing tick). Wiki: each rock on one tile, 10-17 and a
 12-tick knockout, every 12 ticks, every 6 from phase 2.
-
-Both are added on their plinth (the Stone Plinth stands on the tile Definitely Not Dusk is added at),
-and their jump and flight sequences delay a walk until they end. Ours sends the 4 tiles as one exact
-move over the same 4 ticks, at their recorded angle, so they leave the plinth as the sequence plays
-instead of landing inside it and stepping off afterwards.
 
 The bell is the no-op form for the whole visit: each recorded Echo kill starts from a new Yes at
 the entrance.
@@ -119,7 +120,17 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 
 ## Ours
 
-- The phase thresholds' rounding: 90%, 65% and 35% are read off the recorded health bars.
+- The phase thresholds' rounding: 90%, 65% and a third are read off the recorded health bars.
+- Dawn and Definitely Not Dusk are added on their plinths (the Stone Plinth stands on the tile
+  Definitely Not Dusk is added at), and their flight and jump sequences hold back a walk until they
+  end, so live's tile-a-tick moves would land them inside the plinth in clients that keep to that
+  rule. Ours sends the 4 tiles as one exact move over the same 4 ticks, at the recorded angle.
+- Each gargoyle's death is the fight's (the core's would turn it back into its normal form as it
+  leaves), and its removal is queued a tick early: the world drains removals at the start of the
+  next tick, so it leaves on the recorded tick.
+- The bell does nothing on an Echo roof: a new Echo starts from the entrance.
+- Dawn's blast is judged on its landing tick, where its message and graphic go out; its hit,
+  queued then, shows on the next tick (live shows all three together).
 - The echoing flames' width rule (0.71 of a tile from the ray), fitted to the recorded lines.
 - The orbs' flight (10 + 5 cycles a tile; recorded 15-50), the trample's minimum (20) and cadence
   (every 4 ticks), the flame hits' minimum (15, the recorded one).

@@ -85,7 +85,9 @@ Taken from them (3270-3285): the tile lines, banner and jingle; no row or column
 (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
 animation, graphic, delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
 (3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki); the Thunder
-khopesh's lightning graphics, sounds, special animation and 3-tick delay (3267).
+khopesh's lightning graphics, sounds, special animation and 3-tick delay (3267). For the perks the
+leagues share: Last Stand's two announcements, the Arcane grimoire's spellbook line and the Crystal of
+echoes' recall line (modes/leaguerelics, so Raging Echoes characters get them too).
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
 whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are

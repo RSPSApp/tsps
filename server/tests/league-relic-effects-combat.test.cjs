@@ -618,14 +618,18 @@ test("Last Stand: a lethal hit leaves 1 hitpoint, boosts to 255 draining to base
     cycle = 100;
     skills.setCurrentLevel(Skill.HITPOINTS, 0, false);
     const event = { player: who.relic, preventDeath: false };
+    const said = [];
+    who.relic.sendMessage = (text) => said.push(text);
     hooks.onPlayerBeforeDeath(event);
     assert.equal(event.preventDeath, true);
     assert.equal(who.relic.getHitpoints(), 1);
+    // As recorded (rsprox 3281).
+    assert.deepEqual(said, ["<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for 3 minutes."]);
     for (const name of ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"]) {
       assert.equal(skills.getCurrentLevel(Skill[name]), 255, `${name} boosted`);
     }
     assert.equal(skills.getCurrentLevel(Skill.PRAYER), skills.getMaxLevel(Skill.PRAYER), "prayer is not a combat stat here");
-    assert.equal(tasks.length, 1, "the stand's tick task");
+    assert.equal(tasks.length, 2, "the stand's tick task and the cooldown's notice");
     assert.ok(Number(who.relic.getAttribute("league:last-stand-ready-at")) > Date.now() + 170000);
 
     const eat = { player: who.relic, itemId: core.ItemIdentifiers.SHARK, allow: null };

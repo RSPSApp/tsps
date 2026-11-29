@@ -284,7 +284,7 @@ test("the Arcane grimoire changes spellbook, goes back to the previous one and r
   assert.deepEqual(MultiChatboxPrompt.getPending(league), { title: "Choose a spellbook", options: ["Ancient", "Lunar", "Arceuus", "Cancel"] }, "every book but the current");
   pick(league, "Ancient");
   assert.equal(league.getSpellbook(), MagicSpellbook.ANCIENT);
-  assert.equal(league.sent.messages.at(-1), "You have changed your magic spellbook.", "the altars' own swap");
+  assert.equal(league.sent.messages.at(-1), "The <col=20c2fe>Arcane grimoire</col> refreshes your memory of the <col=20c2fe>Ancient</col> spellbook.", "as recorded (rsprox 788)");
   assert.equal(league.getAttribute("league:grimoire-previous-spellbook"), "NORMAL");
 
   assert.ok(league.getSkillManager().getMaxLevel(core.Skill.DEFENCE) < 40);

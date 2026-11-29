@@ -1,13 +1,13 @@
 /**
- * Getting around the Stronghold, as captured:
+ * Getting around the Stronghold:
  * - the Entrance in Barbarian Village drops the player onto floor 1 with a message box;
  * - a ladder (or vine) down shows the "Are you sure you want to climb down?" warning (579,
  *   cws_warning_4, shown by the WarningScreens plugin) - unless the player ticked "Don't ask
  *   me this again" - then the climb animation, and a tick later the next floor;
  * - the portal near each floor's start leads to its treasure room once the floor's reward is
  *   claimed, or (Wiki) from combat level 26, 51 and 76 on floors 1-3;
- * - the up-ladders climb as any ladder does, to where the map has the ladder above; floor 4's
- *   bone chain leads back to the surface.
+ * - the up-ladders climb as any ladder does, to the start of the floor above; floor 4's bone chain
+ *   leads back to the surface.
  * Going down to floor 2 completes the Varrock diary task for it.
  */
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");

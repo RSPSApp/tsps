@@ -12,7 +12,8 @@ The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`
   - floor 4's doors, Solztun and the Cradle of Life;
   - the bone chain back up.
 - **The Wiki:** the questions table, the reward coins, the portals' combat levels, and the pages cited below.
-- **The cache's map:** the positions the run didn't visit, such as where each up-ladder leads.
+- **The cache's map:** the positions the run didn't visit.
+- **Others:** cited where used below.
 
 Where the capture showed a question or response, its wording replaces the Wiki's, fixing typos such as "muse make sure" and "authentiation".
 
@@ -49,7 +50,7 @@ After a question, the move comes on the response's continue.
   3. a tick later: "You climb down the ladder to the next level." and the next floor (2042,5245; 2123,5252; 2358,5215).
 
   "Don't ask me this again" skips the warning from then on. Going down to floor 2 completes the Varrock easy diary task "Enter the second level of the Stronghold of Security".
-- **Up:** the ladders and vine climb as any ladder does (`ladders:climbUp`). Floor 1's go to the surface; the others, floor 4's Boney ladder (23921) included, land beside the ladder down on the floor above. Floor 4's Bone Chain says "You shin up the rope, squeeze through a passage then climb a ladder." and "You climb up the ladder which seems to twist and wind in all directions.", then puts you at 3081,3421.
+- **Up:** the ladders and vine climb as any ladder does (`ladders:climbUp`). Floor 1's go to the surface; the others, floor 4's Boney ladder (23921) included, land at the start of the floor above (its arrival tile). The Wiki's Dripping vine page (revision 15334175) has the vine climb "back to the start of the Catacomb of Famine"; the Boney ladder's (revision 15334173) only "back up to the third floor", and floor 2's ladder has no page; Shortest Path's transports (`server/plugins/agent/data/transports.json`) land both on the floor above's start. No rsprox.net capture shows an up-ladder. Floor 4's Bone Chain says "You shin up the rope, squeeze through a passage then climb a ladder." and "You climb up the ladder which seems to twist and wind in all directions.", then puts you at 3081,3421.
 - **The portals** ("You enter the portal to be whisked through to the treasure room.") work once the floor's reward is claimed. On floors 1–3 they also work from combat level 26, 51 and 76 (Wiki). Otherwise: "You must have completed this level to take this shortcut." The floor 1 portal therefore opens at combat 26+ before its reward is claimed; that is the Wiki's shortcut, not a bug, and a lower combat level is refused.
 
 ## The dead explorer

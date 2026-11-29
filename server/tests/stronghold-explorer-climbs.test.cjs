@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/stronghold-explorer-climbs.test.cjs
-// The Stronghold of Security's dead explorer (plugins/areas/strongholdofsecurity/Explorer.StrongholdOfSecurity.js).
+// The Stronghold of Security's dead explorer and climbs (plugins/areas/strongholdofsecurity/).
 // Real engine: every plugin loaded, a real Player, real object_option and dialogue packets at the map's own locs,
 // tick by tick. No client ran.
 const assert = require("node:assert/strict");
@@ -219,3 +219,18 @@ test("the dead explorer with the notes in the bank and a full inventory: \"You d
   assert.equal(shown(f), "");
 });
 
+/** Clicks Climb-up on `id` at `tile` from `from`, and returns where the player is after `n` ticks. */
+async function climbUp(t, id, tile, from, n = 6) {
+  core.RegionManager.loadMapFiles(tile[0], tile[1]);
+  const f = actor(t, from);
+  await f.c.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType: 1 }]);
+  ticks(f, n);
+  const at = f.p.getLocation();
+  return `${at.getX()},${at.getY()},${at.getZ()}`;
+}
+
+test("the up-ladders of floors 2-4 lead to the start of the floor above", async (t) => {
+  assert.equal(await climbUp(t, 19003, [2042, 5246, 0], [2042, 5245, 0]), "1859,5243,0", "floor 2's ladder: floor 1's start");
+  assert.equal(await climbUp(t, 23705, [2123, 5251, 0], [2123, 5252, 0]), "2042,5245,0", "Wiki: the Dripping vine");
+  assert.equal(await climbUp(t, 23921, [2358, 5216, 0], [2358, 5215, 0]), "2123,5252,0", "floor 4's Boney ladder");
+});

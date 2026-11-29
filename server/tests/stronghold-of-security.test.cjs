@@ -277,7 +277,7 @@ test("as captured: the ladder down warns, then climbs; floor 2 completes the Var
   assert.deepEqual(player.log, ["anim 828"]);
 });
 
-test("as captured: portals need the floor done (or the Wiki's combat level); entrance, up-ladders and the bone chain", () => {
+test("portals need the floor done (or the Wiki's combat level); entrance, up-ladders and the bone chain", () => {
   // Wiki: floors 1-3 let a high enough combat level take the portal even before the reward is
   // claimed (floor 1 from 26, floor 2 from 51, floor 3 from 76). That is the "first portal right
   // away" in issue #1811, not a bug; below the level it is refused.
@@ -303,7 +303,11 @@ test("as captured: portals need the floor done (or the Wiki's combat level); ent
   events.length = 0;
   Travel.climbUp({ player, object: { getId: () => 19003 } });
   assert.equal(events[0].name, "ladders:climbUp");
-  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "1902,5221");
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "1859,5243", "floor 2's ladder lands at the start of floor 1");
+  events.length = 0;
+  Travel.climbUp({ player, object: { getId: () => 23705 } });
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "2042,5245",
+    "Wiki: the Dripping vine climbs back to the start of the Catacomb of Famine");
   player.log.length = 0;
   Travel.climbUp({ player, object: { getId: () => 23732 } });
   assert.deepEqual(player.log, [
@@ -313,8 +317,8 @@ test("as captured: portals need the floor done (or the Wiki's combat level); ent
   ]);
   events.length = 0;
   Travel.climbUp({ player, object: { getId: () => 23921 } });
-  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()},${events[0].destination.getZ()}`, "2148,5283,0",
-    "floor 4's Boney ladder lands beside floor 3's vine down");
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()},${events[0].destination.getZ()}`, "2123,5252,0",
+    "floor 4's Boney ladder lands at the start of floor 3");
   assert.equal(Travel.climbDown({ player, object: { getId: () => 1 } }), false, "other ladders fall through");
 });
 

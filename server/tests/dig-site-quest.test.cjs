@@ -1,0 +1,423 @@
+// Run after `yarn build`: node --test tests/dig-site-quest.test.cjs
+//
+// The Dig Site (issue 6215) through the real Talk-to, dialogue continues and menu picks: exam
+// scoring, the certificates and trowel, which student teaches what, Terry and the finale, and the
+// move off the older stage layout. Real plugins and Player; no client ran.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
+
+const EXAMINER = 3636;
+const GREEN = 3632;
+const ORANGE = 3633;
+const PURPLE = 3634;
+const TERRY = 3639;
+const WORKMAN = 3628;
+const EXAM_ANSWERS = [
+  ["The study of the earth, its contents and history.", "All that have passed the appropriate Earth Sciences exam.",
+    "Gloves and boots to be worn at all times; proper tools must be used."],
+  ["Samples taken in rough form; kept only in sealed containers.", "Finds must be carefully handled, and gloves worn.",
+    "Always handle with care; strike cleanly on its cleaving point."],
+  ["Samples cleaned, and carried only in specimen jars.", "Brush carefully and slowly using short strokes.",
+    "Handle bones very carefully and keep them away from other samples."],
+];
+
+let core;
+let index = 7660;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+const quest = () => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "the_dig_site");
+
+function actor(t, stage) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(index++);
+  player.setUsername(`digquest${index}`);
+  player.setRegistered(true);
+  player.needsPlacement = false;
+  player.setLocation(new core.Location(3364, 3341, 0));
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  const messages = [];
+  const send = player.sendMessage.bind(player);
+  player.sendMessage = (text, ...rest) => { messages.push(String(text)); return send(text, ...rest); };
+  PM.emitPlayerLogin({ player, username: player.getUsername() });
+  if (stage !== undefined) quest().setStage(player, stage);
+  t.after(() => {
+    player.closeInterruptibleInterfaces();
+    PM.emitPlayerLogout({ player, username: player.getUsername() });
+    player.setRegistered(false);
+    core.TaskManager.cancelTasks(player.getIndex());
+  });
+  return { player, connection, messages, said: [] };
+}
+
+async function resume(f, choice) {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  const widgetId = choice == null ? (group << 16) | ([231, 217].includes(group) ? 5 : 0) : core.OptionDialogue.OPTIONS_WIDGET_ID;
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId, childIndex: choice ?? -1 }]);
+  f.connection.processTurnPackets();
+}
+
+const menu = (f) => core.MultiChatboxPrompt.getPending(f.player)?.options ??
+  (f.player.getDialogueManager().getCurrent() instanceof core.OptionDialogue
+    ? f.player.getDialogueManager().getCurrent().getOptions() : null);
+
+/**
+ * Continues the open chat, taking the first of `picks` each menu offers, until it ends or a menu
+ * offers none of them. Returns that menu, and records every line in `f.said`.
+ */
+async function play(f, picks = []) {
+  const wanted = [...picks];
+  for (let i = 0; i < 80; i++) {
+    const options = menu(f);
+    if (options) {
+      const at = options.findIndex((option) => wanted.includes(option));
+      if (at < 0) return options;
+      wanted.splice(wanted.indexOf(options[at]), 1);
+      await resume(f, at + 1);
+      continue;
+    }
+    const current = f.player.getDialogueManager().getCurrent();
+    if (!current) return null;
+    const text = current.getText?.();
+    if (text) f.said.push(String(text).replace(/<br>/g, " "));
+    await resume(f);
+  }
+  throw new Error("the dialogue never ended");
+}
+
+async function talk(f, npcId, picks) {
+  f.player.closeInterruptibleInterfaces();
+  const npc = core.NPC.create(npcId, f.player.getLocation().clone());
+  f.said.length = 0;
+  PM.emitNpcInteraction({ player: f.player, npc, npcId, action: "Talk-to", clickType: 1, handled: false });
+  return play(f, picks);
+}
+
+const said = (f, pattern) => f.said.some((line) => pattern.test(line.replace(/\s+/g, " ")));
+const count = (f, itemId) => f.player.getInventory().getAmount(itemId);
+
+async function useOnNpc(f, itemId, npcId, picks) {
+  f.player.closeInterruptibleInterfaces();
+  f.said.length = 0;
+  const npc = core.NPC.create(npcId, f.player.getLocation().clone());
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId, targetIndex: 0, item: f.player.getInventory().forSlot(slot),
+    itemId, slot, interfaceId: 149, handled: false });
+  return play(f, picks);
+}
+
+function useOnObject(f, itemId, objectId, x, y) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const location = { x, y, z: 0 };
+  const definition = core.ObjectDefinition.forId(objectId);
+  const object = { getId: () => objectId, getLocation: () => new core.Location(x, y, 0), getDefinition: () => definition };
+  const event = { player: f.player, object, definition, objectId, item: f.player.getInventory().forSlot(slot), itemId,
+    itemSlot: slot, interfaceType: 149, location, handled: false };
+  PM.emitItemOnObject(event);
+  return event.handled;
+}
+
+function clickLoc(f, id, x, y, option, object = { getId: () => id, getLocation: () => new core.Location(x, y, 0),
+  getType: () => 10, getFace: () => 0, getPrivateArea: () => null }) {
+  const definition = core.ObjectDefinition.forId(id);
+  const clickType = definition.getInteractions().findIndex((name) => name === option) + 1;
+  assert.ok(clickType > 0, `${id} has no ${option}`);
+  return PM.emitObjectInteraction({ player: f.player, object, objectId: id, definition, clickType, option,
+    location: { x, y, z: 0 }, sourceLocation: { x, y: y - 1, z: 0 }, handled: false });
+}
+
+function drop(f, itemId) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const event = { player: f.player, interfaceId: 149, item: f.player.getInventory().forSlot(slot), itemId, slot,
+    dropToGround: true, handled: false };
+  PM.emitItemDropPolicy(event);
+  return event;
+}
+
+function mix(f, first, second) {
+  const inventory = f.player.getInventory();
+  const a = inventory.getSlotForItemId(first);
+  const b = inventory.getSlotForItemId(second);
+  PM.emitItemOnItem({ player: f.player, usedItem: inventory.forSlot(a), usedItemId: first, usedItemSlot: a,
+    usedWithItem: inventory.forSlot(b), usedWithItemId: second, usedWithItemSlot: b, handled: false });
+}
+
+async function sit(f, level, answers = EXAM_ANSWERS[level - 1]) {
+  const start = level === 1 ? "Yes, I certainly am." : level === 2 ? "I am ready for the next exam." : "I am ready for the last exam...";
+  return talk(f, EXAMINER, [start, ...answers]);
+}
+
+test("without the students' answers the exam offers no right answer and cannot be passed", async (t) => {
+  const f = actor(t, 2);
+  const I = core.ItemIdentifiers;
+  const firstMenu = await talk(f, EXAMINER, ["Yes, I certainly am."]);
+  assert.ok(firstMenu.includes("The study of gardening, planting and fruiting vegetation."));
+  assert.ok(!firstMenu.includes("The study of the earth, its contents and history."));
+  await play(f, ["The study of gardening, planting and fruiting vegetation.", "Professors, students and workmen only.",
+    "Rubber chickens to be worn on the head at all times."]);
+  assert.ok(said(f, /none correct at all/));
+  assert.equal(count(f, I.LEVEL_1_CERTIFICATE), 0);
+  assert.equal(quest().getStage(f.player), 2);
+});
+
+test("three exams: right answers pass, the examiner gives certificates and the trowel", async (t) => {
+  const f = actor(t, 2);
+  const I = core.ItemIdentifiers;
+  const N = { GREEN: I.ANIMAL_SKULL, PURPLE: I.TEDDY, ORANGE: I.SPECIAL_CUP };
+  for (const [npcId, itemId] of [[GREEN, N.GREEN], [PURPLE, N.PURPLE], [ORANGE, N.ORANGE]]) {
+    await talk(f, npcId);
+    f.player.getInventory().adds(itemId, 1);
+    await talk(f, npcId);
+    assert.equal(count(f, itemId), 0, `student ${npcId} takes their own item`);
+  }
+  assert.equal(count(f, I.LEVEL_1_CERTIFICATE), 0, "students give answers, not certificates");
+  assert.equal(quest().getStage(f.player), 2);
+
+  // One wrong answer fails with the count.
+  await sit(f, 1, ["The study of the earth, its contents and history.", "Professors, students and workmen only.",
+    "Gloves and boots to be worn at all times; proper tools must be used."]);
+  assert.ok(said(f, /2 questions correct/), f.said.join(" | "));
+  assert.equal(quest().getStage(f.player), 2);
+
+  await sit(f, 1);
+  assert.ok(said(f, /all of the questions correct/), f.said.join(" | "));
+  assert.equal(count(f, I.LEVEL_1_CERTIFICATE), 1);
+  assert.equal(count(f, I.TROWEL), 1);
+  assert.equal(quest().getStage(f.player), 3);
+
+  // Level 2 answers are only offered once each student has been asked again.
+  const unasked = await talk(f, EXAMINER, ["I am ready for the next exam."]);
+  assert.ok(!unasked.includes(EXAM_ANSWERS[1][0]));
+  for (const npcId of [GREEN, PURPLE, ORANGE]) await talk(f, npcId);
+  await sit(f, 2);
+  assert.equal(count(f, I.LEVEL_2_CERTIFICATE), 1);
+  assert.equal(quest().getStage(f.player), 4);
+
+  // The student in the purple skirt wants an opal for the last answer.
+  await talk(f, GREEN);
+  await talk(f, ORANGE);
+  await talk(f, PURPLE);
+  assert.ok(said(f, /opals/));
+  await talk(f, PURPLE);
+  assert.ok(said(f, /haven't found one/));
+  f.player.getInventory().adds(I.UNCUT_OPAL, 1);
+  await talk(f, PURPLE);
+  assert.equal(count(f, I.UNCUT_OPAL), 0);
+  await sit(f, 3);
+  assert.equal(count(f, I.LEVEL_3_CERTIFICATE), 1);
+  assert.equal(quest().getStage(f.player), 5);
+});
+
+test("the examiner replaces a lost trowel, and only a lost one", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const stage of [3, 5]) {
+    const f = actor(t, stage);
+    await talk(f, EXAMINER, ["I have lost my trowel."]);
+    assert.equal(count(f, I.TROWEL), 1, `stage ${stage}`);
+  }
+  const f = actor(t, 3);
+  f.player.getInventory().adds(I.TROWEL, 1);
+  await talk(f, EXAMINER, ["I have lost my trowel."]);
+  assert.equal(count(f, I.TROWEL), 1);
+});
+
+test("Terry takes only what he is shown, and the finale runs from invitation to gold bars", async (t) => {
+  const f = actor(t, 5);
+  const I = core.ItemIdentifiers;
+  const player = f.player;
+
+  await talk(f, TERRY, ["No thanks."]);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0);
+  assert.equal(quest().getStage(player), 5, "talking alone advances nothing");
+
+  player.getInventory().adds(I.ANCIENT_TALISMAN, 1);
+  await talk(f, TERRY);
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
+  assert.equal(count(f, I.INVITATION_LETTER), 1);
+  assert.equal(quest().getStage(player), 5);
+
+  await useOnNpc(f, I.INVITATION_LETTER, WORKMAN);
+  assert.equal(count(f, I.INVITATION_LETTER), 0);
+  assert.equal(quest().getStage(player), 6);
+
+  // The powder and the liquid, named by Terry, then mixed.
+  player.getInventory().adds(I.CHEMICAL_POWDER, 1);
+  player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
+  await useOnNpc(f, I.CHEMICAL_POWDER, TERRY);
+  await useOnNpc(f, I.UNIDENTIFIED_LIQUID, TERRY);
+  assert.equal(count(f, I.AMMONIUM_NITRATE), 1);
+  assert.equal(count(f, I.NITROGLYCERIN), 1);
+  player.getInventory().adds(I.GROUND_CHARCOAL, 1).adds(I.ARCENIA_ROOT, 1).adds(I.TINDERBOX, 1);
+  mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
+  assert.ok(f.messages.includes("You need a Herblore level of 6 to mix these."));
+  player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 10, false);
+  mix(f, I.NITROGLYCERIN, I.AMMONIUM_NITRATE);
+  mix(f, I.MIXED_CHEMICALS, I.GROUND_CHARCOAL);
+  mix(f, I.ARCENIA_ROOT, I.MIXED_CHEMICALS_2);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 1);
+
+  player.closeInterruptibleInterfaces();
+  assert.equal(useOnObject(f, I.CHEMICAL_COMPOUND, 2362, 3378, 9824), true);
+  assert.equal(quest().getStage(player), 7);
+  await play(f);
+  assert.equal(useOnObject(f, I.TINDERBOX, 2362, 3378, 9824), true);
+  for (let i = 0; i < 40 && quest().getStage(player) !== 8; i++) {
+    if (player.getDialogueManager().getCurrent()?.getText?.()) await resume(f);
+    core.TaskManager.process();
+  }
+  assert.equal(quest().getStage(player), 8);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3369, 9763]);
+  await play(f);
+
+  PM.emitObjectInteraction({ player, object: { getId: () => 17367, getLocation: () => new core.Location(3373, 9746, 0) },
+    objectId: 17367, definition: core.ObjectDefinition.forId(17367), clickType: 1, location: { x: 3373, y: 9746, z: 0 },
+    sourceLocation: { x: 3373, y: 9747, z: 0 }, handled: false });
+  assert.equal(count(f, I.STONE_TABLET), 1);
+
+  const mining = player.getSkillManager().getExperience(core.Skill.MINING);
+  await useOnNpc(f, I.STONE_TABLET, TERRY);
+  assert.equal(quest().getStage(player), 9);
+  assert.equal(count(f, I.STONE_TABLET), 0);
+  assert.equal(count(f, I.GOLD_BAR), 2);
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 0, "no talisman is handed back");
+  assert.ok(player.getSkillManager().getExperience(core.Skill.MINING) > mining);
+
+  await talk(f, TERRY, ["No thanks."]);
+  assert.equal(count(f, I.GOLD_BAR), 2, "a repeat visit pays nothing");
+  assert.equal(count(f, I.ANCIENT_TALISMAN), 0);
+});
+
+test("a lost stone tablet is back on its plinth", (t) => {
+  const f = actor(t, 8);
+  const I = core.ItemIdentifiers;
+  const take = () => PM.emitObjectInteraction({ player: f.player,
+    object: { getId: () => 17367, getLocation: () => new core.Location(3373, 9746, 0) }, objectId: 17367,
+    definition: core.ObjectDefinition.forId(17367), clickType: 1, location: { x: 3373, y: 9746, z: 0 },
+    sourceLocation: { x: 3373, y: 9747, z: 0 }, handled: false });
+  const shown = () => f.player.getPacketSender().getVarbit(2548); // itdigsitetablet: 1 shows bare floor
+  take();
+  assert.equal(count(f, I.STONE_TABLET), 1);
+  assert.equal(shown(), 1);
+  f.player.getInventory().deleteNumber(I.STONE_TABLET, 1);
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(shown(), 0, "the tablet is back");
+  take();
+  assert.equal(count(f, I.STONE_TABLET), 1);
+});
+
+test("dropping the explosives hurts without killing", (t) => {
+  const f = actor(t, 6);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1);
+  f.player.setHitpoints(5);
+  const spoken = t.mock.method(f.player, "forceChat");
+  const event = drop(f, I.CHEMICAL_COMPOUND);
+  assert.equal(event.handled, true);
+  assert.equal(count(f, I.CHEMICAL_COMPOUND), 0);
+  assert.deepEqual(spoken.mock.calls.map((call) => call.arguments[0]), ["Ow! That really hurt!"], "said overhead");
+});
+
+test("two explosives dropped on one tick still leave a hitpoint", (t) => {
+  const f = actor(t, 6);
+  const I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.CHEMICAL_COMPOUND, 1).adds(I.MIXED_CHEMICALS, 1);
+  f.player.setHitpoints(70);
+  drop(f, I.CHEMICAL_COMPOUND);
+  drop(f, I.MIXED_CHEMICALS);
+  f.player.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+  assert.equal(f.player.getHitpoints(), 1);
+});
+
+test("a player who leaves while on a rope is not pulled after it", (t) => {
+  const f = actor(t, 6);
+  f.player.setAttribute("dig-site:west-winch-rope", true);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 10, false);
+  const at = () => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+  const away = [3213, 3424];
+  for (const [id, x, y, option] of [[2350, 3352, 3417, "Operate"], [2353, 3369, 9826, "Climb-up"]]) {
+    f.player.setLocation(new core.Location(x + 1, y - 1, 0));
+    assert.equal(clickLoc(f, id, x, y, option), true);
+    f.player.setLocation(new core.Location(...away, 0));
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    assert.deepEqual(at(), away, option);
+  }
+  f.player.setLocation(new core.Location(3353, 3416, 0));
+  clickLoc(f, 2350, 3352, 3417, "Operate");
+  for (let i = 0; i < 5; i++) core.TaskManager.process();
+  assert.deepEqual(at(), [3369, 9827], "staying put still climbs down");
+});
+
+test("before the invitation the private dig's winch shows its sign", (t) => {
+  const f = actor(t, 5);
+  clickLoc(f, 2351, 3370, 3428, "Operate");
+  assert.deepEqual(f.messages.slice(-2), ["There is a sign on the winch.", "Private area - invitation only."]);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined, "no workman");
+  clickLoc(f, 2350, 3352, 3417, "Operate");
+  assert.match(String(f.player.getDialogueManager().getCurrent()?.getText?.()), /this area is private/);
+});
+
+test("Terry names one vial at a time during the quest, and all of them afterwards", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [stage, named] of [[6, 1], [9, 3]]) {
+    const f = actor(t, stage);
+    for (let i = 0; i < 3; i++) f.player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
+    await useOnNpc(f, I.UNIDENTIFIED_LIQUID, TERRY);
+    assert.equal(count(f, I.NITROGLYCERIN), named, `stage ${stage}`);
+    assert.equal(count(f, I.UNIDENTIFIED_LIQUID), 3 - named);
+  }
+});
+
+test("an earlier opening's timer does not shut the chest opened again", (t) => {
+  const f = actor(t, 6);
+  const at = () => new core.Location(3374, 3378, 0);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3374, 3378);
+  f.player.getInventory().adds(core.ItemIdentifiers.CHEST_KEY_2, 1);
+  const shut = () => core.MapObjects.get(2361, at());
+  const open = () => core.MapObjects.get(2360, at());
+  const wait = (ticks) => { for (let i = 0; i < ticks; i++) core.TaskManager.process(); };
+  const use = (object, id, option) => clickLoc(f, id, 3374, 3378, option, object);
+  use(shut(), 2361, "Open");
+  wait(200);
+  use(open(), 2360, "Close");
+  use(shut(), 2361, "Open");
+  wait(150);
+  assert.ok(open(), "the first timer has passed and the chest is still open");
+  wait(200);
+  assert.ok(shut(), "the second timer shuts it");
+});
+
+test("a character saved under the old stage layout moves to the matching stage once", (t) => {
+  for (const [stored, delivered, moved] of [[1, false, 1], [1, true, 2], [2, true, 3], [3, true, 4], [4, true, 5],
+    [7, true, 5], [8, true, 5], [9, true, 9]]) {
+    const f = actor(t);
+    f.player.setAttribute("quest.the_dig_site.version", 0);
+    f.player.setAttribute("quest.the_dig_site.letter_delivered", delivered);
+    quest().setStage(f.player, stored);
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.equal(quest().getStage(f.player), moved, `old stage ${stored}`);
+    PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.equal(quest().getStage(f.player), moved, "only once");
+  }
+});

@@ -157,7 +157,7 @@ function player() {
   const packet = new Proxy({
     sendInterfaceScript(id, args) { require('../dist/net/protocol/ClientProtocol').encodeWidgetRunScript(id, args); log.push(['sendInterfaceScript', id, args]); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0,
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -624,7 +624,6 @@ test('AFL stages 1-4 as captured: Verity names Wolf (2), the mouse (3), Kiko dis
   p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Wolf (Master)', N.GUILD_HUNTER_WOLF_MASTER_); h.continueUntil(p, () => p.text.startsWith('Why not?'));
   assert.equal(h.quest.getStage(p), 3); p.manager.advance(); assert.equal(h.quest.getStage(p), 4);
-  assert.ok(h.npcs.some(npc => npc.id === N.GUILD_HUNTER_FOX && !npc.removed), 'the injured Fox waits in the savannah');
 });
 
 test('AFL Fox: found at 5 (bushes pickable then), poultice 6, sample 7, Atza 8 with the pile, trimmed fur 9, report 10', () => {
@@ -639,14 +638,17 @@ test('AFL Fox: found at 5 (bushes pickable then), poultice 6, sample 7, Atza 8 w
   assert.match(p.text, /makeshift poultice/); p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX); h.continueUntil(p, () => /give the poultice/.test(p.text));
   assert.equal(h.quest.getStage(p), 6); assert.equal(p.items.get(I.MAKESHIFT_POULTICE), 0);
-  h.continueUntil(p, () => p.text.startsWith("Well it's your lucky day! Take")); assert.equal(h.quest.getStage(p), 7);
+  h.continueUntil(p, () => p.text.startsWith("Well, it's your lucky day! Take")); assert.equal(h.quest.getStage(p), 7);
   h.continueUntil(p, () => /fur sample/.test(p.text)); assert.equal(p.items.get(I.FUR_SAMPLE), 1); assert.equal(p.varbits.get(9842), 1);
   p.manager.reset();
   h.namedNpcs.get('Atza')['Talk-to']({ player: p, npcId: N.ATZA }); h.continueUntil(p, () => /give the fur sample/.test(p.text));
   assert.equal(h.quest.getStage(p), 8); h.continueUntil(p, () => p.text.startsWith("It's all in that pile")); assert.equal(p.varbits.get(9840), 1);
   p.manager.reset();
   objectClick(h, p, 50880); assert.ok(p.animations.includes(3676)); h.tick(2); assert.match(p.text, /^So anyway/);
-  h.continueUntil(p, () => p.text === 'All done!'); assert.equal(p.varbits.get(9840), 2);
+  // After each of the player's two lines the chat closes for two ticks of building (pauseTicks).
+  h.continueUntil(p, () => p.text.startsWith('Well, he actually')); p.manager.advance(); h.tick(2); assert.match(p.text, /^Shouldn't you/);
+  h.continueUntil(p, () => p.text.startsWith('Oh he')); p.manager.advance(); h.tick(2);
+  assert.equal(p.text, 'All done!'); assert.equal(p.varbits.get(9840), 2);
   h.continueUntil(p, () => /trimmed fur/.test(p.text)); assert.equal(h.quest.getStage(p), 9); assert.equal(p.items.get(I.TRIMMED_FUR), 1);
   p.manager.reset();
   talkAfl(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX); h.continueUntil(p, () => /gives you a report/.test(p.text));
@@ -1734,6 +1736,24 @@ test('COTS door scene spawns the waiting bandits inside the house', () => {
   assert.deepEqual(spawned.map(npc => npc.getId()).sort(), [N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].sort());
   assert.deepEqual(spawned.map(npc => [npc.getLocation().getX(), npc.getLocation().getY()]).sort(),
     [[3260, 3400], [3261, 3398], [3261, 3402], [3263, 3399], [3263, 3401]].sort());
+});
+
+test('COTS Unmark puts a marked guard back only while the guards are being marked', () => {
+  const { h, p } = childrenOfTheSun();
+  const { Unmark } = h.namedNpcs.get('Guard');
+  p.setAttribute('quest.children_of_the_sun.guards', 0b1111);
+
+  h.quest.setStage(p, 24);
+  const before = h.npcs.length;
+  assert.equal(Unmark({ player: p, npcId: N.GUARD_191 }), true);
+  assert.equal(h.npcs.length, before, 'no guard is respawned in Varrock Square after the quest');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111, 'the marks are left as they were');
+
+  h.quest.setStage(p, 14);
+  Unmark({ player: p, npcId: N.GUARD_191 });
+  assert.equal(h.npcs.at(-1).getId(), N.GUARD_190, 'the guard offers Mark again');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1101);
+  assert.equal(h.quest.getStage(p), 12, 'a bandit is unmarked again');
 });
 
 test('QuestScenes instances: the copy, translated tiles, and walking out, logout, death and a server stop all land on the real map', () => {

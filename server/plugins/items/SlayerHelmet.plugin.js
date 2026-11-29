@@ -426,7 +426,13 @@ function check({ player }) {
   return true;
 }
 
-function notBuilt() {
+/**
+ * Partner: co-op Slayer's `slayer_partner` panel, which slayer/Partner.Slayer.js owns (the gem's
+ * Partner op is registered there too). The click is handed over rather than drawn here, as Log's is.
+ */
+function openPartner(event) {
+  const request = { player: event.player, handled: false };
+  pluginApi.emitCustomEvent("slayer:partner", request);
   return true;
 }
 
@@ -755,9 +761,9 @@ module.exports = {
     api.onItemOnItem(imbue, { noted: false });
     api.onItemOnItem(assemble, { noted: false });
     api.onItemOnItem(recolour, { noted: false });
-    // Partner isn't built (co-op Slayer, #6960); the Log is the Slayer Kill Log, and handling both
-    // keeps the worn click from taking the helmet off.
-    const actions = { Disassemble: disassemble, Check: check, Partner: notBuilt, Log: openKillLog };
+    // Partner is co-op Slayer's panel (slayer/Partner.Slayer.js); the Log is the Slayer Kill Log.
+    // Handling both keeps the worn click from taking the helmet off.
+    const actions = { Disassemble: disassemble, Check: check, Partner: openPartner, Log: openKillLog };
     for (const name of HELMET_NAMES) api.onItemAction(name, actions);
     for (const name of CHARGED_MASK_NAMES) api.onItemAction(name, { Uncharge: uncharge });
     for (const name of IMBUED_MASK_NAMES) api.onItemAction(name, { Uncharge: unimbue });

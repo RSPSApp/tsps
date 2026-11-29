@@ -50,8 +50,9 @@ one, and never accepts a noted substitute. Maps require the exact plane/tile;
 hot/cold digging allows the documented 9 by 9 target area. Emotes require the
 actual equipped items (other worn items are allowed) and spawn a player-owned Uri,
 who must be spoken to. He says one random phrase from his transcript, the player
-answers "What?", and the box reads "You've been given a new clue!" or "You've been
-given a casket!" (rsprox 91, 1862). Out of the outfit he refuses in the words of the Wiki's
+answers "What?" (rsprox 91, 1862), and the box reads the transcript's "You have been
+given a new clue!" or "You have been given a casket!". Recordings differ here: they
+say "You've been given" (91 tick 14025, 1862). Out of the outfit he refuses in the words of the Wiki's
 [Transcript:Uri](https://oldschool.runescape.wiki/w/Transcript:Uri) and stays. No
 recording has a beginner Uri refusing: staying is what a medium Uri does (rsprox
 235/1060), which writes "comrade" in lower case where the Wiki and other recordings

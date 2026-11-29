@@ -267,12 +267,14 @@ test("Uri refuses and leaves once the clue he came for is gone",()=>{
   assert.equal(uri.removed,true);
 });
 
-// rsprox 91 ticks 13876-14121 and 1862: a random phrase, "What?", then the box.
+// rsprox 91 ticks 13876-14121 and 1862: a random phrase, "What?", then the box. The box's words are the
+// Wiki transcript's.
 test("Uri says one of his phrases, the player answers, and the box says what was given",()=>{
-  for(const [length,text] of [[2,"You've been given a new clue!"],[1,"You've been given a casket!"]]){
+  for(const [length,text] of [[2,"You have been given a new clue!"],[1,"You have been given a casket!"]]){
     const f=fixture();
     f.api.onCustomEvent("npc-dialogue:start",request=>request.select([
-      {type:"random",options:[{steps:[{npc:"What's cheese?"}]}]},{player:"What?"}]));
+      {type:"random",options:[{steps:[{npc:"What's cheese?"}]}]},{player:"What?"},
+      {type:"message",text:"You have been given a [new clue/casket]!"}]));
     const step=Runtime.data().steps.find(s=>s.kind==="emote");
     const trail=f.place(step,length);
     for(const id of step.equipment)f.worn.push(new core.Item(id,1));

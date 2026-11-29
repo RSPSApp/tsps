@@ -16,8 +16,6 @@ const URI_REFUSAL = "I do not believe we have any business, Comrade.";
 // A random phrase from the transcript, then the player's "What?" (rsprox 91, 1862).
 const URI_STANDARD_VARIANT = "standard-dialogue";
 const URI_FALLBACK = Object.freeze([{ npc: "I have a story about that." }, { player: "What?" }]);
-// What Uri's hand-over box says, unlike the other steps' (rsprox 91 tick 14025).
-const URI_WORDS = Object.freeze({ clue: "You've been given a new clue!", casket: "You've been given a casket!" });
 let api;
 let core;
 let catalogue;
@@ -141,11 +139,15 @@ function refuseUri(player, npc, npcId) {
   Dialogue.play(player, npcId, said.length ? said : [{ npc: URI_REFUSAL }]);
 }
 
-function uriSpeech(player, npc, npcId) {
+/** Uri's lines and his hand-over box's words, both from the transcript, as the other tiers' Uri reads them. */
+function uriTranscript(player, npc, npcId) {
   const steps = Dialogue.transcript(player, npc, npcId, URI_STANDARD_VARIANT);
   const said = Dialogue.lines(steps);
   const reply = steps?.find(step => typeof step.player === "string");
-  return said.length && reply ? [...said, { player: reply.player }] : URI_FALLBACK;
+  return {
+    spoken: said.length && reply ? [...said, { player: reply.player }] : URI_FALLBACK,
+    words: { clue: Dialogue.message(steps), casket: Dialogue.message(steps, true) },
+  };
 }
 
 function talk(event) {
@@ -165,9 +167,10 @@ function talk(event) {
       if (!trail) dismissUri(player);
       return;
     }
-    Dialogue.play(player, npcId, uriSpeech(player, npc, npcId), () => {
+    const { spoken, words } = uriTranscript(player, npc, npcId);
+    Dialogue.play(player, npcId, spoken, () => {
       const current = stillHeld(player, trail);
-      if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current, URI_WORDS);
+      if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current, words);
     });
     return;
   }

@@ -71,9 +71,13 @@ test('each Echo wears its stub\'s whole model list without the normal recolours,
   }
   assert.deepEqual(dressed('kalphite-queen', 'air', 'kalphite_flyingqueen').models, stub('league_6_kalphite_flyingqueen').modelIds);
   assert.equal(dressed('kalphite-queen', 'ground', 'kalphite_queen').combatLevel, 499, 'each Queen form its own level');
-  const dusk = dressed('grotesque-guardians', 'dusk-final', 'gargboss_dusk_phase4');
-  assert.equal(dusk.models, undefined, 'the size-6 phase 4 keeps its normal appearance');
-  assert.equal(dusk.name, 'Dusk (Echo)');
+  // As live sends the three Echo gargoyles (Leagues VI recordings, docs/echo-grotesque-guardians.md).
+  assert.deepEqual(dressed('grotesque-guardians', 'dusk', 'gargboss_dusk_phase4'),
+    { name: 'Dusk (Echo)', combatLevel: 656, models: [60406], recolours: [] });
+  assert.deepEqual(dressed('grotesque-guardians', 'dawn', 'gargboss_dawn_spawn'),
+    { name: 'Dawn', combatLevel: 228, models: [60403], recolours: [] });
+  assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk', 'gargboss_dusk_spawn'),
+    { name: 'Definitely Not Dusk', combatLevel: 248, models: [60405], recolours: [] });
   // No NPC stub: the single Echo model the League Areas panel draws (leagues_echo_bosses struct).
   assert.deepEqual(dressed('king-black-dragon', 'boss', 'king_dragon'),
     { name: 'King Black Dragon (Echo)', combatLevel: 414, models: [60340], recolours: [] });
@@ -126,6 +130,18 @@ test('an Echo timed from its spawn: timeFromNow restarts the time as it is confi
   Sessions.completed({ player, boss: 'amoxliatl', token: claim.token, npcs: [npc], location: npc.getLocation() });
   assert.equal(events.find(row => row.name === 'echo-boss:credited').event.ticks, 99);
   Sessions.release({ player, token: claim.token });
+  // A completion that waits on the death (Echo Dusk's 7 ticks) is timed to the tick the fight ended.
+  const second = { player, boss: 'amoxliatl', token: null };
+  Sessions.claim(second);
+  const echo = spawn('amoxliatl');
+  Sessions.configure({ player, boss: 'amoxliatl', role: 'boss', npc: echo, token: second.token, configured: false, timeFromNow: true });
+  cycle += 129;
+  const endedAt = cycle;
+  cycle += 7;
+  events.length = 0;
+  Sessions.completed({ player, boss: 'amoxliatl', token: second.token, npcs: [echo], location: echo.getLocation(), endedAt });
+  assert.equal(events.find(row => row.name === 'echo-boss:credited').event.ticks, 129);
+  Sessions.release({ player, token: second.token });
 });
 
 test('Echo equipment: listed rate, guarantee at twice it, boss rare multiplier once, received never re-guaranteed', () => {

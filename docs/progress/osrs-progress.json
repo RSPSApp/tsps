@@ -29887,8 +29887,11 @@
             "server/plugins/bosses/grotesqueguardians/Fight.GrotesqueGuardians.js",
             "server/plugins/bosses/grotesqueguardians/Kills.GrotesqueGuardians.js",
             "server/plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians.js",
+            "server/plugins/bosses/grotesqueguardians/Echo.GrotesqueGuardians.js",
+            "server/plugins/bosses/grotesqueguardians/EchoFight.GrotesqueGuardians.js",
             "server/plugins/bosses/data/grotesque-guardians.json",
-            "server/tests/grotesque-guardians.test.cjs"
+            "server/tests/grotesque-guardians.test.cjs",
+            "server/tests/echo-grotesque-guardians.test.cjs"
           ],
           "devNotes": [
             "PR #976: Slayer 75 and task access, a permanent brittle-key rooftop unlock, private paired Dawn/Dusk fights, four phases, rockfall, lightning, energy spheres, trample and final imprisonment are implemented.",
@@ -29899,7 +29902,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4226 Settings: dialogues, messages and switches follow their All Settings rows. #3623 Grotesque Guardians: a Dusk kill counts once in the collection log.",
             "2026-11-24, main 74609edfe: An idle roof warns, then closes after five minutes (https://github.com/RSPSApp/tsps/pull/5606), and live's arrival and fight music play (https://github.com/RSPSApp/tsps/pull/6583). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged.",
             "2026-11-26, issue #6853: the black tourmaline core can be used on Bandos boots to make guardian boots, with live's confirmation box, Yes./No. menu and absorption text (rsprox capture 2225, server/plugins/items/GuardianBoots.plugin.js). Verified by server/tests/guardian-boots.test.cjs and an agent MCP run. Existing task statuses are unchanged.",
-            "2026-11-28, issue #6575: the phase 2 rockfall follows live's timing, spread and falling rocks (first fall 16 ticks after Dawn takes off, then every 15-30; 6-9 ticks to land; not aimed at the player's tile), a knockout shows the stun stars and block animation, and Dawn leaves the roof until phase 3 (rsprox roof recordings). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged."
+            "2026-11-28, issue #6575: the phase 2 rockfall follows live's timing, spread and falling rocks (first fall 16 ticks after Dawn takes off, then every 15-30; 6-9 ticks to land; not aimed at the player's tile), a knockout shows the stun stars and block animation, and Dawn leaves the roof until phase 3 (rsprox roof recordings). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-29, branch fix/echo-grotesque-guardians: the Leagues VI Echo replaces its normal-fight placeholder with live's encounter (19 recorded Leagues VI Echo kills; Wiki Grotesque Guardians (Echo)): Dusk (Echo) waiting on arrival, his cone and orbs every 6 ticks, Dawn below 90% and Definitely Not Dusk below 65% with their blasts and debris, the phase-2 leap and fling at 35% with echoing flames and fire, the trample, and the kill taking the other two with him before the Echo completion. Verified by server/tests/echo-grotesque-guardians.test.cjs, echo-bosses.test.cjs and an agent MCP run through every phase to the kill; see docs/echo-grotesque-guardians.md. Not covered: Slayer task credit for the Echo kill. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

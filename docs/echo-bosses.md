@@ -3,10 +3,12 @@
 A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is asked at the
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's
 Echo. No orb is consumed. All nine encounters exist, with the Wiki's Echo stats and Echo
-equipment rolls. **The Echo Thermonuclear smoke devil and the Echo Amoxliatl fight as live does**,
-from their recordings (Thermy's smoke pools, shot sets, charged special, prayer and enrage:
-[thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
-phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)). **The other seven are placeholders:**
+equipment rolls. **The Echo Thermonuclear smoke devil, the Echo Amoxliatl and the Echo Grotesque
+Guardians fight as live does**, from their recordings (Thermy's smoke pools, shot sets, charged
+special, prayer and enrage: [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's
+shots, black icicles, phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md); Dusk (Echo)'s cone,
+orbs and echoing flames with Dawn and Definitely Not Dusk joining:
+[echo-grotesque-guardians.md](echo-grotesque-guardians.md)). **The other six are placeholders:**
 each fights exactly like its normal boss; their Echo-specific attacks, shared health and special
 mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
 follow-up; the recordings found were not searched exhaustively, so others may exist too. Each

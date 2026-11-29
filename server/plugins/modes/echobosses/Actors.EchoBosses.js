@@ -24,8 +24,8 @@ const variants = require("../../../data/definitions/npc-encounter-variants.json"
  * appearance replaces; `echo` the official Echo stub whose models it wears. KBD and Amoxliatl
  * have no stub: `echoRow` names their `leagues_echo_bosses` row, whose struct holds the single
  * Echo model the League Areas panel draws. `models` is a recorded model list, worn in place of
- * either. `profile` names the Wiki profile when it differs from `role`: the Wiki gives Dusk one
- * Echo profile (its phase-4 form's).
+ * either. `profile` names the Wiki profile when it differs from `role`; `combatLevel` is the level
+ * live shows when no profile of its own exists.
  */
 const ROLES = [
   // rsprox.net 1140 (7 of 7): the row's model in place of her body (54438), her 54437, and 60339.
@@ -35,10 +35,14 @@ const ROLES = [
   { boss: "dagannoth-kings", role: "rex", normal: "dagcave_melee_boss", echo: "league_6_dagcave_melee_boss" },
   { boss: "dagannoth-kings", role: "prime", normal: "dagcave_magic_boss", echo: "league_6_dagcave_magic_boss" },
   { boss: "dagannoth-kings", role: "supreme", normal: "dagcave_ranged_boss", echo: "league_6_dagcave_ranged_boss" },
-  { boss: "grotesque-guardians", role: "dawn", normal: "gargboss_dawn_phase1", echo: "league_6_gg_dawn_alive" },
-  { boss: "grotesque-guardians", role: "dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive" },
-  // Phase 4 is a size-6 form with its own rig; the only Echo Dusk is size 4.
-  { boss: "grotesque-guardians", role: "dusk-final", normal: "gargboss_dusk_phase4", echo: null, profile: "dusk" },
+  // As live sends the Echo Guardians (Leagues VI recordings, docs/echo-grotesque-guardians.md): Dusk (Echo)
+  // is the size-6 phase-4 Dusk wearing model 60406, which no stub has; Dawn keeps her name; the
+  // third gargoyle is the size-4 Dusk stub's model under its own name and level.
+  { boss: "grotesque-guardians", role: "dusk", normal: "gargboss_dusk_phase4", echo: null, models: [60406] },
+  { boss: "grotesque-guardians", role: "dawn", normal: "gargboss_dawn_phase1", echo: "league_6_gg_dawn_alive", name: "Dawn" },
+  // The Wiki's Definitely Not Dusk has no generated Echo profile; ours: Dawn's (the same hitpoints, Defence and Ranged).
+  { boss: "grotesque-guardians", role: "definitely-not-dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive",
+    name: "Definitely Not Dusk", combatLevel: 248, profile: "dawn" },
   { boss: "hespori", role: "boss", normal: "hespori", echo: "league_6_hespori" },
   { boss: "kalphite-queen", role: "ground", normal: "kalphite_queen", echo: "league_6_kalphite_queen" },
   { boss: "kalphite-queen", role: "air", normal: "kalphite_flyingqueen", echo: "league_6_kalphite_flyingqueen" },
@@ -81,7 +85,8 @@ function profileOf(entry) {
  */
 function typeCustomisation(entry, normal, echo, profile, rowModel) {
   const custom = { name: entry.name ?? `${normal.name} (Echo)` };
-  if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
+  if (Number.isSafeInteger(entry.combatLevel)) custom.combatLevel = entry.combatLevel;
+  else if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
   if (entry.models?.length) {
     custom.models = [...entry.models];
     custom.recolours = [];

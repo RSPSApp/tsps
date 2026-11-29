@@ -930,6 +930,7 @@
     "3272": {"name": "Guard", "projectile": 10, "launchGraphic": 19},
     "3274": {"name": "Guard", "projectile": 10, "launchGraphic": 19, "anims": {"attack": 426}},
     "3428": {"name": "Iorwerth Archer", "projectile": 249, "launchGraphic": 250},
+    "3448": {"name": "Fire Warrior of Lesarkus", "anims": {"attack": 9144, "block": -1, "death": 836}, "$comment": "human_caststrike_walkmerge; he plays nothing when hit (rsprox capture 106174, rev 242.1, ticks 1842-1873). His Fire Blast is in TempleOfIkov.Quest.js"},
     "4096": {"name": "Archer", "projectile": 9, "launchGraphic": 18},
     "7420": {"name": "Zamorak ranger", "projectile": 12, "launchGraphic": 21},
     "7421": {"name": "Zamorak ranger", "projectile": 12, "launchGraphic": 21},

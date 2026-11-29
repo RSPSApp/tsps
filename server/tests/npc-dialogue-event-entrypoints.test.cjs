@@ -4530,8 +4530,18 @@ test('Winelda keeps the first-talk twenty-root shortcut and debits only the actu
   assert.deepEqual(wineldaItems(f.player), expected);
   assert.equal(f.quest.getStage(f.player), 50); assert.equal(f.quest.isComplete(f.player), false);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()],
-    [2644, 9890, 0], 'existing destination before the optional key route, not a new teleport');
+  // rsprox capture 106174: she keeps them for the scene, 8 ticks after the last continue they land
+  // across the lava, and the camera and controls come back 3 ticks later.
+  const where = () => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+  const stood = where();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  for (let tick = 0; tick < 7; tick++) { core.TaskManager.process(); assert.deepEqual(where(), stood, `tick ${tick + 1}`); }
+  core.TaskManager.process();
+  assert.deepEqual(where(), [2664, 9876, 0]);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(core.RegionManager.canMovestart(f.player.getLocation(), new core.Location(2664, 9877, 0),
+    1, 1, null), true, 'the landing is walkable ground they can leave northwards, as recorded');
 });
 
 test('Winelda preserves an already-paid legacy stage without charging another twenty roots', async t => {
@@ -4540,7 +4550,8 @@ test('Winelda preserves an already-paid legacy stage without charging another tw
   assert.equal(await f.talk(), 'Hi again. Could you do the honours again please?');
   await wineldaFinish(f);
   assert.deepEqual(wineldaItems(f.player), before); assert.equal(f.quest.getStage(f.player), 50);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2644, 9890]);
+  for (let tick = 0; tick < 11; tick++) core.TaskManager.process();
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2664, 9876]);
 });
 
 test('Winelda introduces herself on the first unpaid talk and remembers it through PlayerSave', async t => {
@@ -5762,13 +5773,12 @@ test('the Fire Warrior does not use his smoke-puff entrance as a defence animati
   const entrance = core.CacheDefinitions.getSeqId('human_smokepuff_tele_appear');
   assert.equal(entrance, 803, 'the candidate is an entrance teleport, not a block');
   const warrior = core.NPC.create(id, new core.Location(2646, 9867, 0));
-  assert.equal(warrior.getAttackAnim(), core.CacheDefinitions.getSeqId('human_caststrike'),
-    'positive control: the observed spell remains his attack');
+  assert.equal(warrior.getAttackAnim(), core.CacheDefinitions.getSeqId('human_caststrike_walkmerge'),
+    'the cast recorded in capture 106174');
   assert.equal(warrior.getCurrentDefinition().getDeathAnim(), 836,
     'positive control: the observed death retains its role');
   assert.notEqual(warrior.getBlockAnim(), entrance, 'taking damage must not replay the entrance teleport');
-  assert.equal(warrior.getBlockAnim(), core.CacheDefinitions.getSeqId('human_unarmedblock'),
-    'an unclassified entrance must leave the human rig default intact');
+  assert.equal(warrior.getBlockAnim(), -1, 'capture 106174: he plays nothing when an arrow hits him');
 });
 
 test('the animation loader preserves explicitly configured creature combat roles', t => {
@@ -5792,8 +5802,13 @@ test('an unnamed observed candidate still fills a missing role in a mixed list',
   const unnamed=7145;
   assert.equal(core.CacheDefinitions.getSeqName(unnamed),null,'the active cache leaves this observed legacy candidate unnamed');
   const loader=scopedCombatDefinitionLoader(t),read=loader.read.bind(loader);
-  t.mock.method(loader,'read',(directory,name)=>name==='npc-animations.json'
-    ? {'3448':[unnamed,803,711,836]} : read(directory,name));
+  t.mock.method(loader,'read',(directory,name)=>{
+    if(name==='npc-animations.json')return {'3448':[unnamed,803,711,836]};
+    const data=read(directory,name);
+    // Without his hand-set roles, so the loader still has to infer them.
+    if(name==='npc-combat-defs.json')delete data.npcs['3448'];
+    return data;
+  });
   assert.equal(loader.load(),true);
   const warrior=core.NpcDefinition.forId(3448);
   assert.equal(warrior.getAttackAnim(),711);assert.equal(warrior.getDeathAnim(),836);

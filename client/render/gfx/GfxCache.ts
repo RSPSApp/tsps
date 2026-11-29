@@ -1,13 +1,13 @@
 import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
-import { getModelFacesFiltered, SceneBuffer } from "../buffer/SceneBuffer";
+import { getModelFacesFiltered, type ModelFace, SceneBuffer } from "../buffer/SceneBuffer";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 
 /** One graphic frame's mesh. `facePriorities` holds each triangle's cache face priority (0-11). */
 export type GfxFrameGeometry = { vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
 
-type FrameKey = string; // `${spotId}|${frameIdx}|${pass}|${version}` where pass is 0=opaque,1=alpha
+type FrameKey = string; // `${spotId}|${frameIdx}|${pass}|${version}` where pass is 0=opaque,1=alpha; `|p` for projectiles
 const FRAME_GEOMETRY_VERSION = 3;
 const FISHING_CAPE_SPOT_ANIMATION = 819;
 
@@ -26,6 +26,22 @@ export function graphicFrameCycle(
     const t = Math.max(0, Math.floor((ageMs | 0) / 20)) % total;
     const start = frameIdx > 0 ? offsets[frameIdx - 1] : 0;
     return Math.max(0, t - start + 1);
+}
+
+/**
+ * Without the faces lying in the model's ground plane (y 0) that face down. OSRS culls a spot
+ * animation's back faces, so these never show from above; graphics are drawn two-sided here, which
+ * painted them as black squares (spot animation 456, the Mogre's water splash). Checked on the
+ * posed model: frames flatten faces onto the ground that start above it.
+ */
+function withoutGroundBackFaces(model: Model, faces: ModelFace[]): ModelFace[] {
+    const x = model.verticesX, y = model.verticesY, z = model.verticesZ;
+    return faces.filter(({ index }) => {
+        const a = model.indices1[index], b = model.indices2[index], c = model.indices3[index];
+        if (y[a] !== 0 || y[b] !== 0 || y[c] !== 0) return true;
+        // y points down, so a positive y in (b - a) x (c - a) points into the ground.
+        return (z[b] - z[a]) * (x[c] - x[a]) - (x[b] - x[a]) * (z[c] - z[a]) <= 0;
+    });
 }
 
 /** Cached graphic frame geometries (CPU side); the GPU cache holds its own, smaller set. */
@@ -172,16 +188,19 @@ export class GfxCache {
         } catch {}
         return model;
     }
+    /** `projectile` keeps every face: projectiles pitch, and can show an underside. */
     ensureFrameGeometry(
         spotId: number,
         frameIdx: number,
         transparent: boolean,
         frameCycle: number = 0,
+        projectile: boolean = false,
     ): GfxFrameGeometry | undefined {
         const pass = transparent ? 1 : 0;
         const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
         const frame = `${frameIdx | 0}${cycleKey}`;
-        const key = `${spotId | 0}|${frame}|${pass}|${FRAME_GEOMETRY_VERSION}` as FrameKey;
+        const use = projectile ? "|p" : "";
+        const key = `${spotId | 0}|${frame}|${pass}|${FRAME_GEOMETRY_VERSION}${use}` as FrameKey;
         const existing = this.frameGeom.get(key);
         if (existing) return existing;
 
@@ -229,7 +248,8 @@ export class GfxCache {
             ((model as any).verticesCount | 0) + 16,
             true,
         );
-        const faces = getModelFacesFiltered(model, textureLoader, transparent);
+        const passFaces = getModelFacesFiltered(model, textureLoader, transparent);
+        const faces = projectile ? passFaces : withoutGroundBackFaces(model, passFaces);
         if (faces.length > 0) sceneBuf.addModel(model, faces, undefined, true, new Uint16Array(model.verticesCount));
         const out: GfxFrameGeometry = {
             vertices: sceneBuf.vertexBuf.byteArray(),

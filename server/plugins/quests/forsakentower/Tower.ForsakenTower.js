@@ -36,6 +36,7 @@ module.exports = function attachForsakenTowerGround(api, ft) {
   function inspectCase(event) {
     if (event.objectId !== LOC.DISPLAY_CASE) return false;
     const { player } = event;
+    if (stage(player) < STAGE.IN_TOWER) return false;
     state.set(player, VARBIT.FOUND_HAMMER, 1);
     common.box(player, SEALED, { item: ITEM.HAMMER });
     return true;
@@ -46,8 +47,8 @@ module.exports = function attachForsakenTowerGround(api, ft) {
     const { player } = event;
     const current = stage(player);
     if (current !== STAGE.ALL_PUZZLES && current !== STAGE.HAS_HAMMER) return false;
-    if (current === STAGE.HAS_HAMMER && common.held(player, ITEM.HAMMER)) {
-      // Ours: no recording searches the case while carrying the hammer.
+    if (current === STAGE.HAS_HAMMER && common.owns(player, ITEM.HAMMER)) {
+      // Ours: no recording searches the case with the hammer carried or banked.
       player.sendMessage("The display case is empty.");
       return true;
     }

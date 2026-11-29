@@ -240,13 +240,20 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
 
   // --- The furnace
 
+  /** Players part way through the attempt: a second click must not start another (or end it early). */
+  const lighting = new WeakSet();
+
   /** "Light the furnace?" (t27890), the attempt (createfire, no continue), lit four ticks on. */
   function offerLight(player) {
+    if (lighting.has(player)) return;
     common.confirm(player, "Light the furnace?", () => {
+      if (lighting.has(player)) return;
       if (!common.held(player, ITEM.TINDERBOX) || furnace(player) === FURNACE.LIT) return player.getPacketSender().sendInterfaceRemoval();
+      lighting.add(player);
       common.animate(player, SEQ.CREATE_FIRE);
       common.heldBox(player, "You attempt to light the furnace...");
       common.later(player, LIGHT_TICKS, () => {
+        lighting.delete(player);
         common.animate(player, -1);
         if (furnace(player) !== FURNACE.COOLED) return common.box(player, NO_COOLANT);
         state.set(player, VARBIT.FURNACE, FURNACE.LIT);

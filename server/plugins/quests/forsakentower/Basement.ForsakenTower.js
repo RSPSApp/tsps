@@ -47,11 +47,11 @@ module.exports = function attachForsakenTowerBasement(api, ft) {
   const electricity = (player) => state.get(player, VARBIT.ELECTRICITY);
   const inTower = (player) => state.stage(player) >= STAGE.IN_TOWER;
 
-  /** The crate (33498): the crank, again if it was lost before the generator ran (the Wiki, Generator crank). */
+  /** The crate (33498): the crank, again if it was lost (not carried or banked) before the generator ran (the Wiki, Generator crank). */
   function searchCrate(event) {
     if (event.objectId !== LOC.CRATE_CRANK) return false;
     const { player } = event;
-    if (!inTower(player) || electricity(player) >= ELECTRICITY.RUNNING || common.held(player, ITEM.CRANK)) {
+    if (!inTower(player) || electricity(player) >= ELECTRICITY.RUNNING || common.owns(player, ITEM.CRANK)) {
       player.sendMessage(CRATE_EMPTY);
       return true;
     }

@@ -93,6 +93,9 @@ module.exports = function createCommon(api, state) {
   });
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  const inBank = (player, itemId) => (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(itemId) > 0);
+  /** Carried or banked: a lost quest item is handed out again only when it is in neither. */
+  const owns = (player, itemId) => held(player, itemId) || inBank(player, itemId);
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
   function sound(player, id) {
@@ -183,7 +186,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, LOC, SEQ, SOUND,
-    loc, held, freeSlots, sound, animate, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
+    loc, held, owns, freeSlots, sound, animate, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
   };
 };
 

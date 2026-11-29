@@ -415,6 +415,60 @@ test("the wrong amount is refused and the furnace won't light without coolant (o
   assert.equal(stage(f), 5);
 });
 
+test("interruption: a second light during the attempt starts nothing; a logout part way leaves it unlit and it lights after a relog", async (t) => {
+  const f = midway(t, 5, { [VB.ELECTRICITY]: 4, [VB.FURNACE]: 3 }, { tile: TILE.FURNACE, items: [[ITEM().TINDERBOX]] });
+  await useOnLoc(f, LOC.FURNACE, ITEM().TINDERBOX);
+  await h.choose(f, "Yes.");
+  await useOnLoc(f, LOC.FURNACE, ITEM().TINDERBOX);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null, "no second prompt while it is being lit");
+  h.ticks(f, 5);
+  assert.equal(varbit(f, VB.FURNACE), 4);
+  assert.equal(stage(f), 6);
+  assert.ok(!f.said.some((s) => s.text === "The furnace needs coolant before it can be lit."));
+
+  const g = midway(t, 5, { [VB.ELECTRICITY]: 4, [VB.FURNACE]: 3 }, { tile: TILE.FURNACE, items: [[ITEM().TINDERBOX]] });
+  g.player.setAttribute("bot-skip-persistence", false);
+  await useOnLoc(g, LOC.FURNACE, ITEM().TINDERBOX);
+  await h.choose(g, "Yes.");
+  h.tick(g);
+  const back = reload(t, g);
+  back.player.setAttribute("bot-skip-persistence", true);
+  h.ticks(back, 6);
+  assert.equal(varbit(back, VB.FURNACE), 3, "not lit by the logged-out attempt");
+  await useOnLoc(back, LOC.FURNACE, ITEM().TINDERBOX);
+  await h.choose(back, "Yes.");
+  h.ticks(back, 5);
+  assert.equal(varbit(back, VB.FURNACE), 4);
+});
+
+test("item loss: a banked hammer, crank or notes is not handed out again; a full pack takes nothing", async (t) => {
+  const f = midway(t, 9, {}, { tile: [1383, 3819, 0] });
+  const bank = f.player.getBanks?.()?.[0] ?? f.player.getBank?.(0);
+  bank.add(new h.core.Item(ITEM().HAMMER, 1), false);
+  await play(f, () => click(f, LOC.CASE));
+  assert.equal(count(f, ITEM().HAMMER), 0);
+  const g = midway(t, 4, {}, { tile: TILE.CRATE });
+  (g.player.getBanks?.()?.[0] ?? g.player.getBank?.(0)).add(new h.core.Item(ITEM().CRANK, 1), false);
+  await play(g, () => click(g, LOC.CRATE));
+  assert.equal(count(g, ITEM().CRANK), 0);
+  const full = midway(t, 8, {}, { tile: [1383, 3819, 0], items: [[I.COINS, 1], ...[...Array(27)].map(() => [I.BRONZE_DAGGER])] });
+  await click(full, LOC.CASE);
+  h.tick(full);
+  assert.equal(count(full, ITEM().HAMMER), 0);
+  assert.equal(stage(full), 8, "the stage waits for the hammer");
+});
+
+test("gating: before the tower (stage 3) the case and machines do nothing of the quest's", async (t) => {
+  const f = midway(t, 3, {}, { tile: TILE.CASE });
+  await click(f, LOC.CASE);
+  h.ticks(f, 2);
+  assert.equal(varbit(f, VB.FOUND_HAMMER), 0);
+  place(f, TILE.JUGS);
+  await click(f, LOC.JUGS);
+  h.tick(f);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+});
+
 test("t27901-27909, 29436-29442: the stairs land where live does", async (t) => {
   const f = midway(t, 6, {}, { tile: TILE.STAIRS });
   await click(f, LOC.STAIRS);

@@ -90,7 +90,7 @@ module.exports = function attachForsakenTowerRefinery(api, ft) {
     const { player } = event;
     if (!inTower(player)) return false;
     // Gone once the refinery is cleansed (the Wiki, Old notes); ours for a second copy.
-    if (refinery(player) >= REFINERY.CLEANSED || common.held(player, ITEM.NOTES)) {
+    if (refinery(player) >= REFINERY.CLEANSED || common.owns(player, ITEM.NOTES)) {
       player.sendMessage(CUPBOARD_EMPTY);
       return true;
     }

@@ -40,6 +40,20 @@ test("4x points in the listed minigames only", () => {
   assert.equal(ask("minigame:points", { player: main, minigame: "pest-control", points: 5 }).points, 5);
 });
 
+test("4x listed minigame finds and chompy kills; the gout tuber keeps only its 8x", () => {
+  const chance = (player, minigame, kind) => ask("minigame:chance", { player, minigame, kind, multiplier: 1 }).multiplier;
+  for (const [minigame, kind] of [["motherlode-mine", "golden-nugget"], ["fossil-island", "fossil"], ["mining-guild", "unidentified-minerals"], ["rogues-den", "lobby-safe"]]) {
+    assert.equal(chance(grid, minigame, kind), 4, minigame);
+    assert.equal(chance(main, minigame, kind), 1, minigame);
+  }
+  assert.equal(chance(grid, "tai-bwo-wannai-cleanup", "gout-tuber"), 1);
+  // The sack pays what was mined: the boost is the nugget's chance.
+  assert.equal(ask("minigame:points", { player: grid, minigame: "motherlode-mine", points: 2 }).points, 2);
+  assert.equal(ask("minigame:points", { player: grid, minigame: "trouble-brewing", points: 50 }).points, 200);
+  assert.equal(ask("big-chompy-bird-hunting:kill-credit", { player: grid, kills: 1 }).kills, 4);
+  assert.equal(ask("big-chompy-bird-hunting:kill-credit", { player: main, kills: 1 }).kills, 1);
+});
+
 test("8x on a boosted item: older rows, and the newer bosses only Grid Master's page lists", () => {
   for (const [source, item] of [["Abyssal demon", "Abyssal whip"], ["Yama", "Oathplate helm"], ["Doom of Mokhaiotl", "Avernic treads"], ["Eldric the Ice King", "Deadeye prayer scroll"]]) {
     const rule = BoostedDrops.rule(grid, source);

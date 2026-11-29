@@ -34,7 +34,8 @@ function heal(healing) {
 module.exports = function attach(api) {
   api.onCustomEvent("slayer:helmet", slayerHelmet);
   api.onCustomEvent("combat:status-apply", immunity);
-  api.onCustomEvent("player:heal", heal);
+  // Every rise in hitpoints, natural regeneration too (core Player.setHitpoints).
+  api.onCustomEvent("stats:heal", heal);
 };
 
 Object.assign(module.exports, { slayerHelmet, immunity, heal });

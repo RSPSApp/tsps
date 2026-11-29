@@ -136,7 +136,10 @@
     "dropRows": [5, 1001],
     "noXpRewards": ["pest-control", "soul-wars"],
     "minigamePoints": 4,
-    "minigames": ["aerial-fishing", "barbarian-assault", "brimhaven-agility-arena", "castle-wars", "fossil-island", "giants-foundry", "guardians-of-the-rift", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "motherlode-mine", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "volcanic-mine", "warriors-guild"]
+    "minigames": ["aerial-fishing", "barbarian-assault", "brimhaven-agility-arena", "castle-wars", "giants-foundry", "guardians-of-the-rift", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "trouble-brewing", "volcanic-mine", "warriors-guild"],
+    "_chances": "The listed minigames whose boost is a likelier find (minigame:kind), not more points. The Tai Bwo Wannai gout tuber is not here: the Boosted drops page already makes it 8x. The Rogues' Den safe is the lobby wall safe: the maze's always pays.",
+    "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"],
+    "chompyKills": 4
   },
   "_questNames": "A quest reward's name (cache) to the quest's name here, where they differ.",
   "questNames": { "Desert Treasure II": "Desert Treasure II - The Fallen Empire" },

@@ -4,7 +4,8 @@
  *
  * The mode's rates besides experience (Wiki; data `rates`): 5x Slayer task points, boosted
  * minigame points and 8x drop rates on eligible drops. Each is asked where the game decides it
- * (`slayer:task-reward`, `minigame:points`, BoostedDrops' `drops:boost-profile`). Farming's 5x
+ * (`slayer:task-reward`, `minigame:points`, `minigame:chance`, the chompy kill credit,
+ * BoostedDrops' `drops:boost-profile`). Farming's 5x
  * growth is the farming plugin's world rate, which defaults to it on a Grid Master world.
  */
 const Common = require("./Common.GridMaster");
@@ -18,6 +19,16 @@ function slayerTaskReward(request) {
 function minigamePoints(request) {
   if (!Common.isPlaying(request?.player) || !(request.points > 0) || !rates.minigames.includes(request.minigame)) return;
   request.points = Math.floor(request.points * rates.minigamePoints);
+}
+
+/** `minigame:chance`: a listed find is that many times as likely. */
+function minigameChance(request) {
+  if (Common.isPlaying(request?.player) && rates.chances.includes(`${request.minigame}:${request.kind}`)) request.multiplier *= rates.minigamePoints;
+}
+
+/** `big-chompy-bird-hunting:kill-credit`: the chompy kill count's boost. */
+function chompyKills(request) {
+  if (Common.isPlaying(request?.player)) request.kills = Math.max(request.kills, rates.chompyKills);
 }
 
 function dropBoost(query) {
@@ -40,5 +51,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", refuseXpReward);
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("minigame:points", minigamePoints);
+  api.onCustomEvent("minigame:chance", minigameChance);
+  api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
   api.onCustomEvent("drops:boost-profile", dropBoost);
 };

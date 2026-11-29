@@ -6,7 +6,9 @@ Echo. No orb is consumed. All nine encounters exist, with the Wiki's Echo stats 
 equipment rolls. **The Echo Thermonuclear smoke devil and the Echo Amoxliatl fight as live does**,
 from their recordings (Thermy's smoke pools, shot sets, charged special, prayer and enrage:
 [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
-phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)). **The other seven are placeholders:**
+phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)), **and so do the Echo Dagannoth Kings**
+(shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
+[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings)). **The other six are placeholders:**
 each fights exactly like its normal boss; their Echo-specific attacks, shared health and special
 mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
 follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
@@ -120,8 +122,8 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 
 ## Not implemented
 
-Echo special attacks and phases, the Kings' shared mechanics and rotating prayers, Echo poison
-floors, and anything else the Wiki describes that the normal fights lack. Whether an Echo kill
+For the six placeholders: Echo special attacks and phases, Echo floors, and anything else the
+Wiki describes that the normal fights lack. Whether an Echo kill
 counts toward a Slayer task is unverified; the normal boss's rule applies.
 
 Captures of Echo mechanics, for that follow-up:
@@ -131,7 +133,7 @@ Captures of Echo mechanics, for that follow-up:
 | rsprox.net 1158 (rev 237) | 110 Echo Corrupted Hunllef kills | Echo crystals (`crystal_hunllef_crystals_echo_crystals`, 14142) and their hits (`leagues_6_crystal_hunleff_crystals_hit`); Echo ranged and magic projectiles (`leagues_6_crystal_hunleff_range_travel`, `_magic_travel`); an anti-prayer attack (`leagues_6_hunleff_antiprayer_travel`) |
 | rsprox.net 1161 (rev 237) | 31 Echo Thermonuclear smoke devil kills | Implemented: smoke pools, the ranged/magic shot sets, the charged special, its prayer and the enrage ([thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md)) |
 | rsprox.net 1140 (rev 237) | 6 Echo Amoxliatl kills | Implemented: see [amoxliatl.md](amoxliatl.md) |
-| rsprox.net 89 (rev 227) | 43 Leagues V Echo Dagannoth Kings encounters | A different league's Echo Kings; whether Leagues VI's match is unknown |
+| rsprox.net 89, 86 (rev 227) | Leagues V Echo Dagannoth Kings encounters | Implemented, with the Wiki's Leagues VI page: see [dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings) |
 
 A search of rsprox.net/database for the `league_echo_killcount_*` varbits also matched three
 more Leagues VI recordings (19-20 April 2026, rev 237) that have not been examined; they may hold

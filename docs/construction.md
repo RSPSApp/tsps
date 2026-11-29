@@ -659,7 +659,8 @@ applies at once with synth 942, is kept, and re-sends the menu: shoes swaps the 
 picks one of the six shoe colours at random; hands swaps the two hand kits; sleeves, torso style
 and legwear style step to the next kit in id order and wrap (sleeves 26-32, 84-88, 260, 263, 264;
 legwear 38-41, 100-104, then 36); top and legwear colours step through the 29 colours and wrap.
-Top colour answers a tick later with no sound. Finish, or walking off, resets the camera. Ours:
+Top colour answers a tick later with no sound. Finish, or leaving the menu any other way (walking
+off, as recorded; a teleport, Escape or another dialogue, ours), resets the camera. Ours:
 the kit lists past what was recorded (the character designer's kits below the newest batch, ids
 248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
 staying put when the tile behind is blocked, and guests using it.

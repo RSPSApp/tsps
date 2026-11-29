@@ -272,3 +272,38 @@ test("a female player steps through the female kits (ours: rec 2610 has no femal
   choose(player, "Change sleeves");
   assert.equal(look(player)[A.ARMS], 62);
 });
+
+test("a teleport with the menu up resets the camera once (review: the menu closes, so live's walk-off reset applies)", (t) => {
+  const { player, sent } = opened(t, "SHOE_BOX");
+  core.TeleportHandler.teleport(player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+  ticks(8);
+  assert.deepEqual(sent.filter((entry) => entry.reset), [{ reset: true }]);
+});
+
+test("the chatbox closed some other way (Escape, another dialogue) resets the camera", (t) => {
+  const { player, sent } = opened(t, "OAK_DRAWERS");
+  player.getPacketSender().sendInterfaceRemoval();
+  ticks(1);
+  assert.deepEqual(sent.filter((entry) => entry.reset), [{ reset: true }]);
+  assert.equal(MultiChatboxPrompt.getPending(player), null);
+});
+
+test("changes, submenus and Back keep the camera; only Finish resets it", (t) => {
+  const { player, sent } = opened(t, "GILDED_WARDROBE");
+  choose(player, "Change top");
+  ticks(1);
+  choose(player, "Change sleeves");
+  ticks(1);
+  choose(player, "Change top colour");
+  ticks(2);
+  choose(player, "Back");
+  ticks(1);
+  choose(player, "Change legwear");
+  choose(player, "Change legwear colour");
+  ticks(2);
+  assert.equal(sent.some((entry) => entry.reset), false, "no reset while dressing");
+  choose(player, "Back");
+  choose(player, "Finish");
+  ticks(1);
+  assert.deepEqual(sent.filter((entry) => entry.reset), [{ reset: true }]);
+});

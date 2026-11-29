@@ -169,15 +169,35 @@ const WARDROBES = {
   GILDED_WARDROBE: { seq: CUPBOARD, locSeq: Ids.seq("poh_wardrobe_open"), menu: [TOP, LEGWEAR] },
 };
 
-// Players with a wardrobe menu up, so a world click can end it and its camera.
-const dressing = new WeakSet();
+// Player -> the wardrobe session: its house, how many menus it has sent, and whether a delayed
+// change (Change top colour) is still to send the next one. Any way out of the menu ends it and
+// resets the camera, as live's walk-offs do on the tick the menu closes (t12005, 12053, 12928).
+const dressing = new WeakMap();
 
 function endDressing(player) {
   if (dressing.delete(player)) player.getPacketSender().sendCameraReset();
 }
 
+/**
+ * `interface:closed`: the chatbox menu also closes on its way to being sent again after each
+ * change, so check once the task pass has run whether a wardrobe menu followed (or a delayed
+ * change is still to send one); if not, the player left it some other way (a teleport, Leave
+ * House, Escape, another dialogue).
+ */
+function wardrobeMenuClosed({ player }) {
+  const session = dressing.get(player);
+  if (!session) return;
+  const sent = session.menus;
+  TaskManager.submit(new CountdownTask({}, 0, () => {
+    if (dressing.get(player) === session && session.menus === sent && !session.changing) endDressing(player);
+  }));
+}
+
 /** A wardrobe menu: `entries` are option names or [name, submenu] pairs; `parent` is Back's menu. */
 function wardrobeMenu(player, entries, parent = null) {
+  const session = dressing.get(player);
+  if (!session) return;
+  session.menus++;
   const pairs = [];
   for (const entry of entries) {
     if (Array.isArray(entry)) {
@@ -188,13 +208,18 @@ function wardrobeMenu(player, entries, parent = null) {
     const change = CHANGES[entry];
     pairs.push(entry, () => {
       const apply = () => {
-        if (!dressing.has(player)) return;
+        const session = dressing.get(player);
+        if (!session) return;
+        session.changing = false;
+        if (player.getPrivateArea() !== session.house) return endDressing(player);
         change(player);
         if (!change.delayed) player.getPacketSender().sendSound(CHANGE_SOUND, 0, 0);
         wardrobeMenu(player, entries, parent);
       };
-      if (change.delayed) TaskManager.submit(new CountdownTask(player.getIndex(), 1, apply));
-      else apply();
+      if (!change.delayed) return apply();
+      // Its own key, so nothing that cancels the player's tasks can leave the session waiting.
+      dressing.get(player).changing = true;
+      TaskManager.submit(new CountdownTask({}, 1, apply));
     });
   }
   if (parent) pairs.push("Back", () => wardrobeMenu(player, parent));
@@ -236,7 +261,7 @@ function useHouseWardrobe(event) {
   TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
     if (player.getPrivateArea() !== house) return;
     stepBack(player, house, at);
-    dressing.add(player);
+    dressing.set(player, { house, menus: 0, changing: false });
     wardrobeMenu(player, wardrobe.menu);
   }));
   return true;
@@ -249,6 +274,7 @@ function leaveWardrobe(input) {
 
 function attachBedroom(api) {
   api.onCustomEvent("player:world-input", leaveWardrobe);
+  api.onCustomEvent("interface:closed", wardrobeMenuClosed);
 }
 
 Object.assign(module.exports, { attachBedroom, useHouseMirror, useHouseWardrobe });

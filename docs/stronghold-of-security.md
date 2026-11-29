@@ -11,7 +11,7 @@ The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`
   - floor 3's chest;
   - floor 4's doors, Solztun and the Cradle of Life;
   - the bone chain back up.
-- **The Wiki:** the questions table, the reward coins, and the portals' combat levels.
+- **The Wiki:** the questions table, the reward coins, the portals' combat levels, and the pages cited below.
 - **The cache's map:** the positions the run didn't visit, such as where each up-ladder leads.
 
 Where the capture showed a question or response, its wording replaces the Wiki's, fixing typos such as "muse make sure" and "authentiation".
@@ -51,6 +51,16 @@ After a question, the move comes on the response's continue.
   "Don't ask me this again" skips the warning from then on. Going down to floor 2 completes the Varrock easy diary task "Enter the second level of the Stronghold of Security".
 - **Up:** the ladders and vine climb as any ladder does (`ladders:climbUp`). Floor 1's go to the surface; the others, floor 4's Boney ladder (23921) included, land beside the ladder down on the floor above. Floor 4's Bone Chain says "You shin up the rope, squeeze through a passage then climb a ladder." and "You climb up the ladder which seems to twist and wind in all directions.", then puts you at 3081,3421.
 - **The portals** ("You enter the portal to be whisked through to the treasure room.") work once the floor's reward is claimed. On floors 1–3 they also work from combat level 26, 51 and 76 (Wiki). Otherwise: "You must have completed this level to take this shortcut." The floor 1 portal therefore opens at combat 26+ before its reward is claimed; that is the Wiki's shortcut, not a bug, and a lower combat level is refused.
+
+## The dead explorer
+
+The dead explorer (`sos_skelly_bag`, 1860,5240) just inside the entrance gives the Stronghold notes. The texts are the Wiki's Transcript:Dead Explorer (revision 15402476), the order, animation and sound Bandit-HaxUnit's local rsprox recording 1001332 (revision 240, ticks 767-773):
+
+- **Not owning the notes:** on the search, `human_pickpocket` (881), sound 2581, the notes and the message box "You rummage around in the dead explorer's bag....."; then "You find a book of hand written notes.", and the next continue closes the chatbox. Owning counts the unnoted notes in the inventory, worn items and the bank (`Bank.owns`), as for other "only if unowned" items.
+- **Owning them:** the game message "You don't find anything."
+- **Full inventory:** the message box "I'd better make room in my inventory first!"
+- **Timing:** clicked from beside, the search acts on the click's tick, as recorded; walked up to, it waits out the arrive delay (osrs-docs, Delays), and a Search click during it is ignored. Ours: the refusals come at once, before the delay, as the spade's full-inventory line does (rsprox 233/00468 tick 496).
+- **Ours:** a player who owns the notes gets "You don't find anything." whatever their free space (they would get nothing anyway, so asking them to make room would mislead).
 
 ## Rewards
 
@@ -122,7 +132,7 @@ A new sceptre starts with the most charges the player can hold (Wiki).
 
 ## Not modelled
 
-- **Solztun's `sos_brother_found` varbit (5639)** and the dead explorer's notes. His transcript dialogue plays as for any NPC.
+- **Solztun's `sos_brother_found` varbit (5639).** His transcript dialogue plays as for any NPC.
 - **Monster aggression** inside the Stronghold.
 - **The ladder warning's exact varbit meaning:** the capture shows it counting up. The "don't ask" choice is kept server-side.
 - **Messages not captured:** the Cradle when you have no inventory space, and the line when reclaiming boots (written without the emote part).

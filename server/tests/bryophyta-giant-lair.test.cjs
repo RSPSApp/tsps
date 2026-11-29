@@ -73,7 +73,7 @@ test("Bryophyta summons growthlings only after losing a quarter of her hitpoints
   let spawned = 0;
   api.spawnNpc = () => {
     spawned++;
-    return { isRegistered: () => true, getHitpoints: () => 10 };
+    return { isRegistered: () => true, getHitpoints: () => 10, getCombat: () => ({ attack() {} }) };
   };
   const session = { area: { add() {} }, bryophyta: { growthlings: [], lastSummon: -Infinity } };
   const npc = (hitpoints) => ({
@@ -91,6 +91,65 @@ test("Bryophyta summons growthlings only after losing a quarter of her hitpoints
     assert.equal(spawned, 3, "at 75%: one batch of three");
     Bryophyta.maybeSummon(npc(50));
     assert.equal(spawned, 3, "one live batch at a time");
+  } finally {
+    Math.random = realRandom;
+  }
+});
+
+function bossFixture(hitpoints) {
+  let spawned = 0;
+  const session = { area: { add() {} }, bryophyta: { growthlings: [], lastSummon: -Infinity } };
+  api.spawnNpc = () => {
+    spawned++;
+    return { isRegistered: () => true, getHitpoints: () => 10, getCombat: () => ({ attack() {} }) };
+  };
+  const boss = {
+    __giantLair: session,
+    getId: () => 8195,
+    getHitpoints: () => hitpoints,
+    getMaxHitpoints: () => 100,
+    getLocation: () => new Location(3220, 9933, 0),
+  };
+  return { boss, spawned: () => spawned };
+}
+
+const splat = (damage) => ({ value: damage, getDamage() { return this.value; }, setDamage(value) { this.value = value; } });
+const playerHit = (damages) => {
+  const splats = damages.map(splat);
+  return {
+    getAttacker: () => ({ isPlayer: () => true }),
+    getHits: () => splats,
+    getTotalDamage: () => splats.reduce((sum, each) => sum + each.getDamage(), 0),
+    updateTotalDamage() {},
+    splats,
+  };
+};
+
+test("a hit on her rolls the summon after that hit's damage", () => {
+  const realRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const above = bossFixture(100);
+    Bryophyta.modifyHit({ npc: above.boss, hit: playerHit([10]) });
+    assert.equal(above.spawned(), 0, "100 -> 90 stays above 75%");
+    const below = bossFixture(80);
+    Bryophyta.modifyHit({ npc: below.boss, hit: playerHit([10]) });
+    assert.equal(below.spawned(), 3, "80 -> 70 crosses 75%");
+  } finally {
+    Math.random = realRandom;
+  }
+});
+
+test("a summoning splat nullifies the rest of that hit", () => {
+  const realRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const fixture = bossFixture(80);
+    const hit = playerHit([10, 20]);
+    Bryophyta.modifyHit({ npc: fixture.boss, hit });
+    assert.equal(fixture.spawned(), 3, "the first splat summons");
+    assert.equal(hit.splats[1].getDamage(), 0, "the rest of the hit is nullified");
+    assert.equal(hit.getTotalDamage(), 10, "only the summoning splat remains");
   } finally {
     Math.random = realRandom;
   }

@@ -167,10 +167,23 @@ function modifyHit({ npc, hit }) {
       zero(hit);
       return;
     }
-    // Being attacked can summon her growthlings too, measured after this hit lands.
+    // Being attacked can summon her growthlings too. Roll per splat: a hit that summons
+    // nullifies the rest of that hit's splats (Wiki: multihit specials used above 75%).
     const attacker = hit?.getAttacker?.();
-    const damage = Number(hit?.getTotalDamage?.() ?? 0);
-    if (attacker?.isPlayer?.() && damage > 0) maybeSummon(npc, attacker, npc.getHitpoints() - damage);
+    if (!attacker?.isPlayer?.()) return;
+    const splats = hit.getHits();
+    let hitpoints = npc.getHitpoints();
+    for (let i = 0; i < splats.length; i++) {
+      const damage = splats[i].getDamage();
+      if (damage <= 0) continue;
+      hitpoints -= damage;
+      maybeSummon(npc, attacker, hitpoints);
+      if (liveGrowthlings(session).length > 0) {
+        for (let j = i + 1; j < splats.length; j++) splats[j].setDamage(0);
+        hit.updateTotalDamage();
+        break;
+      }
+    }
     return;
   }
   if (id !== DATA.growthling) return;

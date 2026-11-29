@@ -94,7 +94,8 @@ From the capture; stats and rules from the Wiki: 115 HP, max hits 16 (melee) and
   - **Magic:** animation 7173, an earth blast (139) that lands at 46 + 10 client cycles a tile. Its heights are the capture's 172 and 124, stored as 43 and 31 because the server sends projectile heights times 4.
 - **Growthlings:**
   - After she has lost 25% of her hitpoints, each attack (and each hit on her) has a 1/5 chance to
-    summon three. Only one batch is alive at a time, at least 20 ticks apart.
+    summon three. Only one batch is alive at a time, at least 20 ticks apart. A hit that summons
+    nullifies the rest of that hit's splats (Wiki: use multihit specials above 75%).
   - While any lives, she takes no damage.
   - A hit with a woodcutting axe or magic secateurs equipped kills one at once: "You prune the
     Growthling." Battleaxes, the zombie axe and the blessed axe don't count, and the pruning hit

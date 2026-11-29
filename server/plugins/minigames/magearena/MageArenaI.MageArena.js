@@ -378,6 +378,15 @@ function clearDuel({ player }) {
   api.removeNpc(npc);
 }
 
+/**
+ * The last defeat is saved at once but the trip back is a few ticks later: a logout in between
+ * must not leave a won duel saved in the arena.
+ */
+function endDuelOnLogout({ player }) {
+  if (duels.has(player) && stageOf(player) === DUEL_WON) player.setLocation(new core.Location(...BANK_RETURN));
+  clearDuel({ player });
+}
+
 /** Runs `action` in `ticks` game ticks, unless the player has left that duel by then. */
 function later(player, duel, ticks, action) {
   const { Task } = core;
@@ -400,16 +409,19 @@ function tileGraphic(player, graphic, location) {
   player.getPacketSender().sendGraphic(new core.Graphic(graphic.id, graphic.delay, graphic.height), location);
 }
 
-function shout(npc, player, form) {
-  npc.forceChat(form.overhead);
-  npc.getCombat().attack(player);
+/** The form's line opens its fight: only then may either side attack (3344 t3866-3868). */
+function engage(player, duel, form) {
+  duel.changing = false;
+  duel.npc.forceChat(form.overhead);
+  duel.npc.getCombat().attack(player);
 }
 
 /** Each visit gets the form still to be beaten (Wiki: leaving keeps the form you were up to). */
 function startFight({ player }) {
   const form = FORMS[stageOf(player) - STARTED];
   if (!form || duels.has(player)) return;
-  const duel = { npc: null, changing: false };
+  // `changing` holds both sides off until the form to be fought has said its line.
+  const duel = { npc: null, changing: true };
   duels.set(player, duel);
   const [x, y, z] = KOLODION_SPAWN;
   later(player, duel, SPAWN_SMOKE_TICK, () => {
@@ -428,10 +440,10 @@ function startFight({ player }) {
     owners.set(npc, player);
   });
   later(player, duel, SPAWN_FACE_TICK, () => duel.npc?.setMobileInteraction(player));
-  later(player, duel, SPAWN_SHOUT_TICK, () => duel.npc && shout(duel.npc, player, form));
+  later(player, duel, SPAWN_SHOUT_TICK, () => duel.npc && engage(player, duel, form));
 }
 
-/** The duel is the player's magic against his, and neither side acts between two forms. */
+/** The duel is the player's magic against his, and neither side acts before a form's line. */
 function restrictAttacks(event) {
   if (duels.get(owners.get(event.attacker))?.changing) {
     event.allow = false;
@@ -472,7 +484,6 @@ function changeForm(player, duel, form) {
   const { npc } = duel;
   npc.setNpcTransformationId(core.NpcIdentifiers[form.id]);
   npc.setHitpoints(npc.getMaxHitpoints());
-  duel.changing = false;
   if (form.anim) npc.performAnimation(new core.Animation(form.anim));
   if (form.graphic) npc.performGraphic(new core.Graphic(form.graphic.id, form.graphic.delay, form.graphic.height));
   if (form.tileGraphic) tileGraphic(player, form.tileGraphic, npc.getLocation().clone());
@@ -511,7 +522,7 @@ function advanceForm(event) {
   }
   later(player, duel, NEXT_FORM_TICK, () => changeForm(player, duel, next));
   later(player, duel, NEXT_FACE_TICK, () => npc.setMobileInteraction(player));
-  later(player, duel, NEXT_SHOUT_TICK, () => shout(npc, player, next));
+  later(player, duel, NEXT_SHOUT_TICK, () => engage(player, duel, next));
 }
 
 function formOf(npc) {
@@ -565,7 +576,7 @@ module.exports = function registerMageArenaI(pluginApi) {
   api.registerNpcCombatMethodProvider(FORMS.map(form => core.NpcIdentifiers[form.id]), kolodionCombatMethod());
   api.onZoneEnter(ARENA, startFight);
   api.onZoneExit(ARENA, clearDuel);
-  api.onPlayerLogout(clearDuel);
+  api.onPlayerLogout(endDuelOnLogout);
   api.onCanAttack(restrictAttacks);
   api.onNpcHitModify(protectDuel);
   api.onNpcBeforeDeath(advanceForm);

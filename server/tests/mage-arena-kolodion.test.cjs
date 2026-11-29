@@ -161,14 +161,16 @@ test("Mage Arena I: the owner's magic-only fight resumes after reload and return
   assert.equal(human.getId(), core.NpcIdentifiers.KOLODION_3);
   const melee = { type: () => core.CombatType.MELEE };
   const magic = { type: () => core.CombatType.MAGIC };
-  assert.equal(PluginManager.emitCanAttack(player, human, melee), false);
-  assert.equal(PluginManager.emitCanAttack(makePlayer(), human, magic), false);
-  assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
+  assert.equal(PluginManager.emitCanAttack(player, human, magic), false, "not before his line");
+  assert.equal(PluginManager.emitCanAttack(human, player, magic), false);
   const battleMage = new core.NPC(core.NpcIdentifiers.BATTLE_MAGE, arena);
   assert.equal(PluginManager.emitCanAttack(battleMage, player, magic), false, "a regular mage cannot lock the duelist out");
   assert.equal(PluginManager.emitCanAttack(player, battleMage, magic), false, "a duelist cannot farm mages that cannot retaliate");
 
   ticks(2);
+  assert.equal(PluginManager.emitCanAttack(player, human, melee), false);
+  assert.equal(PluginManager.emitCanAttack(makePlayer(), human, magic), false);
+  assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
   human.setHitpoints(0);
   assert.equal(player.getAttribute(ARENA_STAGE), 2);
   assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_3, "the human form leaves first");
@@ -179,7 +181,12 @@ test("Mage Arena I: the owner's magic-only fight resumes after reload and return
   ticks(1);
   assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_4);
   assert.equal(human.getHitpoints(), human.getMaxHitpoints());
+  ticks(2);
+  assert.equal(PluginManager.emitCanAttack(player, human, magic), false, "the new form has not spoken yet");
+  assert.equal(PluginManager.emitCanAttack(human, player, magic), false);
+  ticks(1);
   assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
+  assert.notEqual(PluginManager.emitCanAttack(human, player, magic), false);
   player.setLocation(outside);
   PluginManager.updatePlayerZones(player);
   assert.equal(fight(player), undefined);
@@ -212,6 +219,23 @@ test("Mage Arena I: the owner's magic-only fight resumes after reload and return
   PluginManager.updatePlayerZones(restored);
   assert.equal(fight(restored), undefined);
   assert.ok(said(play(restored), /^Well done, young adventurer/));
+});
+
+test("Mage Arena I: logging out while the last form leaves saves the player back in the bank", () => {
+  const player = makePlayer({ magic: 60, cape: false });
+  player.setAttribute(ARENA_STAGE, 5);
+  player.setLocation(new core.Location(3105, 3934, 0));
+  PluginManager.updatePlayerZones(player);
+  ticks(7);
+  const demon = [...core.World.getNpcs()].find(npc => npc?.getOwner() === player);
+  demon.setHitpoints(0);
+  ticks(2);
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+
+  const restored = makePlayer({ magic: 60, cape: false });
+  PlayerSave.fromPlayer(player).applyToPlayer(restored);
+  assert.equal(restored.getAttribute(ARENA_STAGE), 6);
+  assert.equal(restored.getLocation().equals(new core.Location(2541, 4717, 0)), true);
 });
 
 test("Mage Arena I: only the matching first staff completes the miniquest and updates the count", () => {

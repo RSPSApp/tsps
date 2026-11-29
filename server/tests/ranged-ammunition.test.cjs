@@ -909,6 +909,26 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
   // Supplied stage/actors/equipment and the existing scoped accuracy control;
   // actual decoded Attack, launch, delayed native impact and animation consumer.
   // This is server behavior, not a rendered-size or retail-animation claim.
+  await t.test('the Fire Warrior casts his recorded Fire Blast', async st => {
+    const {p,npc}=actors(st);
+    st.after(()=>npc.getCombat().reset());
+    const method=core.CombatFactory.getMethod(npc);
+    assert.equal(method.type(),core.CombatType.MAGIC);
+    const shots=[], animations=[], graphics=[];
+    st.mock.method(core.Projectile.prototype,'sendProjectile',function() {
+      shots.push({id:this.projectileId,delay:this.delay,speed:this.speed,heights:[this.startHeight,this.endHeight]});
+    });
+    st.mock.method(npc,'performAnimation',animation=>{ animations.push(animation.getId()); });
+    st.mock.method(npc,'performGraphic',graphic=>{ graphics.push([graphic.getId(),graphic.getHeight()]); });
+    method.start(npc,p);
+    // rsprox capture 106174, ticks 1842-1870.
+    assert.deepEqual(shots,[{id:130,delay:51,speed:90,heights:[43,31]}]);
+    assert.deepEqual(animations,[9144]);
+    assert.deepEqual(graphics,[[129,92]]);
+    assert.equal(method.hits(npc,p)[0].getDelay(),3);
+    assert.equal(core.DamageFormulas.getMagicMaxhit(npc),8);
+    assert.equal(method.attackSpeed(npc),4);
+  });
   await t.test('a decoded ice-arrow impact plays no animation on the Warrior', async st => {
     const {p,npc,channel}=actors(st);
     st.after(()=>p.getCombat().reset());

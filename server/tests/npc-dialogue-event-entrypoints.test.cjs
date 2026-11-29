@@ -4519,10 +4519,16 @@ const wineldaItems = player => [player.getInventory(), player.getEquipment()].ma
 test('Winelda keeps the first-talk twenty-root shortcut and debits only the actual payment', async t => {
   const f = wineldaFixture(t, { roots: 20 }), points = f.player.getAttribute('quest.points') ?? 0;
   const before = wineldaItems(f.player);
+  const casts = [], graphic = f.npc.performGraphic;
+  t.mock.method(f.npc, 'performGraphic', function(cast) {
+    casts.push([cast.getId(), cast.getHeight()]);
+    return Reflect.apply(graphic, this, [cast]);
+  });
   assert.equal(await f.talk(), "I've got you the limpwurt roots!");
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LIMPWURT_ROOT), 20);
   assert.equal(f.quest.getStage(f.player), 10, 'opening the conversation does not grant the teleport');
   await wineldaFinish(f);
+  assert.deepEqual(casts, [[111, 92]], 'capture 106174: she casts on the last continue');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LIMPWURT_ROOT), 0);
   const expected = structuredClone(before);
   for (let slot = 0; slot < expected[0].length; slot++)

@@ -119,14 +119,16 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const ICE_CHEST_TILES = [
     [2710, 9850], [2719, 9838], [2729, 9850], [2747, 9848], [2738, 9835], [2745, 9821],
   ];
-  // Winelda's teleport, as recorded (rsprox capture 106174, rev 242.1, ticks 2063-2074): the camera
-  // turns to the player, who vanishes in smoke, is put down across the lava 8 ticks after the last
-  // continue and gets the camera back 3 ticks later.
+  // Winelda's teleport, as recorded (rsprox capture 106174, rev 242.1, ticks 2063-2074): she casts
+  // and the camera turns to the player, who vanishes in smoke, is put down across the lava 8 ticks
+  // after the last continue and gets the camera back 3 ticks later.
   const WINELDA_LANDING_TILE = { x: 2664, y: 9876, z: 0 };
   const WINELDA_CAMERA_FROM = { x: 2659, y: 9880, height: 1500 };
   const WINELDA_CAMERA_AT = { x: 2654, y: 9875, height: 50 };
   const WINELDA_CAMERA_CUT = { rate: 100, rate2: 232 };
   const WINELDA_CAMERA_PAN = { rate: 3, rate2: 10 };
+  const WINELDA_CAST_SPOTANIM = 111; // teleport_casting
+  const WINELDA_CAST_HEIGHT = 92;
   const SMOKEPUFF_DISAPPEAR_ANIM = 804; // human_smokepuff_tele_disappear
   const SMOKEPUFF_APPEAR_ANIM = 803; // human_smokepuff_tele_appear
   const SMOKEPUFF_SPOTANIM = 86;
@@ -579,7 +581,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   /** Only the root hand-in was recorded; her repeat teleport plays the same scene. */
-  function playWineldaTeleport(player) {
+  function playWineldaTeleport(player, winelda) {
     const { Graphic } = api.core;
     const from = player.getLocation().clone(), to = constructLocation(WINELDA_LANDING_TILE);
     const puff = (at) => player.getPacketSender().sendGlobalGraphic(new Graphic(SMOKEPUFF_SPOTANIM), at);
@@ -587,6 +589,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_AT.height, motion);
     ObstacleRunner.run({ player }, [
       { run: () => {
+        winelda?.performGraphic(Graphic.atHeight(WINELDA_CAST_SPOTANIM, WINELDA_CAST_HEIGHT));
         player.getPacketSender().sendCameraMoveTo(WINELDA_CAMERA_FROM.x, WINELDA_CAMERA_FROM.y,
           WINELDA_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
         lookAt(WINELDA_CAMERA_AT, WINELDA_CAMERA_CUT);
@@ -615,12 +618,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
         if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player)) return;
         takeLimpwurts(player);
         quest.setStage(player, STAGE_CROSSED_LAVA);
-        playWineldaTeleport(player);
+        playWineldaTeleport(player, event.npc);
         return;
       }
       if (stepId === WINELDA_REPEAT_TELEPORT_STEP_ID) {
         if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player)) return;
-        playWineldaTeleport(player);
+        playWineldaTeleport(player, event.npc);
         return;
       }
     }

@@ -51,7 +51,7 @@ function seeded(seed) {
 /** The Queen at the chamber's spawn (south-west 3476, 9498, middle 3478, 9500) and a player beside her. */
 function scene({ form = "ground", playerAt = [3475, 9501], random = seeded(3) } = {}) {
   log.length = 0;
-  const area = { add() {}, remove() {} };
+  const area = { add() {}, remove() {}, entities: [] };
   const player = {
     at: new base.Location(playerAt[0], playerAt[1], 0), hp: 99,
     getLocation: () => player.at, getHitpoints: () => player.hp, isRegistered: () => true, getPrivateArea: () => area,
@@ -80,13 +80,20 @@ function scene({ form = "ground", playerAt = [3475, 9501], random = seeded(3) } 
   const session = { player, area, retime: () => record("retime", true) };
   const fight = new EchoFight.EchoFight(session, npc, random);
   current = fight;
-  return { fight, npc, player };
+  return { fight, npc, player, area };
 }
 
 const run = (fight, ticks) => { for (let i = 0; i < ticks; i++) fight.tick(); };
 const at = (kind, tick) => log.filter((row) => row.kind === kind && (tick === undefined || row.tick === tick));
 const attackSeqs = () => new Set([...ids.melee.map((row) => row.seq), ids.magic.ground.seq, ids.magic.air.seq, ids.ranged.seq, ids.punish.ground, ids.punish.air]);
 const attacks = () => log.filter((row) => row.kind === "seq" && attackSeqs().has(row.value));
+
+test("she comes to within 8 tiles for her first attack, then attacks from where she stands", () => {
+  const { fight } = scene({ playerAt: [3474, 9493] });
+  assert.equal(fight.reach(), 8);
+  fight.engage();
+  assert.equal(fight.reach(), 64);
+});
 
 test("her first attack starts the Echo's time and her charge bar: headbar 34 from 0 to 60 over 720 cycles", () => {
   const { fight } = scene();
@@ -200,6 +207,33 @@ test("the lightning strikes a player on its tiles for 12-33 through prayer, with
   log.length = 0;
   run(fight, 2);
   assert.equal(at("hit").filter((row) => row.value.config?.bypassProtectionPrayer).length, 0, "the outer rings miss her middle");
+});
+
+/** A worker or guardian of the chamber, recording the hits queued on it. */
+function kalphite(name, x, y, size, hp) {
+  const npc = { hp, hits: [], isNpc: () => true, getId: () => base.CacheDefinitions.getNpcId(name), getLocation: () => new base.Location(x, y, 0), getSize: () => size,
+    getHitpoints: () => npc.hp, getCombat: () => ({ getHitQueue: () => ({ addPendingHit: (hit) => npc.hits.push({ hit, tick: current.tickCount }) }) }) };
+  return npc;
+}
+
+test("her lightning kills a worker on a struck tile as it strikes, and a guardian the tick after; others are untouched", () => {
+  const { fight, area } = scene({ random: seeded(4) });
+  // The first strike (24 + 2) is round her, rings 3-6 from her middle (3478, 9500).
+  const worker = kalphite("kalphite_worker_chamber", 3482, 9500, 2, 40);
+  const guardian = kalphite("kalphite_lord_chamber", 3470, 9498, 4, 170);
+  const clear = kalphite("kalphite_worker_chamber", 3490, 9500, 2, 40);
+  area.entities = [worker, guardian, clear];
+  fight.engage();
+  run(fight, 27);
+  assert.deepEqual(worker.hits.map((row) => [row.tick, row.hit.config.damage]), [[26, 40]]);
+  assert.deepEqual(guardian.hits.map((row) => [row.tick, row.hit.config.damage]), [[27, 170]]);
+  assert.equal(clear.hits.length, 0);
+});
+
+test("the molt's legs turn to the side of her the player is on: south 0, west 1, north 2, east 3", () => {
+  const fp = EchoFight.footprint({ getLocation: () => new base.Location(3476, 9498, 0), getSize: () => 5 });
+  const side = (x, y) => EchoFight.legsRotation(fp, new base.Location(x, y, 0));
+  assert.deepEqual([side(3478, 9497), side(3475, 9500), side(3478, 9503), side(3481, 9500)], [0, 1, 2, 3]);
 });
 
 test("airborne special: six casts 3 ticks apart from 2 after the screech, each a shadowed line toward the player struck 2 ticks later", () => {

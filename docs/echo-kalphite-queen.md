@@ -42,8 +42,10 @@ Ticks are game ticks; cycles are client cycles (30 a tick).
 | Charge bar | headbar 34, 0 to 60 over 720 cycles, from her first attack in a form or after a special (158 of 158); full after 24 ticks (85 of 85) she says "Bzzzz!" and the bar goes |
 | Crawling special | 5 casts 2 ticks apart from the screech (`kalphite_lightning_dupe` + `echo_kalphite_glow`, area sounds 557 and 559 delayed 60), each striking 2 ticks later with `echo_akkha_lightning` on rings 3-6 from her middle, then 0-2, alternately (82 inner, 122 outer strikes), 3 cycles a ring; she attacks again 13 ticks after the screech |
 | Airborne special | 6 casts 3 ticks apart from 2 ticks after the screech (`kalphite_queen_ranged_attack_dupe` + `echo_kalphite_queen_glow`), each facing a point 5 tiles past the player in the nearest of eight directions from her middle (241 of 243) and sending `gargboss_debris_shadow_60_small` on a 3-wide line to it, struck by the lightning on the same tiles 2 ticks later (242 of 243); she attacks again 23 ticks after the screech |
-| Lightning damage | a player on a struck tile at the end of the tick before: 12-33 with `echo_kalphite_glow_impact`, through prayer (83 of 83 crawling, 43 of 43 airborne) |
-| Molt | as the normal Queen: death animation 4 ticks after her last hit (38 of 40), the molt 4 ticks later (40 of 40), with `kalphite_update_flying_queen_emerge_echo_spotanim` and the loc `kalphite_update_queen_emerging_legs_echo` on her tile for 9 ticks, area sound 552; the bar goes 13 ticks into the molt and the airborne form attacks at 14 (40 of 40) |
+| Lightning damage | a player on a struck tile at the end of the tick before: 12-33 with `echo_kalphite_glow_impact`, through prayer (83 of 83 crawling, 43 of 43 airborne). It kills the chamber's kalphites outright: a worker with a tile struck on the strike's tick (41 matched to a strike), a guardian the tick after (9 of 12); all 71 worker and 10 guardian deaths came during her specials |
+| Molt | as the normal Queen: death animation 4 ticks after her last hit (38 of 40), the molt 4 ticks later (40 of 40), with `kalphite_update_flying_queen_emerge_echo_spotanim` and the loc `kalphite_update_queen_emerging_legs_echo` on her tile, turned to the side of her the player is on (south 0, west 1, north 2, east 3: 36 of 40) for 9 ticks, area sound 552; the bar goes 13 ticks into the molt and the airborne form attacks at 14 (40 of 40) |
+| Movement | she comes to the player for her first attack (0-17 steps), then holds her ground: at most 2 steps in 38 of 40 fights, piercing from as far as 27 tiles |
+| Minions | the chamber's guardians bite the player (all 40 fights); workers hatch from the eggs (35 of 40) |
 | Levels | crawling 499, airborne 748 (the Echo profiles), each form in its own Echo model |
 
 Ours:
@@ -53,7 +55,6 @@ Ours:
 - The airborne line's tiles: each step from her middle to its end and the two beside it across the
   line. That matches live's tiles exactly in 39 of 243 casts and leaves out at most 3 of them in 138;
   live's exact rule is not known. South for a player on her middle.
-- The legs' rotation: 1, as in 23 of 40 molts (0 in 12, 2 in 3, 3 in 2).
 - The piercing message on every piercing attack (live left it out twice of 20, each 4 ticks after another).
 - The melee animation's choice: jaws twice as often as claws, as recorded.
 - Protect from Melee and Protect from Missiles stop the Queen's melee and spines as they do other

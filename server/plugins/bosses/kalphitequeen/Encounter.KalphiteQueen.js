@@ -143,7 +143,8 @@ function defineTypes() {
     }
 
     type() { return this.attackType; }
-    attackDistance() { return 8; }
+    // An Echo Queen holds her ground once engaged (EchoFight.KalphiteQueen.js).
+    attackDistance(character) { return character?.__echoKq?.fight?.reach?.() ?? 8; }
 
     start(character, target) {
       // An Echo Queen attacks on her fight's tick (EchoFight.KalphiteQueen.js); the engine only brings her in.

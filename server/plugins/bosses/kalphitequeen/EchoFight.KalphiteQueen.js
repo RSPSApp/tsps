@@ -14,9 +14,10 @@
  *   (3 to 6 tiles out from her middle) and under her (0 to 2) in turn, starting and ending round
  *   her; airborne, six casts 3 ticks apart, from 2 ticks after the screech, each a 3-wide line
  *   toward the player, shadowed as it is cast and struck 2 ticks later. A player on a struck tile
- *   takes 12-33 through prayer. She attacks again 13 ticks after the screech crawling, 23 airborne,
- *   and the bar fills again from that attack.
- * - Her molt (Encounter.KalphiteQueen.js) shows the Echo's emerging graphic and legs; the airborne
+ *   takes 12-33 through prayer; a worker there is killed, a guardian the tick after. She attacks
+ *   again 13 ticks after the screech crawling, 23 airborne, and the bar fills again from that attack.
+ * - Her molt (Encounter.KalphiteQueen.js) shows the Echo's emerging graphic and legs, turned to the
+ *   side of her the player is on; the airborne
  *   form attacks 14 ticks after it starts.
  * It runs on its own tick task: the Queen's combat method gives an Echo Queen no attack of its own.
  */
@@ -71,6 +72,7 @@ function resolveIds() {
       air: { seq: lookup("seq", special.air.seq), spotanim: lookup("spotanim", special.air.spotanim) },
     },
     molt: { spotanim: lookup("spotanim", molt.spotanim), legs: lookup("loc", molt.legs) },
+    kills: new Map(special.kills.map(([name, ticks]) => [lookup("npc", name), ticks])),
     room: data.room.map((name) => lookup("npc", name)),
   };
   return ids;
@@ -166,6 +168,14 @@ function landingTicks(cycles) {
   return Math.max(1, Math.floor((cycles - data.flight.hitLead) / CYCLES_PER_TICK));
 }
 
+/** The legs' rotation: the side of her the player is on, as she faces them. */
+function legsRotation(fp, at) {
+  const dx = at.getX() - fp.cx;
+  const dy = at.getY() - fp.cy;
+  const side = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "east" : "west") : (dy > 0 ? "north" : "south");
+  return data.molt.legsRotation[side];
+}
+
 function randomInt(low, high, random) {
   return low + Math.floor(random() * (high - low + 1));
 }
@@ -221,6 +231,11 @@ class EchoFight {
     const player = this.player;
     return !!player && player.isRegistered?.() !== false && player.getHitpoints() > 0
       && player.getPrivateArea?.() === this.session.area;
+  }
+
+  /** How far the combat engine lets her attack from: her approach until she has engaged, then the whole chamber. */
+  reach() {
+    return this.engaged ? data.engagedReach : data.engageDistance;
   }
 
   /** The combat engine found her target in range: her first attack in this form, and the Echo's time starts. */
@@ -422,10 +437,11 @@ class EchoFight {
     this.at(data.special.strikeTicks, () => this.strike(tiles));
   }
 
-  /** The lightning lands: a player standing on any of its tiles is struck through prayer. */
+  /** The lightning lands: a player standing on any of its tiles is struck through prayer, a kalphite there killed. */
   strike(tiles) {
     if (!this.present()) return;
     this.tileGraphics(ids.special.lightning, tiles);
+    this.strikeKalphites(tiles);
     const at = this.player.getLocation();
     if (!tiles.some((tile) => tile.x === at.getX() && tile.y === at.getY())) return;
     const [low, high] = data.special.damage;
@@ -433,6 +449,29 @@ class EchoFight {
       { delay: 0, damage: randomInt(low, high, this.random), rollAccuracy: false, bypassProtectionPrayer: true, experience: false }));
     this.player.performGraphic(new core.Graphic(ids.special.impact));
     this.sound(data.special.impactSound);
+  }
+
+  /** Workers and guardians with any tile struck die of it, outright. */
+  strikeKalphites(tiles) {
+    const struck = new Set(tiles.map((tile) => key(tile.x, tile.y)));
+    // The instance's own NPCs: the copied guardians and the workers hatched in it.
+    for (const npc of this.session.area?.entities ?? []) {
+      if (!npc.isNpc?.()) continue;
+      const ticks = ids.kills.get(npc.getId?.());
+      if (ticks === undefined || npc.getHitpoints() <= 0) continue;
+      const fp = footprint(npc);
+      let on = false;
+      for (let dx = 0; dx < fp.size && !on; dx++) for (let dy = 0; dy < fp.size && !on; dy++) on = struck.has(key(fp.x + dx, fp.y + dy));
+      if (!on) continue;
+      if (ticks > 0) this.at(ticks, () => this.killKalphite(npc));
+      else this.killKalphite(npc);
+    }
+  }
+
+  killKalphite(npc) {
+    if (npc.getHitpoints() <= 0 || this.stopped) return;
+    npc.getCombat().getHitQueue().addPendingHit(new core.PendingHit(this.npc, npc, style("MAGIC"),
+      { delay: 0, damage: npc.getHitpoints(), rollAccuracy: false, bypassProtectionPrayer: true, experience: false }), core.World.getProcessCycle());
   }
 
   // ------------------------------------------------------------------ the molt and the end
@@ -450,7 +489,7 @@ class EchoFight {
     const fp = footprint(this.npc);
     this.npc.performGraphic(new Graphic(ids.molt.spotanim));
     this.areaSound(molt.sound, fp.x, fp.y, fp.z, 0, molt.soundRange);
-    this.legs = new GameObject(ids.molt.legs, new Location(fp.x, fp.y, fp.z), molt.legsShape, molt.legsRotation, this.session.area ?? null);
+    this.legs = new GameObject(ids.molt.legs, new Location(fp.x, fp.y, fp.z), molt.legsShape, legsRotation(fp, this.player.getLocation()), this.session.area ?? null);
     ObjectManager.register(this.legs, true);
     this.at(molt.legsTicks, () => this.clearLegs());
     this.at(molt.firstAttackTicks - 1, () => this.npc.removeHeadbar?.(data.special.headbar));
@@ -520,4 +559,4 @@ function begin(session, npc, random) {
   return fight;
 }
 
-module.exports = { BOSS, init, begin, resolveIds, EchoFight, ringTiles, lineTiles, aimAt, distanceFrom, footprint, flightCycles, landingTicks, data };
+module.exports = { BOSS, init, begin, resolveIds, EchoFight, ringTiles, lineTiles, aimAt, distanceFrom, footprint, flightCycles, landingTicks, legsRotation, data };

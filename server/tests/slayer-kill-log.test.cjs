@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/slayer-kill-log.test.cjs
 //
-// The Slayer Kill Log (docs/slayer.md): the 54 captured rows (rsprox 4083, rev 242), the per-monster counts
+// The Slayer Kill Log (docs/slayer.md): the 54 captured rows (rsprox 4083, 237.1), the per-monster counts
 // and streak that feed them, and the kill_log interface the boss log already owns.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -148,6 +148,18 @@ test("a reset zeroes that row's streak and keeps its kills", () => {
   Log.provideRows(after);
   const reset = after.rows.find((entry) => entry.name === "Aberrant spectres");
   assert.deepEqual({ count: reset.count, streak: reset.streak }, { count: 3, streak: 0 });
+});
+
+test("the worn ring's own Log row opens the same log (#6967 review)", () => {
+  const p = player();
+  const worn = { player: p, item: null, action: "Log", handled: false };
+  Log.jewelleryAction(worn);
+  assert.equal(worn.handled, true);
+  assert.equal(p.sent.length, 1);
+  const [script, names, kills, streaks, title] = p.sent[0];
+  assert.equal(script, KillLog.KILLCOUNTS_SCRIPT);
+  assert.equal(title, "Slayer Kill Log");
+  assert.deepEqual(names, ROWS.rows.map((row) => row.name));
 });
 
 test("the ring's and gem's Log opens the kill log with the slayer rows, and the boss log is unchanged", () => {

@@ -484,12 +484,13 @@ Konar's lines are the Wiki's.
 
 ## Slayer Kill Log
 
-The gem's Log and the ring's Rub → Open Log open the `kill_log` interface (549) with 54 Slayer rows
+The gem's Log, the ring's Rub → Open Log and worn Log, the helmet's Log and the POH adventure log's
+"Slayer log" all open the `kill_log` interface (549) with 54 Slayer rows
 under the title "Slayer Kill Log" (Log.Slayer.js). Rows and columns are captured, not derived: rsprox
 2905 (rev 230) shows the open (`if_opensub com=161:16 id=549`, `if_setevents_v1 com=549:16 start=0
 end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills array and a streak array —
-which rev 242's script 9525 takes. Rev 242's own capture (rsprox 4083) passes the same script 54
-rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
+which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
+call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
 and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
 the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
 `slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes

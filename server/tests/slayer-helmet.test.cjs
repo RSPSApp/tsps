@@ -528,6 +528,22 @@ test("a worn Slayer helmet's Check is its worn option, not the inventory's Disas
   assert.equal(option(149, 3), "Check");
 });
 
+test("the helmet's Log opens the Slayer Kill Log instead of doing nothing (#6967 review)", (t) => {
+  const player = createPlayer({ inventory: [ItemIdentifiers.SLAYER_HELMET] });
+  const log = itemActions.get("Slayer helmet").Log;
+  assert.equal(typeof log, "function");
+  events.length = 0;
+  // With nothing answering kill-log:open the click is not consumed...
+  assert.equal(log({ player, item: player.items[0] }), false);
+  assert.deepEqual(events.at(-1), ["kill-log:open", { player, log: "slayer", handled: false }]);
+  // ...and when the interface plugin answers, it is.
+  const hook = (request) => { request.handled = true; };
+  customHooks.set("kill-log:open", [hook]);
+  t.after(() => customHooks.delete("kill-log:open"));
+  assert.equal(log({ player, item: player.items[0] }), true);
+  assert.equal(events.filter(([name]) => name === "kill-log:open").length, 2);
+});
+
 const CHARGED_MASKS = [
   ItemIdentifiers.BLACK_MASK_1_, ItemIdentifiers.BLACK_MASK_2_, ItemIdentifiers.BLACK_MASK_3_,
   ItemIdentifiers.BLACK_MASK_4_, ItemIdentifiers.BLACK_MASK_5_, ItemIdentifiers.BLACK_MASK_6_,

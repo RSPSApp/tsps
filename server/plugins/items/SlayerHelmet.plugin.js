@@ -430,6 +430,16 @@ function notBuilt() {
   return true;
 }
 
+/**
+ * Log: the Slayer Kill Log (`kill_log`), which the gem, the ring and the helmet all open. The
+ * interface belongs to KillLog.plugin.js, so the click is handed to it rather than drawn here.
+ */
+function openKillLog(event) {
+  const open = { player: event.player, log: "slayer", handled: false };
+  pluginApi.emitCustomEvent("kill-log:open", open);
+  return open.handled;
+}
+
 /** Disassemble: the helmet's own black mask, the components and any recolour's head. */
 function disassemble(event) {
   const { player, item } = event;
@@ -745,8 +755,9 @@ module.exports = {
     api.onItemOnItem(imbue, { noted: false });
     api.onItemOnItem(assemble, { noted: false });
     api.onItemOnItem(recolour, { noted: false });
-    // Partner and Log aren't built; handling them keeps the worn click from taking the helmet off.
-    const actions = { Disassemble: disassemble, Check: check, Partner: notBuilt, Log: notBuilt };
+    // Partner isn't built (co-op Slayer, #6960); the Log is the Slayer Kill Log, and handling both
+    // keeps the worn click from taking the helmet off.
+    const actions = { Disassemble: disassemble, Check: check, Partner: notBuilt, Log: openKillLog };
     for (const name of HELMET_NAMES) api.onItemAction(name, actions);
     for (const name of CHARGED_MASK_NAMES) api.onItemAction(name, { Uncharge: uncharge });
     for (const name of IMBUED_MASK_NAMES) api.onItemAction(name, { Uncharge: unimbue });

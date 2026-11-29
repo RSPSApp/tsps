@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 24 · ⚠️ passed with issues: 24 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 53 · untested: 81
+199 quests · ✅ passed: 23 · ⚠️ passed with issues: 25 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 53 · untested: 81
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -33,7 +33,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 3 |
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 6 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
-| [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
+| [Clock Tower](clock-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | Cold War | untested |  |  |  |  |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |
@@ -167,7 +167,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | untested |  |  |  |  |
 | [The Final Dawn](the-final-dawn/README.md) | untested |  |  |  |  |
-| [The Forsaken Tower](the-forsaken-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
+| [The Forsaken Tower](the-forsaken-tower/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | The Fremennik Exiles | untested |  |  |  |  |
 | The Fremennik Isles | untested |  |  |  |  |
 | [The Fremennik Trials](fremennik-trials/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-opus-5-5 | 2 |

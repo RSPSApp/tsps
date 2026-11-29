@@ -44,8 +44,7 @@ module.exports = function attachForsakenTowerRefinery(api, ft) {
   const MUST_CLEANSE = "You attempt to activate the refinery but nothing happens. A warning on the control panel reads 'Foreign objects detected, refinery must be cleansed'.";
   const CLEANSED = "You pour the fluid into the refinery. The warning on the control panel disappears.";
   const ACTIVATED = "You activate the refinery.";
-  // Ours: a wrong fluid is in no recording; the Wiki says it hurts and poisons (amounts differ
-  // between its pages), which is not played here.
+  // Ours: a wrong fluid is in no recording, so its line is ours; the hit and poison are the Wiki's (cleanse).
   const WRONG_FLUID = "You pour the fluid into the refinery, but the warning on the control panel remains.";
   const WRONG_FLUID_MAX_HIT = 40;
   const NEED_FLUID = "You need some fluid to cleanse the refinery.";

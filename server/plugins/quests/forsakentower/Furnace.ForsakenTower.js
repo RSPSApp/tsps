@@ -19,9 +19,9 @@ module.exports = function attachForsakenTowerFurnace(api, ft) {
   const FURNACE = Object.freeze({ NONE: 0, INSPECTED: 1, CONTAINER_FOUND: 2, COOLED: 3, LIT: 4 });
   const CAPACITY = Object.freeze({ small: 5, large: 8 });
   const COOLANT_NEEDED = 4;
-  const LIGHT_TICKS = 4;
+  const LIGHT_TICKS = 4; // "You attempt to light the furnace..." at t27894, lit at t27898
   const EARLY_LIGHT_SHARE = 0.4;
-  const { Skill } = api.core; // "You attempt to light the furnace..." at t27894, lit at t27898
+  const { Skill } = api.core;
 
   const JUGS_MENU = "There are some coolant jugs in the cupboard.";
   // Ours: the tinderbox cupboard (lovaquest_tower_shelves_tinderbox) is in no recording; the Wiki

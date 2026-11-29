@@ -7,6 +7,7 @@
  *  - Common: the mode's data file and who is playing it
  *  - Account: login, a new character's start, Ironman, rates
  *  - Grid: tile progress, the client's variables, the grid interface and reward claims
+ *  - Rates: Slayer points, minigame points and boosted drops
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
@@ -25,5 +26,6 @@ module.exports = {
     if (!Common.init(api)) return;
     require("./gridmaster/Account.GridMaster")(api);
     require("./gridmaster/Grid.GridMaster")(api);
+    require("./gridmaster/Rates.GridMaster")(api);
   },
 };

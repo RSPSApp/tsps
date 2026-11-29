@@ -127,6 +127,16 @@
   "ironmanMode": "ironman",
   "_xp": "Wiki: +400% XP (5x); each claimed XP reward adds its own percentage (reward column xp_boost_percentage_all_stat).",
   "xpBasePercent": 400,
+  "_rates": "Wiki 'Grid Master' and 'Update:Grid Master - Out Today!'. Minigame points: x4 as the client's own Event Details panel (script 8149) and the Wiki's main page say; the launch post and the Wiki's Guide say x8.",
+  "rates": {
+    "slayerPoints": 5,
+    "farmingGrowth": 5,
+    "drops": 8,
+    "_drops": "Wiki Grid_Master/Boosted_drops: the Raging Echoes rows of league-boosted-drops.json (type 5) and that file's rows marked 1001, the newer content only Grid Master's page lists.",
+    "dropRows": [5, 1001],
+    "minigamePoints": 4,
+    "minigames": ["aerial-fishing", "barbarian-assault", "brimhaven-agility-arena", "castle-wars", "fossil-island", "giants-foundry", "guardians-of-the-rift", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "motherlode-mine", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "volcanic-mine", "warriors-guild"]
+  },
   "messages": {
     "_source": "Written by this server; live's are unknown.",
     "claimed": "You claim your reward: {name}.",

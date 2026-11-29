@@ -44,13 +44,15 @@ function claimed(...names) {
 }
 
 /** Perks with no league relic effect to take: docs/gridmaster.md lists them as not built. */
-const NOT_BUILT = ["bottomless-brew", "exposure", "guardian", "minimum-potential", "rune-saviour", "spiky-aura"];
+const NOT_BUILT = ["guardian"];
+/** The five Perks.GridMaster builds itself. */
+const OWN = ["bottomless-brew", "exposure", "minimum-potential", "rune-saviour", "spiky-aura"];
 
 test("every perk reward is a league relic's effect, but those listed as not built", () => {
   const effects = Object.values(Relics.data.effects).flatMap((effect) => [effect?.key, ...(effect?.aliases ?? [])]);
   const perks = [...new Set(grid.slots.flat().filter((reward) => reward.relic).map((reward) => Grid.relicKey(reward.name)))];
   assert.equal(perks.length, 23);
-  assert.deepEqual(perks.filter((key) => !effects.includes(key)).sort(), NOT_BUILT);
+  assert.deepEqual(perks.filter((key) => !effects.includes(key) && !OWN.includes(key)).sort(), NOT_BUILT);
 });
 
 test("a claimed perk's effect is on, whichever league lists it; others are off", () => {
@@ -76,4 +78,71 @@ test("the perks that hand out items name them in their relic", () => {
     const relic = Relics.catalog(5).tiers.flatMap((tier) => tier.relics).find((entry) => entry.key === key);
     assert.equal(relic?.grants?.length, count, key);
   }
+});
+
+const Perks = require("../plugins/modes/gridmaster/Perks.GridMaster");
+const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
+
+function perkApi(reflectable = true) {
+  GridCommon.init({ ...api, core: {
+    CacheDefinitions, ItemDefinition,
+    HitDamage: class { constructor(damage) { this.damage = damage; } markReflected() { return this; } setSource() { return this; } },
+    HitMask: { RED: 1 },
+    CombatFactory: { canReceiveRecoil: () => reflectable },
+  } });
+}
+
+test("Bottomless Brew keeps a dose, but not of the Wiki's exceptions or without the perk", () => {
+  perkApi();
+  const ask = (player, name) => { const dose = { player, name, keep: false }; Perks.keepDose(dose); return dose.keep; };
+  assert.equal(ask(claimed("Bottomless Brew"), "Saradomin brew"), true);
+  assert.equal(ask(claimed("Bottomless Brew"), "Guthix rest"), false);
+  assert.equal(ask(claimed(), "Saradomin brew"), false);
+});
+
+test("Minimum Potential lifts a hit of 0-4 to 5 and leaves others; Exposure adds half to a special", () => {
+  perkApi();
+  const hit = (perk, damage, special = false, maximum = 40) => {
+    const event = { attacker: { ...claimed(perk), isSpecialActivated: () => special }, damage, maximum };
+    Perks.rolled(event);
+    return event.damage;
+  };
+  assert.equal(hit("Minimum Potential", 0), 5);
+  assert.equal(hit("Minimum Potential", 4), 5);
+  assert.equal(hit("Minimum Potential", 12), 12);
+  assert.equal(hit("Minimum Potential", 0, false, 0), 0, "nothing to roll");
+  const random = Math.random;
+  try {
+    Math.random = () => 0.1;
+    assert.equal(hit("Exposure", 21, true), 31);
+    assert.equal(hit("Exposure", 21, false), 21);
+    Math.random = () => 0.9;
+    assert.equal(hit("Exposure", 21, true), 21);
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("Rune Saviour: runes are not needed, magic charges are kept, other items and charges are not", () => {
+  perkApi();
+  const player = claimed("Rune Saviour");
+  const bypass = (name) => { const event = { player, runeId: CacheDefinitions.getObjId(name), bypass: null }; Perks.noRunes(event); return event.bypass; };
+  assert.equal(bypass("firerune"), true);
+  assert.equal(bypass("bronze_arrow"), null);
+  const charge = (magic) => { const request = { player, magic, skip: false }; Perks.keepCharge(request); return request.skip; };
+  assert.equal(charge(true), true);
+  assert.equal(charge(undefined), false);
+});
+
+test("Spiky Aura reflects a quarter of the damage taken, rounded up, unless the attacker is immune", () => {
+  const taken = (damage, reflectable = true) => {
+    perkApi(reflectable);
+    const reflected = [];
+    const attacker = { getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => reflected.push(hit.damage) }) }) };
+    Perks.reflect({ attacker, target: claimed("Spiky Aura"), hit: { getTotalDamage: () => damage } });
+    return reflected;
+  };
+  assert.deepEqual(taken(21), [6]);
+  assert.deepEqual(taken(0), []);
+  assert.deepEqual(taken(21, false), []);
 });

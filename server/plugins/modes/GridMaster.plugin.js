@@ -9,6 +9,7 @@
  *  - Grid: tile progress, the client's variables, the grid interface and reward claims
  *  - Rates: Slayer points, minigame points and boosted drops
  *  - Rewards: all diaries, all combat achievements and the Event lamps
+ *  - Perks: the perks that are no league relic's
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
@@ -29,5 +30,6 @@ module.exports = {
     require("./gridmaster/Grid.GridMaster")(api);
     require("./gridmaster/Rates.GridMaster")(api);
     require("./gridmaster/Rewards.GridMaster")(api);
+    require("./gridmaster/Perks.GridMaster")(api);
   },
 };

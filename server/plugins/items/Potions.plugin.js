@@ -2236,7 +2236,10 @@ function handlePotionDrink(player, itemId, slot) {
     && entry.replacementId === entry.potion.emptyItemId
     && player.getPacketSender().getVarbit?.(AUTO_SMASH_VIALS_VARBIT) === 1;
   const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
-  inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
+  // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew).
+  const dose = { player, itemId, name: entry.potion.name, keep: false };
+  pluginApi.emitCustomEvent("potions:dose", dose);
+  if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading
   // potion." and its doses-left lines, the beer and cider lines, "You have finished your potion."
   // and the vial-smash line all as type=spam. A `{ text, game: true }` line is a game message
@@ -2263,6 +2266,8 @@ function handlePotionDrink(player, itemId, slot) {
       if (index === 0) countSip(player, itemId);
     });
     if (messages.length === 0) countSip(player, itemId);
+  } else if (dose.keep) {
+    // Nothing was used up: no doses-left or finished line.
   } else if (smashVial) {
     // The finished line, then the smash (rsprox 236/03932.txt:72353-72354, 237/01104.txt:464410; 62 recorded).
     spam("You have finished your potion.");

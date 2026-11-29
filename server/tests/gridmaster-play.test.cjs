@@ -33,6 +33,8 @@ function makeApi(config) {
     onCanGainExperience: (handler) => hooks.xp.push(handler),
     onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
     onItemAction: (name, actions) => hooks.commands.set(`item:${name}`, actions),
+    onSpellRuneBypass: () => {},
+    onCombatHitResolved: () => {},
     registerCommand: (name, handler) => hooks.commands.set(name, handler),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
     emitCustomEvent: (name, payload) => {

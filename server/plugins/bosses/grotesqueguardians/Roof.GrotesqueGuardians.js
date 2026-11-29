@@ -107,12 +107,7 @@ class Roof {
 
   /** The bell: both statues come down and the fight starts. */
   start() {
-    if (this.echo && !this.echo.token) {
-      const claim = { player: this.player, boss: "grotesque-guardians", token: null };
-      Common.api.emitCustomEvent("echo-boss:claim", claim);
-      if (!claim.token) return;
-      this.echo.token = claim.token;
-    }
+    if (this.echo) return;
     const { ids, data } = Common;
     const sender = this.player.getPacketSender();
     sender.sendVarbit(ids.varbits.duskStatueHidden, 1);
@@ -146,6 +141,17 @@ class Roof {
     this.fight = new EchoFight(this, this.dusk);
     this.startedAt = Common.core.World.getProcessCycle();
     this.idleSince = null;
+  }
+
+  /**
+   * A dying Echo gargoyle in its Echo death form (the death stubs' models, as live sends them);
+   * a refusal leaves its last look rather than stopping the death.
+   */
+  redressEcho(npc, role) {
+    if (!this.echo?.token || !npc) return;
+    const request = { player: this.player, boss: ECHO_BOSS, role, npc, token: this.echo.token, configured: false };
+    Common.api.emitCustomEvent("echo-boss:configure", request);
+    if (request.configured) npc.__ggRole = role;
   }
 
   /** Every Guardian of this roof's fight, alive or dying. */
@@ -399,6 +405,8 @@ function ringBell({ player, objectId, object, option }) {
   if (!Common.ids.locs.bell.includes(objectId)) return false;
   const roof = roofOf(player);
   if (!roof) return true;
+  // An Echo visit's bell does nothing: a new Echo starts from the entrance.
+  if (roof.echo) return true;
   if (roof.fighting()) {
     player.sendMessage(Common.message("concentrate"));
     return true;

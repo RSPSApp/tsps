@@ -784,6 +784,7 @@
         "orb": "leagues_6_gargboss_standard_ranged_projectile",
         "blast": "leagues_6_gargboss_stun_ranged_projectile",
         "blastImpact": "windwave_impact",
+        "stoned": "gargoyle_stoning_impact",
         "shadow90": "gargboss_debris_shadow_90",
         "shadow120": "gargboss_debris_shadow_120",
         "shadow150": "gargboss_debris_shadow_150"
@@ -808,22 +809,21 @@
       "moveTicks": 4,
       "closeFadeTicks": 2
     },
-    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90%, Definitely Not Dusk on the hit that takes him below about 65% (his bar at 36-39 of 60), and phase 2 begins 3 ticks after the hit that takes him to about 35% (his bar at 20-23 of 60, never below a third). The recorded thresholds are used.",
+    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (16; his bar at 36-39 of 60), and phase 2 begins on the hit that takes him below a third (19 of 19, the first hitsplat of the tick; his bar at 20-23 of 60). The recorded thresholds are used.",
     "phases": {
       "dawnBelow": 0.9,
       "dndBelow": 0.65,
-      "phase2AtOrBelow": 0.35,
-      "phase2DelayTicks": 3
+      "phase2Below": 0.3333333
     },
     "dusk": {
       "_attacks": "Recorded: his first attack 6 ticks after the player arrives, then one every 6; the cone when the player was beside one of his sides on the tick before, the orbs otherwise (diagonal or 2+ tiles away), in every recorded attack.",
       "firstAttackTicks": 6,
       "attackTicks": 6,
-      "afterPhase2Ticks": 6,
-      "_afterPhase2Ticks_ours": "his first attack after the jump",
+      "_afterPhase2Ticks": "recorded: his first attack after the leap 9-14 ticks on, 11 in 8 of 19",
+      "afterPhase2Ticks": 11,
       "seqDelay": 15,
       "cone": {
-        "_note": "Wiki: 25-32, not reduced by prayer. Recorded: beside a side, a row of 3 then a row of 5 centred on the player; beside a corner tile, a fan of 2, 3 and 4 tiles out from that corner. The rows light 10 cycles apart; a player still on one the tick after the attack is hit the tick after that.",
+        "_note": "Wiki: 25-32, not reduced by prayer. Recorded: beside a side, a row of 3 then a row of 5 centred on the player; beside a corner tile, a fan of 2, 3 and 4 tiles out from that corner. The rows light 10 cycles apart; a player still on one the tick after the attack is hit the tick after that (59 of 61).",
         "min": 25,
         "max": 32,
         "rowDelay": 10,
@@ -841,11 +841,12 @@
         "flightPerTile": 5,
         "startHeight": 200,
         "endHeight": 124,
-        "_flight_ours": "flight = 10 + 5 a tile, fitted to the recorded 15-35 cycles over 3-4 tiles"
+        "_flight_ours": "flight = 10 + 5 a tile, fitted to the recorded 15-50 cycles"
       },
       "line": {
-        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 tiles, 10 cycles a tile; a fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before. Recorded: a player on the line and in the cone takes the cone hit and two flame hits (15-20 each; Wiki max 20).",
+        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after takes two flame hits the tick after that, in the cone or not (15-20 each; Dusk (Echo)'s infobox: flame wall 20).",
         "length": 8,
+        "width": 0.71,
         "stepDelay": 10,
         "fireTicks": 15,
         "hits": 2,
@@ -878,7 +879,7 @@
       "_ours": "the minimum and how often (the normal fight's cadence)"
     },
     "dawn": {
-      "_note": "Wiki: three stone blasts every 12 ticks (every 6 from phase 2), two round the player and one on their tile, up to 12 each (1 with Protect from Missiles), frozen 4 ticks; a kick of up to 14 when the player stands beside her. Recorded: she can be attacked 8 ticks after she appears and attacks 8 ticks after that; each blast flies 35 + 10 cycles a tile, its shadow the shortest of 90/120/150 cycles that lasts until it lands.",
+      "_note": "Wiki: three stone blasts every 12 ticks (every 6 from phase 2), two round the player and one on their tile, up to 12 each (1 with Protect from Missiles), frozen 4 ticks; a kick of up to 14 when the player stands beside her. Recorded: she can be attacked 8 ticks after she appears and attacks 8 ticks after that; each blast flies about 35 + 10 cycles a tile, its shadow the shortest of 90/120/150 cycles that lasts until it lands.",
       "flyAfterTicks": 4,
       "activeTicks": 8,
       "firstAttackTicks": 8,
@@ -905,7 +906,7 @@
       ]
     },
     "dnd": {
-      "_note": "Wiki: debris every 12 ticks (every 6 from phase 2), each rock on one tile, 10-17 and a 12-tick stun on a hit. Recorded: he can be attacked 8 ticks after he appears and drops 9-11 rocks (8 once in 160 volleys) 4 ticks after that, each falling as the normal fight's rockfall does.",
+      "_note": "Wiki: debris every 12 ticks (every 6 from phase 2), each rock on one tile, 10-17 and a 12-tick stun on a hit. Recorded: he can be attacked 8 ticks after he appears and drops 9-11 rocks (8 in 5 of 160 volleys) 4 ticks after that, each falling as the normal fight's rockfall does; a rock hits the player who stood on its tile at the end of the tick before it lands (every recorded hit; none for a step onto it on the landing tick).",
       "jumpAfterTicks": 4,
       "activeTicks": 8,
       "firstAttackTicks": 4,
@@ -916,12 +917,14 @@
       "max": 17,
       "stunTicks": 12
     },
-    "_death": "Recorded: Dusk's death takes Dawn and Definitely Not Dusk with him; theirs play at once, his smash 3 ticks on; Definitely Not Dusk goes 4 ticks after, Dawn 5, Dusk 7, when the kill count, the time, the statues and the loot (on his middle tile) come. Fight duration is sent the tick he dies.",
+    "_death": "Recorded: Dusk's death takes Dawn and Definitely Not Dusk with him a tick later (17 of 19): Definitely Not Dusk's smash at 1, Dawn's death at 1 and smash at 2, his own smash at 3; Definitely Not Dusk gone at 5, Dawn at 6, Dusk at 7, when the kill count, the time, the statues and the loot (on his middle tile) come. Fight duration is sent the tick he dies.",
     "death": {
       "duskSmashTicks": 3,
-      "dawnSmashTicks": 1,
-      "dndGoneTicks": 4,
-      "dawnGoneTicks": 5
+      "dndSmashTicks": 1,
+      "dawnDeathTicks": 1,
+      "dawnSmashTicks": 2,
+      "dndGoneTicks": 5,
+      "dawnGoneTicks": 6
     }
   }
 }

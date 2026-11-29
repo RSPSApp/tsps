@@ -56,7 +56,8 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     getMaxHitpoints: () => max,
     performAnimation: (anim) => npc.anims.push(anim.getId?.() ?? anim),
     setUntargetable: (value) => { npc.untargetable = value; },
-    setFaceAngle: () => {},
+    faceAngle: undefined,
+    setFaceAngle: (angle) => { npc.faceAngle = angle; },
     setMobileInteraction: (mobile) => { npc.interacting = mobile; },
     setHitpointsLocked: () => {},
     getCombat: () => ({ reset: () => {} }),
@@ -69,7 +70,7 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
 function fakePlayer(x, y) {
   let tile = loc(x, y);
   const player = {
-    damage: [], messages: [], said: [], varbits: {}, sounds: [], tileGraphics: [], locAnims: [], attributes: {}, prayers: new Set(),
+    damage: [], messages: [], said: [], varbits: {}, sounds: [], tileGraphics: [], graphics: [], locAnims: [], attributes: {}, prayers: new Set(),
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
@@ -78,7 +79,7 @@ function fakePlayer(x, y) {
     forceChat: (text) => player.said.push(text),
     getAttribute: (key) => player.attributes[key],
     setAttribute: (key, value) => { player.attributes[key] = value; },
-    performGraphic: () => {},
+    performGraphic: (graphic) => player.graphics.push(graphic.getId()),
     performAnimation: () => {},
     getBlockAnim: () => 424,
     getPrayerActive: () => [...Array(40)].map((_, i) => player.prayers.has(i)),
@@ -111,6 +112,8 @@ function fakeRoof(player) {
       return npc;
     },
     removeNpc: (npc) => roof.removed.push(npc),
+    redressed: [],
+    redressEcho: (npc, role) => roof.redressed.push(role),
     completeEcho: () => { roof.completed += 1; },
     startedAt: 0,
   };
@@ -160,12 +163,17 @@ test("the cone: a row of 3 then 5 centred on a player beside a side, a fan out o
     [[-2, 2, 20], [-2, 3, 20], [-2, 4, 20], [-2, 5, 20], [-2, 6, 20], [-1, 3, 10], [-1, 4, 10], [-1, 5, 10]]);
 });
 
-test('the echoing flames run 8 tiles from his middle toward the player, 10 cycles a tile (a recorded straight line)', () => {
+test('the echoing flames run 8 steps from his middle toward the player, 10 cycles a step (recorded lines)', () => {
   const fp = { x: 0, y: 0, size: 6 };
   assert.deepEqual(rel(EchoFight.lineTiles(fp, 2, -1), [0, 0]),
     [[2, -5, 70], [2, -4, 60], [2, -3, 50], [2, -2, 40], [2, -1, 30], [2, 0, 20], [2, 1, 10], [2, 2, 0]]);
   assert.deepEqual(rel(EchoFight.lineTiles(fp, -1, 2), [0, 0]),
     [[-5, 2, 70], [-4, 2, 60], [-3, 2, 50], [-2, 2, 40], [-1, 2, 30], [0, 2, 20], [1, 2, 10], [2, 2, 0]]);
+  // Off the axes, two tiles a step, as recorded for a player north-west and north-east of him.
+  assert.deepEqual(rel(EchoFight.lineTiles(fp, -1, 5), [0, 0]),
+    [[-5, 7, 70], [-5, 8, 70], [-4, 7, 60], [-3, 6, 50], [-3, 7, 50], [-2, 5, 40], [-2, 6, 40], [-1, 5, 30], [0, 4, 20], [0, 5, 20], [1, 3, 10], [1, 4, 10], [2, 3, 0]]);
+  assert.deepEqual(rel(EchoFight.lineTiles(fp, 4, 6), [0, 0]),
+    [[3, 3, 0], [3, 4, 10], [3, 5, 20], [4, 4, 10], [4, 5, 20], [4, 6, 30], [4, 7, 40], [4, 8, 50], [5, 7, 40], [5, 8, 50], [5, 9, 60], [5, 10, 70], [6, 10, 70]]);
 });
 
 test("Dusk attacks 6 ticks after the player arrives, then every 6: the cone beside a side, which hits a player still in it", () => {
@@ -179,7 +187,7 @@ test("Dusk attacks 6 ticks after the player arrives, then every 6: the cone besi
   assert.equal(cone.length, 8, 'a row of 3 and a row of 5');
   assert.ok(cone.some((g) => g.x === 1696 && g.y === 4574 && g.delay === 10), "the player's own tile, in the first row");
   ticks(fight, player, 1);
-  assert.equal(player.damage.length, 1, 'still in the cone the tick after: hit');
+  assert.equal(player.damage.length, 1, 'still in the cone at the end of the tick after: queued, so it shows the tick after that');
   assert.ok(player.damage[0] >= 25 && player.damage[0] <= 32, `25-32 (Wiki): ${player.damage[0]}`);
   ticks(fight, player, 5);
   assert.equal(dusk.anims.length, 2, 'the next attack 6 ticks on');
@@ -221,7 +229,32 @@ test('Dawn appears below 90% to the east, lands on her perch and blasts three ti
   assert.ok(shadows.some((g) => g.x === 1696 && g.y === 4574), "one on the player's tile");
   ticks(fight, player, 6);
   assert.ok(player.messages.includes(Common.message('stoned')), 'standing still: trapped in stone');
+  assert.ok(player.graphics.includes(ids.spotanims.stoned), 'with the stoning graphic on the player');
   assert.ok(player.damage.every((d) => d <= 12));
+});
+
+test("Dawn's blast traps only a player on its tile both the tick before it lands and as it lands", () => {
+  const away = loc(1696, 4581);
+  const run = (onBefore, onLanding) => {
+    const { fight, dusk, player } = newFight(1696, 4574);
+    fight.nextDuskAttack = Infinity;
+    dusk.hitpoints = 970;
+    ticks(fight, player, 9);
+    fight.dawn.__ggNextAttack = Infinity;
+    const centre = loc(1696, 4574);
+    fight.lastTile = centre;
+    fight.dawnAttack(player);
+    // Centre to Dawn's middle is 7 tiles: lands 35 + 70 = 105 cycles on, the 4th tick after the
+    // attack's (sent outside the fight's tick here, so one more).
+    player.moveTo(onBefore ? centre : away);
+    ticks(fight, player, 4);
+    player.moveTo(onLanding ? centre : away);
+    ticks(fight, player, 1);
+    return player.messages.filter((m) => m === Common.message('stoned')).length > 0;
+  };
+  assert.equal(run(true, true), true, 'stood still');
+  assert.equal(run(true, false), false, 'stepped off as it lands');
+  assert.equal(run(false, true), false, 'stepped on as it lands');
 });
 
 test('Definitely Not Dusk appears below 65% to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
@@ -254,17 +287,16 @@ test('Definitely Not Dusk appears below 65% to the west and brings down debris 4
   assert.ok(player.damage.some((d) => d >= 10 && d <= 17), `10-17: ${player.damage}`);
 });
 
-test('phase 2, 3 ticks after Dusk is at 35%: he leaps south, the player is flung to the bell, and flames follow every attack', () => {
+test('phase 2 on the hit that takes Dusk below a third: he leaps south, the player is flung to the bell, and flames follow every attack', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
   fight.dawn = fakeNpc(0, 0, 0, { hp: 0 });
   fight.dnd = fakeNpc(0, 0, 0, { hp: 0 });
-  dusk.hitpoints = 378;
+  dusk.hitpoints = 360;
   ticks(fight, player, 1);
-  assert.equal(fight.phase, 1);
-  ticks(fight, player, 2);
-  assert.equal(fight.phase, 1);
+  assert.equal(fight.phase, 1, 'a third exactly: not yet');
+  dusk.hitpoints = 359;
   ticks(fight, player, 1);
   assert.equal(fight.phase, 2);
   player.moveTo(loc(...Common.data.echo.arena.flungTo));
@@ -274,15 +306,23 @@ test('phase 2, 3 ticks after Dusk is at 35%: he leaps south, the player is flung
   assert.equal(tasks.length > 0, true, 'the fling is a forced movement');
   ticks(fight, player, 2);
   assert.deepEqual(player.locAnims.at(-1), [roof.bell, ids.seqs.bell], 'the bell swings');
-  // His next attack: beside his new south side, the cone and the flames toward the player.
+  // His next attack 11 ticks after the leap: beside his new south side, the cone and the flames toward the player.
   player.moveTo(loc(1696, 4571));
-  ticks(fight, player, 4);
+  ticks(fight, player, 8);
+  assert.equal(dusk.anims.at(-1), ids.seqs.special, 'nothing yet');
+  ticks(fight, player, 1);
   assert.equal(dusk.anims.at(-1), ids.seqs.slash);
   const line = player.tileGraphics.filter((g) => g.id === ids.spotanims.line);
-  assert.equal(line.length, 8);
+  assert.equal(line.length, 8, 'straight down: one tile a step');
   assert.equal(player.damage.length, 0);
   ticks(fight, player, 1);
   assert.equal(player.damage.length, 3, 'in the cone and on the line: the cone and two flames');
+  // On the line but out of the cone: the flames alone.
+  player.damage.length = 0;
+  fight.orbs = () => {}; // Two or more tiles out he throws orbs; only the flames matter here.
+  player.moveTo(loc(1696, 4568));
+  ticks(fight, player, 6);
+  assert.equal(player.damage.length, 2, 'two flame hits, no cone');
   assert.ok(player.damage.slice(1).every((d) => d >= 15 && d <= 20));
   assert.ok(objects.some((o) => o.getId() === ids.locs.fire), 'fire rises on the line');
   const fires = objects.length;
@@ -317,15 +357,20 @@ test("Dusk's death takes the other two with him, sends the duration, and his own
   try { ticks(fight, player, 1); } finally { core.World.getProcessCycle = cycle; }
   assert.equal(fight.over, true);
   assert.deepEqual(player.messages, ['Fight duration: <col=ff0000>1:17.4</col> (new personal best)']);
+  assert.deepEqual([dawn.anims, dnd.anims], [[], []], 'theirs a tick after his');
+  ticks(fight, player, 1);
   assert.equal(dawn.anims[0], ids.seqs.dawnDeath);
   assert.equal(dawn.getId(), ids.npcs.dawnDying);
   assert.equal(dnd.anims[0], ids.seqs.duskSmash);
   assert.equal(dnd.getId(), ids.npcs.duskDeath);
-  ticks(fight, player, 4);
-  assert.deepEqual(roof.removed, [dnd], 'Definitely Not Dusk goes 4 ticks after');
   ticks(fight, player, 1);
-  assert.deepEqual(roof.removed, [dnd, dawn], 'Dawn 5');
+  assert.equal(dawn.anims[1], ids.seqs.dawnSmash);
+  ticks(fight, player, 3);
+  assert.deepEqual(roof.removed, [dnd], 'Definitely Not Dusk goes 5 ticks after');
+  ticks(fight, player, 1);
+  assert.deepEqual(roof.removed, [dnd, dawn], 'Dawn 6');
   assert.equal(dusk.getId(), ids.npcs.duskDeath, 'his smash at 3');
+  assert.deepEqual(roof.redressed, ['definitely-not-dusk-death', 'dawn-death', 'dusk-death'], 'each in its Echo death model');
   const claim = { npc: dawn, handled: false };
   roof.echo = { token: 'tok' };
   dawn.__ggRoof = roof;
@@ -416,6 +461,62 @@ test('the passage up gives the encounter up when the claim is gone or the player
   const names = events.map((e) => e.name);
   assert.ok(names.includes('echo-boss:validate'));
   assert.ok(names.includes('echo-boss:release'), 'not valid: released, not taken up');
+});
+
+test("Dusk turns to the player after his arrival tick, and the others once they land: no angle is held after that", () => {
+  const { fight, dusk, roof, player } = newFight(1696, 4574);
+  dusk.setFaceAngle(2033);
+  fight.nextDuskAttack = Infinity;
+  ticks(fight, player, 1);
+  assert.equal(dusk.faceAngle, null, 'a held angle would snap him back every tick');
+  assert.equal(dusk.interacting, player);
+  dusk.hitpoints = 960;
+  ticks(fight, player, 1);
+  const dawn = roof.spawned[0].npc;
+  ticks(fight, player, 8);
+  assert.equal(dawn.faceAngle, null);
+  assert.equal(dawn.interacting, player);
+});
+
+test('a rock hits the player who stood on its tile at the end of the tick before it lands', () => {
+  const { fight, dusk, player } = newFight(1690, 4568);
+  fight.nextDuskAttack = Infinity;
+  dusk.hitpoints = 700;
+  ticks(fight, player, 12);
+  fight.dawn.__ggNextAttack = Infinity;
+  fight.dnd.__ggNextAttack = fight.tickCount + 1;
+  const before = player.tileGraphics.length;
+  const random = Math.random;
+  Math.random = () => 0; // one rock, 3 tiles south-west of the player, the 6-tick fall
+  try { ticks(fight, player, 1); } finally { Math.random = random; }
+  fight.dnd.__ggNextAttack = Infinity;
+  const shadow = player.tileGraphics.slice(before).find((g) => g.id === Common.ids.spotanims.shadow180);
+  assert.ok(shadow, 'a 6-tick rock');
+  // Onto it on the landing tick itself: too late, as recorded.
+  ticks(fight, player, 5);
+  player.moveTo(loc(shadow.x, shadow.y));
+  ticks(fight, player, 1);
+  assert.equal(player.messages.includes(Common.message('knockedOut')), false, 'stepped on as it landed');
+  // Standing there at the end of the tick before the next one lands: hit.
+  Math.random = () => 0;
+  fight.dnd.__ggNextAttack = fight.tickCount + 1;
+  try { ticks(fight, player, 1); } finally { Math.random = random; }
+  fight.dnd.__ggNextAttack = Infinity;
+  const next = player.tileGraphics.filter((g) => g.id === Common.ids.spotanims.shadow180).at(-1);
+  player.moveTo(loc(next.x, next.y));
+  ticks(fight, player, 6);
+  assert.equal(player.messages.includes(Common.message('knockedOut')), true);
+});
+
+test("an Echo visit's bell does nothing: a new Echo starts at the entrance", () => {
+  const player = fakePlayer(1696, 4582);
+  let started = false;
+  const roof = Object.assign(Object.create(Roof.Roof.prototype), { player, echo: { token: null }, area: { isDestroyed: () => false },
+    fighting: () => false, start: () => { started = true; } });
+  player.attributes[Roof.ROOF_ATTRIBUTE] = roof;
+  const handled = Roof.ringBell({ player, objectId: Common.ids.locs.bell[0], object: null, option: 'Ring' });
+  assert.equal(handled, true);
+  assert.equal(started, false);
 });
 
 test('Echo gargoyles need no rock hammer', () => {

@@ -50,7 +50,8 @@ test('every Echo role dresses its normal boss with the Wiki profile, leaving the
     if (Number.isInteger(profile.defence_level)) assert.equal(npc.getCurrentDefinition().getStats()[2], profile.defence_level);
     assert.deepEqual({ hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] }, before,
       `${entry.normal}'s own definition is untouched`);
-    assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
+    // A death form (the Guardians' dying gargoyles) has nothing to keep.
+    if (!entry.role.endsWith('-death')) assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
   }
   assert.deepEqual(logs, []);
 });
@@ -78,6 +79,11 @@ test('each Echo wears its stub\'s whole model list without the normal recolours,
     { name: 'Dawn', combatLevel: 228, models: [60403], recolours: [] });
   assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk', 'gargboss_dusk_spawn'),
     { name: 'Definitely Not Dusk', combatLevel: 248, models: [60405], recolours: [] });
+  // And their death forms, as live sends them at the smash: the death stubs' models.
+  assert.deepEqual(dressed('grotesque-guardians', 'dusk-death', 'gargboss_dusk_death').models, [60407]);
+  assert.deepEqual(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').models, [60404]);
+  assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk-death', 'gargboss_dusk_death'),
+    { name: 'Definitely Not Dusk', combatLevel: 328, models: [60407], recolours: [] });
   // No NPC stub: the single Echo model the League Areas panel draws (leagues_echo_bosses struct).
   assert.deepEqual(dressed('king-black-dragon', 'boss', 'king_dragon'),
     { name: 'King Black Dragon (Echo)', combatLevel: 414, models: [60340], recolours: [] });

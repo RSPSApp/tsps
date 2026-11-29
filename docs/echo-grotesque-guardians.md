@@ -17,13 +17,15 @@ used.
 
 ## What live does
 
-**Entry.** "Fight the Echo of Grotesque Guardians?" (Yes./No.). On Yes the passageway's message box
-and the fade out; the player is on the roof 4 ticks later at (1697, 4567), the fade lifts, and the
-overlay closes 2 ticks after that. No bell: the bell is `slayer_roof_bell_noop` for the visit.
+**Entry.** "Fight the Echo of Grotesque Guardians?" (Yes./No.; 21 of 21). The passageway's message box
+and the fade out; the player is on the roof 4 ticks after the box (19 of 19; 4 or 5 ticks after the
+Yes) at (1697, 4567), the fade lifts, and the overlay closes 2 ticks after that. No bell: the bell is `slayer_roof_bell_noop` for the visit.
 
 **Dusk (Echo)** is `gargboss_dusk_phase4` (7888, size 6) with model 60406, named "Dusk (Echo)",
-level 656, 1080 hitpoints (Wiki). He is there on the arrival tick at (1694, 4575) facing south and
-never walks. His first attack is 6 ticks after the arrival, then one every 6 (194 of 196 phase-1
+level 656, 1080 hitpoints (Wiki). He is there on the arrival tick at (1694, 4575) facing south, turns
+to face the player the next tick and keeps facing them, and never walks. Nothing locks his hitpoints:
+he takes damage throughout, with Dawn and Definitely Not Dusk alive or not, and no recorded player
+killed either of them first. His first attack is 6 ticks after the arrival, then one every 6 (194 of 196 phase-1
 gaps).
 
 - With the player's tile on the tick before the attack: beside one of his sides, the cone
@@ -38,48 +40,83 @@ gaps).
   Wiki: up to 21 each, 12 with Protect from Missiles, the first at its maximum when it hits.
 - Standing under him: "You get trampled under Dusk's massive body." (Wiki: up to 32).
 
-**Dawn** appears on the hit that takes Dusk below 90% (19 of 19): `gargboss_dawn_spawn` at
+**Dawn** appears on the hit that takes Dusk below 90% (14 of 19; on the next hit in the other 5): `gargboss_dawn_spawn` at
 (1705, 4573) with `gg_dawn_spawn`, her statue varbit set; 4 ticks on `gg_dawn_spawn_fly` and a
 tile west a tick to (1701, 4573); 8 ticks after she appeared she becomes `gargboss_dawn_phase1`
 (level 228, model 60403, no name change) and can be attacked; 8 ticks after that her first
 `gg_dawn_attack_stun`: three `leagues_6_gargboss_stun_ranged_projectile` blasts, one on the player's
-tile, each with a shadow (the shortest of 90/120/150 cycles that lasts until it lands),
-`windwave_impact` and sound 9959 as it lands (flight 35 + 10 cycles a tile). Wiki: up to 12 (1 with
+tile from the end of the tick before (194 of 194), each with a shadow (the shortest of 90/120/150 cycles that lasts until it lands),
+`windwave_impact` and sound 9959 as it lands (flight about 35 + 10 cycles a tile). Wiki: up to 12 (1 with
 Protect from Missiles) and frozen 4 ticks ("You have been trapped in stone!"), every 12 ticks, every
 6 from phase 2; a kick beside her; plain melee can't reach her.
 
-**Definitely Not Dusk** appears on the hit that takes Dusk below about 65%: `gargboss_dusk_spawn`
+**Definitely Not Dusk** appears on the hit that takes Dusk below about 65% (16 of 19; the Wiki
+says 60%): `gargboss_dusk_spawn`
 at (1685, 4573) named "Definitely Not Dusk", `gg_dusk_spawn`; 4 ticks on `gg_dusk_spawn_jump` and a
 tile east a tick to (1689, 4573); 8 ticks after he appeared `gargboss_dusk_phase2_attacking` (level
 248, model 60405). 4 ticks later his first `gg_dusk_attack_forcefield`: 8-11 rocks (9-11 in 155 of
 160 volleys) as the normal rockfall falls (`gg_falling_projectile`, 6-9 ticks), a few near the
-player. Wiki: each rock on one tile, 10-17 and a 12-tick knockout, every 12 ticks, every 6 from
-phase 2.
+player. A rock hits the player who stood on its tile at the end of the tick before it lands (no
+recorded hit for a step onto it on the landing tick). Wiki: each rock on one tile, 10-17 and a
+12-tick knockout, every 12 ticks, every 6 from phase 2.
 
-**Phase 2** begins 3 ticks after the hit that takes Dusk to about 35% (16 of 19; his bar at 20-23
-of 60 in every kill, never below a third; the Wiki says 30%). Dusk `gg_dusk_enrage_attack_special`
+The bell is the no-op form for the whole visit: each recorded Echo kill starts from a new Yes at
+the entrance.
+
+**Phase 2** begins on the hit that takes Dusk below a third (360 hitpoints): 19 of 19 on the
+tick's first hitsplat, his bar at 20-23 of 60 (the Wiki says 30%). Dusk `gg_dusk_enrage_attack_special`
 and an exact move 3 tiles south to (1694, 4572) over 90 cycles; the player is flung to (1696, 4582)
 over 81 cycles (`human_troll_flyback`, "Arghhh!", sounds 3201 and 3879) and the bell swings 2 ticks
-later. Every attack from then on also sends `leagues_6_gg_dusk_lightning_enraged_start` from his
-middle 8 tiles toward the player, 10 cycles a tile; `echo_gargboss_fire` rises on each tile
+later. His next attack comes 9-14 ticks after the leap (11 in 8 of 19), then every 6 (70 of 78).
+Every attack from then on also sends `leagues_6_gg_dusk_lightning_enraged_start` from his middle
+toward the player, 8 steps, 10 cycles a step: every tile within about 0.7 of the ray, so two or
+three wide off the axes (the rule gives 65 of 101 recorded lines tile for tile); `echo_gargboss_fire` rises on each tile
 1 + delay/30 ticks on and goes 15 ticks after it rose (its `gg_projectile_lightning_enraged_end` the
-tick before). The fire blocks the way and, standing on it, hurts nothing (20 recorded). A player in
-the cone and on the line takes the cone hit and two flame hits of 15-20 (24 of 26; Wiki max 20).
+tick before). The fire blocks the way and, standing on it, hurts nothing (20 recorded). A player still
+on the line the tick after takes two flame hits of 15-20 the tick after that, in the cone (24 of 26,
+with the cone's hit) or not (4 of 5); Dusk (Echo)'s infobox gives the flame wall 20.
 
-**The kill.** Dusk's death (`gg_dusk_death`, 7 ticks) takes the others with him: Dawn
-`gg_dawn_death` then her smash and death form, gone 5 ticks on; Definitely Not Dusk his smash and
-death form, gone 4 on; Dusk's smash 3 ticks in. "Fight duration: … (new personal best)" (the
+**The kill.** Dusk's death (`gg_dusk_death`, 7 ticks) takes the others with him a tick later (17
+of 19): Definitely Not Dusk his smash and death form at 1, gone at 5; Dawn `gg_dawn_death` at 1,
+her smash and death form at 2, gone at 6; Dusk's smash at 3 (19 of 19). Each death form wears its
+Echo death model: Dusk's and Definitely Not Dusk's 60407 (`league_6_gg_dusk_death`), Dawn's 60404
+(`league_6_gg_dawn_death`). "Fight duration: … (new personal best)" (the
 Guardians' own line and record) comes the tick he dies; 7 ticks later the statues return, "Your
 Grotesque Guardians (Echo) kill count is: N" with the time (the same as the duration), and the
 Guardians' loot on his middle tile (1697, 4575). Killing Dawn or Definitely Not Dusk first gives
 nothing.
 
+## Loot against the recordings
+
+`server/tests/echo-grotesque-guardians-drops.test.cjs` completes Echo kills through
+`Roof.completeEcho` (the Guardians' table through NpcDrops' roller with the league's rules, then
+the Echo service's equipment roll) for a Leagues VI character with no relic, a tier-1 relic and a
+tier-4 relic; `ECHO_GG_DROP_SIM=<kills>` prints a long run. Recorded: every Guardians pile (normal
+and Echo; the same table) in the Leagues VI recordings above (54 kills) and in Leagues V's
+rsprox.net 1754 and private captures 2000274, 2000276, 2000284, 2000285, 2000481, 2000520,
+2000522 and 2000661 (rev 227; 197 kills, 158 Echo), against 20,000 simulated kills a tier.
+
+| | Recorded | Simulated | Match |
+| --- | --- | --- | --- |
+| Main table, 29 items with 5+ expected | 251 kills | per-kill rates | chi-square 38.6 on 28 dof (p ≈ 0.09); no item below p = 0.01 |
+| Pile of dust and two rolled stacks | 201 of 251 (80%) | 78% | yes |
+| Granite gloves, ring, hammer (Leagues VI) | 3, 2, 2 in 54 | 1.13, 1.12, 0.72 at tier 4 (5x) | p 0.10-0.31 at tier 4; 0.001-0.02 with no relic |
+| The same (Leagues V) | 5, 5, 4 in 197 | 4.1, 4.1, 2.6 at tier 4 | p 0.34-0.61 at tier 4; at most 0.002 with no relic |
+| Guardian boots (the core, as combo drops give it) | 0 in 54; 5 in 197 | 0.5; 1.9 | p 1.0; 0.046 |
+| Echo unique | 1 in 19 Echo kills (Leagues VI) | 4.2% (Wiki 1/25) | yes |
+| Granite dust | 240 of 251 | every kill (Wiki: Always) | **no**: live left it out of 11 piles |
+
+The recorded characters' boosted rates fit the 5x of relic tier 4, not 1x or 2x. Two items
+differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the generated Echo table
+(`npc-encounter-variants.json`) gives `lithic_sceptre_charged`; and a Leagues VI elite clue comes as
+`league_clue_box_elite`, not the plain scroll.
+
 ## Ours
 
 - The phase thresholds' rounding: 90%, 65% and 35% are read off the recorded health bars.
-- The echoing flames' thickness on diagonals (a step between two tiles takes both).
-- The orbs' flight (10 + 5 cycles a tile), the trample's minimum (20) and cadence (every 4 ticks),
-  the flame hits' minimum (15, the recorded one), Dusk's first attack after the leap (6 ticks).
+- The echoing flames' width rule (0.71 of a tile from the ray), fitted to the recorded lines.
+- The orbs' flight (10 + 5 cycles a tile; recorded 15-50), the trample's minimum (20) and cadence
+  (every 4 ticks), the flame hits' minimum (15, the recorded one).
 - Definitely Not Dusk has no generated Echo profile; he takes Dawn's (the same hitpoints, Defence
   and Ranged; the Wiki gives him 200 Attack, 140 Magic and +0 magic defence) with live's name and level.
 
@@ -87,5 +124,8 @@ nothing.
 
 - Slayer: live counts the Echo kill on a Guardians/gargoyle task and gives Slayer experience; here
   the Echo gives none, as before.
+- The Echo unique: live's drop is `lithic_sceptre_uncharged` (33257); the generated Echo table
+  (`npc-encounter-variants.json`, osrsreboxed-db) gives `lithic_sceptre_charged` (33255), so that is
+  what drops until its dumper is fixed.
 - The Wiki's phase-2 cone of three hits when the player does not move: recorded, a player who
   stayed in the cone took one cone hit (and the two flame hits only on the line).

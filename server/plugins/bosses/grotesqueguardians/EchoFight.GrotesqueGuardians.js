@@ -10,11 +10,11 @@
  *   tile and two near it, up to 12 (1 with Protect from Missiles) and frozen for 4 ticks; a kick
  *   beside her. Below 65% Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
  *   rock on one tile, 10-17 and knocked out for 12.
- * - At 35% Dusk jumps 3 tiles south and flings the player against the bell. From then on every
- *   attack also sends echoing flames toward the player: a line of fire that stays 15 ticks, two
- *   more hits for a player in the cone on it; Dawn and Definitely Not Dusk attack every 6 ticks.
- * - Standing under Dusk tramples. Killing Dusk ends the encounter: the other two die with him and,
- *   7 ticks later, the kill is counted and the loot drops on his middle tile.
+ * - On the hit that takes him below a third Dusk jumps 3 tiles south and flings the player against
+ *   the bell. From then on every attack also sends echoing flames toward the player: a line of fire
+ *   that stays 15 ticks, two hits for a player on it; Dawn and Definitely Not Dusk attack every 6 ticks.
+ * - Standing under Dusk tramples. Killing Dusk ends the encounter: the other two die a tick after
+ *   him and, 7 ticks after his death, the kill is counted and the loot drops on his middle tile.
  * It runs on the roof's tick (Roof.GrotesqueGuardians.js), not the combat engine's attack turn:
  * their combat methods (Combat.GrotesqueGuardians.js) give the Echo gargoyles no attack of their own.
  */
@@ -96,32 +96,28 @@ function coneTiles(fp, px, py, rowDelay = echo().dusk.cone.rowDelay) {
 }
 
 /**
- * Phase 2's echoing flames: from the middle tile of Dusk nearest the player, `length` tiles toward
- * them, 10 cycles a tile; a step that falls between two tiles takes both (ours, as the recorded
- * diagonal lines are two tiles wide there).
+ * Phase 2's echoing flames: from the middle tile of Dusk nearest the player toward them, every tile
+ * within `width` of that ray up to `length` steps out, each timed by its Chebyshev distance from
+ * the start (10 cycles a step), so a diagonal line is two or three tiles wide.
  */
-function lineTiles(fp, px, py, { length, stepDelay } = echo().dusk.line) {
+function lineTiles(fp, px, py, { length, width, stepDelay } = echo().dusk.line) {
   const middle = Math.floor((fp.size - 1) / 2);
   const sx = fp.x + (px - fp.x <= middle ? middle : middle + 1);
   const sy = fp.y + (py - fp.y <= middle ? middle : middle + 1);
   const dx = px - sx;
   const dy = py - sy;
-  const steps = Math.max(1, Math.abs(dx), Math.abs(dy));
-  const seen = new Set();
+  const span = Math.hypot(dx, dy) || 1;
+  const ux = dx / span;
+  const uy = dy / span;
   const tiles = [];
-  const add = (x, y, delay) => {
-    if (seen.has(key(x, y))) return;
-    seen.add(key(x, y));
-    tiles.push({ x, y, delay });
-  };
-  for (let i = 0; i < length; i++) {
-    const fx = sx + (dx * i) / steps;
-    const fy = sy + (dy * i) / steps;
-    const xs = Math.abs(fx % 1) === 0.5 ? [Math.floor(fx), Math.ceil(fx)] : [Math.round(fx)];
-    const ys = Math.abs(fy % 1) === 0.5 ? [Math.floor(fy), Math.ceil(fy)] : [Math.round(fy)];
-    for (const x of xs) for (const y of ys) add(x, y, stepDelay * i);
+  for (let rx = -length; rx <= length; rx++) {
+    for (let ry = -length; ry <= length; ry++) {
+      const steps = Math.max(Math.abs(rx), Math.abs(ry));
+      if (steps >= length || rx * ux + ry * uy < 0 || Math.abs(ry * ux - rx * uy) > width) continue;
+      tiles.push({ x: sx + rx, y: sy + ry, delay: stepDelay * steps });
+    }
   }
-  return tiles;
+  return tiles.sort((a, b) => a.delay - b.delay);
 }
 
 /** The shortest recorded shadow that lasts until a blast landing at `end` cycles. */
@@ -144,15 +140,12 @@ class EchoFight {
     this.stopped = false;
     /** Dusk is down: no more attacks, only the death and the reward to come. */
     this.over = false;
-    this.phase2At = null;
     this.nextDuskAttack = echo().dusk.firstAttackTicks;
     this.lastTrample = -Infinity;
     /** The fire on the roof by tile: { object, rose }. */
     this.fires = new Map();
     /** The player's tile at the end of the last tick: what Dusk decides his attack from. */
     this.lastTile = null;
-    /** The tiles of the last echoing flames: a player in the cone on one takes their hits too. */
-    this.onLine = null;
     dusk.__ggFight = this;
     dusk.__ggEcho = true;
     dusk.__ggActive = true;
@@ -181,9 +174,14 @@ class EchoFight {
     if (!this.over && this.dusk.getHitpoints() <= 0) this.duskDown();
     this.runEvents();
     if (this.stopped) return;
+    if (this.tickCount === 1) {
+      // Held for his arrival only: a held angle would override facing the player every tick.
+      this.dusk.setFaceAngle?.(null);
+      if (player) this.dusk.setMobileInteraction?.(player);
+    }
     if (!this.over && player) {
       this.checkPhases();
-      if (this.tickCount >= this.nextDuskAttack && this.phase2At === null) {
+      if (this.tickCount >= this.nextDuskAttack) {
         this.nextDuskAttack = this.tickCount + echo().dusk.attackTicks;
         this.duskAttack(player);
       }
@@ -217,10 +215,7 @@ class EchoFight {
     const left = this.fraction();
     if (!this.dawn && left < phases.dawnBelow) this.dawn = this.bringIn("dawn");
     if (!this.dnd && left < phases.dndBelow) this.dnd = this.bringIn("definitely-not-dusk");
-    if (this.phase === 1 && this.phase2At === null && left <= phases.phase2AtOrBelow) {
-      this.phase2At = this.tickCount + phases.phase2DelayTicks;
-      this.at(phases.phase2DelayTicks, () => this.beginPhase2());
-    }
+    if (this.phase === 1 && left < phases.phase2Below) this.beginPhase2();
   }
 
   /**
@@ -253,6 +248,7 @@ class EchoFight {
     this.at(settings.activeTicks, () => {
       if (npc.getHitpoints() <= 0) return;
       npc.setNpcTransformationId(dawn ? ids.npcs.dawn : ids.npcs.dnd);
+      npc.setFaceAngle?.(null);
       npc.setUntargetable?.(false);
       npc.__ggActive = true;
       const player = this.player();
@@ -264,13 +260,12 @@ class EchoFight {
 
   /** At 35%: Dusk leaps south and the player is flung against the bell, which swings. */
   beginPhase2() {
-    if (this.over) return;
+    if (this.over || this.phase === 2) return;
     const { Animation, ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
     const { arena, dusk } = echo();
     const ids = Common.echoIds;
     const p2 = dusk.phase2;
     this.phase = 2;
-    this.phase2At = null;
     this.dusk.exactMove?.(Common.toLocation(arena.duskPhase2), { endCycles: p2.seqCycles });
     this.dusk.performAnimation(new Animation(ids.seqs.special));
     this.nextDuskAttack = this.tickCount + dusk.afterPhase2Ticks;
@@ -311,16 +306,19 @@ class EchoFight {
     const tiles = coneTiles(fp, tile.getX(), tile.getY()).filter((t) => this.onRoof(t.x, t.y));
     for (const t of tiles) this.tileGraphic(ids.spotanims.cone, t.x, t.y, t.delay);
     for (const [sound, delay] of cone.sounds) player.getPacketSender().sendSound(sound, 1, delay);
+    this.hitIfStill(player, tiles, () => Common.hurtPlayer(player, Common.randomInt(cone.min, cone.max)));
+  }
+
+  /**
+   * A player still on one of `tiles` at the end of the tick after the attack is hit the tick
+   * after that: queued now, the hit queue (which runs before movement) shows it next tick.
+   */
+  hitIfStill(player, tiles, hit) {
     const lit = new Set(tiles.map((t) => key(t.x, t.y)));
     this.at(1, () => {
       if (this.over || !this.present(player)) return;
       const at = player.getLocation();
-      if (!lit.has(key(at.getX(), at.getY()))) return;
-      Common.hurtPlayer(player, Common.randomInt(cone.min, cone.max));
-      if (this.onLine?.has(key(at.getX(), at.getY()))) {
-        const { line } = echo().dusk;
-        for (let i = 0; i < line.hits; i++) Common.hurtPlayer(player, Common.randomInt(line.min, line.max));
-      }
+      if (lit.has(key(at.getX(), at.getY()))) hit();
     });
   }
 
@@ -356,7 +354,9 @@ class EchoFight {
     const { line } = echo().dusk;
     const ids = Common.echoIds;
     const tiles = lineTiles(fp, tile.getX(), tile.getY()).filter((t) => this.onRoof(t.x, t.y));
-    this.onLine = new Set(tiles.map((t) => key(t.x, t.y)));
+    this.hitIfStill(player, tiles, () => {
+      for (let i = 0; i < line.hits; i++) Common.hurtPlayer(player, Common.randomInt(line.min, line.max));
+    });
     for (const t of tiles) {
       this.tileGraphic(ids.spotanims.line, t.x, t.y, t.delay);
       this.at(1 + Math.floor(t.delay / CYCLES_PER_TICK), () => this.raiseFire(t.x, t.y));
@@ -391,7 +391,7 @@ class EchoFight {
   /** Under Dusk's body: trampled, now and then while the player stays. */
   tickTrample(player) {
     const { trample } = echo();
-    if (this.tickCount - this.lastTrample < trample.every || this.phase2At !== null) return;
+    if (this.tickCount - this.lastTrample < trample.every) return;
     const at = player.getLocation();
     if (offset(footprint(this.dusk), at.getX(), at.getY()).distance !== 0) return;
     this.lastTrample = this.tickCount;
@@ -410,7 +410,7 @@ class EchoFight {
 
   /** Beside her, a kick; otherwise three stone blasts, one on the player's tile. */
   dawnAttack(player) {
-    const { Animation, Projectile, PrayerHandler } = Common.core;
+    const { Animation, Graphic, Projectile, PrayerHandler } = Common.core;
     const settings = echo().dawn;
     const ids = Common.echoIds;
     const dawn = this.dawn;
@@ -423,7 +423,8 @@ class EchoFight {
       return;
     }
     dawn.performAnimation(new Animation(ids.seqs.dawnStun));
-    const centre = player.getLocation();
+    // One on the tile the player stood on at the end of the last tick.
+    const centre = this.lastTile ?? player.getLocation();
     const targets = [centre];
     for (let attempt = 0; targets.length < settings.blasts && attempt < 40; attempt++) {
       const r = settings.blastRange;
@@ -440,14 +441,22 @@ class EchoFight {
       player.getPacketSender().sendAreaSound(settings.sound, tile.getX(), tile.getY(), tile.getZ(), 1, end, settings.soundRange);
       new Projectile(from, tile, null, ids.spotanims.blast, settings.launch, end, engineHeight(settings.startHeight), engineHeight(settings.endHeight),
         this.roof.area ?? null).withAngle(0).withProgress(0).sendProjectile();
-      this.at(Projectile.ticksToLand(end), () => {
-        if (this.over || !this.present(player)) return;
+      // Live traps the player on its tile at the end of the tick before it lands and still there
+      // as it lands (17 of 19; none of 6 who stepped off, none of 4 who stepped on).
+      const lands = Projectile.ticksToLand(end);
+      const onTile = () => {
         const at = player.getLocation();
-        if (at.getX() !== tile.getX() || at.getY() !== tile.getY()) return;
+        return at.getX() === tile.getX() && at.getY() === tile.getY();
+      };
+      let before = lands <= 1 && onTile();
+      if (lands > 1) this.at(lands - 1, () => { before = onTile(); });
+      this.at(lands, () => {
+        if (this.over || !this.present(player) || !before || !onTile()) return;
         const protect = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MISSILES);
         Common.hurtPlayer(player, protect ? settings.protectedMax : Common.randomInt(0, settings.max));
         bind(player, settings.freezeTicks);
         player.sendMessage(Common.message("stoned"));
+        player.performGraphic(new Graphic(ids.spotanims.stoned));
       });
     }
   }
@@ -481,7 +490,8 @@ class EchoFight {
         rockfall.startHeight, rockfall.endHeight, this.roof.area ?? null).withAngle(0).withProgress(0).sendProjectile();
       this.at(speed.ticks, () => {
         if (this.over || !this.present(player)) return;
-        const at = player.getLocation();
+        // Where the player stood at the end of the tick before it lands (lastTile until this tick ends).
+        const at = this.lastTile ?? player.getLocation();
         if (at.getX() !== tile.getX() || at.getY() !== tile.getY()) return;
         Common.hurtPlayer(player, Common.randomInt(settings.min, settings.max));
         knockOut(player, settings.stunTicks);
@@ -504,26 +514,34 @@ class EchoFight {
     this.downAt = this.tickCount;
     this.downCycle = Common.core.World.getProcessCycle();
     this.events = [];
+    this.dusk.setMobileInteraction?.(null);
     this.at(death.duskSmashTicks, () => {
       this.dusk.performAnimation(new Animation(ids.seqs.duskSmash));
       this.dusk.setNpcTransformationId(ids.npcs.duskDeath);
+      this.roof.redressEcho(this.dusk, "dusk-death");
     });
     if (this.dawn && this.dawn.getHitpoints() > 0) {
       const dawn = this.dawn;
       this.silence(dawn);
-      dawn.performAnimation(new Animation(ids.seqs.dawnDeath));
-      dawn.setNpcTransformationId(ids.npcs.dawnDying);
+      this.at(death.dawnDeathTicks, () => {
+        dawn.performAnimation(new Animation(ids.seqs.dawnDeath));
+        dawn.setNpcTransformationId(ids.npcs.dawnDying);
+      });
       this.at(death.dawnSmashTicks, () => {
         dawn.performAnimation(new Animation(ids.seqs.dawnSmash));
         dawn.setNpcTransformationId(ids.npcs.dawnDeath);
+        this.roof.redressEcho(dawn, "dawn-death");
       });
       this.at(death.dawnGoneTicks, () => this.roof.removeNpc(dawn));
     }
     if (this.dnd && this.dnd.getHitpoints() > 0) {
       const dnd = this.dnd;
       this.silence(dnd);
-      dnd.performAnimation(new Animation(ids.seqs.duskSmash));
-      dnd.setNpcTransformationId(ids.npcs.duskDeath);
+      this.at(death.dndSmashTicks, () => {
+        dnd.performAnimation(new Animation(ids.seqs.duskSmash));
+        dnd.setNpcTransformationId(ids.npcs.duskDeath);
+        this.roof.redressEcho(dnd, "definitely-not-dusk-death");
+      });
       this.at(death.dndGoneTicks, () => this.roof.removeNpc(dnd));
     }
     require("./Kills.GrotesqueGuardians").echoDuskDown(this.roof);

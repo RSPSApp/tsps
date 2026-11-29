@@ -43,6 +43,11 @@ const ROLES = [
   // The Wiki's Definitely Not Dusk has no generated Echo profile; ours: Dawn's (the same hitpoints, Defence and Ranged).
   { boss: "grotesque-guardians", role: "definitely-not-dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive",
     name: "Definitely Not Dusk", combatLevel: 248, profile: "dawn" },
+  // Their death forms wear the death stubs' models, as live sends them at the smash.
+  { boss: "grotesque-guardians", role: "dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death", name: "Dusk (Echo)", profile: "dusk" },
+  { boss: "grotesque-guardians", role: "dawn-death", normal: "gargboss_dawn_death", echo: "league_6_gg_dawn_death", name: "Dawn", profile: "dawn" },
+  { boss: "grotesque-guardians", role: "definitely-not-dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death",
+    name: "Definitely Not Dusk", combatLevel: 328, profile: "dawn" },
   { boss: "hespori", role: "boss", normal: "hespori", echo: "league_6_hespori" },
   { boss: "kalphite-queen", role: "ground", normal: "kalphite_queen", echo: "league_6_kalphite_queen" },
   { boss: "kalphite-queen", role: "air", normal: "kalphite_flyingqueen", echo: "league_6_kalphite_flyingqueen" },

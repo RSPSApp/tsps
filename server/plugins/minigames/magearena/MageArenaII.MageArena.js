@@ -5,10 +5,10 @@
  * by Kolodion, the Enchanted symbol and the three followers.
  *
  * The stage is the cache quest row's varbit, `ma2_progress` (6067), as a live run moves it
- * (rsprox_transcripts/235/03344.txt): 1 on "Great, I've been waiting for an improvement!", 2 once
- * Kolodion hands over the symbol, 3 once he holds all three remains, 4 (the row's endstate) when he
- * imbues the first cape. The remains he holds are `ma2_saradomin/guthix/zamorak_component`
- * (6063-6065) and their sum `ma2_all_components` (6066, bits 1/2/4); the first imbue clears them.
+ * (rsprox capture 3344): 1 on "Great, I've been waiting for an improvement!", 2 once
+ * Kolodion hands over the symbol, 3 once he holds all three remains (as the last hand-in's box is
+ * continued), 4 (the row's endstate) when he imbues the first cape. The remains he holds are
+ * `ma2_saradomin/guthix/zamorak_component` (6063-6065) and their sum `ma2_all_components` (6066, bits 1/2/4); the first imbue clears them.
  */
 const QuestRuntime = require("../../quests/QuestRuntime");
 const Spells = require("./Spells.MageArena");
@@ -39,6 +39,7 @@ function createFollowers(core) {
       npcId: Npcs.JUSTICIAR_ZACHARIAH_2, spawningId: Npcs.JUSTICIAR_ZACHARIAH,
       remainsId: Items.JUSTICIARS_HAND, capeIds: [Items.SARADOMIN_CAPE, Items.SARADOMIN_CAPE_2],
       imbuedId: Items.IMBUED_SARADOMIN_CAPE, handedIn: "the Saradominist justiciar",
+      takenLine: "Kolodion takes the Justiciar's remains.",
       handInVariant: "starting-off-bringing-kolodion-the-justiciar-s-hand",
       capeVariant: "starting-off-using-unimbued-god-capes-on-kolodion-saradomin-cape",
     }),
@@ -47,14 +48,17 @@ function createFollowers(core) {
       npcId: Npcs.DERWEN_2, spawningId: Npcs.DERWEN,
       remainsId: Items.ENTS_ROOTS, capeIds: [Items.GUTHIX_CAPE, Items.GUTHIX_CAPE_2],
       imbuedId: Items.IMBUED_GUTHIX_CAPE, handedIn: "the Guthixian Ent",
+      takenLine: "Kolodion takes the Ent's remains.",
       handInVariant: "starting-off-bringing-kolodion-the-ent-s-roots",
       capeVariant: "starting-off-using-unimbued-god-capes-on-kolodion-guthix-cape",
     }),
     Object.freeze({
       key: "zamorak", god: "Zamorak", bit: 4, varbit: 6065, spellId: spellIds.zamorak,
-      npcId: Npcs.PORAZDIR_2, spawningId: null,
+      npcId: Npcs.PORAZDIR_2, spawningId: Npcs.PORAZDIR,
       remainsId: Items.DEMONS_HEART, capeIds: [Items.ZAMORAK_CAPE, Items.ZAMORAK_CAPE_2],
       imbuedId: Items.IMBUED_ZAMORAK_CAPE, handedIn: "the Zamorakian Demon",
+      // The Wiki transcript (and so npc-dialogues.json) says "Demon's heart"; live says this.
+      takenLine: "Kolodion takes the Demon's remains.",
       handInVariant: "starting-off-bringing-kolodion-the-demon-s-heart",
       capeVariant: "starting-off-using-unimbued-god-capes-on-kolodion-zamorak-cape",
     }),

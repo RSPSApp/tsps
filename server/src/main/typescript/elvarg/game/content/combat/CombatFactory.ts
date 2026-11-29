@@ -1690,12 +1690,12 @@ export class CombatFactory {
             currentTarget.getAsNpc().getOwner() == null;
 
         // In single-way combat an NPC set on one player turns on another who hits it once its own attack has
-        // been due for 8 ticks: at once when it never attacked (a safespotted one), otherwise on the first hit
-        // at least its attack speed + 8 ticks after its last attack. Until then it keeps its target, and the
-        // hitter's hold (canAttackPermission) keeps it from attacking them. rsprox captures, last attack ->
-        // hits without a turn -> turn: 225/01611 t170 -> 174, 178 -> 182; 229/02787 t765 -> 769, 773 -> 777;
-        // 227/01718 t7873 -> 7880 -> 7885; never attacked, first hit: 237/01102 t11769. docs/single-combat.md.
-        // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8.
+        // been due for 8 ticks: on the first hit at least its attack speed + 8 ticks after its last attack.
+        // Until then it keeps its target, and the hitter's hold (canAttackPermission) keeps it from attacking
+        // them. rsprox captures, last attack -> hits without a turn -> turn: 225/01611 t170 -> 174, 178 -> 182;
+        // 229/02787 t765 -> 769, 773 -> 777; 227/01718 t7873 -> 7880 -> 7885. docs/single-combat.md.
+        // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8; and one that
+        // never attacked (a safespotted one) has only its flinch to wait out, 8 ticks past it.
         const npcTurnsInSingle =
             target.isNpc() &&
             attacker.isPlayer() &&

@@ -1,7 +1,7 @@
 // Single-way combat: an NPC set on one player turns on a second player who hits it, once its own
 // attack has been due for 8 ticks (docs/single-combat.md). rsprox captures, last attack -> hits
 // without a turn -> turn: 225/01611 t170 -> 174, 178 -> 182; 229/02787 t765 -> 769, 773 -> 777;
-// 227/01718 t7873 -> 7880 -> 7885. One that never attacked turns on the first hit (237/01102 t11769).
+// 227/01718 t7873 -> 7880 -> 7885. One that never attacked has only its flinch to wait out (ours).
 //
 // Run after `yarn build`: node --test tests/single-combat-retarget.test.cjs
 const assert = require("node:assert/strict");
@@ -233,4 +233,28 @@ test("the turn comes at exactly 8 ticks past the NPC's own attack being due", (t
   };
   assert.equal(hitDueFor(7), a);
   assert.equal(hitDueFor(8), b);
+});
+
+// Ours: the druid flinched at A's hit (half its attack speed), and that is the only attack delay it has.
+// B, attacking the moment A's 8-tick hold runs out, can land a hit before the flinch is 8 ticks past;
+// that hit does not turn the druid, the next one does.
+test("a second player attacking the moment the hold runs out turns the druid within two hits", (t) => {
+  const s = druidSafespottedByA(t);
+  const { a, b, npc } = s;
+  const combat = npc.getCombat();
+  const hits = [];
+  const original = CombatFactory.handleRetaliation;
+  t.mock.method(CombatFactory, "handleRetaliation", (attacker, target) => {
+    if (attacker === b && target === npc) hits.push(combat.ticksSinceAttackReady());
+    return original.call(CombatFactory, attacker, target);
+  });
+  // B clicks Attack every tick until it is let through.
+  s.until(() => {
+    if (b.getCombat().getTarget() !== npc) b.getCombat().attack(npc);
+    return combat.getTarget() === b;
+  }, 30, "the druid turns on B");
+  assert.ok(hits.length >= 1 && hits.length <= 2, `one or two hits (${JSON.stringify(hits)})`);
+  assert.ok(hits[hits.length - 1] >= 8);
+  for (const due of hits.slice(0, -1)) assert.ok(due < 8, `no turn at ${due}`);
+  assert.equal(a.getCombat().getAttacker(), null, "A was never attacked");
 });

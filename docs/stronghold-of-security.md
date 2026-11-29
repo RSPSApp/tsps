@@ -64,6 +64,12 @@ The dead explorer (`sos_skelly_bag`, 1860,5240) just inside the entrance gives t
 - **Timing:** clicked from beside, the search acts on the click's tick, as recorded; walked up to, it waits out the arrive delay (osrs-docs, Delays), and a Search click during it is ignored. Ours: the refusals come at once, before the delay, as the spade's full-inventory line does (rsprox 233/00468 tick 496).
 - **Ours:** a player who owns the notes gets "You don't find anything." whatever their free space (they would get nothing anyway, so asking them to make room would mislead).
 
+## The Stronghold notes
+
+Read on the notes (`sos_stronghold_book`, 9004) opens the indexed book (680) "Stronghold of Security - Notes": a contents page ("Chapters") with seven entries, and 16 pages in all, each chapter starting on a new page with its heading in `#000080`. The title, pages, line breaks and colour follow the Wiki's eight interface images of the item (Stronghold notes (interface, 1-8).png), and the text matches the Wiki's Transcript:Stronghold notes (revision 14330815). The book is `server/plugins/areas/data/stronghold-notes.json`. Bandit-HaxUnit's local rsprox recording 1001332 (revision 240, ticks 777-801) shows a read of the notes: the same 16 pages, the read animation (`human_readbook`) on Read, the page-turn animations, and the stop on close. No recording clicks a contents entry of the notes; rsprox 331 shows another book in the same interface (The Little Book of Embalming) opening the spread its chapter's heading is on.
+
+On a free-to-play world with the `Quests` plugin turned off, the book opens but its buttons do nothing: there only `Quests` registers the indexed book's buttons (`registerQuestWidgets`). Registering them from this plugin would come first, as plugins load in path order, and would drop the skip for bots that `Quests` adds to the quest list's player hooks.
+
 ## Rewards
 
 | Floor | Object | Coins (Wiki) | Emote (varbit) | Jingle |

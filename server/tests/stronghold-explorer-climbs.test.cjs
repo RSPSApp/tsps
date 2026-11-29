@@ -219,6 +219,60 @@ test("the dead explorer with the notes in the bank and a full inventory: \"You d
   assert.equal(shown(f), "");
 });
 
+/** The indexed book's (680) components: the title, the left page number, both pages' first text lines and the left page's first index line. */
+const BOOK_UID = { title: 6, leftNumber: 10, leftText: 45, rightText: 61, leftIndex: 77 };
+const bookUid = (child) => (680 << 16) | child;
+
+test("the Stronghold notes: Read opens the indexed book, a contents entry jumps to its chapter, closing stops the animation", async (t) => {
+  const f = actor(t, [1860, 5242, 0]);
+  f.p.getInventory().setItem(0, new core.Item(NOTES, 1));
+  const sender = f.p.getPacketSender();
+  const strings = new Map();
+  const opened = [];
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (text, uid, ...rest) => {
+    strings.set(uid, text);
+    return sendString(text, uid, ...rest);
+  });
+  const sendInterface = sender.sendInterface.bind(sender);
+  t.mock.method(sender, "sendInterface", (id, ...rest) => {
+    opened.push(id);
+    return sendInterface(id, ...rest);
+  });
+  const animations = [];
+  const animate = f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p, "performAnimation", (animation) => {
+    animations.push(animation.getId());
+    return animate(animation);
+  });
+  await f.c.dispatch([{ type: "inventory_action", slot: 0, itemId: NOTES, widgetId: 149 << 16, option: "Read" }]);
+  tick(f);
+  assert.equal(opened.at(-1), 680);
+  assert.deepEqual(animations, [core.CacheDefinitions.getSeqId("human_readbook")]);
+  assert.equal(strings.get(bookUid(BOOK_UID.title)), "Stronghold of Security - Notes");
+  assert.equal(strings.get(bookUid(BOOK_UID.leftText)), "Chapters");
+  assert.equal(strings.get(bookUid(BOOK_UID.leftIndex + 2)), "Description", "the first contents entry");
+  assert.equal(strings.get(bookUid(BOOK_UID.rightText)), "<col=000080>Description");
+  const diary = bookUid(BOOK_UID.leftIndex + 8);
+  await f.c.dispatch([{ type: "widget_action", widgetId: diary, groupId: 680, childId: diary & 0xffff, slot: -1, buttonNum: 1 }]);
+  tick(f);
+  assert.equal(strings.get(bookUid(BOOK_UID.leftText)), "<col=000080>Diary", "the Diary entry opens its spread");
+  assert.equal(strings.get(bookUid(BOOK_UID.leftNumber)), "13");
+  f.p.performAnimation(new core.Animation(866));
+  await f.c.dispatch([{ type: "move", worldX: 1860, worldY: 5245, modifierFlags: 0 }]);
+  tick(f);
+  assert.equal(animations.at(-1), -1, "every close stops the animation, as live's other indexed books do (rsprox 465, 331)");
+});
+
+test("the Stronghold notes' book: 16 pages of at most 15 lines, and every contents entry finds its chapter", () => {
+  const Notes = require("../plugins/areas/strongholdofsecurity/Notes.StrongholdOfSecurity");
+  assert.equal(Notes.BOOK.spreads.length, 8);
+  for (const page of Notes.BOOK.spreads.flat()) assert.ok(page.length <= 15);
+  assert.deepEqual([...Notes.SPREAD_OF], [
+    ["Description", 0], ["Level 1", 1], ["Level 2", 2], ["Level 3", 3], ["Level 4", 4], ["Navigation", 5], ["Diary", 6],
+  ]);
+});
+
 /** Clicks Climb-up on `id` at `tile` from `from`, and returns where the player is after `n` ticks. */
 async function climbUp(t, id, tile, from, n = 6) {
   core.RegionManager.loadMapFiles(tile[0], tile[1]);

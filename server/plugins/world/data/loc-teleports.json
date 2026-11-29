@@ -288,6 +288,7 @@
     {"name":"karuulm_wall_stairs_top","id":34531,"display":"Steps","option":"Climb","op":1,"x":1314,"y":10188,"z":2,"to":[1313,10189,1],"tick":2,"messages":[{"text":"You climb down the stairs...","type":"spam"}],"recordings":1},
     {"name":"kr_bkf_basement_laddertop","id":25843,"display":"Ladder","option":"Climb-down","op":1,"x":3016,"y":3519,"z":0,"to":[1867,4243,0],"anim":827,"animTick":2,"tick":3,"recordings":9},
     {"name":"ladder_from_cellar","id":17385,"display":"Ladder","option":"Climb-up","op":1,"x":2572,"y":9631,"z":0,"to":[2572,3232,0],"anim":828,"animTick":2,"tick":3,"recordings":1},
+    {"name":"ladder_from_cellar","id":17385,"display":"Ladder","option":"Climb-up","op":1,"x":2575,"y":9655,"z":0,"to":[2576,3255,0],"anim":828,"animTick":2,"tick":3,"recordings":1},
     {"name":"ladder_from_cellar","id":17385,"display":"Ladder","option":"Climb-up","op":1,"x":2837,"y":9927,"z":0,"to":[2837,3526,0],"anim":828,"animTick":2,"tick":3,"recordings":1},
     {"name":"ladder_from_cellar","id":17385,"display":"Ladder","option":"Climb-up","op":1,"x":2845,"y":9925,"z":0,"to":[2845,3524,0],"anim":828,"animTick":1,"tick":2,"recordings":1},
     {"name":"ladder_from_cellar","id":17385,"display":"Ladder","option":"Climb-up","op":1,"x":3005,"y":10363,"z":0,"to":[3005,3964,0],"anim":828,"animTick":2,"tick":3,"recordings":1},

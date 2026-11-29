@@ -73,7 +73,7 @@ function harness(name) {
         isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
         isRegistered: () => !npc.removed, setPositionToFace: noop, faceTile: tile => { npc.facing = tile; return npc; }, forceChat: text => { npc.said = text; },
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
-        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addFirstStep: to => { npc.walkingTo = to; } }),
+        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { npc.walkingTo = to; }, addFirstStep: to => { npc.walkingTo = to; } }),
         exactMove: (to, options) => { npc.exact = options; location = to; },
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: noop,
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
@@ -148,13 +148,14 @@ function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
   let npcViewDistance = 15;
-  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28 - items.size, contains: id => (items.get(id) ?? 0) > 0,
+  const inv = { refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28 - items.size, contains: id => (items.get(id) ?? 0) > 0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, `missing ${id}`); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
     // Scoped presentation must run its callback, just as the real PacketSender does.
     withChatboxOwner(_owner, present) { return present(); },
+    getChatboxGroupId: () => -1,
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
@@ -167,15 +168,15 @@ function player() {
     getNpcViewDistance: () => npcViewDistance,
     setNpcViewDistance: value => { npcViewDistance = value == null ? 15 : Math.max(1, Math.min(127, Math.trunc(value))); },
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [] }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [], refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, requestWalk(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
-    setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; }, requestWalk(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getForceMovement: () => p.forceMovement, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index, getInterfaceId: () => -1,
     setRunEnergy: value => { p.runEnergy = value; },
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: damage => { p.damage = damage; } }) }),
+    getCombat: () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: damage => { p.damage = damage; } }) }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), performGraphic: noop, sendMessage: text => p.messages.push(text),
   }; p.manager = new DialogueManager(p); return p;
@@ -897,8 +898,21 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   // Rec 1693: Locate finds Eyatlalli from 1484,9694 (the target's 3x3 is around 1485,9694).
   p.moveTo(new core.Location(1484, 9694, 0));
   h.itemAction(p, I.INFUSED_WATER_TALISMAN, 'Locate');
+  const found = h.npcs.find(npc => npc.id === 12866 && !npc.removed);
+  assert.ok(found, 'Eyatlalli appears as the pmoon_quest multinpc, which has her animations');
+  assert.deepEqual([found.getLocation().getX(), found.getLocation().getY()], [1483, 9692]);
+  assert.deepEqual(found.animations, [10996]);
+  h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1482, 9691], 'thrown back');
   h.finish(p);
   assert.equal(stage(), 19);
+  assert.deepEqual(found.animations, [10996, 10998]);
+  h.tick(2);
+  assert.equal(found.removed, true, 'gone two ticks after she leaves');
+  assert.ok(h.npcs.some(npc => npc.id === 12867 && !npc.removed), 'the antechamber Eyatlalli is the 12867 multinpc');
+  assert.ok(!h.npcs.some(npc => npc.id === N.EYATLALLI), 'never the animation-less 12869');
+  assert.equal(CacheDefinitions.resolveNpc(12867, vars(19)), undefined, 'she does not show before Jessamine asks');
+  assert.equal(CacheDefinitions.resolveNpc(12867, vars(20)).id, N.EYATLALLI);
   h.talk(p, N.JESSAMINE); finish();
   assert.equal(stage(), 23);
   assert.ok(p.log.some(row => row[0] === 'sendCameraShake' && row[1] === 0 && row[2] === 8), 'Eyatlalli earthquake shake');
@@ -934,27 +948,36 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.equal(stage(), 28);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1461, 9632, 0]);
   assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632), 'the 51375 tunnel must not lock the Eclipse cutscene early');
-  p.attrs.set('perilous-moons:eclipse-cutscene', true);
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1461, y: 9632, z: 0 });
-  assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632), 'the 1461,9632 foyer landing is outside the Eclipse arena zone');
-  assert.equal(p.blocked, false, 'foyer landing keeps controls free even with legacy seen=true');
-  p.moveTo(new Location(1478, 9632, 0));
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
   const arenaCameras = () => p.log.filter(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632 && row[3] === 875).length;
-  assert.equal(arenaCameras(), 1, 'Eclipse scene camera starts for unfinished stage28 even with legacy seen=true');
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
-  assert.equal(arenaCameras(), 1, 'duplicate active arena entry does not start a second scene');
-  h.line(p, N.ZUMA_2, "I can't believe it... An emissary of my god, standing before me...");
+  const enter = () => {
+    const request = { player: p, moon: 'eclipse', handled: false, proceed: () => { request.proceeded = true; } };
+    h.emit('moons-of-peril:before-enter', request);
+    return request;
+  };
+  const intro = enter();
+  assert.equal(intro.handled, true, 'the first way in plays the meeting instead of starting the fight');
+  assert.equal(p.blocked, true);
+  assert.equal(enter().handled, true, 'a second click on the statue does not start a second meeting');
+  h.tick(2);
+  assert.ok(p.getPrivateArea(), "the meeting is in the player's own copy");
+  const moon = h.npcs.find(npc => npc.id === 13019 && !npc.removed);
+  const zuma = h.npcs.find(npc => npc.id === 12859 && !npc.removed);
+  assert.ok(moon && zuma, 'the Moon and Zuma');
+  h.tick(15);
+  assert.equal(arenaCameras(), 1);
   assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1475 && row[2] === 9632 && row[3] === 875), 'Eclipse camera cycle 1');
-  h.line(p, N.ZUMA_2, 'Zuma, no! Step back!');
-  h.line(p, N.ZUMA_2, 'Get out of here!'); h.tick(8);
-  assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Eclipse camera resets');
+  h.finish(p);
+  assert.ok(moon.animations.includes(11022), 'the Moon strikes');
+  assert.ok(zuma.animations.includes(9799) && zuma.exact, 'Zuma is thrown');
   assert.equal(stage(), 29);
-  assert.equal(p.attrs.get('perilous-moons:eclipse-cutscene'), true, 'seen marks only when the final callback completes');
+  assert.equal(p.attrs.get('perilous-moons:eclipse-cutscene'), true, 'seen marks only when the meeting completes');
+  assert.ok(!intro.proceeded, 'still fading out');
+  h.tick(2);
+  assert.equal(intro.proceeded, true, 'then into the arena');
+  assert.equal(moon.removed && zuma.removed, true);
   assert.equal(p.blocked, false, 'controls free after the completed intro');
-  const completedCameras = arenaCameras();
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
-  assert.equal(arenaCameras(), completedCameras, 'completed stage29 never repeats the intro');
+  assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Eclipse camera resets');
+  assert.equal(enter().handled, false, 'completed stage29 never repeats the intro');
   h.finish(p);
   h.object(p, O.ENTRANCE_17, { x: 1404, y: 9703, z: 0 }, 1, ['Pass-through']);
   for (const moon of ['blood', 'blue', 'eclipse']) h.emit('moons-of-peril:killed', { player: p, moon });

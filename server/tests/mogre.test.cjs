@@ -45,6 +45,7 @@ class FakeNpc {
   isDyingFunction() { return false; }
   getCombat() { return { attack: (target) => { state.attacked = target; } }; }
   onAdd() {}
+  forceChat(text) { (this.said ??= []).push(text); }
 }
 
 const core = {
@@ -172,7 +173,8 @@ test("a throw uses one explosive, then a Mogre appears 5 ticks on and fights the
   assert.equal(start, player.location);
   assert.deepEqual(end, SPOT);
   assert.equal(lockon, null);
-  assert.deepEqual([id, delay, startHeight, endHeight], [49, 41, 163, 30]);
+  // The server's heights are a quarter of the packet's captured 163 and 30.
+  assert.deepEqual([id, delay, startHeight * 4, endHeight * 4], [49, 41, 163, 30]);
   assert.equal(speed, 41 + 5 * 5);
   assert.deepEqual([state.projectileAngle, state.projectileProgress, state.projectileSent], [15, 11, true]);
 
@@ -186,10 +188,21 @@ test("a throw uses one explosive, then a Mogre appears 5 ticks on and fights the
   assert.equal(added.length, 1);
   assert.equal(added[0].id, 2592);
   assert.equal(added[0].getOwner(), player);
-  // The spot is water: the Mogre stands on the nearest free 2x2 of land instead.
-  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2984, 3111]);
+  // Captured: for this spot it surfaces one tile east, shouting.
+  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2983, 3113]);
   added[0].onAdd();
   assert.equal(state.attacked, player);
+  assert.equal(added[0].said.length, 1);
+  assert.ok(["Da boom-boom kill all da fishies!", "Human hit me on the head!", "Human scare all da fishies!",
+    "I get you!", "I smack you good!", "Smash stupid human!", "Tasty human!"].includes(added[0].said[0]), added[0].said[0]);
+});
+
+test("at a spot with no captured tile the Mogre stands on the nearest free 2x2 of land", () => {
+  register(true);
+  const player = makePlayer();
+  handlers.itemOnObject.fn({ player, itemId: EXPLOSIVE, object: { getLocation: () => new Location(2982, 3112, 0) } });
+  runTasks(5);
+  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2984, 3110]);
 });
 
 test("with a Mogre out, a second throw is refused and keeps the explosive", () => {

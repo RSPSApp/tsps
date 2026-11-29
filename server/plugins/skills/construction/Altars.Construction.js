@@ -97,4 +97,35 @@ function offerHouseBones(event) {
   return request.handled;
 }
 
-Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, offerHouseBones });
+// Chapel instruments: Play on the windchimes, bells or organ in the musical space (rsprox.net
+// rec 2849, rev 229, every click in building mode, which doesn't refuse it). The player plays
+// their sequence; the windchimes and bells play their loc anim and a synth, the organ a 25.86 s
+// jingle that each click restarts. No message, interface or delay. The synth is a plain
+// synth_sound, so only the player who plays hears it; the loc anim is shown to everyone in the
+// house, as the Jester's box is (not recorded with a guest). See docs/construction.md.
+const INSTRUMENTS = {
+  WINDCHIMES: { seq: Ids.seq("human_use_windchimes"), locSeq: Ids.seq("windchimes"), sound: 2225 },
+  BELLS: { seq: Ids.seq("human_use_windchimes"), locSeq: Ids.seq("musical_bells"), sound: 932 },
+  ORGAN: { seq: Ids.seq("human_use_chapel_organ"), jingle: 72 },
+};
+
+/** Play on a chapel windchimes, bells or organ. */
+function playHouseInstrument(event) {
+  const { player } = event;
+  const house = player.getPrivateArea();
+  if (!(house instanceof Instance.PlayerHouseInstance)) return false;
+  const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
+  const instrument = INSTRUMENTS[furniture?.buildableKey];
+  if (!instrument) return false;
+  player.performAnimation(new Animation(instrument.seq));
+  if (instrument.locSeq != null) {
+    const drawn = house.furnitureObjects.find(object => house.getFurnitureAt(
+      { x: object.getLocation().getX(), y: object.getLocation().getY(), z: object.getLocation().getZ() }, object.getId(), object.getType()) === furniture);
+    if (drawn) for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectAnimation(drawn, new Animation(instrument.locSeq));
+  }
+  if (instrument.sound != null) player.getPacketSender().sendSound(instrument.sound, 0, 0);
+  if (instrument.jingle != null) player.getPacketSender().sendJingle(instrument.jingle);
+  return true;
+}
+
+Object.assign(module.exports, { lightHouseBurner, expireHouseBurners, offerHouseBones, playHouseInstrument });

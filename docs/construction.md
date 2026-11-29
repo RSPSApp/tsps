@@ -642,6 +642,13 @@ later "Select an option": "Change hair", "Change facial hair" (each opens that c
 Shave opening facial hair (no Shave click is recorded; the hairdressers' Shave and Preen's "Change
 facial hair" both open it), the hairdressers' hat refusal applying here, and guests using them.
 
+Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
+and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
+organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
+interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
+player who plays (a plain `synth_sound`); no guest was recorded.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.

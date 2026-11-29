@@ -196,6 +196,21 @@ test("the whole miniquest, as the capture plays it", async (t) => {
   assert.equal(count(f, I.SHADOW_SWORD), 1);
 });
 
+test("teleporting away during the fade gives the controls back instead of pulling the player in", async (t) => {
+  const f = actor(t, { value: 25, items: [[I.SEVERED_LEG, 1]] });
+  f.player.moveTo(new h.core.Location(...CAVE_SIDE));
+  h.ticks(f, 2);
+  await h.clickObject(f, CRACK, CAVE_CRACK);
+  await h.continueLine(f);
+  await h.choose(f, "Yes");
+  f.player.moveTo(new h.core.Location(...KHAZARD.by));
+  h.ticks(f, 10);
+  assert.deepEqual(at(f), KHAZARD.by);
+  assert.ok(!f.player.getArea()?.getName?.().includes("generals-shadow"), "no scene");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(count(f, I.SEVERED_LEG), 1);
+});
+
 async function fightBouncer(t, f) {
   const { Skill, HitDamage, HitMask } = h.core;
   f.player.moveTo(new h.core.Location(...CAVE_SIDE));
@@ -223,6 +238,8 @@ async function fightBouncer(t, f) {
   assert.ok(bouncer, "Bouncer is in the room");
   assert.equal(bouncer.getHitpoints(), 120);
 
+  assert.notEqual(area.canTeleport(f.player), false, "the fight can be left by teleport");
+
   // An oversized hit stops him at 10 and starts the finisher.
   const xp = f.player.getSkillManager().getExperience(Skill.SLAYER);
   const part = new HitDamage(200, HitMask.RED);
@@ -237,6 +254,7 @@ async function fightBouncer(t, f) {
   bouncer.setHitpoints(10);
   h.ticks(f, 5);
   assert.ok(f.messages.some((m) => String(m.text).includes("You grab the severed leg")), "the leg is thrown");
+  assert.equal(area.canTeleport(f.player), false, "not out of the finisher");
   h.ticks(f, 6);
   assert.equal(count(f, I.SEVERED_LEG), 0);
   h.ticks(f, 8);

@@ -57,8 +57,8 @@ Newest first.
   logged out mid-fight and came back beside the crack at stage 25 with the leg.
 - **Client:** screenshots and clips showed Khazard appearing with the ring, the fade and both camera
   moves, the minimap hidden in the room, and the leg throw and death.
-- **Automated:** `node --test tests/the-generals-shadow.test.cjs` (4 pass) also covers the refusals
-  without the amulet, robes or requirements, the lost note, the lost leg, entering without the leg and
-  the 10-hitpoint floor.
-- **Not checked:** the Plead path, a death in the room, teleporting out mid-fight, the full-inventory
+- **Automated:** `node --test tests/the-generals-shadow.test.cjs` (5 pass) also covers the refusals
+  without the amulet, robes or requirements, the lost note, the lost leg, entering without the leg, the
+  10-hitpoint floor and the teleport guards (added after the live run, not played live).
+- **Not checked:** the Plead path, a death in the room, a real teleport out mid-fight, the full-inventory
   leg refusal, the safespot, the scouts' quest-dependent news after their quests, and sounds.

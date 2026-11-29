@@ -1,5 +1,5 @@
 {
-  "$comment": "The Leagues VI Echo Kalphite Queen's fight (EchoFight.KalphiteQueen.js; facts and recordings in docs/echo-kalphite-queen.md). Names are cache gamevals; sounds are synth ids. Ticks are game ticks, cycles client cycles (30 a tick). Heights are wire values (the engine's projectiles take a quarter). `ground` is her first (crawling) form, `air` her second.",
+  "$comment": "The Leagues VI Echo Kalphite Queen's fight (EchoFight.KalphiteQueen.js; facts and recordings in docs/echo-kalphite-queen.md). Names are cache gamevals: the Leagues VI recolours (leagues_6_*) of the Leagues V Echo graphics recorded, each with the same sequence; the Echo legs loc already wears the Leagues VI model. Sounds are synth ids. Ticks are game ticks, cycles client cycles (30 a tick). Heights are wire values (the engine's projectiles take a quarter). `ground` is her first (crawling) form, `air` her second.",
   "echo": {
     "attackTicks": 4,
     "afterMagicTicks": 5,
@@ -15,34 +15,34 @@
       { "seq": "kalphite_attack_claws", "sound": 574, "weight": 1 }
     ],
     "magic": {
-      "ground": { "seq": "kalphite_lightning", "spotanim": "echo_kalphite_glow", "startHeight": 65 },
+      "ground": { "seq": "kalphite_lightning", "spotanim": "leagues_6_kalphite_glow", "startHeight": 65 },
       "air": { "seq": "kalphite_queen_lightning", "spotanim": "kalphite_queen_glow", "startHeight": 87 },
-      "projectile": "echo_kalphite_glow_travel", "delay": 60, "end": 90, "impactTicks": 3, "endHeight": 43, "angle": 10, "progress": 144,
-      "castSound": 557, "soundRange": 20, "impact": "echo_kalphite_glow_impact", "impactSound": 559
+      "projectile": "leagues_6_kalphite_glow_travel", "delay": 60, "end": 90, "impactTicks": 3, "endHeight": 43, "angle": 10, "progress": 144,
+      "castSound": 557, "soundRange": 20, "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559
     },
-    "ranged": { "seq": "kalphite_update_flying_queen_ranged_attack", "projectile": "echo_kalphite_queen_spine", "startHeight": 62, "endHeight": 31, "sound": 555 },
+    "ranged": { "seq": "kalphite_update_flying_queen_ranged_attack", "projectile": "leagues_6_kalphite_queen_spine", "startHeight": 62, "endHeight": 31, "sound": 555 },
     "punish": {
       "ground": { "seq": "kalphite_update_queen_ranged_attack" },
       "air": { "seq": "kalphite_update_flying_queen_ranged_attack" },
-      "projectile": "kalphite_queen_echo_ranged", "startHeight": 50, "endHeight": 31, "sound": 555,
+      "projectile": "leagues_6_kalphite_queen_ranged", "startHeight": 50, "endHeight": 31, "sound": 555,
       "message": "<col=a53fff>The Queen punishes your distance with a piercing attack!"
     },
     "$flight": "Spines and the piercing attack leave 30 cycles in and land after 20 + 8 cycles a tile from her middle, 40 at least; the hit comes on the whole tick `hitLead` cycles before it lands.",
     "flight": { "delay": 30, "base": 20, "perTile": 8, "min": 40, "hitLead": 16, "angle": 20, "progress": 255 },
     "special": {
       "chargeTicks": 24, "headbar": 34, "fill": 60, "cycles": 720, "say": "Bzzzz!",
-      "lightning": "echo_akkha_lightning", "strikeTicks": 2, "stepDelay": 3,
+      "lightning": "leagues_6_kalphite_queen_lightning_strike", "strikeTicks": 2, "stepDelay": 3,
       "castSounds": [[557, 0, 20], [559, 60, 15]],
-      "damage": [12, 33], "impact": "echo_kalphite_glow_impact", "impactSound": 559,
+      "damage": [12, 33], "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559,
       "$kills": "Kalphites the lightning kills outright, with the ticks after the strike they die on.",
       "kills": [["kalphite_worker_chamber", 0], ["kalphite_lord_chamber", 1]],
-      "ground": { "seq": "kalphite_lightning_dupe", "spotanim": "echo_kalphite_glow", "firstCast": 0, "every": 2, "resumeTicks": 13,
+      "ground": { "seq": "kalphite_lightning_dupe", "spotanim": "leagues_6_kalphite_glow", "firstCast": 0, "every": 2, "resumeTicks": 13,
         "strikes": ["outer", "inner", "outer", "inner", "outer"], "inner": [0, 2], "outer": [3, 6] },
-      "air": { "seq": "kalphite_queen_ranged_attack_dupe", "spotanim": "echo_kalphite_queen_glow", "firstCast": 2, "every": 3, "casts": 6,
+      "air": { "seq": "kalphite_queen_ranged_attack_dupe", "spotanim": "leagues_6_kalphite_queen_glow", "firstCast": 2, "every": 3, "casts": 6,
         "resumeTicks": 23, "beyond": 5, "shadow": "gargboss_debris_shadow_60_small" }
     },
     "molt": {
-      "spotanim": "kalphite_update_flying_queen_emerge_echo_spotanim", "sound": 552, "soundRange": 20,
+      "spotanim": "leagues_6_update_flying_queen_emerge_echo_spotanim", "sound": 552, "soundRange": 20,
       "legs": "kalphite_update_queen_emerging_legs_echo", "legsShape": 10, "legsTicks": 9,
       "$legsRotation": "The legs' rotation by the side of her the player is on: south, west, north, east.",
       "legsRotation": { "south": 0, "west": 1, "north": 2, "east": 3 },

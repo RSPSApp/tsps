@@ -88,6 +88,15 @@ const at = (kind, tick) => log.filter((row) => row.kind === kind && (tick === un
 const attackSeqs = () => new Set([...ids.melee.map((row) => row.seq), ids.magic.ground.seq, ids.magic.air.seq, ids.ranged.seq, ids.punish.ground, ids.punish.air]);
 const attacks = () => log.filter((row) => row.kind === "seq" && attackSeqs().has(row.value));
 
+test("her Echo graphics are the Leagues VI recolours, and the emerging legs wear the Leagues VI model", () => {
+  const names = base.CacheDefinitions.getSpotanimNames();
+  const echo = [ids.magic.ground.spotanim, ids.magic.projectile, ids.magic.impact, ids.ranged.projectile, ids.punish.projectile,
+    ids.special.lightning, ids.special.impact, ids.special.ground.spotanim, ids.special.air.spotanim, ids.molt.spotanim];
+  for (const id of echo) assert.match(names.get(id), /^leagues_6_/, `spotanim ${id}`);
+  // Leagues VI's Queen wears models 60359-60365; the legs loc 60362.
+  assert.deepEqual(base.CacheDefinitions.getObject(ids.molt.legs).models.flat(), [60362]);
+});
+
 test("she comes to within 8 tiles for her first attack, then attacks from where she stands", () => {
   const { fight } = scene({ playerAt: [3474, 9493] });
   assert.equal(fight.reach(), 8);
@@ -137,10 +146,10 @@ test("her melee bites (jaws) or claws, rolled normally; her magic always hits at
     assert.ok(hit.config.damage >= 0 && hit.config.damage <= 49);
   }
   const cast = attacks().find((row) => row.value === ids.magic.ground.seq);
-  assert.ok(at("graphic", cast.tick).some((row) => row.value === ids.magic.ground.spotanim), "echo_kalphite_glow on her as she casts");
+  assert.ok(at("graphic", cast.tick).some((row) => row.value === ids.magic.ground.spotanim), "her glow on her as she casts");
   const projectile = at("projectile", cast.tick)[0].value;
   assert.deepEqual([projectile.id, projectile.delay, projectile.endCycle, projectile.angle, projectile.progress], [ids.magic.projectile, 60, 90, 10, 144]);
-  assert.ok(at("player-graphic", cast.tick + 3).some((row) => row.value === ids.magic.impact), "echo_kalphite_glow_impact on the player as it lands");
+  assert.ok(at("player-graphic", cast.tick + 3).some((row) => row.value === ids.magic.impact), "the glow impact on the player as it lands");
 });
 
 test("crawling, a player out of melee range gets the piercing attack, through prayer, with its message", () => {

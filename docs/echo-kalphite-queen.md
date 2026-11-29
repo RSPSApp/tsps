@@ -48,6 +48,17 @@ Ticks are game ticks; cycles are client cycles (30 a tick).
 | Minions | the chamber's guardians bite the player (all 40 fights); workers hatch from the eggs (35 of 40) |
 | Levels | crawling 499, airborne 748 (the Echo profiles), each form in its own Echo model |
 
+The recordings are Leagues V's, with its blue Echo graphics. Leagues VI recoloured them, and the
+server sends those (same sequences, new models): `echo_kalphite_glow` -> `leagues_6_kalphite_glow`,
+`echo_kalphite_queen_glow` -> `leagues_6_kalphite_queen_glow`, `echo_kalphite_glow_travel` ->
+`leagues_6_kalphite_glow_travel`, `echo_kalphite_glow_impact` -> `leagues_6_kalphite_glow_impact`,
+`echo_kalphite_queen_spine` -> `leagues_6_kalphite_queen_spine`, `kalphite_queen_echo_ranged` ->
+`leagues_6_kalphite_queen_ranged`, `echo_akkha_lightning` -> `leagues_6_kalphite_queen_lightning_strike`,
+`kalphite_update_flying_queen_emerge_echo_spotanim` -> `leagues_6_update_flying_queen_emerge_echo_spotanim`.
+The legs loc `kalphite_update_queen_emerging_legs_echo` already wears a Leagues VI model (60362, beside
+the Leagues VI Queen's 60359-60365). The airborne magic's `kalphite_queen_glow` and the line's
+`gargboss_debris_shadow_60_small` are the normal graphics in both leagues.
+
 Ours:
 
 - The airborne form's piercing attack (Wiki: beyond 7 tiles) is not in the recordings: the spine's

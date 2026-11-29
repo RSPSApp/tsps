@@ -11,6 +11,8 @@
  * Events:
  *   "gridmaster:progress" { player, tile, amount?, bit? }  adds `amount` (1) to a tile's count,
  *                                                          or sets part `bit` of a bit-counted one
+ *   "gridmaster:is-playing" { player } -> playing         for the task engine, which completes
+ *   "gridmaster:tiles" { player } -> { complete, parts }  the tiles (modes/leaguetasks)
  *   "gridmaster:reward-claimed" { player, slot, reward }   for the units that give a reward's effect
  */
 const Common = require("./Common.GridMaster");
@@ -133,6 +135,18 @@ function progress({ player, tile: id, amount = 1, bit }) {
   }
 }
 
+function playing(query) {
+  if (Common.isPlaying(query?.player)) query.playing = true;
+}
+
+/** `gridmaster:tiles`: the completed tiles' ids, and each bit-counted tile's parts done. */
+function tilesQuery(query) {
+  if (!Common.isPlaying(query?.player)) return;
+  const saved = state(query.player);
+  query.complete = grid().tiles.filter((tile) => isComplete(saved, tile)).map((tile) => tile.id);
+  query.parts = Object.fromEntries(grid().tiles.filter((tile) => tile.bitcount).map((tile) => [tile.id, saved.progress[tile.id] ?? 0]));
+}
+
 /** A reward's items (pairs of obj and amount): the inventory, else the bank (`forceAdd`). */
 function giveItems(player, reward) {
   const { Item } = Common.core;
@@ -188,6 +202,8 @@ function open(player) {
 module.exports = function attach(api) {
   api.persistAttribute(STATE_ATTRIBUTE, { progress: {}, claimed: {} });
   api.onCustomEvent("gridmaster:progress", progress);
+  api.onCustomEvent("gridmaster:is-playing", playing);
+  api.onCustomEvent("gridmaster:tiles", tilesQuery);
   api.onInterfaceActionClick(gridTrigger);
   api.registerCommand("grid", ({ player }) => {
     if (!Common.isPlaying(player)) return false;

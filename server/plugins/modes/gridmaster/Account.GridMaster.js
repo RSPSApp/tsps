@@ -7,6 +7,8 @@ const Common = require("./Common.GridMaster");
 const Grid = require("./Grid.GridMaster");
 
 const { DATA } = Common;
+/** The task engine's catalog of the tiles (leaguetasks/Common GRID_TYPE). */
+const TASKS_TYPE = 1001;
 
 function start(player) {
   const { CacheDefinitions, Item, Location } = Common.core;
@@ -32,6 +34,8 @@ function login({ player, isNewAccount }) {
   ironman(player);
   Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false });
   Grid.sync(player);
+  // The task engine's login checks: tiles the character already meets (levels, quests, worn items).
+  Common.api.emitCustomEvent("tasks:login", { player, league: TASKS_TYPE });
 }
 
 function refuseModeChange(change) {

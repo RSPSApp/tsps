@@ -53,3 +53,13 @@ test("8x on a boosted item: older rows, and the newer bosses only Grid Master's 
 test("the newer rows are Grid Master's alone", () => {
   for (const type of [3, 4, 5, 6]) assert.equal(BoostedDrops.patternsFor(type, "Yama").some((pattern) => pattern.test("Dossier")), false, `league ${type}`);
 });
+
+test("shops keep their stock, and Pest Control and Soul Wars sell a Grid Master no experience", () => {
+
+  const player = { getProfile: () => "gridmaster" };
+  const main = { getProfile: () => "main" };
+  assert.equal(ask("shop:keep-stock", { player, keep: false }).keep, true);
+  assert.equal(ask("shop:keep-stock", { player: main, keep: false }).keep, false);
+  assert.equal(ask("minigame:xp-reward", { player, minigame: "soul-wars", allow: true }).allow, false);
+  assert.equal(ask("minigame:xp-reward", { player: main, minigame: "soul-wars", allow: true }).allow, true);
+});

@@ -134,6 +134,7 @@
     "drops": 8,
     "_drops": "Wiki Grid_Master/Boosted_drops: the Raging Echoes rows of league-boosted-drops.json (type 5) and that file's rows marked 1001, the newer content only Grid Master's page lists.",
     "dropRows": [5, 1001],
+    "noXpRewards": ["pest-control", "soul-wars"],
     "minigamePoints": 4,
     "minigames": ["aerial-fishing", "barbarian-assault", "brimhaven-agility-arena", "castle-wars", "fossil-island", "giants-foundry", "guardians-of-the-rift", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "motherlode-mine", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "volcanic-mine", "warriors-guild"]
   },

@@ -103,9 +103,18 @@ The five finds (old and ancient symbol, old and ancient coin, pottery) go in cas
   says "Perhaps I should talk to the archaeologists before updating their displays." (animation
   555). After showing it (ticks 7906-7912) the same click places it (tick 7926).
 
+## From rsprox captures (1723, 1757, 1843, local 100664, 101177)
+
+- A find used on a case that isn't its own stays in the backpack and the player says "I don't
+  think that should go in there." (animation 575). Recorded for symbols, pottery and arrowheads
+  (local 100664, 101177).
+- A placement plays animation 832 and sounds 2739 and 3653, and shows an item box: "You carefully
+  place the symbol|coin|pottery in the display and update the information."
+
 ## Ours
 
-- The check is per find. Only one refusal is recorded, for the old coin.
+- The check is per find. Only one before-showing refusal is recorded, for the old coin.
+- Jewellery and the old chipped vase get the wrong-case line too; no capture uses them on a case.
 - A find used on an archaeologist is assessed itself, whatever else is carried. Talk-to's "I found
   something interesting." keeps the transcript's order.
 

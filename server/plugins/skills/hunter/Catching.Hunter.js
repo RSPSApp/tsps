@@ -23,9 +23,9 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
 const NO_SPACE_MESSAGE = "You'll need to clear some space in your pack to catch this impling without a jar.";
-// A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051): the grab, the creature's
-// out-of-hands graphic and sound 7870 (45 cycles late) and the spam line on the tick the player
-// reaches it; it is gone a tick later.
+// A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051) or one netted without a jar
+// (capture 1001961, rev 242): the grab or throw, the creature's out-of-hands graphic and sound 7870
+// (45 cycles late) and the spam line on the tick the player reaches it; it is gone a tick later.
 const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
@@ -236,8 +236,14 @@ function catchNetted(player, npc, npcId, def, weapon) {
   }
   if (!exchange(player, inputs, outputs)) return;
   xp(player, def.xp, "butterfly", npcId);
-  if (!jarred) freed(player, def);
-  player.sendMessage(jarred ? "You catch the creature in a jar." : "You catch the creature in your net and release it.");
+  if (!jarred) {
+    freed(player, def);
+    releaseCatch(player, npc, def);
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, `You catch and release the ${creatureName(def)}.`);
+  } else {
+    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    player.sendMessage("You catch the creature in a jar.");
+  }
 }
 
 function miss(player, npc, npcId) {
@@ -267,6 +273,14 @@ function creatureName(def) {
   return name.endsWith(" moth") ? name : `${name} butterfly`;
 }
 
+/** The creature let go (or netted and released): its out-of-hands graphic and sound, gone a tick later. */
+function releaseCatch(player, npc, def) {
+  const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
+  if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
+  player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
+  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+}
+
 function catchBarehanded(player, npc, npcId, def, name) {
   if (!active(player) || player.busy()) return;
   C.cancel(player);
@@ -277,15 +291,12 @@ function catchBarehanded(player, npc, npcId, def, name) {
     miss(player, npc, npcId);
     return;
   }
-  const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
-  if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
-  player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
+  releaseCatch(player, npc, def);
   player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, `You catch and release the ${name}.`);
   // `hunter:barehand-caught` { player, name }: "moonlight moth" (a league's "Catch a moonlight moth bare-handed").
   H.api.emitCustomEvent("hunter:barehand-caught", { player, name });
   xp(player, def.handsXp, "butterfly", npcId);
   freed(player, def);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
 }
 
 /** A butterfly let go straight from the hands or net gives its boost (sunlight moths also restore run energy). */

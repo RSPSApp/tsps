@@ -43,11 +43,12 @@ module.exports = function registerForsakenTowerQuest(api) {
   function buildJournal(player) {
     const stage = quest.getStage(player);
     if (stage <= STAGE.NOT_STARTED) {
+      // The overview's start sentence: the Wiki has no journal transcript for it (QuestRuntime startSentence).
       return [
-        `${BLUE}I can start this quest by talking to ${RED}Lady Vulcana${BLUE}`,
-        `${BLUE}${RED}Lovakengj${BLUE} in the ${RED}Lovakengj Assembly${BLUE}.`,
+        `I can start this quest by talking to ${RED}Lady Vulcana Lovakengj${BLUE} in the`,
+        `${RED}Lovakengj Assembly${BLUE}.`,
         "",
-        `${BLUE}I must have completed ${RED}Client of Kourend${BLUE}.`,
+        `I must have completed ${RED}Client of Kourend${BLUE}.`,
       ];
     }
     const started = ["Lady Lovakengj asked me to help Undor, who has been", "investigating the Doors of Dinh."];

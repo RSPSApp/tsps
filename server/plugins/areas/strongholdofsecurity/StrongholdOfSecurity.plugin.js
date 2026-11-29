@@ -12,7 +12,7 @@ const Travel = require("./Travel.StrongholdOfSecurity");
 
 module.exports = {
   name: "StrongholdOfSecurity",
-  description: "Stronghold of Security: its doors and security questions, ladders, portals, reward rooms, the dead explorer's notes and the skull sceptre.",
+  description: "Stronghold of Security: its doors and security questions, ladders, ropes, portals, reward rooms, the dead explorer's notes and the skull sceptre.",
   register(api) {
     Doors.bind(api);
     Explorer.bind(api);
@@ -30,6 +30,8 @@ module.exports = {
     // Ladder handlers return false outside the Stronghold, leaving every other ladder to Ladders.
     for (const name of ["Ladder", "Dripping vine", "Boney ladder"]) api.onObjectInteraction(name, { "Climb-down": Travel.climbDown, "Climb-up": Travel.climbUp });
     api.onObjectInteraction("Bone Chain", { "Climb-up": Travel.climbUp });
+    // Rope handlers return false outside the Stronghold, leaving every other rope and chain to its own handler.
+    for (const name of ["Spikey chain", "Rope", "Goo covered vine"]) api.onObjectInteraction(name, { "Climb-up": Travel.climbRope });
     api.onObjectInteraction("Portal", { Use: Travel.usePortal });
   },
 };

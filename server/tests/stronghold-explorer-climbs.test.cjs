@@ -341,3 +341,72 @@ test("the bone chain stops when the player dies during the climb", async (t) => 
   assert.ok(!seen.some((line) => line.endsWith(" anim 828") || line.includes(" move ")), seen.join("; "));
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
 });
+
+/** Each floor's rope or chain up and a tile beside it, with the floor's start (its captured arrival tile). */
+const ROPES = [
+  [20782, [1881, 5232, 0], [1881, 5233, 0], "1859,5243,0"],
+  [19001, [2011, 5192, 0], [2011, 5191, 0], "2042,5245,0"],
+  [19001, [2017, 5210, 0], [2017, 5209, 0], "2042,5245,0"],
+  [19001, [2031, 5189, 0], [2031, 5188, 0], "2042,5245,0"],
+  [19001, [2040, 5208, 0], [2041, 5208, 0], "2042,5245,0"],
+  [23703, [2150, 5278, 0], [2150, 5277, 0], "2123,5252,0"],
+];
+
+for (const [id, tile, from, start] of ROPES) {
+  test(`the rope or chain ${id} at ${tile[0]},${tile[1]} climbs back to the start of its floor`, async (t) => {
+    assert.equal(await climbUp(t, id, tile, from), start);
+  });
+}
+
+test("the goo covered vine, walked up to: animation 828 two ticks after arrival, the lines and the move as the bone chain", async (t) => {
+  const tile = [2150, 5278, 0];
+  core.RegionManager.loadMapFiles(tile[0], tile[1]);
+  const f = actor(t, [2147, 5278, 0]);
+  const climbed = (f) => f.p.getLocation().getY() < 5260;
+  assert.deepEqual(await climbLog(t, f, 23703, tile, climbed), [
+    "+2 anim 828",
+    "+3 type105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "+4 type105 You climb up the ladder which seems to twist and wind in all directions.",
+    "+4 move 2123,5252",
+  ], "as floor 2's recorded rope");
+  assert.deepEqual(f.said, []);
+});
+
+test("floor 2's rope at 2040,5208, walked up to: as Bandit-HaxUnit's local recording 1000342 shows", async (t) => {
+  const tile = [2040, 5208, 0];
+  core.RegionManager.loadMapFiles(tile[0], tile[1]);
+  const f = actor(t, [2043, 5208, 0]);
+  const climbed = (f) => f.p.getLocation().getY() > 5240;
+  assert.deepEqual(await climbLog(t, f, 19001, tile, climbed), [
+    "+2 anim 828",
+    "+3 type105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "+4 type105 You climb up the ladder which seems to twist and wind in all directions.",
+    "+4 move 2042,5245",
+  ]);
+});
+
+test("floor 2's rope at 2040,5208, clicked from beside: animation on the click's tick, the lines and the move as the bone chain", async (t) => {
+  const tile = [2040, 5208, 0];
+  core.RegionManager.loadMapFiles(tile[0], tile[1]);
+  const f = actor(t, [2041, 5208, 0]);
+  const climbed = (f) => f.p.getLocation().getY() > 5240;
+  assert.deepEqual(await climbLog(t, f, 19001, tile, climbed), [
+    "+0 anim 828",
+    "+1 type105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "+2 type105 You climb up the ladder which seems to twist and wind in all directions.",
+    "+2 move 2042,5245",
+  ], "osrs-docs, Delays: no arrive delay without a step");
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual(f.said, []);
+});
+
+test("the Slayer Tower's spikey chain is not the Stronghold's: it still climbs to the floor above", async (t) => {
+  const tile = [3422, 3550, 0];
+  core.RegionManager.loadMapFiles(tile[0], tile[1]);
+  const f = actor(t, [3422, 3549, 0]);
+  f.p.getSkillManager().setMaxLevels(core.Skill.AGILITY, 99);
+  f.p.getSkillManager().setCurrentLevels(core.Skill.AGILITY, 99);
+  await f.c.dispatch([{ type: "object_option", id: 16537, x: tile[0], y: tile[1], clickType: 1 }]);
+  ticks(f, 6);
+  assert.equal(f.p.getLocation().getZ(), 1);
+});

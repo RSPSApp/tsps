@@ -130,6 +130,7 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     assert.equal(name(floor.portal), "Portal");
     if (floor.down) assert.ok(["Ladder", "Dripping vine"].includes(name(floor.down)));
     for (const id of floor.up) assert.ok(["Ladder", "Dripping vine", "Bone Chain", "Boney ladder"].includes(name(id)));
+    for (const id of floor.ropeUp ?? []) assert.ok(["Spikey chain", "Rope", "Goo covered vine"].includes(name(id)));
   }
   assert.deepEqual(Data.DATA.boots.map((boot) => CacheDefinitions.getItem(boot.item).name), Data.DATA.boots.map((boot) => boot.name));
   assert.equal(Data.DATA.questions.length, 33);

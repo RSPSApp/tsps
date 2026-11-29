@@ -6,6 +6,12 @@
  *   me this again" - then the climb animation, and a tick later the next floor;
  * - the portal near each floor's start leads to its treasure room once the floor's reward is
  *   claimed, or (Wiki) from combat level 26, 51 and 76 on floors 1-3;
+ * - a floor's ropes and chains (floor 1's spikey chain, floor 2's ropes, floor 3's goo covered vine)
+ *   climb back to the start of their own floor (the Stronghold notes: "All ropes and chains will
+ *   take you to the start of the level that you are on."), as floor 4's bone chain does, its two spam
+ *   lines included (floor 2's rope at 2040,5208: Bandit-HaxUnit's local rsprox recording 1000342,
+ *   revision 227, ticks 9879-9883); floor 1's chain and floor 3's vine climbing as the rope does
+ *   are ours;
  * - the up-ladders climb as any ladder does, to the start of the floor above; floor 4's bone chain
  *   leads back to the surface (rsprox 1723 ticks 10235-10239: the arrival, a tick later the face,
  *   then the climb animation, the first spam line, and the second with the move, a tick apart).
@@ -87,19 +93,28 @@ function climbUp(event) {
   if (!floor) return false;
   const { player } = event;
   if (id === BONE_CHAIN) {
-    climbBoneChain(player);
+    climbRopeUp(player, Data.toLocation(Data.DATA.surface));
     return true;
   }
   pluginApi.emitCustomEvent("ladders:climbUp", { player, destination: Data.upDestination(floor) });
   return true;
 }
 
+/** A floor's rope or chain up: back to the start of that floor. */
+function climbRope(event) {
+  const floor = Data.floorByObject("ropeUp", event.object?.getId?.());
+  if (!floor) return false;
+  climbRopeUp(event.player, Data.toLocation(floor.arrival));
+  return true;
+}
+
 /**
- * The bone chain: after the arrive delay (a tick, when the player stepped last tick), the climb
- * animation, then a spam line each tick, the second with the move to the surface. The player is
- * held in place throughout, as for any climb (the Ladders plugin's climb).
+ * A rope or chain up: after the arrive delay (a tick, when the player stepped last tick), the climb
+ * animation, then the bone chain's two spam lines on the two ticks after it, the second with the move
+ * to `destination`. The player is held in place throughout, as for any climb (the Ladders
+ * plugin's climb).
  */
-function climbBoneChain(player) {
+function climbRopeUp(player, destination) {
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return;
   movement.setBlockMovement(true).reset();
@@ -111,8 +126,8 @@ function climbBoneChain(player) {
       if (!player.getLocation().equals(start) || player.getHitpoints() <= 0) return void this.stop();
       if (step === 0) player.performAnimation(CLIMB);
       else player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, BONE_CHAIN_LINES[step - 1]);
-      if (step === BONE_CHAIN_LINES.length) {
-        player.moveTo(Data.toLocation(Data.DATA.surface));
+      if (step === 2) {
+        player.moveTo(destination);
         this.stop();
       }
       step++;
@@ -141,4 +156,4 @@ function usePortal(event) {
   return true;
 }
 
-module.exports = { bind, enter, climbDown, climbUp, usePortal, descend };
+module.exports = { bind, enter, climbDown, climbUp, climbRope, usePortal, descend };

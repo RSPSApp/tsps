@@ -46,7 +46,7 @@ rsprox captures, all 4-tick NPCs in single-way combat:
 | 229/02787 | Brown bear | t765 | t769, 773 | t777 | dies t778 |
 | 227/01718 | Mugger | t7873 | t7880 | t7885 | t7887 |
 | 234/03275 | Young dark wizard | t5534 | t5539, 5543 | t5548 | t5550 |
-| 237/01102 | Scorpion | none (took the first player at t11761) | none | t11769, the first hit | t11771 |
+| 237/01102 | Scorpion | none seen (facing the first player from t11761) | none | t11769, the first hit | t11771 |
 
 The guard, bear and wizard make no attack on the first player between the second player's first hit and
 the turn. Wiki ([PJ timer](https://oldschool.runescape.wiki/w/PJ_timer), "Outside of the Wilderness"): an NPC

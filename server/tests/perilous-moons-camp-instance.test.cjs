@@ -409,26 +409,15 @@ test("Locate pulls toward the target along the talisman's axis, and starts Eyatl
   assert.equal(quest().getStage(f.player), 18, "1484,9694 found Eyatlalli in the capture");
 });
 
-test("one click on the sapling keeps collecting until the inventory is full (#6902, rec 1104 ticks 23971-23973)", async (t) => {
+test("one click on the sapling is one collection (#6902, rec 1104 ticks 25275-25282)", async (t) => {
   const f = gatherer(t, 23, [1517, 9689, 0]);
   await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
-  const early = amount(f, ITEMS.GRUB);
-  assert.ok(early >= 1, "a grub two ticks after arriving");
-  ticks(f, 2);
-  assert.ok(amount(f, ITEMS.GRUB) > early, "another two ticks later, with no second click");
-  ticks(f, 70);
-  assert.equal(amount(f, ITEMS.GRUB), 28, "up to a full inventory");
-  assert.equal(f.messages.filter((m) => m.text === "Your inventory is too full to hold any more grubs.").length, 1);
-});
-
-test("walking away ends the sapling collecting (#6902)", async (t) => {
-  const f = gatherer(t, 23, [1517, 9689, 0]);
-  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 6);
-  f.player.moveTo(new core.Location(1516, 9689, 0));
-  ticks(f, 2);
-  const held = amount(f, ITEMS.GRUB);
-  ticks(f, 8);
-  assert.equal(amount(f, ITEMS.GRUB), held);
+  const first = amount(f, ITEMS.GRUB);
+  assert.ok(first === 1 || first === 2, `one collection, got ${first}`);
+  for (const wait of [2, 2, 20]) {
+    ticks(f, wait);
+    assert.equal(amount(f, ITEMS.GRUB), first, "nothing more without another click");
+  }
 });
 
 /** Continues every chatbox, ticking through the scene's held moments, until `done`. */
@@ -482,4 +471,43 @@ test("a logout during the Eclipse meeting leaves nothing behind and keeps the st
   assert.equal(area.isDestroyed(), true);
   assert.deepEqual(xyz(f.player.getLocation()), [1461, 9632, 0], "saved outside the arena");
   assert.equal(quest().getStage(f.player), 28, "it plays again next time");
+});
+
+test("Esc and ground clicks during the Eclipse meeting neither end it nor stop its run (#6902)", async (t) => {
+  const f = gatherer(t, 28, [1465, 9632, 0]);
+  f.player.setAttribute("moons-of-peril:no-warning", true);
+  const Arena = require("../plugins/bosses/moonsofperil/Arena.MoonsOfPeril");
+  Arena.enter(f.player, "eclipse");
+  const manager = f.player.getDialogueManager();
+  for (let i = 0; i < 40 && !manager.isActive(); i++) tick(f);
+  const area = copyOf(f);
+  assert.ok(area && manager.isActive(), "the first line is up");
+
+  const line = manager.getCurrent();
+  const chatbox = f.player.getPacketSender().getChatboxGroupId();
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  tick(f);
+  assert.equal(manager.getCurrent(), line, "the same line is still waiting");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), chatbox, "in its chatbox");
+
+  // Esc and a click toward the entrance on every tick of the rest of the scene.
+  let last = null;
+  for (let i = 0; i < 80 && copyOf(f); i++) {
+    const back = area.sourceTile(1474, 9632, 0);
+    await f.connection.dispatch([
+      { type: "interface_close" },
+      { type: "move", worldX: back.getX(), worldY: back.getY(), modifierFlags: 0 },
+    ]);
+    if (manager.isActive() && manager.getCurrent()?.constructor?.name !== "ActionDialogue") manager.advance();
+    tick(f);
+    if (copyOf(f)) last = source(f);
+  }
+  ticks(f, 3);
+  assert.ok(!copyOf(f), "the scene finished");
+  assert.deepEqual(last, [1485, 9632, 0], "the run after Zuma was not cut short");
+  assert.equal(quest().getStage(f.player), 29);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  const after = { player: f.player, packet: { type: "move" }, handled: false };
+  PM.emitCustomEvent("player:world-input", after);
+  assert.equal(after.handled, false, "input is the player's again afterwards");
 });

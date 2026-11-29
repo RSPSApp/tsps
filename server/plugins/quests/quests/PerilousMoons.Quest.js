@@ -1896,16 +1896,24 @@ module.exports = function registerPerilousMoonsQuest(api) {
       { cycles, easing: "ease_in_out_sine", ignoreTerrain: true });
   }
 
-  /** The meeting walks the player itself; their clicks do not. */
-  function holdMeetingWalk(event) {
-    if (eclipseMeetings.get(event.player)?.scene) event.handled = true;
+  /**
+   * The meeting walks the player and only its last line ends it. A world click or a close (Esc) would
+   * drop the chat and leave the player in the copy, so neither is taken.
+   */
+  function protectMeeting(event) {
+    if (eclipseMeetings.has(event.player)) event.handled = true;
+  }
+
+  /** Quest plugins hear this before FreeMovement (plugins/world): keys do not move the player either. */
+  function holdMeetingKeyboard({ player, packet }) {
+    if (eclipseMeetings.has(player)) packet.active = false;
   }
 
   /** "Zuma, no! Step back!": the player runs up after Zuma (rec 1693 ticks 3171-3177). */
   function handleEclipseWarnLine({ player }) {
     if (!eclipseMeetings.get(player)?.scene) return;
     meetingCamera(player, [1473, 9632], 800, 200);
-    // A blocked queue takes no route; it is blocked again once the strike is over.
+    // A blocked queue takes no checkpoints; it is blocked again once the strike is over.
     player.getMovementQueue().setBlockMovement(false);
     Scenes.walk(player, MEETING_PLAYER_STEP);
   }
@@ -2288,7 +2296,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onObjectInteraction("Camp spot", { Build: handleBuildCamp });
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
-  api.onWalkRoute(holdMeetingWalk);
+  api.onCustomEvent("player:world-input", protectMeeting);
+  api.onCustomEvent("player:movement-input", holdMeetingKeyboard);
+  api.onCustomEvent("interface:close", protectMeeting);
   api.onCustomEvent("moons-of-peril:can-enter", handleCanEnter);
   api.onCustomEvent("moons-of-peril:killed", handleMoonKilled);
   api.onCustomEvent("moons-of-peril:camps-open", handleCampsOpen);

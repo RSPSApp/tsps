@@ -276,12 +276,13 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   /**
    * `cycles` is how long script 948 takes (client cycles); most captured scenes take 50. `alpha` is
-   * the darkness faded to or from: 255 black, less for a scene that only dims.
+   * the darkness faded to or from: 255 black, less for a scene that only dims. `colour` is the RGB
+   * faded to or from (Temple Trekking fades through a swamp green).
    */
-  function fade(player, out, cycles = FADE_CYCLES, alpha = 255) {
+  function fade(player, out, cycles = FADE_CYCLES, alpha = 255, colour = 0) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(FADE_UID, FADE_INTERFACE, 1, {
-      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, alpha, 0, 0, cycles] : [0, 0, 0, alpha, cycles] }],
+      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [colour, alpha, colour, 0, cycles] : [colour, 0, colour, alpha, cycles] }],
     });
     if (!out) TaskManager.submit(new CountdownTask(player, 3, () => sender.closeSubInterfaceMount(mount)));
   }

@@ -514,6 +514,11 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   ] };
   /** Ticks with no chatbox before a talk shut early gives the camera and controls back (ours). */
   const CARL_TALK_SHUT_TICKS = 3;
+
+  // Capture 102 ticks 1936-1971: with a follower, Ivan answers "I'm ready." with this and stays.
+  const IVAN_DEPARTS_LINE = "Then let us depart.";
+  const IVAN_FOLLOWER_LINE = "Hmmm, it seems that you have a follower. I think it may get lost on this journey if it's left to "
+    + "wander on its own. Let's leave when your follower is safe.";
   const CAMERA_PATERDOMUS_MEETING = [
     [5, [3541, 3514, 710], [3550, 3518, 160]],
     [16, [3525, 3500, 610], [3538, 3494, 110]],
@@ -813,6 +818,26 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       Scenes.later(player, at, () => Scenes.camera(player, move, look, rates));
     }
     if (beat.fadeIn) Scenes.later(player, beat.fadeIn, () => Scenes.fade(player, false));
+  }
+
+  function hasFollower(player) {
+    for (const npc of api.getWorld?.()?.getNpcs?.() ?? []) {
+      if (npc?.isPet?.() === true && npc.getOwner?.() === player) return true;
+    }
+    return false;
+  }
+
+  /** Ivan will not set off with a pet: his refusal takes the place of the departure, and the talk ends there. */
+  function ivanFollowerLine(event) {
+    const { player } = event;
+    if (event.text !== IVAN_DEPARTS_LINE || !IVAN_IDS.has(event.npcId)) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_MEETING || stage >= STAGE_ESCORT_DONE || !hasFollower(player)) return;
+    event.text = IVAN_FOLLOWER_LINE;
+    event.after = () => {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    };
   }
 
   /** The Carl line the barrel scene's last two shots follow. */
@@ -3787,6 +3812,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleNpcLine);
   api.onCustomEvent("npc-dialogue:line", mausoleumSceneLine);
   api.onCustomEvent("npc-dialogue:line", carlSceneLine);
+  api.onCustomEvent("npc-dialogue:line", ivanFollowerLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("ladders:climb", handleClimbRequest);
   api.onCustomEvent("door:toggle", handleDoorToggle);

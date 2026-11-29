@@ -86,6 +86,34 @@ async function setOff(f) {
   return lines;
 }
 
+/** Script 948's fades and the move into Burgh de Rott, by tick. */
+function watchFades(f) {
+  const seen = { fades: [], burgh: null };
+  const sender = f.player.getPacketSender();
+  const mount = sender.mountSubInterface.bind(sender);
+  sender.mountSubInterface = (...args) => {
+    for (const script of args[3]?.postScripts ?? []) {
+      if (script.scriptId === 948) seen.fades.push({ tick: f.tick, args: script.args });
+    }
+    return mount(...args);
+  };
+  const move = f.player.moveTo.bind(f.player);
+  f.player.moveTo = (location) => {
+    if (location.getX() === 3485 && location.getY() === 3241) seen.burgh = f.tick;
+    return move(location);
+  };
+  return seen;
+}
+
+const fadeIns = (seen) => seen.fades.filter((fade) => fade.args[3] === 255);
+
+/** The event's opening line shows on the tick the screen fades back in. */
+function assertOpensOnFadeIn(f, seen, text) {
+  const line = f.said.find((entry) => entry.text.includes(text));
+  assert.ok(line, `"${text}" was said`);
+  assert.equal(line.tick, fadeIns(seen).at(-1).tick, `"${text}" shows with the fade in`);
+}
+
 /** Waits out a trip: faded out, onto the travel map, then into the event's copy with controls back. */
 function travelTo(f, tile) {
   const ticks = until(f, () => inScene(f) && source(f)[0] === tile[0] && source(f)[1] === tile[1], 40, `arrival at ${tile}`);
@@ -102,6 +130,7 @@ async function takePath(f, id, tile) {
 
 test("the trek plays the four captured events in their own copies and ends in Burgh de Rott", async (t) => {
   const f = h.actor(t, { stage: 34, at: PATERDOMUS, done: PREREQUISITES, items: [ITEM.hammer, ITEM.axe] });
+  const seen = watchFades(f);
   const lines = await setOff(f);
   assert.ok(lines.some((line) => line.includes("Then let us depart.")), JSON.stringify(lines));
   assert.equal(h.stage(f), 36);
@@ -112,6 +141,7 @@ test("the trek plays the four captured events in their own copies and ends in Bu
   travelTo(f, [2090, 5005]);
 
   // Bog: the knife from the backpack, three cuts, the long vine over the branch, the swing.
+  assertOpensOnFadeIn(f, seen, "Well that's torn it");
   assert.equal(amount(f, ITEM.knife), 0);
   await readOut(f);
   await click(f, 13872, [2096, 5009]);
@@ -150,11 +180,26 @@ test("the trek plays the four captured events in their own copies and ends in Bu
 
   // Bridge: three logs from the dead trees, three repairs with the hammer, then across.
   travelTo(f, [2082, 5041]);
+  assertOpensOnFadeIn(f, seen, "Rotten luck!");
   await readOut(f);
   for (const [index, tree] of [[2082, 5038], [2081, 5036], [2083, 5035]].entries()) {
     await click(f, 1365, tree);
     until(f, () => amount(f, ITEM.logs) === index + 1, 30, `log ${index + 1}`);
   }
+  // With no hammer and no axe wielded, live's two-item box.
+  f.player.getInventory().deleteNumber(ITEM.hammer, 1);
+  await click(f, 13834, [2090, 5039]);
+  until(f, () => chatText(f).startsWith("The bridge"), 30, "the bridge's state");
+  await h.continueLine(f);
+  await h.choose(f, "Yes.");
+  const box = f.player.getDialogueManager().getCurrent();
+  assert.equal(box.constructor.name, "DoubleItemStatementDialogue");
+  assert.deepEqual(box.getItemIds(), [ITEM.hammer, ITEM.axe]);
+  assert.ok(box.getText().startsWith("You'll either need an axe equipped"));
+  assert.equal(amount(f, ITEM.logs), 3, "no log is used");
+  await h.continueLine(f);
+  f.player.getInventory().add(new core.Item(ITEM.hammer, 1), false);
+
   for (const [index, bridge] of [13834, 13835, 13836].entries()) {
     await click(f, bridge, [2090, 5039]);
     until(f, () => chatText(f).startsWith("The bridge"), 30, "the bridge's state");
@@ -170,6 +215,7 @@ test("the trek plays the four captured events in their own copies and ends in Bu
 
   // Juvinates, then Burgh de Rott.
   travelTo(f, [2398, 5006]);
+  assertOpensOnFadeIn(f, seen, "And what do we have here");
   await readOut(f);
   const juvinates = [...owned(f, 9614), ...owned(f, 9615)];
   assert.equal(juvinates.length, 2);
@@ -187,6 +233,47 @@ test("the trek plays the four captured events in their own copies and ends in Bu
   h.ticks(f, 6);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3485, 3241], "Ivan leaves, the player stays");
   assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+
+  // Every trek fade up to the arrival runs through the swamp colour; the one in at Burgh de Rott follows the move.
+  const arrival = fadeIns(seen).find((fade) => fade.tick > seen.burgh - 1);
+  assert.equal(arrival.tick, seen.burgh + 1);
+  for (const fade of seen.fades.filter((entry) => entry.tick <= arrival.tick)) {
+    assert.deepEqual([fade.args[0], fade.args[2]], [3487788, 3487788], `fade at ${fade.tick}`);
+  }
+});
+
+async function dropPet(f) {
+  const id = core.ItemIdentifiers.OLMLET;
+  f.player.getInventory().add(new core.Item(id, 1), false);
+  await f.connection.dispatch([{
+    type: "inventory_action", itemId: id, slot: f.player.getInventory().getSlotForItemId(id), widgetId: 149 << 16,
+    option: "Drop", optionIndex: 5,
+  }]);
+  h.ticks(f, 4);
+  const pet = f.player.getAttribute("pets:current");
+  assert.ok(pet?.isRegistered(), "the pet follows");
+  return pet;
+}
+
+test("Ivan will not set off while a pet follows, and no pet can be dropped on the trek", async (t) => {
+  const f = h.actor(t, { stage: 34, at: PATERDOMUS, done: PREREQUISITES });
+  const pet = await dropPet(f);
+  t.after(() => core.World.getNpcs().remove(pet));
+  const lines = await setOff(f);
+  assert.ok(lines.some((line) => line.includes("it seems that you have a follower")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("Then let us depart")), JSON.stringify(lines));
+  h.ticks(f, 20);
+  assert.equal(inScene(f), false);
+  assert.equal(h.stage(f), 34);
+  assert.equal(h.shown(f), null, "the talk is over");
+
+  // Picked up, Ivan sets off; on the trek the pet stays in the pack.
+  core.World.getNpcs().remove(pet);
+  f.player.setAttribute("pets:current", null);
+  await setOff(f);
+  travelTo(f, [2090, 5005]);
+  assert.equal(f.player.getArea().allowSummonPet(), false);
+  assert.equal(f.player.getArea().barsFollowers(), true);
 });
 
 test("leaving the trek abandons it and Ivan sets off again from Paterdomus", async (t) => {

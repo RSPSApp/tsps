@@ -10,8 +10,9 @@ const { createQuestScenes } = require("../QuestScenes");
  * three play the same four events in the same order, from the same templates and tiles.
  *
  * - Setting off (Ivan's "Then let us depart.", or "Yes." at a path): the message box "You escort
- *   Ivan through the swamp...", a fade, three ticks later the travel map (interface 329 over a one
- *   chunk copy), then the event's copy, its fade in a tick later.
+ *   Ivan through the swamp...", a swamp-green fade, three ticks later the travel map (interface 329
+ *   over a one chunk copy), then the event's copy; its fade in and opening line a tick later.
+ * - Ivan will not set off while a pet follows (SinsOfTheFather.Quest.js).
  * - Bog: cut the swamp tree three times, twist the short vines into a long one, throw it over the
  *   branch and swing across.
  * - Three nail beasts.
@@ -23,12 +24,13 @@ const { createQuestScenes } = require("../QuestScenes");
  *
  * Ours, where no recording shows it: leaving the trek (a path's Escape, a teleport, a logout, a
  * death) abandons it and Ivan starts it again from Paterdomus; the paths refuse to go on while
- * nail beasts or juvinates still stand; the zombie hands over its bronze axe.
+ * nail beasts or juvinates still stand; the zombie hands over its bronze axe; no pet can be
+ * dropped on the trek, and one picked up as it starts waits outside.
  */
 module.exports = function createIvanTrek(api, { stageIs, advance, play, give, held, hasKnife, spawnArrivalIvan, STAGE_ESCORT, STAGE_ESCORT_DONE }) {
   const {
-    ActionDialogue, Animation, DialogueChainBuilder, Equipment, ForceMovement, ForceMovementTask, ItemDefinition,
-    ItemIdentifiers, Location, NpcDialogue, ObjectManager, StatementDialogue, TaskManager,
+    ActionDialogue, Animation, DialogueChainBuilder, DoubleItemStatementDialogue, Equipment, ForceMovement,
+    ForceMovementTask, ItemDefinition, ItemIdentifiers, Location, NpcDialogue, ObjectManager, StatementDialogue, TaskManager,
   } = api.core;
 
   const SCENE_NAME = "ivan-trek";
@@ -86,6 +88,8 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
   const MAP_ANIMATED = (MAP_INTERFACE << 16) | 32;
   const MAP_HIDDEN = [3, 12, 13, 14, 18, 19, 21, 25, 29];
   const MESSAGEBOX = 229;
+  /** The colour every trek fade runs to and from (script 948; captures 102 and local 101499). */
+  const SWAMP_FADE = 3487788;
 
   /** The travel map's one chunk, and where the player and Ivan stand in it. */
   const TRANSIT = { instance: { sourceChunk: [256, 630], size: 1 }, at: [2052, 5042, 0], ivan: [2053, 5042, 0] };
@@ -170,6 +174,13 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     player.getDialogueManager().startDialogues(chain);
   }
 
+  /** Live's two-item box, the hammer and a bronze axe (capture 102 tick 2187). */
+  function sayNeedsTool(player) {
+    const chain = new DialogueChainBuilder();
+    chain.add(new DoubleItemStatementDialogue(0, ItemIdentifiers.HAMMER, ItemIdentifiers.BRONZE_AXE, NO_BRIDGE_TOOL));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
   /** "You escort Ivan through the swamp...": a box with no continue until the trek puts it away. */
   function holdTravelBox(player) {
     const chain = new DialogueChainBuilder();
@@ -182,8 +193,18 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     player.getPacketSender().closeInterface(MESSAGEBOX);
   }
 
-  /** Multiway like live, and teleports as the normal checks allow once the player has arrived. */
-  const rules = (player) => ({ multi: true, canTeleport: () => (sceneFor(player)?.travelling ? false : null) });
+  const swampFade = (player, out) => Scenes.fade(player, out, undefined, 255, SWAMP_FADE);
+
+  /**
+   * Multiway like live, teleports as the normal checks allow once the player has arrived, and no
+   * pets: each event's copy goes when the player leaves it.
+   */
+  const rules = (player) => ({
+    multi: true,
+    canTeleport: () => (sceneFor(player)?.travelling ? false : null),
+    allowSummonPet: false,
+    barsFollowers: true,
+  });
 
   /** Sets off on trip `index`: to event `index`, or past the last event to Burgh de Rott. */
   function depart(player, index) {
@@ -192,7 +213,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     if (scene) scene.travelling = true;
     else settingOff.add(player);
     holdTravelBox(player);
-    Scenes.fade(player, true);
+    swampFade(player, true);
     Scenes.controls(player, true);
     const key = scene ?? player;
     const from = player.getLocation().clone?.() ?? null;
@@ -252,17 +273,13 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
       player.getPacketSender().closeSubInterface(MAP_UID);
       Scenes.restoreTabs(player);
       Scenes.controls(player, false);
-      Scenes.fade(player, false);
+      swampFade(player, false);
       scene.travelling = false;
       for (const foe of foes) {
         if (foe && foe.getId() !== ZOMBIE_ID) foe.getCombat().attack(player);
       }
+      if (event.opening) play(player, IVAN_ID, event.opening);
     });
-    if (event.opening) {
-      Scenes.later(scene, 2, () => {
-        if (scene.event?.key === event.key) play(player, IVAN_ID, event.opening);
-      });
-    }
   }
 
   function reachBurgh(scene) {
@@ -272,7 +289,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     player.moveTo(new Location(BURGH_ARRIVAL.x, BURGH_ARRIVAL.y, BURGH_ARRIVAL.z));
     advance(player, STAGE_ESCORT_DONE);
     spawnArrivalIvan(player);
-    Scenes.fade(player, false);
+    Scenes.later(player, 1, () => swampFade(player, false));
     Scenes.later(player, 2, () => play(player, IVAN_ID, "an-unwelcome-surprise-escorting-ivan-again-finishing-temple-trekking"));
   }
 
@@ -451,7 +468,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     if (sceneFor(player) !== scene || scene.event?.key !== "bridge" || stage !== scene.event.repairs || scene.event.busy) return;
     const axe = wieldedAxe(player);
     if (!axe && !held(player, ItemIdentifiers.HAMMER)) {
-      say(player, NO_BRIDGE_TOOL);
+      sayNeedsTool(player);
       return;
     }
     if (!held(player, ItemIdentifiers.LOGS)) {

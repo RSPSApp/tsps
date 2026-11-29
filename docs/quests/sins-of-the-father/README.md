@@ -53,10 +53,14 @@ compared and one login mismatch was fixed.
 rsprox captures: 102 and 1637 (rsprox.net) and the user's local 101499 (rev 227, ticks 5486-5806).
 All three play the same four events in the same order from the same templates.
 
+- **Follower:** with a pet following, Ivan answers "I'm ready." with "Hmmm, it seems that you have
+  a follower. I think it may get lost on this journey..." and stays (102 ticks 1936-1971; Wiki).
 - **Setting off** (also "Yes." to a path's "Are you sure you want to continue?"): message box
   "You escort Ivan through the swamp...", fade out; +3 ticks a one-chunk copy of 2048,5040 with
   interface 329 (components 3, 12-14, 18, 19, 21, 25, 29 hidden, component 32 animated); 10-12
-  ticks later the event's copy, fade in a tick after. Varbit 4605 (multiway) is 1 for the trek.
+  ticks later the event's copy, fade in and its opening line a tick after (the fade in at Burgh de
+  Rott is also a tick after the move). The trek's fades run to and from colour 3487788 (script
+  948). Varbit 4605 (multiway) is 1 for the trek.
 - **Copies** (source tiles, unturned): bog 2080-2103 x 5000-5031; nail beasts 2320-2343 x
   5000-5023; bridge 2080-2103 x 5032-5047; juvinates 2384-2407 x 5000-5023.
 - **Bog:** backpack 13872; Cut-vine on 13847 steps the tree to 13850 (seq 3747, synth 2503); two
@@ -64,7 +68,8 @@ All three play the same four events in the same order from the same templates.
   (seq 3739) leaves 38005; Swing-from moves 2093,5013 to 2093,5017 (seq 751, loc anim 497).
 - **Nail beasts:** two 9612 and one 9613, attacking on arrival.
 - **Bridge:** dead trees 1365 give logs (stump 1352 for 16 ticks); 13834 to 13837, each Inspect
-  asking "Attempt to fix the bridge?"; needs an axe wielded or a hammer (seq 3741, synth 1800);
+  asking "Attempt to fix the bridge?"; needs an axe wielded or a hammer (seq 3741, synth 1800),
+  and says so in the two-item box with a hammer and a bronze axe (102 tick 2187);
   Cross on 13837.
 - **Juvinates:** 9614 and 9615; each ends with "The vampyre transforms into a vaporous cloud and
   escapes."
@@ -72,7 +77,7 @@ All three play the same four events in the same order from the same templates.
   arrival and 38 to 40 after "Ivan departs towards the boathouse."
 - **Ours:** leaving the trek (a path's Escape and its wording, a teleport, a logout, a death)
   abandons it and Ivan starts it again from Paterdomus; a path refuses while nail beasts or
-  juvinates stand; the zombie hands over a bronze axe; the logs-missing message and the "hammer"
+  juvinates stand; the zombie hands over a bronze axe; no pet can be dropped on the trek; the logs-missing message and the "hammer"
   variant of the repair message. Not added: the mist (4435) the juvinates leave, Ivan taking part
   in the fights or needing food, and Temple Trekking's random events.
 

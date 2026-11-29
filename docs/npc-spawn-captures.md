@@ -68,6 +68,8 @@ Issue #1706: the Blue Moon Inn's bartender and Aubury walked out from behind the
 
 **The Prifddinas rabbit** (9118, the Elven rabbit cave) was set by hand to `wanderRadius` 7, wider than the default of 5. One recording (2026-11-15, live world 369, rev 242) watched it out of combat for 33 ticks after the player arrived. In that time it roamed the whole closed cave floor, x 3291–3300 and y 12574–12583, as far south as (3293, 12574). From its Wiki spawn at (3295, 12581), radius 5 stops at y 12576; radius 7 covers the floor, and the cave's walls bound the rest.
 
+**The hunter area north of Falador** (issue #6898, added to OSRS on 11 November 2026): six copper longtails at `wanderRadius` 9 and six ruby harvests at 10, set by hand. The tiles are the Wiki's [Copper longtail](https://oldschool.runescape.wiki/w/Copper_longtail) and [Ruby harvest](https://oldschool.runescape.wiki/w/Ruby_harvest) spawns. Four recordings (12 November 2026, revision 242) show the same twelve creatures roaming x 2974–3004, z 3394–3417, which is farther than the default of 5 reaches from those tiles; the widest single creature spans 18 tiles (longtail) and 20 (ruby harvest), and each radius is half that. No recording catches one, so none shows a respawn tile.
+
 ### Measured radii, monsters included (2026-11-28)
 
 The client cache has no wander range (OSRS keeps it server-side), so it was measured again for every spawned NPC from 3,141 rsprox recordings, this time from the widest ground an NPC covers rather than where it spends 90% of its time.

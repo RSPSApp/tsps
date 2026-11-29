@@ -25347,13 +25347,15 @@
             "server/plugins/minigames/sorceressgarden/Apprentice.SorceresssGarden.js",
             "server/plugins/minigames/sorceressgarden/Gardens.SorceresssGarden.js",
             "server/plugins/minigames/sorceressgarden/Juice.SorceresssGarden.js",
-            "server/plugins/minigames/sorceressgarden/Maze.SorceresssGarden.js"
+            "server/plugins/minigames/sorceressgarden/Maze.SorceresssGarden.js",
+            "server/plugins/minigames/sorceressgarden/Routes.SorceresssGarden.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): PR #482 implements the quest gate, seasonal level gates, garden patrol/ejection, fruit, juice production and Osman/Selim XP hand-in.",
             "Patrol routes and catch geometry use documented estimates where no capture supplies exact values.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3942 Rocky: Pyramid Plunder's Grand Gold Chests and the sq'irk trees roll it. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
-            "2026-11-24, main 74609edfe: The four garden gates let a player with the level through (https://github.com/RSPSApp/tsps/pull/5283) and the house shelves give an empty beer glass when searched (https://github.com/RSPSApp/tsps/pull/6445). All tasks stay done."
+            "2026-11-24, main 74609edfe: The four garden gates let a player with the level through (https://github.com/RSPSApp/tsps/pull/5283) and the house shelves give an empty beer glass when searched (https://github.com/RSPSApp/tsps/pull/6445). All tasks stay done.",
+            "2026-11-29, branch fix/6289-sorceress-elemental-routes: the elemental patrol routes, sight and catch presentation follow rsprox recordings 1842, 1843 and 1863 (https://github.com/RSPSApp/tsps/issues/6289), replacing the estimated routes and catch geometry noted above. Verified by server/tests/sorceress-garden-patrols-native.test.cjs, server/tests/sorceress-s-garden.test.cjs and docs/sorceress-garden.md. One elemental catches one player at a time. Not copied: summer elementals 1801 and 1802 turning back on a player who ran onto their tile. All tasks stay done."
           ],
           "taskDetails": [
             {

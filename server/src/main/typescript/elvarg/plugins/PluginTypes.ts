@@ -59,7 +59,7 @@ export interface PluginPlayerLoginEvent {
   username: string;
   /** True only when login created a player because no saved account exists (or no save for this profile). */
   isNewAccount?: boolean;
-  /** "main", or the world's own character chosen at login: "league" or "hardcore" (persistence/PlayerProfile). */
+  /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
 }
 

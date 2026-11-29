@@ -259,6 +259,8 @@ test("t27381-27393: the door in makes it 4; the sealed display case beside the h
   h.ticks(f, 3);
   assert.equal(stage(f), 4);
   assert.equal(f.player.getLocation().getY() >= 3817, true, "walked in");
+  h.ticks(f, 2);
+  assert.ok(f.messages.some((m) => /You have unlocked a new music track: .*The Forsaken Tower/.test(m.text)), JSON.stringify(f.messages.map((m) => m.text)));
   place(f, TILE.CASE);
   clear(f);
   const lines = await play(f, () => click(f, LOC.CASE));
@@ -624,6 +626,23 @@ test("the hammer handed over in talk: 'Let's talk about my quest.', 'Give Dinh's
   assert.ok(lines.includes("MENU[Give Dinh's Hammer to Undor?]: Yes.|No."));
   assert.ok(lines.includes("DoubleItemStatementDialogue: You give Dinh's Hammer to Undor.") || lines.includes("ItemStatementDialogue: You give Dinh's Hammer to Undor."));
   assert.equal(stage(f), 10);
+});
+
+test("the Wiki's branches: Unkar's 'Who are you?' and 'What are the Doors of Dinh?' answer and return; 'No.' to the hand-in keeps the hammer", async (t) => {
+  const f = actor(t, { stage: 2 });
+  const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
+  const lines = await play(f, () => h.talk(f, vulcana), ["Who are you?", "What are the Doors of Dinh?", "I'll get going."]);
+  assert.equal(lines[0], "Councillor Unkar: Human, we have given you a job to do. What else do you need?");
+  assert.ok(lines.includes("Councillor Unkar: I'm Councillor Unkar, one of the members of the Kourend Council. We are responsible for running the entire Kingdom of Great Kourend."));
+  assert.ok(lines.some((l) => l.startsWith("Councillor Unkar: They are a great set of doors built by a legendary smith, Dinh")));
+  assert.equal(lines.at(-1), "PLAYER: I'll get going.");
+  assert.equal(stage(f), 2);
+  const g = midway(t, 9, {}, { tile: TILE.UNDOR, items: [[22761]] });
+  const undor = spawn(g, NPC.UNDOR, [1626, 3943, 0]);
+  const no = await play(g, () => h.talk(g, undor), ["Let's talk about my quest.", "No."]);
+  assert.deepEqual(no.slice(-2), ["PLAYER: No.", "Undor: Why are you wasting my time?!"]);
+  assert.equal(stage(g), 9);
+  assert.equal(count(g, ITEM().HAMMER), 1);
 });
 
 test("t29902-29913: the reward on the continue after 'Well here you go...'; the scroll's lines; 'Oh. The human is still here.' once it closes", async (t) => {

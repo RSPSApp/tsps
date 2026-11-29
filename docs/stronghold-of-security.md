@@ -138,6 +138,10 @@ A new sceptre starts with the most charges the player can hold (Wiki).
 - "You chisel the … into N bone fragments."
 - The charges message with 1 charge left. It is sent as "1 charges", as written in the captured template.
 
+## Combat
+
+Floor 1 (the Vault of War) is multi-combat, and floors 2-4 are single-combat: a `multi-combat` zone in `server/data/definitions/world.json` covers floor 1's map square (Wiki: Stronghold of Security, revision 15402845, and Multicombat area, revision 15307059; in rsprox 1723 `multiway_indicator` stays on throughout floor 1 and goes off on arrival at floor 2).
+
 ## Not modelled
 
 - **Solztun's `sos_brother_found` varbit (5639).** His transcript dialogue plays as for any NPC.

@@ -273,6 +273,15 @@ test("the Stronghold notes' book: 16 pages of at most 15 lines, and every conten
   ]);
 });
 
+test("floor 1 is multi-combat and floor 2 is not (rsprox 1723's multiway_indicator)", () => {
+  const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
+  assert.equal(Wilderness.isMulti(1859, 5243, 0), true, "floor 1's start");
+  assert.equal(Wilderness.isMulti(1914, 5222, 0), true, "floor 1's far end");
+  assert.equal(Wilderness.isMulti(2042, 5245, 0), false, "floor 2's start");
+  assert.equal(Wilderness.isMulti(1920, 5216, 0), false, "just east of floor 1's square");
+  assert.equal(Wilderness.isMulti(1988, 5188, 0), false, "floor 2's west rooms");
+});
+
 /** Clicks Climb-up on `id` at `tile` from `from`, and returns where the player is after `n` ticks. */
 async function climbUp(t, id, tile, from, n = 6) {
   core.RegionManager.loadMapFiles(tile[0], tile[1]);

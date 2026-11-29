@@ -861,6 +861,7 @@ test("Varrock's Regulus: Talk-to plays the first trip, 'Sounds good.' moves it t
   const at = (x, y) => spawns.filter((spawn) => spawn.x === x && spawn.y === y && spawn.level === 0).map((spawn) => spawn.id);
   assert.deepEqual(at(3281, 3413), [13370], "Regulus stands outside the east gate as his multi-NPC (rev 242 capture tick 410)");
   assert.deepEqual(at(3277, 3411), [13371], "and Primio as hers, without Travel before the trip is agreed");
+  assert.deepEqual(at(1702, 3141), [12889], "Primio sits on his Fortis nest, where live adds him (#5740)");
 });
 
 // --- Pitri's Perfected quetzal whistle(i) (Imbue.Quetzals.js) ----------------------------------

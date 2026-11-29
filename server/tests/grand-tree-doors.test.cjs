@@ -25,7 +25,7 @@ const core = {
 const handlers = new Map();
 const api = {
   core,
-  onCustomEvent: (name, handler) => handlers.set(name, handler),
+  onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
   getTaskManager: () => ({ submit: (task) => runs.push(task) }),
 };
 const plugin = require("../plugins/areas/GrandTree.plugin");
@@ -48,7 +48,7 @@ function fakePlayer(x, y) {
 function click(player, id, x, face) {
   const object = new core.GameObject(id, new core.Location(x, 3492, 0), 10, face, null);
   const event = { player, object, objectId: id, handled: false };
-  handlers.get("door:toggle")(event);
+  for (const handler of handlers.get("door:toggle")) handler(event);
   return event;
 }
 

@@ -130,3 +130,42 @@ test('Neypotzli bream: a walk ends the fishing', (t) => {
   assert.equal(varbit(player, FISHING_VARBIT), 0);
   done();
 });
+
+test('Neypotzli bream weave between the columns, the second leg three ticks after the first (#6902, rec 1693)', (t) => {
+  seeded(t);
+  for (const [spot, stand, along, ys] of [[SPOT_1, [1501, 9699], 'x', [9689, 9693, 9698]], [SPOT_2, [1520, 9689], 'y', [1528, 1524, 1521]]]) {
+    const player = makePlayer(t, { level: 60, at: stand });
+    let now = 0;
+    const legs = [];
+    t.mock.method(player.getPacketSender(), 'sendProjectile', (from, to, a, end) => { legs.push({ now, from, to, end }); return player.getPacketSender(); });
+    click(player, SPOT, spot);
+    // The legs are queued as countdown tasks; the unit's own repeating task is runTick's.
+    let seen = queue.length;
+    const later = [];
+    for (; now < 120; now++) {
+      if (now % 20 === 0) click(player, ZONE, spot === SPOT_1 ? [1501, 9696] : [1523, 9689]);
+      runTick();
+      for (const task of queue.slice(seen)) if (task !== riverTask) { task.setRunning(true); later.push(task); }
+      seen = queue.length;
+      for (const task of later) if (task.isRunning()) task.tick();
+    }
+    const first = legs.filter((leg) => leg.end === 90);
+    const second = legs.filter((leg) => leg.end === 80);
+    const column = (l) => (along === 'x' ? l.getX() : l.getY());
+    const row = (l) => (along === 'x' ? l.getY() : l.getX());
+    assert.ok(first.length > 20 && second.length > 20);
+    for (const leg of first) assert.deepEqual([row(leg.from), row(leg.to)], ys.slice(0, 2));
+    for (const leg of second) assert.deepEqual([row(leg.from), row(leg.to)], ys.slice(1));
+    // The columns each point may take (rec 1693).
+    const sets = along === 'x' ? [[1504, 1505, 1506], [1501, 1502, 1503], [1500, 1501, 1502]] : [[9688, 9689, 9690], [9688, 9689, 9690], [9688, 9689, 9690]];
+    const used = [first.map((l) => column(l.from)), first.map((l) => column(l.to)), second.map((l) => column(l.to))];
+    used.forEach((columns, index) => assert.deepEqual([...new Set(columns)].sort(), sets[index]));
+    // Each second leg starts where a first leg ended three ticks before it.
+    for (const leg of second) {
+      assert.ok(first.some((one) => leg.now - one.now === 3 && one.to.getX() === leg.from.getX() && one.to.getY() === leg.from.getY()),
+        `no first leg ends at ${leg.from.getX()},${leg.from.getY()} three ticks before tick ${leg.now}`);
+    }
+    done(player);
+  }
+});
+

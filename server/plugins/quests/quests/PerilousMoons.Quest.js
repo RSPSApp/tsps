@@ -53,9 +53,14 @@
  *    in a copy stays dead until the next copy.
  *  - Entrance landing tiles are chosen from open collision tiles near the real
  *    portals; the boss rooms' entrances land in front of each Moon's statue.
- *  - The Eclipse meeting uses the captured camera track and ends on the recorded
- *    28->29 stage boundary; Eyatlalli's meeting/ritual lines send the captured
- *    camera shakes, and entering Neypotzli uses the captured fade/camera pull.
+ *  - The Eclipse meeting (rec 1693 ticks 3150-3184) plays in the player's own copy
+ *    between the statue and the arena, so the Moon cannot fight during it, and ends
+ *    on the recorded 28->29 stage boundary. Ours: Zuma's hitsplat is left out.
+ *  - Eyatlalli (rec 1693): 12866 appears at the Locate spot, the talisman user is
+ *    thrown back, and she goes at the end of the talk; the antechamber one is 12867.
+ *    Both are pmoon_quest multinpcs, which carry the nagua's size and animations
+ *    (12869, what they show as, has none). The Locate talk and the ritual send the
+ *    captured camera shakes, and entering Neypotzli the captured fade/camera pull.
  *  - The Moons themselves are the MoonsOfPeril plugin's (bosses/MoonsOfPeril):
  *    during the fight stages it lets the player through the statues
  *    ("moons-of-peril:can-enter"), each kill ("moons-of-peril:killed")
@@ -124,6 +129,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const JESSAMINE_CITY_NPC_ID = NpcIdentifiers.JESSAMINE_2; // 12865, quest copy
   const JESSAMINE_NPC_IDS = new Set([JESSAMINE_NPC_ID, JESSAMINE_CITY_NPC_ID]);
   const EYATLALLI_NPC_ID = NpcIdentifiers.EYATLALLI; // 12869
+  // The pmoon_quest multinpcs that show as 12869: at the Locate spot (stages 18-19) and in
+  // Neypotzli's antechamber (20-35).
+  const EYATLALLI_LOCATE_RAW_NPC_ID = 12866;
+  const EYATLALLI_NEY_RAW_NPC_ID = 12867;
   const EYATLALLI_NPC_IDS = new Set([EYATLALLI_NPC_ID, NpcIdentifiers.EYATLALLI_2]);
   const NAHTA_NPC_ID = NpcIdentifiers.NAHTA; // 13036, static magic shop spawn
   const BLACKSMITH_NPC_ID = NpcIdentifiers.BLACKSMITH_2; // 13038, static forge spawn
@@ -238,7 +247,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const CITY_JESSAMINE_TILE = { x: 1441, y: 9596, z: 1 };
   const NEY_ATTALA_TILE = { x: 1433, y: 9632, z: 1 };
   const NEY_ZUMA_TILE = { x: 1447, y: 9632, z: 1 };
-  const EYATLALLI_TILE = { x: 1445, y: 9639, z: 1 };
+  const EYATLALLI_TILE = { x: 1443, y: 9633, z: 1 }; // rec 1693 tick 1972
   const NAGUA_TILE = { x: 1453, y: 3129, z: 0 };
   // Rec 1693 (ticks 1840-1921, fitted to every Locate click in it): the talismans' target is a
   // 3x3 around (1485, 9694) on the ground floor. A click inside it starts Eyatlalli's scene (it
@@ -248,6 +257,34 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LOCATE_TILE = { x: 1485, y: 9694, z: 0 };
   const LOCATE_RADIUS = 1;
   const LOCATE_PULL_SOUNDS = [4043, 4044, 4045, 4046];
+  // Rec 1693 ticks 1921-1947: Eyatlalli appears, throwing the player back, talks, and goes.
+  const LOCATE_NPC_KEY = "locate-eyatlalli";
+  const LOCATE_EYATLALLI_TILE = { x: 1483, y: 9692, z: 0 };
+  const LOCATE_KNOCK_TILE = { x: 1482, y: 9691, z: 0 };
+  const KNOCKED_ANIMATION = 9799;
+  const KNOCK_CYCLES = 60;
+  const EYATLALLI_APPEAR_ANIMATION = 10996;
+  const EYATLALLI_LEAVE_ANIMATION = 10998;
+  const EYATLALLI_APPEAR_SOUNDS = [4045, 3201];
+  const LOCATE_SHAKE_SOUND = 1678;
+  const LOCATE_SHAKE_SOUND_LOOPS = 90;
+  // Rec 1693 ticks 3150-3184: the Eclipse meeting in the player's copy, the 13 x 13 chunks
+  // from (1424, 9584); tiles here are the real ones it stands for.
+  const MEETING_SCENE = "eclipse-meeting";
+  const MEETING_INSTANCE = { sourceChunk: [178, 1198] };
+  const MEETING_BOUNDS = [[1464, 1504, 9616, 9648, 0]];
+  const MEETING_PLAYER_TILE = [1478, 9632, 0];
+  const MEETING_PLAYER_STEP = [1485, 9632, 0];
+  const MEETING_MOON_NPC_ID = 13019; // the meeting's Eclipse Moon
+  const MEETING_MOON_TILE = [1486, 9630, 0];
+  const MEETING_ZUMA_NPC_ID = 12859;
+  const MEETING_ZUMA_TILE = [1481, 9632, 0];
+  const MEETING_ZUMA_APPROACH = [1485, 9632, 0];
+  const MEETING_ZUMA_THROWN = [1482, 9632, 0];
+  const MEETING_ZUMA_FLED = [1476, 9632, 0];
+  const MEETING_SOUND = 8929;
+  const MEETING_STRIKE_SOUNDS = [3201, 513];
+  const MOON_STRIKE_ANIMATION = 11022;
   // Rec 1693 tick 2095: knife on a raw bream.
   const SCALE_CUT_ANIMATION = 10937;
   const SCALE_CUT_SOUND = 2605;
@@ -353,12 +390,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const TEA_SOUND = 2401;
   const TEA_MESSAGE = "You drink some tea from the newly built camp and find yourself feeling energised!";
   const TEA_SAY = "Aaah, nothing like a nice cuppa tea!";
-
-  // The actual Eclipse Moon arena, from the canonical MoonsOfPeril data. The 1461,9632 tunnel
-  // landing and the 1467,9631 statue are outside it, so the intro starts only after the portal
-  // lands the player in the arena.
-  const [ECLIPSE_MIN_X, ECLIPSE_MAX_X, ECLIPSE_MIN_Y, ECLIPSE_MAX_Y] = require("../../bosses/data/moons-of-peril.json").moons.eclipse.area;
-  const ECLIPSE_MOON_ZONE = { minX: ECLIPSE_MIN_X, minY: ECLIPSE_MIN_Y, maxX: ECLIPSE_MAX_X, maxY: ECLIPSE_MAX_Y, levels: [0] };
 
   // ==========================================================================
   // Transcript variants ("Perilous Moons" page)
@@ -550,9 +581,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_EYAT_SHAKE = "Argh!";
   const LINE_EYAT_ATTALA = "I knew I shouldn't have let that fool priest in!";
   const LINE_EYAT_ZUMA = "Zuma must have done something!";
-  const LINE_ECLIPSE_ZUMA = "I can't believe it... An emissary of my god, standing before me...";
   const LINE_ECLIPSE_WARN = "Zuma, no! Step back!";
-  const LINE_ECLIPSE_LEAVE = "Get out of here!";
   const LINE_CITY_INVITE = "Meet me inside the ruins. We need help setting up some base camps for further exploration.";
   const LINE_INFUSED_BRIEF = "Of course, we've not tried something like this before, so I imagine it will require you to do some testing.";
   const LINE_GATHER_TASK = "Yes. Bring me scales of a bream, the tail of a moss lizard and paste made of moonlight grubs. I will begin preparing the rest of the ritual.";
@@ -571,9 +600,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [LINE_EYAT_SHAKE, handleEyatShakeLine],
     [LINE_EYAT_ATTALA, handleEyatAttalaLine],
     [LINE_EYAT_ZUMA, handleEyatZumaLine],
-    [LINE_ECLIPSE_ZUMA, handleEclipseZumaLine],
     [LINE_ECLIPSE_WARN, handleEclipseWarnLine],
-    [LINE_ECLIPSE_LEAVE, handleEclipseLeaveLine],
     [LINE_CITY_INVITE, handleCityInviteLine],
     [LINE_INFUSED_BRIEF, handleInfusedBriefLine],
     [LINE_GATHER_TASK, handleGatherTaskLine],
@@ -585,7 +612,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   /** Per-player owner-only quest spawns, keyed by role. */
   const trackedNpcs = new WeakMap();
-  const eclipseScene = new WeakSet();
+  /** The running Eclipse meetings: player -> { scene, moon, zuma, proceed }. */
+  const eclipseMeetings = new WeakMap();
   let quest;
 
   // ==========================================================================
@@ -856,11 +884,13 @@ module.exports = function registerPerilousMoonsQuest(api) {
       wanted.add("ney-attala");
       wanted.add("ney-zuma");
     }
-    if (stage >= STAGE_EYAT_FOUND) wanted.add("eyatlalli");
+    // 12867 shows from stage 20, and not at all once the quest is done.
+    if (stage >= STAGE_EYAT_FOUND && stage < STAGE_COMPLETE) wanted.add("eyatlalli");
     if (stage === STAGE_STARTED) wanted.add("nagua");
 
     const map = tracked(player);
-    for (const key of [...map.keys()]) if (!wanted.has(key)) removeTracked(player, key);
+    // The Locate scene's Eyatlalli goes with her own leaving animation.
+    for (const key of [...map.keys()]) if (!wanted.has(key) && key !== LOCATE_NPC_KEY) removeTracked(player, key);
 
     if (wanted.has("surface-attala")) {
       spawnTracked(player, "surface-attala", { id: ATTALA_NPC_ID, ...SURFACE_ATTALA_TILE, wanderRadius: 0 });
@@ -878,7 +908,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
       spawnTracked(player, "ney-zuma", { id: ZUMA_NEY_RAW_NPC_ID, ...NEY_ZUMA_TILE, wanderRadius: 0 });
     }
     if (wanted.has("eyatlalli")) {
-      spawnTracked(player, "eyatlalli", { id: EYATLALLI_NPC_ID, ...EYATLALLI_TILE, wanderRadius: 0 });
+      spawnTracked(player, "eyatlalli", { id: EYATLALLI_NEY_RAW_NPC_ID, ...EYATLALLI_TILE, wanderRadius: 0 });
     }
     if (wanted.has("nagua")) {
       spawnTracked(player, "nagua", { id: SULPHUR_NAGUA_NPC_ID, ...NAGUA_TILE, wanderRadius: 0 });
@@ -1131,17 +1161,33 @@ module.exports = function registerPerilousMoonsQuest(api) {
       case ACTION_ATTALA_WALKS:
       case ACTION_TRIO_WALKS:
       case ACTION_SMITH_CUTSCENE:
-      case ACTION_SCREEN_SHAKES:
-      case ACTION_EYAT_APPEARS:
       case ACTION_EYAT_GLYPH:
       case ACTION_CUTSCENE_APPROACH:
+        event.handled = true;
+        return;
+      case ACTION_SCREEN_SHAKES:
+        event.handled = true;
+        if (stageOf(player) === STAGE_LOCATE) {
+          shakeCamera(player);
+          player.getPacketSender().sendSoundEffect(LOCATE_SHAKE_SOUND, LOCATE_SHAKE_SOUND_LOOPS, 0);
+        }
+        return;
+      case ACTION_EYAT_APPEARS:
+        event.handled = true;
+        trackedNpcs.get(player)?.get("eyatlalli")?.performAnimation(new Animation(EYATLALLI_APPEAR_ANIMATION));
+        return;
       case ACTION_CUTSCENE_ATTACK:
+        event.handled = true;
+        if (eclipseMeetings.get(player)?.scene) event.wait = (resume) => playEclipseStrike(player, resume);
+        return;
       case ACTION_CUTSCENE_LEAVE:
         event.handled = true;
+        leaveEclipseMeeting(player);
         return;
       case ACTION_EYAT_DISAPPEARS:
         event.handled = true;
         if (stageOf(player) === STAGE_LOCATE) quest.setStage(player, STAGE_EYAT_FOUND);
+        dismissLocateEyatlalli(player);
         syncNpcs(player);
         syncSiblingVarbits(player);
         return;
@@ -1311,9 +1357,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
     shakeCamera(player);
   }
 
+  /** Jessamine's "Argh!": the antechamber's Eyatlalli shows from this stage (rec 1693 tick 1972). */
   function handleEyatShakeLine({ player }) {
     if (stageOf(player) === STAGE_EYAT_FOUND) quest.setStage(player, STAGE_EYAT_FOUND + 1);
-    shakeCamera(player);
   }
 
   function shakeCamera(player) {
@@ -1402,8 +1448,40 @@ module.exports = function registerPerilousMoonsQuest(api) {
       locatePull(player, itemId, location);
       return;
     }
+    playLocateScene(player);
+  }
+
+  /** Rec 1693 tick 1921: Eyatlalli appears and the player is thrown back; she talks two ticks on. */
+  function playLocateScene(player) {
     quest.setStage(player, STAGE_LOCATE);
-    startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, V_LOCATE);
+    const eyatlalli = spawnTracked(player, LOCATE_NPC_KEY, {
+      id: EYATLALLI_LOCATE_RAW_NPC_ID, ...LOCATE_EYATLALLI_TILE, wanderRadius: 0,
+    });
+    const to = new Location(LOCATE_KNOCK_TILE.x, LOCATE_KNOCK_TILE.y, LOCATE_KNOCK_TILE.z);
+    eyatlalli?.setPositionToFace(to);
+    eyatlalli?.performAnimation(new Animation(EYATLALLI_APPEAR_ANIMATION));
+    for (const sound of EYATLALLI_APPEAR_SOUNDS) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    knockBack(player, to);
+    Scenes.later(player, 2, () => {
+      if (eyatlalli) player.setPositionToFace(eyatlalli.getLocation());
+      startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, V_LOCATE);
+    });
+  }
+
+  function knockBack(player, to) {
+    const { ForceMovement, ForceMovementTask, TaskManager } = api.core;
+    const from = player.getLocation().clone();
+    const offset = new Location(to.getX() - from.getX(), to.getY() - from.getY(), 0);
+    const movement = new ForceMovement(from, offset, 0, KNOCK_CYCLES, 0, KNOCKED_ANIMATION);
+    TaskManager.submit(new ForceMovementTask(player, 2, movement));
+  }
+
+  /** She sinks away and is gone two ticks later (rec 1693 ticks 1945-1947). */
+  function dismissLocateEyatlalli(player) {
+    const eyatlalli = trackedNpcs.get(player)?.get(LOCATE_NPC_KEY);
+    if (!eyatlalli) return;
+    eyatlalli.performAnimation(new Animation(EYATLALLI_LEAVE_ANIMATION));
+    Scenes.later(player, 2, () => removeTracked(player, LOCATE_NPC_KEY));
   }
 
   /**
@@ -1770,52 +1848,120 @@ module.exports = function registerPerilousMoonsQuest(api) {
   // Bosses
   // ==========================================================================
 
-  function ensureEclipseCutscene(player) {
-    if (eclipseScene.has(player)) return;
-    if (stageOf(player) !== STAGE_MOONS) return;
-    eclipseScene.add(player);
+  /**
+   * The statue's way into the Eclipse Moon's arena (moons-of-peril:before-enter): the first
+   * time in the quest, the meeting plays and `proceed` takes the player in after it.
+   */
+  function handleBeforeMoonEnter(request) {
+    const { player, moon } = request;
+    if (!player || moon !== "eclipse" || stageOf(player) !== STAGE_MOONS) return;
+    request.handled = true;
+    if (eclipseMeetings.has(player)) return;
+    eclipseMeetings.set(player, { proceed: request.proceed });
     Scenes.controls(player, true, true);
-    player.getPacketSender()
-      .sendCameraMoveTo(1478, 9632, 875, { rate: 100, rate2: 100 })
-      .sendCameraLookAt(1493, 9632, 750, { rate: 100, rate2: 100 });
-    startTranscript(api, player, ZUMA_NPC_ID, PAGE, V_MOON_ECLIPSE_MEET);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => openEclipseMeeting(player));
   }
 
-  function handleEclipseZumaLine({ player }) {
-    if (!eclipseScene.has(player)) return;
-    player.getPacketSender().sendCameraMoveTo(1475, 9632, 875,
-      { cycles: 300, easing: "ease_in_out_sine", ignoreTerrain: true });
+  /** Rec 1693 ticks 3152-3167: the copy, the camera on the Moon, and Zuma walking up to it. */
+  function openEclipseMeeting(player) {
+    const meeting = eclipseMeetings.get(player);
+    if (!meeting) return;
+    const { x, y, z } = ECLIPSE_ROOM_LANDING;
+    const scene = Scenes.open(player, MEETING_SCENE, MEETING_BOUNDS, {
+      beforeEnd: () => {
+        eclipseMeetings.delete(player);
+        Scenes.closeFade(player);
+        Scenes.restoreTabs(player);
+      },
+    }, { instance: MEETING_INSTANCE, at: MEETING_PLAYER_TILE, exit: [x, y, z] });
+    meeting.scene = scene;
+    Scenes.controls(player, true, true);
+    Scenes.hideTabs(player);
+    meeting.moon = Scenes.actor(scene, MEETING_MOON_NPC_ID, MEETING_MOON_TILE, [1491, 9632]);
+    meeting.zuma = Scenes.actor(scene, MEETING_ZUMA_NPC_ID, MEETING_ZUMA_TILE, [1488, 9632]);
+    Scenes.later(scene, 5, () => {
+      Scenes.camera(player, [1478, 9632, 875], [1493, 9632, 750], { rate: 100, rate2: 100 });
+      player.getPacketSender().sendSoundEffect(MEETING_SOUND, 1, 25);
+    });
+    Scenes.later(scene, 6, () => Scenes.closeFade(player));
+    Scenes.later(scene, 12, () => meetingCamera(player, [1475, 9632], 875, 300));
+    Scenes.later(scene, 13, () => Scenes.walk(meeting.zuma, MEETING_ZUMA_APPROACH));
+    Scenes.later(scene, 15, () => startTranscript(api, player, ZUMA_NPC_ID, PAGE, V_MOON_ECLIPSE_MEET));
   }
 
+  function meetingCamera(player, [x, y], height, cycles) {
+    const at = Scenes.tileFor(player, [x, y, 0]);
+    player.getPacketSender().sendCameraMoveTo(at.getX(), at.getY(), height,
+      { cycles, easing: "ease_in_out_sine", ignoreTerrain: true });
+  }
+
+  /**
+   * The meeting walks the player and only its last line ends it. A world click or a close (Esc) would
+   * drop the chat and leave the player in the copy, so neither is taken.
+   */
+  function protectMeeting(event) {
+    if (eclipseMeetings.has(event.player)) event.handled = true;
+  }
+
+  /** Quest plugins hear this before FreeMovement (plugins/world): keys do not move the player either. */
+  function holdMeetingKeyboard({ player, packet }) {
+    if (eclipseMeetings.has(player)) packet.active = false;
+  }
+
+  /** "Zuma, no! Step back!": the player runs up after Zuma (rec 1693 ticks 3171-3177). */
   function handleEclipseWarnLine({ player }) {
-    if (!eclipseScene.has(player)) return;
-    player.getPacketSender().sendCameraMoveTo(1473, 9632, 800,
-      { cycles: 200, easing: "ease_in_out_sine", ignoreTerrain: true });
+    if (!eclipseMeetings.get(player)?.scene) return;
+    meetingCamera(player, [1473, 9632], 800, 200);
+    // A blocked queue takes no checkpoints; it is blocked again once the strike is over.
+    player.getMovementQueue().setBlockMovement(false);
+    Scenes.walk(player, MEETING_PLAYER_STEP);
   }
 
-  function handleEclipseLeaveLine({ player }) {
-    if (!eclipseScene.has(player)) return;
-    player.getPacketSender()
-      .sendCameraMoveTo(1469, 9632, 1200, { cycles: 90, easing: "ease_in_out_sine", ignoreTerrain: true })
-      .sendCameraLookAt(1488, 9632, 0, { rate: 1, rate2: 20 });
-    Scenes.later(player, 8, () => {
-      if (!player.isRegistered()) return;
-      eclipseScene.delete(player);
-      player.getPacketSender().sendCameraReset();
-      Scenes.controls(player, false);
-      if (stageOf(player) === STAGE_MOONS) {
-        quest.setStage(player, STAGE_MOONS + 1);
-        player.setAttribute(ECLIPSE_SEEN_ATTRIBUTE, true);
-      }
+  /** Rec 1693 ticks 3173-3179: the Moon strikes Zuma, who flees; then the talk carries on. */
+  function playEclipseStrike(player, resume) {
+    const { scene, moon, zuma } = eclipseMeetings.get(player);
+    meetingCamera(player, [1469, 9632], 1200, 90);
+    const look = Scenes.tileFor(player, [1488, 9632, 0]);
+    player.getPacketSender().sendCameraLookAt(look.getX(), look.getY(), 0, { rate: 1, rate2: 20 });
+    if (moon) Scenes.face(moon, [MEETING_ZUMA_APPROACH[0], MEETING_ZUMA_APPROACH[1]]);
+    Scenes.later(scene, 1, () => {
+      moon?.performAnimation(new Animation(MOON_STRIKE_ANIMATION, 30));
+      zuma?.forceChat("I am Zuma, a loyal ser-");
+    });
+    Scenes.later(scene, 3, () => {
+      for (const sound of MEETING_STRIKE_SOUNDS) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+      if (!zuma) return;
+      zuma.getMovementQueue().reset();
+      zuma.exactMove(Scenes.tileFor(player, MEETING_ZUMA_THROWN), { endCycles: KNOCK_CYCLES, angle: 1536 });
+      zuma.performAnimation(new Animation(KNOCKED_ANIMATION));
+      zuma.forceChat("Argh!");
+    });
+    Scenes.later(scene, 4, () => {
+      player.forceChat("Zuma!");
+      Scenes.walk(zuma, MEETING_ZUMA_FLED);
+    });
+    Scenes.later(scene, 6, () => {
+      player.getMovementQueue().reset().setBlockMovement(true);
+      zuma?.forceChat("Ahhh!");
+      resume();
     });
   }
 
-  /** Entering the real Eclipse Moon arena plays Zuma's first meeting with it. */
-  function handleEclipseMoonEnter({ player }) {
-    const at = player.getLocation();
-    const inside = at.getX() >= ECLIPSE_MIN_X && at.getX() <= ECLIPSE_MAX_X
-      && at.getY() >= ECLIPSE_MIN_Y && at.getY() <= ECLIPSE_MAX_Y && at.getZ() === 0;
-    if (inside && isMoonFightActive(player)) ensureEclipseCutscene(player);
+  /** The last line: the quest steps on, the screen fades, and the player is taken into the arena. */
+  function leaveEclipseMeeting(player) {
+    const meeting = eclipseMeetings.get(player);
+    if (!meeting?.scene) return;
+    if (stageOf(player) === STAGE_MOONS) {
+      quest.setStage(player, STAGE_MOONS + 1);
+      player.setAttribute(ECLIPSE_SEEN_ATTRIBUTE, true);
+    }
+    Scenes.fade(player, true);
+    Scenes.later(meeting.scene, 2, () => {
+      Scenes.end(player, false);
+      meeting.proceed?.();
+      Scenes.fade(player, false);
+    });
   }
 
   function isMoonFightActive(player) {
@@ -1892,7 +2038,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     Scenes.cancel(player);
-    eclipseScene.delete(player);
+    eclipseMeetings.delete(player);
     removeAllTracked(player);
   }
 
@@ -1905,9 +2051,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
     player.setAttribute(TRIO_ATTRIBUTE, 0);
     player.setAttribute(ECLIPSE_SEEN_ATTRIBUTE, false);
     player.setAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
-    if (cavernScene(player)) Scenes.end(player, false);
+    if (Scenes.get(player)) Scenes.end(player, false);
     Scenes.cancel(player);
-    eclipseScene.delete(player);
+    eclipseMeetings.delete(player);
     player.getPacketSender().sendCameraReset();
     Scenes.controls(player, false);
     removeAllTracked(player);
@@ -2149,7 +2295,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Camp spot", { Build: handleBuildCamp });
   api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(ECLIPSE_MOON_ZONE, handleEclipseMoonEnter);
+  api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
+  api.onCustomEvent("player:world-input", protectMeeting);
+  api.onCustomEvent("player:movement-input", holdMeetingKeyboard);
+  api.onCustomEvent("interface:close", protectMeeting);
   api.onCustomEvent("moons-of-peril:can-enter", handleCanEnter);
   api.onCustomEvent("moons-of-peril:killed", handleMoonKilled);
   api.onCustomEvent("moons-of-peril:camps-open", handleCampsOpen);

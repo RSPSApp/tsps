@@ -26,6 +26,21 @@ Sources: the OSRS Wiki pages Teleport Block and Elder Chaos druid (`https://olds
   30, end 69 at any distance), graphic 345 on the target and sounds 202 and 203. A druid cast a new block when none was
   running or the running one had 10, 16 or 18 ticks left; casts at 236 ticks left changed nothing.
 
+## The player's spell (`CombatSpells.TELEBLOCK`)
+
+Sources: rsprox recordings 1545 (revision 224, casts on players), 105690 and 106026 (revision 241, NPC casters).
+
+- Projectile 1299 when it lands, 1300 when it fails, from cycle 46 to 85 whatever the distance (1 to 6 tiles in 1545),
+  heights 43 to 31.
+- Area sound 202 round the caster at the cast; on a landing cast, area sound 203 and graphic 345 on the target, both
+  queued with the cast and delayed to cycle 85. The target shows no hitsplat (also recordings 435 and 105917).
+- The block itself still takes hold on the usual distance-based magic hit delay. The druid's takes hold at the cast; no
+  recording shows when a player's does.
+- No recording shows a splashed Tele Block's target. A splash keeps the usual splash graphic and sound, timed to the
+  same cycle 85.
+- No recording shows animation 1819 from a player: 1545's casts are taken as a player's from their 5-tick spacing and
+  unnamed projectile source, and its caster and targets are out of view.
+
 ## Not covered
 
 - The druid teleporting a fleeing player (Wiki only, no recording), and the teleport anchoring scroll that stops it.

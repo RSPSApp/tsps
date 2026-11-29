@@ -15,6 +15,7 @@
  * also reports defenders that never try again after one theft, as a live bug; that is not copied.
  */
 const Roaming = require("./Roaming.ImpetuousImpulses");
+const Area = require("./Area.ImpetuousImpulses");
 
 const TRIED_MESSAGE = "The imp tried to steal one of your implings, but you stopped him!";
 const STOLEN_MESSAGE = "The imp steals one of your imps and sets it free!";
@@ -223,7 +224,7 @@ function process() {
     freed.delete(npc);
   }
 
-  for (const player of core.World.getPlayers()) {
+  for (const player of Area.players()) {
     if (!busy.has(player) && targetable(player) && lowestJar(player)) notice(player);
   }
 }

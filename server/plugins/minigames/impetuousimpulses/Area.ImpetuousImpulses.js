@@ -9,12 +9,19 @@
  */
 const Entry = require("./Entry.ImpetuousImpulses");
 const Wheat = require("./Wheat.ImpetuousImpulses");
+const Roaming = require("./Roaming.ImpetuousImpulses");
 
-/** Approximate Puro-Puro boundary; the Hunter plugin's catch rectangle is slightly wider. */
-const BOUNDS = [2563, 2620, 4291, 4348];
+/** The whole maze square, so the lane inside the enclosing walls counts too. */
+const BOUNDS = Roaming.MAZE_BOUNDS;
 const PLANE = 0;
 
 let core;
+let area;
+
+/** The players currently in Puro-Puro. */
+function players() {
+  return area?.getPlayers() ?? [];
+}
 
 function init(api) {
   core = api.core;
@@ -29,8 +36,9 @@ function registerArea(api) {
       if (logout) Entry.leaveAtField(mobile.getAsPlayer());
     }
   }
-  api.registerArea(new PuroPuro([new core.Boundary(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3], PLANE)]));
+  area = new PuroPuro([new core.Boundary(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3], PLANE)]);
+  api.registerArea(area);
 }
 
 module.exports = registerArea;
-Object.assign(module.exports, { init, BOUNDS, PLANE, _test: { BOUNDS, PLANE } });
+Object.assign(module.exports, { init, players, BOUNDS, PLANE, _test: { BOUNDS, PLANE } });

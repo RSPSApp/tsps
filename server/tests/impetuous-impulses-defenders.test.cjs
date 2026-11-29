@@ -10,6 +10,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const real = PluginManager.getCoreApi();
 const { Location, Item, NpcIdentifiers: N, ItemIdentifiers: I, Skill } = real;
 const defenders = require("../plugins/minigames/impetuousimpulses/Defenders.ImpetuousImpulses");
+const Area = require("../plugins/minigames/impetuousimpulses/Area.ImpetuousImpulses");
 
 const TILE = new Location(2619, 4323, 0);
 
@@ -30,10 +31,11 @@ function setup(t) {
     withProgress(progress) { this.shot.progress = progress; return this; }
     sendProjectile() { world.projectiles.push(this.shot); }
   }
+  t.mock.method(Area, "players", () => world.players);
   const core = {
     ...real,
     Projectile,
-    World: { getPlayers: () => world.players, getNpcsNear: () => world.npcs },
+    World: { getNpcsNear: () => world.npcs },
     Sounds: { playAreaSound: (options) => world.sounds.push([options.soundId, options.x, options.y, options.radius]) },
     RegionManager: { canMove: () => true, blocked: () => false },
     ItemOnGroundManager: { registerLocation: (player, item, tile, area, options) =>
@@ -246,4 +248,82 @@ test("an uncaught freed impling goes after a while", (t) => {
   assert.equal(world.removed.length, 0);
   defenders.process();
   assert.deepEqual(world.removed, world.spawned);
+});
+
+// Real cache, plugins, players and npcs: covers the scan over the Puro-Puro area and the Catch path.
+test("ordinary Catch refuses another player's freed impling and lets its owner jar it", async (t) => {
+  defenders.shutdown();
+  await real.CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
+  PluginManager.loadFromDirectory(require("node:path").resolve(__dirname, "../plugins"));
+  real.RegionManager.init();
+  real.RegionManager.loadMapFiles(2592, 4320);
+  assert.equal(new real.NpcSpawnDefinitionLoader().load(), true);
+  PluginManager.emitServerStartup({});
+  t.after(() => PluginManager.emitServerShutdown({}));
+  real.NpcSpawnDefinitionLoader.activateNear(new Location(2592, 4320, 0));
+
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+
+  let index = 19400;
+  function actor(username) {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+      close() {}, onData() {}, onError() {}, onClose() {} };
+    const p = new Player(new PlayerSession(channel));
+    p.setIndex(index++); p.setUsername(username); p.setRegistered(true);
+    p.setNeedsPlacement(false); p.setHitpoints(99); p.setAttribute("bot-skip-persistence", true);
+    p.getSkillManager().setMaxLevel(Skill.HUNTER, 99).setCurrentLevels(Skill.HUNTER, 99);
+    p.getEquipment().setItem(real.Equipment.WEAPON_SLOT, new Item(I.BUTTERFLY_NET, 1));
+    const sender = p.getPacketSender(), send = sender.sendMessage.bind(sender);
+    p.messages = [];
+    sender.sendMessage = (...args) => { p.messages.push(args[0]); return send(...args); };
+    t.after(() => { p.setRegistered(false); real.TaskManager.cancelTasks(p.getIndex()); });
+    return p;
+  }
+  /** Stands `p` where it reaches `npc` and lets the area see it arrive. */
+  function approach(p, npc) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      p.setLocation(npc.getLocation().transform(dx, dy));
+      if (!real.RegionManager.blocked(p.getLocation(), null) && PathFinder.reachedEntity(p, npc)) {
+        AreaManager.process(p);
+        return;
+      }
+    }
+    assert.fail("no adjacent tile reaches the npc");
+  }
+  const catchNpc = (p, npc) => new NPCOptionPacketListener().executeOption(p, npc.getIndex(),
+    npc.getCurrentDefinition(p).getActions().indexOf("Catch") + 1);
+
+  const guard = [...real.World.getNpcs()].find(npc => npc?.getId() === N.IMP_DEFENDER);
+  assert.ok(guard, "the map spawns supply an imp defender");
+  const owner = actor("purothief");
+  approach(owner, guard);
+  owner.getInventory().adds(I.BABY_IMPLING_JAR, 1);
+
+  const rng = t.mock.method(Math, "random", () => 0);
+  defenders.process();
+  defenders.process();
+  assert.equal(owner.getInventory().getAmount(I.BABY_IMPLING_JAR), 0, "the area's player is scanned and robbed");
+  const [npc] = defenders.freed.keys();
+  assert.ok(npc, "a freed impling is spawned");
+  assert.equal(npc.getId(), N.BABY_IMPLING);
+
+  const other = actor("purobystander");
+  other.getInventory().adds(I.IMPLING_JAR, 1);
+  approach(other, npc);
+  catchNpc(other, npc);
+  assert.ok(other.messages.includes(defenders.REFUSE_MESSAGE));
+  assert.equal(other.getInventory().getAmount(I.IMPLING_JAR), 1, "a refused Catch keeps the empty jar");
+  assert.equal(other.getInventory().getAmount(I.BABY_IMPLING_JAR), 0);
+
+  owner.getInventory().adds(I.IMPLING_JAR, 1);
+  approach(owner, npc);
+  catchNpc(owner, npc);
+  rng.mock.restore();
+  assert.equal(owner.getInventory().getAmount(I.IMPLING_JAR), 0);
+  assert.equal(owner.getInventory().getAmount(I.BABY_IMPLING_JAR), 1);
+  assert.ok(defenders.freed.get(npc).removeAt > 0 && npc.untargetable);
 });

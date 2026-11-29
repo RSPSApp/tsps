@@ -645,6 +645,25 @@ is recorded; the hairdressers' Shave and Preen's "Change facial hair" both open 
 hairdressers' hat refusal applying here, guests using them, and a walk click during the wait being
 dropped like the rest (no walk-off is recorded).
 
+Bedroom wardrobes (`Bedroom`), from rsprox capture 229/2610, the look read from player_info
+(the transcriber's appearance filters): Change-clothes on the shoe box, drawers or a wardrobe plays
+`human_openheavychest` (shoe box, drawers) or `human_openhighcupboard` (wardrobes), the loc anim
+`poh_wardrobe_wooden_open`, `poh_drawers_open` or `poh_wardrobe_open`, and synth 96. Next tick
+the player steps one tile further from the furniture, the camera moves two tiles to that step's
+left (height 300) and looks at the player (height 250), and "Select an option" offers the tier's
+changes: shoe box shoes; oak drawers + hands; oak wardrobe + sleeves; teak drawers shoes, hands,
+torso style, sleeves; teak wardrobe Change top and shoes; mahogany Change top, legwear style and
+shoes; gilded Change top and Change legwear. Change top opens torso style, sleeves, top colour,
+hands and Back; Change legwear opens legwear style, legwear colour, shoes and Back. Each change
+applies at once with synth 942, is kept, and re-sends the menu: shoes swaps the two shoe kits and
+picks one of the six shoe colours at random; hands swaps the two hand kits; sleeves, torso style
+and legwear style step to the next kit in id order and wrap (sleeves 26-32, 84-88, 260, 263, 264;
+legwear 38-41, 100-104, then 36); top and legwear colours step through the 29 colours and wrap.
+Top colour answers a tick later with no sound. Finish, or walking off, resets the camera. Ours:
+the kit lists past what was recorded (the character designer's kits below the newest batch, ids
+248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
+staying put when the tile behind is blocked, and guests using it.
+
 Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
 and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the

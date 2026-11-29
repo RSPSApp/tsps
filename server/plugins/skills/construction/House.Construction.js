@@ -1742,6 +1742,7 @@ function handleFurnitureAction(event) {
   if (Servants.useServantFurniture(event) || Portals.useHousePortal(event)
     || (["light", "re-light"].includes(action ?? "") && Altars.lightHouseBurner(event))
     || (["preen", "haircut", "shave"].includes(action ?? "") && Bedroom.useHouseMirror(event, action))
+    || (action === "change-clothes" && Bedroom.useHouseWardrobe(event))
     || (action === "play" && Altars.playHouseInstrument(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
@@ -2087,6 +2088,7 @@ function attach(api) {
   Kitchen.attachKitchen(api);
   Workbench.attachWorkbench(api);
   Study.attachStudy(api);
+  Bedroom.attachBedroom(api);
   CombatRoom.attachCombatRoom(api);
   Dungeon.attachDungeon(api);
   ThroneRoom.attachThroneRoom(api);

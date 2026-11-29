@@ -71,14 +71,14 @@
     "reach": 30,
     "attacks": {
       "prime": {
-        "projectile": "echo_waterwave_travel",
+        "projectile": "leagues_6_waterwave_travel",
         "arc": { "delay": 10, "endBase": 46, "endPerTile": 5, "angle": 20, "progress": 50, "startHeight": 55, "endHeight": 25 },
         "launchSound": 213,
-        "hit": { "spotanim": "echo_dagannoth_whirlpool", "height": 0, "sound": 1072 },
-        "miss": { "spotanim": "echo_failedspell_impact", "height": 124, "sound": 227 }
+        "hit": { "spotanim": "leagues_6_dagannoth_whirlpool", "height": 0, "sound": 1072 },
+        "miss": { "spotanim": "leagues_6_failedspell_impact", "height": 124, "sound": 227 }
       },
       "supreme": {
-        "projectile": "echo_dagannoth_spine_spotanim_travel",
+        "projectile": "leagues_6_dagannoth_spine_spotanim_travel",
         "arc": { "delay": 10, "endBase": 46, "endPerTile": 5, "angle": 40, "progress": 50, "startHeight": 52, "endHeight": 25 },
         "launchSound": 1624,
         "hit": { "spotanim": null, "height": 0, "sound": 214 },
@@ -93,7 +93,7 @@
       "unprotectedOrder": ["supreme", "rex", "prime"],
       "damagePerRotation": 250,
       "rotations": 6,
-      "transfer": { "spotanim": "gargboss_healing_sphere_large", "delay": 0, "end": 30, "angle": 255, "progress": 0, "startHeight": 100, "endHeight": 100 },
+      "transfer": { "spotanim": "leagues_6_gargboss_healing_sphere_large", "delay": 0, "end": 30, "angle": 255, "progress": 0, "startHeight": 100, "endHeight": 100 },
       "sounds": [619, 10044],
       "shake": { "axes": 3, "random": [2, 5] }
     },

@@ -115,13 +115,13 @@ function setup({ random = () => 0.5, playerAt = [2900, 4449], blocked = () => fa
 
 const id = (kind, name) => Common.cacheId(kind, name);
 
-test("the gameval names in the data are the cache's, with the ids the recordings show", () => {
+test("the gameval names in the data are the cache's: Leagues VI's version where it has one, the recordings' otherwise", () => {
   const { attacks, prayers, creatures, volley, poison } = ECHO;
   Common.init({ core });
   assert.deepEqual([attacks.prime.projectile, attacks.supreme.projectile, attacks.prime.hit.spotanim, attacks.prime.miss.spotanim, attacks.supreme.miss.spotanim]
-    .map((name) => id("spotanim", name)), [3168, 3167, 3170, 3169, 85]);
+    .map((name) => id("spotanim", name)), [3691, 3690, 3693, 3692, 85]);
   assert.deepEqual([volley.projectile.spotanim, poison.splash, volley.shadow, prayers.transfer.spotanim, creatures.surface.spotanim]
-    .map((name) => id("spotanim", name)), [3034, 3035, 2380, 1441, 68]);
+    .map((name) => id("spotanim", name)), [3034, 3035, 2380, 3651, 68]);
   assert.equal(id("loc", poison.loc), 55813);
   assert.deepEqual([id("npc", creatures.npc), id("npc", creatures.submerged)], [14140, 14141]);
   assert.equal(id("seq", creatures.attackSeq), 2868);
@@ -167,7 +167,7 @@ test("a shot's flight is 46 cycles and 5 a tile from the king's south-west tile,
 test("a hit and a miss look and sound different, sent as the king attacks with the flight's delay", () => {
   Common.init({ core: { ...core, PendingHit: class { constructor(a, t, m, delay) { this.delay = delay; } isAccurate() { return this.accurate; } } } });
   for (const [role, accurate, spotanim, height, sound] of [
-    ["prime", true, 3170, 0, 1072], ["prime", false, 3169, 124, 227], ["supreme", true, null, 0, 214], ["supreme", false, 85, 124, 227]]) {
+    ["prime", true, 3693, 0, 1072], ["prime", false, 3692, 124, 227], ["supreme", true, null, 0, 214], ["supreme", false, 85, 124, 227]]) {
     const graphics = [], sounds = [];
     const target = {
       getLocation: () => new core.Location(2912, 4446, 0), performGraphic: (g) => graphics.push([g.getId(), g.getHeight?.(), g.getDelay?.()]),
@@ -211,7 +211,7 @@ test("250 dealt moves the prayers on at the next cycle's start: Supreme prays, R
   assert.equal(kings.rex.headIcon, ICON, "nothing changes before Prime's next tick");
   run(9);
   assert.deepEqual([kings.prime.headIcon, kings.supreme.headIcon, kings.rex.headIcon], [ICON, ICON, -1]);
-  const transfer = log.filter((e) => e[1] === "proj" && e[2] === 1441);
+  const transfer = log.filter((e) => e[1] === "proj" && e[2] === 3651);
   assert.deepEqual(transfer.map((e) => [e[0], e[3], e[4], e[5], e[6]]), [[9, 2907, 4449, 2914, 4446]], "a sphere from Supreme to Rex");
   assert.deepEqual(log.filter((e) => e[1] === "sound" && e[0] === 9).map((e) => e[2]), [619, 10044], "the cave rumbles");
   const shakes = log.filter((e) => e[1] === "shake");
@@ -260,7 +260,7 @@ test("at 350 the kings enrage: no prayers, a volley the tick after, then every c
   damage(kings.prime, 1450);
   assert.equal(kings.prime.hp, 350);
   assert.deepEqual([kings.prime.headIcon, kings.supreme.headIcon, kings.rex.headIcon], [-1, -1, -1]);
-  const transfer = log.filter((e) => e[1] === "proj" && e[2] === 1441);
+  const transfer = log.filter((e) => e[1] === "proj" && e[2] === 3651);
   assert.equal(transfer.length, 2, "from the open king to the two who prayed");
   assert.equal(log.filter((e) => e[1] === "shake").length, 3);
   run(30);

@@ -189,6 +189,14 @@ Echo profile applies (EchoBosses).
   straight at the player, through Supreme, and swings on his first cycle tick once there (moving on
   tick 5 in 110 of 111 spawns with the player at the entry tile). A king who misses his tick waits
   for the next cycle (Wiki: Rex "delays himself to re-sync").
+- **Leagues VI graphics:** the recordings are Leagues V's and show its `echo_` graphics. The cache
+  has a Leagues VI version of each, with a new model and the same animation, and those are sent:
+  `leagues_6_waterwave_travel` (3691) for 3168, `leagues_6_dagannoth_spine_spotanim_travel` (3690)
+  for 3167, `leagues_6_dagannoth_whirlpool` (3693) for 3170, `leagues_6_failedspell_impact` (3692)
+  for 3169. The prayer change's sphere is `leagues_6_gargboss_healing_sphere_large` (3651), the
+  Leagues VI version of the normal sphere Leagues V sent (1441); that one is ours, as no Leagues VI
+  recording shows which this fight sends. The poison, splash, shadow and splash-up graphics and the
+  poison loc have no Leagues VI version and are as recorded. The ids below are the recordings'.
 - **Shots:** Prime `echo_waterwave_travel` (3168), Supreme `echo_dagannoth_spine_spotanim_travel`
   (3167), both from the king's centre, start 10, end 46 + 5 a tile from his south-west tile (every
   shot recorded: 7,892 and 7,863). The look is decided as he attacks and sent then with the flight's

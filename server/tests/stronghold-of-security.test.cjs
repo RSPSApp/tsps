@@ -59,6 +59,13 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
   const levels = new Map(Skill.values().map((skill) => [skill, 99]));
   let location = new Location(x, y, 0);
   let chain = null;
+  const movement = {
+    blocked: false,
+    reset() { return movement; },
+    setBlockMovement(on) { movement.blocked = on; return movement; },
+    isMovementBlocked: () => movement.blocked,
+    didMovePreviousCycle: () => true,
+  };
   let at = 0;
   const sender = {
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
@@ -67,6 +74,7 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
     sendInterfaceDisplayState: () => sender,
     sendInterfaceRemoval: () => { log.push("close"); return sender; },
     sendJingle: (id) => { log.push(`jingle ${id}`); return sender; },
+    sendTypedMessage: (type, text) => { log.push(`type ${type} ${text}`); return sender; },
     sendCreationMenu: (menu) => { log.push(`menu ${menu.getTitle?.() ?? menu.title}`); player.menu = menu; return sender; },
   };
   const player = {
@@ -78,7 +86,7 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
     moveTo: (to) => { location = to; log.push(`move ${to.getX()},${to.getY()},${to.getZ()}`); },
     sendMessage: (message) => log.push(message),
     performAnimation: (animation) => log.push(`anim ${animation.getId()}`),
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+    getMovementQueue: () => movement,
     getInventory: () => ({
       adds: (id, amount) => inventory.push([id, amount]),
       getFreeSlots: () => free,
@@ -309,12 +317,21 @@ test("portals need the floor done (or the Wiki's combat level); entrance, up-lad
   assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "2042,5245",
     "Wiki: the Dripping vine climbs back to the start of the Catacomb of Famine");
   player.log.length = 0;
-  Travel.climbUp({ player, object: { getId: () => 23732 } });
-  assert.deepEqual(player.log, [
-    "You shin up the rope, squeeze through a passage then climb a ladder.",
-    "You climb up the ladder which seems to twist and wind in all directions.",
-    "move 3081,3421,0",
-  ]);
+  tasks.length = 0;
+  assert.equal(Travel.climbUp({ player, object: { getId: () => 23732 } }), true);
+  assert.deepEqual(player.log, [], "after the arrive delay");
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    runTicks();
+    seen.push(player.log.splice(0).join(" + "));
+  }
+  assert.deepEqual(seen, [
+    "anim 828",
+    "type 105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "type 105 You climb up the ladder which seems to twist and wind in all directions. + move 3081,3421,0",
+    "",
+  ], "as captured (1723): the animation, then a spam line each tick, the second with the move");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "the hold ends with the climb");
   events.length = 0;
   Travel.climbUp({ player, object: { getId: () => 23921 } });
   assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()},${events[0].destination.getZ()}`, "2123,5252,0",

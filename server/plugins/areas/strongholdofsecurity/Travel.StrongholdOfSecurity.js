@@ -7,7 +7,10 @@
  * - the portal near each floor's start leads to its treasure room once the floor's reward is
  *   claimed, or (Wiki) from combat level 26, 51 and 76 on floors 1-3;
  * - the up-ladders climb as any ladder does, to the start of the floor above; floor 4's bone chain
- *   leads back to the surface.
+ *   leads back to the surface (rsprox 1723 ticks 10235-10239: the arrival, a tick later the face,
+ *   then the climb animation, the first spam line, and the second with the move, a tick apart).
+ *   From beside the chain it starts on the click's tick: the arrive delay only follows a step
+ *   (osrs-docs, Delays; rsprox 1044, the Slayer Tower chain).
  * Going down to floor 2 completes the Varrock diary task for it.
  */
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
@@ -21,6 +24,10 @@ const Data = require("./Data.StrongholdOfSecurity");
 const LADDER_WARNING = 4;
 const CLIMB = new Animation(828);
 const BONE_CHAIN = 23732;
+const BONE_CHAIN_LINES = [
+  "You shin up the rope, squeeze through a passage then climb a ladder.",
+  "You climb up the ladder which seems to twist and wind in all directions.",
+];
 const DIARY_FLOOR_TWO = { diary: "varrock", task: "enter-the-second-level-of-the-stronghold-of-secu" };
 
 let pluginApi;
@@ -80,13 +87,42 @@ function climbUp(event) {
   if (!floor) return false;
   const { player } = event;
   if (id === BONE_CHAIN) {
-    player.sendMessage("You shin up the rope, squeeze through a passage then climb a ladder.");
-    player.sendMessage("You climb up the ladder which seems to twist and wind in all directions.");
-    player.moveTo(Data.toLocation(Data.DATA.surface));
+    climbBoneChain(player);
     return true;
   }
   pluginApi.emitCustomEvent("ladders:climbUp", { player, destination: Data.upDestination(floor) });
   return true;
+}
+
+/**
+ * The bone chain: after the arrive delay (a tick, when the player stepped last tick), the climb
+ * animation, then a spam line each tick, the second with the move to the surface. The player is
+ * held in place throughout, as for any climb (the Ladders plugin's climb).
+ */
+function climbBoneChain(player) {
+  const movement = player.getMovementQueue();
+  if (movement.isMovementBlocked()) return;
+  movement.setBlockMovement(true).reset();
+  const start = player.getLocation().clone();
+  let step = 0;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, player, !movement.didMovePreviousCycle()); }
+    execute() {
+      if (!player.getLocation().equals(start) || player.getHitpoints() <= 0) return void this.stop();
+      if (step === 0) player.performAnimation(CLIMB);
+      else player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, BONE_CHAIN_LINES[step - 1]);
+      if (step === BONE_CHAIN_LINES.length) {
+        player.moveTo(Data.toLocation(Data.DATA.surface));
+        this.stop();
+      }
+      step++;
+    }
+
+    stop() {
+      movement.setBlockMovement(false);
+      super.stop();
+    }
+  })());
 }
 
 function usePortal(event) {

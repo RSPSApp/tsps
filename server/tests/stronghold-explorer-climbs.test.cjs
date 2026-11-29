@@ -230,7 +230,114 @@ async function climbUp(t, id, tile, from, n = 6) {
 }
 
 test("the up-ladders of floors 2-4 lead to the start of the floor above", async (t) => {
-  assert.equal(await climbUp(t, 19003, [2042, 5246, 0], [2042, 5245, 0]), "1859,5243,0", "floor 2's ladder: floor 1's start");
+  const floorTwo = await climbUp(t, 19003, [2042, 5246, 0], [2042, 5245, 0]);
+  assert.equal(floorTwo, "1859,5243,0", "floor 2's ladder: floor 1's start");
   assert.equal(await climbUp(t, 23705, [2123, 5251, 0], [2123, 5252, 0]), "2042,5245,0", "Wiki: the Dripping vine");
   assert.equal(await climbUp(t, 23921, [2358, 5216, 0], [2358, 5215, 0]), "2123,5252,0", "floor 4's Boney ladder");
+});
+
+/**
+ * Clicks Climb-up on `id` at `tile` and logs the animations, typed messages and the climb's move
+ * (`climbed` tells it from a step) by tick: "+N" counts from the player's last step, or from the
+ * click's tick when the player never steps. `before(f)`, when given, runs before every tick.
+ */
+async function climbLog(t, f, id, tile, climbed, before) {
+  const seen = [];
+  let clock = 0;
+  const sender = f.p.getPacketSender();
+  t.mock.method(sender, "sendTypedMessage", (type, text) => {
+    seen.push([clock, `type${type} ${text}`]);
+    return sender;
+  });
+  const animate = f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p, "performAnimation", (animation) => {
+    seen.push([clock, `anim ${animation.getId()}`]);
+    return animate(animation);
+  });
+  await f.c.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType: 1 }]);
+  let arrival = null;
+  for (let i = 0; i < 12; i++) {
+    if (before) await before(f);
+    const was = `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
+    clock++;
+    tick(f);
+    const now = `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
+    if (climbed(f)) {
+      seen.push([clock, `move ${now}`]);
+      break;
+    }
+    if (now !== was) arrival = clock;
+  }
+  return seen.map(([at, what]) => `+${at - (arrival ?? 1)} ${what}`);
+}
+
+const BONE_CHAIN = 23732;
+const BONE_CHAIN_TILE = [2350, 5215, 0];
+const onSurface = (f) => f.p.getLocation().getX() === 3081 && f.p.getLocation().getY() === 3421;
+
+function boneChainActor(t, at) {
+  core.RegionManager.loadMapFiles(BONE_CHAIN_TILE[0], BONE_CHAIN_TILE[1]);
+  return actor(t, at);
+}
+
+const WALKED_UP = [
+  "+2 anim 828",
+  "+3 type105 You shin up the rope, squeeze through a passage then climb a ladder.",
+  "+4 type105 You climb up the ladder which seems to twist and wind in all directions.",
+  "+4 move 3081,3421",
+];
+
+test("the bone chain, walked up to: animation, a spam line a tick, the second with the move (1723)", async (t) => {
+  const f = boneChainActor(t, [2346, 5215, 0]);
+  assert.deepEqual(await climbLog(t, f, BONE_CHAIN, BONE_CHAIN_TILE, onSurface), WALKED_UP);
+});
+
+test("the bone chain, clicked from beside: it starts on the click's tick (osrs-docs, Delays)", async (t) => {
+  const f = boneChainActor(t, [2349, 5215, 0]);
+  assert.deepEqual(await climbLog(t, f, BONE_CHAIN, BONE_CHAIN_TILE, onSurface), [
+    "+0 anim 828",
+    "+1 type105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "+2 type105 You climb up the ladder which seems to twist and wind in all directions.",
+    "+2 move 3081,3421",
+  ]);
+});
+
+test("the bone chain holds the player: walk clicks during the climb change nothing", async (t) => {
+  const f = boneChainActor(t, [2346, 5215, 0]);
+  let clicks = 0;
+  const seen = await climbLog(t, f, BONE_CHAIN, BONE_CHAIN_TILE, onSurface, async () => {
+    if (!f.p.getMovementQueue().isMovementBlocked()) return;
+    clicks++;
+    await f.c.dispatch([{ type: "move", worldX: 2344, worldY: 5215, modifierFlags: 0 }]);
+  });
+  assert.ok(clicks >= 3, `a walk click on every held tick (${clicks})`);
+  assert.deepEqual(seen, WALKED_UP);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, "released after the move");
+});
+
+test("the bone chain stops when the player is moved off its tile", async (t) => {
+  const f = boneChainActor(t, [2346, 5215, 0]);
+  let moved = false;
+  const seen = await climbLog(t, f, BONE_CHAIN, BONE_CHAIN_TILE, onSurface, () => {
+    if (moved || !f.p.getMovementQueue().isMovementBlocked()) return;
+    moved = true;
+    f.p.moveTo(new core.Location(3222, 3218, 0));
+  });
+  assert.ok(moved, "moved during the climb");
+  assert.deepEqual(seen, []);
+  assert.equal(`${f.p.getLocation().getX()},${f.p.getLocation().getY()}`, "3222,3218");
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("the bone chain stops when the player dies during the climb", async (t) => {
+  const f = boneChainActor(t, [2346, 5215, 0]);
+  let died = false;
+  const seen = await climbLog(t, f, BONE_CHAIN, BONE_CHAIN_TILE, onSurface, () => {
+    if (died || !f.p.getMovementQueue().isMovementBlocked()) return;
+    died = true;
+    f.p.setHitpoints(0);
+  });
+  assert.ok(died, "died during the climb");
+  assert.ok(!seen.some((line) => line.endsWith(" anim 828") || line.includes(" move ")), seen.join("; "));
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
 });

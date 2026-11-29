@@ -23,8 +23,22 @@ function message(key, values = {}) {
   return DATA.messages[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
+/** Live's unlock beat (a claim, a bound scroll): four sounds, and `then` five ticks later. */
+function unlock(player, then) {
+  const sender = player.getPacketSender();
+  for (const [sound, delay] of DATA.claimSounds) sender.sendSoundEffect(sound, 1, delay, 0);
+  const { Task, TaskManager } = module.exports.core;
+  // Not keyed to the player: a click must not cancel it.
+  TaskManager.submit(new (class extends Task {
+    execute() {
+      this.stop();
+      if (player.isRegistered?.() !== false) then();
+    }
+  })(DATA.claimTicks));
+}
+
 module.exports = {
-  DATA, PROFILE, init, isPlaying, message,
+  DATA, PROFILE, init, isPlaying, message, unlock,
   get api() { return api; },
   get core() { return api.core; },
 };

@@ -153,11 +153,12 @@
   },
   "_scrolls": "The Wiki's Combatant, Craftsman and Gatherer scroll pages.",
   "scrolls": {
+    "_order": "Each list as the recorded menus show it (rsprox 3275).",
     "share": 0.5,
     "items": {
-      "Combatant scroll": { "gameval": "reward_combatant", "skills": ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS", "RANGED", "MAGIC", "PRAYER"] },
-      "Craftsman scroll": { "gameval": "reward_craftsman", "skills": ["CONSTRUCTION", "COOKING", "CRAFTING", "FIREMAKING", "FLETCHING", "HERBLORE", "RUNECRAFTING", "SMITHING"] },
-      "Gatherer scroll": { "gameval": "reward_gatherer", "skills": ["MINING", "FISHING", "WOODCUTTING", "HUNTER", "AGILITY", "SLAYER", "THIEVING"] }
+      "Combatant scroll": { "gameval": "reward_combatant", "kind": "Combat", "skills": ["ATTACK", "HITPOINTS", "DEFENCE", "MAGIC", "PRAYER", "RANGED", "STRENGTH"] },
+      "Craftsman scroll": { "gameval": "reward_craftsman", "kind": "Artisan", "skills": ["CONSTRUCTION", "COOKING", "CRAFTING", "FIREMAKING", "FLETCHING", "HERBLORE", "RUNECRAFTING", "SMITHING"] },
+      "Gatherer scroll": { "gameval": "reward_gatherer", "kind": "Gathering/Support", "skills": ["FISHING", "HUNTER", "MINING", "WOODCUTTING", "AGILITY", "SLAYER", "THIEVING"] }
     }
   },
   "_items": "Cache gamevals of the reward items; each item's Wiki page.",
@@ -173,7 +174,7 @@
   },
   "_unlockGraphics": "Cache spotanim gamevals. rsprox's search finds all three in Grid Master recordings; when and at what height live plays them is unknown without decoding one.",
   "unlockGraphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
-  "_claim": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285): sound and delay pairs, and ticks from the click to the message box. bankReach is ours, as the leagues' is.",
+  "_claim": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285), for a claim and for binding a scroll: sound and delay pairs, and ticks to the message box. bankReach is ours, as the leagues' is.",
   "claimSounds": [[4215, 8], [4211, 44], [4213, 80], [4212, 104]],
   "claimTicks": 5,
   "bankReach": 4,
@@ -214,7 +215,7 @@
     "100k XP Lamp": "You received an Event lamp."
   },
   "messages": {
-    "_source": "Recorded: tile lines and popup, claim boxes, needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
+    "_source": "Recorded: tile lines and popup, claim boxes, the scroll lines, needsBank*, questWarning, confirmClaim, lampGained. Ours: the rest (live's are not in a recording).",
     "lampGained": "Your wish has been granted! You have been awarded {amount} {skill} XP!",
     "claimed": "You have claimed {name}.",
     "unlocked": "You have unlocked {name}.",
@@ -225,7 +226,11 @@
     "confirmClaim": "Are you sure you want to claim the<br>'{name}' reward now?",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",
-    "bonded": "You bond your skills: {skills}.",
+    "scroll": "Link three {kind} skills together.  When you recieve XP in one, you'll also recieve 50% XP in the other two.",
+    "link1": "What's the first skill you'd like to link?",
+    "link2": "What's the second skill you'd like to link?",
+    "link3": "What's the third skill you'd like to link?",
+    "bonded": "You have bound together: {first}, {second} & {third}.",
     "alreadyBonded": "You've already made that choice.",
     "ironmanLocked": "You can't change your mode on a Grid Master character.",
     "tileProgress": "You've progressed the Grid Tile: {name}. Your progress is now {done}/{count}",

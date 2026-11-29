@@ -78,21 +78,24 @@ Matching what was built from the cache:
   (the other shared a tick with it).
 - `event_points_completed` equalled the completed tiles' points at all 25 changes in 3275 and 3285.
 - The corrupted shark's message.
+- Checked in the web client against them: the orb, the tile banner, the grid's point total, the bank
+  refusal, a quest reward's warning and question, and a scroll's box, menus and result.
 
 Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
 (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
-delay and message boxes; the Event lamp's message.
+delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
+(3275).
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
 whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
 not understood.
 
-Still to read: perk and reward-item effects (the khopesh's bolt and graphic, the dogsword's special,
-the scrolls' menus), shops, and the interface events the grid is opened with.
+Still to read: perk and reward-item effects (the khopesh's bolt and graphic, the dogsword's
+special), shops, and the interface events the grid is opened with.
 
 ## Ours, with no source
 
-The scrolls' menus and the messages for them; the refusals for a reward not earned or already
+A second read of a used scroll's choice, and a click on a picked or blank menu row; the refusals for a reward not earned or already
 claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
 tiles); the khopesh bolt's delay; the dogsword's energy cost (50, as each godsword it combines) and
 animation; Spiky Aura rounding its quarter up; when the unlock graphics play; the starter kit (a

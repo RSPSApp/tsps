@@ -248,20 +248,8 @@ function claim(player, slot, choice) {
   sync(player);
   const sender = player.getPacketSender();
   sender.closeSubInterface(FLOATER_UID);
-  for (const [sound, delay] of Common.DATA.claimSounds) sender.sendSoundEffect(sound, 1, delay, 0);
-  later(Common.DATA.claimTicks, () => deliver(player, reward));
+  Common.unlock(player, () => deliver(player, reward));
   return true;
-}
-
-function later(ticks, action) {
-  const { Task, TaskManager } = Common.core;
-  // Not keyed to the player: a click must not cancel it.
-  TaskManager.submit(new (class extends Task {
-    execute() {
-      this.stop();
-      action();
-    }
-  })(ticks));
 }
 
 /** A quest reward asks first; the second "Yes!" claims, checked again. */

@@ -4,8 +4,8 @@
  * The elementals' patrol loops, read tile by tile from rsprox captures 227/01842, 227/01843
  * and 227/01863. Each walks one tile a tick round its loop; the lists hold the corners, in
  * walking order, and consecutive corners are joined by a straight (or diagonal) line.
- * All 25 but 1801 never leave these loops in the captures; 1801 also leaves its loop to
- * chase a player who walked under it, which is not copied here.
+ * The captures show two departures, neither copied here: 1801 and 1802 turn back on a player
+ * who ran onto their tile (1802 for one step, 1801 also chasing off its loop).
  */
 const ROUTES = Object.freeze({
   // Winter

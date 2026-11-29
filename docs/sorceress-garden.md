@@ -12,15 +12,21 @@ recordings 1842, 1843 and 1863 (revision 227), which hold all 26 elementals.
   `Routes.SorceresssGarden.js`; laps are 10 to 26 ticks. Elementals pass through each other.
 - Sight: a player straight ahead (the way the elemental last stepped), 1 to 3 tiles off with
   line of sight, or on its tile. The Wiki gives the range ("two or fewer squares between them
-  and the player"). 15 of the 25 recorded casts are explained by the straight line, with no
-  recorded tick where a player stood in it unseen.
+  and the player"). 13 of the 25 recorded casts are the straight line alone, with no recorded
+  tick where a player stood in it unseen.
+- One at a time: from seeing a player until their teleport an elemental sees nobody else, and
+  walks its loop on after the cast. Wiki, Sorceress's Garden, Trivia ("could only catch one
+  player at a time") and Mass worlds; no recording shows two players near one elemental.
 - Catch, by tick from the cast (the tick after the player is seen): the elemental stands,
   plays animation 5803 facing the player, projectile 109, spot animation 110 on the player
   and sound 187; +2 the message and fade to black (interface 174, script 948); +4 the teleport
   outside the gate; +5 fade back and sound 2727; +7 the fade interface closes.
-- Not copied: the other 10 recorded casts are all summer's 1801 with a player who walked under
-  or behind it. It turns to the player, casts one or two ticks later and in one case walks off
-  its loop after them. Here a player on an elemental's tile is caught like any other.
+- Not copied: the other 12 recorded casts follow a player running onto or behind summer's
+  1801 (10) or 1802 (2: recording 1842 ticks 2719-2721, recording 1843 ticks 508-510). The
+  elemental turns back to the player, then casts one or two ticks later; 1801 once walks off its
+  loop after them. Here a player on an elemental's tile is caught like any other, from where the
+  elemental stands and a tick sooner. Recording 1863 also has 5799 stand three ticks after a
+  cast, which other recorded casts do not; not copied.
 - Ours: the player is movement-locked from being seen to the teleport (recorded clicks in that
   window did not move them). The patrols go back to their spawns when a garden empties.
 

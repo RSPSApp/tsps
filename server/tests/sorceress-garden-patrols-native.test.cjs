@@ -65,6 +65,8 @@ function actor(t, tileAt) {
 function elemental(f, id) {
   const [spawn] = spawnOf(id);
   const npc = h.spawn(f, id, [spawn.x, spawn.y, 0]);
+  // Taking the NPC out of the world leaves it listed in its garden, where it would see later players.
+  f.t.after(() => npc.getArea()?.leave(npc, false));
   npc.animations = [];
   const animate = npc.performAnimation.bind(npc);
   npc.performAnimation = (animation) => {
@@ -191,6 +193,27 @@ test('a catch plays the recorded cast, message, teleport and fade, and the eleme
   );
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(maze.sessions.has(f.player), false);
+});
+
+test('an elemental takes one player at a time, and is free again once it has teleported them', (t) => {
+  const first = actor(t, [2896, 5470]);
+  const second = actor(t, [2896, 5470]);
+  tick(first);
+  const npc = elemental(first, 5797);
+  const caught = () => [first, second].filter((f) => maze.sessions.has(f.player));
+  for (let i = 0; i < 20 && !caught().length; i++) tick(first);
+  assert.equal(caught().length, 1, 'both stand in its line; it takes one');
+  const [held] = caught();
+  const other = held === first ? second : first;
+  for (let i = 0; i < 10 && maze.sessions.has(held.player); i++) {
+    assert.equal(maze.sessions.has(other.player), false, 'the other is not caught during the cast');
+    tick(first);
+  }
+  assert.equal(maze.sessions.has(held.player), false);
+  assert.equal(npc.animations.length, 1, 'one cast');
+  assert.deepEqual(other.placements, []);
+  for (let i = 0; i < 30 && !maze.sessions.has(other.player); i++) tick(first);
+  assert.equal(maze.sessions.has(other.player), true, 'caught on a later pass');
 });
 
 test('logging out while caught unlocks the player and drops the teleport', (t) => {

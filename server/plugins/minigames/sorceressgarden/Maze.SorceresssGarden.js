@@ -8,11 +8,14 @@
  *
  * An elemental catches a player straight ahead of it (the way it last stepped), up to three
  * tiles off ("two or fewer squares between them", Wiki) with nothing in the way, or standing
- * on its tile. In rsprox captures 227/01842, 227/01843 and 227/01863 no player was left
- * alone in that line, and the recorded catches outside it are all 1801 reacting to a player
- * who had just walked under it. The catch, by tick from the elemental's cast (same
+ * on its tile. It takes one player at a time: until that player's teleport it sees nobody
+ * else (Wiki, Trivia and Mass worlds). In rsprox captures 227/01842, 227/01843 and 227/01863
+ * no player was left alone in that line. The catch, by tick from the elemental's cast (same
  * captures): the elemental stands and casts; +2 the message and fade; +4 the player is put
  * outside that maze's gate; +5 fade back; +7 the fade interface closes.
+ *
+ * Not copied: 1801 and 1802 are recorded turning back on a player who ran onto their tile
+ * before casting; here that player is caught from the shared tile.
  *
  * Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, then also teleports
  * the player to the central garden, so one fruit per trip by construction.
@@ -62,6 +65,8 @@ let core;
 
 /** player -> pending catch; cancelled when the player leaves the garden before the teleport. */
 const sessions = new Map();
+/** Whether `npc` is still on a catch, from seeing its player until their teleport. */
+const isCatching = (npc) => [...sessions.values()].some((pending) => pending.npc === npc);
 
 const tile = (x, y) => new core.Location(x, y, PLANE);
 const centralGarden = () => tile(CENTRAL_GARDEN.x, CENTRAL_GARDEN.y);
@@ -149,7 +154,7 @@ function eject(player, season) {
 
 function catchPlayer(player, npc, season) {
   if (sessions.has(player)) return;
-  const pending = { faded: false };
+  const pending = { npc, faded: false };
   sessions.set(player, pending);
   const movement = player.getMovementQueue();
   movement.reset();
@@ -289,7 +294,7 @@ function createGarden(season) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       for (const npc of this.getNpcs()) {
-        if (!season.elementalIds.has(npc.getId())) continue;
+        if (!season.elementalIds.has(npc.getId()) || isCatching(npc)) continue;
         const at = npc.getLocation();
         const me = player.getLocation();
         if (sees(at.getX(), at.getY(), this.patrols.get(npc)?.facing, me.getX(), me.getY())) {

@@ -94,11 +94,13 @@ From the Wiki, or ours, as the code says at each place:
   (the text from Transcript:Letter (Creature of Fenkenstrain); the long scroll is ours), the chest empty
   while a key is carried, the "secret compartment is empty" lines, the brush's refusals, "The door is
   locked." (the shed), the inscriptions of the graves by the fairy ring and in the east graveyard, the
-  pickpocket's 25 Thieving, the ring recovered by pickpocketing.
+  pickpocket's 25 Thieving, the ring recovered by pickpocketing (activated once Garden of Tranquillity has
+  activated it, and none while it is in the Edgeville well), the brush's 20 Crafting (boostable), and rope,
+  bowstring, sinew or wool not holding the canes.
 - Ours: the off-route area (the castle grounds and the Haunted Woods; the recording went off track at a
   tile the second walk passed without, see below); the locked line on the tower and mausoleum doors; a lost
   tower key (his first talk plays again, handing one over); Repair before the sewing or without a conductor
-  ("Nothing interesting happens."); a full pack at a grave (the part waits); the cupboard's Shut; the
+  ("Nothing interesting happens."); the brush's Crafting refusal (the previous implementation's words); a full pack at a grave (the part waits); the cupboard's Shut; the
   journal after stage 3 (live's is recorded for stages 1-3); the Thieving refusal's wording (the other
   pickpockets').
 - The twelve Haunted Woods graves the Wiki names without placing keep the previous implementation's names.

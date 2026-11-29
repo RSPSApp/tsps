@@ -375,7 +375,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
         state.clear(player);
         quest().complete(player);
       } else {
-        player.getInventory().adds(ITEM.RING, 1);
+        player.getInventory().adds(common.recoveredRing(player), 1);
       }
       return true;
     }
@@ -520,8 +520,8 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (objectId !== LOC.SIGNPOST) return false;
     const stage = stageOf(player);
     if (stage >= STAGE.COMPLETE) {
-      // Wiki (Fenkenstrain's Castle): the note after the quest.
-      box(player, "AAARRGGGHHHHH!!!!!");
+      // Wiki (Signpost (Creature of Fenkenstrain)): the note after the quest.
+      box(player, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'");
       return true;
     }
     if (stage > STAGE.NOT_STARTED) {

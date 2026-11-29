@@ -114,7 +114,10 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     questPoints: 2,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" }],
     // The runtime only shows xpRewards on the scroll; the experience itself is paid here.
-    onReward: (player) => player.getSkillManager().addExperiences(Skill.THIEVING, 1000),
+    onReward: (player, _quest, options = {}) => {
+      if (options.experience === false) return;
+      player.getSkillManager().addExperiences(Skill.THIEVING, 1000);
+    },
     rewardItemId: ItemIdentifiers.RING_OF_CHAROS,
     rewardItemLabel: "The Ring of Charos",
     buildJournal,

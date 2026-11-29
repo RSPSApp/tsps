@@ -1916,6 +1916,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onNpcInteraction(handleNpcInteraction);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
+  // Creature of Fenkenstrain hands the ring back by pickpocket: activated once the Wise Old Man has
+  // activated it (Wiki, Ring of Charos), and none while this quest keeps it in the Edgeville well.
+  api.onCustomEvent("garden-of-tranquillity:ring", (request) => {
+    if (!request?.player) return;
+    request.activated = stage(request.player) >= STAGE_BUILDING;
+    request.inWell = vget(request.player, VARBIT_RING_IN_WELL) === 1;
+  });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDisconnect(handleDisconnect);

@@ -139,10 +139,26 @@ module.exports = function createCommon(api, state) {
     return wearing(player, Equipment.AMULET_SLOT, ITEM.GHOSTSPEAK_AMULETS);
   }
 
-  /** The ring anywhere the player keeps it: carried, worn or banked (either version). */
+  /** Garden of Tranquillity's hold on the ring: activated by the Wise Old Man, or down the Edgeville well. */
+  function gardenRing(player) {
+    const request = { player, activated: false, inWell: false };
+    api.emitCustomEvent("garden-of-tranquillity:ring", request);
+    return request;
+  }
+
+  /**
+   * The ring anywhere the player keeps it: carried, worn or banked (either version), or thrown into
+   * the Edgeville well during Garden of Tranquillity (Wiki, Ring of Charos: none is handed out then).
+   */
   function ownsRing(player) {
     return [ITEM.RING, ITEM.RING_ACTIVATED].some((id) => held(player, id) || inBank(player, id))
-      || wearing(player, Equipment.RING_SLOT, [ITEM.RING, ITEM.RING_ACTIVATED]);
+      || wearing(player, Equipment.RING_SLOT, [ITEM.RING, ITEM.RING_ACTIVATED])
+      || gardenRing(player).inWell;
+  }
+
+  /** The ring a recovery gives: always the activated one once it has been activated (Wiki, Ring of Charos). */
+  function recoveredRing(player) {
+    return gardenRing(player).activated ? ITEM.RING_ACTIVATED : ITEM.RING;
   }
 
   /** The base (spawned) id of an NPC, so the castle's people are told from other quests' 1269. */
@@ -231,7 +247,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, inBank, wearingGhostspeak, ownsRing, baseId, later, box, hold, release, busy, at, questComplete,
+    room, held, heldAny, inBank, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, hold, release, busy, at, questComplete,
   };
 };
 

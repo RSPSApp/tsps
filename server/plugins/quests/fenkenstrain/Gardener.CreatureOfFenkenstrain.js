@@ -6,7 +6,7 @@
 module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, hold, release, at } = common;
-  const { Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
+  const { Skill, Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
   const GRAVE = [3608, 3491];
@@ -34,6 +34,10 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   /** The upstairs west chimney (3544,3555,1) has the mould (tick 1599). */
   const MOULD_CHIMNEY = [3544, 3555, 1];
   const BRUSH_STEPS = 5;
+  /** Wiki: Crafting 20 (boostable) to extend the brush. */
+  const BRUSH_CRAFTING_LEVEL = 20;
+  /** What the Wiki lists as not holding the canes together. */
+  const OTHER_BINDINGS = [api.core.ItemIdentifiers.ROPE, api.core.ItemIdentifiers.BOW_STRING, api.core.ItemIdentifiers.SINEW, api.core.ItemIdentifiers.BALL_OF_WOOL];
 
   /** player -> the walk to the grave in progress */
   const guides = new WeakMap();
@@ -234,6 +238,12 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     const cane = ids.includes(ITEM.CANE);
     const wire = ids.includes(ITEM.BRONZE_WIRE);
     if (!(cane || brush !== undefined)) return false;
+    if (ids.some((id) => OTHER_BINDINGS.includes(id))) {
+      // Wiki (Creature of Fenkenstrain transcript): rope, bowstring, sinew or wool don't hold them.
+      event.handled = true;
+      player.sendMessage("You try to attach the canes, but you need something suitable to hold them together.");
+      return true;
+    }
     if (!(cane && brush !== undefined) && !(wire && (cane || brush !== undefined))) return false;
     event.handled = true;
     if (wire) {
@@ -242,6 +252,11 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     }
     if (brush === ITEM.BRUSHES[3]) {
       player.sendMessage("The brush is too long to attach any more canes.");
+      return true;
+    }
+    if (player.getSkillManager().getCurrentLevel(Skill.CRAFTING) < BRUSH_CRAFTING_LEVEL) {
+      // Wiki: 20 Crafting, boostable. The wording is ours (the previous implementation's).
+      player.sendMessage(`You need level ${BRUSH_CRAFTING_LEVEL} Crafting to attach the cane to the brush.`);
       return true;
     }
     if (!held(player, ITEM.BRONZE_WIRE)) {

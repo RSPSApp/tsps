@@ -552,6 +552,8 @@ test('the shed: the gardener\'s key, the door takes it once, the cupboard\'s bru
   setStage(e, 3);
   e.give(I().GARDEN_BRUSH);
   e.give(I().BRONZE_WIRE, 3);
+  e.p.getSkillManager().setMaxLevels(core.Skill.CRAFTING, 20, false);
+  e.p.getSkillManager().setCurrentLevels(core.Skill.CRAFTING, 20, false);
   const canes = locId('fenk_canepile');
   for (let i = 0; i < 3; i++) {
     from = e.tick();
@@ -735,7 +737,7 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   quest.setStage(s.p, 7);
   await s.clickLoc(locId('fenk_signpost'), 3488, 3485, 1);
   s.step(2);
-  assert.deepEqual(s.read(), ['box', null, 'AAARRGGGHHHHH!!!!!']);
+  assert.deepEqual(s.read(), ['box', null, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'"]);
 
   // The clock: the letter once, then just a wind; the letter reads in the long scroll.
   const c = fixture(t, [3541, 3545, 1]);
@@ -861,4 +863,63 @@ test('review: a full pack is refused before any box: the chest, the cupboard, th
   g.step(2);
   assert.ok(!g.messages(from).includes('You steal the Ring of Charos from Fenkenstrain.'));
   assert.ok(g.messages(from).includes("You don't have enough inventory space."));
+});
+
+test('review 3: the brush needs 20 Crafting, other bindings do not hold, and the ring again follows Garden of Tranquillity', async (t) => {
+  // Wiki: Crafting 20 (boostable) for the extended brush.
+  const e = fixture(t, [3551, 3563, 0]);
+  setStage(e, 3);
+  e.give(I().GARDEN_BRUSH);
+  e.give(I().GARDEN_CANE, 2);
+  e.give(I().BRONZE_WIRE, 2);
+  e.give(I().ROPE);
+  e.p.getSkillManager().setMaxLevels(core.Skill.CRAFTING, 19, false);
+  e.p.getSkillManager().setCurrentLevels(core.Skill.CRAFTING, 19, false);
+  let from = e.tick();
+  await e.useOnItem(I().GARDEN_CANE, I().GARDEN_BRUSH);
+  e.step();
+  assert.ok(e.messages(from).includes('You need level 20 Crafting to attach the cane to the brush.'));
+  assert.equal(e.amount(I().GARDEN_BRUSH), 1);
+  assert.equal(e.amount(I().BRONZE_WIRE), 2);
+  e.p.getSkillManager().setCurrentLevels(core.Skill.CRAFTING, 20, false); // boosted
+  await e.useOnItem(I().GARDEN_CANE, I().GARDEN_BRUSH);
+  e.step();
+  assert.equal(e.amount(I().EXTENDED_BRUSH), 1);
+  from = e.tick();
+  await e.useOnItem(I().ROPE, I().GARDEN_CANE);
+  e.step();
+  assert.ok(e.messages(from).includes('You try to attach the canes, but you need something suitable to hold them together.'));
+  assert.equal(e.amount(I().GARDEN_CANE), 1);
+
+  // Wiki (Ring of Charos): once activated it is always recovered activated, and none is handed out
+  // while it is in the Edgeville well.
+  const garden = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'garden_of_tranquillity');
+  const g = fixture(t, [3550, 3554, 2]);
+  const tower = g.npc(TOWER_FENK(), [3551, 3554, 2]);
+  quest.setStage(g.p, 7);
+  g.p.getSkillManager().setCurrentLevels(core.Skill.THIEVING, 25, false);
+  garden.setStage(g.p, 40);
+  from = g.tick();
+  await g.clickNpc(tower, 3);
+  g.step(2);
+  assert.ok(g.messages(from).includes('You steal the Ring of Charos from Fenkenstrain.'));
+  assert.equal(g.amount(I().RING_OF_CHAROS_A_), 1);
+  assert.equal(g.amount(I().RING_OF_CHAROS), 0);
+
+  const w = fixture(t, [3550, 3554, 2]);
+  const tower2 = w.npc(TOWER_FENK(), [3551, 3554, 2]);
+  quest.setStage(w.p, 7);
+  w.p.getSkillManager().setCurrentLevels(core.Skill.THIEVING, 25, false);
+  garden.setStage(w.p, 40);
+  w.p.setAttribute('quest.garden_of_tranquillity.state', JSON.stringify({ v: { 966: 1 }, f: {} }));
+  await w.clickNpc(tower2, 3);
+  assert.deepEqual(texts(await w.talk()), ["What do you think you're doing???"]);
+  assert.equal(w.amount(I().RING_OF_CHAROS) + w.amount(I().RING_OF_CHAROS_A_), 0);
+});
+
+test('review 3: a completion without experience (League packs) pays no Thieving', (t) => {
+  const f = fixture(t, [3550, 3554, 2]);
+  const before = f.p.getSkillManager().getExperience(core.Skill.THIEVING);
+  quest.complete(f.p, { experience: false });
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.THIEVING), before);
 });

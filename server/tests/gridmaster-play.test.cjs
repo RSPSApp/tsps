@@ -31,6 +31,7 @@ function makeApi(config) {
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onCanGainExperience: (handler) => hooks.xp.push(handler),
     onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
+    onItemAction: (name, actions) => hooks.commands.set(`item:${name}`, actions),
     registerCommand: (name, handler) => hooks.commands.set(name, handler),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
     emitCustomEvent: (name, payload) => {
@@ -105,8 +106,8 @@ test("a world without the setting registers nothing", () => {
   const count = hooks.login.length;
   plugin.register(makeApi({}));
   assert.equal(hooks.login.length, count);
-  plugin.register(makeApi({ "GridMaster:enabled": true }));
-  hooks.login.splice(count);
+  // Back to the enabled world, without registering its handlers a second time.
+  Common.init(makeApi({ "GridMaster:enabled": true }));
 });
 
 test("every start quest and starter item name resolves", () => {
@@ -226,4 +227,49 @@ test("Complete Tutorial completes the centre tile, and the tutorial stops being 
   click(player, [], { buttonId: Grid.TUTORIAL_COMPONENT });
   assert.equal(clientComplete(player, 24), true);
   assert.equal(varbit(player, "bingo_tutorial"), 4);
+});
+
+const Rewards = require("../plugins/modes/gridmaster/Rewards.GridMaster");
+const claimTile = (player, id, choice = 0) => {
+  finish(player, id);
+  click(player, [0, grid.tiles[id].slot, choice]);
+};
+const tileRewarding = (pattern) => grid.tiles.find((tile) => grid.slots[tile.slot].some((reward) => pattern.test(reward.name))).id;
+const emittedFor = (player, name) => hooks.emitted.filter((entry) => entry.name === name && entry.payload.player === player);
+
+test("the diary and combat achievement rewards ask for every one", () => {
+  const player = makePlayer();
+  claimTile(player, tileRewarding(/All Achievement Diaries/));
+  claimTile(player, tileRewarding(/All Combat Achievements/));
+  assert.equal(emittedFor(player, "diary:complete-all").length, 1);
+  assert.equal(emittedFor(player, "combat-achievements:complete-all").length, 1);
+});
+
+test("every quest reward names a quest this server has", () => {
+  const fs = require("fs");
+  const dir = path.resolve(__dirname, "../plugins/quests/quests");
+  const source = fs.readdirSync(dir).filter((file) => file.endsWith(".js")).map((file) => fs.readFileSync(path.join(dir, file), "utf8")).join("\n");
+  const names = grid.slots.flat().filter((reward) => reward.quests.length).map((reward) => Common.DATA.questNames[reward.name] ?? reward.name);
+  assert.equal(names.length, 7);
+  for (const name of names) assert.ok(source.includes(`"${name}"`) || source.includes(`'${name}'`), name);
+});
+
+test("Event lamps: each claimed lamp pays once, the smaller first", () => {
+  const player = makePlayer();
+  assert.equal(Rewards.nextAmount(player), null);
+  claimTile(player, tileRewarding(/100k XP Lamp/));
+  claimTile(player, tileRewarding(/25k XP Lamp/));
+  assert.equal(Rewards.nextAmount(player), 25000);
+  const lamp = {};
+  let xp = 0;
+  let held = lamp;
+  player.getInventory = () => ({ get: () => held, deleteAtSlot: () => { held = null; } });
+  player.getSkillManager = () => ({ getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } });
+  hooks.emitted.length = 0;
+  assert.equal(Rewards.rub({ player, item: lamp, slot: 0 }), true);
+  const { onConfirm } = hooks.emitted.find((entry) => entry.name === "xpreward:open").payload;
+  assert.match(onConfirm({}, "Agility"), /25,000 Agility/);
+  assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");
+  assert.equal(xp, 25000);
+  assert.equal(Rewards.nextAmount(player), 100000);
 });

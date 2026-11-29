@@ -137,8 +137,12 @@
     "minigamePoints": 4,
     "minigames": ["aerial-fishing", "barbarian-assault", "brimhaven-agility-arena", "castle-wars", "fossil-island", "giants-foundry", "guardians-of-the-rift", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "motherlode-mine", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "volcanic-mine", "warriors-guild"]
   },
+  "_questNames": "A quest reward's name (cache) to the quest's name here, where they differ.",
+  "questNames": { "Desert Treasure II": "Desert Treasure II - The Fallen Empire" },
+  "lampItem": "Event lamp",
   "messages": {
     "_source": "Written by this server; live's are unknown.",
+    "lampGained": "<col=0000ff>Your wish has been granted!</col><br>You have been awarded {amount} {skill} experience!",
     "claimed": "You claim your reward: {name}.",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",

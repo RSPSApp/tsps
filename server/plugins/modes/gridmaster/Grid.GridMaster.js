@@ -173,7 +173,10 @@ function claim(player, slot, choice) {
   saved.claimed[slot] = choice + 1;
   player.setAttribute(STATE_ATTRIBUTE, saved);
   giveItems(player, reward);
-  if (reward.quests.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests: [reward.name] });
+  if (reward.quests.length) {
+    const name = Common.DATA.questNames[reward.name] ?? reward.name;
+    Common.api.emitCustomEvent("league:complete-quests", { player, quests: [name] });
+  }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
   sync(player);
   sender.sendMessage(Common.message("claimed", { name: reward.name }));
@@ -219,4 +222,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { sync, xpMultiplier, variables, isComplete, isEarned, points, claim, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { claimedRewards, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

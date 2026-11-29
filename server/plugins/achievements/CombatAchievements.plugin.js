@@ -161,6 +161,10 @@ module.exports = {
     require("./combatachievements/tasks/GreaterDemons.CombatAchievements")(api);
     api.onPlayerLogin(restore);
     api.onCustomEvent("combat-achievements:complete", onComplete);
+    // `combat-achievements:complete-all` { player }: every task done, without a message or popup each.
+    api.onCustomEvent("combat-achievements:complete-all", ({ player } = {}) => {
+      if (player) for (const id of Data.tasks().keys()) Progress.complete(player, id, { silent: true });
+    });
     api.onCustomEvent("combat-achievements:has-task", onHasTask);
     api.onCustomEvent("combat-achievements:failed", onFailed);
     api.onCustomEvent("combat-achievements:open", onOpen);

@@ -124,7 +124,11 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   and tries again 4 ticks later until it is caught, the creature is gone or the player does something
   else; sound and timing are as reported for captures 1001961 and 1001959 (rev 242). No capture in the
   public index shows a missed throw. Ours: barehanded misses do the same (none is captured), and
-  clicking again throws no sooner than 2 ticks after the last throw.
+  clicking again throws no sooner than 2 ticks after the last throw. A catch without a jar releases the
+  creature as the barehanded catch does — its `_out_spot_anim` graphic, sound 7870 and the spam line
+  `You catch and release the <name>.` — and it is gone a tick later; a jarred catch takes it off the
+  map the same way without the release graphic. Ours: `You catch the creature in a jar.` (no capture
+  covers it).
 - Herbiboar trails: the bush-search animation, then the object's line two ticks later; the harvest is
   `pruning_high` with the herbiboar waking, then sound 1641, the herbs and two game messages.
 

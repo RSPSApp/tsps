@@ -57,6 +57,9 @@ const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.l
 const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]);
 /** Damage queued on the player's hit queue, recorded as it is added. */
 const pendingHits = (f) => f.hits.map((hit) => hit.getDamage());
+/** The grid's tile events as a client needs them to send a tile's ops: 624:2, slots 0-35, OP1 | OP2 (t27466). */
+const gridEvents = (f) => f.calls.filter((c) => c.name === "sendInterfaceFlagsRange" && c.args[0] === ((624 << 16) | 2))
+  .map((c) => c.args.slice(1, 4));
 const expressions = (f) => f.calls.filter((c) => c.name === "sendInterfaceAnimation").map((c) => c.args[1]);
 const heads = (f) => f.calls.filter((c) => c.name === "sendNpcHeadOnInterface").map((c) => c.args[0]);
 const ITEM = () => ({ HAMMER: 22761, CRANK: 22762, LARGE: 22763, SMALL: 22764, DISK: [null, 22768, 22767, 22766, 22765],
@@ -67,6 +70,8 @@ function actor(t, { tile = TILE.VULCANA, stage: value = 0, items = [], attribute
   const sender = f.player.getPacketSender();
   const animation = sender.sendInterfaceAnimation.bind(sender);
   sender.sendInterfaceAnimation = (...args) => { f.calls.push({ tick: f.tick, name: "sendInterfaceAnimation", args }); return animation(...args); };
+  const flags = sender.sendInterfaceFlagsRange.bind(sender);
+  sender.sendInterfaceFlagsRange = (...args) => { f.calls.push({ tick: f.tick, name: "sendInterfaceFlagsRange", args }); return flags(...args); };
   f.hits = [];
   const queue = f.player.getCombat().getHitQueue();
   const add = queue.addPendingDamage.bind(queue);
@@ -312,6 +317,7 @@ test("t27418-27610: the crank, the generator, and the grid: shuffled on the firs
   assert.equal(varbit(f, VB.ELECTRICITY), 3);
   assert.equal(varbit(f, VB.SHUFFLE), 1);
   assert.equal(f.player.getInterfaceId(), 624, "lovaquest_electricity open");
+  assert.deepEqual(gridEvents(f), [[0, 35, (1 << 1) | (1 << 2)]], "the tiles' OP1/OP2 events with the open");
   const before = tile(f, 0);
   await rotate(f, 0, 1);
   assert.equal(tile(f, 0), (before + 1) % 4, "Rotate-right");
@@ -334,8 +340,10 @@ test("the grid shuffles once: closed part way and opened again, the tiles stay a
   const first = [...Array(36).keys()].map((i) => tile(f, i));
   f.player.getPacketSender().sendInterfaceRemoval();
   h.tick(f);
+  f.calls.length = 0;
   await play(f, () => click(f, LOC.GRID, 1), ["Yes."]);
   assert.equal(f.player.getInterfaceId(), 624);
+  assert.deepEqual(gridEvents(f), [[0, 35, (1 << 1) | (1 << 2)]], "sent again on the reopen");
   assert.deepEqual([...Array(36).keys()].map((i) => tile(f, i)), first);
 });
 

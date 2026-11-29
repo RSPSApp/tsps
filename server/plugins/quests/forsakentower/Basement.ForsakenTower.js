@@ -22,6 +22,9 @@ module.exports = function attachForsakenTowerBasement(api, ft) {
   const ELECTRICITY = Object.freeze({ NONE: 0, INSPECTED: 1, RUNNING: 2, GRID_INSPECTED: 3, ALIGNED: 4 });
   const GRID_INTERFACE = 624;
   const GRID_COMPONENT = (GRID_INTERFACE << 16) | 2; // lovaquest_electricity:grid
+  const MAINMODAL_OPEN_SCRIPT = 2524;
+  /** if_setevents OP1 | OP2: the tiles' two ops are sent to the server. */
+  const TILE_OPS = (1 << 1) | (1 << 2);
   /** Each tile's solution rotation; STRAIGHT accepts 0 or 2 (row a first, six to a row). */
   const STRAIGHT = -1;
   const SOLUTION = Object.freeze([
@@ -139,9 +142,13 @@ module.exports = function attachForsakenTowerBasement(api, ft) {
       return;
     }
     if (state.get(player, VARBIT.GRID_SHUFFLE) === 0) shuffle(player);
+    // Live's open (t27466): toplevel_mainmodal_open, the interface, then its tiles' events (OP1 and OP2,
+    // Rotate-right and Rotate-left); without them the client never sends a tile's click.
     const sender = player.getPacketSender();
     sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [-1, -1]);
     sender.sendInterface(GRID_INTERFACE);
+    sender.sendInterfaceFlagsRange(GRID_COMPONENT, 0, GRID_TILES - 1, TILE_OPS);
   }
 
   /** A tile's Rotate-right (op 1) or Rotate-left (op 2); the last right tile aligns it (t27610). */

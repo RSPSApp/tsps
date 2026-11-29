@@ -246,12 +246,23 @@ test("her molt: the Echo's emerging graphic and legs for 9 ticks, the bar off at
   fight.molt();
   assert.ok(at("graphic").some((row) => row.value === ids.molt.spotanim));
   assert.deepEqual(at("loc").map((row) => row.value), [ids.molt.legs]);
-  run(fight, 14);
+  run(fight, 12);
+  fight.engage();
+  assert.equal(attacks().length, 0, "the engine bringing her in after the molt does not start her early");
+  run(fight, 2);
   assert.equal(at("loc-del")[0].tick, start + 9);
   assert.equal(at("headbar-off")[0].tick, start + 13);
   const first = attacks()[0];
   assert.deepEqual([first.tick, first.value], [start + 14, ids.ranged.seq]);
   assert.equal(at("headbar").length, 1, "the bar fills again from it");
+});
+
+test("a crawling form at 0 hitpoints before her molt does not end the fight", () => {
+  const { fight, npc } = scene();
+  fight.engage();
+  npc.hp = 0;
+  fight.tick();
+  assert.equal(fight.over, false);
 });
 
 test("once her airborne form is down she attacks no more, and the Echo's time ends on that tick", () => {

@@ -226,11 +226,11 @@ class EchoFight {
 
   /** The combat engine found her target in range: her first attack in this form, and the Echo's time starts. */
   engage() {
-    if (this.engaged || this.stopped || this.over || this.molting || !this.present()) return;
+    if (this.engaged || this.emerging || this.stopped || this.over || this.molting || !this.present()) return;
     this.engaged = true;
     if (!this.timed) {
       this.timed = true;
-      this.session.retime?.();
+      this.session.retime?.(this.form());
     }
     this.attack();
   }
@@ -238,7 +238,7 @@ class EchoFight {
   tick() {
     if (this.stopped) return;
     this.tickCount += 1;
-    if (!this.over && this.npc.getHitpoints() <= 0 && !this.molting) this.down();
+    if (!this.over && this.npc.getHitpoints() <= 0 && !this.molting && this.form() === "air") this.down();
     this.runEvents();
     if (this.stopped || this.over || this.molting || !this.engaged || !this.present()) return;
     if (this.special) {
@@ -436,6 +436,8 @@ class EchoFight {
     const { molt } = data;
     this.events = [];
     this.engaged = false;
+    /** Until the airborne form's first attack: the engine bringing her in does not start it early. */
+    this.emerging = true;
     this.special = false;
     this.barStart = null;
     const fp = footprint(this.npc);
@@ -446,6 +448,7 @@ class EchoFight {
     this.at(molt.legsTicks, () => this.clearLegs());
     this.at(molt.firstAttackTicks - 1, () => this.npc.removeHeadbar?.(data.special.headbar));
     this.at(molt.firstAttackTicks, () => {
+      this.emerging = false;
       if (!this.present() || this.over) return;
       this.engaged = true;
       this.magicIn = this.drawMagic();

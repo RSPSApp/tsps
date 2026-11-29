@@ -50,8 +50,8 @@ function start(request) {
     if (!Encounter.configureEcho(npc, "ground")) throw new Error("Echo Kalphite Queen could not be configured");
     copyRoom(session);
     // Live times the Echo from her first attack to her death.
-    session.retime = () => api.emitCustomEvent("echo-boss:configure",
-      { player, boss: request.boss, role: "ground", npc, token: session.token, configured: false, timeFromNow: true });
+    session.retime = (role) => api.emitCustomEvent("echo-boss:configure",
+      { player, boss: request.boss, role, npc, token: session.token, configured: false, timeFromNow: true });
     EchoFight.begin(session, npc, request.random);
     sessions.set(player, session); player.setAttribute(RETURN_ATTRIBUTE, OUTSIDE);
     session.area.enter(player); player.moveTo(new Location(...ENTRY)); npc.getCombat().attack(player);

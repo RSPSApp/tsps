@@ -140,6 +140,8 @@
   "_questNames": "A quest reward's name (cache) to the quest's name here, where they differ.",
   "questNames": { "Desert Treasure II": "Desert Treasure II - The Fallen Empire" },
   "lampItem": "Event lamp",
+  "_unlockGraphics": "Cache spotanim gamevals. rsprox's search finds all three in Grid Master recordings; when and at what height live plays them is unknown without decoding one.",
+  "unlockGraphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
   "messages": {
     "_source": "Written by this server; live's are unknown.",
     "lampGained": "<col=0000ff>Your wish has been granted!</col><br>You have been awarded {amount} {skill} experience!",

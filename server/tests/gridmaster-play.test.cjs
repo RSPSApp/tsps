@@ -12,6 +12,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Location } = require("../dist/game/model/Location");
+const { Graphic } = require("../dist/game/model/Graphic");
 const { PlayerRights } = require("../dist/game/model/rights/PlayerRights");
 const { PLAYER_PROFILES, profileStorageKey, otherProfiles } = require("../dist/game/entity/impl/player/persistence/PlayerProfile");
 const Common = require("../plugins/modes/gridmaster/Common.GridMaster");
@@ -24,7 +25,7 @@ let worldProfile = null;
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights },
+    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
@@ -52,7 +53,8 @@ function makePlayer(profile = "gridmaster") {
     sendSubInterface: (...args) => (sent.subs.push(args), sender),
   };
   return {
-    sent, items,
+    sent, items, graphics: [],
+    performGraphic(graphic) { this.graphics.push(graphic.getId()); },
     getProfile: () => profile,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -272,4 +274,34 @@ test("Event lamps: each claimed lamp pays once, the smaller first", () => {
   assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");
   assert.equal(xp, 25000);
   assert.equal(Rewards.nextAmount(player), 100000);
+});
+
+test("each mastery reward raises all three styles a tier, six in the grid, with the cache's graphic", () => {
+  const player = makePlayer();
+  const slots = grid.slots.map((rewards, slot) => ({ slot, rewards })).filter(({ rewards }) => rewards.some((reward) => reward.masteries.length));
+  assert.equal(slots.length, 6);
+  hooks.emitted.length = 0;
+  for (let id = 0; id < 49; id++) finish(player, id);
+  for (const { slot } of slots) click(player, [0, slot, 0]);
+  const tiers = emittedFor(player, "league:set-masteries").map((entry) => entry.payload.tier);
+  assert.deepEqual(tiers, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...new Set(player.graphics)], [3457]);
+});
+
+test("the masteries' effects apply to a Grid Master character at the tier set", () => {
+  const Masteries = require("../plugins/modes/leaguemasteries/Common.LeagueCombatMasteries");
+  const attach = require("../plugins/modes/leaguemasteries/Unlock.LeagueCombatMasteries");
+  const api = makeApi({ "GridMaster:enabled": true });
+  api.registerCommand = () => {};
+  Masteries.init(api);
+  attach(api);
+  const player = Object.assign(makePlayer(), { isPlayer: () => true });
+  assert.equal(Masteries.has(player, "melee", 1), false);
+  api.emitCustomEvent("league:set-masteries", { player, tier: 2 });
+  assert.deepEqual(Masteries.masteries(player), { melee: 2, ranged: 2, magic: 2 });
+  assert.equal(Masteries.has(player, "magic", 2), true);
+  assert.equal(Masteries.has(player, "magic", 3), false);
+  assert.ok(Masteries.passiveEffect(player, 1));
+  assert.equal(varbit(player, "league_melee_progress") ?? player.sent.varbits.get(11580), 2);
+  assert.equal(Masteries.isEchoes(player), false, "no points or tree");
 });

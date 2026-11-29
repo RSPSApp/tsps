@@ -172,5 +172,68 @@ test("review 3: the panel shows the partner's current display name", () => {
   const sent = spyStrings(a);
   Partner.open({ player: a });
   const line = sent.find(([uid]) => uid === Partner.PARTNER_LINE);
-  assert.equal(line[1], "Current partner: New Name", "the online partner's name is read now, not the stored one");
+  assert.equal(line[1], "Current partner: <col=ffffff>New Name</col>", "the online partner's name is read now, not the stored one");
+});
+
+/** A chain of two plain statements, the inviter's unrelated dialogue in BeefBeefs' repro. */
+function statementChain(p) {
+  p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+    .add(new core.StatementDialogue(0, "First of mine."))
+    .add(new core.StatementDialogue(1, "Second of mine.")));
+}
+
+test("BeefBeefs 1: B's answer leaves the inviter's own later dialogue alone", () => {
+  const a = player("wgownerai");
+  const b = player("wgownerbt");
+  assert.equal(Partner.offer(a, b), true);
+  // A clicks away and starts a chain of their own.
+  a.getPacketSender().sendInterfaceRemoval(true);
+  statementChain(a);
+  assert.equal(a.getDialogueManager().isActive(), true);
+
+  b.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 2);
+  assert.equal(Partner.partnerOf(a), null, "declined");
+  assert.equal(a.getDialogueManager().isActive(), true, "A's chain survives B's answer");
+  assert.equal(a.getPacketSender().isChatboxInterface(core.StatementDialogue.GROUP_ID), true, "and its box is still up");
+});
+
+test("BeefBeefs 2: inviting C closes B's menu, and C's offer survives", () => {
+  const a = player("wgrepla");
+  const b = player("wgreplb");
+  const c = player("wgreplc");
+  assert.equal(Partner.offer(a, b), true);
+  a.getPacketSender().sendInterfaceRemoval(true);
+  assert.equal(Partner.offer(a, c), true);
+  assert.equal(b.getDialogueManager().isActive(), false, "B's Accept/Decline is gone");
+  assert.equal(b.getPacketSender().getChatboxGroupId(), -1);
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(Partner._test.offers.size, 1, "only C's offer is pending");
+  assert.equal(a.getPacketSender().isChatboxInterface(core.StatementDialogue.GROUP_ID), true, "A's box for C stays");
+  c.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1);
+  assert.equal(Partner.partnerOf(a)?.name, "wgreplc");
+});
+
+test("BeefBeefs 5: Mortimer's real roll ends a partnership with an offline partner and keeps an online one", () => {
+  const Choice = require("../plugins/skills/slayer/Choice.Slayer");
+  const Data = require("../plugins/skills/slayer/Data.Slayer");
+  const master = Data.get().masters.get(Data.MORTIMER);
+  assert.ok(master, "Mortimer is a master");
+
+  const a = player("wgrolla");
+  const b = player("wgrollb");
+  // Every stat at 99, as the slayer suite's Mortimer players have, so his pool is not empty.
+  for (const skill of core.Skill.values()) {
+    a.getSkillManager().setMaxLevels(skill, 99, false);
+    a.getSkillManager().setCurrentLevels(skill, 99, false);
+  }
+  Store.pair({ key: Partner.identity(a), name: "wgrolla" }, { key: Partner.identity(b), name: "wgrollb" });
+  assert.ok(Choice.roll(a, master) > 0, "the roll offers something");
+  assert.equal(Partner.partnerOf(a)?.name, "wgrollb", "an online partner stays");
+  Choice.clearRoll(a);
+
+  World.getPlayers().remove(b);
+  assert.ok(Choice.roll(a, master) > 0);
+  assert.equal(Partner.partnerOf(a), null, "an offline partner is no longer one");
+  assert.equal(Store.entryOf(Partner.identity(b)), null);
+  Choice.clearRoll(a);
 });

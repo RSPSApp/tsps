@@ -55,15 +55,30 @@ function player(username, { profile = "main", combat = 99 } = {}) {
   const attributes = new Map();
   const varps = new Map();
   const varbits = new Map();
-  const state = { interfaceId: -1, chatbox: -1 };
+  const state = { interfaceId: -1, chatbox: -1, owner: undefined, presenting: undefined, prompt: false };
+  // The chatbox owner as PacketSender keeps it: a mount records whoever is presenting, and
+  // closeChatboxFor closes only that owner's box.
   const sender = {
     sendInterface: (id) => { sent.push(["interface", id]); state.interfaceId = id; return sender; },
     sendString: (text, uid) => { sent.push(["string", uid, text]); return sender; },
     sendClientScript: (script, ...args) => { sent.push(["script", script, ...args]); return sender; },
     sendInterfaceFlagsRange: (uid, from, to, flags) => { sent.push(["flags", uid, from, to, flags]); return sender; },
-    sendInterfaceRemoval: () => { sent.push(["close"]); state.interfaceId = -1; return sender; },
-    sendChatboxInterface: (id) => { sent.push(["chatbox", id]); state.chatbox = id; return sender; },
+    sendInterfaceRemoval: () => { sent.push(["close"]); state.interfaceId = -1; state.chatbox = -1; state.owner = undefined; return sender; },
+    sendChatboxInterface: (id) => { sent.push(["chatbox", id]); state.chatbox = id; state.owner = state.presenting; return sender; },
     isChatboxInterface: (id) => state.chatbox === id,
+    withChatboxOwner: (owner, present) => {
+      const previous = state.presenting;
+      state.presenting = owner;
+      try { return present(); } finally { state.presenting = previous; }
+    },
+    closeChatboxFor: (owner) => {
+      if (state.chatbox < 0 || state.owner !== owner) return false;
+      sent.push(["closechatbox", state.chatbox]);
+      state.chatbox = -1;
+      state.owner = undefined;
+      return true;
+    },
+    hasInputPrompt: () => state.prompt,
     closeInterface: (id) => { sent.push(["closeinterface", id]); if (state.chatbox === id) state.chatbox = -1; return sender; },
     sendTypedMessage: (type, text) => { sent.push(["typed", type, text]); return sender; },
     sendMessage: (text) => { messages.push(text); return sender; },
@@ -71,7 +86,7 @@ function player(username, { profile = "main", combat = 99 } = {}) {
     getVarbit: (id) => varbits.get(id) ?? 0,
   };
   const self = {
-    sent, messages, dialogues, attributes, varps, varbits,
+    sent, messages, dialogues, attributes, varps, varbits, state,
     getUsername: () => username,
     getDisplayName: () => username,
     getProfile: () => profile,
@@ -82,7 +97,11 @@ function player(username, { profile = "main", combat = 99 } = {}) {
     getPacketSender: () => sender,
     getInterfaceId: () => state.interfaceId,
     getSkillManager: () => ({ getCombatLevel: () => combat, getMaxLevel: () => 99, getExperience: () => 0, addExperiences: () => {} }),
-    getDialogueManager: () => ({ startDialogues: (chain) => { dialogues.push(chain); }, isActive: () => dialogues.length > 0 }),
+    // A started chain mounts its chatbox under the owner it was started with, as DialogueManager does.
+    getDialogueManager: () => ({
+      startDialogues: (chain, owner) => { dialogues.push(chain); sender.withChatboxOwner(owner, () => sender.sendChatboxInterface(219)); },
+      isActive: () => dialogues.length > 0,
+    }),
     setEnteredSyntaxAction: (action) => { self.syntaxAction = action; },
   };
   return self;
@@ -111,9 +130,12 @@ test("the panel with no partner sends the captured line, rules, button and op", 
   assert.deepEqual(strings[0], ["string", Partner.PARTNER_LINE, "Current partner: <col=ff0000>(none)</col>"]);
   assert.deepEqual(strings[1], ["string", Partner.RULES_LINE, `${Partner.USE_BUTTON}<br><br>${Partner.RULES}`]);
   // Live runs the cache's own script 746 with the label, so the button's text and op are data.
-  assert.deepEqual(a.sent.find(([kind]) => kind === "script"), ["script", Partner.LABEL_SCRIPT, "New partner"]);
+  assert.deepEqual(a.sent.find(([kind, id]) => kind === "script" && id === Partner.LABEL_SCRIPT), ["script", Partner.LABEL_SCRIPT, "New partner"]);
   assert.deepEqual(a.sent.find(([kind]) => kind === "flags"), ["flags", Partner.BUTTON, -1, -1, Partner.BUTTON_EVENTS]);
-  assert.deepEqual(a.sent[0], ["interface", Partner.PANEL]);
+  // Both recordings run 2524 [-1,-1] before the if_opensub (BeefBeefs' review 4, PR #6971).
+  assert.deepEqual(a.sent[0], ["script", Partner.MODAL_SCRIPT, -1, -1]);
+  assert.equal(Partner.MODAL_SCRIPT, 2524);
+  assert.deepEqual(a.sent[1], ["interface", Partner.PANEL]);
 });
 
 test("the panel with a partner says who, drops the button line, and offers to dismiss", () => {
@@ -125,9 +147,10 @@ test("the panel with a partner says who, drops the button line, and offers to di
   a.sent.length = 0;
   Partner.open({ player: a });
   const strings = a.sent.filter(([kind]) => kind === "string");
-  assert.equal(strings[0][2], "Current partner: beta");
+  // The devblog's screenshot: the name in white after the orange label (BeefBeefs' review 3).
+  assert.equal(strings[0][2], "Current partner: <col=ffffff>beta</col>");
   assert.equal(strings[1][2], Partner.RULES);
-  assert.deepEqual(a.sent.find(([kind]) => kind === "script"), ["script", Partner.LABEL_SCRIPT, "Dismiss partner"]);
+  assert.deepEqual(a.sent.find(([kind, id]) => kind === "script" && id === Partner.LABEL_SCRIPT), ["script", Partner.LABEL_SCRIPT, "Dismiss partner"]);
 });
 
 test("an invite tells the inviter it is sending, and offers the target Accept. or Decline.", () => {
@@ -154,8 +177,8 @@ test("accepting makes the partnership both ways and tells both players", () => {
   assert.deepEqual(a.messages, ["beta accepted your partnership offer."]);
   assert.deepEqual(b.messages, ["You accepted alpha's partnership offer."]);
   assert.equal(Partner._test.offers.size, 0);
-  // "Sending partnership offer..." goes once the offer is answered.
-  assert.deepEqual(a.sent.filter(([kind]) => kind === "closeinterface"), [["closeinterface", 229]]);
+  // "Sending partnership offer..." goes once the offer is answered, closed as the offer's own box.
+  assert.deepEqual(a.sent.filter(([kind]) => kind === "closechatbox"), [["closechatbox", 229]]);
 });
 
 test("declining tells both players and leaves no partnership", () => {
@@ -295,4 +318,63 @@ test("a logout ends the offer it was part of", () => {
   Partner.logout({ player: a });
   assert.equal(Partner._test.offers.size, 0);
   assert.equal(Partner._test.waiting.size, 0);
+});
+
+test("BeefBeefs 2: a replaced offer's menu goes, and answering it touches neither the inviter nor the new offer", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  const c = player("gamma");
+  Partner.offer(a, b);
+  const toB = Partner._test.offers.get(Partner.identity(b));
+  Partner.offer(a, c);
+  const toC = Partner._test.offers.get(Partner.identity(c));
+  assert.equal(b.state.chatbox, -1, "B's Accept/Decline closes when A invites someone else");
+  assert.deepEqual(b.sent.filter(([kind]) => kind === "closechatbox"), [["closechatbox", 219]]);
+
+  a.sent.length = 0;
+  assert.equal(Partner.decline(toB), false);
+  assert.equal(Partner.accept(toB), false);
+  assert.deepEqual(b.messages, [Partner.MESSAGE.OFFER_GONE, Partner.MESSAGE.OFFER_GONE]);
+  assert.deepEqual(a.messages, [], "the inviter hears nothing about the dead offer");
+  assert.deepEqual(a.sent, [], "and the box for C's offer stays");
+  assert.equal(Partner._test.offers.get(Partner.identity(c)), toC, "C's offer is still pending");
+  Partner.accept(toC);
+  assert.equal(Partner.partnerOf(a).name, "gamma");
+});
+
+test("BeefBeefs 1: an answer closes only the offer's own box, not a dialogue the inviter opened since", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  Partner.offer(a, b);
+  // A clicks away and something else takes A's chatbox, under its own owner.
+  const other = {};
+  a.getPacketSender().sendInterfaceRemoval();
+  a.getPacketSender().withChatboxOwner(other, () => a.getPacketSender().sendChatboxInterface(229));
+  Partner.decline(Partner._test.offers.get(Partner.identity(b)));
+  assert.equal(a.state.chatbox, 229, "A's own dialogue stays up");
+  assert.equal(a.state.owner, other);
+  assert.deepEqual(a.sent.filter(([kind]) => kind === "closechatbox"), []);
+});
+
+test("a target typing into a chatbox prompt is busy", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  b.state.prompt = true;
+  assert.equal(Partner.refusal(a, b), Partner.MESSAGE.TARGET_BUSY);
+  assert.equal(Partner.offer(a, b), false);
+  assert.equal(b.dialogues.length, 0);
+});
+
+test("BeefBeefs 5: Mortimer rolling with the partner offline ends the partnership", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  Store.pair({ key: Partner.identity(a), name: "alpha" }, { key: Partner.identity(b), name: "beta" });
+  // Neither fake is in World, so B is offline as far as the roll is concerned.
+  api.emitCustomEvent("slayer:tasks-rolled", { player: a, master: 7663 });
+  assert.equal(Partner.partnerOf(a), null);
+  assert.equal(Store.entryOf(Partner.identity(b)), null, "both sides go");
+  assert.deepEqual(a.messages, [Partner.MESSAGE.ENDED_OFFLINE]);
+  // Unpartnered, a roll says nothing.
+  api.emitCustomEvent("slayer:tasks-rolled", { player: a, master: 7663 });
+  assert.deepEqual(a.messages, [Partner.MESSAGE.ENDED_OFFLINE]);
 });

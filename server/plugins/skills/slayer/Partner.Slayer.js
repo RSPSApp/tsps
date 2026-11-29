@@ -42,6 +42,8 @@ const RULES_LINE = uid(PANEL, 5);
 const BUTTON = uid(PANEL, 7);
 /** The button's label and op: the cache script the capture runs with the string (IF_SETOP is op 1). */
 const LABEL_SCRIPT = 746;
+/** Run with [-1,-1] before the panel's if_opensub in both recordings, as other main modals do. */
+const MODAL_SCRIPT = 2524;
 const BUTTON_EVENTS = 1 << 1;
 
 /** Captured verbatim (rsprox 67:16, 724:35951). */
@@ -76,6 +78,7 @@ const MESSAGE = Object.freeze({
   ACCEPTED_BY: "{name} accepted your partnership offer.",
   DECLINED: "You declined {name}'s partnership offer.",
   DECLINED_BY: "{name} declined your partnership offer.",
+  ENDED_OFFLINE: "Your Slayer partner wasn't here when your tasks were rolled, so you are no longer partners.",
 });
 
 /** The Ironman plugin's Group Ironman modes (Kinds.Grouping's list); the rest are Irons. */
@@ -161,7 +164,8 @@ function playerByName(name) {
 function panelText(player) {
   const partner = partnerOf(player);
   if (!partner) return { line: `Current partner: ${NONE}`, body: `${USE_BUTTON}<br><br>${RULES}`, button: NEW_PARTNER };
-  return { line: `Current partner: ${partner.name}`, body: RULES, button: DISMISS_PARTNER };
+  // The devblog's partnered screenshot: the name in white after the line's own orange label.
+  return { line: `Current partner: <col=ffffff>${partner.name}</col>`, body: RULES, button: DISMISS_PARTNER };
 }
 
 /** Opens slayer_partner with this player's state, as the capture's open does. */
@@ -169,6 +173,7 @@ function open({ player }) {
   if (!player) return false;
   const state = panelText(player);
   const sender = player.getPacketSender();
+  sender.sendClientScript(MODAL_SCRIPT, -1, -1);
   sender.sendInterface(PANEL);
   sender.sendString(state.line, PARTNER_LINE);
   sender.sendString(state.body, RULES_LINE);
@@ -244,9 +249,12 @@ function refusal(inviter, target) {
   return null;
 }
 
-/** Holding a dialogue, a main modal or a side modal: the player's own "blocking interface" test. */
+/**
+ * Holding a dialogue, a main modal or a side modal (the player's own "blocking interface" test), or
+ * typing into a chatbox prompt, which that test does not count but the offer would replace.
+ */
 function occupied(player) {
-  return player?.hasBlockingInterface?.() === true;
+  return player?.hasBlockingInterface?.() === true || player?.getPacketSender?.().hasInputPrompt?.() === true;
 }
 
 /** Irons can't partner; Group Irons can partner with a member of their own group (Update post). */
@@ -283,15 +291,19 @@ function offer(inviter, target) {
   const inviterKey = identity(inviter);
   const targetKey = identity(target);
   if (!inviterKey || !targetKey) return false;
-  // One offer each way at a time: a second takes the first one's place rather than queueing.
-  dropOffer(waiting.get(inviterKey), false);
-  dropOffer(offers.get(targetKey), true);
+  // One offer each way at a time: a second takes the first one's place rather than queueing, and
+  // the replaced offer's Accept/Decline goes from its target's chatbox with it (review 2, PR #6971).
+  dropOffer(waiting.get(inviterKey), { inviter: false });
+  dropOffer(offers.get(targetKey));
   const offer_ = { inviter, target, inviterKey, targetKey };
   offers.set(targetKey, offer_);
   waiting.set(inviterKey, offer_);
 
   const { DialogueChainBuilder, OptionDialogue, StatementDialogue } = core;
-  StatementDialogue.send(inviter, SENDING, false);
+  // Both boxes are owned by this offer, so ending it closes these two and never a dialogue either
+  // player opened since (review 1, PR #6971).
+  const inviterSender = inviter.getPacketSender();
+  inviterSender.withChatboxOwner(offer_, () => StatementDialogue.send(inviter, SENDING, false));
   const menu = new OptionDialogue(0, {
     executeOption: (option) => {
       target.getPacketSender().sendInterfaceRemoval();
@@ -300,22 +312,27 @@ function offer(inviter, target) {
     },
   }, ACCEPT, DECLINE);
   menu.setTitle(`Slayer Partner offer: ${displayName(inviter)} (${inviter.getSkillManager?.().getCombatLevel?.() ?? 0})`);
-  target.getDialogueManager().startDialogues(new DialogueChainBuilder().add(menu));
+  target.getDialogueManager().startDialogues(new DialogueChainBuilder().add(menu), offer_);
   return true;
 }
 
-/** Forgets an offer; `closeInviter` also clears the inviter's statement box. */
-function dropOffer(offer_, closeInviter = true) {
+/**
+ * Forgets an offer and closes its boxes: the inviter's "Sending partnership offer..." and the
+ * target's Accept/Decline, each only while that offer still owns the player's chatbox. `inviter` or
+ * `target` false leaves that side alone (a player logging out, or a box about to be replaced).
+ */
+function dropOffer(offer_, { inviter = true, target = true } = {}) {
   if (!offer_) return;
+  // Forgotten first, so the close below finds no offer when "interface:closed" comes back for it.
   if (offers.get(offer_.targetKey) === offer_) offers.delete(offer_.targetKey);
   if (waiting.get(offer_.inviterKey) === offer_) waiting.delete(offer_.inviterKey);
-  if (closeInviter) closeBox(offer_.inviter);
+  if (inviter) closeBox(offer_.inviter, offer_);
+  if (target) closeBox(offer_.target, offer_);
 }
 
-/** Clears the chatbox only while the offer's statement box is what is showing (the chatbox keeps its own id). */
-function closeBox(player) {
-  const sender = player?.getPacketSender?.();
-  if (sender?.isChatboxInterface?.(core.StatementDialogue.GROUP_ID)) sender.closeInterface(core.StatementDialogue.GROUP_ID);
+/** Closes the player's chatbox only while this offer owns it, so nothing they opened since is touched. */
+function closeBox(player, offer_) {
+  player?.getPacketSender?.().closeChatboxFor?.(offer_);
 }
 
 /** Whether an answered offer still stands: both players here, the offer unanswered, and still allowed. */
@@ -364,6 +381,9 @@ function later(player, ticks, action) {
  * Wiki page or transcript has a line for this (see MESSAGE).
  */
 function accept(offer_) {
+  // A replaced or finished offer is someone else's business now: touch neither player's boxes
+  // (review 2, PR #6971).
+  if (!isCurrent(offer_)) return tell(offer_?.target, MESSAGE.OFFER_GONE);
   if (!offerStands(offer_)) {
     dropOffer(offer_);
     return tell(offer_?.target, MESSAGE.OFFER_GONE);
@@ -384,12 +404,30 @@ function accept(offer_) {
 
 /** The target declined: both are told, in words of our own. */
 function decline(offer_) {
-  if (offer_) {
-    say(offer_.target, MESSAGE.DECLINED, displayName(offer_.inviter));
-    say(offer_.inviter, MESSAGE.DECLINED_BY, displayName(offer_.target));
-  }
+  if (!isCurrent(offer_)) return tell(offer_?.target, MESSAGE.OFFER_GONE);
+  say(offer_.target, MESSAGE.DECLINED, displayName(offer_.inviter));
+  say(offer_.inviter, MESSAGE.DECLINED_BY, displayName(offer_.target));
   dropOffer(offer_);
   return true;
+}
+
+/** Whether this is still the offer waiting on its target, not one replaced, answered or dropped. */
+function isCurrent(offer_) {
+  return offer_ != null && offers.get(offer_.targetKey) === offer_;
+}
+
+// --- Ending without the panel
+
+/**
+ * "slayer:tasks-rolled" (Choice.Slayer.js): Mortimer rolled this player's tasks. If their partner is
+ * offline or on another world at that moment, the partnership ends (Wiki, Slayer changelog, 19
+ * August 2026). The line saying so is ours; the changelog gives none.
+ */
+function tasksRolled({ player }) {
+  const partner = partnerOf(player);
+  if (!partner || playerByKey(partner.key)) return;
+  if (Store.unpair(identity(player)) == null) return;
+  tell(player, MESSAGE.ENDED_OFFLINE);
 }
 
 // --- Dismissing
@@ -437,8 +475,9 @@ function logout({ player }) {
   if (!player) return;
   const me = identity(player);
   if (!me) return;
-  dropOffer(waiting.get(me) ?? null, false);
-  dropOffer(offers.get(me) ?? null);
+  // The other side's box goes; the leaving player's own client is going with them.
+  dropOffer(waiting.get(me) ?? null, { inviter: false });
+  dropOffer(offers.get(me) ?? null, { target: false });
 }
 
 function attach(pluginApi) {
@@ -450,6 +489,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("interface:closed", interfaceClosed);
   pluginApi.onInterfaceActionButton(BUTTON, buttonClick);
   pluginApi.onPlayerLogout(logout);
+  pluginApi.onCustomEvent("slayer:tasks-rolled", tasksRolled);
 }
 
 module.exports = {
@@ -472,11 +512,13 @@ module.exports = {
   jewelleryAction,
   openEvent,
   logout,
+  tasksRolled,
   PANEL,
   PARTNER_LINE,
   RULES_LINE,
   BUTTON,
   LABEL_SCRIPT,
+  MODAL_SCRIPT,
   BUTTON_EVENTS,
   NONE,
   RULES,

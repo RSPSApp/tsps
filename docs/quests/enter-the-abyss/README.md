@@ -37,8 +37,12 @@ The fixed items are https://github.com/RSPSApp/tsps/pull/7015.
   "Veniens! Sallakar! Rinnesset!", graphic 342 with animation 1816 two ticks later, and the landing
   (prayer drained) five ticks after the cast.
 - **open** The generated Mage of Zamorak page lacks a line a Temple of the Eye finisher hears at the
-  end of "Can you tell me more about the Abyss?", and starts the group topic with a sentence the one
-  capture of it does not have. These belong to the dialogue dumper.
+  end of "Can you tell me more about the Abyss?"; the Wiki does not have it.
+  https://github.com/RSPSApp/osrsreboxed-db/pull/164 adds it from the recording. Importing it also
+  needs its new condition answered in `TempleOfTheEye.Quest.js`.
+- **open** "Can you tell me more about your group?" starts "I suppose you have proven yourself
+  trustworthy.", which the one recording of it (a Temple of the Eye finisher) does not have. The
+  sentence is on the Wiki, so it is left as it is.
 
 ## Runs
 

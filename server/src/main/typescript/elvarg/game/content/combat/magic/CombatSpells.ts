@@ -1948,7 +1948,8 @@ export class CombatSpells {
     public static ICE_BLITZ = new CombatAncientSpellExtend(
 
         () => { return new Animation(1978); },
-        () => { return new Graphic(366, GraphicHeight.HIGH); },
+        // The cast graphic is sent at height 124, not 100 (rsprox 227/01833, 227/01779). #3241
+        () => { return new Graphic(366, 124 as GraphicHeight); },
         (cast: Mobile, castOn: Mobile, damage: number, multiplier: number) => { getCombatFactory().freezeTicks(castOn, Math.floor(24 * multiplier), null, cast, "ice"); },
         () => { return 0; },
         (cast: Mobile, castOn: Mobile) => { return null; },

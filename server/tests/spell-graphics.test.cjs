@@ -61,11 +61,12 @@ test("Magic Dart has no cast graphic", () => {
 });
 
 // These legacy callers stored height100 in a packed high word; Graphic takes an unpacked height.
-for (const [name, graphic] of Object.entries({
-  CRUMBLE_UNDEAD: "crumbleundead_casting", IBAN_BLAST: "ibanblast_casting",
-  VULNERABILITY: "vulnerability_casting", ENFEEBLE: "enfeeble_casting",
-  STUN: "stun_casting", ICE_BLITZ: "ice_burst_travel",
-})) test(`${name} starts its caster graphic at height100 with zero delay`, (t) => {
+// Ice Blitz's is captured at 124 (rsprox 227/01833, 227/01779).
+for (const [name, [graphic, height]] of Object.entries({
+  CRUMBLE_UNDEAD: ["crumbleundead_casting", 100], IBAN_BLAST: ["ibanblast_casting", 100],
+  VULNERABILITY: ["vulnerability_casting", 100], ENFEEBLE: ["enfeeble_casting", 100],
+  STUN: ["stun_casting", 100], ICE_BLITZ: ["ice_burst_travel", 124],
+})) test(`${name} starts its caster graphic at height${height} with zero delay`, (t) => {
   const played = [];
   const caster = {
     isNpc: () => false, isPlayer: () => true,
@@ -77,7 +78,7 @@ for (const [name, graphic] of Object.entries({
   spell.startCast(caster, {});
   assert.equal(played.length, 1);
   assert.equal(played[0].getId(), spotanim(graphic));
-  assert.equal(played[0].getHeight(), 100);
+  assert.equal(played[0].getHeight(), height);
   assert.equal(played[0].getDelay(), 0);
 });
 

@@ -71,7 +71,7 @@ for(const distance of[1,3])for(const accurate of[true,false])test(`Fire Wave NPC
   assert.equal(g.getDelay(),distance===1?56:76);
   assert.equal(g.getHeight(),accurate?f.spell.endGraphic().getHeight():core.MagicCombatMethod.SPLASH_GRAPHIC.getHeight());
   assert.equal(f.target.getHitpoints(),f.beforeHP);assert.equal(f.callbacks.length,0);
-  assert.equal(f.castSounds.length,1,"the cast sound's area copy at the caster");assert.equal(f.castSounds[0].args[0].exclude,f.caster);
+  assert.equal(f.castSounds.length,0,"a cast on an npc has no area copy");
   assert.equal(f.sounds.length,1,"the impact sound goes out with the cast");assert.equal(f.sounds[0].delay,distance===1?56:76,"delayed to the projectile's end, as the graphic");
   const castCycle=f.cycle();
   assert.equal(f.land(),distance===1?102:103,"unchanged NPC hit processing deadline");

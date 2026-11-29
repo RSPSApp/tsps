@@ -380,7 +380,10 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   the devblog's and the reporter's screenshots; the packets are uncaptured).
 - **Conditions (Wiki and update post):** neither player may hold a task or an unselected Mortimer
   roll, neither may already have a partner, and Irons may not partner (Group Irons may, with a
-  member of their own group — asked of `ironman:mode` and `grouping:get`).
+  member of their own group — asked of `ironman:mode` and `grouping:get`). A target holding a
+  dialogue or an interface is refused with the trade request's own line (`That player is currently
+  busy.`) rather than having their conversation taken over; the offer ends, and the inviter's
+  statement goes with it, if the target closes it unanswered.
 - **Ending:** either player dismisses from the panel; a new task taken while the partner is
   offline ends it too, which belongs with shared assignments (below).
 - **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`

@@ -71,6 +71,7 @@ const MESSAGE = Object.freeze({
   CHOICE: "You can't partner up while either of you has a task choice from Mortimer to pick.",
   IRONMAN: "Ironmen can't partner with other players. Group Ironmen can partner with a member of their own group.",
   OFFER_GONE: "That partnership offer is no longer valid.",
+  TARGET_BUSY: "That player is currently busy.",
   ACCEPTED: "You accepted {name}'s partnership offer.",
   ACCEPTED_BY: "{name} accepted your partnership offer.",
   DECLINED: "You declined {name}'s partnership offer.",
@@ -106,11 +107,30 @@ function displayName(player) {
   return player?.getDisplayName?.() ?? player?.getUsername?.() ?? "";
 }
 
-/** A name for a stored partner key, for a partner with no name saved (an entry written by an older build). */
+/** A name for a stored partner key from the account itself, for an entry with no name saved. */
 function nameFromKey(key) {
+  const login = loginKeyOf(key);
+  return login ? core.Misc.fixName(login.replace(/ /g, "_")) : "";
+}
+
+/** The normalised login name ("mike dev") a `profile|encoded` key holds, or "". */
+function loginKeyOf(key) {
   const encoded = String(key).split("|")[1];
   if (!encoded) return "";
-  return core.Misc.fixName(core.Misc.longToString(BigInt(encoded)));
+  return accountName(core.Misc.longToString(BigInt(encoded)))?.key ?? "";
+}
+
+/**
+ * The name to show for a partner: whoever is online right now, otherwise their chosen display
+ * name, otherwise the name the pair was made under. Never only the stored name — a partner who
+ * renames would keep their old name on the panel (review finding 3).
+ */
+function partnerName(key, stored) {
+  const online = playerByKey(key);
+  if (online) return displayName(online);
+  const login = loginKeyOf(key);
+  const chosen = login ? core.DisplayNames.entryOf(login)?.name : null;
+  return chosen || stored || nameFromKey(key);
 }
 
 /** The player's partner as the store has it ({ key, name, since }), or null. */
@@ -118,7 +138,7 @@ function partnerOf(player) {
   const me = identity(player);
   if (!me) return null;
   const entry = Store.entryOf(me);
-  return entry ? { key: entry.partner, name: entry.name || nameFromKey(entry.partner), since: entry.since } : null;
+  return entry ? { key: entry.partner, name: partnerName(entry.partner, entry.name), since: entry.since } : null;
 }
 
 /** The logged-in, non-bot player whose character is this `profile|encoded` key, or null. */
@@ -212,12 +232,21 @@ function refusal(inviter, target) {
   if (!inviter || !target) return MESSAGE.NOT_ONLINE;
   if (inviter === target) return MESSAGE.SELF;
   if (profileOf(inviter) !== profileOf(target)) return MESSAGE.NOT_ONLINE;
+  // A target mid-conversation or holding an interface is not offered anything: the offer takes the
+  // chatbox, and taking it away from a dialogue the target was answering would silently kill their
+  // answer (review finding 1). The trade request's own refusal line, for the same situation.
+  if (occupied(target)) return MESSAGE.TARGET_BUSY;
   if (partnerOf(inviter)) return MESSAGE.PARTNERED;
   if (partnerOf(target)) return MESSAGE.TARGET_PARTNERED;
   if (Tasks.current(inviter) || Tasks.current(target)) return MESSAGE.TASK;
   if (Choice.pending(inviter) || Choice.pending(target)) return MESSAGE.CHOICE;
   if (!ironsMayPartner(inviter, target)) return MESSAGE.IRONMAN;
   return null;
+}
+
+/** Holding a dialogue, a main modal or a side modal: the player's own "blocking interface" test. */
+function occupied(player) {
+  return player?.hasBlockingInterface?.() === true;
 }
 
 /** Irons can't partner; Group Irons can partner with a member of their own group (Update post). */
@@ -295,6 +324,39 @@ function offerStands(offer_) {
   if (offers.get(offer_.targetKey) !== offer_) return false;
   if (offer_.inviter?.isRegistered?.() === false || offer_.target?.isRegistered?.() === false) return false;
   return refusal(offer_.inviter, offer_.target) === null;
+}
+
+/**
+ * "interface:close" (the client's own close, what Escape sends) and "interface:closed" (a group
+ * closed by any route): the target answered the offer or walked away from it. An answer runs its
+ * own callback first and takes the offer with it, so an offer still waiting a tick after the box
+ * closed was closed without an answer: it ends, and the inviter's held "Sending partnership
+ * offer..." box goes with it (review finding 2). The chatbox's own group is not always named on
+ * the way out, which is why this listens to both events and checks the dialogue rather than an id.
+ */
+function interfaceClosed({ player }) {
+  if (!player) return;
+  const me = identity(player);
+  const open = me ? offers.get(me) : null;
+  if (!open || open.target !== player) return;
+  later(player, 1, () => {
+    // Only if the option box is really gone: a close of anything else leaves the offer up.
+    if (offers.get(me) === open && player.getDialogueManager?.().isActive?.() !== true) dropOffer(open);
+  });
+}
+
+/** Runs `action` after `ticks` game ticks, for this player only (Ferox's `later`). */
+function later(player, ticks, action) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(ticks, player, false);
+    }
+
+    execute() {
+      this.stop();
+      if (player.isRegistered?.() !== false) action();
+    }
+  })());
 }
 
 /**
@@ -384,6 +446,8 @@ function attach(pluginApi) {
   for (const gem of GEMS) pluginApi.onItemAction(gem, { Partner: gemPartner });
   pluginApi.onCustomEvent("jewellery:action", jewelleryAction);
   pluginApi.onCustomEvent("slayer:partner", openEvent);
+  pluginApi.onCustomEvent("interface:close", interfaceClosed);
+  pluginApi.onCustomEvent("interface:closed", interfaceClosed);
   pluginApi.onInterfaceActionButton(BUTTON, buttonClick);
   pluginApi.onPlayerLogout(logout);
 }

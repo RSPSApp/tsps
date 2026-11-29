@@ -29,6 +29,7 @@
  */
 
 const Shared = require("./Shared.Tempoross");
+const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf, coveOfNpc } = require("./Cove.Tempoross");
 const { untetherFor } = require("./Tethers.Tempoross");
 
@@ -234,6 +235,7 @@ class Attacks {
       player.getPacketSender().sendClientScript(SCRIPT.WAVE_HIDE, F.waveOverlayHide);
       Shared.stopAction(player);
       player.sendMessage("...the wave slams into you, knocking you to the ground.");
+      CombatAchievements.hit(fight, player);
       wavePush(player);
       loseItems(player, "waves");
     });
@@ -368,6 +370,7 @@ class Attacks {
       const [x, y] = this.cove.templateTile(player.getLocation());
       for (const fire of this.fires.values()) {
         if (x >= fire.x && x < fire.x + FIRE_SIZE && y >= fire.y && y < fire.y + FIRE_SIZE) {
+          CombatAchievements.hit(this.fight, player);
           loseItems(player, "fire");
           break;
         }
@@ -491,6 +494,7 @@ function douse(event) {
   player.getInventory().refreshItems();
   player.sendMessage("You extinguish the fire.");
   cove.fight.addPoints(player, DATA.points.douse);
+  CombatAchievements.doused(cove.fight, player);
   cove.fight.attacks.extinguish(fire);
   return true;
 }

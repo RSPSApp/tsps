@@ -57,6 +57,7 @@ function setPermits(player, amount) {
   syncVars(player);
 }
 
+/** Credits a permit award and returns the amount after "minigame:points" (a league may raise it). */
 function addPermits(player, earned) {
   // Content may raise the permits ("minigame:points" { player, minigame, points }).
   const award = { player, minigame: "tempoross", points: earned };
@@ -64,6 +65,7 @@ function addPermits(player, earned) {
   earned = award.points;
   setPermits(player, permits(player) + earned);
   player.setAttribute(TOTAL_PERMITS_ATTRIBUTE, totalPermits(player) + earned);
+  return earned;
 }
 
 /** A permit was actually exchanged for a pool reward. */

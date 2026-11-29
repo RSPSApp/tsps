@@ -8,7 +8,8 @@ Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest]
 
 - **Chest:** Open on the shut chest (loc 26193): the player plays `human_openchest` with sound 52, the next tick the
   loc becomes the open chest (2418) and the tick after the screen mounts. Deposit at the open one goes straight to the
-  screen; Shut puts 26193 back. Offer from the inventory, Confirm. Nothing comes out except through balloons.
+  screen; Shut puts 26193 back. A player the chest refuses (an Ironman, or an
+  unreadable chest file) is told so and the chest stays shut. Offer from the inventory, Confirm. Nothing comes out except through balloons.
   216 individual items: a stackable id counts once, anything else each.
 - On a free world a new account can open the chest, but cannot offer items until it has over 20 hours of play time,
   10 quest points and a total level of 100, or has redeemed membership through a bond. Eligibility is checked again

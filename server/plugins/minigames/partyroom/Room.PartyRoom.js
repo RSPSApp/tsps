@@ -216,6 +216,8 @@ function swapToShut() {
 
 /** Open on the shut chest: the lid lifts the next tick and the screen follows the tick after. */
 function openShutChest({ player, object }) {
+  // A refused player moves nothing; the screen checks again when it mounts.
+  if (!canOpen(player)) return true;
   const at = player.getLocation().clone();
   animate(player, CHEST_OPEN_ANIM);
   playSound(player, CHEST_OPEN_SOUND);

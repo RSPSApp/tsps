@@ -964,3 +964,36 @@ test('a burst stamps, shows the popped balloon the next tick, then removes it', 
   assert.equal(Room.balloonCount(), 0);
 });
 
+test('a refused Open leaves the chest shut: no animation, sound or swap', async () => {
+  present();
+  const chestTile = new core.Location(...CHEST);
+  const refused = async (player) => {
+    const anims = animationsOf(player);
+    const sounds = [];
+    const sender = player.getPacketSender();
+    const sendSound = sender.sendSoundEffect.bind(sender);
+    sender.sendSoundEffect = (id, ...rest) => { sounds.push(id); return sendSound(id, ...rest); };
+    await send(player, objectClick(CLOSED_CHEST, CHEST));
+    assert.deepEqual(anims, [], `${player.getUsername()} does not lift the lid`);
+    assert.deepEqual(sounds, []);
+    assert.ok(core.MapObjects.get(CLOSED_CHEST, chestTile, null), 'still shut for everyone');
+    assert.equal(core.MapObjects.get(OPEN_CHEST, chestTile, null), null);
+    assert.equal(screenOpen(player), false);
+  };
+  seed([{ id: WHIP, amount: 5 }]);
+  ensureObject(CLOSED_CHEST, CHEST);
+  const ironman = newPlayer('refusediron', new core.Location(3053, 3376, 0));
+  ironman.setAttribute('ironman:mode', 'ironman');
+  await refused(ironman);
+
+  fs.writeFileSync(file, '{ not json');
+  Room.reset();
+  const log = console.error;
+  console.error = () => {};
+  try {
+    await refused(newPlayer('refusedcorrupt', new core.Location(3053, 3376, 0)));
+  } finally {
+    console.error = log;
+  }
+});
+

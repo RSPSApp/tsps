@@ -54,6 +54,10 @@ From rsprox database 1104 (rev 237, ticks 685-699): the count prompt "How many j
 purchase? (1 - 10)", the menu title "Purchase 10 impling jars for 20,000 coins?", and with too little
 room the message "You don't have enough inventory space to do that." and no more chat.
 
+As in that capture, the count prompt, the total line and the menu each come a tick after the click or
+number before them. One difference: live leaves the old box up for the tick before the prompt and
+before the menu, while the dialogue runner closes the chatbox for it.
+
 No capture in the RSProx database shows a sale going through, so what he says then, and the lines for
 0, too many, too few coins and a used-up day, are the Wiki's unverified. So are the singular "jar" in
 the total and the menu title, and any sound a sale makes.

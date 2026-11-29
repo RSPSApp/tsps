@@ -8,7 +8,8 @@
  * rsprox database 1104 (rev 237, ticks 685-699): the two opening lines, the count prompt
  * "How many jars would you like to purchase? (1 - 10)", the line with the total, the menu
  * "Purchase 10 impling jars for 20,000 coins?", and on Yes with too little room the game message
- * "You don't have enough inventory space to do that." and no more chat. No capture shows a sale going
+ * "You don't have enough inventory space to do that." and no more chat. The prompt, the total line and
+ * the menu each come a tick after the click or number before them. No capture shows a sale going
  * through, so what he says then is the Wiki transcript's.
  */
 const { startTranscript } = require("../../quests/QuestRuntime");
@@ -69,13 +70,22 @@ const remaining = (player) => Math.max(0, DAILY_LIMIT - boughtToday(player));
 const coins = (amount) => amount.toLocaleString("en-US");
 const jars = (amount) => (amount === 1 ? "jar" : "jars");
 
+/** Runs `then` a tick later, unless the chat that is waiting has been closed or replaced by then. */
+function nextTick(player, then) {
+  const manager = player.getDialogueManager();
+  const waiting = manager.getCurrent();
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    if (waiting && manager.getCurrent() === waiting) then();
+  }));
+}
+
 /** The chatbox count prompt; 0 is an answer he has a line for. */
 function askQuantity(player, then) {
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute: (amount) => {
       Object.assign(order(player), { quantity: Math.max(0, Math.floor(Number(amount) || 0)), outcome: null });
-      then();
+      nextTick(player, then);
     },
   });
   player.getPacketSender().sendEnterAmountPrompt(
@@ -95,14 +105,17 @@ function afterPrompt(steps) {
   return null;
 }
 
+/** The prompt a tick after the click that asks for it. */
+const promptNextTick = (player, then) => nextTick(player, () => askQuantity(player, then));
+
 function askAgain(player, npcId, npc) {
-  askQuantity(player, () => startTranscript(api, player, npcId, PAGE, AFTER_LEARNING, afterPrompt, npc));
+  promptNextTick(player, () => startTranscript(api, player, npcId, PAGE, AFTER_LEARNING, afterPrompt, npc));
 }
 
 function dialogueAction(event) {
   if (event.npcId !== ELNOCK_NPC_ID) return;
   const { player, stepId } = event;
-  if (stepId === INPUT_STEP) event.wait = (resume) => askQuantity(player, resume);
+  if (stepId === INPUT_STEP) event.wait = (resume) => promptNextTick(player, resume);
   else if (stepId === ASK_AGAIN_STEP) event.wait = () => askAgain(player, event.npcId, event.npc);
   else return;
   event.handled = true;
@@ -128,6 +141,7 @@ function dialogueLine(request) {
   const { player } = request;
   const { quantity } = order(player);
   if (request.text === TOTAL_LINE) {
+    request.pauseTicks = 1; // The Yes/No comes a tick after this line's Continue.
     request.text = `So you would like to purchase ${quantity} ${jars(quantity)}, costing you a total of ` +
       `${coins(quantity * PRICE)} coins. Is that correct?`;
   } else if (request.text === NO_COINS_LINE) {

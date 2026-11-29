@@ -945,25 +945,34 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
     sendMultiChatboxPrompt: (_player, title, ...options) => menus.push({ title, options }),
   };
   require("../plugins/minigames/impetuousimpulses/JarSales.ImpetuousImpulses")(api);
+  const tasks = captureTasks(t);
+  /** One game tick: each waiting countdown is a tick long here. */
+  const tick = () => tasks.splice(0).forEach((task) => task.execute());
+  const click = () => manager.advance();
 
-  /** Clicks through lines until the chat waits on a menu or a number, or ends. */
+  /** Clicks through lines and ticks until the chat waits on a menu or a number, or ends. */
   const play = () => {
     const open = menus.length, asked = prompts.length;
-    for (let clicks = 0; clicks < 50 && menus.length === open && prompts.length === asked; clicks++) {
+    for (let steps = 0; steps < 50 && menus.length === open && prompts.length === asked; steps++) {
       const current = manager.getCurrent();
-      if (!current || current.isSelfAdvancing?.()) return;
-      manager.advance();
+      if (current && !current.isSelfAdvancing?.()) click();
+      else if (tasks.length) tick();
+      else return;
     }
   };
   return {
-    attributes, menus, prompts, lines, messages,
+    attributes, menus, prompts, lines, messages, tick, click,
+    close: () => manager.reset(),
+    start() {
+      startTranscript(api, p, sales.ELNOCK_NPC_ID, sales.PAGE, sales.AFTER_LEARNING,
+        () => [{ type: "call", branch: "elnock:buy-jars" }]);
+    },
+    enter: (amount) => amountAction.execute(amount),
     jars: () => items.get(ItemIds.IMPLING_JAR) ?? 0,
     coins: () => items.get(ItemIds.COINS) ?? 0,
     ask() {
-      const asked = prompts.length;
-      startTranscript(api, p, sales.ELNOCK_NPC_ID, sales.PAGE, sales.AFTER_LEARNING,
-        () => [{ type: "call", branch: "elnock:buy-jars" }]);
-      if (prompts.length === asked) play();
+      this.start();
+      play();
     },
     answer(amount) { amountAction.execute(amount); play(); },
     choose(label) {
@@ -991,6 +1000,42 @@ test("buying jars asks how many, confirms the total and charges 2,000 a jar", (t
   assert.equal(buyer.coins(), 94000);
   assert.equal(buyer.lines.at(-1), "Here you go. You can come back if you need more and tomorrow I will have another 10 jars ready for purchase.");
   assert.deepEqual(buyer.messages, []);
+});
+
+test("the count prompt, the total line and the menu each wait a tick", (t) => {
+  const buyer = jarBuyer(t);
+  const total = "So you would like to purchase 2 jars, costing you a total of 4,000 coins. Is that correct?";
+  buyer.start();
+  buyer.click(); // past the player's question
+  buyer.click(); // "I usually prefer..."
+  buyer.click(); // "I will sell these jars..."
+  assert.equal(buyer.prompts.length, 0);
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 1);
+  buyer.enter(2);
+  assert.notEqual(buyer.lines.at(-1), total);
+  buyer.tick();
+  assert.equal(buyer.lines.at(-1), total);
+  buyer.click();
+  assert.equal(buyer.menus.length, 0);
+  buyer.tick();
+  assert.equal(buyer.menus.length, 1);
+});
+
+test("closing the chat during a wait stops the sale there", (t) => {
+  const buyer = jarBuyer(t);
+  const toPrompt = () => { buyer.start(); buyer.click(); buyer.click(); buyer.click(); };
+  toPrompt();
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 0, "no prompt");
+  toPrompt();
+  buyer.tick();
+  const said = buyer.lines.length;
+  buyer.enter(2);
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.lines.length, said, "no total line");
 });
 
 test("too many asks again, and ten jars is the day's lot", (t) => {

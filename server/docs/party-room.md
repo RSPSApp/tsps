@@ -6,39 +6,49 @@ Wiki: [Party Room](https://oldschool.runescape.wiki/w/Party_Room), [Party chest]
 
 ## What it does
 
-- **Chest:** Open the shut chest (loc 26193) or Deposit at the open one (2418). Offer from the inventory, Confirm. Nothing
-  comes out except through balloons. 216 individual items: a stackable id counts once, anything else each.
+- **Chest:** Open on the shut chest (loc 26193): the player plays `human_openchest` with sound 52, the next tick the
+  loc becomes the open chest (2418) and the tick after the screen mounts. Deposit at the open one goes straight to the
+  screen; Shut puts 26193 back. A player the chest refuses (an Ironman, or an
+  unreadable chest file) is told so and the chest stays shut. Offer from the inventory, Confirm. Nothing comes out except through balloons.
+  216 individual items: a stackable id counts once, anything else each.
 - On a free world a new account can open the chest, but cannot offer items until it has over 20 hours of play time,
   10 quest points and a total level of 100, or has redeemed membership through a bond. Eligibility is checked again
   after the pending save flush and before the chest takes the offer.
-- **Lever** (2421, 26194): 1,000 coins, up to 200 balloons (locs 115-122, Burst), on tiles a player can walk to from the
-  chest inside a box around the room (found by a flood fill that respects wall edges; the box is ours). The coins are taken
-  once balloons are down, so a lever that drops none costs nothing. Balloons last two minutes and live in memory, so a
-  restart clears them and keeps the chest.
+- **Lever** (2421, 26194): pulling it plays the lever animations and sound 2400 and asks "Balloon Bonanza.",
+  "Nightly Dance." or "No action."; the Bonanza then asks "Balloon Bonanza costs 1,000 coins." (Confirm/Cancel).
+  200 balloons (locs 115-122, Burst, any of four rotations) fall on tiles a player can walk to from the chest inside a
+  box around the room (x 3037-3054, y 3372-3384, the bounds RSProx 101126 and 105691 both show): four on the tick of the Confirm, then none to four a tick. The drop ends early if no landing
+  tile is left free. The coins are taken once balloons are down, so a lever that drops none costs nothing. Balloons
+  last two minutes and live in memory, so a restart clears them and keeps the chest.
 - **Knight dance:** select Nightly Dance at the lever for 500 coins. Six shared knights dance and sing; the chest can be
   empty. A second request while they dance costs nothing, as does a failed spawn. The song and Talk-to line use the
   generated Knight (Falador Party Room) transcript. The matching cache names the knight's idle animation `partyroom_dance`.
-- **Pop:** decided at the pop. The balloon goes first, so one balloon pays once. Chance per balloon is `0.5 * items / 216`
-  (ours: the Wiki gives no formula), then a uniform item; a stackable gives uniform 1..all, anything else one. Ironmen pop
-  and take nothing. The drop belongs to whoever popped it and is seen by everyone: the Wiki's Ironman page bars receiving
-  balloon items, and `Loot.Ironman` turns an Ironman away from anything another player owns. Others can take it.
+- **Pop:** the player stamps (`human_stamp`); the next tick the balloon becomes its popped loc (id + 8, 123-130) with
+  area sound 3252 (radius 12), and the tick after it is gone. A balloon being stamped can't be claimed twice. The item
+  is decided on the popped tick. Chance per balloon is `0.5 * items / 216`
+  (ours: the Wiki gives no formula), then a uniform item; a stackable gives uniform 1..all, anything else one. Ironmen
+  pop, are told "As an Ironman, you cannot receive items from the balloons.", and take nothing. The drop belongs to
+  whoever popped it and is seen by everyone: the Wiki's Ironman page bars receiving balloon items, and `Loot.Ironman`
+  turns an Ironman away from anything another player owns. Others can take it.
 - League task "Use the Falador Party room" fires on a successful Confirm.
 
 ## Not done / ours
 
-- Party Pete removing cheap items.
+- Party Pete removing cheap items, and the NPCs shouting that a party is on.
 - The six knight positions and four-tick song cadence follow the Near-Reality reference, not a live OSRS capture; the
   existing map control finds blocked tiles there but does not establish the tabletop or exact retail positions. Pete's
   final line is played when he is nearby. No client rendering or live timing was verified.
 - The F2P membership exception currently recognises the server's persisted bond-redemption history; no other source of
   membership purchase history was found, so externally granted membership is not represented by this check.
 - Ironmen cannot donate (ours: the Wiki is silent and may allow it; Clan Halls have no such rule).
-- Ours: where balloons land (the box), the odds, one drop at a time, the refusal on an empty chest, and all wording.
-- No lever, balloon-burst or pop animation or sound (the cache has `balloondrop_lever`, `balloon_burst` and pop locs 124+).
-- The shut-to-open chest swap: Open on 26193 and Deposit on 2418 both open the screen.
+- Ours: the odds, one drop at a time, the refusals (still falling, empty chest, not enough coins), the dance's
+  "Nightly Dance costs 500 coins." prompt, shutting the chest (`human_closechest`, "You shut the chest."), and the tick
+  on which a popped balloon's item appears.
 - The record of a deposit is keyed by the lower-cased username; a rename between a crash and the next login would miss it.
-- Evidence: the cache and RSProx 4001, 349, 3237 (open chest at 3054,3376,0; Pete walking). No player using the chest,
-  lever or balloons was captured.
+- Evidence: the cache (gameval names for the locs and animations), RSProx 4001, 349, 3237 (open chest at
+  3054,3376,0; Pete walking) and 101126 (rev 227, a Leagues ironman's own drop: chest, lever, prompts, 148 balloons
+  over 68 ticks until the player left, one burst). Captured once only; the drop's total and pace after tick 68 are not
+  shown.
 
 ## How a deposit stays safe
 

@@ -118,8 +118,8 @@
     "anim": 11042,
     "fish": 2799,
     "spots": [
-      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[0, -9], [0, -5], [0, 0]], "$path": "the fish swim from the south" },
-      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [3, 0], [0, 0]], "$path": "the fish swim from the east" },
+      { "tile": [1501, 9698], "axis": "x", "lanes": [1500, 1501, 1502], "zones": { "x": [1500, 1502], "y": [9694, 9698] }, "path": [[4, -9], [1, -5], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the south; rec 1693: the river bends, the first leg starts 4 columns east of the lanes and turns 1 east of them" },
+      { "tile": [1521, 9689], "axis": "y", "lanes": [9688, 9689, 9690], "zones": { "x": [1521, 1526], "y": [9688, 9690] }, "path": [[7, 0], [3, 0], [0, 0]], "wobble": true, "legDelay": 3, "arrive": 6, "$path": "the fish swim from the east" },
       { "method": "leechfin", "tile": [2710, 7819], "axis": "x", "lanes": [2709, 2710, 2711], "zones": { "x": [2709, 2711], "y": [7819, 7822] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "Vampyrium, south of the Ruined Village: the spot and its click zones are the cache's; the fish swim in from the north, the zones' side (the legs' distances are Neypotzli's)" },
       { "method": "leechfin", "tile": [2721, 7825], "axis": "x", "lanes": [2720, 2721, 2722], "zones": { "x": [2720, 2722], "y": [7825, 7828] }, "path": [[0, 9], [0, 5], [0, 0]], "$path": "the second Vampyrium spot, laid out like the first" }
     ],
@@ -145,7 +145,7 @@
         "timeout": 50
       }
     },
-    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; the fish's two legs as captured (90 and 80 cycles)",
+    "$spots": "the two Neypotzli spots and their click zones (cache); a lane is the column or row of zones; the fish's two legs as captured (90 and 80 cycles); rec 1693 ticks 1869-2400: a fish every 2 ticks at each spot, the second leg 3 ticks after the first, and the start, turn and end columns each one of the three independently (265 and 173 whole fish); `arrive` is ours, the tick the second leg reaches the net",
     "legs": [90, 80],
     "every": 2,
     "arrive": 5,

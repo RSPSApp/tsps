@@ -189,6 +189,9 @@ test("the sparkling pools jump onto the pool's centre and land beside the other 
   assert.deepEqual(chamber.find((step) => step.tele).tele, [2542, 4718, 0]);
   assert.ok(bank.some((step) => step.gfx === 68) && bank.some((step) => step.anim === 804));
 
+  assert.deepEqual(bank.find((step) => step.merge).merge, { start: 0, end: 120, minX: 0, minZ: 2, maxX: 2, maxZ: -1 });
+  assert.deepEqual(chamber.find((step) => step.merge).merge, { start: 0, end: 120, minX: 0, minZ: 3, maxX: 2, maxZ: 0 });
+
   const caster = player();
   assert.equal(levers.stepIntoPool({ objectId: 1000, player: caster, location: { x: 0, y: 0, z: 0 } }), false);
 });
@@ -243,6 +246,10 @@ test("later prayers ask how many and put the capes in the pack", () => {
 
   const full = statuePlayer({ received: true, freeSlots: 0 });
   statues.askHowMany(full, statues.STATUES[2873]);
+  assert.ok(full.calls.some(([name, text]) => name === "sendString" && text === statues.noRoomLine(statues.STATUES[2873])),
+    "the chant gets no answer, in a message box");
+  assert.equal(statues.noRoomLine(statues.STATUES[2873]),
+    "You kneel and chant to Saradomin... ... but there is no response. You feel that making space in your inventory could help.");
   assert.ok(!full.calls.some(([name]) => name === "sendCreationMenu"));
   assert.equal(statues.prayAt({ player: full, objectId: 1000 }), undefined);
 });

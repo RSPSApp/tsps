@@ -51,6 +51,8 @@ export class MagicCombatMethod extends CombatMethod {
         21832: 5030,
         // OSRS Wiki List of sound IDs, Surge casts.
         21876: 4028, 21877: 4030, 21878: 4025, 21879: 4032,
+        // Captures (rsprox 435, 1545): Tele Block cast.
+        12445: 202,
     };
     /** Live plays a spell's cast sound for everyone but the caster as an area sound this far round the caster. */
     public static readonly CAST_SOUND_RADIUS = 10;
@@ -71,6 +73,8 @@ export class MagicCombatMethod extends CombatMethod {
         21832: 5055,
         // OSRS Wiki List of sound IDs, Surge impacts.
         21876: 4027, 21877: 4029, 21878: 4026, 21879: 4031,
+        // Captures (rsprox 435, 1545): Tele Block landing. No recording shows its splash; it keeps the usual one.
+        12445: 203,
     };
 
     public type(): CombatType {

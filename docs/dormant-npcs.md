@@ -19,6 +19,9 @@ It replaces the old rock-crab-only plugin.
 | Fossil Rock | Ammonite Crab | 7800→7799 |
 | Swampy log | Swamp Crab | 8299→8297 |
 | Sandy Boulder | King Sand Crab | 7267→7266 |
+| Ice block | Frost Crab | 13790→13789, 13792→13791 |
+
+The Ruins of Tapoyauik's Frost Crabs use the same rise and sink: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`), so they use 1316/1314 like the other crabs; the recordings' transform tick shows no sequence, so the rise animation is inferred from that shared skeleton rather than captured.
 
 **Waking.** A player who steps next to a disguise wakes it, unless the crab has become tolerant of them: per the Wiki, crabs can only be fought while they're aggressive.
 Diagonal counts as next to.

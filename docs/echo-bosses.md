@@ -9,8 +9,8 @@ from their recordings (Thermy's smoke pools, shot sets, charged special, prayer 
 phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)), **and so do the Echo Dagannoth Kings**
 (shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
 [dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings)). **The other six are placeholders:**
-each fights exactly like its normal boss; their Echo-specific attacks, shared health and special
-mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
+each fights exactly like its normal boss; their Echo-specific attacks and special mechanics are
+not implemented. A capture of Echo Hunllef exists (below) and is left for a
 follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
 boss's module and page says what it keeps.
 
@@ -111,7 +111,7 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 ## Loot
 
 - **Normal loot** comes from the normal path, as for every kill of that boss: NpcDrops at the
-  boss's death (each Dagannoth King its own), the Guardians' table, the Gauntlet's reward chest,
+  boss's death (each Dagannoth King the player damaged its own), the Guardians' table, the Gauntlet's reward chest,
   and Hespori's harvest (saved apart from the crop).
 - **Echo equipment** (`Loot.EchoBosses`) rolls once per completed encounter, at the Wiki rate.
   A player who has not received an item gets it on the kill at twice its listed rate (1/30: the

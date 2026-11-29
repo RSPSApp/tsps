@@ -71,7 +71,7 @@ function descend(player, floor) {
   player.performAnimation(CLIMB);
   TaskManager.submit(new LaterTask(1, () => {
     const index = Data.FLOORS.indexOf(floor);
-    player.sendMessage("You climb down the ladder to the next level.");
+    player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You climb down the ladder to the next level.");
     player.moveTo(Data.toLocation(Data.FLOORS[index + 1].arrival));
     if (index === 0) pluginApi.emitCustomEvent("diary:task", { player, ...DIARY_FLOOR_TWO });
   }));
@@ -151,7 +151,7 @@ function usePortal(event) {
     player.sendMessage("You must have completed this level to take this shortcut.");
     return true;
   }
-  player.sendMessage("You enter the portal to be whisked through to the treasure room.");
+  player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You enter the portal to be whisked through to the treasure room.");
   player.moveTo(Data.toLocation(floor.treasure));
   return true;
 }

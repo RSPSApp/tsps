@@ -285,7 +285,7 @@ test("as captured: the ladder down warns, then climbs; floor 2 completes the Var
   assert.deepEqual(player.log, ["close", "anim 828"]);
   player.log.length = 0;
   runTicks();
-  assert.deepEqual(player.log, ["You climb down the ladder to the next level.", "move 2042,5245,0"]);
+  assert.deepEqual(player.log, ["type 105 You climb down the ladder to the next level.", "move 2042,5245,0"], "a spam line (rsprox 1723, 3211)");
   assert.deepEqual(events.map((e) => [e.name, e.diary, e.task]), [["diary:task", "varrock", "enter-the-second-level-of-the-stronghold-of-secu"]]);
   // "Don't ask me this again", offered once it has been shown six times.
   player.setAttribute("warning-screens:warning-4", 6);
@@ -306,7 +306,7 @@ test("portals need the floor done (or the Wiki's combat level); entrance, up-lad
     const at = createPlayer({ combat: floor.portalCombat });
     Travel.usePortal({ player: at, object: { getId: () => floor.portal } });
     assert.deepEqual(at.log, [
-      "You enter the portal to be whisked through to the treasure room.",
+      "type 105 You enter the portal to be whisked through to the treasure room.",
       `move ${floor.treasure.join(",")}`,
     ], `floor ${floor.name} at ${floor.portalCombat}`);
   }

@@ -336,6 +336,10 @@ module.exports = function registerClockTowerQuest(api) {
   function receiveBlackCog(player) {
     const groundItem = blackCogGroundItem.get(player);
     blackCogGroundItem.delete(player);
+    // Ours: someone else took the floor's cog while the box was up; nothing is poured or taken.
+    const items = api.core.World.getItems?.();
+    if (groundItem && (groundItem.pendingRemoval === true
+      || (typeof groundItem.getPosition === "function" && Array.isArray(items) && !items.includes(groundItem)))) return;
     const inventory = player.getInventory();
     const container = waterContainer(player);
     if (container) {

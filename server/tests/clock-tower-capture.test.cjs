@@ -620,3 +620,35 @@ test('the cage gate is the lever\'s: Open from outside stays shut, from inside i
   assert.ok(loc(locId('ctratgatea'), 2595, 9657));
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
 });
+
+test('the black cog: smiths gloves (i) and a jug of water take the water branch (Black cog, Wiki); a cog another player took first is not handed out twice', async (t) => {
+  for (const [label, setup, emptied] of [
+    ['smiths gloves (i)', (f) => f.p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I().SMITHS_GLOVES_I_, 1)), null],
+    ['jug of water', (f) => f.give(I().JUG_OF_WATER), I().JUG],
+  ]) {
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    setup(f);
+    spawn(I().BLACK_COG, 2613, 9639);
+    await f.take(I().BLACK_COG, 2613, 9639);
+    f.step(2);
+    assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.'], label);
+    await f.cont();
+    f.step(2);
+    assert.equal(f.amount(I().BLACK_COG), 1, label);
+    if (emptied) assert.equal(f.amount(emptied), 1, `${label}: emptied`);
+  }
+
+  const a = fixture(t, [2613, 9640, 0]);
+  const b = fixture(t, [2614, 9640, 0]);
+  for (const f of [a, b]) { started(f, 3, (1 << 4) | (1 << 1)); f.give(I().BUCKET_OF_WATER); }
+  spawn(I().BLACK_COG, 2613, 9639);
+  await a.take(I().BLACK_COG, 2613, 9639);
+  await b.take(I().BLACK_COG, 2613, 9639);
+  a.step(2); b.step(2);
+  await a.cont(); a.step(2);
+  await b.cont(); b.step(2);
+  assert.equal(a.amount(I().BLACK_COG), 1);
+  assert.equal(b.amount(I().BLACK_COG), 0, 'the second box finds the floor empty');
+  assert.equal(b.amount(I().BUCKET_OF_WATER), 1, 'and keeps the water');
+});

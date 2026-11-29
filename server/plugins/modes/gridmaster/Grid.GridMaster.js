@@ -275,7 +275,7 @@ function askThenClaim(player, slot, choice) {
   const confirm = new OptionDialogue(1, {
     executeOption: (option) => {
       player.getPacketSender().sendInterfaceRemoval();
-      if (Number(option) === 0) claim(player, slot, choice);
+      if (Number(option) === 1) claim(player, slot, choice);
     },
   }, "Yes!", "No.").setTitle(Common.message("confirmClaim", { name: reward.name }));
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, Common.message("questWarning")), confirm));

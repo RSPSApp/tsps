@@ -225,9 +225,10 @@ test("a quest reward warns and asks before it is claimed", () => {
   assert.match(warning.text, /pre-requisite quests/);
   assert.deepEqual(question.options, ["Yes!", "No."]);
   assert.equal(question.title, `Are you sure you want to claim the<br>'${grid.slots[tile.slot][0].name}' reward now?`);
-  question.action.executeOption(1);
+  // The client's choice counts from 1.
+  question.action.executeOption(2);
   assert.deepEqual(Grid.state(player).claimed, {});
-  question.action.executeOption(0);
+  question.action.executeOption(1);
   assert.equal(clientTaken(player, tile.slot), 1);
 });
 

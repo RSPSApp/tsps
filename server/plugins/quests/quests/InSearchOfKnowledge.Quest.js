@@ -20,17 +20,20 @@
  * Transcript:In Search of Knowledge and Transcript:Brother Aimeri, checked against
  * rsprox recording 1702 (rev 226).
  *
- * Not built: the tomes' Read option. Check and the page counters are implemented; the
- * Wiki tome text is not. The food filter is ours: the Wiki asks for cooked fish, meat or
- * vegetables, while the capture only exercises manta rays. The runtime's completion chat
- * line and the miniquest counter (14162) belong in QuestRuntime, a separate change.
+ * The tomes' Read pages (data/forthos-tomes.js) and the hand-in's order of removals are
+ * recording 1702's. Completion sends no chat line, jingle or scroll there.
+ *
+ * Ours, where no recording shows it: the food filter (the Wiki asks for cooked fish, meat or
+ * vegetables; the capture only feeds manta rays), reading a tome with pages missing (it says
+ * what Check says), searching a shelf before starting, the refusal and sale messages.
  */
 module.exports = function registerInSearchOfKnowledgeQuest(api) {
   const {
     Animation, DialogueChainBuilder, NpcDialogue,
     ItemIdentifiers: Items, NpcIdentifiers: Npcs, ObjectIdentifiers: Objects,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads } = require("../QuestRuntime");
+  const TOME_BOOKS = require("../data/forthos-tomes");
 
   const VARBIT_STAGE = 8403;
   const VARBIT_AIMERI = 8393;
@@ -66,6 +69,9 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
 
   const AIMERI_PAGE = "Brother Aimeri";
   const LOGOSIA_PAGE = "Logosia";
+  /** Her ordinary "Shhhh!" library talk, and her talk once the miniquest is done. */
+  const LOGOSIA_LIBRARY_VARIANT = "standard-dialogue-if-the-player-has-not-completed-the-in-search-of-knowledge-miniquest-the-dialogue-will-always-go-to-the-next-two-options-regardless-of-which-option-is-chosen";
+  const LOGOSIA_DONE_VARIANT = "standard-dialogue-if-the-player-has-completed-the-in-search-of-knowledge-miniquest";
 
   const PAGES_ATTRIBUTE = "in-search-of-knowledge:pages";
   const RETURNED_ATTRIBUTE = "in-search-of-knowledge:tomes-returned";
@@ -96,6 +102,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   const HANDIN_MESSAGE_ONE = "tSjXLd";
   const HANDIN_MESSAGE_TWO = "6L2i6E";
   const HANDIN_MESSAGE_LAMP = "z_El-S";
+  const PAGES_STOPPED_MESSAGE = "WQyrhA";
+  const PAGES_STARTED_MESSAGE = "XWXpa4";
   const HANDIN_CONDITIONS = new Set([
     HANDIN_CONDITION_NOT_ALL, HANDIN_CONDITION_ONE_OTHER, HANDIN_CONDITION_TWO_OTHER,
     HANDIN_CONDITION_STILL_NOT_ALL, HANDIN_CONDITION_ALL,
@@ -136,18 +144,33 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   const SHELF_BY_ID = new Map(TOMES.map((entry) => [entry.bookshelf, entry]));
   const PAGE_IDS = new Set(TOMES.map((entry) => entry.page));
 
+  /** What Aimeri says about each temple find, by item name (several have charged or ornament ids). */
   const ARTEFACT_VARIANTS = new Map([
-    [SUN_PAGE, "showing-temple-artifacts-tattered-sun-page"],
-    [MOON_PAGE, "showing-temple-artifacts-tattered-moon-page"],
-    [TEMPLE_PAGE, "showing-temple-artifacts-tattered-temple-page"],
-    [SUN_TOME, "showing-temple-artifacts-tome-of-the-sun"],
-    [MOON_TOME, "showing-temple-artifacts-tome-of-the-moon"],
-    [TEMPLE_TOME, "showing-temple-artifacts-tome-of-the-temple"],
+    ["tattered sun page", "showing-temple-artifacts-tattered-sun-page"],
+    ["tattered moon page", "showing-temple-artifacts-tattered-moon-page"],
+    ["tattered temple page", "showing-temple-artifacts-tattered-temple-page"],
+    ["tome of the sun", "showing-temple-artifacts-tome-of-the-sun"],
+    ["tome of the moon", "showing-temple-artifacts-tome-of-the-moon"],
+    ["tome of the temple", "showing-temple-artifacts-tome-of-the-temple"],
+    ["giant egg sac", "showing-temple-artifacts-giant-egg-sac"],
+    ["giant egg sac(full)", "showing-temple-artifacts-giant-egg-sac"],
+    ["grubby key", "showing-temple-artifacts-grubby-key"],
+    ["jar of eyes", "showing-temple-artifacts-jar-of-eyes"],
+    ["sarachnis cudgel", "showing-temple-artifacts-sarachnis-cudgel"],
+    ["sraracha", "showing-temple-artifacts-sraracha"],
+    ["temple coin", "showing-temple-artifacts-temple-coin"],
+    ["temple key", "showing-temple-artifacts-temple-key"],
   ]);
+
+  /** Logosia's line that the used tome is taken after. */
+  const USED_TOME_LINE = "I have not seen this before. Your donation to the library is appreciated.";
+
+  /** The healed transcript's player line that live returns to the options after (1702 tick 5960). */
+  const GREATER_GOOD_LINE = "The greater good.";
 
   /** The tome whose "showing" transcript is playing, for its page-count condition. */
   const shownTome = new WeakMap();
-  /** Logosia's hand-in in progress: used tome and the boxes waiting to be continued. */
+  /** Logosia's hand-in in progress: the tome used on her, until she has taken it. */
   const pendingHandIn = new WeakMap();
 
   let quest;
@@ -235,9 +258,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
     if (npcId === LOGOSIA) {
       return {
         page: LOGOSIA_PAGE,
-        variant: quest.isComplete(player)
-          ? "standard-dialogue-if-the-player-has-completed-the-in-search-of-knowledge-miniquest"
-          : "standard-dialogue-if-the-player-has-not-completed-the-in-search-of-knowledge-miniquest-the-dialogue-will-always-go-to-the-next-two-options-regardless-of-which-option-is-chosen",
+        variant: quest.isComplete(player) ? LOGOSIA_DONE_VARIANT : LOGOSIA_LIBRARY_VARIANT,
       };
     }
     return null;
@@ -263,7 +284,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   function otherCompletedTomes(player) {
     const pages = pagesOf(player);
     const returned = returnedOf(player);
-    return TOMES.filter((entry) => pages[entry.kind] >= PAGES_REQUIRED
+    const used = pendingHandIn.get(player)?.usedTome;
+    return TOMES.filter((entry) => entry !== used && pages[entry.kind] >= PAGES_REQUIRED
       && returned[entry.kind] !== 1 && held(player, entry.tome));
   }
 
@@ -275,25 +297,14 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   }
 
   /**
-   * The capture hands a tome over when the player continues past its objectbox, not when
-   * the box appears. Conditions are resolved after that continue, so settle there.
+   * Takes tomes for good. The capture takes them as the player continues, never as a box
+   * appears: the used one after "I have not seen this before", the others after "You hand
+   * Logosia the tomes". Stage 2 is set once all three are in (1702 tick 9814).
    */
-  function settlePendingHandIn(player) {
-    const pending = pendingHandIn.get(player);
-    if (!pending) return;
-    if (pending.usedTome) {
-      handInTome(player, pending.usedTome);
-      pending.usedTome = null;
-    }
-    if (pending.singleOther) {
-      handInTome(player, pending.singleOther);
-      pending.singleOther = null;
-      if (quest.getStage(player) < STAGE_HANDED_IN) quest.setStage(player, STAGE_HANDED_IN);
-    }
-    if (pending.multiOthers?.length) {
-      for (const entry of pending.multiOthers) handInTome(player, entry);
-      pending.multiOthers = null;
-      if (quest.getStage(player) < STAGE_HANDED_IN) quest.setStage(player, STAGE_HANDED_IN);
+  function handOver(player, entries) {
+    for (const entry of entries) handInTome(player, entry);
+    if (returnedCount(player) >= TOMES.length && quest.getStage(player) < STAGE_HANDED_IN) {
+      quest.setStage(player, STAGE_HANDED_IN);
     }
   }
 
@@ -317,8 +328,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       return null;
     }
     if (npcId === LOGOSIA) {
+      // The engine judges a run of sibling conditions together, so answering must not change anything.
       if (HANDIN_CONDITIONS.has(stepId)) {
-        settlePendingHandIn(player);
         const returned = returnedCount(player);
         if (stepId === HANDIN_CONDITION_NOT_ALL || stepId === HANDIN_CONDITION_STILL_NOT_ALL) {
           return returned < TOMES.length;
@@ -358,7 +369,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   }
 
   function resumeReward(player, npc) {
-    pendingHandIn.set(player, { usedTome: null, singleOther: null, multiOthers: null });
+    pendingHandIn.set(player, { usedTome: null });
     const played = startTranscript(api, player, LOGOSIA, LOGOSIA_PAGE,
       "using-a-forthos-tome-on-logosia", selectRewardSteps, npc);
     if (!played) {
@@ -380,21 +391,48 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
     return true;
   }
 
+  function startMiniquest(player) {
+    if (quest.getStage(player) !== 0 || fedOf(player) < AIMERI_FED) return;
+    quest.setStage(player, STAGE_STARTED);
+  }
+
+  /** The healed options alone, without the thank-you line before them. */
+  function reopenAimeriOptions(player, npcId, npc) {
+    startTranscript(api, player, npcId, AIMERI_PAGE, "healed",
+      (steps) => steps.filter((step) => step.type === "choice"), npc);
+  }
+
   function handleLine(event) {
     if (isAimeri(event.npcId)) {
-      if (event.text !== "I'll keep my eyes open.") return;
-      const { player } = event;
-      if (quest.getStage(player) !== 0 || fedOf(player) < AIMERI_FED) return;
-      quest.setStage(player, STAGE_STARTED);
+      const { player, npcId, npc } = event;
+      // Lines are built ahead of being shown; before/after run as the player reaches them.
+      // Live starts the miniquest as "I'll keep my eyes open." opens (1702 tick 5957).
+      if (event.text === "I'll keep my eyes open.") event.before = () => startMiniquest(player);
+      else if (event.text === GREATER_GOOD_LINE) event.after = () => reopenAimeriOptions(player, npcId, npc);
       return;
     }
-    if (event.npcId === LOGOSIA && event.text === "Again, your donation to the library is appreciated") {
-      const pending = pendingHandIn.get(event.player);
-      if (pending?.multiOthers?.length) {
-        settlePendingHandIn(event.player);
-        event.skip = true;
-      }
+    if (event.npcId !== LOGOSIA) return;
+    // The transcript's extra line after the two other tomes is not in the capture.
+    if (event.text === "Again, your donation to the library is appreciated") {
+      event.skip = true;
+      return;
     }
+    const pending = pendingHandIn.get(event.player);
+    const used = pending?.usedTome;
+    if (used && event.text === USED_TOME_LINE) {
+      const { player } = event;
+      event.after = () => {
+        handOver(player, [used]);
+        pending.usedTome = null;
+      };
+    }
+  }
+
+  /** The Wiki's "Something else." continues into the library talk; the dump lost where it jumps. */
+  function handleChoice(event) {
+    const { player, npcId, npc } = event;
+    if (npcId !== LOGOSIA || event.option !== "Something else." || !quest.isComplete(player)) return;
+    event.end = startTranscript(api, player, npcId, LOGOSIA_PAGE, LOGOSIA_LIBRARY_VARIANT, undefined, npc);
   }
 
   function handleAction(event) {
@@ -407,8 +445,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
     if (stepId === HANDIN_MESSAGE_LAMP) {
       if (returnedCount(player) >= TOMES.length && !quest.isComplete(player)) {
         if (quest.getStage(player) < STAGE_HANDED_IN) quest.setStage(player, STAGE_HANDED_IN);
-        // Live has no completion jingle or scroll for this miniquest.
-        quest.complete(player, { scroll: false });
+        // Live has no completion jingle, scroll or chat line for this miniquest.
+        quest.complete(player, { scroll: false, announce: false });
       }
       event.box = { items: [LAMP_OF_KNOWLEDGE] };
       event.handled = true;
@@ -417,7 +455,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
     }
 
     if (pending) {
-      if (stepId === HANDIN_MESSAGE_SHOW) {
+      if (stepId === HANDIN_MESSAGE_SHOW && pending.usedTome) {
         event.box = { items: [pending.usedTome.tome] };
         event.handled = true;
         return;
@@ -425,8 +463,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       if (stepId === HANDIN_MESSAGE_ONE) {
         const other = otherCompletedTomes(player)[0];
         if (other) {
-          pending.singleOther = other;
           event.box = { items: [other.tome] };
+          event.after = () => handOver(player, [other]);
           event.handled = true;
         }
         return;
@@ -434,21 +472,21 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       if (stepId === HANDIN_MESSAGE_TWO) {
         const others = otherCompletedTomes(player).slice(0, 2);
         if (others.length === 2) {
-          pending.multiOthers = others;
           event.box = { items: [others[0].tome, others[1].tome] };
+          event.after = () => handOver(player, others);
           event.handled = true;
         }
         return;
       }
     }
 
-    // WQyrhA is the "no longer receive pages" message inside the stop choice; XWXpa4
-    // the "now receive pages" message inside the start choice.
-    if (stepId === "WQyrhA") {
-      setPrevention(player, 1);
-      return;
+    // The "no longer receive pages" and "now receive pages" boxes of the stop and start
+    // choices, each beside a moon and a sun page (Wiki transcript).
+    if (stepId === PAGES_STOPPED_MESSAGE || stepId === PAGES_STARTED_MESSAGE) {
+      setPrevention(player, stepId === PAGES_STOPPED_MESSAGE ? 1 : 0);
+      event.box = { items: [MOON_PAGE, SUN_PAGE] };
+      event.handled = true;
     }
-    if (stepId === "XWXpa4") setPrevention(player, 0);
   }
 
   // ==========================================================================
@@ -478,8 +516,9 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       fill: Math.min(FEED_HEADBAR_WIDTH, next * FEED_HEADBAR_STEP),
       endFill: Math.min(FEED_HEADBAR_WIDTH, next * FEED_HEADBAR_STEP),
     });
+    // The fifth feed runs straight into the healed conversation and its options (1702 tick 5953).
     if (next >= AIMERI_FED) {
-      say(player, AIMERI_HEALED, "Thanks for helping me. Is there anything you'd like to know about this temple? If you find anything in here, show it to me and I'll tell you what I know about it.");
+      startTranscript(api, player, AIMERI_HEALED, AIMERI_PAGE, "healed", undefined, npc);
     }
   }
 
@@ -500,7 +539,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       say(player, AIMERI_HEALED, "No thanks, I'm not hungry anymore.");
       return;
     }
-    const variant = ARTEFACT_VARIANTS.get(itemId);
+    const name = String(api.core.CacheDefinitions.getItem(itemId)?.name ?? "").toLowerCase();
+    const variant = ARTEFACT_VARIANTS.get(name);
     if (variant) {
       shownTome.set(player, TOME_BY_ID.get(itemId) ?? null);
       startTranscript(api, player, event.npcId, AIMERI_PAGE, variant, undefined, event.target);
@@ -525,6 +565,11 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
     const entry = SHELF_BY_ID.get(objectId);
     if (!entry) return;
     event.handled = true;
+    // Wiki (Musty bookshelf): the shelves give their tomes once Aimeri has started the miniquest.
+    if (quest.getStage(player) < STAGE_STARTED) {
+      player.sendMessage("You search the bookshelf but find nothing useful.");
+      return;
+    }
     if (returnedOf(player)[entry.kind] === 1) {
       player.sendMessage("Logosia already has that tome.");
       return;
@@ -556,28 +601,55 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       player.sendMessage(`The ${tome.name} already has all of its pages.`);
       return;
     }
-    if (!held(player, tome.page)) return;
-    inventory(player).deleteNumber(tome.page, 1);
-    const next = current + 1;
+    // Pages stack, and a stack goes in at once (Wiki transcript: "the final sun pages").
+    const count = Math.min(inventory(player).getAmount(tome.page), PAGES_REQUIRED - current);
+    if (count < 1) return;
+    inventory(player).deleteNumber(tome.page, count);
+    const next = current + count;
     setPageCount(player, tome, next);
-    const kind = tome.kind;
-    player.sendMessage(next >= PAGES_REQUIRED
-      ? `You add the final ${kind} page to the ${tome.name}. Perhaps Logosia would be interested in this?`
-      : `You add a missing ${kind} page to the ${tome.name}.`);
+    player.sendMessage(pagesAddedMessage(tome, count, next));
+  }
+
+  function pagesAddedMessage({ kind, name }, count, total) {
+    if (total >= PAGES_REQUIRED) {
+      return `You add the final ${kind} page${count === 1 ? "" : "s"} to the ${name}. Perhaps Logosia would be interested in this?`;
+    }
+    // A part stack's wording is ours.
+    return count === 1
+      ? `You add a missing ${kind} page to the ${name}.`
+      : `You add some missing ${kind} pages to the ${name}.`;
+  }
+
+  function tellMissingPages(player, entry) {
+    const missing = PAGES_REQUIRED - pagesOf(player)[entry.kind];
+    if (missing === 0) {
+      player.sendMessage("There are 0 pages missing. Perhaps Logosia would be interested in this?");
+    } else if (missing === 1) {
+      player.sendMessage("There is 1 page missing.");
+    } else {
+      player.sendMessage(`There are ${missing} pages missing.`);
+    }
   }
 
   function checkTome(event) {
     const entry = TOME_BY_ID.get(event.itemId);
     if (!entry) return;
     event.handled = true;
-    const missing = PAGES_REQUIRED - pagesOf(event.player)[entry.kind];
-    if (missing === 0) {
-      event.player.sendMessage("There are 0 pages missing. Perhaps Logosia would be interested in this?");
-    } else if (missing === 1) {
-      event.player.sendMessage("There is 1 page missing.");
-    } else {
-      event.player.sendMessage(`There are ${missing} pages missing.`);
+    tellMissingPages(event.player, entry);
+  }
+
+  /** Read: the restored tome in the two-page book. */
+  function readTome(event) {
+    const entry = TOME_BY_ID.get(event.itemId);
+    if (!entry) return;
+    event.handled = true;
+    const { player } = event;
+    if (pagesOf(player)[entry.kind] < PAGES_REQUIRED) {
+      tellMissingPages(player, entry);
+      return;
     }
+    const book = TOME_BOOKS[entry.kind];
+    openBook(player, book.title, bookPagesFromSpreads(book.spreads));
   }
 
   // ==========================================================================
@@ -608,7 +680,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       player.sendMessage("Logosia already has that tome.");
       return;
     }
-    pendingHandIn.set(player, { usedTome: used, singleOther: null, multiOthers: null });
+    pendingHandIn.set(player, { usedTome: used });
     const played = startTranscript(api, player, LOGOSIA, LOGOSIA_PAGE,
       "using-a-forthos-tome-on-logosia", stripHandInJumps, npc);
     if (!played) {
@@ -697,19 +769,17 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       && y >= FORTHOS_BOUNDS.minY && y <= FORTHOS_BOUNDS.maxY;
   }
 
+  /** The kind with the fewest pages in its tome; a tie is a random pick among those tied. */
   function fewestPageEntry(player) {
     const pages = pagesOf(player);
-    let best = TOMES[0];
-    for (const entry of TOMES) {
-      if (pages[entry.kind] < pages[best.kind]) best = entry;
-    }
-    return best;
+    const fewest = Math.min(...TOMES.map((entry) => pages[entry.kind]));
+    const tied = TOMES.filter((entry) => pages[entry.kind] === fewest);
+    return tied[Math.floor(Math.random() * tied.length)];
   }
 
   /**
-   * The imported tables roll the three pages independently and on surface red dragons.
-   * The Wiki restricts them to Forthos kills, one page per kill, of the kind the player
-   * has fewest of. The per-NPC rates remain the dumper's concern.
+   * The tables give one page per roll, red dragons on the surface included. The Wiki restricts
+   * them to Forthos kills, of the kind the player has fewest of.
    */
   function filterPageDrops(event) {
     if (!event?.player || !Array.isArray(event.drops)) return;
@@ -796,12 +866,13 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   api.onNpcInteraction("Logosia", { "Talk-to": handleLogosiaTalk });
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", filterPageDrops);
   api.onItemOnNpc(useItemOnAimeri);
   api.onItemOnNpc(useItemOnLogosia);
   api.onItemOnItem(usePageOnTome, { noted: false });
   api.onObjectInteraction("Musty bookshelf", { Search: searchBookshelf });
-  for (const entry of TOMES) api.onItemAction(entry.name, { Check: checkTome });
+  for (const entry of TOMES) api.onItemAction(entry.name, { Read: readTome, Check: checkTome });
   api.onItemAction("Lamp of knowledge", { Rub: rubLamp });
   api.onPlayerLogin(syncVars);
   api.onCustomEvent("player:bootstrap-complete", syncVars);

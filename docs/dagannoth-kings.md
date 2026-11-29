@@ -185,13 +185,16 @@ Echo profile applies (EchoBosses).
   his miss `failedspell_impact` (85, height 124) with 227. Launch sounds 213 (Prime) and 1624
   (Supreme) at the king.
 - **Prayers:** Prime and Rex pray against all three styles (headicon 9 of `headicons_prayer`),
-  Supreme none (209 of 209). Every 250 damage the prayers move on at the next Prime tick (980 of 980
-  rotations): the open king prays again and a `gargboss_healing_sphere_large` (1441) goes from him
+  Supreme none (209 of 209). Once 250 damage has been dealt since the last change, the prayers move
+  on at the next Prime tick (980 of 980 rotations on Prime's tick): the open king prays again and a `gargboss_healing_sphere_large` (1441) goes from him
   to the king who loses his prayer; synths 619 and 10044, a camera shake of 2-5 on each axis, and a
   camera reset the tick after. The open king goes Supreme, Rex, Prime, round again (980 of 980); an
-  encounter has 4-6 changes before the enrage (5 in 152 of 183). The damage counted is what the
-  player's hits deal as they are rolled (the recorded rotations come with the bar 116 below to 268
-  above the threshold).
+  encounter has 4-6 changes before the enrage (5 in 152 of 183). The count starts again at each
+  change, and damage past the 250 doesn't carry over. Counting from the bar at the last change, every
+  one of 968 rotations in eleven recordings comes within a cycle of the 250. Counted as fixed
+  thresholds from 1,800 (250, 500, ...), 133 would come more than a cycle late. The damage counted is
+  what the player's hits deal as they are rolled, so a rotation can come before the bar shows the
+  full 250: the bar fell 200-400 between changes.
 - **Water creatures:** the tick after a rotation (980 of 980) they spit `echo_dagboss_poison_proj`
   (3034; start 0, end 110, angle 40): one glob at the player's tile (angle 50), the rest at random
   floor tiles, each from a random creature. A `gargboss_debris_shadow_90_small` (2380) marks each
@@ -211,6 +214,20 @@ Echo profile applies (EchoBosses).
   plays each a tick later, as for the normal kings. Each king a player damaged drops its own table
   (no undamaged king dropped, 155 of 155; Wiki: only the kings damaged drop), and the encounter
   completes once, with the kill count, 3 ticks after the pool runs out (105 of 155; 2-5 in all).
+- **Respawn:** while the player stays in the room, the kings come back 50 ticks after the kill
+  (99 of 99 kills where the player stayed; 50-52 ticks in 97). They return to none of the 100 kills
+  after which the player left first. A new encounter
+  begins as the first did, Prime casting 4 ticks after the kings appear (98 of 99), except that Rex
+  walks up at once (97 of 99); the water creatures stay as they were. Here each comes back as a
+  new orb encounter (its own kill count and loot), only while the player still holds the orb.
+- **Water creatures and spinolyps:** the room's spinolyps (`dagannoth_water_creature_1x*`) never
+  appear during an Echo encounter (none on any Echo tick of the fourteen recordings); the Echo
+  creatures (named "Spinolyp" in the cache) only spit poison.
+- **Prayer flicking:** each king's hit is blocked by the protection prayer up on his own attack tick,
+  not on the tick it lands: of the shots in 89 cast with the prayer up and landing with it down,
+  Prime's were all blocked (20 of 20), Supreme's too (335 of 335), and Rex's melee lands on his attack tick (319
+  of 319 blocked). Prime's and Supreme's shots can land together, but magic, missiles and melee on
+  three consecutive ticks block all three. The engine reads an NPC's hit the same way.
 
 ### Loot, simulated against the recordings
 
@@ -241,9 +258,6 @@ Ours:
   recorded from 13 tiles); none of the kings is ever tolerant.
 - The volley sizes are drawn evenly from 89's ranges, and the creature for each glob at random; the
   creatures wander 2 tiles from their homes and never attack or take damage.
-- A rotation earned while another waits takes the next cycle.
-- The kings don't come back while the player stays in the room after a kill (live respawns them
-  there; those encounters start with Rex moving at once): each Echo is a new orb encounter.
 - Credit for damage to a king lasts the engine's 60 seconds, so a king hit only early in a long
   fight may not drop.
 

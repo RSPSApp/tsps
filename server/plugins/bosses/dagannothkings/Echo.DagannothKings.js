@@ -4,8 +4,9 @@
  * dressed by EchoBosses in their Echo appearance and Wiki statistics, in a private copy of the
  * public lair, fighting as one encounter (EchoFight.DagannothKings.js): a shared pool of
  * hitpoints, one attack cycle, rotating prayers, the water creatures' poison and the enrage.
- * The room's spinolyps are not there: the Echo's water creatures take their place. The ordinary
- * public and Slayer lairs are unchanged. See docs/dagannoth-kings.md.
+ * The room's spinolyps are not there: the Echo's water creatures take their place. While the
+ * player stays in the room with the orb, the kings come back 50 ticks after each kill as a new
+ * encounter. The ordinary public and Slayer lairs are unchanged. See docs/dagannoth-kings.md.
  */
 const Common = require("./Common.DagannothKings");
 const Hud = require("./Hud.DagannothKings");
@@ -42,13 +43,28 @@ function spawnCreatures(session, random) {
   }
 }
 
+/** The three kings at their spawns, dressed as the session's encounter's Echo actors. */
+function spawnKings(session) {
+  const { player } = session;
+  session.npcs = []; session.kings = {};
+  for (const role of KING_ORDER) {
+    const [x, y, z] = ECHO.spawns[role], npc = Common.api.spawnNpc({ id: KINGS[role], x, y, z, owner: player, wanderRadius: 0 });
+    if (!npc) throw new Error("Echo King could not spawn");
+    npc.__echoKings = session; npc.__echoKingRole = role; npc.__skipDefaultRespawn = true;
+    session.area.add(npc); session.npcs.push(npc); session.kings[role] = npc;
+    const configure = { player, boss: BOSS, role, npc, token: session.token, configured: false };
+    Common.api.emitCustomEvent("echo-boss:configure", configure);
+    if (!configure.configured) throw new Error("Echo King could not be configured");
+  }
+}
+
 function start(request) {
   if (request.boss !== BOSS || request.handled) return;
   request.handled = true; const { player } = request;
   if (sessions.has(player)) return;
   const claim = { player, boss: request.boss, token: null }; Common.api.emitCustomEvent("echo-boss:claim", claim);
   if (!claim.token) return;
-  const session = { player, token: claim.token, area: null, npcs: [], kings: {}, ended: false, completed: false, fight: null };
+  const session = { player, token: claim.token, area: null, npcs: [], kings: {}, ended: false, completed: false, fight: null, random: request.random };
   const { PrivateArea, Boundary } = Common.core, b = Common.PUBLIC_LAIR;
   class EchoKingsArea extends PrivateArea {
     constructor() { super([new Boundary(b.minX, b.maxX, b.minY, b.maxY, 0)]); }
@@ -69,15 +85,7 @@ function start(request) {
   }
   try {
     session.area = new EchoKingsArea();
-    for (const role of KING_ORDER) {
-      const [x, y, z] = ECHO.spawns[role], npc = Common.api.spawnNpc({ id: KINGS[role], x, y, z, owner: player, wanderRadius: 0 });
-      if (!npc) throw new Error("Echo King could not spawn");
-      npc.__echoKings = session; npc.__echoKingRole = role; npc.__skipDefaultRespawn = true;
-      session.area.add(npc); session.npcs.push(npc); session.kings[role] = npc;
-      const configure = { player, boss: request.boss, role, npc, token: session.token, configured: false };
-      Common.api.emitCustomEvent("echo-boss:configure", configure);
-      if (!configure.configured) throw new Error("Echo King could not be configured");
-    }
+    spawnKings(session);
     session.onComplete = (killed) => complete(session, killed);
     EchoFight.begin(session, request.random);
     spawnCreatures(session, request.random ?? Math.random);
@@ -99,6 +107,36 @@ function complete(session, killed) {
   session.completed = true;
   Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token,
     npcs: session.npcs, location: killed.getLocation(), privateArea: session.area });
+  const { Task, TaskManager } = Common.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(Math.max(1, ECHO.respawn.afterKillTicks - ECHO.death.completeAfterTicks), null, false); }
+    execute() { this.stop(); respawn(session); }
+  })());
+}
+
+/**
+ * The kings come back to a player who stayed in the room: a new encounter (its own orb claim,
+ * kill and loot), Rex walking up at once. The water creatures stay as they are.
+ */
+function respawn(session) {
+  const { player } = session;
+  if (session.ended || player.getPrivateArea?.() !== session.area || player.getHitpoints() <= 0) return;
+  Common.api.emitCustomEvent("echo-boss:release", { player, token: session.token });
+  const claim = { player, boss: BOSS, token: null }; Common.api.emitCustomEvent("echo-boss:claim", claim);
+  session.token = claim.token;
+  if (!claim.token) return;
+  const creatures = session.fight?.creatures ?? [];
+  try {
+    session.completed = false;
+    spawnKings(session);
+    EchoFight.begin(session, session.random, { respawned: true });
+    for (const creature of creatures) session.fight.addCreature(creature.npc, creature.submerged);
+    Hud.show(player, session.kings.supreme);
+  } catch (error) {
+    Common.api.log?.(String(error));
+    player.moveTo(Common.location(Common.OUTSIDE_TILE));
+    end(session);
+  }
 }
 
 /** The player's hit on a king, as it is rolled. */
@@ -135,4 +173,4 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 module.exports = attach;
-module.exports._test = { start, sessions, end, recover, complete, hitQueued, damageApplied, kingDied };
+module.exports._test = { start, sessions, end, recover, complete, respawn, hitQueued, damageApplied, kingDied };

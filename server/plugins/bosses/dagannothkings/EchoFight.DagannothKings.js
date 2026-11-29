@@ -10,8 +10,8 @@
  *   the tick after that, then two quiet ticks. A king who can't attack on his tick (Rex still
  *   walking up) waits for his tick of a later cycle. Rex stands for 5 ticks, then walks up,
  *   through the other kings if they are in his way.
- * - Two kings pray against all three styles; Supreme starts unprotected. Every 250 damage the
- *   prayers move on, at the start of the next cycle: Rex is left unprotected next, then Prime,
+ * - Two kings pray against all three styles; Supreme starts unprotected. Once 250 damage has been
+ *   dealt since the prayers last moved, they move on at the start of the next cycle: Rex is left unprotected next, then Prime,
  *   then Supreme again. The cave rumbles and, a tick later, the water creatures round the room
  *   spit poison: one glob at the player's tile, the rest at random floor tiles.
  * - At 350 hitpoints they enrage: all three drop their prayers and the creatures spit the tick
@@ -40,8 +40,10 @@ function unprotectedAfter(rotations) {
 }
 
 class EchoFight {
-  constructor(session, random = Math.random) {
+  constructor(session, random = Math.random, { respawned = false } = {}) {
     this.session = session;
+    /** Kings back in the room after a kill: Rex walks up at once. */
+    this.respawned = respawned;
     this.player = session.player;
     this.kings = session.kings;
     this.core = Common.core;
@@ -54,6 +56,8 @@ class EchoFight {
     /** The player's damage as it is dealt (when each hit is rolled, before it lands). */
     this.dealt = 0;
     this.rotations = 0;
+    /** Damage dealt when the prayers last moved: the next change counts from there. */
+    this.dealtAtRotation = 0;
     this.rotationDue = false;
     this.enraged = false;
     this.volleys = 0;
@@ -75,9 +79,11 @@ class EchoFight {
       king.setFlag(this.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
       this.pray(king, ECHO.prayers.protectedAtStart.includes(role));
     }
-    // Rex stands for his first ticks, then walks up.
-    this.kings.rex.getMovementQueue?.()?.setBlockMovement?.(true);
-    this.at(ECHO.rexMovesTicks, () => this.kings.rex.getMovementQueue?.()?.setBlockMovement?.(false));
+    // Rex stands for his first ticks, then walks up; back after a kill, he walks up at once.
+    if (!this.respawned) {
+      this.kings.rex.getMovementQueue?.()?.setBlockMovement?.(true);
+      this.at(ECHO.rexMovesTicks, () => this.kings.rex.getMovementQueue?.()?.setBlockMovement?.(false));
+    }
     this.engage();
     this.alignAttacks();
   }
@@ -149,7 +155,7 @@ class EchoFight {
 
   // ------------------------------------------------------------------ the shared pool
 
-  /** The player's hit on a king as it is rolled: every 250 dealt moves the prayers on, next cycle. */
+  /** The player's hit on a king as it is rolled: 250 dealt since the last change moves the prayers on, next cycle. */
   onHitQueued(hit) {
     if (this.over || this.enraged) return;
     this.countDealt(this.dealt + Math.max(0, hit.getTotalDamage?.() ?? 0));
@@ -159,7 +165,7 @@ class EchoFight {
   countDealt(dealt) {
     this.dealt = Math.max(this.dealt, dealt);
     const { damagePerRotation, rotations } = ECHO.prayers;
-    if (!this.enraged && this.rotations < rotations && this.dealt >= damagePerRotation * (this.rotations + 1)) this.rotationDue = true;
+    if (!this.enraged && this.rotations < rotations && this.dealt - this.dealtAtRotation >= damagePerRotation) this.rotationDue = true;
   }
 
   /** A hit has come off one king's hitpoints, which are the pool's: the other two follow and show it. */
@@ -194,9 +200,13 @@ class EchoFight {
     return this.kings[role].getHeadIcon() === ECHO.prayers.headIcon;
   }
 
-  /** The prayers move on: the king who was open prays again and sends the next one's prayer off. */
+  /**
+   * The prayers move on: the king who was open prays again and sends the next one's prayer off.
+   * Damage past the 250 doesn't carry over to the next change.
+   */
   rotate() {
     this.rotationDue = false;
+    this.dealtAtRotation = this.dealt;
     const from = unprotectedAfter(this.rotations);
     this.rotations++;
     const to = unprotectedAfter(this.rotations);
@@ -204,8 +214,6 @@ class EchoFight {
     this.pray(this.kings[to], false);
     this.transfer(from, [to]);
     this.at(ECHO.volley.afterRotationTicks, () => this.volley());
-    // A rotation earned before the last one landed waits for the next cycle.
-    if (this.rotations < ECHO.prayers.rotations && this.dealt >= ECHO.prayers.damagePerRotation * (this.rotations + 1)) this.rotationDue = true;
   }
 
   enrage() {
@@ -433,8 +441,8 @@ function shotHit(npc, target, role, method) {
 }
 
 /** The fight for an encounter, on its own tick task. */
-function begin(session, random) {
-  const fight = new EchoFight(session, random);
+function begin(session, random, options) {
+  const fight = new EchoFight(session, random, options);
   session.fight = fight;
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {

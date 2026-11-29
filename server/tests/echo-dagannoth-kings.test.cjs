@@ -221,6 +221,23 @@ test("250 dealt moves the prayers on at the next cycle's start: Supreme prays, R
   assert.ok(log.filter((e) => e[1] === "loc" && e[0] === 14 && e[2] === 55813).length > 0, "the poison lands 4 ticks on");
 });
 
+test("the next change counts 250 from the last one: damage past the 250 doesn't carry over", () => {
+  const { kings, damage, run } = setup();
+  const open = () => ["prime", "supreme", "rex"].filter((role) => kings[role].headIcon !== ICON);
+  run(6);
+  damage(kings.supreme, 400);
+  run(9);
+  assert.deepEqual(open(), ["rex"], "the first change, at 400 dealt");
+  damage(kings.rex, 200);
+  run(19);
+  assert.deepEqual(open(), ["rex"], "600 dealt is past 500, but only 200 since the change");
+  damage(kings.rex, 50);
+  run(23);
+  assert.deepEqual(open(), ["rex"], "not before Prime's next tick");
+  run(24);
+  assert.deepEqual(open(), ["prime"], "250 since the change: the prayers move on at Prime's tick");
+});
+
 test("the open king goes Supreme, Rex, Prime, then round again, up to six changes", () => {
   assert.equal(ECHO.prayers.rotations, 6);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(EchoFight.unprotectedAfter), ["supreme", "rex", "prime", "supreme", "rex", "prime"]);

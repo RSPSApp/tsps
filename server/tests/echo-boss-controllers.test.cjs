@@ -138,6 +138,28 @@ test('the three Kings share one pool of hitpoints, and the encounter completes o
   const completed=events.filter(row=>row.name==='echo-boss:completed');assert.equal(completed.length,1);assert.equal(completed[0].event.npcs.length,3);
   for(let i=0;i<5;i++)fightTask.execute();assert.equal(events.filter(row=>row.name==='echo-boss:completed').length,1);
 });
+test('the Kings come back 50 ticks after the kill to a player who stays, as a new encounter; not to one who left',()=>{
+  const kill=()=>{
+    const p=player('dagannoth-kings');emit('echo-boss:start',{player:p,boss:'dagannoth-kings'});const session=Kings._test.sessions.get(p);
+    const fightTask=tasks.find(task=>task.execute);const [,,supreme]=session.npcs;
+    supreme.hp=0;emit('combat:damage-applied',{target:supreme,hit:{getHealthLost:()=>1800,getAttacker:()=>p}});
+    for(let i=0;i<3;i++)fightTask.execute();
+    return {p,session,first:session.token,kings:[...session.npcs],respawnTask:tasks.at(-1)};
+  };
+  const {p,session,first,kings,respawnTask}=kill();
+  assert.equal(events.filter(row=>row.name==='echo-boss:completed').length,1);
+  assert.equal(respawnTask.getDelay?.()??respawnTask.delay,CommonKings.ECHO.respawn.afterKillTicks-CommonKings.ECHO.death.completeAfterTicks,'50 ticks after the kill');
+  const creatures=spawned.filter(npc=>npc.__echoKingsCreature).length;
+  respawnTask.execute();
+  assert.deepEqual(events.filter(row=>row.name==='echo-boss:release').map(row=>row.event.token),[first],'the killed encounter is released');
+  assert.notEqual(session.token,first,'a new orb claim');
+  assert.equal(session.npcs.length,3);assert.ok(session.npcs.every(npc=>!kings.includes(npc)&&npc.hp===1800&&npc.area===session.area));
+  assert.equal(spawned.filter(npc=>npc.__echoKingsCreature).length,creatures,'the water creatures stay');
+  assert.equal(session.fight.respawned,true,'Rex walks up at once');assert.equal(session.fight.creatures.length,creatures);
+  Kings._test.end(session);events.length=0;tasks.length=0;spawned.length=0;
+  const gone=kill();gone.session.area.postLeave(gone.p);gone.respawnTask.execute();
+  assert.equal(events.filter(row=>row.name==='echo-boss:claim').length,1,'no new claim once the player has left');
+});
 test('Echo Queen uses canonical style maxima while retaining ordinary PendingHit processing',()=>{
   const p=player('kalphite-queen');emit('echo-boss:start',{player:p,boss:'kalphite-queen'});const npc=Queen._test.sessions.get(p).npc;
   const originalHit=core.PendingHit,originalMisc=core.Misc;

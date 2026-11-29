@@ -36,7 +36,7 @@ Newest first.
 - **open** `shadow_maj_seer_choice` is 2 for the bribe (captured). 1 for the plea is a guess.
 - **open** Live rebuilds a second copy of the room for the leg throw; the server stays in the first.
 - **fixed** The miniquest did not exist: General Khazard, the scouts and the cave crack had no
-  behaviour, and the Khazard ghost stayed hidden with a ring of visibility on (`shadow_maj_visibility`).
+  behaviour, and the Khazard ghost stayed hidden with a ring of visibility on (`shadow_maj_visibility`). Fixed in #7017.
 
 ## Runs
 

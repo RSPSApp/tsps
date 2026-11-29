@@ -9115,6 +9115,11 @@
           "wiki": "https://oldschool.runescape.wiki/w/The_Dig_Site",
           "implementedIn": [
             "server/plugins/quests/quests/DigSite.Quest.js",
+            "server/plugins/quests/digsite/State.DigSite.js",
+            "server/plugins/quests/digsite/Exams.DigSite.js",
+            "server/plugins/quests/digsite/Finds.DigSite.js",
+            "server/plugins/quests/digsite/Shafts.DigSite.js",
+            "server/plugins/quests/digsite/Chemicals.DigSite.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -9125,6 +9130,7 @@
             "Main 3b61a15a8 (6 November 2026): #2611 Stop quests dead-ending on a full inventory or a lost item. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4093 Fix quest progression, temple repair, and bone shortbow combat.",
             "2026-11-24, main 74609edfe: The teddy search and panning errand are restored, panning coins survive the stack cap and a banked teddy blocks a second (https://github.com/RSPSApp/tsps/pull/4514, https://github.com/RSPSApp/tsps/pull/4770); the three students accept their lost items and give their answers, and the first exam no longer passes early (https://github.com/RSPSApp/tsps/pull/5804, https://github.com/RSPSApp/tsps/pull/5915). Verified by server/tests/dig-site-tray-teddy.test.cjs, server/tests/quest-reward-room-2.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-28: issue https://github.com/RSPSApp/tsps/issues/6215. The quest follows the live stages (varp 131): the examiner marks three real exams and hands out the certificates and trowel, students only teach answers (level 3 costs an opal), and the specimen jar, rock pick, level 3 talisman dig, Terry invitation, both winches, Doug, the explosive, the blast and the stone tablet are playable; the reward is 2 gold bars. Older saves move to the new stages at login. Verified by server/tests/dig-site-quest.test.cjs and a full MCP playthrough (docs/quests/the-dig-site/README.md). Not built: training, level 1 and level 2 digs, the curator reward for the level 3 certificate, camera shake and sound on the blast. Existing task statuses are unchanged.",
             "2026-11-28, #6653 follow-up: a Varrock Museum display case takes a find only after an archaeologist has seen it, and a find used on an archaeologist is the one assessed (rsprox 1723, 1757, 1843; docs/varrock-museum.md). Verified by server/tests/qh728-museum.test.cjs (24/24). The reported wrong-case acceptance was not reproduced. The Dig Site quest task statuses are unchanged."
           ],
           "taskDetails": [

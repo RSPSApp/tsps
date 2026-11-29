@@ -1,0 +1,217 @@
+/**
+ * The explosive: Doug's chest of powder, the barrel of liquid, Terry naming both, the mixing,
+ * and what happens to anyone who drops one.
+ */
+const S = require("./State.DigSite");
+
+const { STAGE, PAGE } = S;
+
+const CHEST_SHUT_ID = 2361; // digchestclosed
+const CHEST_OPEN_ID = 2360; // digchestopen
+/** The barrel multiloc (itdigsitebarrel) and the shut and open locs it shows. */
+const BARREL_IDS = new Set([2359, 17296, 17297]);
+const TERRY_NPC_ID = 3639;
+const CHEST_LOCKED_SOUND = 2402; // RSProx 232/03231, tick 2416
+/** Wiki (Chest, Chemical powder): the chest stays open for three minutes. */
+const CHEST_OPEN_TICKS = 300;
+const MIX_XP = 2.5;
+
+/** Counts openings of the one chest, so an earlier opening's timer cannot shut a later one. */
+let chestOpenings = 0;
+
+const items = () => S.shared.core.ItemIdentifiers;
+const barrelOpen = (player) => player.getAttribute(S.BARREL_OPEN_ATTRIBUTE) === true;
+
+function play(player, npcId, variant) {
+  const { startTranscript } = require("../QuestRuntime");
+  startTranscript(S.shared.api, player, npcId, PAGE, variant);
+}
+
+const playOwn = (player, variant) => play(player, TERRY_NPC_ID, `making-a-discovery-creating-the-explosive-${variant}`);
+
+function replaceChest(from, to, at) {
+  const { GameObject, Location, MapObjects, ObjectManager } = S.shared.core;
+  const object = MapObjects.get(from, at);
+  if (!object) return;
+  ObjectManager.deregister(object, true);
+  ObjectManager.register(new GameObject(to, new Location(at.getX(), at.getY(), at.getZ()),
+    object.getType(), object.getFace(), object.getPrivateArea() ?? null), true);
+}
+
+function unlockChest(player, object) {
+  const { Task, TaskManager } = S.shared.core;
+  const at = object.getLocation().clone();
+  replaceChest(CHEST_SHUT_ID, CHEST_OPEN_ID, at);
+  const opening = ++chestOpenings;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(CHEST_OPEN_TICKS, false); }
+    execute() {
+      this.stop();
+      if (opening === chestOpenings) replaceChest(CHEST_OPEN_ID, CHEST_SHUT_ID, at);
+    }
+  })());
+}
+
+function openChest({ player, object, objectId }) {
+  if (objectId !== CHEST_SHUT_ID) return false;
+  if (S.held(player, items().CHEST_KEY_2)) {
+    unlockChest(player, object);
+  } else {
+    player.sendMessage("The chest is locked.");
+    player.getPacketSender().sendSound(CHEST_LOCKED_SOUND, 1, 0);
+  }
+  return true;
+}
+
+function closeChest({ object, objectId }) {
+  if (objectId !== CHEST_OPEN_ID) return false;
+  replaceChest(CHEST_OPEN_ID, CHEST_SHUT_ID, object.getLocation().clone());
+  return true;
+}
+
+function searchChest({ player, objectId }) {
+  if (objectId !== CHEST_OPEN_ID) return false;
+  const I = items();
+  if (S.stageOf(player) < STAGE.SHAFTS || S.owned(player, I.CHEMICAL_POWDER) || S.owned(player, I.AMMONIUM_NITRATE)) {
+    // No capture of an empty chest: the wording is ours.
+    player.sendMessage("You search the chest but find nothing.");
+  } else if (player.getInventory().getFreeSlots() === 0) {
+    player.getInventory().full();
+  } else {
+    player.getInventory().adds(I.CHEMICAL_POWDER, 1);
+    S.dialogue(player, S.itemBox(I.CHEMICAL_POWDER, "You find some unusual powder inside..."));
+  }
+  return true;
+}
+
+function openBarrel({ player, objectId }) {
+  if (!BARREL_IDS.has(objectId) || barrelOpen(player)) return false;
+  playOwn(player, "opening-the-barrel");
+  return true;
+}
+
+function searchBarrel({ player, objectId }) {
+  if (!BARREL_IDS.has(objectId)) return false;
+  playOwn(player, barrelOpen(player) ? "searching-the-barrel-2" : "searching-the-barrel");
+  return true;
+}
+
+function itemOnBarrel(player, itemId) {
+  const I = items();
+  if (itemId === I.TROWEL && !barrelOpen(player)) {
+    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
+    playOwn(player, "using-a-trowel-on-the-barrel");
+  } else if (itemId === I.VIAL && barrelOpen(player)) {
+    if (!S.takeOne(player, I.VIAL)) return false;
+    player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
+    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE, false);
+    playOwn(player, "using-a-vial-on-the-barrel");
+  } else {
+    return false;
+  }
+  return true;
+}
+
+function handleItemOnObject(event) {
+  if (BARREL_IDS.has(event.objectId)) event.handled = itemOnBarrel(event.player, event.itemId);
+}
+
+/** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */
+function identify(player, from, to) {
+  const inventory = player.getInventory();
+  const amount = S.stageOf(player) >= STAGE.COMPLETE ? inventory.getAmount(from) : Math.min(1, inventory.getAmount(from));
+  inventory.deleteNumber(from, amount);
+  for (let i = 0; i < amount; i++) inventory.adds(to, 1);
+}
+
+function handleItemOnNpc(event) {
+  const { player, itemId } = event;
+  if ((event.npcId ?? event.target?.getId?.()) !== TERRY_NPC_ID) return;
+  const I = items();
+  if (itemId === I.UNIDENTIFIED_LIQUID) {
+    identify(player, I.UNIDENTIFIED_LIQUID, I.NITROGLYCERIN);
+    playOwn(player, "identifying-the-liquid");
+  } else if (itemId === I.CHEMICAL_POWDER) {
+    identify(player, I.CHEMICAL_POWDER, I.AMMONIUM_NITRATE);
+    playOwn(player, "identifying-the-powder");
+  } else {
+    return;
+  }
+  event.handled = true;
+}
+
+/** Wiki (Mixed chemicals): the two reagents, then ground charcoal, then arcenia root. */
+function mixes() {
+  const I = items();
+  return [
+    { parts: [I.NITROGLYCERIN, I.AMMONIUM_NITRATE], product: I.MIXED_CHEMICALS, level: 6 },
+    { parts: [I.MIXED_CHEMICALS, I.GROUND_CHARCOAL], product: I.MIXED_CHEMICALS_2, level: 8 },
+    { parts: [I.MIXED_CHEMICALS_2, I.ARCENIA_ROOT], product: I.CHEMICAL_COMPOUND, level: 10 },
+  ];
+}
+
+function handleItemOnItem(event) {
+  const { player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot } = event;
+  const mix = mixes().find(({ parts: [a, b] }) =>
+    (a === usedItemId && b === usedWithItemId) || (a === usedWithItemId && b === usedItemId));
+  if (!mix || S.stageOf(player) < STAGE.SHAFTS) return;
+  event.handled = true;
+  const { Item, Skill } = S.shared.core;
+  if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < mix.level) {
+    player.sendMessage(`You need a Herblore level of ${mix.level} to mix these.`);
+    return;
+  }
+  const inventory = player.getInventory();
+  inventory.setItem(usedItemSlot, new Item(-1, 0));
+  inventory.setItem(usedWithItemSlot, new Item(mix.product, 1));
+  inventory.refreshItems();
+  player.getSkillManager().addExperiences(Skill.HERBLORE, MIX_XP);
+  if (mix.product === items().CHEMICAL_COMPOUND) playOwn(player, "adding-the-arcenia-root-to-the-mixed-chemicals");
+}
+
+/** Wiki (Nitroglycerin, Chemical compound, Mixed chemicals): none of them kills. */
+function explosives() {
+  const I = items();
+  const liquid = "Ow! The liquid exploded!";
+  return new Map([
+    [I.UNIDENTIFIED_LIQUID, { damage: 25, message: liquid }],
+    [I.NITROGLYCERIN, { damage: 35, message: "Ow! the nitroglycerin exploded!" }],
+    [I.MIXED_CHEMICALS, { damage: 45, message: liquid }],
+    [I.MIXED_CHEMICALS_2, { damage: 55, message: liquid }],
+    [I.CHEMICAL_COMPOUND, { damage: 65, message: "Ow! That really hurt!" }],
+  ]);
+}
+
+function dropExplosive(event) {
+  const explosive = explosives().get(event.itemId);
+  if (!explosive || event.dropToGround === false) return;
+  const { player, slot } = event;
+  const { HitDamage, HitMask } = S.shared.core;
+  event.handled = true;
+  player.getInventory().deleteAtSlot(slot, 1);
+  // Wiki: forced speech, and "at most reducing them to a single hitpoint", counting hits not yet landed.
+  player.forceChat(explosive.message);
+  const damage = Math.min(explosive.damage, player.getHitpointsAfterPendingDamage() - 1);
+  if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+}
+
+function emptyLiquid({ player, itemId, slot }) {
+  const I = items();
+  if (itemId !== I.UNIDENTIFIED_LIQUID) return false;
+  player.getInventory().setItem(slot, new S.shared.core.Item(I.VIAL, 1));
+  player.getInventory().refreshItems();
+  return true;
+}
+
+function attach(api) {
+  api.persistAttribute(S.BARREL_OPEN_ATTRIBUTE, false);
+  api.onObjectInteraction("Chest", { Open: openChest, Close: closeChest, Search: searchChest });
+  api.onObjectInteraction("Barrel", { Open: openBarrel, Search: searchBarrel });
+  api.onItemOnObject(handleItemOnObject);
+  api.onItemOnNpc(handleItemOnNpc);
+  api.onItemOnItem(handleItemOnItem);
+  api.onItemDropPolicy(dropExplosive);
+  api.onItemAction("Unidentified liquid", { Empty: emptyLiquid });
+}
+
+module.exports = { attach };

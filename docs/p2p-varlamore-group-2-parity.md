@@ -54,9 +54,11 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   unlocks it (sound 2419, plain box).
 - **Wolf den:** the den was never enterable before (the alpha was a public spawn nobody could
   reach). Entering crawls (11580) with the captured fades into a private den with the alpha at
-  its captured tile and the exit hidden (`opFlags` 0) until the alpha falls; the alpha calls one
-  pack wolf ("The dire wolf calls to its pack!"); its death sets meat 3 at once, the pack wolf
-  flees, and the exit opens.
+  its captured tile. The map's own `Cave` (54690) is the exit throughout, and leaving asks for
+  confirmation first (Wiki: "the Wolf Den requires confirmation to exit"); the exit is not
+  gated on the alpha, and the plugin no longer places a hidden instance duplicate. The alpha
+  calls one pack wolf ("The dire wolf calls to its pack!"); its death sets meat 3 at once and
+  the pack wolf flees.
 - **Recipe:** Emelio's menus show the current portions ("Adjust meat (currently at four
   portions).", "Four (current)."), set each portion varbit as chosen and speak the summary in
   words; 4/2/1/3 passes the taste test. Connoisseurs eat (829) and keep their own heads.

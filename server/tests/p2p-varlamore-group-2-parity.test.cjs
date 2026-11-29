@@ -460,7 +460,7 @@ test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes t
   p.manager.advance(); assert.match(p.text, /^Kuani! You did it/); assert.equal(p.varbits.get(11183), 4); assert.equal(h.quest.getStage(p), 4);
 });
 
-test('MAG wolf den: private den with the alpha, one pack call, the exit opening on the kill, and Alba sorting the meat (stage 6)', () => {
+test('MAG wolf den: private den with the alpha, one pack call, the exit always available with confirmation, and Alba sorting the meat (stage 6)', () => {
   const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 1 << 11);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith("Okay, I'll head over there")); assert.equal(p.varbits.get(11184), 2);
   h.continueUntil(p, () => !p.manager.getCurrent());
@@ -468,23 +468,33 @@ test('MAG wolf den: private den with the alpha, one pack call, the exit opening 
   assert.deepEqual(p.animations, [11580]); assert.equal(p.blocked, true);
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
   const alpha = h.npcs.find(npc => npc.id === N.DIRE_WOLF_ALPHA); assert.deepEqual([alpha.x, alpha.y, alpha.z], [1477, 9501, 1]);
-  const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
-  assert.equal(exitFrame().getOpFlags(), 0, 'no way out while the alpha lives');
+  assert.equal(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54691), false,
+    'the map Cave is the exit; no hidden instance duplicate');
   h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  // The den can always be left, before the alpha too, but asks first (Wiki).
+  h.namedObjects.get('Cave').Exit({ player: p });
+  assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1486, 9502, 1]);
   const resolved = target => h.hooks.onCombatHitResolved[0]({ target, attacker: p, hit: {} });
   hp(alpha, 70, 100); resolved(alpha); assert.equal(h.npcs.some(npc => npc.id === 13813), false);
   hp(alpha, 66, 100); resolved(alpha);
   const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
   assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
   hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
-  h.namedObjects.get('Cave').Exit({ player: p }); assert.equal(p.getLocation().getZ(), 1, 'the exit stays shut');
-  hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
+  hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3);
   assert.equal(pack.said, 'Aarrooooo!'); h.tick(3); assert.equal(pack.removed, true);
-  h.namedObjects.get('Cave').Exit({ player: p }); h.tick(2);
+  h.namedObjects.get('Cave').Exit({ player: p }); h.choose(p, 'Yes.'); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]); assert.equal(p.getArea(), null);
   h.tick(1); assert.equal(p.blocked, false);
   talkMag(h, p, 'Alba', N.ALBA); h.continueUntil(p, () => p.text.startsWith('Kuani! Thank you so much'));
   assert.equal(p.varbits.get(11184), 4); assert.equal(h.quest.getStage(p), 6);
+});
+
+test('MAG wolf den: a login inside the den is moved back outside rather than stranded without the scene', () => {
+  const { h, p } = mag(); h.quest.setStage(p, 4); p.attrs.set('meat-and-greet:vars', 4 << 7 | 2 << 11);
+  p.moveTo(new core.Location(1486, 9502, 1));
+  h.hooks.onPlayerLogin[0]({ player: p });
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1499, 3130, 0]);
 });
 
 test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portion menus, test kebab, Renata loves 4/2/1/3 (10)', () => {

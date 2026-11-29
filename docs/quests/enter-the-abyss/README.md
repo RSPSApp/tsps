@@ -5,7 +5,7 @@ status: passed
 tested: 2026-11-29
 tester: agent
 model: claude-sonnet-5-5
-commit: 419673da8c5a
+commit: b1de11d0872d
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to (walks skipped)

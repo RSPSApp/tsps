@@ -29,7 +29,7 @@ The doors are Gate of War, Rickety door, Oozing barrier and Portal of Death. The
 
 **Any answer passes.** The door gives that answer's response, and on its continue, opens. The capture shows this for a wrong answer.
 
-**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Rickety Door" or "Portal of Death", as captured. Floors 1 and 3 use their NPC's name, not captured. The lines are "To pass you must answer me this: …", then the options, then the response.
+**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Gate of War", "Rickety Door" or "Portal of Death", as captured (the Gate of War in rsprox 1723). Floor 3 uses its NPC's name, not captured. The lines are "To pass you must answer me this: …", then the options, then the response.
 
 **Passing a door:**
 
@@ -145,6 +145,10 @@ Floor 1 (the Vault of War) is multi-combat, and floors 2-4 are single-combat: a 
 ## Not modelled
 
 - **Solztun's `sos_brother_found` varbit (5639).** His transcript dialogue plays as for any NPC.
-- **Monster aggression** inside the Stronghold.
 - **The ladder warning's exact varbit meaning:** the capture shows it counting up. The "don't ask" choice is kept server-side.
-- **Messages not captured:** the Cradle when you have no inventory space, and the line when reclaiming boots (written without the emote part).
+- **Messages not captured:** the Cradle when you have no inventory space, the line when reclaiming boots (written without the emote part), and the portal's refusal.
+- **The first door's greeting:** live greets a player at the first Gate of War on their first pass with two door lines ("Greetings Adventurer. This place is kept safe by the spirits within the doors. …" and "Please pass through and begin your adventure, beware of the various monsters that dwell within."), then the player's "Oh my! I just got sucked through that door... what a weird feeling! …" (rsprox 1723 ticks 9506-9512, and 3275 ticks 373-377; Wiki, Transcript:Gate of War, revision 15407387). Here the player passes without it.
+- **The door questions' main-world flow:** the Wiki's door transcripts (Transcript:Gate of War, Rickety door, Oozing barrier and Portal of Death, revisions 15407387, 15407390, 15407394 and 15407396) have a wrong answer lead on to another random question, with only a correct one passing, two random tips (a rumble and screen shake, then a line on Jagex Accounts or on two-factor authentication), and 35 questions, among them "Who is it okay to share my account with?" and "How do I set up two-factor authentication for my Old School RuneScape account?". This module follows the full-run capture, where any answer passes after its response, and has 33 questions. The other questions' wording follows the Wiki's Doors table; the transcripts have some of it corrected (for example "verified" for "varified").
+- **Arrival timing:** counted from the arrival, the doors, the portals, the entrance and the ladders down act a tick earlier than in rsprox 1723 and 3211, which show the arrive delay the ropes and the Bone Chain follow (above).
+- **Floor 4's skeletons** (2520-2526) hit at most 1: the NPC data has no max hit for them, and the Wiki only gives "max hit = 10?" (Skeleton (Stronghold of Security), revision 15215935).
+- **The Notice** (`sos_thankplayers`, 7054, at 2349,5211) does nothing on Read. Live opens a scroll (221) headed "Thanks to the following who made an offering:" with a list of names (rsprox 3211, ticks 643-656).

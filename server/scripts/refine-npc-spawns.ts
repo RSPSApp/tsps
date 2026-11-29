@@ -16,9 +16,9 @@
 // npc-spawn-refine.cjs). When the NPC stood still in at least 90% of its sightings, the spawn
 // stops wandering (wanderRadius 0), and when more than half of those sightings agree on its facing
 // (NPCs that serve players turn towards them, so agreement is lower for them) and that differs
-// from what it gets now, it gets that direction. An NPC that walks and can't be attacked gets the
-// wanderRadius 90% of its sightings stayed within (at least 1), when that's less than it has now
-// (the loader's default is 5). Sites the capture
+// from what it gets now, it gets that direction. An NPC that walks and can't be attacked gets, as
+// its wanderRadius, the farthest any site of it was walked from (`range_max`, at least 1), when
+// that's less than it has now (the loader's default is 5). Sites the capture
 // index labels (followers, roaming NPCs, props, instances, special worlds) change nothing, except
 // that an "unnamed" multinpc parent (Aubury) still gets its wanderRadius. Nothing is added or removed.
 //
@@ -29,7 +29,7 @@ import path = require("path");
 import { CachePipeline } from "../src/main/typescript/elvarg/game/cache/CachePipeline";
 import { CacheDefinitions } from "../src/main/typescript/elvarg/game/cache/CacheDefinitions";
 
-const { DIRECTIONS, pairSpawns, changesFor } = require("./npc-spawn-refine.cjs");
+const { DIRECTIONS, pairSpawns, changesFor, widestRanges } = require("./npc-spawn-refine.cjs");
 
 const DEFAULT_SPAWNS = path.resolve(__dirname, "../data/definitions/npc-spawns.json");
 /** The cache's spawnDirection counts from north-west; a spawn's direction from south-west (as the loader converts it). */
@@ -75,12 +75,15 @@ async function main() {
     if (format(spawns) !== source) throw new Error(`${spawnsFile} isn't in the expected one-spawn-per-line format; not touching it`);
     const sites = JSON.parse(fs.readFileSync(sitesFile, "utf8")).sites.filter((site: any) => Number.isInteger(site.id));
 
+    const widest = widestRanges(sites);
+    if (!widest.size) console.log("The sites have no range_max, so no wander range changes: re-index the captures.");
     const pairs = pairSpawns(spawns.filter((spawn) => Number.isInteger(spawn.id)), sites, reach);
     const changed = new Map<any, any>();
     for (const { spawn, site } of pairs) {
         const cacheDirection = (CacheDefinitions.getNpc(spawn.id) as any)?.spawnDirection ?? 6;
         const changes = changesFor(spawn, site, {
             minWatched, facing: minFacing, defaultDirection: CACHE_TO_SPAWN_DIRECTION[cacheDirection & 7], attackable: isAttackable(spawn.id),
+            widest: Math.max(widest.get(spawn.id) ?? 0, widest.get(site.id) ?? 0),
         });
         const wanders = (changes.wanderRadius ?? 0) > 0;
         if (only === "still") { delete changes.direction; if (wanders) delete changes.wanderRadius; }

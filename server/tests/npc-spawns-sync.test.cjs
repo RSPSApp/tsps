@@ -207,6 +207,10 @@ test("reads the Wiki's coordinate forms", () => {
   assert.deepEqual(parsePoint('x:2580,y:8589'), { x: 2580, y: 8589 });
   assert.deepEqual(parsePoint('2615,8625'), { x: 2615, y: 8625 });
   assert.equal(parsePoint('zoom=3'), null);
+  // Frost Crab's LocLine carries marker options after the coordinate; the point still counts.
+  assert.deepEqual(parsePoint('x:1704,y:9631,icon:bluePin,title:Small version'), { x: 1704, y: 9631 });
+  assert.deepEqual(parsePoint('x:1718,y:9610,title:Large version'), { x: 1718, y: 9610 });
+  assert.equal(parsePoint('title:Small version'), null);
   // Cormac: a square around one tile; Mortimer: named coordinates on a plane.
   assert.deepEqual(parseInfoboxMaps('|map = {{Map|2576,2253|mtype=square|r=3|zoom=3}}'),
     [{ version: null, points: [{ x: 2576, y: 2253 }], plane: 0, mapId: null }]);

@@ -5,7 +5,9 @@
 
 /** "x:2580,y:8589" or "2580,8589" -> { x, y }; anything else -> null. */
 function parsePoint(text) {
-  const match = String(text).trim().match(/^(?:x:)?\s*(\d+)\s*,\s*(?:y:)?\s*(\d+)$/);
+  // A LocLine coordinate may carry marker options after it:
+  // "x:1704,y:9631,icon:bluePin,title:Small version". They are not coordinates.
+  const match = String(text).trim().match(/^(?:x:)?\s*(\d+)\s*,\s*(?:y:)?\s*(\d+)(?:\s*,\s*[a-z]+\s*:[^,]*)*$/i);
   return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
 }
 

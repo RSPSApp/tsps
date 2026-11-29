@@ -1653,6 +1653,9 @@ export class CombatFactory {
         }
     }
 
+    /** Ticks an NPC's own attack must have been due before a second player's hit turns it (single-way combat). */
+    private static readonly SINGLE_WAY_RETARGET_TICKS = 8;
+
     static handleRetaliation(attacker: Mobile, target: Mobile) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
@@ -1686,7 +1689,21 @@ export class CombatFactory {
             currentTarget.isNpc() &&
             currentTarget.getAsNpc().getOwner() == null;
 
-        if (!hasActiveDifferentTarget || npcCanRetargetInMulti || npcLeavesNpcFight) {
+        // In single-way combat an NPC set on one player turns on another who hits it once its own attack has
+        // been due for 8 ticks: on the first hit at least its attack speed + 8 ticks after its last attack.
+        // Until then it keeps its target, and the hitter's hold (canAttackPermission) keeps it from attacking
+        // them. rsprox captures, last attack -> hits without a turn -> turn: 225/01611 t170 -> 174, 178 -> 182;
+        // 229/02787 t765 -> 769, 773 -> 777; 227/01718 t7873 -> 7880 -> 7885. docs/single-combat.md.
+        // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8; and one that
+        // never attacked (a safespotted one) has only its flinch to wait out, 8 ticks past it.
+        const npcTurnsInSingle =
+            target.isNpc() &&
+            attacker.isPlayer() &&
+            currentTarget != null &&
+            currentTarget.isPlayer() &&
+            target.getCombat().ticksSinceAttackReady() >= CombatFactory.SINGLE_WAY_RETARGET_TICKS;
+
+        if (!hasActiveDifferentTarget || npcCanRetargetInMulti || npcLeavesNpcFight || npcTurnsInSingle) {
             let auto_ret = false;
             if (target.isPlayer()) {
                 // combat:no-retaliate: a player mid-action that ignores hits (chopping an Ent trunk).
@@ -1712,10 +1729,13 @@ export class CombatFactory {
             // (playerhit_n_retaliate / pvp_retaliate), not just NPCs
             // (npc_default_retaliate) - restricting it to NPCs let players counter
             // on the very next tick regardless of weapon speed.
+            // An NPC turning from one player to another in single-way combat flinches too (the captures above:
+            // the turn at t182 and the attack at 184, 7885 and 7887).
             if (
                 currentTarget == null ||
                 currentTarget.getHitpoints() <= 0 ||
-                !currentTarget.isRegistered()
+                !currentTarget.isRegistered() ||
+                (npcTurnsInSingle && hasActiveDifferentTarget && !npcCanRetargetInMulti)
             ) {
                 const attackSpeed = Math.max(
                     1,

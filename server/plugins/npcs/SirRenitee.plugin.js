@@ -203,6 +203,14 @@ function onAction(event) {
   changeCrest(event.player, crest);
 }
 
+/**
+ * `sir-renitee:crest` { player, crest }: the crest he has assigned, or null before he has (the
+ * heraldry stands in Construction ask; it doesn't pick one).
+ */
+function reportCrest(event) {
+  event.crest = event.player.getAttribute(CREST_ATTRIBUTE) ?? null;
+}
+
 function bind(registry) {
   api = registry;
   core = registry.core;
@@ -211,6 +219,7 @@ function bind(registry) {
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onCustomEvent("npc-dialogue:choice", onChoice);
   api.onCustomEvent("npc-dialogue:action", onAction);
+  api.onCustomEvent("sir-renitee:crest", reportCrest);
 }
 
 module.exports = {

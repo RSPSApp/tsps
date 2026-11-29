@@ -638,9 +638,12 @@ stand and every dresser, Haircut opens the makeover interface on hair (the haird
 one of five held player lines, each with its own chathead anim ("Looking good!" 567, "Do I look
 okay?" 575, "How about this?" 554, "Hmm, how do I look?" 588, "Hmm..." 592), then three ticks
 later "Select an option": "Change hair", "Change facial hair" (each opens that category) or
-"Finish". Preen on the plain shaving stand is only "Looking good!" (567) with a continue. Ours:
-Shave opening facial hair (no Shave click is recorded; the hairdressers' Shave and Preen's "Change
-facial hair" both open it), the hairdressers' hat refusal applying here, and guests using them.
+"Finish". World clicks during those three ticks are dropped, not replayed after them (a second
+Preen at t7389 got no response, and the menu came at t7390, three ticks after the first). Preen on the plain shaving
+stand is only "Looking good!" (567) with a continue. Ours: Shave opening facial hair (no Shave click
+is recorded; the hairdressers' Shave and Preen's "Change facial hair" both open it), the
+hairdressers' hat refusal applying here, guests using them, and a walk click during the wait being
+dropped like the rest (no walk-off is recorded).
 
 Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
 doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`

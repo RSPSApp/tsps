@@ -76,10 +76,17 @@ function ownerInBedroom(t, piece) {
   return { player, sent, house: House.houseFor(player) };
 }
 
+// As the network does (NetworkBuilder.dispatch): a world click during a content-held full stall is
+// dropped before anything sees it or closes the chatbox.
+function worldInput(player) {
+  return !player.getCombat().isHeldStall();
+}
+
 function click(player, object, clickType) {
   const at = object.getLocation();
-  const event = { player, object, objectId: object.getId(), clickType, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
-  PM.emitObjectInteraction(event); // the real dispatcher: before-hooks, then House's furniture actions
+  const event = { player, object, objectId: object.getId(), clickType, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false, dropped: false };
+  if (!worldInput(player)) return { ...event, dropped: true };
+  PM.emitObjectInteraction(event);
   return event;
 }
 
@@ -90,7 +97,7 @@ function drawn(house, id) {
 }
 
 function ticks(count) {
-  for (let i = 0; i < count; i++) core.TaskManager.process();
+  for (let i = 0; i < count; i++) { core.World.processCycle++; core.TaskManager.process(); }
 }
 
 function choose(player, option) {
@@ -152,12 +159,44 @@ test("Preen's Change hair and Change facial hair open those categories; Finish o
   }
 });
 
-test("walking away during the held line cancels the menu", (t) => {
-  const { player, house } = ownerInBedroom(t, "MAHOGANY_DRESSER");
-  click(player, drawn(house, DRESSERS.MAHOGANY_DRESSER), 1);
-  player.getMovementQueue().walkToReset();
-  ticks(4);
-  assert.equal(MultiChatboxPrompt.getPending(player), null);
+test("a second Preen during the held line is dropped; the menu still opens three ticks after the first (rec 2610 t7387-7390)", (t) => {
+  const { player, sent, house } = ownerInBedroom(t, "OAK_DRESSER");
+  const dresser = drawn(house, DRESSERS.OAK_DRESSER);
+  click(player, dresser, 1);
+  ticks(2);
+  assert.equal(click(player, dresser, 1).dropped, true);
+  assert.equal(sent.filter((entry) => "line" in entry).length, 1, "one line");
+  assert.equal(sent.filter((entry) => "seq" in entry).length, 1, "one pose");
+  ticks(1);
+  assert.deepEqual(MultiChatboxPrompt.getPending(player)?.options, ["Change hair", "Change facial hair", "Finish"]);
+  sent.length = 0;
+  click(player, dresser, 1); // the menu is up: answered, as t7391 is
+  assert.equal(sent.filter((entry) => "line" in entry).length, 1);
+});
+
+test("Haircut during the held line is dropped: no makeover under the Preen menu", (t) => {
+  const { player, sent, house } = ownerInBedroom(t, "FANCY_TEAK_DRESSER");
+  const dresser = drawn(house, DRESSERS.FANCY_TEAK_DRESSER);
+  click(player, dresser, 1);
+  ticks(1);
+  assert.equal(click(player, dresser, 2).dropped, true);
+  ticks(2);
+  assert.equal(sent.some((entry) => entry.modal === MAKEOVER), false);
+  assert.ok(MultiChatboxPrompt.getPending(player), "the Preen menu");
+});
+
+test("a walk click during the held line is dropped too (ours): the menu still opens, then the mirror answers again", (t) => {
+  const { player, sent, house } = ownerInBedroom(t, "MAHOGANY_DRESSER");
+  const dresser = drawn(house, DRESSERS.MAHOGANY_DRESSER);
+  click(player, dresser, 1);
+  ticks(1);
+  assert.equal(worldInput(player), false, "the walk is dropped");
+  ticks(2);
+  assert.ok(MultiChatboxPrompt.getPending(player), "the Preen menu");
+  assert.equal(worldInput(player), true, "walking works once the menu is up");
+  sent.length = 0;
+  click(player, dresser, 2);
+  assert.ok(sent.some((entry) => entry.modal === MAKEOVER), "Haircut answers after the wait");
 });
 
 test("Preen on the plain shaving stand is only 'Looking good!' with a continue: no pose, no menu", (t) => {

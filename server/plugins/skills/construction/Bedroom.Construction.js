@@ -13,13 +13,13 @@ const Instance = require("./Instance.Construction");
 const MIRRORS = new Set(["OAK_SHAVING_STAND", "OAK_DRESSER", "TEAK_DRESSER", "FANCY_TEAK_DRESSER", "MAHOGANY_DRESSER", "GILDED_DRESSER"]);
 const PLAIN_STAND = "SHAVING_STAND";
 const POSE = Ids.seq("poh_pose_at_dresser");
-// Each line with the chathead anim it always came with (rec 2610, 20 Preens).
+// Each line with the chathead anim it always came with (rec 2610, 20 Preens: 567, 575, 554, 588, 592).
 const PREEN_LINES = [
-  ["Looking good!", 567],
-  ["Do I look okay?", 575],
-  ["How about this?", 554],
-  ["Hmm, how do I look?", 588],
-  ["Hmm...", 592],
+  ["Looking good!", Ids.seq("chathap1")],
+  ["Do I look okay?", Ids.seq("chatcon1")],
+  ["How about this?", Ids.seq("chatquiz1")],
+  ["Hmm, how do I look?", Ids.seq("chatneu1")],
+  ["Hmm...", Ids.seq("chatshifty1")],
 ];
 const PLAIN_LINE = PREEN_LINES[0];
 const MENU_TICKS = 3;
@@ -51,7 +51,13 @@ function preen(player) {
   // The line holds its continue back; the menu replaces it unless something else took the chatbox.
   const line = new ActionDialogue(0, { execute: () => {
     new PlayerDialogue(0, text, head).sendHeld(player);
-    TaskManager.submit(new CountdownTask(player.getIndex(), MENU_TICKS, () => {
+    // The wait holds the player: world clicks made in it are dropped, not replayed after it (rec
+    // 2610: a second Preen at t7389 got no response, and the menu came at t7390, three ticks after
+    // the first). Walking is dropped with them (ours: no walk-off is recorded). The countdown has
+    // its own key, so nothing that cancels the player's tasks can leave the stall held.
+    player.getCombat().holdFullStall(false);
+    TaskManager.submit(new CountdownTask({}, MENU_TICKS, () => {
+      player.getCombat().releaseFullStall();
       if (manager.getCurrent?.() === line) preenMenu(player);
     }));
   } }, true);

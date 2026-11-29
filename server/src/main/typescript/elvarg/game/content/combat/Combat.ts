@@ -730,6 +730,14 @@ export class Combat {
         return Math.max(0, this.nextAttackCycle - World.getProcessCycle());
     }
 
+    /**
+     * Ticks since this character could next have attacked (its last attack plus its speed, or a flinch);
+     * negative while that still lies ahead. One that never attacked has been ready all along.
+     */
+    public ticksSinceAttackReady(): number {
+        return World.getProcessCycle() - this.nextAttackCycle;
+    }
+
     public willAttackBeReadyIn(ticks: number): boolean {
         return this.getAttackDelay() <= Math.max(0, ticks | 0);
     }

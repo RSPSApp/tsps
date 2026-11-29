@@ -50,7 +50,7 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   bank-for-5-numulite, 44 Hunter/47 Fishing level-gated.
 - **Crab traps** (`Crabs.Hunter.js`): red/blue/rainbow traps built with Construction, baiting,
   auto-rebait, crab meat/paste cutting.
-- **Dungeon** (`Dungeon.Hunter.js`): seven Chambers of Xeric bats and the Neypotzli moss-lizard rope trap.
+- **Dungeon** (`Dungeon.Hunter.js`): seven Chambers of Xeric bats and the Neypotzli moss-lizard rope traps (docs/moons-of-peril.md).
 - **Rumours** (`Rumours.Hunter.js`): six guild hunters, eligibility and consecutive-rumour settings,
   rare-part pity/outfit rates, four loot sacks, quetzal-whistle blueprints and guild armour.
 - **Broavs** (`Broavs.Hunter.js`): While Guthix Sleeps pit trapping, wild broav capture, hunting-expert
@@ -119,6 +119,16 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   trap.` (the user's rev 242 recording 20261112T001359 tick 36; 1108 ticks 17710, 18947).
 - Barehanded butterflies and moths resolve on arrival: `hunting_impling_catch`, the creature's
   `_out_spot_anim` graphic and sound 7870 (45 cycles late), `You catch and release the <name>.`
+- Netted butterflies and moths resolve on arrival too, as impling net throws do (95, 1757, 1858: swing,
+  sound and XP on one tick). A miss says nothing, plays `flapping_1` (1999), then follows the creature
+  and tries again 4 ticks later until it is caught, the creature is gone or the player does something
+  else; sound and timing are as reported for captures 1001961 and 1001959 (rev 242). No capture in the
+  public index shows a missed throw. Ours: barehanded misses do the same (none is captured), and
+  clicking again throws no sooner than 2 ticks after the last throw. A catch without a jar releases the
+  creature as the barehanded catch does — its `_out_spot_anim` graphic, sound 7870 and the spam line
+  `You catch and release the <name>.` — and it is gone a tick later; a jarred catch takes it off the
+  map the same way without the release graphic. Ours: `You catch the creature in a jar.` (no capture
+  covers it).
 - Herbiboar trails: the bush-search animation, then the object's line two ticks later; the harvest is
   `pruning_high` with the herbiboar waking, then sound 1641, the herbs and two game messages.
 

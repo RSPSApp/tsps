@@ -419,10 +419,11 @@ That is a separate fix; this change leaves beginner untouched.
 ## STASH units
 
 `Stash.TreasureTrails.js` handles the STASH units. Each emote step's `hidey_hole_loc` is a multiloc
-on its own `hh_constructed_*` varbit. Easy has 31 units and medium 25; the Wiki "STASH" page has the
-rules:
+on its own `hh_constructed_*` varbit. Beginner has 3 units, easy 31 and medium 25; the Wiki "STASH"
+page has the rules:
 
 - **Build:** a hammer, any saw and 10 nails of one metal (not dragon), plus:
+  - beginner: Construction 12 and 2 planks, for 150 Construction XP (rsprox 227/1862);
   - easy: Construction 27 (boostable) and 2 planks, for 150 Construction XP;
   - medium: Construction 42 and 2 oak planks, for 250 XP;
   - hard: Construction 55 and 2 teak planks, for 400 XP;

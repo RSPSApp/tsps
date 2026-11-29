@@ -68,13 +68,11 @@
  *  - The long-winding tunnels at 51377 (1527,9670) -> (1513,9596) and
  *    (1512,9560) -> (1355,9538) use the captured fade and message; the 1493,9579
  *    gate is a walk-through opening, not a tunnel, and stays unteleported.
- *  - Moss lizards are single-step: one "Trap" click per rock (two needed), then a
- *    "Rustle" gives the lizard, and the knife recipes give the scales and tail, with
- *    short system messages the dump does not contain. The trap varbit 9871 is only
- *    sent, not read, for the pair state. The supply crates, grubby saplings and river
- *    fishing spot (62193, unnamed in the cache) are the MoonsOfPeril plugin's from
- *    the camps on, as at the Moons (Camps and River.MoonsOfPeril); before the camps
- *    Jessamine only stops the player.
+ *  - The knife recipes give the scales and tail, with short system messages the dump
+ *    does not contain. The lizard traps are the Hunter plugin's (Dungeon.Hunter), and
+ *    the supply crates, grubby saplings and river fishing spot (62193, unnamed in the
+ *    cache) the MoonsOfPeril plugin's from the camps on, as at the Moons (Camps and
+ *    River.MoonsOfPeril); before the camps Jessamine only stops the player.
  *  - "Attempt to speak to any of the three" after locating Eyatlalli always plays
  *    the full after-meeting conversation (no already-appeared sub-variant).
  *  - The finishing route follows Quest Helper: Jessamine and Zuma, then
@@ -86,7 +84,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const {
     Animation,
     GameObject,
-    Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -113,7 +110,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const CAMP_VARBITS = [9820, 9821, 9822]; // pmoon_camp_1..3
   const MURALS_VARBIT = 9823; // pmoon_murals_inspected, bitmask (1=Attala, 2=Zuma)
   const EYATLALLI_VIS_VARBIT = 16624; // client-side visibility of Eyatlalli
-  const LIZARD_TRAP_VARBIT = 9871; // pmoon_lizard_trap_set_1
   const BOSS_DEAD_VARBITS = { blood: 9858, blue: 9859, eclipse: 9860 }; // varp 4157
 
   // NPCs (NpcIdentifiers).
@@ -176,7 +172,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const RAW_MOSS_LIZARD_ITEM_ID = ItemIdentifiers.RAW_MOSS_LIZARD; // 29076
   const RAW_BREAM_ITEM_ID = ItemIdentifiers.RAW_BREAM; // 29216
   const KNIFE_ITEM_ID = ItemIdentifiers.KNIFE; // 946
-  const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
   const SAW_ITEM_ID = ItemIdentifiers.SAW; // 8794
   const BASE_TALISMAN_ITEM_IDS = new Set([WATER_TALISMAN_ITEM_ID, EARTH_TALISMAN_ITEM_ID]);
@@ -231,7 +226,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const MURALS_ATTRIBUTE = "perilous-moons:murals";
   const MOONS_ATTRIBUTE = "perilous-moons:moons";
   const TRIO_ATTRIBUTE = "perilous-moons:trio-talked";
-  const TRAPS_ATTRIBUTE = "perilous-moons:traps-set";
   const ECLIPSE_SEEN_ATTRIBUTE = "perilous-moons:eclipse-cutscene";
   // 0 = legacy save, 2 = this build. Old completed saves used stage 31; newer
   // saves reserve 31 for the finishing line and complete at 36.
@@ -265,13 +259,17 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const PRISON_LANDING = { x: 1388, y: 9575, z: 0 };
   const EARTHBOUND_LANDING = { x: 1403, y: 9717, z: 0 };
   const STREAMBOUND_LANDING = { x: 1481, y: 9669, z: 0 };
-  const CAVE_TO_ANTECHAMBER_LANDING = { x: 1522, y: 9719, z: 0 };
-  const CAVE_TO_EARTHBOUND_LANDING = { x: 1522, y: 9719, z: 0 };
-  // Captured arena-side landings (the old values were outside the arenas).
-  const BLUE_ROOM_LANDING = { x: 1441, y: 9676, z: 0 };
+  // The two ends of the Earthbound - Streambound cave, named for the side each one lands on.
+  const STREAMBOUND_CAVE_LANDING = { x: 1522, y: 9719, z: 0 };
+  const EARTHBOUND_CAVE_LANDING = { x: 1390, y: 9676, z: 0 };
+  // Captured landings in each Moon's room, outside the arena the statue leads into.
+  const BLUE_ROOM_LANDING = { x: 1440, y: 9653, z: 0 };
   const BLOOD_ROOM_LANDING = { x: 1418, y: 9632, z: 0 };
   const ECLIPSE_ROOM_LANDING = { x: 1461, y: 9632, z: 0 };
-  const CAVE_EXIT_LANDING = { x: 1440, y: 9615, z: 1 };
+  // A cavern's way out comes up beside the antechamber door that leads into that cavern.
+  const PRISON_EXIT_LANDING = { x: 1423, y: 9615, z: 1 };
+  const EARTHBOUND_EXIT_LANDING = { x: 1423, y: 9649, z: 1 };
+  const STREAMBOUND_EXIT_LANDING = { x: 1457, y: 9649, z: 1 };
 
   // The three camps and their varbits (lookup-gameval pmoon_camp_1..3); x/y is the range.
   // Rec 1693 (rev 226): the copied map has every camp built. For a camp not built yet, live sends
@@ -1550,12 +1548,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
       handleGrubbySapling(event);
       return;
     }
-    if (objectId === LIZARD_ROCK_OBJECT_ID) {
-      handleLizardRock(event);
-      return;
-    }
-    if (objectId === LIZARD_BUSH_OBJECT_ID) {
-      handleLizardBush(event);
+    if (objectId === LIZARD_ROCK_OBJECT_ID || objectId === LIZARD_BUSH_OBJECT_ID) {
+      handleLizardSpot(event);
       return;
     }
     if (objectId === NEYPOTZLI_FISHING_SPOT_OBJECT_ID) {
@@ -1596,7 +1590,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
       return;
     }
     if (entrance.kind === "cavern-exit") {
-      travelTo(player, NEYPOTZLI_LANDING);
+      travelTo(player, entrance.landing);
       return;
     }
     if (entrance.kind === "cavern") {
@@ -1708,41 +1702,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (guardGathering(player)) event.handled = true;
   }
 
-  function handleLizardRock(event) {
-    const { player } = event;
+  /** The traps are the Hunter plugin's; the quest only stops them before the camps (guardGathering). */
+  function handleLizardSpot(event) {
     const option = String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "");
-    if (option !== "Trap") return;
-    event.handled = true;
-    if (guardGathering(player)) return;
-    const stage = stageOf(player);
-    if (stage < STAGE_CAMPS || stage >= STAGE_RITUAL) return;
-    if (!held(player, ROPE_ITEM_ID)) {
-      player.sendMessage("You need a rope to set a trap between the rocks.");
-      return;
-    }
-    const traps = attributeMask(player, TRAPS_ATTRIBUTE);
-    if (traps >= 2) return;
-    player.setAttribute(TRAPS_ATTRIBUTE, traps + 1);
-    if (traps + 1 === 2) player.getPacketSender().sendVarbit(LIZARD_TRAP_VARBIT, 1);
-    player.sendMessage("You set up a trap between the rocks.");
-  }
-
-  function handleLizardBush(event) {
-    const { player, location } = event;
-    const option = String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "");
-    if (option !== "Rustle") return;
-    event.handled = true;
-    if (guardGathering(player)) return;
-    const stage = stageOf(player);
-    if (stage < STAGE_CAMPS || stage >= STAGE_RITUAL) return;
-    if (attributeMask(player, TRAPS_ATTRIBUTE) < 2) {
-      player.sendMessage("You need to set a trap on two of the rocks first.");
-      return;
-    }
-    if (held(player, RAW_MOSS_LIZARD_ITEM_ID) || held(player, MOSS_LIZARD_TAIL_ITEM_ID)) return;
-    const item = new Item(RAW_MOSS_LIZARD_ITEM_ID, 1);
-    api.getItemOnGroundManager().registerLocation(player, item, new Location(location.x, location.y, location.z));
-    player.sendMessage("You rustle the bush and catch a moss lizard.");
+    if (option !== "Trap" && option !== "Rustle") return;
+    if (guardGathering(event.player)) event.handled = true;
   }
 
   /** The tiles of Neypotzli's own river spots: the data's spots with no `method` (a method is another quest's spot, such as Vampyrium's leechfin). */
@@ -1775,20 +1739,31 @@ module.exports = function registerPerilousMoonsQuest(api) {
     [`${ENTRANCE_DIAGONAL_OBJECT_ID}:1421:9650:1`, { kind: "cavern", landing: EARTHBOUND_LANDING }],
     [`${ENTRANCE_DIAGONAL_OBJECT_ID}:1458:9613:1`, { kind: "cavern", landing: STREAMBOUND_LANDING }],
     [`${ENTRANCE_DIAGONAL_OBJECT_ID}:1458:9650:1`, { kind: "cavern", landing: STREAMBOUND_LANDING }],
-    [`${ENTRANCE_CAVE_OBJECT_ID}:1389:9674:0`, { kind: "cavern", landing: CAVE_TO_ANTECHAMBER_LANDING }],
-    [`${ENTRANCE_CAVE_OBJECT_ID}:1521:9720:0`, { kind: "cavern", landing: CAVE_TO_EARTHBOUND_LANDING }],
-    [`${ENTRANCE_2X2_OBJECT_ID}:1388:9576:0`, { kind: "cavern-exit" }],
-    [`${ENTRANCE_2X2_OBJECT_ID}:1388:9591:0`, { kind: "cavern-exit" }],
-    [`${ENTRANCE_2X2_OBJECT_ID}:1404:9716:0`, { kind: "cavern-exit" }],
-    [`${ENTRANCE_2X2_OBJECT_ID}:1480:9667:0`, { kind: "cavern-exit" }],
+    [`${ENTRANCE_CAVE_OBJECT_ID}:1389:9674:0`, { kind: "cavern", landing: STREAMBOUND_CAVE_LANDING }],
+    [`${ENTRANCE_CAVE_OBJECT_ID}:1521:9720:0`, { kind: "cavern", landing: EARTHBOUND_CAVE_LANDING }],
+    [`${ENTRANCE_2X2_OBJECT_ID}:1388:9576:0`, { kind: "cavern-exit", landing: PRISON_EXIT_LANDING }],
+    // No capture uses the Earthbound exit: its landing is where captures stand to use that door.
+    [`${ENTRANCE_2X2_OBJECT_ID}:1404:9716:0`, { kind: "cavern-exit", landing: EARTHBOUND_EXIT_LANDING }],
+    [`${ENTRANCE_2X2_OBJECT_ID}:1480:9667:0`, { kind: "cavern-exit", landing: STREAMBOUND_EXIT_LANDING }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1404:9703:0`, { kind: "boss-entrance", boss: "blue", landing: BLUE_ROOM_LANDING }],
+    // The Blood Moon's doorway is two locs stacked; either one leads in (rsprox 1693, 2278, 3276).
     [`${ENTRANCE_2X2_OBJECT_ID}:1388:9589:0`, { kind: "boss-entrance", boss: "blood", landing: BLOOD_ROOM_LANDING }],
+    [`${ENTRANCE_2X2_OBJECT_ID}:1388:9591:0`, { kind: "boss-entrance", boss: "blood", landing: BLOOD_ROOM_LANDING }],
     [`${ENTRANCE_2X2_OBJECT_ID}:1509:9673:0`, { kind: "boss-entrance", boss: "eclipse", landing: ECLIPSE_ROOM_LANDING }],
     // The 51377 tunnel gates are from capture 1693.
     [`${ENTRANCE_3X3_OBJECT_ID}:1527:9670:0`, { kind: "tunnel", landing: { x: 1513, y: 9596, z: 0 } }],
     [`${ENTRANCE_3X3_OBJECT_ID}:1512:9560:0`, { kind: "tunnel", landing: { x: 1355, y: 9538, z: 0 } }],
     // Inferred return landing from the reciprocal shrine-to-prison tunnel in capture 1693 tick 2430.
     [`${ENTRANCE_2X2_OBJECT_ID}:1356:9536:0`, { kind: "tunnel", landing: { x: 1512, y: 9563, z: 0 } }],
+    // The far end of the Streambound's long tunnel (rsprox 1104, 3276).
+    [`${ENTRANCE_3X3_OBJECT_ID}:1512:9597:0`, { kind: "tunnel", landing: { x: 1526, y: 9671, z: 0 } }],
+    // The Ancient Prison - Earthbound tunnel, both ends (rsprox 1693; 1162, 3128).
+    [`${ENTRANCE_2X2_OBJECT_ID}:1345:9590:0`, { kind: "tunnel", landing: { x: 1374, y: 9667, z: 0 } }],
+    [`${ENTRANCE_3X3_OBJECT_ID}:1373:9664:0`, { kind: "tunnel", landing: { x: 1347, y: 9590, z: 0 } }],
+    // The ways back out of the Moons' rooms (rsprox 1104, 1135, 1137, 1140, 1150).
+    [`${ENTRANCE_3X3_OBJECT_ID}:1419:9631:0`, { kind: "tunnel", landing: { x: 1387, y: 9591, z: 0 } }],
+    [`${ENTRANCE_3X3_OBJECT_ID}:1439:9650:0`, { kind: "tunnel", landing: { x: 1403, y: 9704, z: 0 } }],
+    [`${ENTRANCE_3X3_OBJECT_ID}:1458:9631:0`, { kind: "tunnel", landing: { x: 1510, y: 9675, z: 0 } }],
   ]);
 
   // ==========================================================================
@@ -1928,7 +1903,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
     player.setAttribute(MURALS_ATTRIBUTE, 0);
     player.setAttribute(MOONS_ATTRIBUTE, 0);
     player.setAttribute(TRIO_ATTRIBUTE, 0);
-    player.setAttribute(TRAPS_ATTRIBUTE, 0);
     player.setAttribute(ECLIPSE_SEEN_ATTRIBUTE, false);
     player.setAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
     if (cavernScene(player)) Scenes.end(player, false);
@@ -2138,7 +2112,6 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.persistAttribute(MURALS_ATTRIBUTE);
   api.persistAttribute(MOONS_ATTRIBUTE);
   api.persistAttribute(TRIO_ATTRIBUTE);
-  api.persistAttribute(TRAPS_ATTRIBUTE);
   api.persistAttribute(ECLIPSE_SEEN_ATTRIBUTE);
   api.persistAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
 

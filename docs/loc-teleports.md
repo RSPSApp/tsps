@@ -186,7 +186,7 @@ Locs of other kinds that are a plain move are taken by name, under `include` in 
 - **The Regicide temple's wells** (2).
 - **Tapoyauik's lift platforms** (2).
 - **Desert Treasure II:** the war-room rubble.
-- **Zanaris's crop circle** to Puro-Puro. The wandering crop circles are hidden by a varbit on this server.
+- **Zanaris's crop circle** to Puro-Puro was added here and has since moved to Impetuous Impulses (on the skip list), which also walks the player onto the circle and shows the portal (docs/impetuous-impulses.md). The wandering crop circles are hidden by a varbit on this server.
 
 **Runecrafting altars' exit portals** (11): "Use" inside an altar now leads back outside its ruins, with sound 200 and "You step through the portal...", in the Runecrafting plugin, which owns the altars. The landing tiles are its ruins tiles. They match the captured exits for the earth, fire, water, nature and cosmic altars exactly; the other six are walkable. The captures' other exits, to the Temple of the Eye, are Guardians of the Rift's.
 

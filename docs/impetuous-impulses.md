@@ -4,6 +4,44 @@ Code: `server/plugins/minigames/ImpetuousImpulses.plugin.js` and its units in
 `server/plugins/minigames/impetuousimpulses/`. Catching implings belongs to the Hunter plugin
 (`skills/hunter/Catching.Hunter.js`).
 
+## Entering from Zanaris
+
+`Entry.ImpetuousImpulses.js`: Enter on the Zanaris crop circle (loc 24991 at 2427,4446), Hunter 17.
+All eight crop-circle uses in the rsprox database (92, 95, 163, 543, 1104, 1749, 1850, 1858) match:
+the player arrives beside the circle and faces it; the next tick they walk onto its centre tile; two
+ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` (1118) and area
+sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
+Puro-Puro (minimap state 2), which tsps does not do yet.
+
+## Magical wheat
+
+`Wheat.ImpetuousImpulses.js`. From rsprox database 1104 and 25 other recordings: on the tick after
+reaching the wheat the player is already two tiles on, with an exact move from where they stood and
+the push's seq, cleared when the move ends.
+
+| push | seq | exact move | XP (toggle on) |
+| --- | --- | --- | --- |
+| fast | `ii_human_walk_thru_wheat_fast` (6593) | 150 cycles | 4 |
+| medium | `ii_human_walk_thru_wheat_mid_speed` (6594) | 210 cycles | 2 |
+| slow | `ii_human_walk_thru_wheat_slowly` (6595) | 270 cycles | 0 |
+
+Counting the tick on reaching the wheat, those are the Wiki's 6, 8 and 10 ticks. The captured XP
+arrives with the push, not at its end. The `..._affinity` seqs (637, 8891, 8892: 60, 120 and 180
+cycles) are the faster pushes after a temporary crop circle (Farmer's Affinity), which is not
+implemented.
+
+## Elnock's conversation and free equipment
+
+`Elnock.ImpetuousImpulses.js`: Talk-to plays his transcript. The butterfly net, seven impling jars
+and impling scroll come from its "Do you have some spare equipment I can use?" option, once per
+account; with under nine free slots he says to clear some space. His later talk offers a lost scroll
+only once the kit has been claimed (rsprox database 1104 goes straight to the menu without either).
+The menus after "Can I catch these
+implings then?" are a dumper correction (osrsreboxed-db) from rsprox database 67 and 1104.
+Live's follow-up menu also has "Can I buy a few impling jars?", left off until jar sales exist.
+What follows the jars and thieving-imps answers in the first conversation is not captured; it ends
+there, as the Wiki's later menu does.
+
 ## Equipment storage
 
 `Storage.ImpetuousImpulses.js`: Elnock Inquisitor's Exchange option (op 4) and Quick-withdraw (op 5).

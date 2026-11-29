@@ -231,9 +231,14 @@ test("the lines and rings have the recorded shapes", () => {
   const diagonal = EchoFight.lineTiles(0, 0, -6, 6).map((tile) => `${tile.x},${tile.y}`).sort();
   for (const tile of ["0,0", "-1,0", "0,1", "-1,1", "-2,1", "-1,2", "-2,2", "-6,6", "-5,6", "-6,5"]) assert.ok(diagonal.includes(tile), tile);
   assert.equal(diagonal.length, 1 + 6 * 3);
-  // Aim: 8 out along the player's furthest axis, the other offset kept.
+  // Aim: 5 past the player, in the nearest of eight directions from her middle (241 of 243 recorded casts).
   assert.deepEqual(EchoFight.aimAt(0, 0, -1, 3), { x: -1, y: 8 });
   assert.deepEqual(EchoFight.aimAt(0, 0, -3, 0), { x: -8, y: 0 });
+  assert.deepEqual(EchoFight.aimAt(0, 0, -4, 0), { x: -9, y: 0 });
+  assert.deepEqual(EchoFight.aimAt(0, 0, -3, 2), { x: -8, y: 7 });
+  assert.deepEqual(EchoFight.aimAt(0, 0, -1, 1), { x: -6, y: 6 });
+  // Spines and piercing shots: 44-68 cycles land a tick later, 76-84 two, 108 three (all recorded flights).
+  assert.deepEqual([44, 52, 60, 68, 76, 84, 108].map(EchoFight.landingTicks), [1, 1, 1, 1, 2, 2, 3]);
 });
 
 test("her molt: the Echo's emerging graphic and legs for 9 ticks, the bar off at 13 and the airborne form's first attack at 14", () => {
@@ -255,6 +260,17 @@ test("her molt: the Echo's emerging graphic and legs for 9 ticks, the bar off at
   const first = attacks()[0];
   assert.deepEqual([first.tick, first.value], [start + 14, ids.ranged.seq]);
   assert.equal(at("headbar").length, 1, "the bar fills again from it");
+});
+
+test("her last crawling hit stops a special under way: no more casts or strikes until the airborne form", () => {
+  const { fight, npc } = scene({ random: seeded(4) });
+  fight.engage();
+  run(fight, 25);
+  log.length = 0;
+  // Stands in for the molt starting (Encounter's onNpcBeforeDeath).
+  Object.defineProperty(fight, "molting", { get: () => true, configurable: true });
+  run(fight, 10);
+  assert.equal(log.filter((row) => row.kind === "seq" || row.kind === "tile-graphic").length, 0);
 });
 
 test("a crawling form at 0 hitpoints before her molt does not end the fight", () => {

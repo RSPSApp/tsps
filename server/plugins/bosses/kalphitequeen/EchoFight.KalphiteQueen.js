@@ -116,18 +116,17 @@ function ringTiles(cx, cy, low, high, stepDelay = data.special.stepDelay) {
 }
 
 /**
- * Where the airborne lightning goes for a player at (px, py): `length` tiles out along the axis the
- * player is furthest along, the other offset kept. Ours: straight south for a player on her middle.
+ * Where the airborne lightning goes for a player at (px, py): `beyond` tiles past them, in the one of
+ * eight directions nearest the way they are from her middle. Ours: south for a player on her middle.
  */
-function aimAt(cx, cy, px, py, length = data.special.air.length) {
+function aimAt(cx, cy, px, py, beyond = data.special.air.beyond) {
   const dx = px - cx;
   const dy = py - cy;
-  if (dx === 0 && dy === 0) return { x: cx, y: cy - length };
-  const clamp = (value) => Math.max(-length, Math.min(length, value));
-  if (Math.abs(dx) === Math.abs(dy)) return { x: cx + Math.sign(dx) * length, y: cy + Math.sign(dy) * length };
-  return Math.abs(dx) > Math.abs(dy)
-    ? { x: cx + Math.sign(dx) * length, y: cy + clamp(dy) }
-    : { x: cx + clamp(dx), y: cy + Math.sign(dy) * length };
+  if (dx === 0 && dy === 0) return { x: cx, y: cy - beyond };
+  const octant = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  const ux = Math.round(Math.cos((octant * Math.PI) / 4));
+  const uy = Math.round(Math.sin((octant * Math.PI) / 4));
+  return { x: px + ux * beyond, y: py + uy * beyond };
 }
 
 /**
@@ -162,9 +161,9 @@ function flightCycles(tiles) {
   return Math.max(min, base + perTile * tiles);
 }
 
-/** The tick a shot's hit lands on: the last whole tick of its flight. */
+/** The tick a spine's or piercing shot's hit lands on, after a flight of `cycles`. */
 function landingTicks(cycles) {
-  return Math.max(1, Math.floor(cycles / CYCLES_PER_TICK));
+  return Math.max(1, Math.floor((cycles - data.flight.hitLead) / CYCLES_PER_TICK));
 }
 
 function randomInt(low, high, random) {
@@ -239,6 +238,12 @@ class EchoFight {
     if (this.stopped) return;
     this.tickCount += 1;
     if (!this.over && this.npc.getHitpoints() <= 0 && !this.molting && this.form() === "air") this.down();
+    // Her last crawling hit stops everything she had under way; the molt then schedules its own.
+    if (this.molting && !this.halted) {
+      this.halted = true;
+      this.events = [];
+      this.special = false;
+    }
     this.runEvents();
     if (this.stopped || this.over || this.molting || !this.engaged || !this.present()) return;
     if (this.special) {
@@ -278,15 +283,15 @@ class EchoFight {
     }
     this.npc.setMobileInteraction?.(player);
     let ticks = data.attackTicks;
-    if (distanceFrom(fp, at.getX(), at.getY()) > data.punishBeyond[form]) {
-      this.punish(fp, form);
-    } else if (this.magicIn <= 0) {
+    if (this.magicIn <= 0 && distanceFrom(fp, at.getX(), at.getY()) <= data.punishBeyond[form]) {
       this.magic(fp, form);
       this.magicIn = this.drawMagic();
       ticks = data.afterMagicTicks;
     } else {
+      // A piercing attack counts toward her next magic attack as any other does.
       this.magicIn -= 1;
-      if (form === "ground") this.melee();
+      if (distanceFrom(fp, at.getX(), at.getY()) > data.punishBeyond[form]) this.punish(fp, form);
+      else if (form === "ground") this.melee();
       else this.spine(fp);
     }
     this.nextAttack = this.tickCount + ticks;
@@ -309,7 +314,7 @@ class EchoFight {
     this.npc.performGraphic(new Graphic(ids.magic[form].spotanim));
     this.areaSound(cast.castSound, fp.cx, fp.cy, fp.z, 0, cast.soundRange);
     this.projectile(fp, ids.magic.projectile, cast.delay, cast.end, cast[form].startHeight, cast.endHeight, cast.angle, cast.progress);
-    const ticks = landingTicks(cast.end);
+    const ticks = cast.impactTicks;
     this.queueHit(this.fixedHit("MAGIC", this.maxHit("magic"), ticks, false));
     this.at(ticks, () => {
       if (!this.present()) return;
@@ -383,6 +388,8 @@ class EchoFight {
       this.at(spec.firstCast + index * spec.every, () => (form === "ground" ? this.castRings(spec.strikes[index]) : this.castLine()));
     }
     this.nextAttack = this.tickCount + spec.resumeTicks;
+    // Her magic attacks count again from the special.
+    this.magicIn = this.drawMagic();
     this.runEvents();
   }
 
@@ -449,6 +456,7 @@ class EchoFight {
     this.at(molt.firstAttackTicks - 1, () => this.npc.removeHeadbar?.(data.special.headbar));
     this.at(molt.firstAttackTicks, () => {
       this.emerging = false;
+      this.halted = false;
       if (!this.present() || this.over) return;
       this.engaged = true;
       this.magicIn = this.drawMagic();

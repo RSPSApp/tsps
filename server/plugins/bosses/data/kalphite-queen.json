@@ -15,7 +15,7 @@
     "magic": {
       "ground": { "seq": "kalphite_lightning", "spotanim": "echo_kalphite_glow", "startHeight": 65 },
       "air": { "seq": "kalphite_queen_lightning", "spotanim": "kalphite_queen_glow", "startHeight": 87 },
-      "projectile": "echo_kalphite_glow_travel", "delay": 60, "end": 90, "endHeight": 43, "angle": 10, "progress": 144,
+      "projectile": "echo_kalphite_glow_travel", "delay": 60, "end": 90, "impactTicks": 3, "endHeight": 43, "angle": 10, "progress": 144,
       "castSound": 557, "soundRange": 20, "impact": "echo_kalphite_glow_impact", "impactSound": 559
     },
     "ranged": { "seq": "kalphite_update_flying_queen_ranged_attack", "projectile": "echo_kalphite_queen_spine", "startHeight": 62, "endHeight": 31, "sound": 555 },
@@ -25,8 +25,8 @@
       "projectile": "kalphite_queen_echo_ranged", "startHeight": 50, "endHeight": 31, "sound": 555,
       "message": "<col=a53fff>The Queen punishes your distance with a piercing attack!"
     },
-    "$flight": "Spines and the piercing attack leave 30 cycles in and land after 20 + 8 cycles a tile from her middle, 40 at least.",
-    "flight": { "delay": 30, "base": 20, "perTile": 8, "min": 40, "angle": 20, "progress": 255 },
+    "$flight": "Spines and the piercing attack leave 30 cycles in and land after 20 + 8 cycles a tile from her middle, 40 at least; the hit comes on the whole tick `hitLead` cycles before it lands.",
+    "flight": { "delay": 30, "base": 20, "perTile": 8, "min": 40, "hitLead": 16, "angle": 20, "progress": 255 },
     "special": {
       "chargeTicks": 24, "headbar": 34, "fill": 60, "cycles": 720, "say": "Bzzzz!",
       "lightning": "echo_akkha_lightning", "strikeTicks": 2, "stepDelay": 3,
@@ -35,7 +35,7 @@
       "ground": { "seq": "kalphite_lightning_dupe", "spotanim": "echo_kalphite_glow", "firstCast": 0, "every": 2, "resumeTicks": 13,
         "strikes": ["outer", "inner", "outer", "inner", "outer"], "inner": [0, 2], "outer": [3, 6] },
       "air": { "seq": "kalphite_queen_ranged_attack_dupe", "spotanim": "echo_kalphite_queen_glow", "firstCast": 2, "every": 3, "casts": 6,
-        "resumeTicks": 23, "length": 8, "shadow": "gargboss_debris_shadow_60_small" }
+        "resumeTicks": 23, "beyond": 5, "shadow": "gargboss_debris_shadow_60_small" }
     },
     "molt": {
       "spotanim": "kalphite_update_flying_queen_emerge_echo_spotanim", "sound": 552, "soundRange": 20,

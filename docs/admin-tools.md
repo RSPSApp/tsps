@@ -176,11 +176,10 @@ Container grants also require `::item` for your character or `::give` for anothe
 player. Other container edits use `::copybank` permission. Staff rank changes
 have their own Owner minimum and can only modify lower ranks.
 
-## Enable, disable and remove
+## Availability and configuration
 
-Install AdminPanel from the Hub and restart the world to register `::admin`. The
-repository's `server/plugins/tools/AdminPanel.entry.js` is the source entry for
-the optional package.
+AdminPanel ships with TSPS and registers `::admin` during normal server startup.
+No Plugin Hub installation or manual enable step is required.
 
 To disable the in-game panel, merge this into the existing
 `server/data/definitions/world.local.json` and apply at a planned restart:
@@ -189,7 +188,9 @@ To disable the in-game panel, merge this into the existing
 { "plugins": { "AdminPanel": false } }
 ```
 
-Remove AdminPanel through the Hub to unregister the panel at the next restart.
+Remove that override or set `AdminPanel` to `true` to restore the panel at the next
+restart. If you previously imported the standalone AdminPanel ZIP, remove that
+imported copy through the Hub before restarting with the bundled panel.
 
 ## Validation
 

@@ -9,7 +9,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
-const AdminPanel = require("../plugins/tools/AdminPanel.entry");
+const AdminPanel = require("../plugins/tools/AdminPanel.plugin");
 const { Layout, TAB, SECTION, BotView } = require("../plugins/tools/adminpanel/Controller.AdminPanel")._test;
 const B = BotView.C;
 const ContainerView = require("../plugins/tools/adminpanel/Containers.AdminPanel");
@@ -129,6 +129,12 @@ function fixture(t, rights = Rights.ADMINISTRATOR, extraTeleports = []) {
   });
   return { actor, target, other, login, players, quests, persistence, definition, mutations, open, click, tab, rows, row, select, action, text, amount, choose, search, socket, skill, preset, section, events, settle };
 }
+
+test("the bundled AdminPanel is discovered and enabled without a Hub package", () => {
+  const files = PluginManager.discoverPluginFiles(path.resolve(__dirname, "../plugins"), PluginManager.MAX_PLUGIN_DEPTH);
+  assert.ok(files.includes(require.resolve("../plugins/tools/AdminPanel.plugin")), "normal startup must discover AdminPanel");
+  assert.notEqual(AdminPanel.enabled, false, "AdminPanel must be enabled by default");
+});
 
 test("::admin admits Admin, Owner and Developer, denies Player and Moderator", t => {
   const f = fixture(t);

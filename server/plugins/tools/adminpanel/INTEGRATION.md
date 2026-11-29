@@ -269,7 +269,7 @@ running at localhost:3101 with its existing code.
 client/widgets/custom/CustomInterfaceRuntime.ts
 client/tests/admin-panel-interface.test.ts
 docs/admin-tools.md
-server/plugins/tools/AdminPanel.entry.js
+server/plugins/tools/AdminPanel.plugin.js
 server/plugins/tools/PlayerTools.js
 server/plugins/tools/Containers.PlayerTools.js
 server/plugins/tools/adminpanel/Controller.AdminPanel.js

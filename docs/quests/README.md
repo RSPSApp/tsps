@@ -167,7 +167,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | untested |  |  |  |  |
 | [The Final Dawn](the-final-dawn/README.md) | untested |  |  |  |  |
-| [The Forsaken Tower](the-forsaken-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 |  |
+| [The Forsaken Tower](the-forsaken-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | The Fremennik Exiles | untested |  |  |  |  |
 | The Fremennik Isles | untested |  |  |  |  |
 | [The Fremennik Trials](fremennik-trials/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-opus-5-5 | 2 |

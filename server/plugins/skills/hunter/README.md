@@ -120,9 +120,11 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
 - Barehanded butterflies and moths resolve on arrival: `hunting_impling_catch`, the creature's
   `_out_spot_anim` graphic and sound 7870 (45 cycles late), `You catch and release the <name>.`
   The sapphire glacialis, netted or barehanded, says `You release the sapphire glacialis butterfly.`
+  One league-world recording says `You release the sunlight moth.` (1108 tick 24157); ours still says
+  `You catch and release the sunlight moth.`
 - Netted butterflies and moths resolve on arrival too, as impling net throws do (95, 1757, 1858: swing,
-  sound and XP on one tick). Every butterfly or moth throw plays `hunting_butterfly_net` (6606; the
-  magic net's is 6605) and sound 2623, hit or miss (local 105662, 106000; no capture has a magic net). A
+  sound and XP on one tick). Every butterfly or moth throw plays `ii_human_net_throw_oldnet` (6606;
+  the magic net's is 6605) and sound 2623, hit or miss (local 105662, 106000; no capture has a magic net). A
   miss says nothing, plays `flapping_1` (1999), then follows the creature and tries again 4 ticks
   later until it is caught, the creature is gone or the player does something
   else; sound and timing are as reported for captures 1001961 and 1001959 (rev 242). No capture in the

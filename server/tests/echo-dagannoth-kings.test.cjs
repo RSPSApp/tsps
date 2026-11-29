@@ -267,3 +267,12 @@ test("the pool runs out: the king struck dies, the poison goes, the other two di
   run(end + 10);
   assert.deepEqual(log.filter((e) => e[1] === "complete").map((e) => e[0]), [end + 3]);
 });
+
+test("an NPC's health bar goes out with no hitsplat (the two kings not struck show the pool)", () => {
+  const { createNpcSyncState, encodeNpcSync } = require("../dist/net/protocol/ClientProtocol");
+  const local = { x: 2900, y: 4449, level: 0 };
+  const view = (extra) => [{ ...local, index: 7, typeId: 2266, rotation: 0, walkDirection: -1, runDirection: -1, ...extra }];
+  const plain = encodeNpcSync(1, local, view({}), createNpcSyncState());
+  const health = encodeNpcSync(1, local, view({ health: { current: 900, max: 1800 } }), createNpcSyncState());
+  assert.ok(health.length > plain.length, "the hit block is written for a health bar alone");
+});

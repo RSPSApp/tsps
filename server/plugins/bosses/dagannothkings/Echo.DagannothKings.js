@@ -115,6 +115,12 @@ function damageApplied({ target, hit }) {
   if (hit.getAttacker?.() === session.player) Hud.engaged(target, session.player);
 }
 
+/** A king dead some other way than a hit (its hitpoints set to 0): the fight ends all the same. */
+function kingDied({ npc }) {
+  const fight = npc?.__echoKings?.fight;
+  if (fight && !fight.stopped && !fight.over) fight.finish(npc);
+}
+
 function recover({ player }) { if (!player.getAttribute(RETURN_ATTRIBUTE) || sessions.has(player)) return; player.setAttribute(RETURN_ATTRIBUTE, null); player.moveTo(Common.location(Common.OUTSIDE_TILE)); Common.api.emitCustomEvent("persistence:save", { player, reason: "echo-dagannoth-kings-recovery" }); }
 function grave(request) { if (sessions.has(request.player)) { const [x, y, z] = Common.OUTSIDE_TILE; request.tile = { x, y, z }; } }
 function shutdown() { for (const session of [...sessions.values()]) { session.player.moveTo(Common.location(Common.OUTSIDE_TILE)); end(session); } }
@@ -124,8 +130,9 @@ function attach(api) {
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("combat:hit-queued", hitQueued);
   api.onCustomEvent("combat:damage-applied", damageApplied);
+  api.onNpcBeforeDeath(kingDied);
   api.onPlayerLogin(recover);
   api.onServerShutdown(shutdown);
 }
 module.exports = attach;
-module.exports._test = { start, sessions, end, recover, complete, hitQueued, damageApplied };
+module.exports._test = { start, sessions, end, recover, complete, hitQueued, damageApplied, kingDied };

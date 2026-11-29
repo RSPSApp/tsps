@@ -87,6 +87,14 @@ class EchoFight {
     this.stopped = true;
     this.events = [];
     this.clearPoison();
+    this.resetCamera();
+  }
+
+  /** A shake sent with a prayer change stops the tick after, or when the fight ends first. */
+  resetCamera() {
+    if (!this.shaking) return;
+    this.shaking = false;
+    this.player.getPacketSender().sendCameraReset?.();
   }
 
   /** Every tick, before the NPCs take their turns: due events, the kings' cycle, the poison floor. */
@@ -225,7 +233,8 @@ class EchoFight {
     for (const sound of ECHO.prayers.sounds) sender.sendSoundEffect(sound, 1, 0, 255);
     const CameraShake = require("../../interface/CameraShake.plugin");
     shake.forEach((random, slot) => CameraShake.send(sender, "combat", slot, random, 0, 0));
-    this.at(1, () => this.player.getPacketSender().sendCameraReset?.());
+    this.shaking = true;
+    this.at(1, () => this.resetCamera());
   }
 
   // ------------------------------------------------------------------ the water creatures
@@ -323,7 +332,8 @@ class EchoFight {
       { delay: 0, damage: randomInt(min, max, this.random), rollAccuracy: false, bypassProtectionPrayer: true, experience: false });
     for (const part of hit.getHits()) part.setHitmask?.(HitMask.GREEN);
     this.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
-    CombatFactory.poisonEntity(this.player, ECHO.poison.poisonSeverity);
+    // A poison already running goes on as it is.
+    if (!this.player.isPoisoned?.()) CombatFactory.poisonEntity(this.player, ECHO.poison.poisonSeverity);
   }
 
   clearPoison() {
@@ -336,9 +346,11 @@ class EchoFight {
 
   /** The pool is empty: `killed` dies of its hit, the poison goes, and the other two die a tick later. */
   finish(killed) {
+    if (this.over) return;
     this.over = true;
     this.events = [];
     this.clearPoison();
+    this.resetCamera();
     for (const role of ROLES) {
       const king = this.kings[role];
       if (king === killed) continue;
@@ -351,7 +363,10 @@ class EchoFight {
         if (king !== killed && king.getHitpoints() > 0) king.setHitpoints(0);
       }
     });
-    this.at(ECHO.death.completeAfterTicks, () => this.session.onComplete?.(killed));
+    this.at(ECHO.death.completeAfterTicks, () => {
+      this.session.onComplete?.(killed);
+      this.stopped = true;
+    });
   }
 
   // ------------------------------------------------------------------ helpers

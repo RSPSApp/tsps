@@ -1,7 +1,7 @@
 ---
 quest: The Forsaken Tower
 key: the_forsaken_tower
-status: in-progress
+status: passed-with-issues
 tested: 2026-11-29
 tester: agent
 model: claude-opus-5-5
@@ -97,9 +97,15 @@ The Wiki or Quest Helper gives these; nothing records them:
 - Reset on a pylon puts the disks back on the west pylon (the Wiki, Energy Pylon).
 - The journal lines are ours; no capture opens the journal.
 
+- A wrong fluid hurts (up to 40) and poisons; lighting the furnace before the coolant takes 40% of total
+  hitpoints (the Wiki's walkthrough; its quick guide says 25+ for the fluid and its Assembly tip up to
+  34 for the furnace). The poison's strength is ours (6): the Wiki doesn't give it.
+- A save completed before this rework, or a completion not played through, shows every machine done
+  on login (the lit furnace keeps Smelt, the pylons 16).
+
 Ours, where neither a recording nor the Wiki has the text: a pour into a full jug, the container
 refusing a wrong amount, the furnace refusing to light without coolant, the refinery refusing a wrong
-fluid (the Wiki says it hurts and poisons; the amounts differ between its pages, so it isn't played),
+fluid, a jug already carried,
 a disk placed on a smaller one, an empty pylon, Reset, the grid before the generator runs, the
 container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill without a jug.
 
@@ -113,6 +119,9 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
 
 ## Findings
 
+- **open** Search on the plain cupboard 33513 and the crate 33565 (the ancient letter) answers nothing;
+  no source gives their text.
+
 - **fixed** The Kourend & Kebos diary's "smelt an adamantite bar in the Forsaken Tower" checked loc
   56366 (`cof_furnace`); the tower's furnace is 34591.
 - **fixed** The jug cupboard emptied after one jug was taken, and the steam generator's options did
@@ -122,4 +131,15 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
 
 ### 2026-11-29 · agent · claude-opus-5-5
 
-- **Start:** see the PR's Testing section.
+- **Start:** fresh account; Client of Kourend completed as a declared fixture (the stage stayed 0);
+  Games necklace and Battlefront teleports declared; `::tele` to Lovakengj before the baseline only.
+- **Route:** the Assembly, the Wintertodt camp (walked: the necklace refuses the camp on a fresh
+  account until it is visited, not quest code), the tower by Battlefront teleport. Machines in Quest
+  Helper's order (furnace, grid, refinery, pylons; live went grid first), the stage +1 for each. A
+  wrong fluid tried first. Undor's "No." to the hand-in, then the hammer used on him. Every ladder,
+  stair and the door landed on the recorded tile.
+- **Result:** stage 0 -> 11 with every live variable sequence; 1 QP, 500 Mining, 500 Smithing, 6,000
+  coins and the memoir page once; repeat talks give no second reward; puzzle state kept over relogs
+  (jugs, grid, pylons with a disk carried); the offline save had stage 11 and the rewards.
+- **Not checked:** the Quest Helper overlay (not enabled on the world), sounds and animations by ear,
+  Undor at stage 11, the hand-in through talk's "Yes." (the tests cover it).

@@ -652,6 +652,24 @@ organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click rest
 interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
 player who plays (a plain `synth_sound`); no guest was recorded.
 
+Heraldry stands (`Workshop`), from rsprox capture 229/2599 (the pluming stand, then the banner
+easel built in its place): Make-helmet on the pluming stand, and Use on either easel, opens "What
+would you like to make?" (the list menu) with the seven heraldic items, the ones that stand
+can't make struck through and answered with "You can't do that here.". The pluming stand
+makes the three helmets, the banner easel all seven. A helmet or shield replaces the plain full
+helm or kiteshield with the crest's `poh_helmet_<crest>` / `poh_shield_<crest>` (`_adamant`,
+`_rune`), plays `human_use_armour_repair_stand` and gives 37.5 (helmet) or 40 (shield) Crafting
+xp; a tick later "You make a helmet in your colours." or "You make a shield with your symbol
+on." and synth 2103. The banner starts a tick after the pick: `human_use_painting_stand`, a plank
+and a bolt of cloth into `poh_banner_<crest>`, 42.5 xp, then "You make a banner with your
+symbol on." and synth 2104. Without the helm, an item box with it says "You need a steel full
+helm."; without the banner's materials, "You need a wooden plank and a piece of cloth.". The
+crest is the one Sir Renitee assigned (`sir-renitee:crest`). Ours: the shield easel's list
+(helmets and kiteshields, as the Wiki says; no recording uses one), the levels (Wiki: 38, 43, 48)
+and their refusal, the no-crest refusal (the Wiki's "You must speak to the chief herald of
+Falador before you can make heraldic items."), the kiteshield's missing-item box (as the
+helm's), the banner's 42.5 xp (one make, shown as 42), and guests using them.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.

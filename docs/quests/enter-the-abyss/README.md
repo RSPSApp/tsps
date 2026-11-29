@@ -23,6 +23,8 @@ take, and [capture 1636](https://rsprox.net/database) for the teleport.
 
 ## Findings
 
+The fixed items are https://github.com/RSPSApp/tsps/pull/7015.
+
 - **fixed** The Mage's conversations differed from live: the Chaos Temple opening, the menus on
   the way to the deal, the hand-in lines and the Wilderness mage's missing "Let's see what you're
   selling." / "Alright, I'll go." menu.

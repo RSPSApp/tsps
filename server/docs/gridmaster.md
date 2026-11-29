@@ -44,7 +44,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
   Wars points.
 - **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
-  combat masteries each, unlock graphics.
+  combat masteries each.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
   Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
 - **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
@@ -83,7 +83,7 @@ Matching what was built from the cache:
 
 Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
 (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
-delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
+animation, graphic, delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
 (3275).
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
@@ -98,7 +98,7 @@ special), shops, and the interface events the grid is opened with.
 A second read of a used scroll's choice, and a click on a picked or blank menu row; the refusals for a reward not earned or already
 claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
 tiles); the khopesh bolt's delay; the dogsword's energy cost (50, as each godsword it combines) and
-animation; Spiky Aura rounding its quarter up; when the unlock graphics play; the starter kit (a
+animation; Spiky Aura rounding its quarter up; the starter kit (a
 Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's.
 
 ## Looser than the tile

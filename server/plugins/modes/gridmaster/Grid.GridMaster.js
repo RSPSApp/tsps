@@ -216,6 +216,12 @@ function refusal(player, saved, slot, reward) {
   return null;
 }
 
+/** Which unlock graphic a claim plays. */
+function unlockKind(reward) {
+  if (reward.masteries.length) return "mastery";
+  return reward.xpAllStats || / XP Lamp$/.test(reward.name) ? "experience" : "relic";
+}
+
 /** Five ticks after the claim: the message box, and the grid back. */
 function deliver(player, reward) {
   if (player.isRegistered?.() === false) return;
@@ -248,7 +254,7 @@ function claim(player, slot, choice) {
   sync(player);
   const sender = player.getPacketSender();
   sender.closeSubInterface(FLOATER_UID);
-  Common.unlock(player, () => deliver(player, reward));
+  Common.unlock(player, unlockKind(reward), () => deliver(player, reward));
   return true;
 }
 

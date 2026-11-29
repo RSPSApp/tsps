@@ -1,7 +1,7 @@
 /**
  * What a claimed reward does beyond handing over its items and completing its quest (Grid): every
- * achievement diary task or combat achievement done, a tier of all three combat masteries, its
- * unlock graphic, and the Event lamps. A lamp's experience is
+ * achievement diary task or combat achievement done, a tier of all three combat masteries, and the
+ * Event lamps. A lamp's experience is
  * its reward's (Wiki "Event lamp": 25,000 or 100,000 in any skill, before multipliers); the two
  * share one item, so an unrubbed lamp is worth the smallest claimed amount not yet taken.
  */
@@ -21,21 +21,8 @@ function applyMasteries(player) {
   if (tier > 0) Common.api.emitCustomEvent("league:set-masteries", { player, tier });
 }
 
-/** The cache's graphic for the kind of reward (spotanim gamevals); other rewards have none. */
-function graphicOf(reward) {
-  if (reward.relic) return "relic";
-  if (reward.masteries.length) return "mastery";
-  return reward.xpAllStats ? "experience" : null;
-}
-
 function claimed({ player, reward }) {
   if (!Common.isPlaying(player)) return;
-  const graphic = graphicOf(reward);
-  if (graphic) {
-    const { CacheDefinitions, Graphic } = Common.core;
-    const id = CacheDefinitions.getSpotanimId(Common.DATA.unlockGraphics[graphic]);
-    if (id !== null) player.performGraphic(new Graphic(id));
-  }
   if (reward.masteries.length) applyMasteries(player);
   if (reward.relic) Common.api.emitCustomEvent("league:grant-relic", { player, relic: Grid.relicKey(reward.name) });
   if (reward.diaries.length) Common.api.emitCustomEvent("diary:complete-all", { player });

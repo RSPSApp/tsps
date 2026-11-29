@@ -23,10 +23,17 @@ function message(key, values = {}) {
   return DATA.messages[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
-/** Live's unlock beat (a claim, a bound scroll): four sounds, and `then` five ticks later. */
-function unlock(player, then) {
+/**
+ * Live's unlock beat (a claim, a bound scroll): the character's unlock animation with the graphic of
+ * its `kind` (data `unlock.graphics`), four sounds, and `then` five ticks later.
+ */
+function unlock(player, kind, then) {
+  const { CacheDefinitions, Animation, Graphic } = module.exports.core;
+  const { animation, graphics, graphicHeight } = DATA.unlock;
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(animation)));
+  player.performGraphic(Graphic.atHeight(CacheDefinitions.getSpotanimId(graphics[kind]), graphicHeight));
   const sender = player.getPacketSender();
-  for (const [sound, delay] of DATA.claimSounds) sender.sendSoundEffect(sound, 1, delay, 0);
+  for (const [sound, delay] of DATA.unlock.sounds) sender.sendSoundEffect(sound, 1, delay, 0);
   const { Task, TaskManager } = module.exports.core;
   // Not keyed to the player: a click must not cancel it.
   TaskManager.submit(new (class extends Task {
@@ -34,7 +41,7 @@ function unlock(player, then) {
       this.stop();
       if (player.isRegistered?.() !== false) then();
     }
-  })(DATA.claimTicks));
+  })(DATA.unlock.ticks));
 }
 
 module.exports = {

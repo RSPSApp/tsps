@@ -172,11 +172,15 @@
     "khopesh": { "item": "thunder_khopesh", "chance": 0.2, "delayTicks": 2, "passiveShare": 0.5, "specialShare": 1, "drain": 50 },
     "dogsword": { "item": "echo_godsword", "drain": 50, "animation": 7644, "effects": ["BANDOS_GODSWORD", "ZAMORAK_GODSWORD", "SARADOMIN_GODSWORD", "ANCIENT_GODSWORD"] }
   },
-  "_unlockGraphics": "Cache spotanim gamevals. rsprox's search finds all three in Grid Master recordings; when and at what height live plays them is unknown without decoding one.",
-  "unlockGraphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
-  "_claim": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285), for a claim and for binding a scroll: sound and delay pairs, and ticks to the message box. bankReach is ours, as the leagues' is.",
-  "claimSounds": [[4215, 8], [4211, 44], [4213, 80], [4212, 104]],
-  "claimTicks": 5,
+  "_unlock": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285) for every claim and for binding a scroll: the animation, a graphic at that height (xp for XP rewards, Event lamps and scrolls; mastery for combat masteries; relic for the rest), sound and delay pairs, and ticks to the message box.",
+  "unlock": {
+    "animation": "human_relic_unlock",
+    "graphics": { "relic": "bingo_1_relic_unlock_spot", "mastery": "bingo_1_mastery_unlock_spot", "experience": "bingo_1_xp_unlock_spot" },
+    "graphicHeight": 92,
+    "sounds": [[4215, 8], [4211, 44], [4213, 80], [4212, 104]],
+    "ticks": 5
+  },
+  "_bankReach": "Ours, as the leagues' is.",
   "bankReach": 4,
   "popup": { "colour": 52292, "jingle": { "id": 283, "length": 4500 } },
   "_itemRelics": "The relics whose claim hands over an item, so needs a bank (their recorded claim messages each name it).",

@@ -62,7 +62,7 @@ function bind(player, scroll, picked) {
   inventory.refreshItems();
   const names = picked.map(label);
   const text = Common.message("bonded", { first: names[0], second: names[1], third: names[2] });
-  Common.unlock(player, () => {
+  Common.unlock(player, "experience", () => {
     player.sendMessage(text);
     const { DialogueChainBuilder, StatementDialogue } = Common.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));

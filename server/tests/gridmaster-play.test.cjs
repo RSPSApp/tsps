@@ -13,6 +13,7 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Location } = require("../dist/game/model/Location");
 const { Graphic } = require("../dist/game/model/Graphic");
+const { Animation } = require("../dist/game/model/Animation");
 const { PlayerRights } = require("../dist/game/model/rights/PlayerRights");
 const { PLAYER_PROFILES, profileStorageKey, otherProfiles } = require("../dist/game/entity/impl/player/persistence/PlayerProfile");
 const Common = require("../plugins/modes/gridmaster/Common.GridMaster");
@@ -39,7 +40,7 @@ const runTasks = () => tasks.splice(0).map((task) => (task.execute(), task.ticks
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
+    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, Animation, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
@@ -77,6 +78,7 @@ function makePlayer(profile = "gridmaster") {
     sent, items, shown, graphics: [],
     getDialogueManager: () => ({ startDialogues: (builder) => shown.push(builder.chain) }),
     performGraphic(graphic) { this.graphics.push(graphic.getId()); },
+    performAnimation(animation) { this.animation = animation.getId(); },
     getProfile: () => profile,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -209,6 +211,7 @@ test("a claim that gives items needs a bank; delivery shows five ticks later", (
   ]);
   click(player, [0, grid.tiles[24].slot, 0]);
   assert.deepEqual(player.sent.sounds, [[4215, 8], [4211, 44], [4213, 80], [4212, 104]]);
+  assert.deepEqual([player.animation, player.graphics], [8524, [3456]]);
   assert.equal(player.sent.closed.length, 1);
   assert.equal(player.shown.length, 2);
   assert.deepEqual(runTasks(), [5]);

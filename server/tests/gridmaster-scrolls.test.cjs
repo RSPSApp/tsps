@@ -26,11 +26,13 @@ class DialogueChainBuilder {
   add(...dialogues) { this.chain.push(...dialogues); return this; }
 }
 class Task { stop() {} }
+class Animation { constructor(id) { this.id = id; } }
+const Graphic = { atHeight: (id, height) => ({ id, height }) };
 const TaskManager = { submit: (task) => tasks.push(task) };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  GridCommon.init({ core: { CacheDefinitions, Skill, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, ActionDialogue, Task, TaskManager }, getPluginConfig: () => true, setWorldProfile: () => {} });
+  GridCommon.init({ core: { CacheDefinitions, Skill, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, ActionDialogue, Task, TaskManager, Animation, Graphic }, getPluginConfig: () => true, setWorldProfile: () => {} });
 });
 
 function character() {
@@ -48,6 +50,8 @@ function character() {
   };
   const player = {
     gains, held, shown, menus: menusShown,
+    performAnimation(animation) { this.animation = animation.id; },
+    performGraphic(graphic) { this.graphic = graphic; },
     getProfile: () => "gridmaster",
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -100,6 +104,7 @@ test("reading picks three skills from the recorded menus, then binds with the un
   ]);
   assert.equal(player.held.size, 2);
   assert.deepEqual(sounds, [4215, 4211, 4213, 4212]);
+  assert.deepEqual([player.animation, player.graphic], [8524, { id: 3458, height: 92 }]);
   tasks.splice(0).forEach((task) => task.execute());
   assert.equal(player.shown.at(-1)[0].args[0], "You have bound together: Thieving, Slayer & Hunter.");
 

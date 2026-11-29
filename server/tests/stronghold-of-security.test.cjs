@@ -138,6 +138,15 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     assert.ok(question.options.length >= 2, question.question);
     for (const option of question.options) assert.ok(option.text && option.response, question.question);
   }
+  const pin = Data.DATA.questions.find((question) => question.question === "What is an example of a good bank PIN?");
+  assert.deepEqual(pin.options.map((option) => option.text), [
+    "Your real life bank PIN.", "Your birthday.", "The birthday of a famous person or event.",
+  ], "Wiki: Transcript:Gate of War");
+  assert.deepEqual(pin.options.map((option) => option.response.split(/[.!]/)[0]), [
+    "This is a bad idea as if someone happens to find out your bank PIN on Old School RuneScape, they then have your real life bank PIN",
+    "Not a good idea",
+    "Well done",
+  ], "each option keeps its own response");
 });
 
 test("as captured: a door speaks with its floor's door NPC as the head, door_chathead, under its name", () => {

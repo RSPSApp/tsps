@@ -616,15 +616,15 @@
    "question": "What is an example of a good bank PIN?",
    "options": [
     {
-     "text": "Who are you?",
+     "text": "Your real life bank PIN.",
      "response": "This is a bad idea as if someone happens to find out your bank PIN on Old School RuneScape, they then have your real life bank PIN! Never use personal details for passwords or bank PINs!"
     },
     {
-     "text": "Why are you here?",
+     "text": "Your birthday.",
      "response": "Not a good idea. You know how many presents you get for your birthday, so you can imagine how many people know this date. Never use personal details for passwords or bank PINs."
     },
     {
-     "text": "Bye!",
+     "text": "The birthday of a famous person or event.",
      "response": "Well done! Unless you tell someone, they are unlikely to guess who or what you have chosen, and you can always look it up. Never use personal details for passwords or bank PINs!"
     }
    ]

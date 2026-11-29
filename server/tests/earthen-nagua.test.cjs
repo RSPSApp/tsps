@@ -1,5 +1,5 @@
-// Earthen Nagua forms: Normal until a hit leaves it at 70% (rsprox 3234, 1162), then Reinforced; a crush
-// special weakens a Reinforced one (Wiki: Earthen Nagua).
+// Earthen Nagua forms (Wiki: Earthen Nagua): Normal until a hit leaves it below 60%, then Reinforced; a
+// crush special weakens a Reinforced one.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -73,12 +73,12 @@ test('every Earthen Nagua spawns in its Normal form, with the Wiki defences and 
   }
 });
 
-test('the hit that leaves it at 70% reinforces it, and no hit before', t => {
+test('the hit that leaves it below 60% reinforces it, and no hit before', t => {
   const { player, npc, anims, messages } = actors(t);
-  strike(player, npc, 47); // 113 of 160
+  strike(player, npc, 64); // 96 of 160, exactly 60%
   assert.equal(npc.getId(), NORMAL);
   assert.deepEqual(meleeDefence(npc), [30, 50, 50]);
-  strike(player, npc, 1); // 112 of 160
+  strike(player, npc, 1); // 95 of 160
   assert.equal(npc.getId(), REINFORCED);
   assert.deepEqual(meleeDefence(npc), [50, 70, 10]);
   assert.deepEqual(anims, [REINFORCE_SEQ]);
@@ -87,7 +87,7 @@ test('the hit that leaves it at 70% reinforces it, and no hit before', t => {
 
 test('poison does not reinforce it; the next hit does', t => {
   const { player, npc } = actors(t);
-  npc.decrementHealth(new core.HitDamage(60, core.HitMask.GREEN));
+  npc.decrementHealth(new core.HitDamage(70, core.HitMask.GREEN));
   assert.equal(npc.getId(), NORMAL);
   strike(player, npc, 1);
   assert.equal(npc.getId(), REINFORCED);
@@ -95,7 +95,7 @@ test('poison does not reinforce it; the next hit does', t => {
 
 test('only a crush special weakens a reinforced one', t => {
   const { player, npc, anims } = actors(t);
-  strike(player, npc, 60, { special: true });
+  strike(player, npc, 65, { special: true });
   assert.equal(npc.getId(), REINFORCED, 'the hit that reinforces it does not also shatter it');
   strike(player, npc, 5);
   strike(player, npc, 5, { special: true, crush: false });
@@ -114,7 +114,7 @@ test('only a crush special weakens a reinforced one', t => {
 test('the dual macuahuitl special cannot shatter the armour (Wiki)', t => {
   const { player, npc } = actors(t);
   assert.match(core.ItemDefinition.forId(DUAL_MACUAHUITL).getName(), /^Dual macuahuitl/);
-  strike(player, npc, 60);
+  strike(player, npc, 65);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(DUAL_MACUAHUITL, 1));
   strike(player, npc, 5, { special: true });
   assert.equal(npc.getId(), REINFORCED);

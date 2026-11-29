@@ -5,11 +5,12 @@
  * gives way to crush, then Weakened (no melee defence) once a crush special breaks that armour.
  *
  * rsprox captures (3234 ticks 418, 458, 495, 541; 1162 ticks 9882, 9905, 9933; 3128 tick 3199):
- * - The hit that leaves it at 70% hitpoints or less reinforces it: it becomes
- *   earth_nagua_reinforced (14421) on that tick with npc_djinn_earth01_reinforce01 and the line
- *   below in the filterable chat. The highest recorded switch left 109 of 160 and the lowest
- *   that did not left 114. The Wiki says 60%; the captures are followed.
+ * - Reinforcing makes it earth_nagua_reinforced (14421) on that tick with
+ *   npc_djinn_earth01_reinforce01 and the line below in the filterable chat.
  * - It spawns, and respawns, as earth_nagua (14420).
+ *
+ * Wiki: the hit that leaves it below 60% hitpoints reinforces it. The captures switch earlier (3234
+ * at 109 of 160, with the lowest hit that did not switch at 114); the Wiki is followed.
  *
  * Wiki, in no capture: a special attack on a Reinforced one with a crush style (not the dual
  * macuahuitl or Blue Moon spear) shatters the armour; only regular hits reinforce it, never poison
@@ -20,7 +21,7 @@
  * deal damage; each form lasts until the nagua dies. Not built: the Prayer points the shatter
  * restores (the Wiki gives no amount and no capture shows one).
  */
-const REINFORCE_AT_PERCENT = 70;
+const REINFORCE_BELOW_PERCENT = 60;
 const REINFORCED_MESSAGE = "The nagua reinforces its outer body to protect itself.";
 const NO_SHATTER_WEAPONS = /^(dual macuahuitl|blue moon spear)/i;
 /** Stab, slash and crush, in NPC.getDefenceBonus order; magic and ranged keep the definition's. */
@@ -89,7 +90,7 @@ function damaged({ target, hit }) {
   if (target.getHitpoints() <= 0) return;
   const form = forms.get(target);
   if (form === REINFORCED && source.shatters) weaken(target);
-  else if (!form && target.getHitpoints() * 100 <= target.getMaxHitpoints() * REINFORCE_AT_PERCENT) reinforce(target, source.player);
+  else if (!form && target.getHitpoints() * 100 < target.getMaxHitpoints() * REINFORCE_BELOW_PERCENT) reinforce(target, source.player);
 }
 
 function died({ npc }) {

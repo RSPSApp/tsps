@@ -3,7 +3,9 @@
 The October-November 2025 community event (https://oldschool.runescape.wiki/w/Grid_Master): a
 fresh Ironman completes tasks on a 7x7 grid; every tile, row and column gives a reward.
 
-**Not built yet.** What follows is the research for it.
+A world runs it with `"pluginConfig": { "GridMaster:enabled": true }`: every login is then the
+account's Grid Master character, saved apart from its other characters. `::grid` opens the grid;
+`::gridtile <0-48>` (developer) completes a tile.
 
 ## What the rev 242 cache holds
 
@@ -24,18 +26,60 @@ fresh Ironman completes tasks on a 7x7 grid; every tile, row and column gives a 
   (4897, 4898), `bingo_rewards_perm_0..5` (4876-4881), `bingo_points` (4915); varbits
   `bingo_tutorial` (18034), `bingo_challenge_progress_0..51` (from 18037). Script 8281 reads a
   task's completion as bit `id % 32` of complete var `id / 32`; script 8280 maps ids 0-51 to the
-  progress varbits. Which id each tile has is not traced yet.
+  progress varbits.
+  A tile's id is its place in the grid, 0-48, row by row (script 8142).
 
-## What it needs
+## What is built
 
-1. A world mode with its own character saves (as leagues have), fresh Ironman, the Wiki's
-   multipliers (5x XP, Slayer points and Farming; 8x listed drops; 4x listed minigames),
-   unlimited shop stock, and the Wiki's auto-completed quests.
-2. The tiles' triggers through the league task engine, which is keyed by league type today.
-3. Rows and columns from the tiles; the rewards, among them relics (many are league relics this
-   server has, gated on the league type today) and Raging Echoes' combat masteries.
-4. The overlay's varps, checked in the client.
+Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
-rsprox has recordings from Grid Master worlds (TSPS docs cite 821, 3282, 3315, 3329, 3432),
-so unlike Leagues III there is live evidence for packets. They have to be decoded with rsprox,
-and carry account details: record facts only (agents/sources.md).
+- **Character** (Account): starts in Lumbridge with the starter kit and the Wiki's completed
+  quests, an Ironman for good, 5x experience plus each claimed XP reward.
+- **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
+  the grid interface, its Claim and Complete Tutorial buttons, row and column rewards.
+- **Tiles**: 48 complete from game events through the league task engine
+  (`data/tile-triggers.json`); the 49th is the tutorial.
+- **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
+  minigame points, unlimited shop stock, no experience bought with Pest Control or Soul Wars points.
+- **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
+  combat masteries each, unlock graphics.
+- **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
+  Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
+- **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
+  Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
+  (core Barrows); the Thunder khopesh and the dogsword (Weapons); the Devil's element
+  (items/DevilsElement). The drygore blowpipe and Avernic treads are the server's own items; the
+  Amulet of the Monarchs and Emperor Ring are only their cache stats.
+
+## Not built
+
+- **Guardian** (the Inferno speed tile's perk): the cache has no guardian horn.
+- **Sunlight spear**: Sunlight Stacks and Sol Slam. The Wiki gives no base damage for Sol Slam.
+- **Boosted minigames** the list lacks: Mining Guild minerals, the Rogues' Den safe, chompy bird
+  kill count and Trouble Brewing.
+- **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
+  decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
+- **Thunder khopesh**: no bolt graphic or sound, and no full damage to the Corporeal Beast.
+- **Corrupted shark**: no extra heal from combat masteries, and nothing special in Tombs of
+  Amascut's On a Diet.
+- **Free-to-play worlds**, the Grid Point shop on main worlds, and getting a lost scroll or shark
+  back from the Sage.
+
+## Ours, with no source
+
+Messages and the scrolls' menus; the khopesh bolt's delay; the dogsword's energy cost (50, as each
+godsword it combines) and animation; Spiky Aura rounding its quarter up; when the unlock graphics
+play; the starter kit (a Leagues VI character's).
+
+## Looser than the tile
+
+- A rare drop tile completes when the item is obtained; only Vorkath's also asks where from.
+- The Barrows tile accepts any Barrows piece worn.
+- The four Awakened bosses count through their combat achievements.
+- The chaos altar and Wizards' Tower areas are this server's bounds around the Wiki's points.
+
+## Evidence still to take
+
+rsprox has recordings from Grid Master worlds (TSPS docs cite 821, 3282, 3315, 3329, 3432), so
+unlike Leagues III there is live evidence for packets. They have to be decoded with rsprox, and
+carry account details: record facts only (agents/sources.md).

@@ -57,6 +57,12 @@ const SOUND_KUDOS = 3653;
 // rsprox 1843 tick 7894: the player's own line, and its chathead animation.
 const SHOW_FIRST_LINE = "Perhaps I should talk to the archaeologists before updating their displays.";
 const SHOW_FIRST_ANIMATION = 555;
+// rsprox local 100664, 101177: a find used on a case that isn't its own.
+const WRONG_CASE_LINE = "I don't think that should go in there.";
+const WRONG_CASE_ANIMATION = 575;
+// rsprox 1723, 1757, 1843, local 100664, 101177: a placement's animation and sound, with an item box.
+const PLACE_ANIMATION = 832;
+const SOUND_PLACE = 2739;
 
 const DIG_SITE_KEY = "the_dig_site";
 const WHAT_LIES_BELOW_KEY = "what_lies_below";
@@ -141,29 +147,35 @@ const OBJECT = Object.freeze({
 
 const ARTEFACTS = new Map([
   [ITEM.OLD_SYMBOL, {
-    name: "old symbol", caseNumber: 36, varbit: 3646, x: 3262, y: 3448,
+    name: "old symbol", kind: "symbol", caseNumber: 36, varbit: 3646, x: 3262, y: 3448,
     objectIds: new Set([12137, 24550, 24539]),
   }],
   [ITEM.ANCIENT_SYMBOL, {
-    name: "ancient symbol", caseNumber: 37, varbit: 3645, x: 3262, y: 3450,
+    name: "ancient symbol", kind: "symbol", caseNumber: 37, varbit: 3645, x: 3262, y: 3450,
     objectIds: new Set([12138, 24550, 24540]),
   }],
   [ITEM.POTTERY, {
-    name: "pottery", caseNumber: 22, varbit: 3649, x: 3259, y: 3452,
+    name: "pottery", kind: "pottery", caseNumber: 22, varbit: 3649, x: 3259, y: 3452,
     objectIds: new Set([12139, 24543, 24542]),
   }],
   [ITEM.ANCIENT_COIN, {
-    name: "ancient coin", caseNumber: 44, varbit: 3647, x: 3259, y: 3450,
+    name: "ancient coin", kind: "coin", caseNumber: 44, varbit: 3647, x: 3259, y: 3450,
     objectIds: new Set([12234, 24550, 24548]),
   }],
   [ITEM.OLD_COIN, {
-    name: "old coin", caseNumber: 45, varbit: 3648, x: 3259, y: 3448,
+    name: "old coin", kind: "coin", caseNumber: 45, varbit: 3648, x: 3259, y: 3448,
     objectIds: new Set([15484, 24550, 24549]),
   }],
 ]);
 
 const CASE_BY_TILE = new Map([...ARTEFACTS].map(([itemId, entry]) => [`${entry.x},${entry.y}`, itemId]));
 const UNIQUE_DISPLAY_ARTEFACTS = new Set([ITEM.OLD_SYMBOL, ITEM.ANCIENT_SYMBOL, ITEM.OLD_COIN, ITEM.ANCIENT_COIN]);
+// Cleaned finds and the ground floor's cases: a find used on a case that isn't its own is refused aloud.
+const CLEANED_FINDS = new Set([...ARTEFACTS.keys(), ITEM.ARROWHEADS, ITEM.JEWELLERY, ITEM.OLD_CHIPPED_VASE]);
+const FIND_CASES = new Set([
+  ...Object.keys(DISPLAYS).filter((id) => DISPLAYS[id].interface === DIGSITE_INTERFACE).map(Number),
+  ...[...ARTEFACTS.values()].flatMap((artefact) => [...artefact.objectIds]),
+]);
 
 /**
  * 2x the Wiki's /51 cleaning table, so every probability is an integer.
@@ -615,26 +627,29 @@ function recordArtefactCondition({ player, npcId, text }) {
   if (itemId !== null && ARTEFACTS.has(itemId)) updateDig(player, "shown", itemId);
 }
 
-/** A find no archaeologist has assessed stays in the bag (rsprox 1843 tick 7894). */
-function refuseUnassessed(player) {
+function sayRefusal(player, line, animation) {
   const chain = new api.core.DialogueChainBuilder();
-  chain.add(new api.core.PlayerDialogue(0, SHOW_FIRST_LINE, SHOW_FIRST_ANIMATION));
+  chain.add(new api.core.PlayerDialogue(0, line, animation));
   player.getDialogueManager().startDialogues(chain);
 }
 
 function placeArtefact(event) {
   const { player, itemId, objectId, location } = event;
-  const artefact = ARTEFACTS.get(itemId);
-  if (!artefact || !location || !artefact.objectIds.has(objectId)) return;
-  if (CASE_BY_TILE.get(`${location.x},${location.y}`) !== itemId) return;
+  if (!location || !CLEANED_FINDS.has(itemId) || !FIND_CASES.has(objectId)) return;
   event.handled = true;
   if (!has(player, itemId)) return;
+  const artefact = ARTEFACTS.get(itemId);
+  if (!artefact?.objectIds.has(objectId) || CASE_BY_TILE.get(`${location.x},${location.y}`) !== itemId) {
+    sayRefusal(player, WRONG_CASE_LINE, WRONG_CASE_ANIMATION);
+    return;
+  }
   if (isDisplayed(player, itemId)) {
     player.sendMessage("You've already shown one of those. You can pop this one in the finds crate over in the corner.");
     return;
   }
   if (!isShown(player, itemId)) {
-    refuseUnassessed(player);
+    // A find no archaeologist has assessed stays in the bag (rsprox 1843 tick 7894).
+    sayRefusal(player, SHOW_FIRST_LINE, SHOW_FIRST_ANIMATION);
     return;
   }
   const inventory = player.getInventory();
@@ -650,8 +665,14 @@ function placeArtefact(event) {
   }
   updateDig(player, "displayed", itemId);
   player.getPacketSender().sendVarbit(artefact.varbit, 1);
+  player.performAnimation(new api.core.Animation(PLACE_ANIMATION));
+  player.getPacketSender().sendSound(SOUND_PLACE, 1, 0);
   awardKudos(player, 10, `display:${artefact.name}`);
-  player.sendMessage(`You place the ${artefact.name} in display case ${artefact.caseNumber}.`);
+  const chain = new api.core.DialogueChainBuilder();
+  chain.add(new api.core.ItemStatementDialogue(0, itemId,
+    `You carefully place the ${artefact.kind} in the display and update the information.`));
+  chain.add(new api.core.EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 /** Every ghostly robe piece, carried or worn (Wiki: "Requires a complete set of ghostly robes"). */

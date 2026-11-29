@@ -34,6 +34,7 @@ const BARNABUS = 1903;
 const DISPLAY_EMPTY = 24550;
 const KUDOS_MESSAGE = "You have earned Kudos with the Museum!";
 const SHOW_FIRST_LINE = "Perhaps I should talk to the archaeologists before updating their displays.";
+const WRONG_CASE_LINE = "I don't think that should go in there.";
 const SOUND_KUDOS = 3653;
 // Timeline display varbits (cache gamevals).
 const VM = {
@@ -843,10 +844,39 @@ test("Museum: each find is refused by every case but its own", () => {
     for (const [other, x, y, objectId] of DISPLAY_FINDS) {
       if (other === itemId) continue;
       const player = makePlayer(assessed(...all), { [itemId]: 1 });
-      assert.equal(itemOnObject(world, player, itemId, objectId, x, y).handled, false);
+      assert.equal(itemOnObject(world, player, itemId, objectId, x, y).handled, true);
+      play(player);
+      assert.deepEqual(spoken(player), [WRONG_CASE_LINE]);
       assert.equal(player.inventory.getAmount(itemId), 1);
       assert.equal(getKudos(world, player), 0);
     }
+  }
+});
+
+// rsprox local 100664: arrowheads on a symbol case, and a vase or jewellery likewise (no capture).
+test("Museum: a find with no case of its own is refused by a display case too", () => {
+  const world = makeApi(questFixtures());
+  for (const itemId of [I.ARROWHEADS, I.JEWELLERY, I.OLD_CHIPPED_VASE]) {
+    const player = makePlayer({}, { [itemId]: 1 });
+    assert.equal(itemOnObject(world, player, itemId, 12137, 3262, 3448).handled, true);
+    play(player);
+    assert.deepEqual(spoken(player), [WRONG_CASE_LINE]);
+    assert.ok(player.calls.some(([name, , animation]) => name === "sendInterfaceAnimation" && animation === 575));
+    assert.equal(player.inventory.getAmount(itemId), 1);
+  }
+});
+
+// rsprox local 101177 ticks 23042-23361: animation 832, sounds 2739 and 3653, and the item box.
+test("Museum: a placement plays its animation and sounds and shows the item box", () => {
+  const world = makeApi(questFixtures());
+  for (const [[itemId, x, y, objectId], kind] of DISPLAY_FINDS.map((find, i) => [find, ["symbol", "symbol", "pottery", "coin", "coin"][i]])) {
+    const player = makePlayer(assessed(itemId), { [itemId]: 1 });
+    itemOnObject(world, player, itemId, objectId, x, y);
+    play(player);
+    assert.deepEqual(player.animations, [832]);
+    assert.deepEqual(player.sounds, [2739, 3653]);
+    assert.deepEqual(spoken(player), [`You carefully place the ${kind} in the display and update the information.`]);
+    assert.ok(!player.messages.some((message) => message.includes("display case")));
   }
 });
 

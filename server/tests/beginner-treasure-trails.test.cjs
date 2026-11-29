@@ -267,6 +267,28 @@ test("Uri refuses and leaves once the clue he came for is gone",()=>{
   assert.equal(uri.removed,true);
 });
 
+// rsprox 91 ticks 13876-14121 and 1862: a random phrase, "What?", then the box. The box's words are the
+// Wiki transcript's.
+test("Uri says one of his phrases, the player answers, and the box says what was given",()=>{
+  for(const [length,text] of [[2,"You have been given a new clue!"],[1,"You have been given a casket!"]]){
+    const f=fixture();
+    f.api.onCustomEvent("npc-dialogue:start",request=>request.select([
+      {type:"random",options:[{steps:[{npc:"What's cheese?"}]}]},{player:"What?"},
+      {type:"message",text:"You have been given a [new clue/casket]!"}]));
+    const step=Runtime.data().steps.find(s=>s.kind==="emote");
+    const trail=f.place(step,length);
+    for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+    Runtime.emote({player:f.player,slot:step.emote});
+    const chains=[];
+    f.player.getDialogueManager=()=>({startDialogues:chain=>chains.push([...chain.getDialogues().values()])});
+    f.talk(trail,Runtime.data().uri,f.spawned.at(-1));
+    assert.deepEqual(chains[0].filter(d=>d.getText).map(d=>[d instanceof core.PlayerDialogue?"player":"npc",d.getText()]),
+      [["npc","What's cheese?"],["player","What?"]]);
+    chains[0].find(d=>d instanceof core.ActionDialogue).send(f.player);
+    assert.equal(chains[1].find(d=>d instanceof core.ItemStatementDialogue).getText(),text);
+  }
+});
+
 test("canonical rewards cover all items with an exact full weighted probability table",()=>{
   assert.equal(Rewards.TABLE.entries.length,74);
   assert.equal(Rewards.TABLE.entries.reduce((sum,e)=>sum+e.weight,0),Rewards.TABLE.out_of);

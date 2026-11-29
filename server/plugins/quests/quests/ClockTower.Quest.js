@@ -111,6 +111,8 @@ module.exports = function registerClockTowerQuest(api) {
   const LEVER_SOUND_ID = 2400; // lever
   const CAGE_GATE = { id: ObjectIdentifiers.GATE, x: 2595, y: 9657, z: 0, face: 2 }; // ctratgatea 37
   const CAGE_GATE_OPEN = { id: 1548, x: 2596, y: 9657, z: 0, face: 3 }; // inactiveprisondoor
+  const LEVER_A_TILE = { x: 2591, y: 9661, z: 0 };
+  const CAGE_GATE_SOUND_ID = 71; // iron_door_open, as the unhinged gate (ours: the cage gate's own Open is unrecorded)
 
   const DEATH_THROES_GATE_OBJECT_ID = ObjectIdentifiers.GATE_3; // 39 ctratgatec
   const FOOD_TROUGH_OBJECT_ID = ObjectIdentifiers.FOOD_TROUGH; // 40
@@ -560,6 +562,26 @@ module.exports = function registerClockTowerQuest(api) {
     startTranscript(api, player, KOJO_NPC_ID, PAGE, "white-cog");
   }
 
+  /**
+   * The cage gate belongs to the lever, not to Doors: an ordinary Open let players in without the
+   * lever and left lever and gate out of step (the lever's swap then found no gate). Not recorded;
+   * ours, after the 2004 script: from outside it stays shut ("The door doesn't seem to open from
+   * here..."); from inside it swings open as lever A does, and lever A goes up with it.
+   */
+  function handleCageGate(event) {
+    const { player, objectId, location } = event;
+    if (objectId !== CAGE_GATE.id || !sameTile(location, CAGE_GATE)) return;
+    event.handled = true;
+    if (player.getLocation().getX() > CAGE_GATE.x) {
+      player.sendMessage("The door doesn't seem to open from here...");
+      return;
+    }
+    if (!swapLoc(CAGE_GATE, CAGE_GATE_OPEN)) return;
+    player.getPacketSender().sendSoundEffect(CAGE_GATE_SOUND_ID, 1, 0);
+    const lever = MapObjects.get(LEVER_A, at(LEVER_A_TILE), null);
+    if (lever) swapLoc({ id: LEVER_A, ...LEVER_A_TILE, face: lever.getFace() }, { id: LEVER_A_UP, ...LEVER_A_TILE, face: lever.getFace() });
+  }
+
   function handleLogin({ player }) {
     refreshQuestList(player);
   }
@@ -614,6 +636,7 @@ module.exports = function registerClockTowerQuest(api) {
   api.onItemOnGroundItem(handleItemOnGroundItem);
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("door:toggle", handleCageGate);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(forget);
 };

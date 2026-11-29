@@ -599,3 +599,24 @@ test('the trough again after the poison, and before the quest, does nothing', as
   assert.equal(g.amount(I().RAT_POISON), 1);
   assert.equal(g.p.getAttribute(BITS) ?? 0, 0);
 });
+
+test('the cage gate is the lever\'s: Open from outside stays shut, from inside it opens with the lever (playthrough finding)', async (t) => {
+  const f = fixture(t, [2596, 9657, 0]);
+  const from = f.tick();
+  await f.clickLoc(locId('ctratgatea'), 2595, 9657, 1);
+  f.step(3);
+  assert.ok(f.messages(from).includes("The door doesn't seem to open from here..."));
+  assert.ok(loc(locId('ctratgatea'), 2595, 9657), 'still shut');
+  const g = fixture(t, [2594, 9657, 0]);
+  await g.clickLoc(locId('ctratgatea'), 2595, 9657, 1);
+  g.step(3);
+  assert.equal(loc(locId('ctratgatea'), 2595, 9657), null);
+  assert.ok(loc(locId('inactiveprisondoor'), 2596, 9657));
+  assert.ok(loc(locId('ctlevera2'), 2591, 9661), 'lever A up with it');
+  // The lever shuts it again, in step.
+  g.place(2589, 9661, 0);
+  await g.clickLoc(locId('ctlevera2'), 2591, 9661, 1);
+  g.step(4);
+  assert.ok(loc(locId('ctratgatea'), 2595, 9657));
+  assert.ok(loc(locId('ctlevera'), 2591, 9661));
+});

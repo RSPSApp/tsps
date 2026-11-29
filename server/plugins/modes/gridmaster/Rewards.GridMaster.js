@@ -37,6 +37,7 @@ function claimed({ player, reward }) {
     if (id !== null) player.performGraphic(new Graphic(id));
   }
   if (reward.masteries.length) applyMasteries(player);
+  if (reward.relic) Common.api.emitCustomEvent("league:grant-relic", { player, relic: Grid.relicKey(reward.name) });
   if (reward.diaries.length) Common.api.emitCustomEvent("diary:complete-all", { player });
   if (reward.combatAchievements.length) Common.api.emitCustomEvent("combat-achievements:complete-all", { player });
 }

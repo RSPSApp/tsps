@@ -13,6 +13,7 @@
  *                                                          or sets part `bit` of a bit-counted one
  *   "gridmaster:is-playing" { player } -> playing         for the task engine, which completes
  *   "gridmaster:tiles" { player } -> { complete, parts }  the tiles (modes/leaguetasks)
+ *   "gridmaster:relics" { player } -> keys                the claimed perks (modes/leaguerelics)
  *   "gridmaster:reward-claimed" { player, slot, reward }   for the units that give a reward's effect
  */
 const Common = require("./Common.GridMaster");
@@ -71,6 +72,16 @@ function points(saved) {
 function claimedRewards(player) {
   const { slots } = grid();
   return Object.entries(state(player).claimed).map(([slot, taken]) => slots[slot]?.[taken - 1]).filter(Boolean);
+}
+
+/** A name as a league relic's key ("Banker's Note" -> "banker-s-note" is league-relics.json's "bankers-note"). */
+function relicKey(name) {
+  return String(name).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** `gridmaster:relics`: the claimed perks, as the league relics' keys (modes/leaguerelics applies them). */
+function relicsQuery(query) {
+  if (Common.isPlaying(query?.player)) query.keys = claimedRewards(query.player).filter((reward) => reward.relic).map((reward) => relicKey(reward.name));
 }
 
 /** 5x, and each claimed XP reward's percentage added to it. */
@@ -207,6 +218,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("gridmaster:progress", progress);
   api.onCustomEvent("gridmaster:is-playing", playing);
   api.onCustomEvent("gridmaster:tiles", tilesQuery);
+  api.onCustomEvent("gridmaster:relics", relicsQuery);
   api.onInterfaceActionClick(gridTrigger);
   api.registerCommand("grid", ({ player }) => {
     if (!Common.isPlaying(player)) return false;
@@ -222,4 +234,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { claimedRewards, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

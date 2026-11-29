@@ -66,10 +66,16 @@ function repaired(player) {
 /** At the win, with the permits the victory awarded and the count it made. */
 function subdued(fight, player, { permits = 0, kills = 0 } = {}) {
   const state = stateOf(fight);
-  Shared.api()?.emitCustomEvent("combat-achievements:kill", { player, monster: "Tempoross", count: kills });
-  if (permits >= PERMITS_FOR_WHY_COOK) complete(player, "Why Cook?");
-  if (fight.cove?.crew === 1 && !state.hit.has(player)) complete(player, "The Lone Angler");
+  const api = Shared.api();
+  api?.emitCustomEvent("combat-achievements:kill", { player, monster: "Tempoross", count: kills });
+  // Dress first, then Why Cook?, as recorded (rsprox 552 t19081 and t19557). A task that is
+  // missed sends the recorded failure line, not just a silent no-completion.
+  const failed = (task, reason) => api?.emitCustomEvent("combat-achievements:failed", { player, task, reason });
   if (wearsAngler(player)) complete(player, "Dress Like You Mean It");
+  else failed("Dress Like You Mean It", "You did not wear a variation of the full angler outfit.");
+  if (permits >= PERMITS_FOR_WHY_COOK) complete(player, "Why Cook?");
+  else failed("Why Cook?", "You did not earn enough permits.");
+  if (fight.cove?.crew === 1 && !state.hit.has(player)) complete(player, "The Lone Angler");
 }
 
 /** All four slots filled from the angler and spirit angler sets, in any mix (Wiki). */

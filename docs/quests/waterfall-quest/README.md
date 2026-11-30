@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: d3645c72ba86
+commit: 3b519fedb225
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -29,7 +29,8 @@ relog. A few things no capture shows are still inferred.
 - **fixed** The tomb chest opens, then searches a tick later, and can be shut. A full pack gets the captured "not enough room" words for the chest, coffin and dungeon crate.
 - **fixed** Gerald speaks when the player first washes ashore after meeting Hudon. The raft's two messages no longer repeat at the start of Hudon's conversation.
 - **fixed** The Book on Baxtorian has all four spreads, the journal follows the captured text at each stage, the reward scroll lists the captured lines, and the quest's chat heads use the captured animations.
-- **open** Not in any capture, so inferred: the rope crossing back north; the statue before the runes are placed (it reuses the chalice's flood); the raised room's way out; how long the tomb chest stays open; the full-pack words for the bookcase and Golrie's crate.
+- **fixed** Logging out while swimming or crossing no longer saves the player on the river, and teleporting out of the water ends the swim or crossing where it lands.
+- **open** Not in any capture, so inferred: the rope crossing back north; the statue before the runes are placed (it reuses the chalice's flood); the raised room's way out; how long the tomb chest stays open; the full-pack words for the bookcase and Golrie's crate; that the fall cannot kill.
 - **open** "Hello, are you okay?" keeps another quest's chat head animation (567; Waterfall's capture has 588), as animations are keyed by speaker and words.
 - **fixed** Dismissing the raft or downstream arrival message left movement blocked until logout. Closing the chatbox now ends the travel beat.
 - **fixed** Raised-room doors 2002 at 2606,9892 and 2604,9900 swung into a disconnected pocket. Open returns to 2566,9900, on the exit side of the lower door.
@@ -40,6 +41,10 @@ relog. A few things no capture shows are still inferred.
 - **open** Upstairs bookcase 1989 on the natural route gave Book on Baxtorian, and Read advanced varp 65 from 2 to 3. Full-bag refusal and lost-book recovery stay on the earlier run. https://github.com/RSPSApp/tsps/issues/1262
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 (after review)
+
+Only the changed parts were replayed over the agent MCP, with a fresh account placed with `::quest` and `::tele`: the rope crossing and swim run to the end; logging out mid-swim relogs at 2527,3413 and mid-crossing at 2512,3476; a teleport mid-swim or mid-crossing stays put; the emptied urn keeps the full urn's slot with an earlier slot free. The fall's cap was checked by test only.
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 

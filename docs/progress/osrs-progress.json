@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -15602,7 +15602,8 @@
             "The 'What Lies Below' page in npc-dialogues.json carries 36 variants ('starting-the-quest-before-the-quest-is-started'); source ids/slugs from npc-dialogue-index.json.",
             "The Tunnel of Chaos (42 Mining) avoids the Wilderness; the beacon-ring summon must fire at King Roald's low-health threshold.",
             "Main 8403b60db (4 November 2026): #2113 — Fix bank, travel, emote and gateway bugs from #2095. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4129 Quests: stop What Lies Below spawning a second Surok Magis."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4129 Quests: stop What Lies Below spawning a second Surok Magis.",
+            "2026-11-30, branch fix/what-lies-below-capture-parity: the quest follows an rsprox capture of a full playthrough (live stage values, Surok's second form, the dug statue and tunnel, the instanced King Roald fight with both cutscenes, the completion prompt, readable diary, history book and instructions, battlestaves gated until Surok is sealed), and Anna Jones and Surok answer their \"Talk-To\" option again. Played stage 0 to completion through the agent MCP; see docs/quests/what-lies-below/README.md. Remaining: three Wiki dialogue dump errors, uncaptured failure paths, and the unreadable letter to Surok."
           ],
           "taskDetails": [
             {

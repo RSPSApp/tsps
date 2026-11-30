@@ -166,6 +166,11 @@ function filterWorkmanLoot(event) {
   event.loot = event.loot.filter((entry) => entry.id !== items().ANIMAL_SKULL);
 }
 
+/** The student's pickpocket sets itdigsiteteddy as it hands over the teddy (rsprox 3228 tick 2865). */
+function markStudentTeddy(event) {
+  if (event.target === "student") S.setFlag(event.player, S.STUDENT_TEDDY_ATTRIBUTE);
+}
+
 function replaceLoc(object, newId) {
   const { GameObject, Location, ObjectManager } = S.shared.core;
   const at = object.getLocation();
@@ -341,6 +346,8 @@ function attach(api) {
   api.onObjectInteraction("Specimen tray", { Search: siftSpecimenTray });
   api.onItemOnObject(handleItemOnObject);
   api.onCustomEvent("thieving:loot", filterWorkmanLoot);
+  api.onCustomEvent("thieving:looted", markStudentTeddy);
+  api.persistAttribute(S.STUDENT_TEDDY_ATTRIBUTE, false);
 }
 
 module.exports = { attach };

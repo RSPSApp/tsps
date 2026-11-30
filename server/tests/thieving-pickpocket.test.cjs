@@ -33,6 +33,8 @@ const WIKI_CHART = {
     elf_lletya: [6, 100], elf_prifddinas: [6, 100], tzhaar_hur: [-200, 200],
     // The builders' pages ('Black-eye' and the others): 180/240.
     builder: [180, 240],
+    // Student: the female student's chart (labelled "Katarina pickpocket chance").
+    student: [100, 240],
 };
 /** The Wiki has no chart for these: each uses the one its `estimatedFrom` names. */
 const ESTIMATED_CHART = {
@@ -290,7 +292,8 @@ test('the data file: every target is complete, its rates add up, and no NPC is c
     const { rateOf } = Pickpocket._test;
     const claimed = new Set();
     for (const t of DATA.targets) {
-        assert.ok(t.level >= 1 && t.xp > 0 && t.low <= t.high && t.high <= 256, t.key);
+        // Wiki (Student): the female student gives no xp; rsprox 3228 sends no Thieving stat.
+        assert.ok(t.level >= 1 && (t.xp > 0 || (t.key === 'student' && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
         assert.ok(t.petBase > 0, `${t.key} pet rate`);
         for (const farming of [1, 99]) {
             const rate = (e) => (e.farmingRate ? e.farmingRate.base + e.farmingRate.perLevel * Math.min(85, farming) : rateOf(e.rate));

@@ -8,8 +8,9 @@ from their recordings (Thermy's smoke pools, shot sets, charged special, prayer 
 [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
 phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)). **The other seven are placeholders:**
 each fights exactly like its normal boss; their Echo-specific attacks, shared health and special
-mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
-follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
+mechanics are not implemented. The Echo Corrupted Hunllef now fights as live does:
+[echo-corrupted-hunllef.md](echo-corrupted-hunllef.md). The recordings found were not searched
+exhaustively, so others may exist too. Each
 boss's module and page says what it keeps.
 
 Source: [Echo bosses and echo equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment)

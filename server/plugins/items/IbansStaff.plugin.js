@@ -124,13 +124,19 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+function initialize(coreApi) {
+  core = coreApi;
+}
+
 module.exports = {
   name: "IbansStaff",
   description: "Charges Iban's staff (120, or 2,500 for the upgraded staff), spends charges on Iban Blast, and lets the Dark Mage recharge it for coins.",
   members: true,
   _test: { chargesOf, setCharges, rechargeCondition, rechargePayment, CHARGES_META_KEY },
   register(api) {
+    // Set now, not only at startup: a test that loads plugins without emitting startup still runs the hooks below.
     core = api.core;
+    api.onServerStartup(initialize.bind(null, api.core));
     api.onSpellDisabled(refuseEmptyStaff);
     api.onCustomEvent("magic:cast-committed", spendCharges);
     api.onItemAction("Iban's staff", { Check: checkCharges });

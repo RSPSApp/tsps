@@ -79,12 +79,26 @@ function distanceToFootprint(x, y, area) {
   return Math.max(dx, dy);
 }
 
-function objectsAround(x, y, z, radius) {
+function loadedRegion(x, y) {
+  return RegionManager.getRegionid(RegionManager.regionIdForTile(x, y));
+}
+
+// Normal clipping access loads regions. Public inspection supplies this loaded-only view instead.
+const LOADED_CLIPPING = {
+  hasClip: () => true,
+  getClip: tile => {
+    const region = loadedRegion(tile.getX(), tile.getY());
+    return region?.isLoaded() ? region.getClip(tile.getX(), tile.getY(), tile.getZ()) : -1;
+  },
+};
+
+function objectsAround(x, y, z, radius, loadMaps = true) {
   if (z < 0 || z > MAX_PLANE) return [];
-  RegionManager.loadMapFiles(x, y);
+  if (loadMaps) RegionManager.loadMapFiles(x, y);
   const found = [];
   for (let dx = -radius; dx <= radius; dx++) {
     for (let dy = -radius; dy <= radius; dy++) {
+      if (!loadMaps && !loadedRegion(x + dx, y + dy)?.isLoaded()) continue;
       for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x + dx, y + dy, z)) ?? []) found.push(object);
     }
   }
@@ -92,13 +106,13 @@ function objectsAround(x, y, z, radius) {
 }
 
 /** Objects covering the same footprint as `object` on `z` (not a broad search). */
-function objectsOnFootprint(object, z) {
+function objectsOnFootprint(object, z, loadMaps) {
   const area = footprint(object);
   const found = [];
   const seen = new Set();
   for (let x = area.x; x < area.x + area.width; x++) {
     for (let y = area.y; y < area.y + area.length; y++) {
-      for (const candidate of objectsAround(x, y, z, 0)) {
+      for (const candidate of objectsAround(x, y, z, 0, loadMaps)) {
         const key = `${candidate.getId()}:${candidate.getLocation().getX()},${candidate.getLocation().getY()},${z}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -119,10 +133,10 @@ function objectName(id) {
  * Only an actual same-name, non-climbable object unlocks skipping that plane; a missing
  * floor or another kind of object never does.
  */
-function inertSameColumnSegment(object, z) {
+function inertSameColumnSegment(object, z, loadMaps) {
   const name = objectName(object.getId());
   if (!name) return null;
-  return objectsOnFootprint(object, z).find((candidate) =>
+  return objectsOnFootprint(object, z, loadMaps).find((candidate) =>
     objectName(candidate.getId()) === name
     && !climbs(candidate.getId(), UP)
     && !climbs(candidate.getId(), DOWN)
@@ -133,12 +147,12 @@ function inertSameColumnSegment(object, z) {
  * The object at the other end of `object` going `direction`: one that climbs back the other
  * way, on the next plane around the object, else underground (or back up from it).
  */
-function otherEnd(object, direction) {
+function otherEnd(object, direction, loadMaps = true) {
   const from = object.getLocation();
   const declared = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
   if (declared) {
     if (declared.direction !== direction) return null;
-    return objectsAround(declared.x, declared.y, declared.z, 0)
+    return objectsAround(declared.x, declared.y, declared.z, 0, loadMaps)
       .find((candidate) => candidate.getId() === declared.id) ?? null;
   }
   const area = footprint(object);
@@ -150,19 +164,19 @@ function otherEnd(object, direction) {
   const sameColumn = () => {
     let z = from.getZ() + direction;
     if (z < 0 || z > MAX_PLANE) return null;
-    const first = nearest(objectsAround(centreX, centreY, z, SEARCH_RADIUS + 1), centreX, centreY);
+    const first = nearest(objectsAround(centreX, centreY, z, SEARCH_RADIUS + 1, loadMaps), centreX, centreY);
     if (first) return first;
-    if (!inertSameColumnSegment(object, z)) return null;
+    if (!inertSameColumnSegment(object, z, loadMaps)) return null;
     // Follow a chain of same-column, same-name inert segments (bounded by the planes).
     for (;;) {
       z += direction;
       if (z < 0 || z > MAX_PLANE) return null;
-      const end = nearest(objectsOnFootprint(object, z), centreX, centreY);
+      const end = nearest(objectsOnFootprint(object, z, loadMaps), centreX, centreY);
       if (end) return end;
-      if (!inertSameColumnSegment(object, z)) return null;
+      if (!inertSameColumnSegment(object, z, loadMaps)) return null;
     }
   };
-  const underground = (y) => nearest(objectsAround(centreX, y, 0, SEARCH_RADIUS), centreX, y);
+  const underground = (y) => nearest(objectsAround(centreX, y, 0, SEARCH_RADIUS, loadMaps), centreX, y);
   // Going up from underground, the surface comes first; going down from the ground floor,
   // there is no plane below, only the underground.
   if (direction === UP && from.getY() >= UNDERGROUND_OFFSET) {
@@ -186,7 +200,8 @@ function canStepOff(tile, privateArea) {
  * (Braindeath Island's brewery, issue #6499) has a one-tile pocket beside it that the climber would
  * be stuck in.
  */
-function landingTile(object, hint, privateArea) {
+function landingTile(object, hint, privateArea, loadMaps = true) {
+  if (!loadMaps) privateArea = LOADED_CLIPPING;
   const def = ObjectDefinition.forId(object.getId());
   const area = footprint(object);
   const z = object.getLocation().getZ();
@@ -213,26 +228,26 @@ function landingTile(object, hint, privateArea) {
  * Where climbing `object` (`direction` UP or DOWN, `toEnd` for Top-floor / Bottom-floor) puts a
  * player standing on `from`, or null when the map has nothing at the other end.
  */
-function destination(object, direction, from, privateArea = null, toEnd = false) {
+function destination(object, direction, from, privateArea = null, toEnd = false, loadMaps = true) {
   if (!object || !climbs(object.getId(), direction)) return null;
   // A declared landing wins over the nearest tile: where the captured climb puts the player.
   const location = object.getLocation();
   const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`);
   if (declared?.direction === direction && declared.landing) {
     const { x, y, z } = declared.landing;
-    return new Location(x, y, z);
+    return loadMaps || loadedRegion(x, y)?.isLoaded() ? new Location(x, y, z) : null;
   }
-  let end = otherEnd(object, direction);
+  let end = otherEnd(object, direction, loadMaps);
   if (!end) return null;
   // Top-floor / Bottom-floor: keep going while the next end climbs on in the same direction.
   for (let floors = 0; toEnd && floors < MAX_PLANE && climbs(end.getId(), direction); floors++) {
-    const next = otherEnd(end, direction);
+    const next = otherEnd(end, direction, loadMaps);
     if (!next) break;
     end = next;
   }
   const shift = end.getLocation().getY() - object.getLocation().getY();
   const hint = { x: from.getX(), y: from.getY() + (Math.abs(shift) >= UNDERGROUND_OFFSET / 2 ? shift : 0) };
-  return landingTile(end, hint, privateArea);
+  return landingTile(end, hint, privateArea, loadMaps);
 }
 
 /**
@@ -240,19 +255,19 @@ function destination(object, direction, from, privateArea = null, toEnd = false)
  * above it, or back. The other half is the gangplank of the same name on the other plane beside
  * it; the landing carries on in the direction of travel, onto the deck or back onto the dock.
  */
-function crossDestination(object, privateArea = null) {
+function crossDestination(object, privateArea = null, loadMaps = true) {
   if (!object || !options(object.getId()).includes("cross")) return null;
   const from = object.getLocation();
   const plane = from.getZ() === 0 ? 1 : from.getZ() - 1;
   const name = ObjectDefinition.forId(object.getId()).getName();
-  const end = objectsAround(from.getX(), from.getY(), plane, GANGPLANK_RADIUS)
+  const end = objectsAround(from.getX(), from.getY(), plane, GANGPLANK_RADIUS, loadMaps)
     .filter((candidate) => ObjectDefinition.forId(candidate.getId()).getName() === name && options(candidate.getId()).includes("cross"))
     .sort((a, b) => distanceToFootprint(from.getX(), from.getY(), footprint(a)) - distanceToFootprint(from.getX(), from.getY(), footprint(b)))[0];
   if (!end) return null;
   const stepX = Math.sign(end.getLocation().getX() - from.getX());
   const stepY = Math.sign(end.getLocation().getY() - from.getY());
   const hint = { x: end.getLocation().getX() + stepX * 3, y: end.getLocation().getY() + stepY * 3 };
-  return landingTile(end, hint, privateArea);
+  return landingTile(end, hint, privateArea, loadMaps);
 }
 
 module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, message, UP, DOWN };

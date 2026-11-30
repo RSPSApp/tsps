@@ -1,11 +1,14 @@
 /**
  * A Grid Master character (Wiki): a new one starts in Lumbridge with Tutorial Island's items and a
  * Dramen staff; it is an Ironman for good, has the mode's quests completed (no experience, no
- * items) at every login, and gains experience at 5x.
+ * items) at every login, and gains experience at 5x plus whatever its claimed rewards add.
  */
 const Common = require("./Common.GridMaster");
+const Grid = require("./Grid.GridMaster");
 
 const { DATA } = Common;
+/** The task engine's catalog of the tiles (leaguetasks/Common GRID_TYPE). */
+const TASKS_TYPE = 1001;
 
 function start(player) {
   const { CacheDefinitions, Item, Location } = Common.core;
@@ -30,6 +33,9 @@ function login({ player, isNewAccount }) {
   if (isNewAccount) start(player);
   ironman(player);
   Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false });
+  Grid.sync(player);
+  // The task engine's login checks: tiles the character already meets (levels, quests, worn items).
+  Common.api.emitCustomEvent("tasks:login", { player, league: TASKS_TYPE });
 }
 
 function refuseModeChange(change) {
@@ -41,7 +47,7 @@ function refuseModeChange(change) {
 /** The mode's rate on every experience gain, on top of the world's own. */
 function experienceRate(event) {
   if (!Common.isPlaying(event.player)) return;
-  event.multiplier *= 1 + DATA.xpBasePercent / 100;
+  event.multiplier *= Grid.xpMultiplier(event.player);
 }
 
 module.exports = function attach(api) {

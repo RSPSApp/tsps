@@ -11,14 +11,18 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Location } = require("../dist/game/model/Location");
-const plugin = require("../plugins/modes/GridMaster.plugin");
+// The character's own units; the grid's, which the mode also attaches, have their own tests.
+const Common = require("../plugins/modes/gridmaster/Common.GridMaster");
+const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
+const Account = require("../plugins/modes/gridmaster/Account.GridMaster");
 
 const hooks = { events: [], persisted: [] };
 let worldProfile = null;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  plugin.register({
+  Grid.sync = () => {}; // sends the grid to the client
+  const api = {
     core: { CacheDefinitions, Item, Location },
     getPluginConfig: (key, fallback) => (key === "GridMaster:enabled" ? true : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
@@ -26,7 +30,9 @@ before(async () => {
     onCanGainExperience: (handler) => { hooks.xp = handler; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, payload) => hooks.events.push({ name, payload }),
-  });
+  };
+  assert.ok(Common.init(api));
+  Account(api);
 });
 
 function makePlayer(profile = "gridmaster") {
@@ -34,6 +40,7 @@ function makePlayer(profile = "gridmaster") {
   return {
     items, location: null,
     getProfile: () => profile,
+    getAttribute: () => undefined,
     getInventory: () => ({ add: (item) => items.push([item.getId(), item.getAmount()]) }),
     moveTo(location) { this.location = location; },
   };

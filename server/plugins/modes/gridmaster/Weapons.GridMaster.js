@@ -135,10 +135,10 @@ function solSlam(player, random = Math.random) {
   const maximum = Math.floor(DamageFormulas.sourceMaxHit(player, CombatType.MELEE) * (1 + spear.prayerShare * prayer));
   const at = player.getLocation();
   const centre = { x: at.getX(), y: at.getY(), z: at.getZ() };
-  // ponytail: single-way land spares NPCs that are not fighting the player (canAttackSecondaryTarget needs multi); the current target is always hit.
+  // Every attackable NPC in reach, multi-combat or not (the slam is not a fight's splash).
   const target = player.getCombat().getTarget();
   const victims = new Set([target, ...player.getLocalNpcs()].filter((npc) => npc?.isNpc?.() && npc.getHitpoints() > 0
-    && struck(centre, npc, spear.reach) && (npc === target || CombatFactory.canAttackSecondaryTarget(player, player, npc))));
+    && struck(centre, npc, spear.reach) && (npc === target || CombatFactory.canAttackSecondaryTarget(player, player, npc, undefined, true))));
   TaskManager.submit(new (class extends Task {
     constructor() { super(spear.delayTicks); }
     execute() {

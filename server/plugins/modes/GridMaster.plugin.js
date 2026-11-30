@@ -5,22 +5,25 @@
  * account's Grid Master character. Units:
  *  - Data: the grid and its rewards, from the cache
  *  - Common: the mode's data file and who is playing it
- *  - Account: login, a new character's start, Ironman, the experience rate
+ *  - Account: login, a new character's start, Ironman, rates
  *  - Grid: tile progress, the client's variables, the grid interface and reward claims
- *  - Rates: Slayer points, minigame points and finds, boosted drops, shop stock
+ *  - Rates: Slayer points, minigame points and boosted drops
  *  - Rewards: all diaries, all combat achievements and the Event lamps
  *  - Perks: the perks that are no league relic's
  *  - Scrolls: the three skill scrolls
  *  - Items: reward items' effects
- *  - Weapons: the Thunder khopesh, the dogsword and the Sunlight spear
+ *  - Weapons: the Thunder khopesh and the dogsword
  *  - Sage: the tutor who hands lost items back
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
 
+/** The mode and what it is built on: the league relics and task engine, diaries and item storage. */
+const FREE_WORLD_PLUGINS = ["GridMaster", "LeagueMode", "AchievementDiaries", "StorageItems"];
+
 module.exports = {
   name: "GridMaster",
-  description: "Grid Master: its own Ironman character, the 7x7 task grid, tile completion, rewards and perks, and the mode's rates.",
+  description: "Grid Master: its own character, the 7x7 task grid, tile and line rewards and the mode's rates.",
   config: {
     "GridMaster:enabled": {
       type: "boolean", label: "Grid Master world", default: false,
@@ -28,6 +31,9 @@ module.exports = {
     },
   },
   members: true,
+  // Free-to-play players may play it too, on free worlds, as far as free content reaches (Wiki:
+  // the middle column, three more tiles and the 1,500 total level).
+  freeWorldPlugins: (getPluginConfig) => (getPluginConfig("GridMaster:enabled", false) === true ? FREE_WORLD_PLUGINS : []),
   register(api) {
     if (!Common.init(api)) return;
     require("./gridmaster/Account.GridMaster")(api);

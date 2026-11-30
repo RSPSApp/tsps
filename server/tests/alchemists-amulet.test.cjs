@@ -297,7 +297,8 @@ test('native death preview matches the worn PvP grave exception without spending
         assert.equal(itemSlot,-1,'protected amulet belongs to the kept list');
         assert.ok(preview[1].slice(6).includes(originalId));
       }else{
-        assert.equal(preview[4][468].slots[itemSlot].itemId,makesGrave?367:323,mode);
+        // A UIM keeps nothing, so the preview shows it lost, as the death below takes it.
+        assert.equal(preview[4][468].slots[itemSlot].itemId,makesGrave?367:mode==='ultimate-pvp'?1991:323,mode);
         if(pvp){
           const coinSlot=preview[4][584].slots.findIndex(item=>item.itemId===core.ItemIdentifiers.COINS);
           assert.equal(preview[4][468].slots[coinSlot].itemId,1991,'ordinary PvP loot is still lost');

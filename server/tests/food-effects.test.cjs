@@ -615,3 +615,12 @@ test("food:container answers a food's leftover dish, and nothing for food that l
   assert.equal(answer(id("APPLE_PIE")), id("PIE_DISH"));
   assert.equal(answer(id("TUNA")), null);
 });
+
+test("the corrupted shark heals 20 and stays in its slot (Wiki)", () => {
+  const player = createPlayer({ hp: 50 });
+  player.give(3, 31174);
+  eat({ player, itemId: 31174, slot: 3, clickType: 2, item: player.slots[3] }); // the cache's Eat is op2
+  assert.equal(player.hp, 70);
+  assert.equal(player.slots[3]?.getId(), 31174);
+  assert.deepEqual(player.messages, ["spam: You bite a chunk out of the corrupted shark, but it quickly regrows.", "spam: It heals some health."]);
+});

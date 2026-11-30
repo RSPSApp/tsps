@@ -10074,14 +10074,23 @@
           "wiki": "https://oldschool.runescape.wiki/w/The_Forsaken_Tower",
           "implementedIn": [
             "server/plugins/quests/quests/ForsakenTower.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/forsakentower/State.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Npcs.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Tower.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Basement.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Furnace.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Refinery.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Pylons.ForsakenTower.js",
+            "docs/quests/the-forsaken-tower/README.md"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ForsakenTower.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; Kourend puzzle quest, so model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Forsaken Tower' page in npc-dialogues.json carries 15 variants ('the-assembly-talking-to-lady-lovakengj'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The tower puzzle is object-driven; prefer name-based onObjectInteraction hooks.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-11-29, feat/quest-forsaken-tower: rebuilt from two whole revision 242 live runs (rsprox local 1002135, 1002193): live's stages 0-11 (one per tower machine), varps 2066-2069 saved and sent whole, the start prompt, Ignisia's first talk as Undor's gate, the power grid on interface 624 with its solution table, the coolant jugs' measuring puzzle with live's every line, the old notes' riddle over a per-player fluid order and the menu_new table, the refinery, the four-disk pylons with disk items, the hammer by item or talk, the reward scroll as live words it; the Kourend & Kebos diary's tower furnace id; Undor's briefing wording through osrsreboxed-db capture-sources. Verified by server/tests/the-forsaken-tower-capture.test.cjs and docs/quests/the-forsaken-tower/README.md. Not covered: a wrong fluid's and an early furnace light's damage (the Wiki's amounts conflict), the runic altar's and the ancient letter's text (no source)."
           ],
           "taskDetails": [
             {

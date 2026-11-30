@@ -98,7 +98,8 @@ fight (see dagannoth-kings.md).
    A form change re-emits `configure` with the new role; the damage dealt is kept.
 4. When the encounter ends (the airborne Queen, the last King, Dusk), the module emits
    `echo-boss:completed`. Sessions commits it once and calls `Loot.EchoBosses`; Progress
-   credits the completion.
+   credits the completion. Sessions answers `completed: true` when it accepted it, so a module
+   that rolls the normal boss's loot itself (the Guardians) rolls it only then.
 
 The marker keeps an Echo kill out of the normal boss's kill count, kill-count Combat
 Achievements, League kill tasks, collection-log kill count and normal Echo-orb rolls. Its loot is

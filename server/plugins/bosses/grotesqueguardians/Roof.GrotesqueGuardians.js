@@ -169,8 +169,9 @@ class Roof {
   }
 
   /**
-   * The Echo encounter complete, 7 ticks after Dusk's death: the Guardians' normal loot on his
-   * middle tile, then EchoBosses' kill count, time and Echo equipment; the statues come back.
+   * The Echo encounter complete, 7 ticks after Dusk's death: EchoBosses' kill count, time and Echo
+   * equipment, then, once it has accepted the completion, the Guardians' normal loot on his middle
+   * tile; the statues come back.
    */
   completeEcho(fight) {
     if (this.fight !== fight || !this.dusk) return;
@@ -180,10 +181,13 @@ class Roof {
     const half = Math.floor(Math.max(1, dusk.getSize?.() ?? 1) / 2);
     const location = dusk.getLocation().transform(half, half);
     if (token) {
-      require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
       // Timed to his death, as the fight's duration is.
-      Common.api.emitCustomEvent("echo-boss:completed", { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location,
-        endedAt: fight.downCycle });
+      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, endedAt: fight.downCycle,
+        completed: false };
+      Common.api.emitCustomEvent("echo-boss:completed", completion);
+      // The Guardians' table only for a completion the Echo service accepted (not a player who
+      // died, or whose encounter ended, in the ticks before it).
+      if (completion.completed) require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
       // Done with: the orb's next Yes claims a new encounter.
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
       this.echo.token = null;

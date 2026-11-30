@@ -14,6 +14,7 @@ const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/Npc
 const core = PluginManager.getCoreApi();
 
 let Common, EchoFight, Kills, Roof, tasks, objects, events;
+let answers = {};
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -32,7 +33,7 @@ before(async () => {
       ObjectManager: { register: (object) => objects.push(object), deregister: (object) => { objects = objects.filter((o) => o !== object); } },
     },
     persistAttribute: () => {},
-    emitCustomEvent(name, event) { events.push({ name, event }); },
+    emitCustomEvent(name, event) { events.push({ name, event }); answers[name]?.(event); },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
 });
@@ -433,19 +434,24 @@ test('Dawn and Definitely Not Dusk glide off their plinths over the 4 ticks of t
   assert.equal(face('definitely-not-dusk'), core.Direction.EAST);
 });
 
-test('the completion rolls the normal table on his middle tile and completes the Echo encounter once', () => {
+test('the completion completes the Echo encounter once, then rolls the normal table on his middle tile', () => {
   const player = fakePlayer(1696, 4574);
   const dusk = fakeNpc(Common.echoIds.npcs.dusk, 1694, 4572, { hp: 0, size: 6 });
   const roof = { fight: { stop: () => {} }, player, echo: { token: 'tok' }, dusk, guardians: () => [dusk], clearGuardians: () => { roof.cleared = true; } };
   events = [];
-  Roof.Roof.prototype.completeEcho.call(roof, roof.fight);
-  Roof.Roof.prototype.completeEcho.call(roof, roof.fight);
+  answers = { 'echo-boss:completed': (event) => { event.completed = true; } };
+  try {
+    Roof.Roof.prototype.completeEcho.call(roof, roof.fight);
+    Roof.Roof.prototype.completeEcho.call(roof, roof.fight);
+  } finally {
+    answers = {};
+  }
   const names = events.map((e) => e.name);
-  assert.deepEqual(names, ['npc-drops:roll-table', 'npc-drops:roll', 'npc-drops:place', 'echo-boss:completed', 'echo-boss:release']);
+  assert.deepEqual(names, ['echo-boss:completed', 'npc-drops:roll-table', 'npc-drops:roll', 'npc-drops:place', 'echo-boss:release']);
   assert.equal(events[4].event.token, 'tok', 'released, so the next Yes can claim another');
-  const place = events[2].event;
+  const place = events[3].event;
   assert.deepEqual([place.location.getX(), place.location.getY()], [1697, 4575], "on Dusk's middle tile");
-  assert.equal(events[3].event.token, 'tok');
+  assert.equal(events[0].event.token, 'tok');
   assert.equal(roof.echo.token, null);
   assert.equal(roof.cleared, true);
 });
@@ -470,6 +476,26 @@ test("every style hurts Dusk (Echo) and Definitely Not Dusk; plain melee can't r
     Roof.guardianHit({ npc, hit: h });
     assert.equal(h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
   }
+});
+
+test("a player dead before Dusk (Echo)'s completion gets neither the Echo's credit nor the Guardians' table", () => {
+  const player = Object.assign(fakePlayer(1696, 4574), { getHitpoints: () => 0 });
+  const dusk = fakeNpc(Common.echoIds.npcs.dusk, 1694, 4572, { hp: 0, size: 6 });
+  const fight = Object.assign(Object.create(EchoFight.EchoFight.prototype), { over: true, stopped: false, events: [], fires: new Map(), downCycle: 77 });
+  const roof = Object.assign(Object.create(Roof.Roof.prototype), { player, echo: { token: 'tok' }, dusk, fight, bell: null,
+    area: { destroy: () => {} }, clearGuardians: () => { roof.fight = null; } });
+  events = [];
+  // As EchoBosses answers: a dead player's completion is refused.
+  answers = { 'echo-boss:completed': (event) => { event.completed = event.player.getHitpoints() > 0; } };
+  try {
+    roof.destroy();
+  } finally {
+    answers = {};
+  }
+  const names = events.map((e) => e.name);
+  assert.ok(names.includes('echo-boss:completed'), 'asked');
+  assert.equal(names.filter((n) => n.startsWith('npc-drops:')).length, 0, 'no table rolled onto the roof they left');
+  assert.equal(names.filter((n) => n === 'echo-boss:release').length, 1, 'released once');
 });
 
 test('leaving during his death still completes the encounter', () => {

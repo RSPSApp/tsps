@@ -114,10 +114,26 @@ test('Sessions dresses and marks only its own actors, and completes an encounter
   Sessions.configure(configure);
   assert.equal(configure.configured, true); assert.equal(npc.getAttribute('echo-boss:encounter').token, claim.token); assert.equal(npc.getMaxHitpoints(), 1620);
   const completed = { player, boss: 'cerberus', token: claim.token, npcs: [npc], location: npc.getLocation() };
-  Sessions.completed(completed); Sessions.completed({ ...completed });
+  const again = { ...completed };
+  Sessions.completed(completed); Sessions.completed(again);
+  assert.equal(completed.completed, true, 'answers that it accepted the completion');
+  assert.equal(again.completed, undefined, 'and not a second time');
   assert.equal(events.filter(row => row.name === 'echo-boss:credited').length, 1);
   assert.equal(events.find(row => row.name === 'echo-boss:credited').event.killCount, 1);
   Sessions.release({ player, token: claim.token }); assert.equal(Sessions.sessions.has(player), false);
+});
+
+test("Sessions refuses a dead player's completion and answers so", () => {
+  const api = pluginApi(); Actors.attach(api); Loot.attach(api); Sessions.attach(api);
+  const player = leaguePlayer('EchoDead'), claim = { player, boss: 'cerberus', token: null };
+  Sessions.claim(claim); assert.ok(claim.token);
+  const npc = spawn('cerberus_attacking');
+  Sessions.configure({ player, boss: 'cerberus', role: 'boss', npc, token: claim.token, configured: false });
+  player.getHitpoints = () => 0;
+  const completed = { player, boss: 'cerberus', token: claim.token, npcs: [npc], location: npc.getLocation() };
+  Sessions.completed(completed);
+  assert.notEqual(completed.completed, true);
+  Sessions.release({ player, token: claim.token });
 });
 
 test('an Echo timed from its spawn: timeFromNow restarts the time as it is configured (rsprox.net 1140)', (t) => {

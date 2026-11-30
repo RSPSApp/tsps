@@ -63,6 +63,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   abyssal pearls (the server's Rewards Guardian pays none yet).
 - **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
   decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
+- **The dogsword's Woof!**: the rare special that shouts and plays another sound. The Wiki gives no chance and none of the 32 recorded specials did it.
 - **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
 - **Free-to-play worlds** and the Grid Point shop on main worlds.
 
@@ -87,7 +88,7 @@ animation, graphic, delay and message boxes; the Event lamp's message; the scrol
 (3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki); the Thunder
 khopesh's lightning graphics, sounds, special animation and 3-tick delay (3267). For the perks the
 leagues share: Last Stand's two announcements, the Arcane grimoire's spellbook line and the Crystal of
-echoes' recall line (modes/leaguerelics, so Raging Echoes characters get them too); Bottomless Brew's line; the dogsword special's animation, graphic and sound (829). The 20% their special
+echoes' recall line (modes/leaguerelics, so Raging Echoes characters get them too); Bottomless Brew's line; the dogsword special's animation, graphic and sound (829, all 32 specials the same); its 50% energy cost and the five godswords' effects are the Wiki's (Specialist's flat 20% is what 829 shows). The 20% their special
 attacks cost under Specialist matches modes/leaguerelics.
 
 Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 reuses for the Minion
@@ -100,7 +101,7 @@ Still to read: perk and reward-item effects (Sol Slam's damage: no source gives 
 
 A second read of a used scroll's choice, and a click on a picked or blank menu row; the refusals for a reward not earned or already
 claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
-tiles); the dogsword's energy cost (50, as each godsword it combines); Spiky Aura rounding its quarter up; the starter kit (a
+tiles); Spiky Aura rounding its quarter up; the starter kit (a
 Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's; what the Sage does with a full inventory, and
 plain boxes for their pictured ones.
 

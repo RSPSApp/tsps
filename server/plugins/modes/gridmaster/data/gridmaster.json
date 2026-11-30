@@ -167,7 +167,7 @@
     "ward": { "item": "thousand_bone_door", "immune": ["poison", "venom", "dragonfire", "disease"] },
     "bracers": { "item": "sunlight_cuffs", "healMultiplier": 2 }
   },
-  "_weapons": "Wiki 'Thunder khopesh' and 'The dogsword'. The khopesh's delay (3 ticks in each of 24 recorded bolts), graphics, sounds and special animation are rsprox 3267's. The dogsword's special animation, graphic and sound are rsprox 829's (32 specials with 837 and 3296). Not on the Wiki, so this server's: its energy cost (every godsword it combines costs 50; the recorded 20 is the Specialist relic's).",
+  "_weapons": "Wiki 'Thunder khopesh' and 'The dogsword'. The khopesh's delay (3 ticks in each of 24 recorded bolts), graphics, sounds and special animation are rsprox 3267's. The dogsword's special animation, graphic and sound are rsprox 829's (32 specials with 837 and 3296). Its energy cost, 50%, is the Wiki's; the recorded 20 is the Specialist relic's flat cost.",
   "weapons": {
     "khopesh": { "item": "thunder_khopesh", "chance": 0.2, "delayTicks": 3, "passiveShare": 0.5, "specialShare": 1, "drain": 50,
       "special": { "animation": "human_special02_voidwaker", "graphic": "fx_khopesh_special" },

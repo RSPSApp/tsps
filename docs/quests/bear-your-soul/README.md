@@ -1,40 +1,45 @@
 ---
 quest: Bear Your Soul
 key: bear_your_soul
-status: in-progress
-tested: 2026-10-31
+status: passed-with-issues
+tested: 2026-11-29
 tester: agent
-model: DeepSeek V4.1 Flash
-commit:
-cache: osrs-241_2026-10-20
-start: stage 1 via ::quest; diagnostic teleports
-travel: ::tele (not a natural travel run)
+model: claude-sonnet-5-5
+commit: f3e5f4181
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Bear Your Soul
 
-Source-reviewed, covered by a focused plugin test
-(`server/tests/bear-your-soul.test.cjs`), and checked interactively through the
-headless agent MCP. No natural start-to-finish playthrough (walking between the
-library, Soul Altar, crypt and Taverley) has been done.
-
-## What is implemented
-
-- The four cache progression values in varbit **5078**
-  (`arceuus_soulbearer_story`, varp **695**, bits 30-31): 0 unread, 1 book read,
-  2 sent to the crypt/repair, 3 complete. Quest Helper's
-  `QuestVarbits.QUEST_BEAR_YOUR_SOUL` points at the same varbit, and its
-  `loadSteps()` keys are 0 (find/read), 1 (Aretha) and 2 (dig/repair).
-- The Journey of Souls from an Arceuus Library bookshelf, the `Read` option and
-  the book interface text.
-- Aretha's transcript conditions, including the damaged-bearer reminder absent
-  from the generated dialogue dump.
-- Spade digging in the Arceuus church crypt and the damaged-bearer recovery loop.
-- The Key Master's `during-bear-your-soul` conversation, item swap and
-  completion scroll.
+A fresh account played the miniquest from the Arceuus Library shelves to the Key Master's
+repair, then used the soul bearer, lost and recovered it, and relogged. The words, stages and
+timings were compared with rsprox captures [1702](https://rsprox.net/database) (the whole
+miniquest) and 3250 (the Key Master afterwards). No capture shows a soul bearer being used,
+so its charging and Fill rules follow the Wiki and its messages are this server's own.
 
 ## Findings
 
+Newest first.
+
+- **open** Before the miniquest the Key Master (NPC 12599) plays the Wiki's standard dialogue,
+  which a later local capture no longer matches ("Why?" / "Can you hear many other people
+  around here?" / "Okay, I'll leave."). The text comes from the dialogue dumper.
+- **open** The Key Master's reply to "What voices?" after the repair is in no capture and not on
+  the Wiki, so the option ends the conversation as the generated transcript has it.
+- **fixed** Fill banked noted ensouled heads as notes, and the Listen answer did not break after
+  each sentence as live does (review of the PR; focused tests, not a live run).
+- **fixed** The soul bearer reward had no behaviour: Fill, Check, Uncharge, charging with blood
+  and soul runes and bank Configure-Charges now work (`server/plugins/items/SoulBearer.plugin.js`).
+- **fixed** The repair swapped the item and finished at once. Live holds the item box for two
+  ticks without "Click here to continue", then swaps the bearer in its slot.
+- **fixed** The repair menu lacked "Can you hear many other people around here?", the Key
+  Master had no post-quest greeting and his Listen option did nothing.
+- **fixed** The damaged soul bearer's Check did nothing and its Destroy note was the default.
+- **fixed** The Arceuus church stairs on the crypt route asked "Which way would you like to
+  climb?"; live climbs them directly.
+- **fixed** The shelf search animation now starts 15 client cycles in, as captured.
 - **fixed** Completion used the generic quest scroll/jingle/chat line. Live only
   sends sound 1595 and the repair item box, so the repair now calls
   `quest.complete(player, { scroll: false, announce: false })`.
@@ -54,17 +59,46 @@ library, Soul Altar, crypt and Taverley) has been done.
   2 on the "Now, we buried the artefact..." line rather than on "Yes please.".
 - **fixed** Full inventory now uses the server's standard
   "Not enough space in your inventory." message.
-- **approximation** OSRS pins the book to one random Arceuus Library shelf. The
-  server has no library-shelf rotation, so any shelf in the library finds it
-  while it is unread.
+- **fixed** (was an approximation: any library shelf found the book.) The Arceuus Library plugin now
+  places it on its rotating shelf layout.
 - **approximation** Digging is scoped to the crypt area rather than a single
   tile, matching the Wiki's "dig anywhere" wording.
-- **not checked live** Taverley Dungeon and Cerberus' Lair access are provided by
-  existing world content, not this plugin.
-- **out of scope** The reward's Fill/charge/Uncharge actions are not implemented
-  by this miniquest change; only the reward item is granted.
+
+## What is implemented
+
+- The four stages of varbit **5078** (`arceuus_soulbearer_story`, varp **695**, bits 30-31):
+  0 unread, 1 book read, 2 sent to the crypt, 3 complete.
+- The Journey of Souls on the Arceuus Library's rotating shelf layout, its book interface text,
+  Aretha, digging in the church crypt, the Key Master's repair and the recovery loop.
+- The soul bearer: up to 1,000 charges, one ensouled head banked per charge.
+- Digging is scoped to the crypt area rather than a single tile (Wiki: "dig anywhere").
 
 ## Runs
+
+Newest first.
+
+### 2026-11-29 · agent · claude-sonnet-5-5
+
+- **Code:** the quest plugin as committed in `f3e5f4181`, run on its base (`28baaea26`, then
+  `338157756` for the reward, recovery and relog checks).
+- **Start:** fresh account placed in the Arceuus Library with `::tele` (the only teleport
+  command during the miniquest).
+- **Setup:** `::master`, a spade, a dusty key and runes for Falador Teleport. The inventory was
+  cleared once on the way to drop the other library books.
+- **Route:** shelves searched one at a time until one gave the book (about the 190th, on the
+  middle floor); `travel_to` to Aretha and the church crypt; Falador Teleport to leave Kourend
+  (`travel_to` found no route off the island); `travel_to` through Taverley Dungeon and the
+  Cerberus cave to the Key Master.
+- **Result:** 5078 went 0 → 1 on closing the book, 1 → 2 during Aretha and 2 → 3 at the repair,
+  with no completion scroll. The post-quest talk and Listen matched the captured menus.
+- **Reward checks** (placed with `::tele`, runes and heads supplied): charged 25, Fill banked
+  three heads, Configure-Charges at 100 topped up from 22 to 27 with the shortfall message,
+  Uncharge returned 27 of each rune, and charges and the stage survived a relog.
+- **Recovery:** digging while holding a bearer was refused; after losing it, digging gave a new
+  damaged one and Aretha played the damaged-bearer reminder.
+- **Not checked:** the repair box and shelf animation in a real client, the destroy prompt,
+  an ultimate ironman live (covered by `server/tests/soul-bearer.test.cjs`), and a Cerberus
+  cave head count with players inside.
 
 ### 2026-10-31 - capture 1702 review fixes (source, focused test, live handlers)
 

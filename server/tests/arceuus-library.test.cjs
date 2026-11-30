@@ -87,9 +87,19 @@ test("uncaptured library staircases climb the way they go, with no prompt or ani
   assert.equal(other.handled, false);
 });
 
-test("captured stair placements and stairs outside the library are left to LocTeleports", () => {
+test("the church's uncaptured stairs climb without a prompt too", () => {
+  for (const [objectId, at, event] of [[27851, [1692, 3793, 0], "ladders:climbUp"], [27854, [1679, 3783, 0], "ladders:climbUp"]]) {
+    emitted = [];
+    const request = { player: {}, object: stairs(objectId, ...at), objectId, clickType: 1, handled: false };
+    T.climbStairs(request);
+    assert.equal(request.handled, true, `${objectId} at ${at}`);
+    assert.ok(emitted.some(([name]) => name === event), `${objectId}`);
+  }
+});
+
+test("captured stair placements and stairs elsewhere are left to LocTeleports", () => {
   for (const [objectId, at] of [[27853, [1614, 3825, 0]], [27851, [1612, 3818, 1]], [27852, [1609, 3818, 2]],
-    [27856, [1611, 3827, 1]], [27853, [1679, 3785, 0]], [27852, [1689, 3793, 1]]]) {
+    [27856, [1611, 3827, 1]], [27853, [1679, 3785, 0]], [27852, [1689, 3793, 1]], [27853, [1750, 3785, 0]]]) {
     emitted = [];
     const request = { player: {}, object: stairs(objectId, ...at), objectId, clickType: 1, handled: false };
     T.climbStairs(request);

@@ -623,6 +623,68 @@
           "wiki_name": "Dawn (Echo)",
           "wiki_url": "https://oldschool.runescape.wiki/w/Dawn_(Echo)"
         },
+        "definitely-not-dusk": {
+          "aggressive": true,
+          "attack_bonus": 0,
+          "attack_level": 200,
+          "attack_magic": 0,
+          "attack_ranged": 0,
+          "attack_speed": 6,
+          "attack_type": [
+            "slash"
+          ],
+          "attributes": [],
+          "category": [
+            "gargoyles",
+            "bosses"
+          ],
+          "combat_level": 248,
+          "defence_crush": 0,
+          "defence_level": 100,
+          "defence_magic": 0,
+          "defence_ranged_heavy": 0,
+          "defence_ranged_light": 0,
+          "defence_ranged_standard": 0,
+          "defence_slash": 0,
+          "defence_stab": 0,
+          "elemental_weakness_percent": 40,
+          "elemental_weakness_type": 3,
+          "examine": "The Guardian of Dusk, he's alive!",
+          "freeze_resistance": 0,
+          "hitpoints": 450,
+          "immune_poison": true,
+          "immune_venom": true,
+          "incomplete": true,
+          "magic_bonus": 0,
+          "magic_level": 140,
+          "max_hit": 17,
+          "max_hits": [
+            {
+              "label": null,
+              "max_hit": 17,
+              "value": "17"
+            }
+          ],
+          "members": true,
+          "name": "Definitely Not Dusk",
+          "poisonous": false,
+          "ranged_bonus": 0,
+          "ranged_level": 140,
+          "release_date": "2024-11-27",
+          "size": 4,
+          "slayer_level": null,
+          "slayer_masters": [],
+          "slayer_monster": false,
+          "slayer_xp": null,
+          "source_id": "override7882",
+          "source_page": "Definitely Not Dusk",
+          "source_version": null,
+          "strength_bonus": 0,
+          "strength_level": 140,
+          "venomous": false,
+          "wiki_name": "Definitely Not Dusk",
+          "wiki_url": "https://oldschool.runescape.wiki/w/Definitely_Not_Dusk"
+        },
         "dusk": {
           "aggressive": true,
           "attack_bonus": 0,

@@ -1,0 +1,161 @@
+/**
+ * Swamp decay: https://oldschool.runescape.wiki/w/Swamp_decay
+ *
+ * Stepping into Mort Myre Swamp starts a two-minute timer. It runs on wherever the player goes,
+ * except out through the north gate to Canifis, which stops it. When it runs out, a player still in
+ * one of the swamp's map squares is struck for 1-3 and the timer starts again; anywhere else the
+ * effect is over. A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
+ * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }).
+ *
+ * Captures (rsprox 1635, 1638): strikes come 200 ticks apart; the message, the gas cloud and the
+ * flinch share a tick (spotanim 267 and sequence 8017, both delayed 30 client cycles), and the
+ * damage and one of the four human hit sounds come a tick later. Filliman's camp turns a strike
+ * away (NatureSpirit.Quest answers the protect event).
+ *
+ * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here),
+ * and the Fire of Dehumidification.
+ */
+const TIMER_TICKS = 200;
+const CLOUD_GRAPHIC = 267;
+const FLINCH_ANIMATION = 8017;
+const EFFECT_DELAY = 30;
+/** The human hit sounds 518-521; rsprox 1635 and 1638 play each of them on a strike. */
+const SOUNDS = [518, 519, 520, 521];
+const SOUND_DELAY = 20;
+const MIN_DAMAGE = 1;
+const MAX_DAMAGE = 3;
+const PROTECT_EVENT = "swamp-decay:protect";
+const STRIKE_MESSAGE = "The swamp decays you!";
+const OVER_MESSAGE = "The swamp decay effect is now over.";
+
+/** The swamp itself (Wiki map: x 3392-3518, y from 3329), south of the Canifis gate (plane 0). */
+const SWAMP = { minX: 3392, maxX: 3518, minY: 3329, maxY: 3457 };
+/** The decay area is whole map squares: 53-54 x 52-53 (Wiki; rsprox 101, 1000230 and 1636 run timers east of x 3455). */
+const SQUARES = new Set(["53,52", "53,53", "54,52", "54,53"]);
+const GATE_X = [3443, 3444];
+
+let core;
+let pluginApi;
+/** Silver sickle (b) and the Rod of Ivandis at any charge. */
+let WARDS = [];
+
+/** Players standing in one of the decay area's map squares. */
+const nearSwamp = new Set();
+/** Each decaying player's ticks left, and where they stood a tick ago. */
+const timers = new Map();
+
+function inSwamp(location) {
+  const x = location.getX();
+  const y = location.getY();
+  return location.getZ() === 0 && x >= SWAMP.minX && x <= SWAMP.maxX && y >= SWAMP.minY && y <= SWAMP.maxY;
+}
+
+function inDecayArea(location) {
+  return location.getZ() === 0 && SQUARES.has(`${location.getX() >> 6},${location.getY() >> 6}`);
+}
+
+/** A step north through the gate: onto the Canifis side, from beside it. */
+function leftByGate(before, after) {
+  return before !== undefined && before.y <= SWAMP.maxY && after.getY() > SWAMP.maxY
+    && after.getY() - before.y <= 2 && GATE_X.includes(after.getX());
+}
+
+function warded(player) {
+  return WARDS.some((id) => player.getInventory().contains(id) || player.getEquipment().contains(id));
+}
+
+function strike(player) {
+  const request = { player, protected: false };
+  pluginApi.emitCustomEvent(PROTECT_EVENT, request);
+  if (request.protected) return;
+  player.sendMessage(STRIKE_MESSAGE);
+  player.performGraphic(core.Graphic.delayed(CLOUD_GRAPHIC, EFFECT_DELAY));
+  player.performAnimation(new core.Animation(FLINCH_ANIMATION, EFFECT_DELAY));
+  core.TaskManager.submit(new (class extends core.Task {
+    execute() {
+      this.stop();
+      wound(player);
+    }
+  })(1));
+}
+
+/** The strike's damage and cry, the tick after its message. */
+function wound(player, random = Math.random) {
+  if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+  player.getPacketSender().sendSoundEffect(SOUNDS[Math.floor(random() * SOUNDS.length)], 1, SOUND_DELAY, 0);
+  const damage = MIN_DAMAGE + Math.floor(random() * (MAX_DAMAGE - MIN_DAMAGE + 1));
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+}
+
+/** One player's tick. */
+function decay(player) {
+  const location = player.getLocation();
+  const state = timers.get(player);
+  if (!state) {
+    if (inSwamp(location) && !warded(player)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
+    return;
+  }
+  if (leftByGate(state, location)) {
+    timers.delete(player);
+    return;
+  }
+  state.y = location.getY();
+  if (--state.left > 0) return;
+  timers.delete(player);
+  if (!inDecayArea(location)) {
+    player.sendMessage(OVER_MESSAGE);
+    return;
+  }
+  // A sickle picked up since the timer began still wards the strike off, and no new timer runs.
+  if (warded(player) || player.getHitpoints() <= 0) return;
+  strike(player);
+  timers.set(player, { left: TIMER_TICKS, y: location.getY() });
+}
+
+function decayTick() {
+  for (const player of nearSwamp) if (player.isRegistered()) decay(player);
+  // A timer runs on for a player who has left the area (teleports included).
+  for (const player of timers.keys()) {
+    if (!player.isRegistered()) timers.delete(player);
+    else if (!nearSwamp.has(player)) decay(player);
+  }
+}
+
+function startTicking() {
+  class SwampDecayTask extends core.Task { execute() { decayTick(); } }
+  core.TaskManager.submit(new SwampDecayTask(1));
+}
+
+function follow({ player }) {
+  const location = player.getLocation();
+  if (SQUARES.has(`${location.getX() >> 6},${location.getY() >> 6}`)) nearSwamp.add(player);
+  else nearSwamp.delete(player);
+}
+
+/** Wiki "Area effects": logging out drops the timer. */
+function logout({ player }) {
+  nearSwamp.delete(player);
+  timers.delete(player);
+}
+
+function defineWards() {
+  const { ItemIdentifiers: Items } = core;
+  WARDS = [Items.SILVER_SICKLE_B_, ...Array.from({ length: 10 }, (_, n) => Items[`ROD_OF_IVANDIS_${n + 1}_`])];
+}
+
+module.exports = {
+  name: "SwampDecay",
+  description: "Mort Myre's swamp decay: every two minutes in the swamp, 1-3 damage unless a blessed sickle or the Rod of Ivandis wards it off.",
+  members: true,
+  PROTECT_EVENT,
+  _test: { inSwamp, inDecayArea, decay, decayTick, timers, nearSwamp, defineWards },
+  register(api) {
+    core = api.core;
+    pluginApi = api;
+    api.onServerStartup(defineWards);
+    api.onServerStartup(startTicking);
+    api.onPlayerLogin(follow);
+    api.onPlayerMapSquareChange(follow);
+    api.onPlayerLogout(logout);
+  },
+};

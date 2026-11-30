@@ -5,7 +5,9 @@
  * personal best (rsprox), and 1,350 Slayer experience on task; the roof's
  * statues go back on their plinths, ready for the bell. Dawn gives nothing of her own. Dusk's
  * kill rolls the drop table in data/grotesque-guardians.json (Wiki, Drops), including Noon, in place of
- * NpcDrops' death roll for her (npc-drops:generated).
+ * NpcDrops' death roll for her (npc-drops:generated). An Echo roof's Dusk (Echo) gives the fight's
+ * duration as he falls and, once his death has played, the same loot and EchoBosses' completion;
+ * no ordinary kill count.
  */
 const Common = require("./Common.GrotesqueGuardians");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -23,14 +25,14 @@ function countedKills(player) {
  * `contextual`: what NpcDrops' own death roll for her carried (an echo orb), placed and told to the
  * loot tracker with the table's loot as one kill, as gargboss_dusk_death (rsprox_transcripts/237/01144.txt).
  */
-function rollDrops(player, npc, contextual = []) {
+function rollDrops(player, npc, contextual = [], location = npc.getLocation()) {
   const drops = [];
   Common.api.emitCustomEvent("npc-drops:roll-table", { player, npc, table: Common.data.drops, drops });
   // NpcDrops' own death roll for Dusk (empty: she has no dumped table, but it carries the contextual drops) already
   // counts the kill in the collection log; this roll only logs the loot.
   Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: npc.getId?.(), drops, countKill: false });
   Common.api.emitCustomEvent("npc-drops:place", {
-    player, drops: [...contextual, ...drops], location: npc.getLocation(), npcId: Common.ids.npcs.duskDeath,
+    player, drops: [...contextual, ...drops], location, npcId: Common.ids.npcs.duskDeath,
   });
 }
 
@@ -46,7 +48,46 @@ function duskGenerated(event) {
   rollDrops(player, event.npc, Array.isArray(event.drops) ? event.drops : []);
 }
 
+/**
+ * An Echo fight's duration line, from arriving to Dusk's death, held against the Guardians'
+ * personal best (live keeps one record for both): "(new personal best)" when beaten.
+ */
+function echoDurationLine(player, ticks) {
+  const previous = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
+  const best = previous > 0 ? Math.min(previous, ticks) : ticks;
+  player.setAttribute(Common.BEST_ATTRIBUTE, best);
+  const beaten = !previous || ticks < previous;
+  if (beaten) Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
+  return beaten ? Common.message("durationBest", { time: Common.formatTicks(ticks) })
+    : Common.message("duration", { time: Common.formatTicks(ticks), best: Common.formatTicks(best) });
+}
+
+/** Echo Dusk down: the fight's duration the same tick, as live sends it (and its record is the Guardians'). */
+function echoDuskDown(roof) {
+  const player = roof.player;
+  if (!player?.isRegistered?.() || roof.startedAt < 0) return;
+  player.sendMessage(echoDurationLine(player, Common.core.World.getProcessCycle() - roof.startedAt));
+}
+
+/**
+ * An Echo gargoyle at 0 hitpoints dies the fight's way (EchoFight.gargoyleDown), not the core's:
+ * live's death and smash in the Echo death models, then out of the world as it is, with Dusk's
+ * ending the encounter (Roof.completeEcho) and the others giving nothing of their own.
+ */
+function echoBeforeDeath(event) {
+  const fight = event?.npc?.__ggRoof?.echo ? event.npc.__ggRoof.fight : null;
+  if (fight?.gargoyleDown?.(event.npc)) event.preventDeath = true;
+}
+
+/** "npc-drops:claim": an Echo gargoyle drops nothing of its own; the encounter's loot comes on completion. */
+function claimEchoDrops(claim) {
+  if (claim?.npc?.__ggRoof?.echo) claim.handled = true;
+}
+
 function guardianDeath({ npc, killer }) {
+  const echoRoof = npc?.__ggRoof?.echo ? npc.__ggRoof : null;
+  // Its death is the fight's (echoBeforeDeath); nothing of the ordinary kill.
+  if (echoRoof) return;
   const fight = npc?.__ggFight;
   if (Common.isDawn(npc)) {
     fight?.dawnDied();
@@ -58,16 +99,6 @@ function guardianDeath({ npc, killer }) {
   fight?.stop();
   // Unless the bell has started another fight since.
   if (roof) Common.later(2, () => { if (roof.fight === fight) roof.clearGuardians(); });
-  if (roof?.echo) {
-    // Once per roof: the Guardians' normal loot, then EchoBosses adds the Echo equipment roll.
-    // No kill count or personal best: those belong to the ordinary encounter.
-    if (!roof.echo.token) return;
-    if (killer === roof.player) rollDrops(roof.player, npc);
-    Common.api.emitCustomEvent("echo-boss:completed", { player: roof.player, boss: "grotesque-guardians", token: roof.echo.token,
-      npcs: [roof.dawn, roof.dusk], location: npc.getLocation() });
-    roof.echo.token = null;
-    return;
-  }
   const player = killer?.isPlayer?.() ? killer : null;
   if (!player?.isRegistered?.()) return;
   const own = (Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1;
@@ -101,15 +132,20 @@ function slayerXp(kill) {
 function dawnKillEligible(query) {
   const npc = query?.npc;
   if (Common.isDawn(npc) && (npc.getHitpoints?.() <= 0 || npc.isDyingFunction?.())) query.eligible = false;
+  // Nor do the Echo's Dawn and Definitely Not Dusk (a Dusk form) count as a kill of their own.
+  const roof = npc?.__ggRoof;
+  if (roof?.echo && npc !== roof.dusk && (npc.getHitpoints?.() <= 0 || npc.isDyingFunction?.())) query.eligible = false;
 }
 
 function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.onNpcDeath(guardianDeath);
+  api.onNpcBeforeDeath(echoBeforeDeath);
   api.onCustomEvent("npc-drops:generated", duskGenerated);
+  api.onCustomEvent("npc-drops:claim", claimEchoDrops);
   api.onCustomEvent("slayer:task-kill", slayerXp);
   api.onCustomEvent("slayer:target-eligible", dawnKillEligible);
 }
 
-module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated };
+module.exports = { attach, guardianDeath, slayerXp, dawnKillEligible, countedKills, rollDrops, duskGenerated, echoDuskDown, claimEchoDrops, echoBeforeDeath };

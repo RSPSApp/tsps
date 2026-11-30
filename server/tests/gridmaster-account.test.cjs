@@ -11,6 +11,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Location } = require("../dist/game/model/Location");
+const { Skill } = require("../dist/game/model/Skill");
+const { SkillManager } = require("../dist/game/content/skill/SkillManager");
 // The character's own units; the grid's, which the mode also attaches, have their own tests.
 const Common = require("../plugins/modes/gridmaster/Common.GridMaster");
 const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
@@ -23,7 +25,8 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Grid.sync = () => {}; // sends the grid to the client
   const api = {
-    core: { CacheDefinitions, Item, Location },
+    core: { CacheDefinitions, Item, Location, Skill },
+    getSkillManager: () => SkillManager,
     getPluginConfig: (key, fallback) => (key === "GridMaster:enabled" ? true : fallback),
     setWorldProfile: (profile) => { worldProfile = profile; },
     onPlayerLogin: (handler) => { hooks.login = handler; },
@@ -36,9 +39,15 @@ before(async () => {
 });
 
 function makePlayer(profile = "gridmaster") {
-  const items = [];
+  const items = [], messages = [], levels = new Map();
   return {
-    items, location: null,
+    items, messages, levels, location: null,
+    sendMessage: (text) => messages.push(text),
+    getSkillManager: () => ({
+      setExperiences: (skill, experience) => levels.set(skill, { ...levels.get(skill), experience }),
+      setMaxLevels: (skill, level) => levels.set(skill, { ...levels.get(skill), level }),
+      setCurrentLevels() {},
+    }),
     getProfile: () => profile,
     getAttribute: () => undefined,
     getInventory: () => ({ add: (item) => items.push([item.getId(), item.getAmount()]) }),
@@ -56,7 +65,11 @@ test("a new character starts in Lumbridge with the kit, the quests and Ironman",
   hooks.events.length = 0;
   const player = makePlayer();
   hooks.login({ player, isNewAccount: true });
-  assert.deepEqual([player.location.getX(), player.location.getY()], [3222, 3218]);
+  // rsprox 3275, a new Grid Master character's first login.
+  assert.deepEqual([player.location.getX(), player.location.getY()], [3221, 3219]);
+  assert.deepEqual([...player.levels].map(([skill, now]) => [skill.getName(), now.level, now.experience]), [["Herblore", 3, 174]]);
+  assert.deepEqual(player.messages, ["We've Auto-completed 30 quests for you! Check your quest log for details"]);
+  assert.deepEqual(player.items.length, 19);
   assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
   assert.equal(emitted("league:complete-quests").items, false);
   assert.ok(emitted("league:complete-quests").quests.includes("Priest in Peril"));
@@ -66,7 +79,7 @@ test("a new character starts in Lumbridge with the kit, the quests and Ironman",
 test("a returning character keeps its place and gets no second kit; a main character gets nothing", () => {
   const back = makePlayer();
   hooks.login({ player: back, isNewAccount: false });
-  assert.deepEqual([back.location, back.items], [null, []]);
+  assert.deepEqual([back.location, back.items, back.messages, back.levels.size], [null, [], [], 0]);
   hooks.events.length = 0;
   hooks.login({ player: makePlayer("main"), isNewAccount: true });
   assert.deepEqual(hooks.events, []);

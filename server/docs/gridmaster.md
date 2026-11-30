@@ -32,7 +32,7 @@ account's Grid Master character, saved apart from its other characters.
 
 Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
-- **Character** (Account): starts in Lumbridge with the starter kit and the Wiki's completed
+- **Character** (Account): starts in Lumbridge with the starter kit, Herblore 3 and the Wiki's completed
   quests, an Ironman for good, 5x experience plus each claimed XP reward. It never visits
   Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
@@ -45,8 +45,10 @@ Coming in later changes: rates, rewards and perks, reward items, Nevet's reward 
 free-to-play worlds. Until then a claim records its slot and hands out only what the grid itself
 does (items, quests, experience boosts).
 
-The starter kit is ours: it is what live sends a new Leagues VI character; no Grid Master login
-was decoded.
+A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
+Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the
+starter kit (same ids and amounts as the server's) arrive at tick 41, after the tutorial's talk
+(the server gives them at once); Herblore 3 (174 XP), and no other skill XP but Hitpoints'.
 
 ## Checked against recordings
 

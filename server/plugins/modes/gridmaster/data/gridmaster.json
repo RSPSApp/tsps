@@ -7,11 +7,15 @@
     "bit": 3
   },
   "start": {
-    "x": 3222,
-    "y": 3218,
+    "x": 3221,
+    "y": 3219,
     "z": 0
   },
-  "_starterKit": "Wiki: Tutorial Island's completion items and a Dramen staff. The list is what live sends a new Leagues VI character (237/01098); no Grid Master login was decoded.",
+  "_starterKit": "Wiki: Tutorial Island's completion items and a Dramen staff. A new Grid Master character's login (rsprox 3275) confirms it: these 19 items, same ids and amounts, an empty inventory before them. The same login gives the start tile, Herblore 3 (174 XP; its only skill XP besides Hitpoints' 1,154) and the auto-complete line (type 0).",
+  "startingLevels": {
+    "HERBLORE": 3
+  },
+  "questsCompletedLine": "We've Auto-completed 30 quests for you! Check your quest log for details",
   "starterKit": [
     [
       "bronze_axe",

@@ -18,6 +18,20 @@ function start(player) {
     else player.getInventory().add(new Item(id, amount));
   }
   player.moveTo(new Location(DATA.start.x, DATA.start.y, DATA.start.z));
+  startingLevels(player);
+  player.sendMessage(DATA.questsCompletedLine);
+}
+
+/** A new character's levels above 1: Herblore 3, as live's first login (rsprox 3275). */
+function startingLevels(player) {
+  const { Skill } = Common.core;
+  const SkillManager = Common.api.getSkillManager();
+  const skills = player.getSkillManager();
+  for (const [name, level] of Object.entries(DATA.startingLevels)) {
+    skills.setExperiences(Skill[name], SkillManager.getExperienceForLevel(level), false);
+    skills.setMaxLevels(Skill[name], level, false);
+    skills.setCurrentLevels(Skill[name], level, true);
+  }
 }
 
 function ironman(player) {

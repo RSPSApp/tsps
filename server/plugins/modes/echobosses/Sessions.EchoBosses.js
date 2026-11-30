@@ -78,8 +78,10 @@ function completed(event) {
     return;
   }
   session.state = "completed";
+  // `endedAt`: the cycle the fight ended on, for a boss whose completion waits on its death.
+  const endedAt = Number.isSafeInteger(event.endedAt) ? event.endedAt : api.core.World.getProcessCycle();
   api.emitCustomEvent("echo-boss:credited", { player: event.player, boss: event.boss, token: event.token, killCount: result.killCount,
-    ticks: Math.max(0, api.core.World.getProcessCycle() - session.startedAt) });
+    ticks: Math.max(0, endedAt - session.startedAt) });
 }
 
 /** Cancels both directions of queued combat when a session ceases to exist. */

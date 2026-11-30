@@ -18,6 +18,7 @@
  * way out and how long the tomb chest stays open. The full-bag words for the
  * bookcase and Golrie's crate are not captured either.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -1401,7 +1402,7 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function shakeCamera(player) {
-    for (const axis of STATUE_SHAKE_AXES) player.getPacketSender().sendCameraShake(axis, STATUE_SHAKE_AMPLITUDE);
+    for (const axis of STATUE_SHAKE_AXES) CameraShake.send(player.getPacketSender(), "atmospheric", axis, STATUE_SHAKE_AMPLITUDE);
   }
 
   function useAmuletOnStatue(event) {

@@ -24,6 +24,7 @@
  *   (t4833-4842; no form drops them); taken, stage 14 and the remains box (t4845-4850), and the dolmen then
  *   has "You find nothing new on the dolmen." (t4854).
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { storedKey } = require("../../items/KeyAvailability");
 
 module.exports = function attachRashiliyia(api, sv) {
@@ -566,7 +567,7 @@ module.exports = function attachRashiliyia(api, sv) {
         spawnUndead(player, 1 + Math.floor(Math.random() * 3));
         return;
       case MESSAGE_DOLMEN_BOX:
-        player.getPacketSender().sendCameraShake(0, 10, 0, 0);
+        CameraShake.send(player.getPacketSender(), "atmospheric", 0, 10, 0, 0);
         sound(player, RUMBLE_SOUND);
         return;
       case ACTION_NAZASTAROOL_RISES: {

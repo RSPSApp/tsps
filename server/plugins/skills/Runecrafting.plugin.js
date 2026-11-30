@@ -55,11 +55,14 @@ const BLOOD_RIFT_LOCKED_MESSAGE = "You need to complete Sins of the Father befor
 const BLOOD_RIFT_KOUREND_TEXT = "The rift cannot find the true Blood Altar. However, if you bring a<br>sample of the Dark Altar's power to the rift, the Dark Altar can<br>redirect the rift to the place in Arceuus where it focuses the Blood<br>Altar's energy.";
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /**
- * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line and sound 199,
- * two ticks later graphic 342 (height 92), animation 1816 and sound 200 on the player, and the
- * landing, with prayer drained, five ticks after the cast.
+ * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
+ * 1818 (human_teleport_other_casting), graphic 343 (teleport_other_casting) and sound 199, two ticks
+ * later graphic 342 (height 92), animation 1816 and sound 200 on the player, and the landing, with
+ * prayer drained, five ticks after the cast.
  */
 const ABYSS_TELEPORT_LINE = "Veniens! Sallakar! Rinnesset!";
+const ABYSS_CAST_ANIMATION = 1818;
+const ABYSS_CAST_GRAPHIC = 343;
 const ABYSS_CAST_SOUND = 199;
 const ABYSS_LEAVE_SOUND = 200;
 const ABYSS_LEAVE_GRAPHIC = 342;
@@ -991,6 +994,8 @@ function teleportToAbyss(player, mage) {
   const leave = { [ABYSS_LEAVE_TICK]: () => leaveForAbyss(player) };
   travel(player, ABYSS_TELEPORT_TICKS, ABYSS_OUTER_RING_LANDING.clone(), leave, undefined, () => landInAbyss(player));
   mage?.forceChat?.(ABYSS_TELEPORT_LINE);
+  mage?.performAnimation?.(new Animation(ABYSS_CAST_ANIMATION));
+  mage?.performGraphic?.(new Graphic(ABYSS_CAST_GRAPHIC));
   mage?.setPositionToFace?.(player.getLocation());
   player.getPacketSender().sendSound(ABYSS_CAST_SOUND, 1, 0);
 }

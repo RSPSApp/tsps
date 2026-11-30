@@ -33,9 +33,9 @@ The fixed items are https://github.com/RSPSApp/tsps/pull/7015.
 - **fixed** Completion played a jingle, a quest scroll and a "Congratulations" line. Live shows the
   book-and-pouch box and a menu of the mage's two topics, and sets rcu_abyssal_warning.
 - **fixed** "About that incantation your initiate gave me..." was offered without Temple of the Eye.
-- **fixed** The teleport into the Abyss played an ordinary spell teleport. Live has the mage's
-  "Veniens! Sallakar! Rinnesset!", graphic 342 with animation 1816 two ticks later, and the landing
-  (prayer drained) five ticks after the cast.
+- **fixed** The teleport into the Abyss played an ordinary spell teleport. Live has the mage cast
+  (animation 1818, graphic 343) with "Veniens! Sallakar! Rinnesset!", graphic 342 with animation 1816
+  on the player two ticks later, and the landing (prayer drained) five ticks after the cast.
 - **open** The generated Mage of Zamorak page lacks a line a Temple of the Eye finisher hears at the
   end of "Can you tell me more about the Abyss?"; the Wiki does not have it.
   https://github.com/RSPSApp/osrsreboxed-db/pull/164 adds it from the recording. Importing it also

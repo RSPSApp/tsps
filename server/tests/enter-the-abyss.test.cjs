@@ -684,10 +684,16 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
     const abyssActions = runecrafting.custom.get("npc-dialogue:action") ?? [];
     const abyssTeleport = (who) => {
       const said = [];
-      const mage = { forceChat: (line) => said.push(line), setPositionToFace() {} };
+      const cast = [];
+      const mage = {
+        forceChat: (line) => said.push(line),
+        setPositionToFace() {},
+        performAnimation: (animation) => cast.push(`anim ${animation.getId()}`),
+        performGraphic: (graphic) => cast.push(`gfx ${graphic.getId()}`),
+      };
       const event = { player: who, npc: mage, action: "teleport", stepId: "o8m7y6", handled: false, end: false };
       for (const handler of abyssActions) handler(event);
-      return { event, said };
+      return { event, said, cast };
     };
 
     const locked = makePlayer();
@@ -708,8 +714,9 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
       performAnimation: (animation) => seen.push(`anim ${animation.getId()}`),
     });
     quest.setStage(unlocked, 4);
-    const { said } = abyssTeleport(unlocked);
+    const { said, cast } = abyssTeleport(unlocked);
     assert.deepEqual(said, ["Veniens! Sallakar! Rinnesset!"]);
+    assert.deepEqual(cast, ["anim 1818", "gfx 343"], "the mage casts with his line");
     assert.equal(tasks.length, 1, "the completed miniquest unlocks the Abyss teleport");
     tasks[0].execute();
     assert.deepEqual(seen, [], "the player waits a tick");

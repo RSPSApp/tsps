@@ -166,6 +166,8 @@ function processPulls() {
 }
 
 function track(npc) {
+  // Wiki: even while fighting pirates, Elder Chaos druids prefer players in aggression range.
+  npc.setFlag("combat:prefer-players", true);
   active.add(npc);
   if (pullTask?.isRunning()) return;
   pullTask = new (class extends core.Task {

@@ -11,7 +11,9 @@
  * miscellania:get-approval / miscellania:set-approval events.
  *
  * Days are whole UTC days (OSRS pays at midnight UTC), worked out from the last day paid, so
- * days spent offline are paid exactly as if the server had run through them. Every formula is
+ * days spent offline are paid exactly as if the server had run through them. Content may make the
+ * subjects work by the hour instead ("miscellania:rules" `periodMs`), kept the same way from the
+ * last hour paid. Every formula is
  * the Wiki calculator's (Module:Miscellania_calculator); see ./data/kingdom.json.
  */
 
@@ -19,6 +21,7 @@ const DATA = require("./data/kingdom.json");
 
 const KINGDOM_ATTRIBUTE = "managing-miscellania:kingdom";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** Jobs as the interface lays them out (varbits misc_points_*). */
 const JOBS = ["mine", "herbs", "wood", "fish", "hardwood", "farm"];
@@ -97,7 +100,7 @@ function questComplete(player, key) {
 function rules(player) {
   const request = {
     player, ruler: questComplete(player, "throne_of_miscellania"), royalTrouble: questComplete(player, "royal_trouble"),
-    payMultiplier: 1, outputMultiplier: 1, approval: null, visiting: false,
+    payMultiplier: 1, outputMultiplier: 1, approval: null, visiting: false, periodMs: DAY_MS,
   };
   getApi().emitCustomEvent("miscellania:rules", request);
   return request;
@@ -170,8 +173,12 @@ function workersBusy(kingdom) {
 // --- The day's work (pure)
 
 /**
- * Pays every day since the last one, up to 30 days after the last visit. Returns the new
- * kingdom and favour; the input is not changed.
+ * Pays every day since the last one, up to 30 days after the last visit; or, with `rates.hour`
+ * (the current hour, for subjects paid by the hour), every hour since the last, each a full pay
+ * and a full day's work. Returns the new kingdom and favour; the input is not changed.
+ *
+ * `rates.payMultiplier` is the share of the coins a day's work costs: the coffers give up at most
+ * that share of the daily maximum, still a tenth of what they hold, and it buys that much more work.
  */
 function payDays(kingdom, favourNow, day, rt, rates = {}) {
   const next = { ...kingdom, workers: { ...kingdom.workers } };
@@ -181,9 +188,15 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
   const fixedFavour = Number.isFinite(rates.approval);
   let currentFavour = fixedFavour ? rates.approval : favourNow;
   const lastWorkday = Math.min(day, next.lastVisitDay + DATA.pauseAfterDays);
-  for (let d = next.lastDay + 1; d <= lastWorkday; d++) {
-    const paid = Math.min(5 + Math.floor(next.coffer / 10), cap.dailyPayMax, Math.floor(next.coffer / payMultiplier));
-    next.coffer -= Math.min(next.coffer, Math.ceil(paid * payMultiplier));
+  const hourly = Number.isInteger(rates.hour);
+  // As with days, hours are paid up to the end of the last day the visits keep the subjects working
+  // (`lastWorkday`). The first hourly pay has no hours behind it.
+  const lastPayHour = lastWorkday === day ? rates.hour : (lastWorkday + 1) * 24;
+  const owed = hourly ? Math.max(0, lastPayHour - (next.lastHour ?? rates.hour)) : lastWorkday - next.lastDay;
+  for (let shift = 0; shift < owed; shift++) {
+    const coins = Math.min(5 + Math.floor(next.coffer / 10), Math.ceil(cap.dailyPayMax * payMultiplier), next.coffer);
+    const paid = Math.min(cap.dailyPayMax, Math.floor(coins / payMultiplier));
+    next.coffer -= coins;
     const effectiveness = Math.floor((paid * 100) / 8333);
     next.points = Math.min(DATA.resourcePointCap, next.points + Math.floor((effectiveness * currentFavour) / 100));
     if (!fixedFavour && currentFavour > DATA.favourFloor) {
@@ -191,6 +204,7 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
     }
   }
   next.lastDay = Math.max(next.lastDay, day);
+  if (hourly) next.lastHour = Math.max(next.lastHour ?? rates.hour, rates.hour);
   return { kingdom: next, favour: currentFavour };
 }
 
@@ -293,12 +307,12 @@ function onIslands(player) {
  * Brings the kingdom up to today: pays the days owed (favour falls with them) and, when the
  * player is on the islands, records the visit. Only for regents.
  */
-function catchUp(player, day = today()) {
+function catchUp(player, day = today(), nowMs = Date.now()) {
   const rule = rules(player);
   if (rule.ruler !== true) return null;
   const approval = Number.isFinite(rule.approval) ? Math.max(0, Math.min(DATA.favourMax, Math.floor(rule.approval))) : null;
   const result = payDays(kingdomOf(player, day), favour(player), day, rule.royalTrouble === true,
-    { payMultiplier: rule.payMultiplier, approval });
+    { payMultiplier: rule.payMultiplier, approval, hour: rule.periodMs === HOUR_MS ? Math.floor(nowMs / HOUR_MS) : null });
   if (onIslands(player) || rule.visiting === true) result.kingdom.lastVisitDay = day;
   save(player, result.kingdom);
   if (result.favour !== favour(player)) setFavour(player, result.favour);
@@ -309,6 +323,7 @@ module.exports = {
   DATA,
   KINGDOM_ATTRIBUTE,
   DAY_MS,
+  HOUR_MS,
   JOBS,
   HARDWOOD,
   ISLANDS,

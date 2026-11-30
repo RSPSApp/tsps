@@ -941,18 +941,21 @@ function registerQuest(api, def) {
 // Steps are plain objects, played in order:
 //   { npc: ["line", ...] }        NPC chatbox lines
 //   { player: ["line", ...] }     player chatbox lines
-//   { options: [{ text, echo?, next: [...] }] }   option menu
+//   { options: [{ text, echo?, expression?, next: [...] }] }   option menu
 //   { exec: (player, ctx) => {} } side effect
+// A line step or an option's echo can name its chathead animation (`expression`).
 // Option branches splice their own steps in front of whatever follows, so every
 // branch converges on the remaining sequence.
 // ============================================================================
 
-function speak(api, player, npcId, speaker, lines, onDone) {
+function speak(api, player, npcId, speaker, lines, onDone, expression) {
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = api.core;
   const builder = new DialogueChainBuilder();
   lines.forEach((line, index) => {
     builder.add(
-      speaker === "npc" ? new NpcDialogue(index, npcId, line) : new PlayerDialogue(index, line)
+      speaker === "npc"
+        ? new NpcDialogue(index, npcId, line, undefined, expression)
+        : new PlayerDialogue(index, line, expression)
     );
   });
   builder.add(new ActionDialogue(lines.length, { execute: () => onDone() }));
@@ -981,7 +984,7 @@ function runSteps(api, player, context, steps) {
     const pairs = [];
     for (const option of step.options) {
       pairs.push(option.text, () => {
-        const echoed = option.echo === false ? [] : [{ player: [option.text] }];
+        const echoed = option.echo === false ? [] : [{ player: [option.text], expression: option.expression }];
         runSteps(api, player, context, [...echoed, ...(option.next || []), ...rest]);
       });
     }
@@ -993,7 +996,7 @@ function runSteps(api, player, context, steps) {
   }
   const speaker = step.npc ? "npc" : "player";
   const lines = step.npc || step.player || [];
-  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest));
+  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest), step.expression);
 }
 
 /** Starts a conversation. `context` needs `npcId`. */

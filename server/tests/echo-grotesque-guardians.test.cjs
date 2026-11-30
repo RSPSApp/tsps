@@ -265,7 +265,11 @@ test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down d
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 640;
+  dusk.hitpoints = 648;
+  ticks(fight, player, 1);
+  assert.equal(fight.dnd, null, '60% exactly: not yet');
+  assert.equal(roof.spawned.some((s) => s.role === 'definitely-not-dusk'), false);
+  dusk.hitpoints = 647;
   ticks(fight, player, 1);
   const dnd = roof.spawned.find((s) => s.role === 'definitely-not-dusk');
   assert.deepEqual([dnd.id, dnd.x, dnd.y], [ids.npcs.dndSpawn, 1685, 4573]);

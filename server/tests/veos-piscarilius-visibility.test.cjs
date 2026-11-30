@@ -131,13 +131,16 @@ test('real quest lifecycle publishes the correct amulet/departure forms and pres
   const backingVar = definition.baseVar;
   const unrelatedBit = 1 << 25;
   f.sender.sendConfig(backingVar, f.sender.getVarp(backingVar) | unrelatedBit);
-  for (const [xmarks, akd, visibility, id] of [
-    [0, 0, 2, 10726], [5, 0, 2, 10726], [6, 0, 1, 10727],
+  for (const [xmarks, akd, visibility, id, sails] of [
+    // Completion alone leaves him plain; the amulet comes with the next sail (rsprox rev 241
+    // 20261016T092607 tick 3759, 20261022T184907 tick 5223).
+    [0, 0, 2, 10726], [5, 0, 2, 10726], [6, 0, 2, 10726], [6, 0, 1, 10727, 'kourend-piscarilius'],
     [6, 11, 1, 10727], [6, 12, 0, undefined], [6, 24, 0, undefined],
     [6, 150, 0, undefined], [6, 0, 1, 10727], [0, 0, 2, 10726],
   ]) {
     quest(X_MARKS).setStage(f.player, xmarks);
     quest(AKD).setStage(f.player, akd);
+    if (sails) PM.emitCustomEvent('ferries:arrived', { player: f.player, route: sails });
     assert.equal(f.sender.getVarbit(PISC_VIS), visibility, `X Marks ${xmarks}, AKD ${akd}`);
     assert.equal(veos.getCurrentDefinition(f.player)?.getId(), id);
     assert.equal(f.sender.getVarp(backingVar) & unrelatedBit, unrelatedBit, 'sibling backing-varp bit survives');

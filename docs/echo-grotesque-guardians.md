@@ -137,8 +137,8 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
   (every 4 ticks), the flame hits' minimum (15, the recorded one).
 - Definitely Not Dusk fights with his own Echo profile, generated from his Wiki infobox
   (osrsreboxed-db's encounter variants, RSPSApp/osrsreboxed-db#169): level 248, 450 hitpoints,
-  Attack 200, Magic 140, +0 magic defence, 40% earth weakness. His death form shows the same level
-  (live's showed 328).
+  Attack 200, Magic 140, +0 magic defence, 40% earth weakness. His death form shows the normal
+  death form's own cache level, 328, as live sends it (19 of 19; the Wiki gives none).
 
 ## Recorded difference
 

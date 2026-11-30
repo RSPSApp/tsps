@@ -82,8 +82,11 @@ test('each Echo wears its stub\'s whole model list without the normal recolours,
   // And their death forms, as live sends them at the smash: the death stubs' models.
   assert.deepEqual(dressed('grotesque-guardians', 'dusk-death', 'gargboss_dusk_death').models, [60407]);
   assert.deepEqual(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').models, [60404]);
+  // Definitely Not Dusk's at the normal death form's own cache level, as live sends it (328), not his profile's 248.
+  assert.equal(stub('gargboss_dusk_death').combatLevel, 328);
   assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk-death', 'gargboss_dusk_death'),
-    { name: 'Definitely Not Dusk', combatLevel: 248, models: [60407], recolours: [] });
+    { name: 'Definitely Not Dusk', combatLevel: 328, models: [60407], recolours: [] });
+  assert.equal(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').combatLevel, 228, "Dawn's as live sends it");
   // No NPC stub: the single Echo model the League Areas panel draws (leagues_echo_bosses struct).
   assert.deepEqual(dressed('king-black-dragon', 'boss', 'king_dragon'),
     { name: 'King Black Dragon (Echo)', combatLevel: 414, models: [60340], recolours: [] });

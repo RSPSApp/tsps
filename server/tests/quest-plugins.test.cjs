@@ -22622,7 +22622,7 @@ test('Sins boat lands on Burgh shore with a collision-valid route inland', () =>
   assert.deepEqual(moved.at(-1), [3696, 3199, 0], 'shore boarding reaches the real Icyene landing');
 });
 
-test('Sins escort transcript returns the player to the Burgh shore, not the clipped boat anchor', () => {
+test('Sins escort transcript leaves the player in Burgh de Rott as Ivan departs', () => {
   const { api, handlers } = mockApi();
   const attributes = new Map();
   const moved = [];
@@ -22630,17 +22630,18 @@ test('Sins escort transcript returns the player to the Burgh shore, not the clip
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getPacketSender: () => new Proxy({}, { get: () => () => ({}) }),
     sendMessage() {},
+    isRegistered: () => true,
   };
   require('../plugins/quests/quests/SinsOfTheFather.Quest')(api);
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(entry => entry.key === 'sins_of_the_father').at(-1);
-  quest.setStage(player, 100);
+  quest.setStage(player, 36);
   handlers.custom.get('npc-dialogue:action').forEach(handler => handler({ player, stepId: 'uD7Qcw' }));
-  assert.deepEqual(moved, [[3529, 3169, 0]]);
+  assert.equal(quest.getStage(player), 38);
+  assert.deepEqual(moved, [], 'the trek has already brought the player to Burgh de Rott');
 });
-
 
 
 test('DT2 Lassar journal follows consumed keys and recalled devices to the next earned step', () => {

@@ -567,12 +567,24 @@ module.exports = function registerWaterfallQuest(api) {
     });
   }
 
-  /** The fall hurts, but never kills (the Wiki gives 8 damage and no death). */
+  // The fall's queued hits, so the cap below can tell them from any other damage.
+  const fallHits = new WeakSet();
+
+  /** The fall hurts (captured: 8), but is kept from killing. */
   function hurt(player) {
     const damage = Math.min(WASH_DAMAGE, Math.max(0, player.getHitpoints() - 1));
-    if (damage > 0) player.getCombat?.().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    if (damage > 0) {
+      const hit = new HitDamage(damage, HitMask.RED);
+      fallHits.add(hit);
+      player.getCombat?.().getHitQueue().addPendingDamage([hit]);
+    }
     player.forceChat?.("Ouch!");
     playSound(player, SOUND.ouch);
+  }
+
+  /** Capped again as it lands: poison or another hit may have landed since it was queued. */
+  function capFallDamage({ target, hit }) {
+    if (fallHits.has(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
   }
 
   /** Slipping from the tree or off the flooded ledge: two messages, then "Ouch!" downstream. */
@@ -633,6 +645,11 @@ module.exports = function registerWaterfallQuest(api) {
     if (state.stance) setStance(player, null);
   }
 
+  /** The strip the swim and the rope crossing walk over: nothing walks out of it unaided. */
+  function isInRiver(tile) {
+    return tile.getZ() === 0 && tile.getX() === 2512 && CROSSING_ROPE_TILES.includes(tile.getY());
+  }
+
   /**
    * Queues the remaining capture path from the player's exact tile. The item-use
    * walkToTile callback resets the movement queue after the handler returns, so
@@ -653,6 +670,11 @@ module.exports = function registerWaterfallQuest(api) {
   function pollCrossingMove(player, token, ticks) {
     const state = crossingMoves.get(player);
     if (state?.token !== token) return;
+    // A teleport mid-water ends the crossing where it landed.
+    if (player.getTeleportSerial() !== state.teleports) {
+      finishCrossingMove(player);
+      return;
+    }
     const queue = player.getMovementQueue();
     const here = player.getLocation();
     const [endX, endY] = state.path[state.path.length - 1];
@@ -672,7 +694,7 @@ module.exports = function registerWaterfallQuest(api) {
     finishCrossingMove(player);
     const previous = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
     const token = {};
-    crossingMoves.set(player, { previous, token, path, stance, onArrive });
+    crossingMoves.set(player, { previous, token, path, stance, onArrive, teleports: player.getTeleportSerial() });
     player.setFlag(IGNORE_CLIPPING_FLAG, true);
     if (stance) setStance(player, stance);
     player.getMovementQueue().reset();
@@ -848,14 +870,18 @@ module.exports = function registerWaterfallQuest(api) {
     if (request.npcId === HUDON_NPC_ID && stageOf(request.player) === STAGE_STARTED) request.range = 4;
   }
 
-  /** A logout must not leave the player locked, in a water stance or in the flooded room. */
+  /** A logout must not leave the player locked, in a water stance, in the river or in the flooded room. */
   function handleLogout({ player }) {
     Scenes.cancel(player);
     const token = travelLocks.get(player);
+    const crossing = crossingMoves.get(player);
     travelLocks.delete(player);
     ropeThrows.delete(player);
     clearCrossingRope(player);
-    if (token?.floodedRoom) player.moveTo(DOWNSTREAM_SHORE);
+    const inRiver = isInRiver(player.getLocation());
+    // A swim ends where it would have; an unfinished crossing goes back to the bank it left.
+    if (token?.floodedRoom || (inRiver && token?.swimming)) player.moveTo(DOWNSTREAM_SHORE);
+    else if (inRiver && crossing) player.moveTo(new Location(...crossing.path[0], 0));
     if (token) setStance(player, null);
     player.getMovementQueue().setBlockMovement(false);
     Scenes.closeFade(player);
@@ -975,6 +1001,8 @@ module.exports = function registerWaterfallQuest(api) {
   /** The River's "Swim", and the rock's "Swim to" from the north bank. */
   function swim({ player }) {
     const token = startScene(player);
+    token.swimming = true;
+    const teleports = player.getTeleportSerial();
     StatementDialogue.send(player, "You swim out into the water...", false);
     // The steps are queued, so the movement lock comes back once they are walked.
     player.getMovementQueue().setBlockMovement(false);
@@ -984,6 +1012,12 @@ module.exports = function registerWaterfallQuest(api) {
     walkCrossing(player, SWIM_PATH);
     sceneStep(player, token, 4, () => {
       finishCrossingMove(player);
+      // The walk is unlocked, so the player may have teleported out of it.
+      if (player.getTeleportSerial() !== teleports) {
+        setStance(player, null);
+        finishTravel(player, token);
+        return;
+      }
       player.getMovementQueue().reset().setBlockMovement(true);
       setStance(player, DROWNING_STANCE);
       sceneStep(player, token, 1, () => travel(player, {
@@ -1388,8 +1422,9 @@ module.exports = function registerWaterfallQuest(api) {
       player.getPacketSender().sendInterfaceRemoval();
       if (stageOf(player) >= STAGE_COMPLETE || !hasUrn(player)) return;
       // The emptied urn takes the full one's slot, as captured.
-      player.getInventory().deleteNumber(GLARIALS_URN_ITEM_ID, 1);
-      player.getInventory().adds(GLARIALS_URN_EMPTY_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      inventory.setItem(inventory.getSlotForItemId(GLARIALS_URN_ITEM_ID), new Item(GLARIALS_URN_EMPTY_ITEM_ID, 1));
+      inventory.refreshItems();
       quest.complete(player);
     } }));
     player.getDialogueManager().startDialogues(chain);
@@ -1560,6 +1595,7 @@ module.exports = function registerWaterfallQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("door:toggle", handleQuestDoorToggle);
+  api.onCustomEvent("combat:damage-apply", capFallDamage);
   api.onNpcRoute(widenHudonTalkRange);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(({ player }) => clearCrossingRope(player));

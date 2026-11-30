@@ -100,6 +100,10 @@ function player({ holdDialogue = false } = {}) {
     getFreeSlots: () => 28 - [...items].filter(([, amount]) => amount > 0).length,
     isFull: () => inventory.getFreeSlots() <= 0,
     forceAdd: (_, item) => inventory.adds(item.getId(), item.getAmount()),
+    // This fixture has no slots, so an item's id stands in for its slot.
+    getSlotForItemId: (id) => id,
+    setItem: (slot, item) => { items.set(slot, 0); inventory.adds(item.getId(), item.getAmount()); },
+    refreshItems: () => inventory,
   };
   let packet, movementBlocked = false;
   const movementQueue = {
@@ -521,6 +525,85 @@ test('climbing the dead tree without using the rope on it slips, even with a rop
   q.tick(3);
   assert.deepEqual(p.shouts, ['Ouch!']);
   assert.equal(p.count(ID.rope), 1);
+});
+
+/** A player whose queued steps are walked by the test, with teleports counted as the server does. */
+function wader() {
+  const q = register(), p = player();
+  const queue = p.getMovementQueue(), moveTo = p.moveTo;
+  let teleports = 0;
+  queue.addSteps = () => queue;
+  p.getTeleportSerial = () => teleports;
+  const walk = (x, y) => moveTo(new core.Location(x, y, 0));
+  p.moveTo = (tile) => { teleports++; moveTo(tile); };
+  walk(2512, 3476);
+  return { q, p, walk };
+}
+
+test('logging out while swimming or crossing never saves the player in the river', () => {
+  for (const y of [3475, 3473, 3472]) {
+    const { q, p, walk } = wader();
+    q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476));
+    walk(2512, y);
+    q.call('onPlayerLogout', { player: p });
+    assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)), `swim at ${y} ends downstream`);
+    assert.equal(p.hasFlag('movement:ignore-clipping'), false);
+  }
+  const crossing = wader();
+  crossing.q.call('onItemOnObject', itemOnObject(crossing.p, ID.rock, ID.rope, 2512, 3468));
+  crossing.q.tick(2);
+  crossing.walk(2512, 3472);
+  crossing.q.call('onPlayerLogout', { player: crossing.p });
+  assert.ok(crossing.p.getLocation().equals(new core.Location(2512, 3476, 0)), 'back to the bank the crossing started from');
+});
+
+test('a teleport out of the water ends the swim or crossing where it lands', () => {
+  const away = new core.Location(3222, 3218, 0);
+  for (const start of [
+    ({ q, p }) => q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476)),
+    ({ q, p }) => { q.call('onItemOnObject', itemOnObject(p, ID.rock, ID.rope, 2512, 3468)); q.tick(2); },
+  ]) {
+    const w = wader();
+    let queued = 0;
+    start(w);
+    w.walk(2512, 3474);
+    w.q.tick(1);
+    w.p.moveTo(away);
+    w.p.getMovementQueue().addSteps = () => { queued++; return w.p.getMovementQueue(); };
+    w.q.tick(12);
+    assert.ok(w.p.getLocation().equals(away), 'not dragged back or washed downstream');
+    assert.equal(queued, 0, 'no water steps are queued from the new place');
+    assert.equal(w.p.hasFlag('movement:ignore-clipping'), false);
+    assert.equal(w.p.isMovementBlocked(), false);
+    w.q.call('onPlayerLogout', { player: w.p });
+    assert.ok(w.p.getLocation().equals(away));
+  }
+});
+
+test('the fall is capped when it lands, after anything that landed first', () => {
+  const q = register(), p = player();
+  q.call('onObjectInteraction', objectEvent(p, ID.deadTree, 2512, 3465));
+  q.tick(6);
+  const [fall] = p.hits;
+  assert.equal(fall.getDamage(), 8);
+  q.emit('combat:damage-apply', { target: { getHitpoints: () => 3 }, hit: fall });
+  assert.equal(fall.getDamage(), 2);
+  const other = new core.HitDamage(8, core.HitMask.RED);
+  q.emit('combat:damage-apply', { target: { getHitpoints: () => 3 }, hit: other });
+  assert.equal(other.getDamage(), 8, 'other hits are untouched');
+});
+
+test("the emptied urn takes the full urn's slot", () => {
+  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
+  const q = register(), p = player();
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  for (let slot = 0; slot < 20; slot++) if (slot !== 3) inventory.setItem(slot, new core.Item(ID.logs, 1));
+  inventory.setItem(10, new core.Item(ID.urn, 1));
+  q.quest.setStage(p, STAGE.amuletPlaced);
+  q.call('onItemOnObject', itemOnObject(p, ID.chalice, ID.urn, 2603, 9911));
+  assert.equal(q.quest.getStage(p), STAGE.complete);
+  assert.equal(inventory.getSlot(10), ID.emptyUrn);
 });
 
 test('Gerald speaks up when the player first washes ashore after meeting Hudon', () => {

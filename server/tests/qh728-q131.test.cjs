@@ -99,6 +99,7 @@ function makePlayer({ x = HUDON_ISLAND[0], y = HUDON_ISLAND[1], stage = 2 } = {}
     getEquipment: () => equipment,
     getLocation: () => location,
     getPrivateArea: () => null,
+    getTeleportSerial: () => 0,
     getRights: () => 0,
     getUsername: () => 'qh728-q131',
     getPacketSender: () => sender,

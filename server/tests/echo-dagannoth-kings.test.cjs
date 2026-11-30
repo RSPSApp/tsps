@@ -48,7 +48,7 @@ function setup({ random = () => 0.5, playerAt = [2900, 4449], blocked = () => fa
   const player = {
     at: location(...playerAt), hp: 99,
     isRegistered: () => true, getHitpoints() { return this.hp; }, getPrivateArea: () => area, getLocation() { return this.at; },
-    getCombat: () => ({ getHitQueue: () => ({ addPendingHit: (hit) => log.push([tick, "hurt", hit.config.damage, hit.parts[0].mask]) }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => hits.forEach((hit) => log.push([tick, "hurt", hit.getDamage(), hit.getHitmask(), hit.getSource?.() ?? null])) }) }),
     getPacketSender: () => ({
       sendGraphic: (g, at) => log.push([tick, "map", g.getId(), at.getX(), at.getY(), g.getDelay?.()]),
       sendSoundEffect: (id) => log.push([tick, "sound", id]),
@@ -254,7 +254,7 @@ test("the open king goes Supreme, Rex, Prime, then round again, up to six change
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(EchoFight.unprotectedAfter), ["supreme", "rex", "prime", "supreme", "rex", "prime"]);
 });
 
-test("at 350 the kings enrage: no prayers, a volley the tick after, then every cycle on Supreme's tick", () => {
+test("at 350 the kings enrage: no prayers, then poison every 4th tick from right after Rex's blow (Wiki)", () => {
   const { kings, damage, run, log } = setup();
   run(6);
   damage(kings.prime, 1450);
@@ -265,7 +265,16 @@ test("at 350 the kings enrage: no prayers, a volley the tick after, then every c
   assert.equal(log.filter((e) => e[1] === "shake").length, 3);
   run(30);
   const volleys = [...new Set(log.filter((e) => e[1] === "proj" && e[2] === 3034).map((e) => e[0]))];
-  assert.deepEqual(volleys, [7, 10, 15, 20, 25, 30], "the tick after the enrage (on Rex's tick), then Supreme's");
+  assert.deepEqual(volleys, [7, 11, 15, 19, 23, 27], "Rex swings on 6: the tick after, then every 4th");
+});
+
+test("an enrage between Rex's blows waits for the next one, then every 4th tick", () => {
+  const { kings, damage, run, log } = setup();
+  run(8);
+  damage(kings.supreme, 1450);
+  run(30);
+  const volleys = [...new Set(log.filter((e) => e[1] === "proj" && e[2] === 3034).map((e) => e[0]))];
+  assert.deepEqual(volleys, [12, 16, 20, 24, 28], "Rex swings on 11: from 12");
 });
 
 test("standing on poison: 6-7 a tick as a poison splat, and poisoned", () => {
@@ -275,7 +284,7 @@ test("standing on poison: 6-7 a tick as a poison splat, and poisoned", () => {
   run(3);
   const hurts = log.filter((e) => e[1] === "hurt");
   assert.equal(hurts.length, 3);
-  assert.ok(hurts.every((e) => e[2] >= 6 && e[2] <= 7 && e[3] === core.HitMask.GREEN));
+  assert.ok(hurts.every((e) => e[2] >= 6 && e[2] <= 7 && e[3] === core.HitMask.GREEN && e[4] === null), "6-7 poison splats, no one's attack");
   assert.ok(log.some((e) => e[1] === "poisoned" && e[2] === 10));
   at(2906, 4450);
   run(5);

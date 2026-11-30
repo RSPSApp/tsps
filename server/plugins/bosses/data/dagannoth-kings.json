@@ -109,8 +109,7 @@
     },
     "volley": {
       "afterRotationTicks": 1,
-      "afterEnrageTicks": 1,
-      "enragedOffset": 1,
+      "enraged": { "afterMeleeTicks": 1, "everyTicks": 4 },
       "first": [12, 28],
       "later": [4, 26],
       "launchSound": 898,

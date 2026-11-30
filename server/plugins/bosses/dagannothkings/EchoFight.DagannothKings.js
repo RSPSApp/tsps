@@ -14,8 +14,8 @@
  *   dealt since the prayers last moved, they move on at the start of the next cycle: Rex is left unprotected next, then Prime,
  *   then Supreme again. The cave rumbles and, a tick later, the water creatures round the room
  *   spit poison: one glob at the player's tile, the rest at random floor tiles.
- * - At 350 hitpoints they enrage: all three drop their prayers and the creatures spit the tick
- *   after, then every cycle on Supreme's tick.
+ * - At 350 hitpoints they enrage: all three drop their prayers, and the creatures spit the tick
+ *   after Rex's next blow, then every 4th tick.
  * - Poison lands 4 ticks after it is spat and stays on the floor until the kings die. Standing on
  *   it hurts every tick and poisons.
  * - When the pool runs out, the king struck dies; the other two die the tick after.
@@ -117,7 +117,10 @@ class EchoFight {
     if (this.over) return;
     const phase = this.phase();
     if (phase === ECHO.cycle.offsets.prime && this.rotationDue && !this.enraged) this.rotate();
-    if (this.enraged && phase === ECHO.volley.enragedOffset && this.lastVolley !== this.tick) this.volley();
+    if (this.enraged && this.tick >= this.nextEnragedVolley) {
+      this.volley();
+      this.nextEnragedVolley += ECHO.volley.enraged.everyTicks;
+    }
     this.engage();
     this.alignAttacks();
     this.poisonDamage();
@@ -223,7 +226,10 @@ class EchoFight {
     const praying = ROLES.filter((role) => this.protecting(role));
     for (const role of ROLES) this.pray(this.kings[role], false);
     this.transfer(open, praying);
-    this.at(ECHO.volley.afterEnrageTicks, () => this.volley());
+    // Wiki: poison falls every 4th tick, starting right after the melee hit.
+    const { ticks, offsets } = ECHO.cycle;
+    const after = ((offsets.rex + ECHO.volley.enraged.afterMeleeTicks - this.phase()) % ticks + ticks) % ticks;
+    this.nextEnragedVolley = this.tick + (after || ticks);
   }
 
   /** The prayer passing between kings: a sphere from `from` to each of `to`, a rumble and a shake (2-5 on each axis). */
@@ -332,17 +338,15 @@ class EchoFight {
     return at?.getZ?.() === 0 && this.poison.has(tileKey(at.getX(), at.getY()));
   }
 
-  /** Every tick on poison: 6-7 damage, as a poison splat, and poisoned. */
+  /**
+   * Every tick on poison: 6-7 damage, as a poison splat, and poisoned. The floor is no one's attack:
+   * nothing reflects it (recoil, Vengeance) and the player doesn't retaliate.
+   */
   poisonDamage() {
     if (!this.playerPresent() || !this.onPoison(this.player.getLocation())) return;
-    const { CombatFactory, HitMask, PendingHit, World } = this.core;
-    const source = ROLES.map((role) => this.kings[role]).find((king) => king.getHitpoints() > 0);
-    if (!source) return;
+    const { CombatFactory, HitDamage, HitMask } = this.core;
     const [min, max] = ECHO.poison.damage;
-    const hit = new PendingHit(source, this.player, this.styleMethod(),
-      { delay: 0, damage: randomInt(min, max, this.random), rollAccuracy: false, bypassProtectionPrayer: true, experience: false });
-    for (const part of hit.getHits()) part.setHitmask?.(HitMask.GREEN);
-    this.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
+    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(min, max, this.random), HitMask.GREEN)]);
     // A poison already running goes on as it is.
     if (!this.player.isPoisoned?.()) CombatFactory.poisonEntity(this.player, ECHO.poison.poisonSeverity);
   }
@@ -360,6 +364,7 @@ class EchoFight {
     if (this.over) return;
     this.over = true;
     this.events = [];
+    this.session.onKilled?.();
     this.clearPoison();
     this.resetCamera();
     for (const role of ROLES) {
@@ -381,17 +386,6 @@ class EchoFight {
   }
 
   // ------------------------------------------------------------------ helpers
-
-  styleMethod() {
-    if (!this.style) {
-      const { CombatMethod, CombatType } = this.core;
-      this.style = new (class extends CombatMethod {
-        type() { return CombatType.MAGIC; }
-        hits() { return []; }
-      })();
-    }
-    return this.style;
-  }
 
   playerPresent() {
     const player = this.player;

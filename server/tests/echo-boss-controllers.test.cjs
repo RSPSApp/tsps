@@ -38,7 +38,7 @@ function actor(id, x, y, z) {
     isNpc:()=>true,isPlayer:()=>false,getAsNpc:()=>npc,getId:()=>npc.transform>=0?npc.transform:id,getRealId:()=>id,
     getLocation:()=>npc.at,getPrivateArea:()=>npc.area,isRegistered:()=>npc.registered,getHitpoints:()=>npc.hp,
     getMaxHitpoints:()=>npc.profile.hp,getBaseAttackSpeed:()=>npc.profile.speed,getCurrentDefinition:()=>({getAttackSpeed:()=>npc.profile.speed,getMaxHit:()=>npc.profile.max,getHitpoints:()=>npc.profile.hp}),
-    getCombat:()=>({reset(){},attack(target){npc.target=target},getTarget:()=>npc.target,getHitQueue:()=>({clear(){}}),extendAttackDelay(){},setAttackDelay(){}}),
+    getCombat:()=>({reset(){},attack(target){npc.target=target},getTarget:()=>npc.target,getHitQueue:()=>({clear(){}}),extendAttackDelay(){},setAttackDelay(){},removeDamager(who){npc.credit?.delete(who)},addDamage(who,amount){(npc.credit??=new Map()).set(who,amount)}}),
     prayers:[],setPrayerActive(id,on){npc.prayers[id]=on},headIcon:-1,setHeadIcon(icon){npc.headIcon=icon},getHeadIcon:()=>npc.headIcon,showHealthBar(){npc.barShown=true},setPositionToFace(){},
     getSize:()=>3,setFlag(){},setUntargetable(value){npc.untargetable=value},setHitpoints(value){npc.hp=value},
     setNpcTransformationId(value){npc.transform=value},getNpcTransformationId:()=>npc.transform,performAnimation(){},performGraphic(){},

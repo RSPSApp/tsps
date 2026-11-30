@@ -236,15 +236,23 @@ Echo profile applies (EchoBosses).
 - **Poison:** lands 4 ticks after the spit (2,143 of 2,143) as `echo_boss_dagboss_poison` (55813) with
   `echo_dagboss_poison_splash` (3035), and stays until the kings die. Standing on it: 6-7 a tick
   (Wiki), a poison splat, and poisoned from 2 (Wiki). Recorded in Leagues V: a splat on 464 of 662
-  ticks stood on it, 4-7 in most.
+  ticks stood on it, 4-7 in most. The floor is no one's attack: a ring of recoil and Vengeance don't
+  answer it (Wiki: Vengeance is "not activated on poison" hits), and the player doesn't retaliate.
 - **Enrage** at 350 hitpoints (Wiki; recorded at 236-350, at once, whatever the tick): all three drop
-  their prayers, two spheres go from the open king to the two who prayed, the shake, and the creatures
-  spit the tick after (183 of 183), then every cycle on Supreme's tick (1,303 of 1,382).
+  their prayers, two spheres go from the open king to the two who prayed, and the shake. The poison
+  follows the Leagues VI Wiki, which wins over the captures on gameplay and describes this league
+  while the recordings are Leagues V's: it "will start to fall every 4th tick right after the melee hit", so the
+  creatures spit the tick after Rex's next blow, then every 4th tick. Recorded difference (Leagues V):
+  they spat the tick after the enrage (183 of 183), then every 5-tick cycle on Supreme's tick, before
+  Rex's blow (1,303 of 1,382). No Leagues VI recording shows which the Echo does now; the Wiki's own
+  strategy section ("Acid is only ever thrown during Prime's attack") reads differently again.
 - **Death:** the king struck dies of the hit; the poison clears on that tick (155 of 155; live puts an
   invisible loc over each tile, here the poison loc is removed); the other two die the tick after
   (most endings). Live plays the struck king's death animation on that tick (128 of 155); the engine
   plays each a tick later, as for the normal kings. Each king a player damaged drops its own table
-  (no undamaged king dropped, 155 of 155; Wiki: only the kings damaged drop), and the encounter
+  (no undamaged king dropped, 155 of 155; Wiki: the player must deal at least 1 damage to each king
+  for its loot). The credit lasts the whole encounter: as the pool runs out, each king the player
+  damaged credits them afresh, so a king struck only in an early window still drops. The encounter
   completes once, with the kill count, 3 ticks after the pool runs out (105 of 155; 2-5 in all).
 - **Respawn:** while the player stays in the room, the kings come back 50 ticks after the kill
   (99 of 99 kills where the player stayed; 50-52 ticks in 97). They return to none of the 100 kills
@@ -285,8 +293,6 @@ Ours:
   recorded from 13 tiles); none of the kings is ever tolerant.
 - The volley sizes are drawn evenly from 89's ranges, and the creature for each glob at random; the
   creatures wander 2 tiles from their homes and never attack or take damage.
-- Credit for damage to a king lasts the engine's 60 seconds, so a king hit only early in a long
-  fight may not drop.
 - A respawned encounter needs the orb still in the inventory, and counts and rolls as its own kill.
 
 Known client issue: the web client draws the landing shadow (`gargboss_debris_shadow_90_small`,

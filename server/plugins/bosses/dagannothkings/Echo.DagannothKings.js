@@ -46,7 +46,7 @@ function spawnCreatures(session, random) {
 /** The three kings at their spawns, dressed as the session's encounter's Echo actors. */
 function spawnKings(session) {
   const { player } = session;
-  session.npcs = []; session.kings = {};
+  session.npcs = []; session.kings = {}; session.damaged = new Map();
   for (const role of KING_ORDER) {
     const [x, y, z] = ECHO.spawns[role], npc = Common.api.spawnNpc({ id: KINGS[role], x, y, z, owner: player, wanderRadius: 0 });
     if (!npc) throw new Error("Echo King could not spawn");
@@ -87,6 +87,7 @@ function start(request) {
     session.area = new EchoKingsArea();
     spawnKings(session);
     session.onComplete = (killed) => complete(session, killed);
+    session.onKilled = () => keepCredit(session);
     EchoFight.begin(session, request.random);
     spawnCreatures(session, request.random ?? Math.random);
     // Live opens the bar on Supreme as Yes is answered, then follows the king fought.
@@ -149,8 +150,24 @@ function hitQueued({ target, hit }) {
 function damageApplied({ target, hit }) {
   const session = target?.__echoKings;
   if (!session?.fight || session.fight.stopped || session.ended) return;
+  const byPlayer = (hit.getSource?.() ?? hit.getAttacker?.()) === session.player;
+  // Each king the player damages this encounter, and by how much: his loot claim at the end.
+  if (byPlayer) session.damaged.set(target, (session.damaged.get(target) ?? 0) + hit.getHealthLost());
   session.fight.onDamageApplied(target, hit);
-  if (hit.getAttacker?.() === session.player) Hud.engaged(target, session.player);
+  if (byPlayer) Hud.engaged(target, session.player);
+}
+
+/**
+ * Wiki: a player who dealt at least 1 damage to a king gets his loot. Once the pool is out, each king
+ * the player damaged credits the player afresh with that damage, so a king struck only early in a
+ * long fight still drops.
+ */
+function keepCredit(session) {
+  for (const [king, damage] of session.damaged) {
+    const combat = king.getCombat();
+    combat.removeDamager(session.player);
+    combat.addDamage(session.player, damage);
+  }
 }
 
 /** A king dead some other way than a hit (its hitpoints set to 0): the fight ends all the same. */

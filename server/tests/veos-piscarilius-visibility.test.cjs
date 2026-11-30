@@ -6,6 +6,7 @@ require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
+const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
@@ -62,6 +63,8 @@ function actor(t, xmarks = 6, akd = 0) {
   player.needsPlacement = false;
   const connection = new ClientConnection(channel);
   connection.player = player;
+  // As the server does for a new account or a loaded save, before any login hook.
+  PlayerSave.applyAttributeDefaults(player);
   quest(X_MARKS).setStage(player, xmarks);
   quest(AKD).setStage(player, akd);
   const login = () => {
@@ -152,6 +155,30 @@ test('real quest lifecycle publishes the correct amulet/departure forms and pres
   f.login();
   assert.equal(f.sender.getVarbit(PISC_VIS), 0);
   assert.equal(veos.getCurrentDefinition(f.player), undefined);
+});
+
+test('a login on Kourend gives the amulet only to a completion saved before it was kept (real login order)', (t) => {
+  // The amulet is Port Sarim's Veos form 2 for a player who has visited Kourend, plain is 4.
+  const sarim = (f) => f.sender.getVarbit(12148);
+  const loggedIn = (xmarks) => {
+    const f = actor(t, xmarks, 0);
+    f.player.setAttribute('kourend:visited', true);
+    return f;
+  };
+
+  const saved = loggedIn(6);
+  saved.login();
+  assert.equal(sarim(saved), 2, 'a completion from before already showed the amulet');
+  assert.equal(saved.player.getAttribute('x-marks-the-spot:already-met'), 1, 'the visit is sent before X Marks reads it');
+  assert.equal(saved.sender.getVarbit(12152), 1);
+
+  const fresh = loggedIn(5);
+  fresh.login();
+  quest(X_MARKS).complete(fresh.player, { scroll: false });
+  fresh.login();
+  assert.equal(sarim(fresh), 4, 'a relog is not a sail');
+  PM.emitCustomEvent('ferries:arrived', { player: fresh.player, route: 'kourend-piscarilius' });
+  assert.equal(sarim(fresh), 2);
 });
 
 test('one shared dock NPC resolves independently for two real players through changes and login', (t) => {

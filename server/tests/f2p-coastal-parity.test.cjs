@@ -749,6 +749,27 @@ test('X Marks journal sends live lines for a player who did and did not know Kou
   assert.deepEqual(done.slice(-2), ['', '<col=ff0000>QUEST COMPLETE!']);
 });
 
+test('X Marks: a save already under way learns at login whether the player knew Kourend', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot');
+  const recorded = (p) => p.getAttribute('x-marks-the-spot:already-met');
+  const sentMet = (p) => p.packets.some(([m, id, v]) => m === 'sendVarbit' && id === 12152 && v === 1);
+  const loggedIn = (visited, stage) => {
+    const p = player();
+    p.setAttribute('x-marks-the-spot:already-met', -1); // what a save without the key loads with
+    if (visited) p.getPacketSender().sendVarbit(4897, 1);
+    q.quest.setStage(p, stage);
+    q.call('onPlayerLogin', { player: p });
+    return p;
+  };
+  for (const stage of [3, 6]) {
+    const met = loggedIn(true, stage), unmet = loggedIn(false, stage);
+    assert.equal(recorded(met), 1); assert.equal(sentMet(met), true);
+    assert.equal(recorded(unmet), 0); assert.equal(sentMet(unmet), false);
+    assert.notDeepEqual(xmarksJournal(q, met), xmarksJournal(q, unmet), `stage ${stage}`);
+  }
+  assert.equal(recorded(loggedIn(true, 0)), -1, 'not started: accepting decides it');
+});
+
 test('X Marks starts only in Lumbridge, retakes an unhanded scroll, and Port Sarim talks of sailing', () => {
   const q = register('XMarksTheSpot', 'x_marks_the_spot'), p = player();
   const hooks = [];

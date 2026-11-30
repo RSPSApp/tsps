@@ -182,6 +182,8 @@ module.exports = function registerXMarksTheSpotQuest(api) {
   const AMULET_ATTRIBUTE = "x-marks-the-spot:amulet";
   /** Live's cluequest_veos_already_met: the player knew Kourend when they accepted. */
   const ALREADY_MET_ATTRIBUTE = "x-marks-the-spot:already-met";
+  /** Either of the two above before it is first written, and so in saves from before they were kept. */
+  const UNRECORDED = -1;
 
   // Wiki Map:X Marks the Spot pins, each dug from the tiles next to it. The third is the
   // Wiki's 3108,3264 moved one south: captures dig it from both 3108,3262 and 3109,3264.
@@ -331,10 +333,14 @@ module.exports = function registerXMarksTheSpotQuest(api) {
     if (player && (key === AKD_KEY || key === "x_marks_the_spot")) ensureVeos(player);
   }
 
-  /** Client of Kourend's first sail there (or a login of a player who has made it). */
+  /**
+   * Client of Kourend's first sail there, or any login of a player who has made it, so it is no
+   * sail after the quest. It only gives the amulet to a completion saved before the amulet was
+   * kept, which already showed it; later completions wait for `ferries:arrived`.
+   */
   function handleKourendVisited({ player }) {
     if (!player) return;
-    wearAmulet(player);
+    if (Number(player.getAttribute(AMULET_ATTRIBUTE)) === UNRECORDED) wearAmulet(player);
     ensureVeos(player);
   }
 
@@ -348,16 +354,21 @@ module.exports = function registerXMarksTheSpotQuest(api) {
   // Stage / item flow
   // ==========================================================================
 
+  function recordAlreadyMet(player) {
+    player.setAttribute(ALREADY_MET_ATTRIBUTE, hasVisitedKourend(player) ? 1 : 0);
+  }
+
+  function sendAlreadyMet(player) {
+    if (Number(player.getAttribute(ALREADY_MET_ATTRIBUTE)) === 1) player.getPacketSender().sendVarbit(ALREADY_MET_VARBIT, 1);
+  }
+
   /** "Yes." to the start prompt: the quest is on before the scroll changes hands. */
   function acceptQuest(player) {
     if (accepted(player)) return;
-    const sender = player.getPacketSender();
     player.setAttribute(ACCEPTED_ATTRIBUTE, 1);
-    sender.sendVarbit(VARBIT_X_MARKS, 1);
-    if (hasVisitedKourend(player)) {
-      player.setAttribute(ALREADY_MET_ATTRIBUTE, 1);
-      sender.sendVarbit(ALREADY_MET_VARBIT, 1);
-    }
+    player.getPacketSender().sendVarbit(VARBIT_X_MARKS, 1);
+    recordAlreadyMet(player);
+    sendAlreadyMet(player);
     player.sendMessage(questStartMessage(player, "X Marks the Spot"));
     refreshQuestList(player);
   }
@@ -654,7 +665,10 @@ module.exports = function registerXMarksTheSpotQuest(api) {
 
   function handleLogin({ player }) {
     ensureVeos(player);
-    if (Number(player.getAttribute(ALREADY_MET_ATTRIBUTE)) === 1) player.getPacketSender().sendVarbit(ALREADY_MET_VARBIT, 1);
+    // A save already under way from before this was kept: go by whether they have visited now.
+    // Client of Kourend's login, which sends that varbit, runs before this one.
+    if (startedFromYes(player) && Number(player.getAttribute(ALREADY_MET_ATTRIBUTE)) === UNRECORDED) recordAlreadyMet(player);
+    sendAlreadyMet(player);
     if (quest.getStage(player) >= STAGE_COMPLETE) {
       // Login bootstrap re-sends the stage as varbit 8063 and clobbers the reward
       // bits in the same varp. Live completed accounts log in with 8065 (coins)
@@ -796,6 +810,8 @@ module.exports = function registerXMarksTheSpotQuest(api) {
   }
 
   function grantReward(player) {
+    // Plain until Veos next sails them.
+    player.setAttribute(AMULET_ATTRIBUTE, 0);
     // Live's order: the lamp takes the casket's slot, then the box, then the coins.
     if (!ownsItem(player, ANTIQUE_LAMP)) giveReward(player, ANTIQUE_LAMP, 1);
     settleClueBox(player);
@@ -810,8 +826,8 @@ module.exports = function registerXMarksTheSpotQuest(api) {
   api.persistAttribute(PREVIOUS_COORD_ATTRIBUTE, -1);
   api.persistAttribute(LAMP_USED_ATTRIBUTE, 0);
   api.persistAttribute(CLUE_BOX_STATE_ATTRIBUTE, 0);
-  api.persistAttribute(AMULET_ATTRIBUTE, 0);
-  api.persistAttribute(ALREADY_MET_ATTRIBUTE, 0);
+  api.persistAttribute(AMULET_ATTRIBUTE, UNRECORDED);
+  api.persistAttribute(ALREADY_MET_ATTRIBUTE, UNRECORDED);
 
   quest = registerQuest(api, {
     key: "x_marks_the_spot",

@@ -29,6 +29,8 @@ what differed.
 - **fixed** A player who had not started the quest got the quest's start at Port Sarim instead of the sailing talk.
 - **fixed** The casket could not be used on Veos.
 - **fixed** Veos wore the amulet from completion; live keeps him plain until he next sails the player.
+- **fixed** (review of [#7047](https://github.com/RSPSApp/tsps/pull/7047)) A visited player got the amulet at the first
+  relog after completing, and a save already under way from before this showed the longer, unvisited journal intro.
 - **fixed** Quest digs played no synth 1470, the orb played no temperature synth, chat heads had no captured
   animations, the third dig refused 3108,3262, the third item box and the reward order differed.
 - **open** After the quest, a player who has not visited Kourend should hear "Can you take me to Great Kourend?" and an
@@ -42,6 +44,16 @@ what differed.
   [#1257](https://github.com/RSPSApp/tsps/issues/1257)
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 (relog and sail only)
+
+- **Source:** the review fixes on top of `42d2c9fb6`.
+- **Setup:** fresh account made "visited" by a relog on Kourend; stages set with `::quest`, casket spawned.
+- **Result:** at stage 3 a relog sent 12152=1 and the shorter journal intro. After handing the casket to Veos (`cluequest`
+  8), two relogs left him plain (`veos_amulet` 0, 12148=4); the Port Piscarilius sail set `veos_amulet` 1, 12148=2 and
+  12146=1, kept through a relog.
+- **Not checked:** the rest of the quest was not replayed; a completion saved before the amulet was kept is covered by
+  `veos-piscarilius-visibility`, not played.
 
 ### 2026-11-29 · agent · claude-sonnet-5-5
 

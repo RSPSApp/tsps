@@ -1132,7 +1132,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
   works every hour (`periodMs`), hours spent offline included, each as much as a day at the full
   wage; at half price the coffers give up the usual tenth, at most 37,500 an hour, from 375,000
   held (Wiki "Pocket kingdom (item)"). Ours: the first hour counts from the first time the item's
-  kingdom is brought up to date, and like the daily cycle it is brought up to date when asked
+  kingdom is brought up to date (a day or so still owed by the daily rule when the relic is taken
+  is not paid), and like the daily cycle it is brought up to date when asked
   (a login, the item, a visit), not on a timer.
 
 ### The clue and Slayer relics

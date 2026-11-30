@@ -1210,3 +1210,19 @@ test("Pocket Kingdom: in the same hours, only its owner is paid more than once",
   const after = [owner, without].map((player) => Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 4)).coffer);
   assert.deepEqual([before[0] - after[0], before[1] - after[1]], [3 * 37500, 0]);
 });
+
+test("Pocket Kingdom: a long absence pays up to the 30-day window's end, never less than a shorter one", () => {
+  const owner = character("pkaway", "league", POCKET_KINGDOM, 5);
+  const paidAfter = (away) => {
+    const hour = KINGDOM_DAY * 24 + 12;
+    Kingdom.save(owner, { ...Kingdom.kingdomOf(owner, KINGDOM_DAY), workers: { mine: 0, herbs: 0, wood: 10, fish: 5, hardwood: 0, farm: 0 },
+      coffer: 7500000, points: 0, lastDay: KINGDOM_DAY - away, lastVisitDay: KINGDOM_DAY - away, lastHour: hour - away * 24 });
+    const kingdom = Kingdom.catchUp(owner, KINGDOM_DAY, at(KINGDOM_DAY, 12));
+    return { spent: 7500000 - kingdom.coffer, points: kingdom.points, lastHour: kingdom.lastHour, hour };
+  };
+  const [month, thirty, longer] = [29, 30, 31].map(paidAfter);
+  assert.ok(month.spent > 0 && month.points > 0);
+  assert.ok(thirty.spent >= month.spent && longer.spent >= month.spent, `29 days ${month.spent}, 30 ${thirty.spent}, 31 ${longer.spent}`);
+  assert.ok(longer.points >= month.points);
+  assert.equal(longer.lastHour, longer.hour, "and the clock starts again from now");
+});

@@ -189,8 +189,10 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
   let currentFavour = fixedFavour ? rates.approval : favourNow;
   const lastWorkday = Math.min(day, next.lastVisitDay + DATA.pauseAfterDays);
   const hourly = Number.isInteger(rates.hour);
-  // The first hourly pay has no hours behind it. A kingdom the visits no longer keep working is paid nothing.
-  const owed = hourly ? (lastWorkday === day ? rates.hour - (next.lastHour ?? rates.hour) : 0) : lastWorkday - next.lastDay;
+  // As with days, hours are paid up to the end of the last day the visits keep the subjects working
+  // (`lastWorkday`). The first hourly pay has no hours behind it.
+  const lastPayHour = lastWorkday === day ? rates.hour : (lastWorkday + 1) * 24;
+  const owed = hourly ? Math.max(0, lastPayHour - (next.lastHour ?? rates.hour)) : lastWorkday - next.lastDay;
   for (let shift = 0; shift < owed; shift++) {
     const coins = Math.min(5 + Math.floor(next.coffer / 10), Math.ceil(cap.dailyPayMax * payMultiplier), next.coffer);
     const paid = Math.min(cap.dailyPayMax, Math.floor(coins / payMultiplier));

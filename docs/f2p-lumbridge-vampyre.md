@@ -19,11 +19,11 @@ The current game (after the 30 June 2026 dialogue rewrite) is recorded in RSProx
 
 **Dr Harlow.** If the player already holds a beer when he asks for one, the menu "Alright, here you go.|No. I think you've had enough." follows. A beer used on him is handed over too. After the beer, a later talk opens on "So, about Count Draynor..."; the journal reads "I should see what he can tell me about killing vampyres." in between. No animation plays at the handover (3275 had one). After the stake, each topic leads to a menu of the other two and "I'd best get going.".
 
-**Morgan's cupboard** (2612 at 3096,3269,1). Open: "You open the cupboard.", animation 536 and sound 58 a tick later, the open loc 2613 the tick after. Search: sound 2582 and an item box; "The cupboard contains garlic. You take a clove.", then "You take a clove of garlic from the cupboard." for a further clove.
+**Morgan's cupboard** (2612 at 3096,3269,1). Open: "You open the cupboard.", animation 536 and sound 58 a tick later, the open loc 2613 the tick after. Search: sound 2582 and an item box; "The cupboard contains garlic. You take a clove.", then "You take a clove of garlic from the cupboard." for a further clove. The box's chat line is the only one; no game message repeats it.
 
 **Stairs.** Climbing down arrives at 3077,9771, or 3078,9771 from the stair's east column, and climbing up keeps the column too. Neither tile is a candle.
 
-**Coffin and fight.** The basement is private. The coffin is 46237 at 3077,9775; from opening it (11208), the rising Count (3482, animation 3114) appears 4 ticks later as the loc becomes the invisible 26209, and the active Count (3481, animation 3115, at 3078,9774) 9 ticks later as the coffin closes again. He swings the tick after. Off the quest and after it: "The coffin is sealed shut."; while he is up: "You should probably deal with the vampyre!". Garlic: "The vampyre seems to be weakened by the garlic you're carrying."
+**Coffin and fight.** The basement is private. The coffin is 46237 at 3077,9775; from opening it (11208), the rising Count (3482, animation 3114) appears 4 ticks later as the loc becomes the invisible 26209, and the active Count (3481, animation 3115, at 3078,9774) 9 ticks later as the coffin closes again. He swings the tick after. Off the quest and after it, a message box: "The coffin is sealed shut."; while he is up, a game message: "You should probably deal with the vampyre!". Garlic: "The vampyre seems to be weakened by the garlic you're carrying."
 
 **Killing blow.** From the last hit: the stake message, animation 806 and the Count's change to 16278 (`count_draynor_done`) after 1 tick; animation 836 and sound 882 after 2; removal after 4; completion after 5, with jingle 154, 3 quest points and 4,825 Attack XP.
 

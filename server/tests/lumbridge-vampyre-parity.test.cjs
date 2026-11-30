@@ -246,13 +246,16 @@ test('Morgan marks the legends and the relieved talk in vampire_secondary', () =
 
 test("Morgan's cupboard words a second clove differently", () => {
   const h = harness('VampyreSlayer'), p = player(), boxes = [];
-  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain) });
+  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
   search(); search();
-  assert.deepEqual(p.messages, ['The cupboard contains garlic. You take a clove.', 'You take a clove of garlic from the cupboard.']);
+  assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
+    ['ItemStatementDialogue', 'The cupboard contains garlic. You take a clove.'],
+    ['ItemStatementDialogue', 'You take a clove of garlic from the cupboard.'],
+  ]);
+  assert.deepEqual(p.messages, [], 'rsprox 105381: the box logs the line, so no game message repeats it');
   assert.equal(p.items.get(I.GARLIC), 2);
-  assert.equal(boxes.length, 2);
 });
 
 test('the Count regenerates without both tools; the staked death follows the captured ticks', () => {
@@ -329,10 +332,14 @@ test('Count coffin controls the private fight, garlic drains, restoration, candl
   assert.equal(hooks.onPlayerProcess, undefined, 'the encounter never polls every player');
   const coffin = new core.GameObject(O.COFFIN_46, new core.Location(3077, 9775, 0), 10, 3, null);
   const open = () => hooks.onObjectFirstClick({ player: p, object: coffin });
+  const boxes = [];
+  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
   started = false; open();
   started = true; complete = true; open();
   complete = false;
-  assert.deepEqual(p.messages.splice(0), ['The coffin is sealed shut.', 'The coffin is sealed shut.']);
+  assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]),
+    Array(2).fill(['StatementDialogue', 'The coffin is sealed shut.']));
+  assert.deepEqual(p.messages, [], 'rsprox 105381, 105337: a message box, not a game message');
   open();
   open();
   assert.deepEqual(p.messages.splice(0), ['You should probably deal with the vampyre!']);

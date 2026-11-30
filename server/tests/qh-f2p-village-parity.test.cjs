@@ -178,7 +178,8 @@ test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', (t)
   const tasks = [];
   t.mock.method(core.TaskManager, 'submit', (task) => tasks.push(task));
   p.performAnimation = () => {};
-  p.getDialogueManager = () => ({ startDialogues() {} });
+  const boxes = [];
+  p.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(chain.getDialogues().get(0)) });
   q.call('onObjectInteraction', { player: p, objectId: shut.getId(), object: shut, clickType: 1 });
   assert.equal(p.messages.at(-1), 'You open the cupboard.');
   assert.deepEqual(tasks.map((task) => task.getDelay()), [1, 2], 'rsprox 105381: the animation, then the door');
@@ -190,7 +191,7 @@ test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', (t)
   assert.ok(search > 0, 'the open cupboard still offers Search');
   q.call('onObjectInteraction', { player: p, objectId: open.getId(), object: open, clickType: search });
   assert.equal(p.items.get(core.ItemIdentifiers.GARLIC), 1);
-  assert.match(p.messages.at(-1), /cupboard contains garlic/);
+  assert.match(boxes.at(-1).getText(), /cupboard contains garlic/);
 });
 
 test('Romeo & Juliet lets Juliet replace a lost message without advancing the stage', () => {

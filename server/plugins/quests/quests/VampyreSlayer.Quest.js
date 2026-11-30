@@ -348,8 +348,8 @@ module.exports = function registerVampyreSlayerQuest(api) {
     }
     const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;
     player.getInventory().adds(GARLIC_ITEM_ID, 1);
-    player.sendMessage(text);
     player.getPacketSender().sendSoundEffect(GARLIC_SEARCH_SOUND, 1, 0, 0);
+    // rsprox 105381: the box is the only chat line; it logs its own words.
     itemBox(player, GARLIC_ITEM_ID, text);
   }
 

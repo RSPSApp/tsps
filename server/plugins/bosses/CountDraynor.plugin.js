@@ -165,13 +165,20 @@ function coffinObject(source, id) {
   return new pluginApi.core.GameObject(id, source.getLocation().clone(), source.getType(), source.getFace(), null);
 }
 
+/** rsprox 105381, 105337: a message box, not a game message. */
+function sealedBox(player) {
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new StatementDialogue(0, SEALED_MESSAGE)).add(new EndDialogue(1)));
+}
+
 function openCoffin({ player, object }) {
   const complete = { player, key: "vampyre_slayer", complete: null };
   const started = { player, key: "vampyre_slayer", started: null };
   pluginApi.emitCustomEvent("quest:is-complete", complete);
   pluginApi.emitCustomEvent("quest:is-started", started);
   if (complete.complete || !started.started) {
-    player.sendMessage(SEALED_MESSAGE);
+    sealedBox(player);
     return true;
   }
   if (encounters.has(player)) {

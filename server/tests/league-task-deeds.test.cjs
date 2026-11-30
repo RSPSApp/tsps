@@ -373,6 +373,14 @@ test("the Elidinis statuette, daeyalt runes and three different snelms worn", (t
   assert.equal(done(f, "wear-3-different-snelms"), true);
 });
 
+test("a cape dyed the task's colour (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  PM.emitCustomEvent("dyes:cape-dyed", { player: f.player, colour: "orange" });
+  assert.equal(done(f, "dye-a-cape-purple"), false);
+  PM.emitCustomEvent("dyes:cape-dyed", { player: f.player, colour: "purple" });
+  assert.equal(done(f, "dye-a-cape-purple"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

@@ -14,8 +14,8 @@
  * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
  * hand-outs, instead of a chat message, and `after` to run once the player continues past
- * that box. A statement box can also hold its continue for `box.holdTicks` while a scene
- * plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
+ * that box. A statement box or one-item box can also hold its continue for `box.holdTicks` while a
+ * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
@@ -1374,15 +1374,17 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             const words = message.text === step.text && typeof step.styled === "string" ? step.styled : message.text;
             const text = formatPlayerText(String(words ?? ""), player);
             const box = new DialogueChainBuilder();
-            // `box.holdTicks` (statement boxes): the box first shows that many ticks without
-            // "Click here to continue" while a scene plays out, as live sends it; then it gains
-            // its continue, or with `box.advance` the conversation moves on by itself.
-            const holdTicks = message.box?.statement === true && Number.isInteger(message.box.holdTicks)
+            // `box.holdTicks` (statement and one-item boxes): the box first shows that many ticks
+            // without "Click here to continue" while a scene plays out, as live sends it; then it
+            // gains its continue, or with `box.advance` the conversation moves on by itself.
+            const holdTicks = second === undefined && Number.isInteger(message.box?.holdTicks)
               && message.box.holdTicks > 0 ? message.box.holdTicks : 0;
             let boxIndex = 0;
             if (holdTicks) {
               const held = new ActionDialogue(boxIndex++, { execute: () => {
-                presentOwned(() => api.core.StatementDialogue.send(player, text, false));
+                presentOwned(() => message.box.statement === true
+                  ? api.core.StatementDialogue.send(player, text, false)
+                  : ItemStatementDialogue.send(player, first, text, false));
                 api.core.TaskManager.submit(new api.core.CountdownTask(player, holdTicks, () => {
                   if (manager.getCurrent?.() === held) manager.advance();
                 }));

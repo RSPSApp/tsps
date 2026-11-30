@@ -96,6 +96,14 @@ function setup() {
       adds(id, count) { items.set(id, (items.get(id) ?? 0) + count); return this; },
       deleteNumber(id, count) { items.set(id, Math.max(0, (items.get(id) ?? 0) - count)); return true; },
       get: () => undefined,
+      getItems: () => held(),
+      setItem(slot, item) {
+        const old = held()[slot].getId();
+        items.set(old, items.get(old) - 1);
+        items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount());
+        return this;
+      },
+      refreshItems() { return this; },
     }),
     getBanks: () => [],
     isRegistered: () => true,
@@ -106,6 +114,10 @@ function setup() {
     }),
     getFrameUpdater: () => undefined,
   };
+  /** The held items one per slot, as the container lists them. */
+  function held() {
+    return [...items].flatMap(([id, count]) => Array.from({ length: count }, () => ({ getId: () => id })));
+  }
   const object = (name, option, extra = {}) => {
     const entry = hooks.objects.find((candidate) => candidate.name === name);
     return entry.actions[option]({ player, location, handled: false, ...extra });
@@ -230,9 +242,15 @@ test('Bear Your Soul: library book, Aretha, crypt dig and Key Master repair', ()
   });
   assert.equal(h.quest.isComplete(h.player), false);
 
-  // The repair message swaps the item, plays the live sound, and finishes the
-  // miniquest without the normal jingle, scroll or "Congratulations" line.
+  // The repair message plays the live sound and holds its box for two ticks;
+  // only then is the item swapped and the miniquest finished, without the normal
+  // jingle, scroll or "Congratulations" line.
   const repair = h.custom('npc-dialogue:action', { npcId: KEY_MASTER, stepId: REPAIR_MESSAGE, kind: 'message' });
+  assert.equal(repair.box.holdTicks, 2);
+  h.advance();
+  assert.equal(h.items.get(DAMAGED_SOUL_BEARER), 1);
+  assert.equal(h.stage(), 2);
+  h.advance();
   assert.equal(h.items.get(DAMAGED_SOUL_BEARER), 0);
   assert.equal(h.items.get(SOUL_BEARER), 1);
   assert.equal(repair.box.items[0], SOUL_BEARER);
@@ -243,14 +261,20 @@ test('Bear Your Soul: library book, Aretha, crypt dig and Key Master repair', ()
   assert.equal(h.varbits.get(5078), 3);
   assert.equal(h.quest.isComplete(h.player), true);
   h.custom('npc-dialogue:action', { npcId: KEY_MASTER, stepId: REPAIR_MESSAGE, kind: 'message' });
+  h.advance();
+  h.advance();
   assert.equal(h.items.get(SOUL_BEARER), 1);
-  assert.equal(h.keyMasterTalk(), false);
+  // Once done, Talk-to plays the post-quest greeting.
+  assert.equal(h.keyMasterTalk(), true);
+  assert.deepEqual(h.transcripts.at(-1), { npcId: KEY_MASTER, page: 'Key Master', variant: 'standard-dialogue' });
 
   // A lost soul bearer can be dug up and repaired again.
   h.items.set(SOUL_BEARER, 0);
   assert.equal(h.item('Spade', 'Dig', { itemId: SPADE, option: 'Dig' }), true);
   assert.equal(h.items.get(DAMAGED_SOUL_BEARER), 1);
   h.custom('npc-dialogue:action', { npcId: KEY_MASTER, stepId: REPAIR_MESSAGE, kind: 'message' });
+  h.advance();
+  h.advance();
   assert.equal(h.items.get(SOUL_BEARER), 1);
   assert.equal(h.items.get(DAMAGED_SOUL_BEARER), 0);
 

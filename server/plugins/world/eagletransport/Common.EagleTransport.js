@@ -76,17 +76,18 @@ function fade(player, out) {
 }
 
 /**
- * Takes the player to `tile`: the screen fades out, the move `ticks` later, then it fades back.
- * The player can't walk off meanwhile. False if they're already travelling.
+ * Takes the player to `tile`: the screen fades out, the move `ticks` later, then it fades back
+ * (`fade: false` moves them with no fade, as the caves do). The player can't walk off meanwhile.
+ * False if they're already travelling.
  */
-function travel(player, tile, ticks, onArrival = null) {
+function travel(player, tile, ticks, onArrival = null, { fade: withFade = true } = {}) {
   const movement = player.getMovementQueue?.();
   if (player.__eagleTravelling) return false;
   const trip = {};
   player.__eagleTravelling = trip;
   movement?.setBlockMovement?.(true);
   movement?.reset?.();
-  fade(player, true);
+  if (withFade) fade(player, true);
   later(ticks, () => {
     if (player.__eagleTravelling !== trip) return;
     if (!core.World.isPlayerSessionConnected(player) || player.isRegistered?.() === false || player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) {
@@ -95,7 +96,7 @@ function travel(player, tile, ticks, onArrival = null) {
     }
     movement?.setBlockMovement?.(false);
     player.moveTo(toLocation(tile));
-    fade(player, false);
+    if (withFade) fade(player, false);
     onArrival?.();
     later(2, () => {
       if (player.__eagleTravelling === trip) cancelTravel({ player });
@@ -133,7 +134,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, attach, later, toLocation, questComplete, inBox, fade, travel, box, message,
+  init, attach, later, toLocation, questComplete, inBox, fade, travel, cancelTravel, box, message,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

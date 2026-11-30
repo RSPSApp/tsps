@@ -17,7 +17,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { HeadlessBinaryChannel } = require('../dist/net/BinaryChannel');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 
-let Common, Flight, Eyries, QuestRuntime, tasks, cycle, questDone, spawned, removed, clipped;
+let Common, Flight, Eyries, QuestRuntime, tasks, cycle, questDone, spawned, removed, clipped, unclipped, online, now;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -29,9 +29,13 @@ before(async () => {
     ...PluginManager.createApi('EagleTransportTest'),
     core: {
       ...core,
-      TaskManager: { submit: (task) => tasks.push(task) },
-      World: { ...core.World, getProcessCycle: () => cycle, isPlayerSessionConnected: core.World.isPlayerSessionConnected },
-      RegionManager: { ...core.RegionManager, BLOCKED_TILE: core.RegionManager.BLOCKED_TILE, addClipping: (x, y, z, flag) => clipped.push([x, y, z, flag]) },
+      TaskManager: { submit: (task) => { task.at = now; tasks.push(task); } },
+      World: { ...core.World, getProcessCycle: () => cycle, isPlayerSessionConnected: core.World.isPlayerSessionConnected, getPlayers: () => online },
+      RegionManager: {
+        ...core.RegionManager, BLOCKED_TILE: core.RegionManager.BLOCKED_TILE,
+        addClipping: (x, y, z, flag) => clipped.push([x, y, z, flag]),
+        removeClipping: (x, y, z, flag) => unclipped.push([x, y, z, flag]),
+      },
     },
     persistAttribute: () => {},
     spawnNpc: (def) => { const n = { ...def, getId: () => def.id, getLocation: () => loc(def.x, def.y, def.z) }; spawned.push(n); return n; },
@@ -50,7 +54,24 @@ beforeEach(() => {
   spawned = [];
   removed = [];
   clipped = [];
+  unclipped = [];
+  online = [];
+  now = 0;
+  Eyries.resetBoulder?.();
+  if (Eyries.boulder) Object.assign(Eyries.boulder, { npc: null, watching: false });
+  clipped = [];
+  unclipped = [];
 });
+
+/** Runs the queued tasks tick by tick, each on the tick its delay comes due. */
+function advance(ticks) {
+  for (let i = 0; i < ticks; i++) {
+    now++;
+    const due = tasks.filter((task) => now - task.at >= Math.max(1, task.delay));
+    tasks = tasks.filter((task) => !due.includes(task));
+    for (const task of due) task.execute();
+  }
+}
 
 function flush() {
   for (let i = 0; i < 5 && tasks.length; i++) {
@@ -66,7 +87,7 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
   let tile = loc(x, y, z);
   const items = new Map(rope ? [[954, 1]] : []);
   const player = {
-    messages: [], boxes: [], attributes: {}, varbits: {}, anims: [], blocked: false,
+    messages: [], spam: [], boxes: [], attributes: {}, varbits: {}, anims: [], animDelays: [], blocked: false, overlays: 0, forced: null,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
@@ -74,7 +95,9 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
     sendMessage: (m) => player.messages.push(m),
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
-    performAnimation: (a) => player.anims.push(a.getId?.() ?? a),
+    performAnimation: (a) => { player.anims.push(a.getId?.() ?? a); player.animDelays.push(a.getDelay?.() ?? 0); },
+    setForceMovement: (m) => { player.forced = m; },
+    getForceMovement: () => player.forced,
     setPositionToFace: () => {},
     getSkillManager: () => ({ getCurrentLevel: () => strength }),
     getHitpoints: () => (player.dead ? 0 : 99),
@@ -82,7 +105,8 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
     getDialogueManager: () => ({ startDialogues: (chain) => player.boxes.push(chain) }),
     getPacketSender: () => ({
       sendVarbit: (id, v) => { player.varbits[id] = v; },
-      sendSubInterface: () => {},
+      sendSubInterface: () => { player.overlays++; },
+      sendTypedMessage: (type, text) => player.spam.push([type, text]),
       closeSubInterface: () => {},
     }),
     getInventory: () => ({
@@ -103,9 +127,11 @@ test('every id resolves from the cache', () => {
   assert.deepEqual([npcs.desert, npcs.jungle, npcs.polar, npcs.boulder], [1491, 1492, 1493, 1496]);
   assert.deepEqual([locs.feldipEnter, locs.feldipExit, locs.rellekkaEnter, locs.rellekkaExit, locs.uzerEnter, locs.uzerExit, locs.vine],
     [19753, 19759, 19762, 19764, 19798, 19791, 19993]);
+  assert.deepEqual([locs.feldipDrop, locs.rellekkaDrop, locs.uzerDrop], [19760, 19763, 19792], "the eyries' big (4x2) openings");
   assert.equal(objs.rope, 954);
   assert.equal(varbits.quest, 2780);
   assert.equal(seqs.lasso, 2910);
+  assert.deepEqual([seqs.push, seqs.dropChat], [5311, 576]);
   // The far eyries' own eagles show only at eaglepeak_quest 40, which the quest plugin never sends.
   for (const id of [1491, 1492, 1493]) {
     const def = core.CacheDefinitions.getNpc(id);
@@ -246,22 +272,46 @@ test('the quest must be complete, and a rope carried', () => {
   assert.equal(elsewhere.handled, false);
 });
 
-test('each eyrie\'s cave: in from outside, out to outside', () => {
+test('each eyrie\'s cave: in from outside, out to outside, a tick after reaching it with its line and no fade', () => {
   const { locs } = Common.ids;
+  const spam = core.ChatType.SPAM;
+  // The capture's tiles: t3184 and t3198 (Uzer), t2983 (Feldip out), t2890 and t2866 (Rellekka).
   for (const [enter, exit, inside, outside] of [
     [locs.uzerEnter, locs.uzerExit, [3420, 9562, 0], [3405, 3159, 0]],
-    [locs.feldipEnter, locs.feldipExit, [2525, 9324, 0], [2513, 2926, 0]],
-    [locs.rellekkaEnter, locs.rellekkaExit, [2708, 10206, 0], [2744, 3830, 1]],
+    [locs.feldipEnter, locs.feldipExit, [2525, 9324, 0], [2514, 2927, 0]],
+    [locs.rellekkaEnter, locs.rellekkaExit, [2707, 10205, 0], [2744, 3830, 1]],
   ]) {
     const player = fakePlayer();
+    const start = at(player);
     assert.equal(Eyries.enterCave({ player, objectId: enter }), true);
-    flush();
+    assert.deepEqual(at(player), start, 'not yet');
+    assert.deepEqual(player.spam, []);
+    advance(1);
     assert.deepEqual(at(player), inside);
+    assert.deepEqual(player.spam, [[spam, 'You enter the cave.']], 'with the move');
+    advance(2);
     assert.equal(Eyries.exitCave({ player, objectId: exit }), true);
-    flush();
+    advance(1);
     assert.deepEqual(at(player), outside);
+    assert.deepEqual(player.spam.at(-1), [spam, 'You exit the cave.']);
+    assert.equal(player.overlays, 0, 'no fade');
   }
   assert.equal(Eyries.enterCave({ player: fakePlayer(), objectId: 1 }), false, 'other caves are not these');
+});
+
+test("an eyrie's big opening is the eagles' way: the player's line, and they stay (t2855, t2934, t2977)", () => {
+  const { locs } = Common.ids;
+  for (const drop of [locs.uzerDrop, locs.feldipDrop, locs.rellekkaDrop]) {
+    const player = fakePlayer(2709, 10210, 0);
+    assert.equal(Eyries.exitCave({ player, objectId: drop }), true);
+    advance(3);
+    assert.deepEqual(at(player), [2709, 10210, 0]);
+    assert.equal(player.boxes.length, 1);
+    const [line] = player.boxes[0].getDialogues().values();
+    assert.equal(line.constructor.name, 'PlayerDialogue');
+    assert.equal(line.getText(), "That way just leads to a big drop, straight down the cliff. I think it's more suited to eagles.");
+    assert.equal(line.expression, 576, 'chatcon2, as chat_right played it');
+  }
 });
 
 test('the Feldip vine: a cane guides it, it grows in game ticks, and climbs only once tall', () => {
@@ -308,22 +358,91 @@ test('the Uzer boulder blocks its tiles (NPCs block nothing here), so a push is 
   assert.ok(clipped.every(([, , z, flag]) => z === 0 && flag === core.RegionManager.BLOCKED_TILE));
 });
 
-test('the Uzer boulder: 45 Strength pushes past it, either way', () => {
-  const boulder = { getId: () => 1496 };
+function boulderNpc() {
+  const npc = { id: 1496, tile: loc(3419, 9564), steps: [], getId: () => 1496, getLocation: () => npc.tile };
+  npc.teleportInView = (to) => { npc.tile = to; npc.steps.push([to.getX(), to.getY()]); };
+  npc.moveTo = (to) => { npc.tile = to; };
+  return npc;
+}
+
+test('the Uzer boulder: pushed from the cave side as live plays it (t3186-3193)', () => {
+  const npc = boulderNpc();
   const weak = fakePlayer(3420, 9563, 0, { strength: 44 });
-  Eyries.pushBoulder({ player: weak, npc: boulder });
+  Eyries.pushBoulder({ player: weak, npc });
   assert.equal(weak.messages.at(-1), Common.message('boulderWeak'));
-  flush();
+  advance(8);
   assert.deepEqual(at(weak), [3420, 9563, 0]);
+  assert.deepEqual(npc.steps, []);
+
   const player = fakePlayer(3420, 9563, 0, { strength: 45 });
-  Eyries.pushBoulder({ player, npc: boulder });
-  flush();
+  online = [player];
+  assert.equal(Eyries.pushBoulder({ player, npc }), true);
+  // The click's tick: on the landing tile, the slide drawn from where they stood, and the push 20 cycles in.
+  assert.deepEqual(at(player), [3420, 9568, 0]);
+  const slide = player.forced;
+  assert.deepEqual([slide.getStart().getX(), slide.getStart().getY()], [3420, 9563]);
+  assert.deepEqual([slide.getEnd().getX(), slide.getEnd().getY()], [0, 5]);
+  assert.deepEqual([slide.getSpeed(), slide.getReverseSpeed(), slide.getDirection()], [25, 185, 0], 'cycles 25-185, facing north');
+  assert.deepEqual([player.anims.at(-1), player.animDelays.at(-1)], [5311, 20]);
+  assert.equal(player.blocked, true);
+  assert.equal(player.messages.length, 0, 'no line');
+  assert.equal(player.varbits[3088], undefined);
+  // Its tiles move out of the passage with it.
+  assert.deepEqual(unclipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles);
+  assert.deepEqual(clipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles.map(([x, y]) => [x, y + 5]));
+  // A tile north a tick from the next tick.
+  advance(5);
+  assert.deepEqual(npc.steps, [[3419, 9565], [3419, 9566], [3419, 9567], [3419, 9568], [3419, 9569]]);
+  assert.equal(player.varbits[3088], undefined);
+  advance(1);
+  assert.equal(player.varbits[3088], 1, 'set as the push ends');
+  assert.equal(player.attributes[Eyries.DESERT_ATTRIBUTE], true);
+  assert.equal(player.forced, null);
+  assert.equal(player.blocked, false);
+  assert.equal(player.anims.at(-1), -1, 'the push stops');
+  // Pushed already: it doesn't move again.
+  const other = fakePlayer(3420, 9563, 0);
+  Eyries.pushBoulder({ player: other, npc });
+  assert.equal(other.messages.at(-1), Common.message('boulderWrongSide'));
+  assert.equal(npc.steps.length, 5);
+});
+
+test('the Uzer boulder from the eagles\' side: the line, and nothing moves (t2939-2942)', () => {
+  const npc = boulderNpc();
+  const player = fakePlayer(3420, 9567, 0);
+  assert.equal(Eyries.pushBoulder({ player, npc }), true);
+  assert.equal(player.messages.at(-1), 'Pushing the boulder from this side will just make it harder to get out.');
+  advance(8);
   assert.deepEqual(at(player), [3420, 9567, 0]);
-  assert.equal(player.varbits[3088], 1);
-  Eyries.pushBoulder({ player, npc: boulder });
-  flush();
-  assert.deepEqual(at(player), [3420, 9563, 0], 'and back');
+  assert.deepEqual([npc.steps, clipped, player.varbits[3088], player.forced], [[], [], undefined, null]);
   assert.equal(Eyries.pushBoulder({ player, npc: { getId: () => 1 } }), false);
+});
+
+test('the pushed boulder goes back across the passage once nobody is left in the eyrie', () => {
+  const npc = boulderNpc();
+  const player = fakePlayer(3420, 9563, 0);
+  online = [player];
+  Eyries.pushBoulder({ player, npc });
+  advance(30);
+  assert.equal(Eyries.boulder.pushed, true, 'still pushed while they are inside');
+  player.moveTo(loc(3405, 3159));
+  clipped = [];
+  unclipped = [];
+  advance(Common.data.boulder.resetCheckTicks);
+  assert.equal(Eyries.boulder.pushed, false);
+  assert.deepEqual([npc.tile.getX(), npc.tile.getY()], [3419, 9564]);
+  assert.deepEqual(clipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles, 'its tiles block the passage again');
+  assert.equal(unclipped.length, 4);
+  // A logout mid-push lets go of them, and the push sets nothing for them.
+  const quitter = fakePlayer(3420, 9563, 0);
+  Eyries.resetBoulder();
+  Eyries.pushBoulder({ player: quitter, npc: boulderNpc() });
+  assert.equal(quitter.blocked, true);
+  Common.cancelTravel({ player: quitter });
+  assert.equal(quitter.blocked, false);
+  advance(6);
+  assert.equal(quitter.varbits[3088], undefined);
+  assert.equal(quitter.forced, null);
 });
 
 test("Eagles' Peak's saved stage is eaglepeak_quest itself, 40 once complete: the value the far eagles show at", () => {

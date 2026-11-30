@@ -9,7 +9,7 @@ const base = PluginManager.getCoreApi();
 const tasks = [], log = [], listeners = new Map();
 const seqs = { human_blunt_pound: 401, human_unconscious: 838, human_ready: 808 };
 const core = { ...base, CacheDefinitions: { ...base.CacheDefinitions, getSeqId: (name) => seqs[name] }, World: { getNpcs: () => [] }, CombatFactory: { inCombat: () => false }, TaskManager: { submit: (task) => tasks.push(task) }, ItemDefinition: { forId: () => ({ getName: () => 'Maple blackjack(o)' }) } };
-const api = { core, onNpcsInteraction() {}, onNpcInteraction() {}, onCustomEvent: (name, handler) => listeners.set(name, handler), emitCustomEvent: (name, event) => {
+const api = { core, persistAttribute() {}, onItemAction() {}, onNpcsInteraction() {}, onNpcInteraction() {}, onCustomEvent: (name, handler) => listeners.set(name, handler), emitCustomEvent: (name, event) => {
   if (name === 'quest:get-stage') event.stage = event.player.questStage;
   else listeners.get(name)?.(event);
 } };

@@ -101,6 +101,7 @@ function slayerHelmet(request) {
 
 module.exports = {
   name: "VsHelm",
+  description: "V's helm in Leagues VI: counts as an imbued slayer helmet and can block a hit for a free special attack.",
   members: true,
   register(api) {
     core = api.core;

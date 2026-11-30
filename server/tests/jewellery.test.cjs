@@ -786,7 +786,7 @@ test("the Legends' Guild totem pole recharges skills necklaces and combat bracel
   assert.equal(skills.getId(), ItemIds.SKILLS_NECKLACE_4_);
   assert.equal(combat.getId(), ItemIds.COMBAT_BRACELET_4_);
   assert.equal(glory.getId(), ItemIds.AMULET_OF_GLORY_1_, "the totem does not recharge glories");
-  assert.equal(player.messages.at(-1), "The totem pole recharges your jewellery.");
+  // The totem's touch line, animation and item box are the recording's (RSProx 20261121T080414): recharge-jewellery.test.cjs.
 });
 
 test("the Fountain of Heroes recharges glories to 4 but not skills necklaces", () => {

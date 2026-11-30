@@ -1745,6 +1745,13 @@ export class CombatFactory {
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;
+                // Aggression may have selected a player since this NPC retaliation was queued.
+                // Opt-in player-priority hunters must not be pulled back into the NPC fight.
+                const liveTarget = target.getCombat().getTarget();
+                if (target.isNpc() && target.hasFlag("combat:prefer-players") && attacker.isNpc()
+                    && liveTarget?.isPlayer() && liveTarget.isRegistered() && liveTarget.getHitpoints() > 0) {
+                    return;
+                }
                 if (target.isPlayer() &&
                     (!target.getAsPlayer().autoRetaliateReturn() || playerIsBusy()
                         || target.hasFlag?.("combat:no-retaliate") === true)) {

@@ -131,6 +131,7 @@ test('cave recipe still refuses below Herblore 82', t => {
   assert.equal(r.dispatched, true); assert.equal(r.event.handled, true);
   assert.equal(r.inv.getAmount(d.milk), 1); assert.equal(r.inv.getAmount(d.cave), 1);
   assert.equal(r.inv.getAmount(d.product), 0);
-  assert.ok(f.messages.some(line => line.includes('Herblore level of 82')));
+  // The combine refusal is a messagebox, not a game message (Mixing.Herblore.js; rsprox_transcripts/227/910269.txt tick 22640).
+  assert.match(f.player.getDialogueManager().getCurrent()?.getText?.() ?? '', /Herblore level of 82 to combine those/);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HERBLORE), r.xp);
 });

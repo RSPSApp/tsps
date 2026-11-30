@@ -211,7 +211,7 @@ test('clipped type-10 crate 16560 uses its real wall sides without unmasked thro
     'north side is a legitimate type-10 reach side');
 
   const player = {
-    isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'crate-reach', getSize: () => 1,
     getLocation: () => new Location(2950, 3508, 0),
     getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null,
@@ -308,7 +308,7 @@ test('stage 6 canvas dispatches on the painting through the real item-on-object 
   const noop = () => {};
   let location = new Location(1718, 9706, 0);
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => false, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => false, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 999, getUsername: () => 'canvas-route', getSize: () => 1, getRights: () => -1,
     getLocation: () => location, getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null,
     getPacketSender: () => ({ getVarbit: id => id === 16663 ? 6 : 0, getVarp: () => 0, sendDestination: noop }),
@@ -370,7 +370,7 @@ test('every walkToObject caller shares route masks and cannot operate a door fro
   const noop = () => {};
   let location = new Location(100, 99, 0);
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'door-reach', getSize: () => 1,
     getLocation: () => location, getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null, setPositionToFace: noop, setDirection: noop,
   };
@@ -541,7 +541,7 @@ test('ladder click waits for arrival before animating and changes plane one tick
   let forceMovement = null;
   const noop = () => {};
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'tester', getSize: () => 1,
     getLocation: () => location, setLocation: (value) => { location = value; },
     getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null, getHitpoints: () => 10, isNeedsPlacement: () => false,
@@ -638,7 +638,7 @@ test('a frozen player climbs a ladder in reach, and gets "I can\'t reach that!" 
   let location = new Location(100, 99, 0);
   const noop = () => {};
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'frozen', getSize: () => 1,
     getLocation: () => location, setLocation: (value) => { location = value; },
     getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null, getHitpoints: () => 10, isNeedsPlacement: () => false,
@@ -720,7 +720,7 @@ test('an inventory item action cancels the queued object op but keeps the walk',
   const noop = () => {};
   const combat = { clearInteraction: () => events.push('clear-interaction'), setCastSpell: noop, reset: noop, isAnimationStalled: () => false };
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => true, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'tester', getSize: () => 1,
     getLocation: () => location, setLocation: (value) => { location = value; },
     getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null, getHitpoints: () => 10, isNeedsPlacement: () => false,
@@ -810,7 +810,7 @@ function parityScene(t, start, blocked) {
   let location = start;
   const noop = () => {};
   const player = {
-    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => false, getAsPlayer() { return this; },
+    isPlayer: () => true, isNpc: () => false, isPlayerBot: () => false, getAsPlayer() { return this; }, getAttribute: () => undefined,
     getIndex: () => 1, getUsername: () => 'tester', getSize: () => 1,
     getLocation: () => location, setLocation: (value) => { location = value; },
     getPrivateArea: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => null, getHitpoints: () => 10, isNeedsPlacement: () => false,

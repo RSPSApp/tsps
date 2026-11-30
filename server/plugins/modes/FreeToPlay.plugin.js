@@ -5,7 +5,9 @@
  * Free land is the union of world.json zones tagged "f2p" (WorldDefinition.isMembersArea).
  */
 
-const ITEM_MESSAGE = "To use this item please login to a members' world.";
+/** Live's line for a members item, chat type 4 (rsprox 3205 t1204). */
+const ITEM_MESSAGE = "To use this item please login to a members' server.";
+const ITEM_MESSAGE_TYPE = 4;
 // Wiki: prayers up to Mystic Might (level 45) are free-to-play.
 const MAX_F2P_PRAYER_LEVEL = 45;
 const BORDER_OBJECT_NAME = /gate|door|curtain/i;
@@ -39,17 +41,21 @@ function isMembersItem(itemId) {
     CacheDefinitions.getItem(itemId).isMembers === true;
 }
 
+function refuseItem(player) {
+  player.getPacketSender().sendTypedMessage(ITEM_MESSAGE_TYPE, ITEM_MESSAGE);
+}
+
 function blockItemUse(event) {
   // Members items can still be dropped and examined, like the OSRS client allows.
   if (event.option === "Drop" || event.option === "Examine" || !isMembersItem(event.itemId)) return;
   event.allow = false;
   // "bonus": a worn members item (equipped before the world went free) gives no stats.
-  if (event.action !== "bonus") event.player.sendMessage(ITEM_MESSAGE);
+  if (event.action !== "bonus") refuseItem(event.player);
 }
 
 function blockEquip(event) {
   if (!isMembersItem(event.item.getId())) return;
-  event.player.sendMessage(ITEM_MESSAGE);
+  refuseItem(event.player);
   event.allow = false;
 }
 
@@ -127,6 +133,7 @@ module.exports = {
   enabled: false,
   description: "Switches this world to free-to-play. The spawn must be inside a free-to-play area.",
   ITEM_MESSAGE,
+  refuseItem,
   register(api) {
     // Members worlds need none of these hooks.
     if (api.core.WorldDefinition.isMembersWorld()) return;

@@ -119,3 +119,25 @@ test('a second use fills the second bucket; a double click during the wait fills
   assert.equal(amount(f, I.BUCKET_OF_SAP), 2);
   assert.equal(amount(f, I.BUCKET), 0);
 });
+
+test('another plugin cancelling the player\'s tasks mid-wait does not stop later uses', async (t) => {
+  const f = actor(t, TREES.commonPointy);
+  const I = core.ItemIdentifiers;
+  await knifeOn(f, TREES.commonPointy);
+  step(f, 2);
+  core.TaskManager.cancelTasks(f.p); // e.g. a quest's rowboat, or the bot state machine
+  step(f, 2);
+  assert.equal(amount(f, I.BUCKET_OF_SAP), 1, 'its own task key: not cancelled');
+  await knifeOn(f, TREES.commonPointy);
+  step(f, 4);
+  assert.equal(amount(f, I.BUCKET_OF_SAP), 2);
+});
+
+test('scenery trees with the same examine give sap too; the double canopy and other pointy-model trees do not', () => {
+  const { isSapTree } = require('../plugins/items/BucketOfSap.plugin.js');
+  // "A commonly found tree." and "A tree native to Tirannwn." without a Chop option
+  for (const id of [19166, 19167, 20804, 20845, 3885, 3893]) assert.equal(isSapTree(id, 'Tree'), true, String(id));
+  // "One of the most common trees in Gielinor." (double canopy; 9731 is Tutorial Island's pointy model), the round young tree
+  for (const id of [1276, 9731, 58540, 1277]) assert.equal(isSapTree(id, 'Tree'), false, String(id));
+  assert.equal(isSapTree(46509, 'Evergreen tree'), true);
+});

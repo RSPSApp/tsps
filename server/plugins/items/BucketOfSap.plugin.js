@@ -3,7 +3,7 @@
  * empty bucket in the inventory fills the bucket after 2 ticks. No quest stage is needed: the Wiki
  * lists sap as a supply brought to Icthlarin's Little Helper and The Eyes of Glouphrie.
  *
- * The sap trees (the Wiki's Creation list):
+ * The sap trees (the Wiki's Creation list), whether or not the loc has a Chop option:
  *   Evergreen trees                       every loc named "Evergreen tree"
  *   Common trees, only the pointy ones    "A commonly found tree." (single canopy and pine); the
  *                                         double canopy "One of the most common trees..." gives none
@@ -23,35 +23,35 @@ const COLLECT_SAP_SOUND = 1159; // collect_sap
 const COLLECT_TICKS = 2;
 const EVERGREEN = "Evergreen tree";
 
+const SAP_TREE_EXAMINES = new Set([
+  "A commonly found tree.", // common trees, pointy (single canopy and pine)
+  "It's thick with snow.", // snowy trees
+  "A tree native to Tirannwn.", // Tirannwn trees
+  "A common tree.", // Prifddinas trees, both variants
+]);
+
 let core;
 let BUCKET_ID, BUCKET_OF_SAP_ID, KNIFE_ID;
-/** "Tree"-named locs that give sap (the Wiki's kinds above). */
-let SAP_TREES;
+/** The pointy young tree in the Ardougne Zoo unicorn pen, which shares its examine with the round one. */
+let YOUNG_POINTY_TREE;
+let examines = null;
 const pending = new WeakSet();
 
 function initialize(coreApi) {
   core = coreApi;
   const I = core.ItemIdentifiers;
-  const O = core.ObjectIdentifiers;
   BUCKET_ID = I.BUCKET;
   BUCKET_OF_SAP_ID = I.BUCKET_OF_SAP;
   KNIFE_ID = I.KNIFE;
-  SAP_TREES = new Set([
-    // Common trees, pointy: "A commonly found tree."
-    O.TREE_3, O.TREE_4, O.TREE_12, O.TREE_60, O.TREE_156, O.TREE_167, O.TREE_171,
-    // Young tree, pointy (Ardougne Zoo unicorn pen)
-    O.TREE_5,
-    // Snowy trees: "It's thick with snow."
-    O.TREE_9, O.TREE_10, O.TREE_11,
-    // Tirannwn trees: "A tree native to Tirannwn."
-    O.TREE_15, O.TREE_16, O.TREE_17, O.TREE_18,
-    // Prifddinas trees: "A common tree."
-    O.TREE_135, O.TREE_136,
-  ]);
+  YOUNG_POINTY_TREE = core.ObjectIdentifiers.TREE_5;
 }
 
+/** Evergreens by name; "Tree" locs by the Wiki's examines, choppable or scenery alike. */
 function isSapTree(objectId, name) {
-  return name === EVERGREEN || SAP_TREES.has(objectId);
+  if (name === EVERGREEN) return true;
+  if (objectId === YOUNG_POINTY_TREE) return true;
+  examines ??= require("../../data/definitions/object-examines.json");
+  return SAP_TREE_EXAMINES.has(examines[String(objectId)]);
 }
 
 function slotOf(player, itemId) {
@@ -84,7 +84,8 @@ function knifeOnTree(event) {
   if (!player.getInventory().contains(BUCKET_ID)) return false;
   if (pending.has(player)) return true;
   pending.add(player);
-  core.TaskManager.submit(new core.CountdownTask(player, COLLECT_TICKS, () => fillBucket(player)));
+  // Its own key: a cancelTasks(player) elsewhere must not drop the callback and leave `pending` set.
+  core.TaskManager.submit(new core.CountdownTask({ player, unit: "bucket-of-sap" }, COLLECT_TICKS, () => fillBucket(player)));
   return true;
 }
 

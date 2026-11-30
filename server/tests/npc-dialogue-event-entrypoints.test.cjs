@@ -673,8 +673,8 @@ test('What Lies Below excavates and enters the actual cached statue through nati
     'the visible statue resolves to the original multiloc');
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(entry => entry.key === 'what_lies_below');
   player.setLocation(new core.Location(3282, 3468));
-  const clickStatue = async () => {
-    await f.connection.dispatch([{ type: 'object_option', id: statueId, x: tile.getX(), y: tile.getY(), clickType: 1 }]);
+  const clickStatue = async (id = statueId) => {
+    await f.connection.dispatch([{ type: 'object_option', id, x: tile.getX(), y: tile.getY(), clickType: 1 }]);
     f.connection.processTurnPackets();
     for (let tick = 0; tick < 4; tick++) {
       core.TaskManager.processWalkTo(player.getIndex());
@@ -686,15 +686,17 @@ test('What Lies Below excavates and enters the actual cached statue through nati
   assert.ok(player.getDialogueManager().getCurrent(), 'the native parent reaches Anna\'s existing refusal');
   assert.notEqual(player.getAttribute('what-lies-below:tunnel'), 1);
   player.closeInterruptibleInterfaces();
-  quest.setStage(player, 30);
+  quest.setStage(player, 50);
   player.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_PICKAXE));
   await clickStatue();
+  // The dig takes 17 ticks (capture 105917) before the tunnel opens and Anna speaks.
+  for (let tick = 0; tick < 20; tick++) core.TaskManager.process();
   for (let line = 0; line < 20 && player.getDialogueManager().getCurrent(); line++) await nextLine(f);
-  assert.equal(player.getAttribute('what-lies-below:tunnel'), 1, 'the existing excavation transcript opens the tunnel');
-  assert.equal(quest.getStage(player), 30, 'the optional shortcut does not advance the main quest');
+  assert.equal(player.getAttribute('what-lies-below:tunnel'), 1, 'the excavation opens the tunnel');
+  assert.equal(quest.getStage(player), 50, 'the optional shortcut does not advance the main quest');
   player.closeInterruptibleInterfaces();
-  await clickStatue();
-  assert.ok(player.getLocation().equals(new core.Location(3179, 5190)), 'the opened shortcut is still enterable');
+  await clickStatue(core.CacheDefinitions.getLocId('surok_statuebase2'));
+  assert.ok(player.getLocation().equals(new core.Location(3179, 5191)), 'the opened statue (Enter) leads into the tunnel');
 });
 function journalLifecycle(kind, player) {
   const hook = PM[`${kind}Hooks`].find(hook => hook.pluginName === 'SideJournalDefaults');

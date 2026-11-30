@@ -779,11 +779,11 @@ function kingFight(t, { prepare } = {}) {
   return f;
 }
 
-test('What Lies Below: at 3 hitpoints there is no hint and the ring is too soon', async t => {
+test('What Lies Below: at 5 hitpoints there is no hint and the ring is too soon', async t => {
   const f = kingFight(t), { player, quest, king } = f;
   king.setHitpoints(8);
-  f.hit(5);
-  assert.equal(king.getHitpoints(), 3);
+  f.hit(3);
+  assert.equal(king.getHitpoints(), 5);
   assert.equal(f.summonHints(), 0);
   await f.operateRing();
   await f.playUntil(() => !(player.getArea() instanceof core.TemplatedInstanceArea));
@@ -795,11 +795,11 @@ test('What Lies Below: at 3 hitpoints there is no hint and the ring is too soon'
   assert.match(JSON.stringify(variant), /operates-the-ring-too-soon/, 'Zaff speaks of the failed attempt');
 });
 
-test('What Lies Below: at 2 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
+test('What Lies Below: at 4 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
   const f = kingFight(t), { player, quest, king } = f;
-  king.setHitpoints(5);
+  king.setHitpoints(7);
   f.hit(3);
-  assert.equal(king.getHitpoints(), 2);
+  assert.equal(king.getHitpoints(), 4);
   assert.equal(f.summonHints(), 1);
   await f.operateRing();
   // Zaff's last line starts the way out; the logout comes during that fade.

@@ -145,7 +145,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARROCK_CENTRE = { x: 3212, y: 3425 };
   const RING_ZAFF_RANGE = 9;
   const RING_FAR_BLOCKS = 100;
-  const LOW_KING_HITPOINTS = 3; // under this: "2 hitpoints or less" (Wiki quick guide)
+  const LOW_KING_HITPOINTS = 5; // transcript: "less than 5 hitpoints" (message and ring); quick guide: 2 or less
   const SUMMON_ZAFF_MESSAGE = "Now would be a good time to summon Zaff!";
   const RAT_PAPER_DROP_MESSAGE = "<col=ef1020>Untradeable drop: Rat's paper</col>";
   const BATTLESTAFF_MESSAGE = "Zaff will now sell you battlestaves in his store, as a thank you for your help.";

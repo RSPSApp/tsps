@@ -66,9 +66,18 @@ function completeAreaContent(player, type, areaId) {
   if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
 }
 
-/** `league:content-rows`: the slots' task counts (script 3682 reads enum 5677's structs, param 1010). */
+/** An unlock changes what the world map shades: the league's content is sent again. */
+function resendContent({ player }) {
+  Common.api.emitCustomEvent("league:send-content", { player });
+}
+
+/**
+ * `league:content-rows`: the slots' task counts (script 3682 reads enum 5677's structs, param 1010)
+ * and, for a character, the ground still locked.
+ */
 function contribute(rows) {
   if (!rows || !Common.league(rows.league)) return;
+  if (rows.player) rows.lockedAreas?.push(...require("./Regions.LeagueAreaUnlocks").lockedRects(rows.league, rows.player));
   const { structs, param } = Common.data.thresholds;
   structs.forEach((structId, slot) => {
     rows.structs.push({ structId, params: { [param]: Common.thresholdFor(rows.league, slot) ?? 0 } });
@@ -237,6 +246,7 @@ module.exports = function attach(api) {
   api.persistAttribute(CONTENT_ATTRIBUTE, []);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:content-rows", contribute);
+  api.onCustomEvent("league:area-unlocked", resendContent);
   api.onCustomEvent("league:points-changed", pointsChanged);
   api.onCustomEvent("league:areas", answerAreas);
   api.onCustomEvent("league:area-at", answerAreaAt);

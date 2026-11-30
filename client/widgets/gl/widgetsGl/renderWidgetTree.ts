@@ -57,6 +57,8 @@ import { drawLine, drawThickLine } from "./drawLines";
 import { renderArcWidget } from "./arcWidget";
 import { drawScrollBar } from "./scrollbarDraw";
 import { drawWorldMapLabelGL, getWorldMapFlashTexture } from "./worldMapLabels";
+import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
+import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
 import { rectangleAlphas } from "./rectFill";
 import { usesLocalPlayerPose } from "./playerPose";
@@ -2180,6 +2182,17 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 osrsClient?.setWorldMapViewport?.({
                     x, y, width, height, displayX, displayY, pixelsPerTileX, pixelsPerTileY,
                 });
+                const lockedAreas = getLeagueLockedAreas();
+                if (lockedAreas.length) {
+                    drawLockedAreas({
+                        renderer: glr,
+                        bounds: { x, y, w: width, h: height },
+                        worldToScreen: (worldX, worldY, plane) => {
+                            const displayPos = currentArea.position(plane, worldX, worldY);
+                            return displayPos ? projectDisplayToScreen(displayPos.x, displayPos.y) : undefined;
+                        },
+                    }, lockedAreas);
+                }
                 osrsClient?.clientPlugins?.drawWorldMap?.({
                     renderer: glr,
                     bounds: { x, y, w: width, h: height },

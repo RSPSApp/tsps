@@ -26,7 +26,7 @@ function virtualIdBase(type) {
 }
 
 function rows(player, type) {
-  const query = { player, league: type, base: virtualIdBase(type), structs: [], enums: [], dbRows: [] };
+  const query = { player, league: type, base: virtualIdBase(type), structs: [], enums: [], dbRows: [], lockedAreas: [] };
   Common.api.emitCustomEvent("league:content-rows", query);
   return query;
 }
@@ -40,11 +40,13 @@ function mergeStructs(rows) {
 
 /** The content data datasets of a league's rows. */
 function datasets(player, type) {
-  const { structs, enums, dbRows } = rows(player, type);
+  const { structs, enums, dbRows, lockedAreas } = rows(player, type);
   return [
     { key: "structOverrides", rows: mergeStructs(structs) },
     { key: "enumOverrides", rows: enums },
     { key: "dbRowOverrides", rows: dbRows },
+    // The ground the character may not enter yet, which the client shades on its world map.
+    { key: "leagueLockedAreas", rows: lockedAreas },
   ];
 }
 

@@ -1135,3 +1135,78 @@ test("without the relic the kingdom still pays by the day, as before", () => {
   assert.equal(1000000 - paid.kingdom.coffer, 150000);
   assert.equal(paid.kingdom.lastHour, undefined);
 });
+
+// --- Pocket Kingdom must change nothing for anyone without it
+
+/** Quest completions and approval, which the kingdom asks other plugins for. */
+const throneDone = new WeakSet();
+let kingdomQuestsAnswered = false;
+function regent(player) {
+  if (!kingdomQuestsAnswered) {
+    kingdomQuestsAnswered = true;
+    (custom["quest:is-complete"] ??= []).push((query) => { if (query.key === "throne_of_miscellania" && throneDone.has(query.player)) query.complete = true; });
+    (custom["miscellania:get-approval"] ??= []).push((query) => { if (throneDone.has(query.player)) query.value = 100; });
+  }
+  throneDone.add(player);
+  return player;
+}
+
+const KINGDOM_DAY = 1000;
+const at = (day, hours) => day * 24 * 60 * 60 * 1000 + hours * 60 * 60 * 1000;
+/** A full coffer last paid yesterday. */
+function owedOneDay(player) {
+  Kingdom.save(player, { ...Kingdom.kingdomOf(player, KINGDOM_DAY), workers: { mine: 0, herbs: 0, wood: 10, fish: 0, hardwood: 0, farm: 0 },
+    coffer: 1000000, points: 0, lastDay: KINGDOM_DAY - 1, lastVisitDay: KINGDOM_DAY - 1 });
+}
+
+/** The ordinary kingdom: the quest is needed, one pay a day however many hours pass, at the full price. */
+function assertDailyKingdom(player, who) {
+  const rules = Kingdom.rules(player);
+  assert.deepEqual([rules.periodMs, rules.payMultiplier, rules.outputMultiplier, rules.approval, rules.visiting, rules.royalTrouble],
+    [Kingdom.DAY_MS, 1, 1, null, false, false], who);
+  assert.equal(rules.ruler, false, `${who}: no kingdom without Throne of Miscellania`);
+  assert.equal(Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1)), null, who);
+  regent(player);
+  owedOneDay(player);
+  const first = Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1));
+  assert.equal(first.coffer, 950000, `${who}: one day's pay, the 50,000 maximum`);
+  for (const hour of [2, 3, 12, 23]) {
+    const later = Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, hour));
+    assert.deepEqual([later.coffer, later.points], [first.coffer, first.points], `${who}: nothing more at hour ${hour}`);
+  }
+  const tomorrow = Kingdom.catchUp(player, KINGDOM_DAY + 1, at(KINGDOM_DAY + 1, 0));
+  assert.equal(tomorrow.coffer, 900000, `${who}: the next pay is the next day's`);
+  assert.equal(tomorrow.lastHour, undefined, `${who}: no hourly clock is kept`);
+}
+
+test("Pocket Kingdom, not on a leagues world: a main character's kingdom pays once a day, as ever", () => {
+  assertDailyKingdom(character("pkmain", "main"), "main character");
+});
+
+test("Pocket Kingdom, not on a leagues world: relic picks left on a main character change nothing", () => {
+  const player = character("pkmainpicks", "main");
+  player.setAttribute("league:type", 5);
+  player.setAttribute("league:relics", POCKET_KINGDOM);
+  assertDailyKingdom(player, "main character carrying Pocket Kingdom's pick");
+});
+
+test("Pocket Kingdom, leagues world without the relic: no pick, and another tier 7 relic, both pay by the day", () => {
+  assertDailyKingdom(character("pknone", "league", {}, 5), "Raging Echoes, no relic");
+  assertDailyKingdom(character("pkovergrown", "league", OVERGROWN, 5), "Raging Echoes, Overgrown in the same tier");
+});
+
+test("Pocket Kingdom, leagues world without the relic: the same slot in another league is another relic", () => {
+  assertDailyKingdom(character("pktrailblazer", "league", POCKET_KINGDOM, 4), "Trailblazer Reloaded, the same tier and slot");
+});
+
+test("Pocket Kingdom: in the same hours, only its owner is paid more than once", () => {
+  const owner = character("pkowner", "league", POCKET_KINGDOM, 5);
+  const without = regent(character("pkneighbour", "league", {}, 5));
+  for (const player of [owner, without]) {
+    owedOneDay(player);
+    Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1));
+  }
+  const before = [owner, without].map((player) => Kingdom.kingdomOf(player).coffer);
+  const after = [owner, without].map((player) => Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 4)).coffer);
+  assert.deepEqual([before[0] - after[0], before[1] - after[1]], [3 * 37500, 0]);
+});

@@ -114,3 +114,56 @@ test("the dogsword's special has its recorded animation, graphic and sound", () 
   });
   assert.deepEqual(log, [11913, 3059, 9900]);
 });
+
+test("Sunlight spear: stacks per attack (20 at most), Sol Slam costs 7 and hits NPCs within 3 tiles for up to the max hit plus 3% a prayer bonus", () => {
+  secondary = true;
+  const log = [];
+  const tasks = [];
+  const spear = CacheDefinitions.getObjId("weapon_of_sol");
+  Object.assign(core, {
+    Task: class { constructor(ticks) { this.ticks = ticks; } stop() {} },
+    TaskManager: { submit: (task) => tasks.push(task) },
+    DamageFormulas: { sourceMaxHit: () => 100 },
+    BonusManager: { PRAYER: 3 },
+    Animation: class { constructor(id) { this.id = id; } },
+    Graphic: { atHeight: (id) => id },
+  });
+  const hits = [];
+  const near = mobile(12, 10, hits);
+  const edge = mobile(13, 12, hits);
+  const far = mobile(14, 10, hits);
+  const dead = Object.assign(mobile(11, 10, hits), { getHitpoints: () => 0 });
+  const attributes = new Map();
+  const player = {
+    isPlayer: () => true, getAsPlayer() { return this; }, getProfile: () => "gridmaster",
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getEquipment: () => ({ get: () => ({ getId: () => spear }) }),
+    getLocation: () => ({ getX: () => 10, getY: () => 10, getZ: () => 0 }),
+    getLocalNpcs: () => [near, edge, far, dead],
+    getCombat: () => ({ getTarget: () => null }),
+    getBonusManager: () => ({ getOtherBonus: () => [0, 0, 0, 10] }),
+    getPacketSender: () => ({ sendConfig: (id, value) => log.push(["varp", id, value]), sendSoundEffect: (id) => log.push(["sound", id]) }),
+    performAnimation: (animation) => log.push(["anim", animation.id]),
+    performGraphic: (id) => log.push(["gfx", id]),
+    sendMessage: (text) => log.push(["msg", text]),
+  };
+  for (let n = 0; n < 25; n++) Weapons.addStack({ attacker: player, combatType: "melee" });
+  assert.equal(Weapons.stacks(player), 20);
+  Weapons.addStack({ attacker: player, combatType: "ranged" });
+  assert.equal(Weapons.stacks(player), 20);
+  log.length = 0;
+  const tasksBefore = tasks.length;
+  Weapons.solSlam(player, () => 0.999);
+  assert.equal(Weapons.stacks(player), 13);
+  assert.deepEqual(log.slice(0, 3), [["varp", 4600, 13], ["anim", 11933], ["gfx", 3079]]);
+  tasks.at(-1).execute();
+  assert.ok(tasks.length > tasksBefore);
+  assert.deepEqual(log.at(-1), ["sound", 10043]);
+  assert.deepEqual(hits, [[12, 10, 130], [13, 12, 130]], "10 prayer bonus is +30%; out of reach and dead ones are spared");
+  Weapons.setStacks(player, 6);
+  log.length = 0;
+  Weapons.solSlam(player);
+  assert.deepEqual(log, [["msg", "You need 7 Sunlight stacks to do that."]]);
+  Weapons.teleported({ player });
+  assert.equal(Weapons.stacks(player), 0);
+});

@@ -7,6 +7,9 @@
  *    for up to the whole max hit.
  *  - The dogsword: Armadyl godsword's damage and accuracy, with the Bandos, Zamorak, Saradomin and
  *    Ancient godswords' effects on the hit, each run by that godsword's own special.
+ *  - The Sunlight spear: a stack for every attack (20 at most, one lost per 50 idle ticks, all on a
+ *    teleport); Sol Slam (7 stacks, no energy, no target needed) hits every NPC within 3 tiles for a
+ *    rolled max hit, 3% more per prayer bonus, with no accuracy roll.
  * The lightning's look is as recorded (rsprox 3267, rev 234): a charge graphic on the target as the
  * bolt is called, the strike graphic on it and its tile three ticks later, and their sounds; the
  * special also has its own animation, graphic on the wielder and charge graphic and sound.
@@ -20,12 +23,12 @@ function objId(gameval) {
   return Common.core.CacheDefinitions.getObjId(gameval);
 }
 
-/** Whether `mobile` stands in the 3x3 around `tile`, with any of its tiles. */
-function struck(tile, mobile) {
+/** Whether `mobile` stands within `reach` tiles of `tile` (the 3x3 by default), with any of its tiles. */
+function struck(tile, mobile, reach = 1) {
   const at = mobile.getLocation();
   const size = Math.max(1, mobile.getSize?.() ?? 1);
   const gap = (value, from) => Math.max(0, from - value, value - (from + size - 1));
-  return at.getZ() === tile.z && gap(tile.x, at.getX()) <= 1 && gap(tile.y, at.getY()) <= 1;
+  return at.getZ() === tile.z && gap(tile.x, at.getX()) <= reach && gap(tile.y, at.getY()) <= reach;
 }
 
 /** The bolt lands on `tile`: the target if it is still there, and others content lets a splash hit. */
@@ -74,6 +77,83 @@ function callLightning(attacker, target, kind) {
   })());
 }
 
+const STACKS = "gridmaster:sunlight-stacks";
+const decays = new WeakMap();
+
+function stacks(player) {
+  return Number(player.getAttribute(STACKS)) || 0;
+}
+
+function setStacks(player, value) {
+  player.setAttribute(STACKS, value);
+  player.getPacketSender().sendConfig(weapons.sunlightSpear.varp, value);
+}
+
+/** One stack goes after each run of `decayTicks` without an attack. */
+function restartDecay(player) {
+  const { Task, TaskManager } = Common.core;
+  decays.get(player)?.stop();
+  if (!stacks(player)) return;
+  const task = new (class extends Task {
+    constructor() { super(weapons.sunlightSpear.decayTicks, player, false); }
+    execute() {
+      setStacks(player, Math.max(0, stacks(player) - 1));
+      if (!stacks(player)) this.stop();
+    }
+  })();
+  decays.set(player, task);
+  TaskManager.submit(task);
+}
+
+function wieldsSpear(player) {
+  return player.getEquipment().get(Common.core.Equipment.WEAPON_SLOT)?.getId?.() === objId(weapons.sunlightSpear.item);
+}
+
+/** Each melee attack with the spear, a miss too, adds a stack. */
+function addStack({ attacker, combatType }) {
+  if (!attacker?.isPlayer?.() || combatType !== Common.core.CombatType.MELEE || !Common.isPlaying(attacker)) return;
+  const player = attacker.getAsPlayer();
+  if (!wieldsSpear(player)) return;
+  setStacks(player, Math.min(weapons.sunlightSpear.maxStacks, stacks(player) + 1));
+  restartDecay(player);
+}
+
+function teleported({ player }) {
+  if (player && stacks(player)) { setStacks(player, 0); decays.get(player)?.stop(); }
+}
+
+/** Sol Slam: the stacks pay for a hit on every NPC in reach, rolled up to the max hit plus 3% per prayer bonus. */
+function solSlam(player, random = Math.random) {
+  const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task, HitDamage, HitMask } = Common.core;
+  const spear = weapons.sunlightSpear;
+  if (stacks(player) < spear.cost) return player.sendMessage(spear.needStacks);
+  setStacks(player, stacks(player) - spear.cost);
+  restartDecay(player);
+  player.performAnimation(new Common.core.Animation(Common.core.CacheDefinitions.getSeqId(spear.animation)));
+  player.performGraphic(graphic(spear.graphic));
+  const prayer = player.getBonusManager().getOtherBonus()[BonusManager.PRAYER] ?? 0;
+  const maximum = Math.floor(DamageFormulas.sourceMaxHit(player, CombatType.MELEE) * (1 + spear.prayerShare * prayer));
+  const at = player.getLocation();
+  const centre = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  // ponytail: single-way land spares NPCs that are not fighting the player (canAttackSecondaryTarget needs multi); the current target is always hit.
+  const target = player.getCombat().getTarget();
+  const victims = new Set([target, ...player.getLocalNpcs()].filter((npc) => npc?.isNpc?.() && npc.getHitpoints() > 0
+    && struck(centre, npc, spear.reach) && (npc === target || CombatFactory.canAttackSecondaryTarget(player, player, npc))));
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(spear.delayTicks); }
+    execute() {
+      this.stop();
+      sound(player, spear.sound.id, spear.sound.delay);
+      for (const victim of victims) {
+        if (victim.getHitpoints() <= 0) continue;
+        const damage = Math.floor(random() * (maximum + 1));
+        victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(player)]);
+        victim.getCombat().addDamage(player, Math.min(damage, victim.getHitpoints()));
+      }
+    }
+  })());
+}
+
 /** The special's combat method, whose hits are no ordinary ones. */
 let lingeringLightning = null;
 
@@ -86,7 +166,19 @@ function passive({ attacker, target, hit }, call = callLightning, random = Math.
 
 function registerSpecials(api) {
   const { CombatSpecial, MeleeCombatMethod, Animation, ItemIdentifiers } = Common.core;
-  const { khopesh, dogsword } = weapons;
+  const { khopesh, dogsword, sunlightSpear } = weapons;
+
+  api.registerCombatSpecial({
+    id: "sunlight_spear", itemIds: [objId(sunlightSpear.item)], drainAmount: 0, strengthMultiplier: 1, accuracyMultiplier: 1,
+    traits: { skipAttack: true },
+    combatMethod: new (class extends MeleeCombatMethod {
+      start(character) {
+        // The slam is an instant special: no energy, but "performed" rides on a drain of nothing.
+        if (stacks(character) >= sunlightSpear.cost) CombatSpecial.drain(character, 0, false);
+        solSlam(character);
+      }
+    })(),
+  });
 
   lingeringLightning = new (class extends MeleeCombatMethod {
     start(character) {
@@ -129,6 +221,9 @@ function registerSpecials(api) {
 module.exports = function attach(api) {
   registerSpecials(api);
   api.onCombatHitResolved((event) => passive(event));
+  api.onCombatHitDamage(addStack);
+  api.onCustomEvent("teleport:landed", teleported);
+  api.onPlayerLogin(({ player }) => { player.getPacketSender().sendConfig(weapons.sunlightSpear.varp, stacks(player)); restartDecay(player); });
 };
 
-Object.assign(module.exports, { struck, strike, passive, callLightning, registerSpecials });
+Object.assign(module.exports, { struck, strike, passive, callLightning, registerSpecials, solSlam, addStack, teleported, stacks, setStacks });

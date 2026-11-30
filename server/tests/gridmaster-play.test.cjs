@@ -52,6 +52,7 @@ function makeApi(config) {
     onNpcInteraction: () => {},
     onSpellRuneBypass: () => {},
     onCombatHitResolved: () => {},
+    onCombatHitDamage: () => {},
     registerCombatSpecial: () => {},
     registerCommand: (name, handler) => hooks.commands.set(name, handler),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),

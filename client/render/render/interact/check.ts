@@ -411,6 +411,16 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             npcIds.clear();
             const playerIds = host.cachedPlayerIds;
             playerIds.clear();
+            // OSRS draws one actor per tile centre, so a stack is in the menu once: the drawn actor
+            // lists its tile-mates, which are never hit on their own. Owners are player ECS
+            // indices, and NPCs as -1 - server id.
+            const stackedTileOwners = new Map<number, number>();
+            const claimStackedTile = (worldSubX: number, worldSubY: number, owner: number): boolean => {
+                const key = ((worldSubX >> 7) << 15) | (worldSubY >> 7);
+                const current = stackedTileOwners.get(key);
+                if (current === undefined) stackedTileOwners.set(key, owner);
+                return current === undefined || current === owner;
+            };
             const hoveredTile = host.osrsClient.hoveredTile;
 
             // add Walk here only when no item/spell is selected.
@@ -894,6 +904,18 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             };
 
+            // The player you are fighting is drawn before other actors, so a stack they are in is theirs.
+            const fightingSid = ClientState.combatTargetPlayerIndex | 0;
+            if (fightingSid !== -1) {
+                const fightingIdx = playerEcs.getIndexForServerId?.(fightingSid);
+                if (typeof fightingIdx === "number" && fightingIdx >= 0
+                    && raycastHits.some((hit) => (hit.playerEcsIndex ?? -1) === fightingIdx)) {
+                    const subX = playerEcs.getX(fightingIdx) | 0;
+                    const subY = playerEcs.getY(fightingIdx) | 0;
+                    if ((subX & 127) === 64 && (subY & 127) === 64) claimStackedTile(subX, subY, fightingIdx);
+                }
+            }
+
             // Process raycast hits to build menu entries
             let lastTagKey: string | null = null;
             for (let hitIndex = raycastHits.length - 1; hitIndex >= 0; hitIndex--) {
@@ -1262,6 +1284,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                         // OSRS X-ray menu: when centered on a tile, also add all entities at same coords.
                         if ((playerSubX & 127) === 64 && (playerSubY & 127) === 64) {
+                            if (!claimStackedTile(playerSubX, playerSubY, ecsIndex | 0)) continue;
                             // NPCs at same coords (size=1)
                             const npcsAtTile = npcEcs.queryByTile(worldTileX, worldTileY);
                             for (const otherNpcEcsId of npcsAtTile) {
@@ -1341,6 +1364,10 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                         // OSRS X-ray menu: when a size-1 NPC is centered on a tile, add all entities at same coords.
                         if (npcSize === 1 && (localSubX & 127) === 64 && (localSubY & 127) === 64) {
+                            const hitMapId = hit.mapId | 0;
+                            const npcWorldSubX = (((hitMapId >> 8) & 0xff) << 13) + localSubX;
+                            const npcWorldSubY = ((hitMapId & 0xff) << 13) + localSubY;
+                            if (!claimStackedTile(npcWorldSubX, npcWorldSubY, -1 - (npcServerId | 0))) continue;
                             // Other NPCs on the same coords
                             const npcsAtTile = npcEcs.queryByTile(worldTileX, worldTileY);
                             for (const otherNpcEcsId of npcsAtTile) {
@@ -1370,12 +1397,6 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                 selfAdded = true;
                             }
                             // Players on the same coords
-                            const hitMapId = hit.mapId | 0;
-                            const hitMapX = (hitMapId >> 8) & 0xff;
-                            const hitMapY = hitMapId & 0xff;
-                            const npcWorldSubX = (hitMapX << 13) + localSubX;
-                            const npcWorldSubY = (hitMapY << 13) + localSubY;
-
                             for (const otherPlayerIndex of playerEcs.getAllActiveIndices()) {
                                 const otherIdx = otherPlayerIndex | 0;
                                 if ((playerEcs.getX(otherIdx) | 0) !== npcWorldSubX) continue;

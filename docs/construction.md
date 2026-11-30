@@ -632,6 +632,64 @@ building mode.", "You need a tinderbox to light the fire." and "Incense burners 
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
 checks after building mode, and lit torches lasting until the house unloads.
 
+Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
+stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
+`docs/makeover.md`, through the `makeover:open` event) and Preen plays `poh_pose_at_dresser` with
+one of five held player lines, each with its own chathead anim ("Looking good!" 567, "Do I look
+okay?" 575, "How about this?" 554, "Hmm, how do I look?" 588, "Hmm..." 592), then three ticks
+later "Select an option": "Change hair", "Change facial hair" (each opens that category) or
+"Finish". World clicks during those three ticks are dropped, not replayed after them (a second
+Preen at t7389 got no response, and the menu came at t7390, three ticks after the first). Preen on the plain shaving
+stand is only "Looking good!" (567) with a continue. Ours: Shave opening facial hair (no Shave click
+is recorded; the hairdressers' Shave and Preen's "Change facial hair" both open it), the
+hairdressers' hat refusal applying here, guests using them, and a walk click during the wait being
+dropped like the rest (no walk-off is recorded).
+
+Bedroom wardrobes (`Bedroom`), from rsprox capture 229/2610, the look read from player_info
+(the transcriber's appearance filters): Change-clothes on the shoe box, drawers or a wardrobe plays
+`human_openheavychest` (shoe box, drawers) or `human_openhighcupboard` (wardrobes), the loc anim
+`poh_wardrobe_wooden_open`, `poh_drawers_open` or `poh_wardrobe_open`, and synth 96. Next tick
+the player steps one tile further from the furniture, the camera moves two tiles to that step's
+left (height 300) and looks at the player (height 250), and "Select an option" offers the tier's
+changes: shoe box shoes; oak drawers + hands; oak wardrobe + sleeves; teak drawers shoes, hands,
+torso style, sleeves; teak wardrobe Change top and shoes; mahogany Change top, legwear style and
+shoes; gilded Change top and Change legwear. Change top opens torso style, sleeves, top colour,
+hands and Back; Change legwear opens legwear style, legwear colour, shoes and Back. Each change
+applies at once with synth 942, is kept, and re-sends the menu: shoes swaps the two shoe kits and
+picks one of the six shoe colours at random; hands swaps the two hand kits; sleeves, torso style
+and legwear style step to the next kit in id order and wrap (sleeves 26-32, 84-88, 260, 263, 264;
+legwear 38-41, 100-104, then 36); top and legwear colours step through the 29 colours and wrap.
+Top colour answers a tick later with no sound. Finish, or leaving the menu any other way (walking
+off, as recorded; a teleport, Escape or another dialogue, ours), resets the camera. Ours:
+the kit lists past what was recorded (the character designer's kits below the newest batch, ids
+248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
+staying put when the tile behind is blocked, and guests using it.
+
+Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
+and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
+organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
+interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
+player who plays (a plain `synth_sound`); no guest was recorded.
+
+Heraldry stands (`Workshop`), from rsprox capture 229/2599 (the pluming stand, then the banner
+easel built in its place): Make-helmet on the pluming stand, and Use on either easel, opens "What
+would you like to make?" (the list menu) with the seven heraldic items, the ones that stand
+can't make struck through and answered with "You can't do that here.". The pluming stand
+makes the three helmets, the banner easel all seven. A helmet or shield replaces the plain full
+helm or kiteshield with the crest's `poh_helmet_<crest>` / `poh_shield_<crest>` (`_adamant`,
+`_rune`), plays `human_use_armour_repair_stand` and gives 37.5 (helmet) or 40 (shield) Crafting
+xp; a tick later "You make a helmet in your colours." or "You make a shield with your symbol
+on." and synth 2103. The banner starts a tick after the pick: `human_use_painting_stand`, a plank
+and a bolt of cloth into `poh_banner_<crest>`, 42.5 xp, then "You make a banner with your
+symbol on." and synth 2104. Without the helm, an item box with it says "You need a steel full
+helm."; without the banner's materials, "You need a wooden plank and a piece of cloth.". The
+crest is the one Sir Renitee assigned (`sir-renitee:crest`). Ours: the shield easel's list
+(helmets and kiteshields, as the Wiki says; no recording uses one), the levels (Wiki: 38, 43, 48)
+and their refusal, the no-crest refusal (the Wiki's "You must speak to the chief herald of
+Falador before you can make heraldic items."), the kiteshield's missing-item box (as the
+helm's), the banner's 42.5 xp (one make, shown as 42), and guests using them.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.

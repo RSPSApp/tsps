@@ -113,6 +113,7 @@ test('Cerberus completes only once and retains normal-task exemption only for it
 });
 test('Kalphite Queen molts into her normal airborne form, re-dressed, and completes only after it',()=>{
   const p=player('kalphite-queen');emit('echo-boss:start',{player:p,boss:'kalphite-queen'});const session=Queen._test.sessions.get(p),npc=session.npc;
+  assert.ok(session.fight,'the Echo fight runs on its own tick task');tasks.length=0;
   Queen._test.died({npc,killer:p});assert.equal(events.some(row=>row.name==='echo-boss:completed'),false);
   const death={npc,preventDeath:false};emit('beforeDeath',death);assert.equal(death.preventDeath,true);
   assert.notEqual(npc.transform,base.NpcIdentifiers.KALPHITE_QUEEN_3,'she stands in the first form until the molt starts');assert.equal(npc.hp,1);
@@ -130,20 +131,12 @@ test('all three Kings have independent HP and one encounter completion after the
   emit('death',{npc:supreme,killer:p});emit('death',{npc:supreme,killer:p});
   const completed=events.filter(row=>row.name==='echo-boss:completed');assert.equal(completed.length,1);assert.equal(completed[0].event.npcs.length,3);
 });
-test('Echo Queen uses canonical style maxima while retaining ordinary PendingHit processing',()=>{
+test('the Echo Queen attacks on her fight tick, not through the normal Queen attacks',()=>{
   const p=player('kalphite-queen');emit('echo-boss:start',{player:p,boss:'kalphite-queen'});const npc=Queen._test.sessions.get(p).npc;
-  const originalHit=core.PendingHit,originalMisc=core.Misc;
-  try {
-    core.PendingHit=class {constructor(attacker,target,method,config){this.config=config;}};
-    core.Misc={...originalMisc,randomInclusive:(min,max)=>max};
-    const {createHit}=require('../plugins/bosses/kalphitequeen/Encounter.KalphiteQueen')._test;
-    for(const [style,max] of [[core.CombatType.MELEE,38],[core.CombatType.RANGED,35],[core.CombatType.MAGIC,49]]) {
-      const hit=createHit(npc,p,{type:()=>style},3);
-      assert.deepEqual(hit.config,{delay:3,damage:max});
-      assert.equal(hit.config.rollAccuracy,undefined,'normal accuracy/protection processing remains enabled');
-    }
-    const hit=createHit({},p,{type:()=>core.CombatType.MELEE},3);assert.equal(hit.config,3,'ordinary Queen remains unchanged');
-  } finally {core.PendingHit=originalHit;core.Misc=originalMisc;}
+  let engaged=0;npc.__echoKq.fight.engage=()=>engaged++;let delay=null;npc.getCombat=()=>({setAttackDelay:value=>delay=value});
+  const Method=providers.get(base.NpcIdentifiers.KALPHITE_QUEEN_2),method=new Method();
+  method.start(npc,p);assert.equal(engaged,1,'the engine only brings her in');assert.equal(delay,2);
+  assert.deepEqual(method.hits(npc,p),[],'none of the normal Queen hits');
 });
 for(const boss of Object.keys(controllers))test(`${boss}: logout destroys hazards and allows safe reconnect outside`,()=>{
   const p=player(boss);emit('echo-boss:start',{player:p,boss});const session=controllers[boss]._test.sessions.get(p);

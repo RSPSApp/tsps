@@ -8,8 +8,9 @@
  * The offer screen is the one Clan Halls use (interface/partychest); this file is the chest's rules
  * (Store.PartyRoom.js is its file). Evidence: the cache (chest locs 26193 shut and 2418 open,
  * levers 2421 and 26194, balloons 115-122, screens 265 and 266, invs 91 and 92) and RSProx archives
- * 4001, 349 and 3237 (the open chest at 3054,3376,0). Not captured: a player using any of it. Ours: the
- * odds, where the balloons land, how long they fall, one drop at a time, and the wording.
+ * 4001, 349 and 3237 (the open chest at 3054,3376,0), and 101126, one player's drop: the chest
+ * opening, the lever, its two prompts, balloons falling over some 70 ticks, and a balloon bursting.
+ * Ours: the odds, one drop at a time, shutting the chest, and the dance's prompt.
  * See server/docs/party-room.md.
  */
 const crypto = require("crypto");
@@ -24,6 +25,19 @@ const CHEST_TILE = { x: 3054, y: 3376, z: 0 }; // RSProx 4001, 349, 3237
 const LEVERS = [2421, 26194];
 const FIRST_BALLOON = 115; // 115-122 have Burst in the cache
 const BALLOON_COLOURS = 8;
+const POPPED_OFFSET = 8; // balloon 115 bursts as 123 (balloon_yellow_pop), and so on
+// Animations and sounds as RSProx 101126 sends them.
+const CHEST_OPEN_ANIM = 536; // human_openchest
+const CHEST_SHUT_ANIM = 535; // human_closechest (cache name; shutting wasn't captured)
+const CHEST_OPEN_SOUND = 52;
+const LEVER_TOUCH_ANIM = 6933; // falador_partyroom_wall_lever
+const LEVER_TOUCH_LOC_ANIM = 6934; // falador_party_room_lever
+const LEVER_TOUCH_SOUND = 2400;
+const LEVER_PULL_ANIM = 798; // human_boxlever
+const LEVER_PULL_LOC_ANIM = 450; // balloondrop_lever
+const BURST_ANIM = 794; // human_stamp
+const BURST_SOUND = 3252;
+const BURST_SOUND_RADIUS = 12;
 const MAIN_GROUP = 265;
 const OFFER_LIST = 16;
 const CONFIRM = 17;
@@ -31,10 +45,11 @@ const CHEST_INV = 91; // partyroom_dropinv
 const ATTRIBUTE = "partyroom:chest-offer";
 const LEVER_COST = 1000; // Wiki: Party chest
 const BALLOONS = 200; // Wiki: Party chest
+const FIRST_WAVE = 4; // 101126: four a tick at first, then none to four
 const BALLOON_TICKS = 200; // Wiki: Party balloon, two minutes on the ground
 const MAX_ODDS = 0.5; // ours: the chance of one balloon at a full chest; the Wiki gives none
-/** Ours: balloons land on tiles a player can walk to from the chest, inside this box around the room. */
-const ROOM = { minX: 3037, maxX: 3055, minY: 3370, maxY: 3383 };
+/** Balloons land on tiles a player can walk to from the chest, inside this box (RSProx 101126, 105691). */
+const ROOM = { minX: 3037, maxX: 3054, minY: 3372, maxY: 3384 };
 const LEAGUE_TASK = "use-the-falador-party-room";
 const NO_DONATIONS = "The chest can't take donations right now.";
 const MIN_FREE_PLAYTIME = 20 * 60 * 60 * 1000;
@@ -45,6 +60,8 @@ let api = null;
 let core = null;
 let screen = null;
 const balloons = new Map();
+let drop = null; // the balloons still to fall
+let chest = null; // { shut, open } while the chest stands open
 
 function ironman(player) {
   const query = { player, mode: "none" };
@@ -181,12 +198,46 @@ function schedule(ticks, action) {
 
 // ---------------------------------------------------------------- the chest
 
-function openChest({ player }) {
+const animate = (player, id) => player.performAnimation(new core.Animation(id));
+const playSound = (player, id) => player.getPacketSender().sendSoundEffect(id, 1, 0, 255);
+
+function swapToOpen(shut) {
+  if (chest) return;
+  const open = new core.GameObject(OPEN_CHEST, shut.getLocation().clone(), shut.getType(), shut.getFace(), null);
+  core.ObjectManager.replaceInPlace(shut, open);
+  chest = { shut, open };
+}
+
+function swapToShut() {
+  if (!chest) return;
+  core.ObjectManager.replaceInPlace(chest.open, chest.shut);
+  chest = null;
+}
+
+/** Open on the shut chest: the lid lifts the next tick and the screen follows the tick after. */
+function openShutChest({ player, object }) {
+  // A refused player moves nothing; the screen checks again when it mounts.
+  if (!canOpen(player)) return true;
+  const at = player.getLocation().clone();
+  animate(player, CHEST_OPEN_ANIM);
+  playSound(player, CHEST_OPEN_SOUND);
+  schedule(1, () => {
+    swapToOpen(object);
+    schedule(1, () => {
+      if (player.isRegistered() && player.getLocation().equals(at)) screen.open(player, {});
+    });
+  });
+  return true;
+}
+
+function depositAtChest({ player }) {
   screen.open(player, {});
   return true;
 }
 
 function shutChest({ player }) {
+  animate(player, CHEST_SHUT_ANIM);
+  swapToShut();
   player.sendMessage("You shut the chest.");
   return true;
 }
@@ -227,68 +278,107 @@ function removeBalloon(balloon) {
 }
 
 function placeBalloon(key, tile, colour = Math.floor(Math.random() * BALLOON_COLOURS)) {
-  const object = new core.GameObject(FIRST_BALLOON + colour, tile, 10, 0, null);
-  const balloon = { key, object };
+  const object = new core.GameObject(FIRST_BALLOON + colour, tile, 10, Math.floor(Math.random() * 4), null);
+  const balloon = { key, object, popping: false };
   balloons.set(key, balloon);
   core.ObjectManager.register(object, true);
-  schedule(BALLOON_TICKS, () => removeBalloon(balloon));
+  schedule(BALLOON_TICKS, () => {
+    if (!balloon.popping) removeBalloon(balloon);
+  });
   return balloon;
 }
 
-/** Up to BALLOONS balloons on distinct tiles the chest can be reached from; how many landed. */
-function releaseBalloons() {
-  const tiles = landingTiles().filter(([x, y]) => core.ObjectManager.objectsAt(new core.Location(x, y, CHEST_TILE.z)).length === 0);
-  for (let index = tiles.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [tiles[index], tiles[other]] = [tiles[other], tiles[index]];
-  }
+/** The landing tiles with nothing on them: no balloon and no other spawned loc. */
+function freeTiles(tiles) {
+  return tiles.filter(([x, y]) => !balloons.has(`${x},${y}`) &&
+    core.ObjectManager.objectsAt(new core.Location(x, y, CHEST_TILE.z)).length === 0);
+}
+
+/** Drops up to `count` of the balloons still to fall, on random free tiles; how many landed. */
+function dropWave(falling, count) {
+  const free = freeTiles(falling.tiles);
   let placed = 0;
-  for (const [x, y] of tiles) {
-    if (placed >= BALLOONS) break;
-    const key = `${x},${y}`;
-    if (balloons.has(key)) continue;
-    placeBalloon(key, new core.Location(x, y, CHEST_TILE.z));
+  while (placed < count && falling.left > 0 && free.length > 0) {
+    const [[x, y]] = free.splice(Math.floor(Math.random() * free.length), 1);
+    placeBalloon(`${x},${y}`, new core.Location(x, y, CHEST_TILE.z));
+    falling.left--;
     placed++;
   }
   return placed;
 }
 
-function pullLever({ player }) {
+/**
+ * Starts BALLOONS falling, a few a tick, the first of them at once; false when none could land. The
+ * drop ends when they have all fallen or the room has no free tile left.
+ */
+function releaseBalloons() {
+  const falling = { tiles: landingTiles(), left: BALLOONS };
+  if (dropWave(falling, FIRST_WAVE) === 0) return false;
+  drop = falling;
+  core.TaskManager.submit(
+    new (class extends core.Task {
+      constructor() {
+        super(1, false);
+      }
+      execute() {
+        if (drop !== falling) return this.stop();
+        dropWave(falling, Math.floor(Math.random() * (FIRST_WAVE + 1)));
+        if (falling.left > 0 && freeTiles(falling.tiles).length > 0) return;
+        drop = null;
+        this.stop();
+      }
+    })(),
+  );
+  return true;
+}
+
+/** Pays for a drop and starts it. `lever` is the loc to move, when it was pulled at one. */
+function pullLever({ player, lever }) {
   // Ours: one drop at a time, and nothing to drop for an empty chest.
-  if (balloons.size > 0) {
+  if (drop || balloons.size > 0) {
     player.sendMessage("The balloons are still falling.");
-    return true;
+    return false;
   }
   if (!Store.available()) {
     player.sendMessage(NO_DONATIONS);
-    return true;
+    return false;
   }
   if (Store.chest().length === 0) {
     player.sendMessage("The chest is empty.");
-    return true;
+    return false;
   }
   const { COINS } = core.ItemIdentifiers;
   if (player.getInventory().getAmount(COINS) < LEVER_COST) {
     player.sendMessage(`You need ${LEVER_COST.toLocaleString("en-GB")} coins to pull the lever.`);
-    return true;
+    return false;
   }
   // The coins are taken once balloons are down, so a lever that drops none costs nothing.
-  if (releaseBalloons() === 0) {
+  if (!releaseBalloons()) {
     player.sendMessage("Nothing happens.");
-    return true;
+    return false;
   }
   player.getInventory().delete(COINS, LEVER_COST);
-  player.sendMessage("Balloons float down around the room.");
+  animate(player, LEVER_PULL_ANIM);
+  lever?.performAnimation(new core.Animation(LEVER_PULL_LOC_ANIM));
   return true;
 }
 
+function confirmCost(player, title, action) {
+  api.sendMultiChatboxPrompt(player, title, "Confirm", action, "Cancel", () => {});
+}
+
 /** The lever offers balloons or a knight dance; opening or cancelling costs nothing. */
-function leverMenu({ player, location }) {
+function leverMenu({ player, location, object }) {
   if (location.x < ROOM.minX || location.x > ROOM.maxX || location.y < ROOM.minY || location.y > ROOM.maxY || location.z !== 0) return false;
+  animate(player, LEVER_TOUCH_ANIM);
+  object?.performAnimation(new core.Animation(LEVER_TOUCH_LOC_ANIM));
+  playSound(player, LEVER_TOUCH_SOUND);
   api.sendMultiChatboxPrompt(player, "Select an option",
-    "Balloon Bonanza (1,000 coins)", () => pullLever({ player }),
-    "Nightly Dance (500 coins)", () => Knights.start(player),
-    "No action", () => {});
+    "Balloon Bonanza.", () => confirmCost(player, "Balloon Bonanza costs 1,000 coins.",
+      () => pullLever({ player, lever: object })),
+    // Not captured: worded after the Balloon Bonanza prompt.
+    "Nightly Dance.", () => confirmCost(player, "Nightly Dance costs 500 coins.", () => Knights.start(player)),
+    "No action.", () => {});
   return true;
 }
 
@@ -297,24 +387,51 @@ function oddsOf(used) {
   return (MAX_ODDS * used) / Store.CAPACITY;
 }
 
-function burst({ player, location }) {
-  const balloon = balloons.get(`${location.x},${location.y}`);
-  if (!balloon) return false;
-  // The balloon goes first, so a second player on the same tick finds nothing.
-  if (!removeBalloon(balloon)) return true;
-  if (ironman(player) !== "none") return true;
-  if (!Store.available() || Math.random() >= oddsOf(Store.used())) return true;
+/** What a burst balloon leaves, decided as it bursts. */
+function payOut(player, location) {
+  if (ironman(player) !== "none") {
+    player.sendMessage("As an Ironman, you cannot receive items from the balloons.");
+    return;
+  }
+  if (!Store.available() || Math.random() >= oddsOf(Store.used())) return;
   const stack = Store.take();
-  if (!stack) return true;
+  if (!stack) return;
   // Owned by who popped it and seen by everyone: the Wiki's Ironman page bars receiving balloon items,
   // and Loot.Ironman turns away an Ironman from anything another player owns.
-  const drop = new core.ItemOnGround(
+  const item = new core.ItemOnGround(
     core.GroundItemState.SEEN_BY_EVERYONE, player.getUsername(),
     new core.Location(location.x, location.y, location.z ?? 0), new core.Item(stack.id, stack.amount),
     false, -1, null,
   );
-  core.ItemOnGroundManager.register(drop);
+  core.ItemOnGroundManager.register(item);
   screen.refreshViewers(Store.chest());
+}
+
+/** The tick after the stamp the balloon shows its burst form, and the tick after that it is gone. */
+function showBurst(player, location, balloon) {
+  if (balloons.get(balloon.key) !== balloon) return;
+  const whole = balloon.object;
+  const popped = new core.GameObject(
+    whole.getId() + POPPED_OFFSET, whole.getLocation().clone(), whole.getType(), whole.getFace(), null,
+  );
+  core.ObjectManager.replaceInPlace(whole, popped);
+  balloon.object = popped;
+  core.Sounds.playAreaSound({
+    soundId: BURST_SOUND, x: location.x, y: location.y, level: location.z ?? 0,
+    radius: BURST_SOUND_RADIUS, source: player,
+  });
+  schedule(1, () => removeBalloon(balloon));
+  payOut(player, location);
+}
+
+function burst({ player, location }) {
+  const balloon = balloons.get(`${location.x},${location.y}`);
+  if (!balloon) return false;
+  // Claimed at once, so a second player on the same tick finds nothing.
+  if (balloon.popping) return true;
+  balloon.popping = true;
+  animate(player, BURST_ANIM);
+  schedule(1, () => showBurst(player, location, balloon));
   return true;
 }
 
@@ -331,7 +448,9 @@ function fillChest(request) {
 
 function reset() {
   Knights.reset();
-  balloons.clear();
+  drop = null;
+  for (const balloon of [...balloons.values()]) removeBalloon(balloon);
+  swapToShut();
   screen?.reset();
   Store.reset();
 }
@@ -359,8 +478,8 @@ function attach(pluginApi) {
     restored,
   });
   screen.init(pluginApi, core);
-  api.onObjectFirstClick([CLOSED_CHEST], openChest);
-  api.onObjectSecondClick([OPEN_CHEST], openChest);
+  api.onObjectFirstClick([CLOSED_CHEST], openShutChest);
+  api.onObjectSecondClick([OPEN_CHEST], depositAtChest);
   api.onObjectThirdClick([OPEN_CHEST], shutChest);
   api.onObjectFirstClick(LEVERS, leverMenu);
   api.onCustomEvent("party-room:fill-chest", fillChest);
@@ -382,6 +501,6 @@ const expireBalloon = (key) => {
 const balloonKeys = () => [...balloons.keys()];
 
 module.exports = {
-  attach, balloonCount, balloonKeys, burst, confirm, expireBalloon, landingTiles, oddsOf, placeBalloon,
+  attach, balloonCount, balloonKeys, burst, confirm, expireBalloon, landingTiles, oddsOf, openShutChest, placeBalloon,
   leverMenu, pullLever, releaseBalloons, reset, screenOf: () => screen,
 };

@@ -529,6 +529,7 @@ test('a combat cast pays its Wiki base XP once, at the XP rate: splashes pay the
     let spell = null;
     const player = {
         isPlayer: () => true, isNpc: () => false, getAsPlayer: () => player, getSkillManager: () => skills,
+        isSpecialActivated: () => false,
         getCombat: () => ({ getSelectedSpell: () => spell, getCastSpell: () => spell, getPreviousCast: () => null }),
     };
     const hit = (accurate, damage) => ({

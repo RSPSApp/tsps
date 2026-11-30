@@ -83,6 +83,10 @@ function isAirborne(npc) {
   return npc?.getId?.() === AIRBORNE || npc?.getId?.() === core.NpcIdentifiers.KALPHITE_QUEEN_5;
 }
 
+function isMolting(npc) {
+  return molting.has(npc);
+}
+
 /**
  * An Echo Queen (Echo.KalphiteQueen) is re-dressed as each form she takes. The Wiki gives her
  * three attack maxima rather than one, refreshed with every form. Answers whether EchoBosses
@@ -106,14 +110,11 @@ function configureAggression() {
 
 /** Keep the ranged roll before protection, while PendingHit still applies all damage reductions. */
 function createHit(character, target, method, delay) {
-  const style = method.type() === core.CombatType.MELEE ? "melee" : method.type() === core.CombatType.RANGED ? "ranged" : "magic";
-  const maximum = character.__echoKqMaxHits?.find(entry => entry.label === style)?.maxHit;
-  const hasStyleMaximum = character.__echoKq && Number.isInteger(maximum) && maximum >= 0;
   const drainsPrayer = method.type() === core.CombatType.RANGED && target.isPlayer();
-  if (!hasStyleMaximum && !drainsPrayer) {
+  if (!drainsPrayer) {
     return new core.PendingHit(character, target, method, delay);
   }
-  const rolled = core.Misc.randomInclusive(0, hasStyleMaximum ? maximum : core.DamageFormulas.sourceMaxHit(character, core.CombatType.RANGED));
+  const rolled = core.Misc.randomInclusive(0, core.DamageFormulas.sourceMaxHit(character, core.CombatType.RANGED));
   const hit = new core.PendingHit(character, target, method, { delay, damage: rolled });
   // The Wiki specifies a positive roll, even when Protect from Missiles blocks it.
   if (drainsPrayer && rolled > 0) rangedPrayerDrains.add(hit);
@@ -142,9 +143,18 @@ function defineTypes() {
     }
 
     type() { return this.attackType; }
-    attackDistance() { return 8; }
+    // An Echo Queen holds her ground once engaged (EchoFight.KalphiteQueen.js).
+    attackDistance(character) { return character?.__echoKq?.fight?.reach?.() ?? 8; }
 
     start(character, target) {
+      // An Echo Queen attacks on her fight's tick (EchoFight.KalphiteQueen.js); the engine only brings her in.
+      const fight = character.__echoKq?.fight;
+      if (fight) {
+        this.echo = true;
+        character.getCombat().setAttackDelay(2);
+        fight.engage();
+        return;
+      }
       // The provider constructs a fresh method each attack, so choose at launch.
       if (character.calculateDistance(target) <= 1) {
         const roll = core.Misc.randomInclusive(0, 3);
@@ -159,6 +169,7 @@ function defineTypes() {
     }
 
     hits(character, target) {
+      if (this.echo) return [];
       // Projectile hits land with the flight's end (70 cycles: 3 ticks), not before it (#1862).
       const delay = this.attackType === core.CombatType.MELEE ? 1 : core.Projectile.ticksToLand(PROJECTILE_END);
       const hits = [createHit(character, target, this, delay)];
@@ -230,7 +241,9 @@ function defineTypes() {
         this.npc.setNpcTransformationId(AIRBORNE);
         configureEcho(this.npc, "air");
         this.npc.performAnimation(new core.Animation(MOLT_ANIMATION));
-        this.npc.performGraphic(new core.Graphic(MOLT_GRAPHIC));
+        // An Echo Queen emerges in her own graphic and legs.
+        if (this.npc.__echoKq?.fight) this.npc.__echoKq.fight.molt();
+        else this.npc.performGraphic(new core.Graphic(MOLT_GRAPHIC));
         core.TaskManager.submit(new TransformTask(this.npc));
       } else {
         molting.delete(this.npc);
@@ -481,6 +494,20 @@ function awardConditionalDrops({ killer, npc }) {
   }
 }
 
+/** Her loot lands on her middle tile, the Echo's as the normal Queen's. */
+/** Her middle tile, where her loot lands. */
+function middleTile(npc) {
+  const half = Math.floor(Math.max(1, npc.getSize?.() ?? 1) / 2);
+  const at = npc.getLocation();
+  return new core.Location(at.getX() + half, at.getY() + half, at.getZ());
+}
+
+function dropOnMiddle(where) {
+  const npc = where.npc;
+  if (!isKq(npc) || !where.location) return;
+  where.location = middleTile(npc);
+}
+
 /** The collection log's "Kalphite Queen kills" are this plugin's own count. */
 function collectionLogCount(request) {
   if (request.category === "Kalphite Queen") request.count = Math.max(0, Number(request.player.getAttribute(KILL_COUNT_ATTRIBUTE)) || 0);
@@ -511,6 +538,7 @@ function attach(pluginApi) {
   api.onNpcBeforeDeath(transformFirstForm);
   api.onCustomEvent("combat:damage-apply", holdMoltDamage);
   api.onNpcDeath(awardConditionalDrops);
+  api.onCustomEvent("npc-drops:location", dropOnMiddle);
   api.onCombatHitRoll(forceKqAccuracy);
   api.onCombatHitRoll(hatchWorker);
   api.onItemOnObject(attachSurfaceRope, { noted: false });
@@ -522,5 +550,7 @@ function attach(pluginApi) {
 
 module.exports = attach;
 module.exports.isAirborne = isAirborne;
+module.exports.isMolting = isMolting;
+module.exports.middleTile = middleTile;
 module.exports.configureEcho = configureEcho;
 module.exports._test = { createHit };

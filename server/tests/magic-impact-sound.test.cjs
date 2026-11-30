@@ -145,6 +145,25 @@ for (const [name, itemId, chargesKey] of [
   });
 }
 
+// A powered staff is not heard like a spellbook spell against a player: the wielder keeps their synth (rsprox
+// 101597, anim 1167 with synth 178). #3241
+test('a powered staff cast on a player stays the wielder\'s synth, with an area copy for the others', (t) => {
+  const caster = actor(t, 3200), target = actor(t, 3203), near = actor(t, 3206);
+  t.mock.method(World, 'getPlayers', () => [caster, target, near].map((a) => a.player));
+  const player = caster.player, staff = new core.Item(core.ItemIdentifiers.SANGUINESTI_STAFF);
+  staff.setMetaValue('sanguinesti-staff-charges', 5);
+  player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] = staff;
+  t.mock.method(player.getCombat(), 'getTarget', () => target.player);
+  const method = core.CombatFactory.getMethod(player);
+  assert.equal(method.canAttack(player, new core.NPC(core.NpcIdentifiers.MAN, new Location(3203, 3200))), true);
+  const id = core.MagicCombatMethod.castSoundFor(player.getCombat().getSelectedSpell()).getId();
+  method.start(player, target.player);
+  const area = encodeSound(id, { x: 3200, y: 3200, level: 0, loops: 1, delay: 0, radius: 10, attenuation: 0 });
+  assert.deepEqual(caster.sounds(), [encodeSound(id)], 'the wielder: the private synth only');
+  assert.deepEqual(target.sounds(), [area]);
+  assert.deepEqual(near.sounds(), [area]);
+});
+
 /**
  * The Sanguinesti staff times its own impact like the tridents: the impact graphic and the range-10 area sound go
  * out WITH the cast, delayed to the projectile's end (46 cycles + 10 a tile to the target's nearest tile). A hit is
@@ -276,11 +295,11 @@ for (const [name, castSound, impactSound] of [
   ], 'impact sound is sent with the cast and delayed to the projectile end');
 });
 
-// The cast sound: the caster's own synth (rsprox_transcripts/238/01224.txt, synth_sound 171 for the recording's own
-// casts with no area copy), and a range-10 area sound at the caster's tile for everyone else (234/03277.txt tick
-// 5209, another player's Ice Barrage: sound_area 171 range=10; 234/03275.txt tick 681, an NPC's Weaken:
-// sound_area 3011 range=10 at the NPC).
-test('a cast sound is the caster\'s private synth and a range-10 area sound at the caster for players nearby', (t) => {
+// The cast sound of a spell cast on an npc is the caster's own synth (rsprox_transcripts/238/01224.txt, synth_sound
+// 171 for the recording's own casts with no area copy). Nobody else hears it: across the captures (revs 224-237)
+// another player's cast on an npc within 6 tiles had no area sound in 9,774 casts, against 577 of 578 on a player.
+// #3241
+test('a cast sound on an npc is the caster\'s private synth alone', (t) => {
   const caster = actor(t, 3200), near = actor(t, 3206), far = actor(t, 3240), other = actor(t, 3201, 3200, new PrivateArea());
   const npc = new core.NPC(core.NpcIdentifiers.MAN, new Location(3203, 3200));
   t.mock.method(World, 'getPlayers', () => [caster, near, far, other].map((a) => a.player));
@@ -293,10 +312,7 @@ test('a cast sound is the caster\'s private synth and a range-10 area sound at t
   assert.equal(spell.canCast(caster.player, true), true, 'the cast is paid for');
   new core.MagicCombatMethod().start(caster.player, npc);
   assert.deepEqual(caster.sounds(), [encodeSound(160)], 'the caster: the private synth only');
-  const area = encodeSound(160, { x: 3200, y: 3200, level: 0, loops: 1, delay: 0, radius: 10, attenuation: 0 });
-  assert.deepEqual(near.sounds(), [area], 'a bystander: the area sound at the caster');
-  assert.deepEqual(far.sounds(), [], 'out of range hears nothing');
-  assert.deepEqual(other.sounds(), [], 'a private room does not leak into the world');
+  for (const a of [near, far, other]) assert.deepEqual(a.sounds(), [], 'nobody else hears a cast on an npc');
 });
 
 test('an NPC\'s spell cast is a range-10 area sound at the NPC, heard by its target and players nearby', (t) => {

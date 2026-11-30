@@ -263,6 +263,21 @@ test("a coop walked up to and clicked every tick: the click during the arrive de
     [`+2 item ${EGG}x1`, `+3 item ${EGG}x1`, `+4 item ${EGG}x1`]);
 });
 
+test("a coop walked up to, a walk click on the tick the search is due: ignored, as input during the delay (osrs-docs)", async (t) => {
+  const [id, x, y, z] = COOPS[0];
+  core.RegionManager.loadMapFiles(x, y);
+  const f = actor(t, [x, y - 2, z]);
+  await click(f, id, [x, y]);
+  tick(f);
+  tick(f);
+  const at = `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
+  await f.c.dispatch([{ type: "move", worldX: x, worldY: y - 4, modifierFlags: 0 }]);
+  tick(f);
+  settle(f);
+  assert.equal(count(f, EGG), 1, "the delayed search still finds its egg");
+  assert.equal(`${f.p.getLocation().getX()},${f.p.getLocation().getY()}`, at, "the walk click does nothing");
+});
+
 /**
  * What happens to the player between a coop search's op and its delayed act (a function that may return its undo),
  * and whether an egg still comes.

@@ -73,6 +73,7 @@ export class NpcDefinition {
     private deathAnim: number = 836;
     private spawnAnim: number | null = null;
     private deathSound: number = -1;
+    private hitSound: number = -1;
     /** Ticks from the death animation to the death itself (drops, removal). */
     private deathTicks: number = 2;
     private combatLevel: number = 0;
@@ -266,6 +267,11 @@ export class NpcDefinition {
 
     public getDeathSound(): number {
         return this.deathSound;
+    }
+
+    /** The sound its attacker hears as it takes a hit (npc-combat-defs.json `sounds.hit`), or -1. */
+    public getHitSound(): number {
+        return this.hitSound;
     }
 
     public getDeathTicks(): number {

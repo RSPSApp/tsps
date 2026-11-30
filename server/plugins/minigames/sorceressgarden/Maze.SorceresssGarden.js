@@ -3,20 +3,26 @@
 /**
  * The four seasonal mazes: their elemental patrols, the catch rule and the sq'irk trees.
  *
- * The elementals are world-spawned and never leave their garden; each is driven along a
- * straight back-and-forth track. The Wiki publishes only images of the exact patrol
- * routes, so each track is derived from the local map clipping instead: from the spawn,
- * try north/east/south/west in an order rotated by the spawn tile, take the first
- * direction with a clear step, and run up to six tiles until a hedge blocks (a 2-6 tile
- * round trip).
+ * The elementals are world-spawned and walk the loops in Routes.SorceresssGarden.js, a tile
+ * a tick.
  *
- * A player within two tiles (chebyshev) of an elemental with the hedge line clear is
- * caught: the elemental stops for a tick, and two ticks after the message the player is put
- * outside that maze's gate. Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, then also
- * teleports the player to the central garden, so one fruit per trip by construction.
+ * An elemental catches a player straight ahead of it (the way it last stepped), up to three
+ * tiles off ("two or fewer squares between them", Wiki) with nothing in the way, or standing
+ * on its tile. It takes one player at a time: until that player's teleport it sees nobody
+ * else (Wiki, Trivia and Mass worlds). In rsprox captures 227/01842, 227/01843 and 227/01863
+ * no player was left alone in that line. The catch, by tick from the elemental's cast (same
+ * captures): the elemental stands and casts; +2 the message and fade; +4 the player is put
+ * outside that maze's gate; +5 fade back; +7 the fade interface closes.
+ *
+ * Not copied: 1801 and 1802 are recorded turning back on a player who ran onto their tile
+ * before casting; here that player is caught from the shared tile.
+ *
+ * Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, then also teleports
+ * the player to the central garden, so one fruit per trip by construction.
  */
 
 const Gardens = require("./Gardens.SorceresssGarden");
+const { routeTiles } = require("./Routes.SorceresssGarden");
 
 const {
   CENTRAL_GARDEN,
@@ -27,25 +33,46 @@ const {
   seasonForTree,
 } = Gardens;
 
-/** Tiles a patrol track may run from its spawn. */
-const PATROL_MAX = 6;
+/** How far ahead of itself an elemental sees. */
+const SIGHT_TILES = 3;
 /** The catch line, as live OSRS sends it (rsprox captures). */
 const CAUGHT_MESSAGE = "You've been spotted by an elemental and teleported out of its garden.";
-/** Ticks from the catch line to the teleport out (rsprox captures). */
-const CAUGHT_TICKS = 2;
+/** The cast as recorded: the elemental's animation, the shot, the hit and both sounds. */
+const CATCH = Object.freeze({
+  animation: 5803,
+  castSound: 187,
+  projectile: 109,
+  impact: 110,
+  impactHeight: 124,
+  landSound: 2727,
+  // Client cycles: the shot leaves at 61 and ends at 46 + 10 a tile, when the hit shows.
+  launch: 61,
+  landBase: 46,
+  height: 31,
+  angle: 16,
+});
+/** Ticks after the cast. */
+const CAUGHT_TICKS = Object.freeze({ message: 2, teleport: 4, fadeIn: 5, close: 7 });
+const FADE_OVERLAY_UID = (161 << 16) | 1;
+const FADE_OVERLAY = 174;
+const FADE_SCRIPT = 948;
+const FADE_CYCLES = 50;
 const LEVEL_MESSAGE = (season) => `You need a Thieving level of ${season.level} to enter this garden.`;
 const PICK_LEVEL_MESSAGE = (season) => `You need a Thieving level of ${season.level} to pick fruit from this garden.`;
 
 let api;
 let core;
 
-/** player -> token; a pending catch ejection is cancelled when the player leaves. */
+/** player -> pending catch; cancelled when the player leaves the garden before the teleport. */
 const sessions = new Map();
+/** Whether `npc` is still on a catch, from seeing its player until their teleport. */
+const isCatching = (npc) => [...sessions.values()].some((pending) => pending.npc === npc);
 
 const tile = (x, y) => new core.Location(x, y, PLANE);
 const centralGarden = () => tile(CENTRAL_GARDEN.x, CENTRAL_GARDEN.y);
 const thievingLevel = (player) => player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
-const tileBlocked = (x, y) => core.RegionManager.blocked(tile(x, y), null);
+const canSee = (px, py, ex, ey) =>
+  core.RegionManager.canProjectileAttackReturn(tile(px, py), tile(ex, ey), 1, null);
 
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -62,120 +89,154 @@ function later(ticks, action) {
 
 // --- The catch rule
 
-function withinCatchRange(ax, ay, bx, by) {
-  return Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= 2;
+/**
+ * Whether an elemental at (ex, ey) facing `facing` sees a player at (px, py): on its tile,
+ * or 1-3 tiles straight ahead with the line to it clear.
+ */
+function sees(ex, ey, facing, px, py, sight = canSee) {
+  const dx = px - ex;
+  const dy = py - ey;
+  if (dx === 0 && dy === 0) return true;
+  const distance = Math.max(Math.abs(dx), Math.abs(dy));
+  if (!facing || distance > SIGHT_TILES) return false;
+  if (dx !== facing[0] * distance || dy !== facing[1] * distance) return false;
+  return sight(px, py, ex, ey);
 }
 
-/** Bresenham between two tiles; true when a strictly-between tile blocks the view. */
-function lineOfSightBlocked(ax, ay, bx, by, isBlocked) {
-  let x = ax;
-  let y = ay;
-  const dx = Math.abs(bx - ax);
-  const dy = Math.abs(by - ay);
-  const sx = ax < bx ? 1 : -1;
-  const sy = ay < by ? 1 : -1;
-  let err = dx - dy;
-  while (x !== bx || y !== by) {
-    const e2 = 2 * err;
-    if (e2 > -dy) {
-      err -= dy;
-      x += sx;
-    }
-    if (e2 < dx) {
-      err += dx;
-      y += sy;
-    }
-    if (x === bx && y === by) return false;
-    if (isBlocked(x, y)) return true;
-  }
-  return false;
+function fade(player, out) {
+  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+  player.getPacketSender().sendSubInterface(FADE_OVERLAY_UID, FADE_OVERLAY, 1, {
+    postScripts: [{ scriptId: FADE_SCRIPT, args }],
+  });
 }
 
-function shouldCatch(ax, ay, bx, by, isBlocked) {
-  return withinCatchRange(ax, ay, bx, by) && !lineOfSightBlocked(ax, ay, bx, by, isBlocked);
+function playSound(player, id) {
+  player.getPacketSender().sendSoundEffect(id, 1, 0, 1);
 }
 
-function catchPlayer(player, garden, npc) {
-  if (sessions.has(player)) return;
-  const state = garden.patrols.get(npc);
-  if (state) state.pause = 1;
-  const token = {};
-  sessions.set(player, token);
-  player.sendMessage(CAUGHT_MESSAGE);
-  later(CAUGHT_TICKS, () => {
-    if (sessions.get(player) !== token) return;
-    sessions.delete(player);
+function castAt(npc, player) {
+  const from = npc.getLocation();
+  const at = player.getLocation();
+  const distance = Math.max(1, Math.abs(from.getX() - at.getX()), Math.abs(from.getY() - at.getY()));
+  const lands = CATCH.landBase + 10 * distance;
+  npc.setPositionToFace(at.clone());
+  npc.performAnimation(new core.Animation(CATCH.animation));
+  new core.Projectile(from, at, player, CATCH.projectile, CATCH.launch, lands, CATCH.height, CATCH.height, null)
+    .withAngle(CATCH.angle)
+    .withProgress(0)
+    .sendProjectile();
+  player.performGraphic(core.Graphic.delayed(CATCH.impact, lands, CATCH.impactHeight));
+  playSound(player, CATCH.castSound);
+}
+
+/** Drops a catch that will not teleport any more (the player left, or logged out). */
+function release(player) {
+  const pending = sessions.get(player);
+  if (!pending) return;
+  sessions.delete(player);
+  player.getMovementQueue().setBlockMovement(false);
+  if (pending.faded) player.getPacketSender().closeSubInterface(FADE_OVERLAY_UID);
+}
+
+/** The teleport out, then the screen coming back. */
+function eject(player, season) {
+  player.moveTo(tile(season.caught[0], season.caught[1]));
+  later(CAUGHT_TICKS.fadeIn - CAUGHT_TICKS.teleport, () => {
     if (player.isRegistered?.() === false) return;
-    player.moveTo(tile(garden.season.caught[0], garden.season.caught[1]));
+    fade(player, false);
+    playSound(player, CATCH.landSound);
+    later(CAUGHT_TICKS.close - CAUGHT_TICKS.fadeIn, () => {
+      if (player.isRegistered?.() === false || sessions.has(player)) return;
+      player.getPacketSender().closeSubInterface(FADE_OVERLAY_UID);
+    });
+  });
+}
+
+function catchPlayer(player, npc, season) {
+  if (sessions.has(player)) return;
+  const pending = { npc, faded: false };
+  sessions.set(player, pending);
+  const movement = player.getMovementQueue();
+  movement.reset();
+  movement.setBlockMovement(true);
+  // The step already queued is dropped, so the elemental stands for the tick it casts.
+  npc.getMovementQueue().reset();
+  const stillCaught = () => sessions.get(player) === pending && player.isRegistered?.() !== false;
+
+  // The cast goes out on the tick after the one the player was seen on.
+  later(1, () => {
+    if (!stillCaught()) return;
+    castAt(npc, player);
+    later(CAUGHT_TICKS.message, () => {
+      if (!stillCaught()) return;
+      player.sendMessage(CAUGHT_MESSAGE);
+      pending.faded = true;
+      fade(player, true);
+      later(CAUGHT_TICKS.teleport - CAUGHT_TICKS.message, () => {
+        if (!stillCaught()) return;
+        // Done first: the teleport itself leaves the garden.
+        sessions.delete(player);
+        movement.setBlockMovement(false);
+        eject(player, season);
+      });
+    });
   });
 }
 
 // --- Patrols
 
-/** `{ dir, length }` for the first clear cardinal from `spawn`, or null when boxed in. */
-function buildTrack(spawn, isBlocked = tileBlocked) {
-  const directions = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-  const rotation = Math.abs(spawn.getX() + spawn.getY()) % 4;
-  for (let i = 0; i < directions.length; i++) {
-    const [dx, dy] = directions[(rotation + i) % 4];
-    let length = 0;
-    while (
-      length < PATROL_MAX
-      && !isBlocked(spawn.getX() + dx * (length + 1), spawn.getY() + dy * (length + 1))
-    ) {
-      length++;
-    }
-    if (length > 0) return { dir: [dx, dy], length };
-  }
-  return null;
+const stepBetween = (from, to) => [to[0] - from[0], to[1] - from[1]];
+
+/** Where a patrol stands on its loop from `spawn`, facing the way it walked there. */
+function startState(tiles, spawn) {
+  const found = tiles.findIndex(([x, y]) => x === spawn.getX() && y === spawn.getY());
+  const index = Math.max(0, found);
+  const previous = tiles[(index + tiles.length - 1) % tiles.length];
+  return { index, facing: stepBetween(previous, tiles[index]) };
 }
 
 function initPatrol(garden, npc) {
-  const spawn = npc.getLocation().clone();
-  const track = buildTrack(spawn);
-  garden.patrols.set(npc, {
-    spawn,
-    dir: track?.dir ?? null,
-    length: track?.length ?? 0,
-    forward: true,
-    pause: 0,
-  });
+  const tiles = routeTiles(npc.getId());
+  if (!tiles) return null;
+  const spawn = (npc.getSpawnPosition?.() ?? npc.getLocation()).clone();
+  const state = { tiles, spawn, ...startState(tiles, spawn) };
+  garden.patrols.set(npc, state);
   npc.setScriptedMovement?.(true);
+  // Elementals pass through each other (two swap tiles in the winter garden) and players.
+  npc.setFlag?.(core.NPC.WALK_THROUGH_ENTITIES_FLAG);
   npc.getMovementCoordinator?.().setRadius(0);
   npc.getMovementQueue().reset();
+  return state;
 }
 
+/** Runs after the NPC has moved this tick: notes the step taken and queues the next one. */
 function patrolTick(garden, npc) {
-  if (!garden.patrols.has(npc)) initPatrol(garden, npc);
-  const state = garden.patrols.get(npc);
-  if (!state.dir || state.length === 0 || state.pause > 0) {
-    if (state.pause > 0) state.pause--;
-    return;
+  const state = garden.patrols.get(npc) ?? initPatrol(garden, npc);
+  if (!state) return;
+  const { tiles } = state;
+  const at = npc.getLocation();
+  const isAt = ([x, y]) => at.getX() === x && at.getY() === y;
+  const following = (state.index + 1) % tiles.length;
+  if (isAt(tiles[following])) {
+    state.facing = stepBetween(tiles[state.index], tiles[following]);
+    state.index = following;
   }
   const queue = npc.getMovementQueue();
   if (queue.size() > 0) return;
-  const at = npc.getLocation();
-  const offset = (at.getX() - state.spawn.getX()) * state.dir[0]
-    + (at.getY() - state.spawn.getY()) * state.dir[1];
-  if (state.forward && offset >= state.length) {
-    state.forward = false;
+  // Off the loop (wandered before the garden took it over): back onto it.
+  if (!isAt(tiles[state.index])) {
+    npc.moveTo(tile(...tiles[state.index]));
     return;
   }
-  if (!state.forward && offset <= 0) {
-    state.forward = true;
-    return;
-  }
-  const stepX = state.forward ? state.dir[0] : -state.dir[0];
-  const stepY = state.forward ? state.dir[1] : -state.dir[1];
-  if (queue.canWalk(stepX, stepY)) queue.walkStep(stepX, stepY);
+  queue.walkStep(...stepBetween(tiles[state.index], tiles[(state.index + 1) % tiles.length]));
 }
 
 function resetPatrols(garden) {
   for (const [npc, state] of garden.patrols) {
-    state.forward = true;
-    state.pause = 0;
+    Object.assign(state, startState(state.tiles, state.spawn));
     npc.getMovementQueue().reset();
-    if (!npc.getLocation().equals(state.spawn)) npc.moveTo(state.spawn.clone());
+    const start = tile(...state.tiles[state.index]);
+    if (!npc.getLocation().equals(start)) npc.moveTo(start);
   }
 }
 
@@ -195,6 +256,8 @@ function pickFruit(event) {
   const season = seasonForTree(event.objectId);
   if (!season) return false;
   const player = event.player;
+  // Spotted: the elemental has the player now.
+  if (sessions.has(player)) return;
   if (!meetsLevel(season, thievingLevel(player))) {
     player.sendMessage(PICK_LEVEL_MESSAGE(season));
     return;
@@ -231,11 +294,11 @@ function createGarden(season) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       for (const npc of this.getNpcs()) {
-        if (!season.elementalIds.has(npc.getId())) continue;
+        if (!season.elementalIds.has(npc.getId()) || isCatching(npc)) continue;
         const at = npc.getLocation();
         const me = player.getLocation();
-        if (shouldCatch(at.getX(), at.getY(), me.getX(), me.getY(), tileBlocked)) {
-          catchPlayer(player, this, npc);
+        if (sees(at.getX(), at.getY(), this.patrols.get(npc)?.facing, me.getX(), me.getY())) {
+          catchPlayer(player, npc, season);
           return;
         }
       }
@@ -249,7 +312,7 @@ function createGarden(season) {
     postLeave(mobile) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
-      sessions.delete(player);
+      release(player);
       // The last player out leaves the gardens as they were found.
       if (this.getPlayers().length === 0) resetPatrols(this);
     }
@@ -258,7 +321,7 @@ function createGarden(season) {
 }
 
 function logout({ player }) {
-  if (player) sessions.delete(player);
+  if (player) release(player);
 }
 
 module.exports = function registerMaze(pluginApi) {
@@ -275,11 +338,9 @@ module.exports._test = {
   },
   CAUGHT_MESSAGE,
   CAUGHT_TICKS,
-  PATROL_MAX,
-  withinCatchRange,
-  lineOfSightBlocked,
-  shouldCatch,
-  buildTrack,
+  CATCH,
+  sees,
+  patrolTick,
   entryBlocked,
   pickFruit,
   catchPlayer,

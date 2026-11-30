@@ -41,14 +41,18 @@ export class MagicCombatMethod extends CombatMethod {
         1172: 216, 1175: 207, 1177: 128, 1181: 155, 1183: 222, 1185: 213,
         1188: 134, 1189: 162, 1542: 3009, 1543: 148, 1562: 3004, 1572: 101,
         1582: 3003, 1592: 151, 12037: 1718,
-        12861: 6589, 12871: 6589, 12881: 6589, 12891: 171,
-        12901: 6589, 12911: 6589, 12919: 6589, 12929: 6589, 12939: 6589,
-        12951: 6589, 12963: 6589, 12975: 6589, 12987: 6589, 12999: 6589,
-        13011: 6589, 13023: 6589,
+        // Ancients share one cast sound per element (ice_cast, blood_cast, smoke_cast, shadow_cast;
+        // RSProx 1703, 1833 and 553 send them as the caster's synths on the cast tick). #3241
+        12861: 171, 12871: 171, 12881: 171, 12891: 171,
+        12901: 106, 12911: 106, 12919: 106, 12929: 106,
+        12939: 183, 12951: 183, 12963: 183, 12975: 183,
+        12987: 178, 12999: 178, 13011: 178, 13023: 178,
         // Capture: Undead Grasp.
         21832: 5030,
         // OSRS Wiki List of sound IDs, Surge casts.
         21876: 4028, 21877: 4030, 21878: 4025, 21879: 4032,
+        // Captures (rsprox 435, 1545): Tele Block cast.
+        12445: 202,
     };
     /** Live plays a spell's cast sound for everyone but the caster as an area sound this far round the caster. */
     public static readonly CAST_SOUND_RADIUS = 10;
@@ -69,6 +73,8 @@ export class MagicCombatMethod extends CombatMethod {
         21832: 5055,
         // OSRS Wiki List of sound IDs, Surge impacts.
         21876: 4027, 21877: 4029, 21878: 4026, 21879: 4031,
+        // Captures (rsprox 435, 1545): Tele Block landing. No recording shows its splash; it keeps the usual one.
+        12445: 203,
     };
 
     public type(): CombatType {
@@ -283,7 +289,7 @@ export class MagicCombatMethod extends CombatMethod {
         if (spell != null) {
             const castSound = MagicCombatMethod.castSoundFor(spell);
             if (castSound != null) {
-                MagicCombatMethod.sendCastSound(character, castSound);
+                this.sendCastSound(character, target, castSound);
             }
             if (MagicCombatMethod.MAGIC_CAST_DEBUG) {
                 const casterName = character.isPlayer()
@@ -306,14 +312,25 @@ export class MagicCombatMethod extends CombatMethod {
     }
 
     /**
-     * A player caster hears the cast as a private synth (rsprox_transcripts/238/01224.txt: synth_sound 171 for
-     * the recording's own casts, no area copy); everyone else nearby hears a range-10 area sound at the caster's
-     * tile (234/03277.txt tick 5209: another player's Ice Barrage, sound_area 171 range=10; 234/03275.txt tick
-     * 681: an NPC's Weaken, sound_area 3011 range=10).
+     * A player's spell is heard as `Sounds.playAttackSound` says: the caster's own synth on an npc, and
+     * one area sound for everyone on a player (rsprox 227/01833: synth 171 for the recording's own casts;
+     * 234/03277 tick 5209: an Ice Barrage on a player, sound_area 171 range=10). An npc's cast is a
+     * range-10 area sound at its tile (234/03275 tick 681: Weaken, sound_area 3011 range=10).
      */
-    private static sendCastSound(character: Mobile, sound: Sound): void {
-        const caster = character.isPlayer() ? character.getAsPlayer() : undefined;
-        if (caster) Sounds.sendSound(caster, sound);
+    protected sendCastSound(character: Mobile, target: Mobile, sound: Sound): void {
+        if (!character.isPlayer()) {
+            Sounds.playAreaSoundAt(character, sound, MagicCombatMethod.CAST_SOUND_RADIUS);
+        } else if (character.isSpecialActivated()) {
+            MagicCombatMethod.sendPrivateAndAreaCastSound(character, sound);
+        } else {
+            Sounds.playAttackSound(character, target, sound);
+        }
+    }
+
+    /** The caster's own synth, and an area sound at their tile for everyone else nearby. */
+    public static sendPrivateAndAreaCastSound(character: Mobile, sound: Sound): void {
+        const caster = character.getAsPlayer();
+        Sounds.sendSound(caster, sound);
         const at = character.getLocation?.();
         if (!at) return;
         Sounds.playAreaSound({

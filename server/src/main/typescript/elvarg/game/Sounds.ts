@@ -1,4 +1,5 @@
 import { Player } from '../game/entity/impl/player/Player'
+import type { Mobile } from '../game/entity/impl/Mobile'
 import { Sound } from '../game/Sound'
 import { World } from './World'
 export class Sounds {
@@ -93,6 +94,23 @@ export class Sounds {
             delay: sound.getDelay(),
             radius,
         });
+    }
+
+    /** Live plays an attack on a player as an area sound this far round the attacker's tile. */
+    public static readonly PLAYER_ATTACK_SOUND_RADIUS = 10;
+
+    /**
+     * A player's swing, shot or cast, as live delivers it. On an npc it is the attacker's private synth
+     * and nobody else hears it (rsprox 458 tick 33, whip). On a player it is one area sound at the
+     * attacker's tile, which the attacker hears too, with no synth (rsprox 1592 tick 450, 2787 tick 413,
+     * 3277 tick 2007). A special attack, and an npc's attack, keep their own delivery. #3241
+     */
+    public static playAttackSound(attacker: Mobile, target: Mobile, sound: Sound): void {
+        if (attacker.isPlayer() && target?.isPlayer?.() && !attacker.isSpecialActivated()) {
+            Sounds.playAreaSoundAt(attacker, sound, Sounds.PLAYER_ATTACK_SOUND_RADIUS);
+            return;
+        }
+        Sounds.sendSound(attacker, sound);
     }
 
     public static playAreaSound(options: {

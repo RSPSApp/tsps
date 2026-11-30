@@ -322,7 +322,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   }
 
   // Tree Gnome Stronghold main gate: one 5x2 loc (190, face 2) opens into two
-  // nameless 2x2 leaves (191/192), leaving the centre tile clear.
+  // nameless 2x2 leaves (191/192), leaving the centre tile clear. A click is areas/GrandTree's
+  // (live's pass-through); this swing is what a door:open request gets.
   COMPOSITE_DOOR_OPENINGS = new Map([
     [O.GATE_16, [[191, 0, 0, 2], [192, 3, 0, 0]]],
     // shortcut: the cabinet house's nameless open leaf swings east to keep its

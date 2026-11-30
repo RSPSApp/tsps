@@ -1,6 +1,6 @@
 // From server/: node --test tests/sins-qh-actions.test.cjs (after yarn build).
 // Focused Sins native18 QH-action contracts: prerequisite, Vanescula ntch-j,
-// long-vine 38004 use, valve 187:3 menu, enchant-ruby tablet.
+// valve 187:3 menu, enchant-ruby tablet. Ivan's trek (the long vine) is in sins-ivan-trek.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -162,26 +162,6 @@ test('Sins login keeps the capture-zero lab bit clear', () => {
   h.hooks.onPlayerLogin[0]({ player: p });
   assert.equal(p.log.some(row => row[0] === 'sendVarbit' && row[1] === 13719), false,
     'capture 1637 never sets 13719, so login must not publish it');
-});
-
-test('Sins canonical long vine uses branch 38004 then swings 38005', () => {
-  const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 36);
-  p.attrs.set('quest.sins_of_the_father.bits', 0);
-  p.items.set(7777, 1);
-  const use = { player: p, itemId: 7777, objectId: 38004, handled: false };
-  h.itemOnObject.forEach(fn => fn(use));
-  assert.equal(use.handled, true);
-  assert.equal(p.items.get(7777) ?? 0, 0, 'long vine is consumed by the branch');
-  assert.equal(p.attrs.get('sins-of-the-father:vine-attached'), true);
-  assert.ok(p.messages.some(text => text.includes('throw the vine up')), 'primary throw/wrap message');
-
-  const swing = { player: p, objectId: 38005, handled: false };
-  (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(swing));
-  assert.equal(swing.handled, true);
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 13), 1 << 13, 'swing sets BIT_TREK');
-  assert.deepEqual(p.moves.at(-1), [3437, 3402, 0], 'swing lands on the captured crossing tile');
 });
 
 test('Sins valve Turn opens the 187:3 numeric menu and applies the chosen value', () => {

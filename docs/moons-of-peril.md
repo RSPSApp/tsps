@@ -358,7 +358,7 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Grubby sapling (`pmoon_grub_sapling`, 51365) Collect-from | Two ticks after arriving: `hunting_searching_bushes_norestart` (13149), sound 7925, a moonlight grub; sometimes two (a sound each), "Your hunting knowledge allows you to find an extra grub."; 0.05 Hunter xp per level for each grub; any number of grubs may be held. "Your inventory is too full to hold any more grubs." | capture 1693 tick 2062; capture 1104 (rev 237) for the animation (rec 1693, rev 226, sent 10792, a thrall walk in the rev 242 cache); Wiki (xp) |
 | Pestle and mortar on a grub | `human_herbing_grind_restart`, sound 2608 (delay 25), paste; sometimes two grubs at once, "Your herblore knowledge allows you to crush an extra grub." | capture |
 | Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). | capture (11 makes) |
-| River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. Fish (`pmoon_fish`, spotanim 2799) swim down a random lane every 2 ticks in two legs (90 and 80 cycles); one reaching the net's lane is a raw bream (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones); Wiki; the rev 241 locs and varbits; lane timing and the roll's odds: estimates |
+| River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. Fish (`pmoon_fish`, spotanim 2799) set off every 2 ticks in two legs (90 and 80 cycles), the second 3 ticks after the first, starting, turning and ending each in a column picked on its own (capture 1693; the southern spot's river bends, so its first leg starts 4 columns east of the lanes); the end column is the fish's lane, and one reaching the net's lane is a raw bream (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones; 1693's fish); Wiki; the rev 241 locs and varbits; the catch tick and the roll's odds: estimates |
 | Food | `food.json`: cooked bream heals the lower of Cooking/3 and Fishing/3, to the nearest ("You eat the bream.", capture); cooked moss lizard the lower of Cooking/3 and Hunter/2, rounded down. | Wiki; capture |
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
 | Leaving Neypotzli | Bream, moss lizards, grubs, paste and sulphurous essence go and moonlight potions turn into vials of water: "The resources from Neypotzli fizzle to dust as they are severed from its magic." Checked on every map square crossed and at login; a copy of Neypotzli counts as Neypotzli. Neypotzli is the caverns (x 1344-1535, y 9536-9727, plane 0) and the antechamber (x 1408-1471, y 9600-9663, plane 1). | capture (essence: local 1001301 tick 2048, rev 237); Wiki |
@@ -469,8 +469,26 @@ player stands on, with one of the pull sounds 4043-4046. Next to the target the 
 Eyatlalli's scene instead. Fitting every click of the capture gives a 3x3 around (1485, 9694) or
 (1485, 9695): found from 1484,9694, a pull from 1484,9692 and 1487,9695. The server uses the first.
 Not captured: a click level with the target on the talisman's axis (the first direction is
-used), the pushback and Eyatlalli's spawn animation on success (ExactMove of 2, 3 tiles, NPC
-animation 10996, sound 3201), and whether the target differs per player (the Wiki says it does).
+used) and whether the target differs per player (the Wiki says it does).
+
+Found (ticks 1921-1947): NPC 12866 appears at (1483, 9692) with animation 10996 and sounds 4045 and
+3201, and the player is thrown to (1482, 9691) (animation 9799 over 60 cycles). She talks two ticks
+later; the screen shakes (sound 1678) at "The screen shakes briefly."; she leaves with animation
+10998 and is gone two ticks later. In the antechamber she is NPC 12867 at (1443, 9633, 1), from
+Jessamine's "Argh!" (`pmoon_quest` 20) with animation 10996. 12866 and 12867 are `pmoon_quest`
+multinpcs that show as `Eyatlalli` (12869) but carry the nagua's size 3 and idle 10995, which 12869
+lacks.
+
+## Perilous Moons: the Eclipse Moon meeting
+
+The first use of the Eclipse statue in the quest (stage 28) plays capture 1693 ticks 3150-3184 before
+the fight, in the player's own copy of the 13 x 13 chunks from (1424, 9584): the Moon (13019) at
+(1486, 9630) and Zuma (12859) walking up to it, the captured camera track, the Moon's strike
+(animation 11022) throwing Zuma back, and the player's "Get out of here!". The stage goes to 29 and
+the player is put in the arena. `Arena.MoonsOfPeril.js` offers the way in as
+`moons-of-peril:before-enter`. Ours: Zuma takes no hitsplat; world clicks, movement keys and Esc are
+not taken while it plays (no capture closes it). Leaving mid-scene (a logout) keeps
+stage 28, so it plays again.
 
 ## Open questions
 

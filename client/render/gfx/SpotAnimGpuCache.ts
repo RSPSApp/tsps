@@ -38,13 +38,15 @@ export class SpotAnimGpuCache {
         programKey: string,
         program: any,
         frameCycle: number = 0,
+        projectile: boolean = false,
     ): SpotAnimGpuRecord | undefined {
         if (!program) return undefined;
 
         const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
         const frame = `${frameIdx | 0}${cycleKey}`;
         const pass = transparent ? 1 : 0;
-        const key = `${spotId | 0}|${frame}|${pass}|${SPOT_ANIM_GPU_CACHE_VERSION}`;
+        const use = projectile ? "|p" : "";
+        const key = `${spotId | 0}|${frame}|${pass}|${SPOT_ANIM_GPU_CACHE_VERSION}${use}`;
         let entry = this.entries.get(key);
         if (entry) {
             this.entries.delete(key);
@@ -55,6 +57,7 @@ export class SpotAnimGpuCache {
                 frameIdx | 0,
                 transparent,
                 frameCycle | 0,
+                projectile,
             );
             if (!geom || (geom.indices.length | 0) <= 0) return undefined;
 

@@ -377,7 +377,7 @@ test("multi-version NPCs: each place has its own version, and quest stages are l
   assert.deepEqual([ids(2415, 4451), ids(2410, 4456)], [[5843], [5844]], "Zanaris's grey and light-grey sheep");
   // Varrock's Primio is the multi-NPC live spawns (13371, vmq2_first_travel picks 12886/12887/12888;
   // rev 242 capture tick 408), so she has no Travel before the first trip is agreed.
-  assert.deepEqual([ids(1703, 3142), ids(3277, 3411)], [[12889], [13371]], "Primio at both ends of his route");
+  assert.deepEqual([ids(1702, 3141), ids(3277, 3411)], [[12889], [13371]], "Primio at both ends of his route");
 });
 
 test("pairs closest first: a Wiki spawn on an existing one isn't added on top of it", () => {

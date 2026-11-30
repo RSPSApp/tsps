@@ -262893,7 +262893,7 @@
                 {
                   "type": "line",
                   "speaker": "Mysterious ghost",
-                  "text": "Ah, yer misunderstand me [lad/lass], I wasn't generalising about the whole dwarf species, I had just stolen a bundle of jewels from a very specific group of dwarves who happened to have an odious stench about them!"
+                  "text": "Ah, yer misunderstand me. I wasn't generalising about the whole dwarf species, I had just stolen a bundle of jewels from a very specific group of dwarves who happened to have an odious stench about them!"
                 },
                 {
                   "player": "Oh. Well I guess that's okay then. Please continue."
@@ -263325,7 +263325,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "WBDQro"
+                      "branch": "p8droL"
                     }
                   ],
                   "id": "O5o4S0"
@@ -263384,7 +263384,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "WBDQro"
+              "branch": "p8droL"
             }
           ],
           "id": "M9_fir"
@@ -264407,7 +264407,7 @@
                 {
                   "type": "line",
                   "speaker": "Mysterious ghost",
-                  "text": "But the god wars were another story entirely..."
+                  "text": "But the God Wars were another story entirely..."
                 },
                 {
                   "player": "But... I don't understand... If it was Zamorak who used the weapon, then why was it only you who were cursed?"
@@ -264706,11 +264706,16 @@
           "type": "end"
         }
       ],
-      "WBDQro": [
+      "p8droL": [
         {
           "type": "line",
           "speaker": "Mysterious ghost",
           "text": "Well, she was always sickeningly obedient to Saradomin, so I would expect her to have run to some great place of worship of him if she was affected by the curse to try and gain his blessing."
+        },
+        {
+          "type": "line",
+          "speaker": "Mysterious ghost",
+          "text": "I suggest you search the larger temples to his honour."
         },
         {
           "player": "Okay, well I'll try and find her for you then."
@@ -414608,6 +414613,15 @@
                               ]
                             },
                             {
+                              "text": "Can I buy a few impling jars?",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "elnock:buy-jars"
+                                }
+                              ]
+                            },
+                            {
                               "text": "Thanks, I'll get going.",
                               "steps": [
                                 {
@@ -414625,6 +414639,15 @@
                         {
                           "type": "call",
                           "branch": "elnock:ask-equipment"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Can I buy a few impling jars?",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "elnock:buy-jars"
                         }
                       ]
                     }
@@ -415336,6 +415359,133 @@
               ]
             }
           ]
+        }
+      ],
+      "elnock:buy-jars": [
+        {
+          "player": "Can I buy a few impling jars?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player already purchased 10 jars for the day:",
+          "steps": [
+            {
+              "npc": "You've already purchased 10 jars today, that's enough. Please come back tomorrow if you'd like to buy more."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "_D5iJJ"
+        },
+        {
+          "npc": "I usually prefer trading these jars for implings, but if you desperately need them I'm willing to sell you up to 10 jars per day."
+        },
+        {
+          "npc": "I will sell these jars for 2,000 coins each. How many would you like to purchase?"
+        },
+        {
+          "type": "input",
+          "text": "How many jars would you like to purchase? (1-[number of available jars])",
+          "id": "nXXs7J"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is 0:",
+          "steps": [
+            {
+              "npc": "My time is valuable, please give me a serious offer next time."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "53Ut-5"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is between 1 and the number of available jars:",
+          "steps": [
+            {
+              "npc": "So you would like to purchase [number] [jar/jars], costing you a total of [number] coins. Is that correct?"
+            },
+            {
+              "type": "choice",
+              "options": [
+                {
+                  "text": "Yes",
+                  "steps": [
+                    {
+                      "type": "condition",
+                      "text": "If the player does not have enough coins:",
+                      "steps": [
+                        {
+                          "npc": "You don't seem to have brought enough coins, please come back with [number] coins if you'd like to buy the jars."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "HTtzLX"
+                    },
+                    {
+                      "type": "condition",
+                      "text": "If the player has enough coins:",
+                      "steps": [
+                        {
+                          "npc": "Here you go. You can come back if you need more and tomorrow I will have another 10 jars ready for purchase."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "S43wnV"
+                    },
+                    {
+                      "type": "condition",
+                      "text": "If the input is the amount of jars available:",
+                      "steps": [
+                        {
+                          "npc": "Here you go. If you need some more I'll have 10 new jars ready for purchase tomorrow."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ],
+                      "id": "P-dOXi"
+                    }
+                  ]
+                },
+                {
+                  "text": "No",
+                  "steps": [
+                    {
+                      "npc": "My time is valuable, please give me a serious offer next time."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "id": "RAupkr"
+        },
+        {
+          "type": "condition",
+          "text": "If the input is more than the amount of jars available:",
+          "steps": [
+            {
+              "npc": "That's too many, I can let you purchase a maximum of [number] jars for a total of [number] coins today."
+            },
+            {
+              "type": "action",
+              "text": "(Continues from input prompt above.)",
+              "id": "HFK9OP"
+            }
+          ],
+          "id": "gY5Fr3"
         }
       ]
     }

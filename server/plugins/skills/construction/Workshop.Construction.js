@@ -1,7 +1,9 @@
 "use strict";
 
-const { api, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, StatementDialogue } = require("./Core.Construction");
+const { api, Animation, CountdownTask, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, TaskManager } = require("./Core.Construction");
 const House = require("./House.Construction");
+const Ids = require("./Ids.Construction");
+const Menu = require("./Menu.Construction");
 const WORKSHOP = require("./data/workshop.json");
 
 const TOOL_STORES = new Map(Object.entries(WORKSHOP.toolStores)
@@ -74,6 +76,81 @@ function make(player, label) {
   player.getSkillManager().addExperiences(Skill.CRAFTING, CLOCKMAKER.experience);
 }
 
+// Heraldry stands (rsprox.net rec 2599, rev 229; see docs/construction.md, "Heraldry stands"). Each
+// stand's option opens the same cache list, with what that stand can't make struck through: the
+// pluming stand paints helmets, the shield easel helmets and kiteshields, the banner easel all
+// seven. The crest is the one Sir Renitee assigned (`sir-renitee:crest`).
+const HERALDRY_TITLE = "What would you like to make?";
+const NO_CREST = "You must speak to the chief herald of Falador before you can make heraldic items.";
+const NOT_HERE = "You can't do that here.";
+// Sir Renitee's crests, in his order, with the cache's name for each in the items' gamevals.
+const CREST_KEYS = {
+  "Shield of Arrav": "arrav", Asgarnia: "asgarnia", "Dorgeshuun symbol": "dorgeshuun", Dragon: "dragon",
+  Fairy: "fairy", Guthix: "guthix", HAM: "ham", Horse: "horse", Jogre: "jogre", Kandarin: "kandarin",
+  Misthalin: "misthalin", Money: "money", Saradomin: "saradomin", Skull: "skull", Varrock: "varrock", Zamorak: "zamorak",
+};
+const REPAIR_STAND_SEQ = Ids.seq("human_use_armour_repair_stand");
+const HELM = { level: 38, experience: 37.5, seq: REPAIR_STAND_SEQ, sound: 2103, made: "You make a helmet in your colours." };
+const SHIELD = { level: 43, experience: 40, seq: REPAIR_STAND_SEQ, sound: 2103, made: "You make a shield with your symbol on." };
+// The list in its recorded order. `needs` names the items used up; `product(crest)` the result.
+const HERALDRY = [
+  { ...HELM, label: "Plumed steel helmet", needs: ["steel_full_helm"], product: (crest) => `poh_helmet_${crest}` },
+  { ...HELM, label: "Plumed adamant helmet", needs: ["adamant_full_helm"], product: (crest) => `poh_helmet_${crest}_adamant` },
+  { ...HELM, label: "Plumed rune helmet", needs: ["rune_full_helm"], product: (crest) => `poh_helmet_${crest}_rune` },
+  { ...SHIELD, label: "Steel heraldic shield", needs: ["steel_kiteshield"], product: (crest) => `poh_shield_${crest}` },
+  { ...SHIELD, label: "Adamant heraldic shield", needs: ["adamant_kiteshield"], product: (crest) => `poh_shield_${crest}_adamant` },
+  { ...SHIELD, label: "Rune heraldic shield", needs: ["rune_kiteshield"], product: (crest) => `poh_shield_${crest}_rune` },
+  // The banner starts a tick after the pick and plays the painting pose (t4573-4575).
+  { label: "Heraldic banner", level: 48, experience: 42.5, needs: ["woodplank", "cloth"], product: (crest) => `poh_banner_${crest}`,
+    seq: Ids.seq("human_use_painting_stand"), sound: 2104, delay: 1,
+    made: "You make a banner with your symbol on.", missing: "You need a wooden plank and a piece of cloth." },
+];
+// How many of the list's rows each stand makes.
+const STANDS = { "Helmet pluming stand": 3, "Painting stand": 6, "Banner making stand": 7 };
+
+function crestKey(player) {
+  const event = { player, crest: null };
+  api.emitCustomEvent("sir-renitee:crest", event);
+  return CREST_KEYS[event.crest] ?? null;
+}
+
+function openHeraldry(event) {
+  const rows = STANDS[event.object?.getDefinition?.()?.getName()];
+  if (!rows || !House.houseFor(event.player)) return false;
+  const { player } = event;
+  const labels = HERALDRY.map((entry, index) => (index < rows ? entry.label : `<str>${entry.label}</str>`));
+  Menu.openMenu(player, HERALDRY_TITLE, labels, (index) => {
+    if (index >= rows) return Menu.refuse(player, Menu.messageBox(NOT_HERE));
+    const entry = HERALDRY[index];
+    if (entry.delay) return TaskManager.submit(new CountdownTask(player.getIndex(), entry.delay, () => paint(player, entry)));
+    paint(player, entry);
+  });
+  return true;
+}
+
+function paint(player, entry) {
+  if (!House.houseFor(player)) return;
+  const crest = crestKey(player);
+  if (!crest) return say(player, NO_CREST);
+  if (player.getSkillManager().getCurrentLevel(Skill.CRAFTING) < entry.level) {
+    return say(player, `You need a Crafting level of ${entry.level} to make that.`);
+  }
+  const needs = entry.needs.map((name) => Ids.obj(name));
+  if (needs.some((id) => !player.getInventory().contains(id))) {
+    if (entry.missing) return say(player, entry.missing);
+    const item = ItemDefinition.forId(needs[0]).getName().toLowerCase();
+    return player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, needs[0], `You need a ${item}.`)));
+  }
+  player.performAnimation(new Animation(entry.seq));
+  for (const id of needs) player.getInventory().delete(id, 1);
+  player.getInventory().adds(Ids.obj(entry.product(crest)), 1);
+  player.getSkillManager().addExperiences(Skill.CRAFTING, entry.experience);
+  TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
+    player.sendMessage(entry.made);
+    player.getPacketSender().sendSound(entry.sound, 0, 0);
+  }));
+}
+
 // Armour repair stand: Bob's repair, cheaper with Smithing (Wiki: cost x (1 - Smithing / 200)).
 function repairAtStand(event) {
   if (event.object?.getDefinition?.()?.getName() !== "Armour repair stand" || !House.houseFor(event.player)) return;
@@ -85,6 +162,9 @@ function repairAtStand(event) {
 function attachWorkshop(api) {
   api.onObjectInteraction("Tools", { Search: searchTools });
   api.onObjectInteraction("Clockmaker's bench", { Craft: craft });
+  api.onObjectInteraction("Helmet pluming stand", { "Make-helmet": openHeraldry });
+  api.onObjectInteraction("Painting stand", { Use: openHeraldry });
+  api.onObjectInteraction("Banner making stand", { Use: openHeraldry });
   api.onItemOnObject(repairAtStand, { noted: false });
 }
 

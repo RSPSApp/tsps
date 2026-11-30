@@ -3866,7 +3866,7 @@
   {"level":0,"name":"Temple Spider","x":1838,"y":9958,"id":8703},
   {"level":0,"name":"Temple Spider","x":1838,"y":9965,"id":8703},
   {"level":0,"name":"Temple Spider","x":1839,"y":9960,"id":8703},
-  {"level":0,"name":"Brother Aimeri","x":1840,"y":9926,"id":8717},
+  {"level":0,"name":"Brother Aimeri","x":1840,"y":9926,"id":8717,"direction":6,"wanderRadius":0},
   {"level":0,"name":"Temple Spider","x":1840,"y":9951,"id":8703},
   {"level":0,"name":"Temple Spider","x":1840,"y":9956,"id":8703},
   {"level":0,"name":"Temple Spider","x":1841,"y":9963,"id":8703},

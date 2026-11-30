@@ -38,9 +38,29 @@ account; with under nine free slots he says to clear some space. His later talk 
 only once the kit has been claimed (rsprox database 1104 goes straight to the menu without either).
 The menus after "Can I catch these
 implings then?" are a dumper correction (osrsreboxed-db) from rsprox database 67 and 1104.
-Live's follow-up menu also has "Can I buy a few impling jars?", left off until jar sales exist.
 What follows the jars and thieving-imps answers in the first conversation is not captured; it ends
 there, as the Wiki's later menu does.
+
+## Buying impling jars
+
+`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on both follow-up menus and his
+later one. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
+
+The conversation is the transcript's. The plugin answers its number prompt and conditions, fills in
+its blanks and makes the sale on "Yes", on the tick the next line shows. Asking for more than is left
+plays "That's too many" and asks again.
+
+From rsprox database 1104 (rev 237, ticks 685-699): the count prompt "How many jars would you like to
+purchase? (1 - 10)", the menu title "Purchase 10 impling jars for 20,000 coins?", and with too little
+room the message "You don't have enough inventory space to do that." and no more chat.
+
+As in that capture, the count prompt, the total line and the menu each come a tick after the click or
+number before them. One difference: live leaves the old box up for the tick before the prompt and
+before the menu, while the dialogue runner closes the chatbox for it.
+
+No capture in the RSProx database shows a sale going through, so what he says then, and the lines for
+0, too many, too few coins and a used-up day, are the Wiki's unverified. So are the singular "jar" in
+the total and the menu title, and any sound a sale makes.
 
 ## Equipment storage
 

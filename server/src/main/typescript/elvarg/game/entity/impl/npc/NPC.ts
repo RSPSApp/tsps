@@ -247,6 +247,11 @@ export class NPC extends Mobile {
     /** OSRS's "full" entity collision: players wait instead of stepping onto this NPC (the Agility Pyramid's moving blocks). */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
+    /**
+     * An NPC that carries on with what it was doing while spoken to: it neither stops walking nor
+     * turns to the player (live's drunk Skippy keeps wandering his beach mid-conversation).
+     */
+    public static readonly IGNORES_CONVERSATION_FLAG = "interaction:ignores-conversation";
 
     public canWalkThroughNPCs(): boolean {
         if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
@@ -294,7 +299,7 @@ export class NPC extends Mobile {
         const target = this.getInteractingMobile();
         const player = target?.isPlayer?.() ? target.getAsPlayer() : null;
         const dialogue = player?.getDialogueManager?.();
-        if (!player || !dialogue?.isActive()) {
+        if (!player || !dialogue?.isActive() || this.hasFlag(NPC.IGNORES_CONVERSATION_FLAG)) {
             this.heldByDialogue = null;
             return false;
         }

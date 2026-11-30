@@ -899,3 +899,221 @@ test("Puro-Puro fixed implings use world spawns, cross wheat and return after a 
     assert.equal(unchangedCount(), 51);
   });
 });
+
+/** A buyer in a real conversation with Elnock: the dialogue runner, his imported transcript and the sales unit. */
+function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
+  const sales = plugin._test.jarSales;
+  const { DialogueManager } = require("../dist/game/model/dialogues/DialogueManager");
+  const { startTranscript } = require("../plugins/quests/QuestRuntime");
+  const items = new Map([[ItemIds.COINS, coins], [ItemIds.BABY_IMPLING_JAR, filled]]);
+  const attributes = new Map(), menus = [], prompts = [], lines = [], messages = [];
+  let amountAction = null;
+  const sender = new Proxy({
+    getChatboxGroupId: () => -1,
+    sendEnterAmountPrompt: (title) => { prompts.push(title); return sender; },
+  }, { get: (target, name) => target[name] ?? (() => sender) });
+  const p = {
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getUsername: () => "Buyer", getDisplayName: () => "Buyer", getPacketSender: () => sender,
+    getDialogueManager: () => manager, sendMessage: (message) => messages.push(message),
+    setEnteredAmountAction: (action) => { amountAction = action; },
+    getEquipment: () => ({ getItems: () => [] }), getLocation: () => FIELD,
+    getInventory: () => ({
+      getAmount: (id) => items.get(id) ?? 0,
+      contains: (id) => (items.get(id) ?? 0) > 0,
+      containsNumber: (id) => (items.get(id) ?? 0) > 0,
+      adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
+      deleteNumber: (id, amount) => items.set(id, items.get(id) - amount),
+      refreshItems() {},
+      // Coins are one stack; jars take a slot each.
+      getFreeSlots: () => 28 - [...items]
+        .reduce((sum, [id, held]) => sum + (id === ItemIds.COINS ? Math.min(held, 1) : held), 0),
+    }),
+  };
+  const manager = new DialogueManager(p);
+  const handlers = new Map();
+  const api = {
+    core,
+    emitCustomEvent: (name, payload) => {
+      for (const handler of handlers.get(name) ?? []) handler(payload);
+      if (name === "npc-dialogue:line" && payload.step.npc !== undefined) lines.push(payload.text);
+    },
+    onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+    onNpcDialogueCondition: (handler) => t.mock.method(PluginManager, "emitNpcDialogueCondition",
+      (event) => handler(event) ?? null),
+    persistAttribute() {},
+    sendMultiChatboxPrompt: (_player, title, ...options) => menus.push({ title, options }),
+  };
+  require("../plugins/minigames/impetuousimpulses/JarSales.ImpetuousImpulses")(api);
+  const tasks = captureTasks(t);
+  /** One game tick: each waiting countdown is a tick long here. */
+  const tick = () => tasks.splice(0).forEach((task) => task.execute());
+  const click = () => manager.advance();
+
+  /** Clicks through lines and ticks until the chat waits on a menu or a number, or ends. */
+  const play = () => {
+    const open = menus.length, asked = prompts.length;
+    for (let steps = 0; steps < 50 && menus.length === open && prompts.length === asked; steps++) {
+      const current = manager.getCurrent();
+      if (current && !current.isSelfAdvancing?.()) click();
+      else if (tasks.length) tick();
+      else return;
+    }
+  };
+  return {
+    attributes, menus, prompts, lines, messages, tick, click,
+    close: () => manager.reset(),
+    start() {
+      startTranscript(api, p, sales.ELNOCK_NPC_ID, sales.PAGE, sales.AFTER_LEARNING,
+        () => [{ type: "call", branch: "elnock:buy-jars" }]);
+    },
+    enter: (amount) => amountAction.execute(amount),
+    jars: () => items.get(ItemIds.IMPLING_JAR) ?? 0,
+    coins: () => items.get(ItemIds.COINS) ?? 0,
+    ask() {
+      this.start();
+      play();
+    },
+    answer(amount) { amountAction.execute(amount); play(); },
+    choose(label) {
+      const { options } = menus.at(-1);
+      options[options.indexOf(label) + 1]();
+      play();
+    },
+  };
+}
+
+test("buying jars asks how many, confirms the total and charges 2,000 a jar", (t) => {
+  const buyer = jarBuyer(t);
+  buyer.ask();
+  assert.deepEqual(buyer.prompts, ["How many jars would you like to purchase? (1 - 10)"]);
+  assert.deepEqual(buyer.lines, [
+    "I usually prefer trading these jars for implings, but if you desperately need them I'm willing to sell you up to 10 jars per day.",
+    "I will sell these jars for 2,000 coins each. How many would you like to purchase?",
+  ]);
+  buyer.answer(3);
+  assert.equal(buyer.lines.at(-1), "So you would like to purchase 3 jars, costing you a total of 6,000 coins. Is that correct?");
+  assert.equal(buyer.menus.at(-1).title, "Purchase 3 impling jars for 6,000 coins?");
+  assert.equal(buyer.jars(), 0, "nothing changes hands before Yes");
+  buyer.choose("Yes");
+  assert.equal(buyer.jars(), 3);
+  assert.equal(buyer.coins(), 94000);
+  assert.equal(buyer.lines.at(-1), "Here you go. You can come back if you need more and tomorrow I will have another 10 jars ready for purchase.");
+  assert.deepEqual(buyer.messages, []);
+});
+
+test("the count prompt, the total line and the menu each wait a tick", (t) => {
+  const buyer = jarBuyer(t);
+  const total = "So you would like to purchase 2 jars, costing you a total of 4,000 coins. Is that correct?";
+  buyer.start();
+  buyer.click(); // past the player's question
+  buyer.click(); // "I usually prefer..."
+  buyer.click(); // "I will sell these jars..."
+  assert.equal(buyer.prompts.length, 0);
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 1);
+  buyer.enter(2);
+  assert.notEqual(buyer.lines.at(-1), total);
+  buyer.tick();
+  assert.equal(buyer.lines.at(-1), total);
+  buyer.click();
+  assert.equal(buyer.menus.length, 0);
+  buyer.tick();
+  assert.equal(buyer.menus.length, 1);
+});
+
+test("closing the chat during a wait stops the sale there", (t) => {
+  const buyer = jarBuyer(t);
+  const toPrompt = () => { buyer.start(); buyer.click(); buyer.click(); buyer.click(); };
+  toPrompt();
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 0, "no prompt");
+  toPrompt();
+  buyer.tick();
+  const said = buyer.lines.length;
+  buyer.enter(2);
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.lines.length, said, "no total line");
+});
+
+test("too many asks again, and ten jars is the day's lot", (t) => {
+  const buyer = jarBuyer(t);
+  const { BOUGHT_ATTRIBUTE } = plugin._test.jarSales;
+  buyer.ask();
+  buyer.answer(3);
+  buyer.choose("Yes");
+  buyer.ask();
+  assert.equal(buyer.prompts.at(-1), "How many jars would you like to purchase? (1 - 7)");
+  buyer.answer(8);
+  assert.equal(buyer.lines.at(-1), "That's too many, I can let you purchase a maximum of 7 jars for a total of 14,000 coins today.");
+  assert.equal(buyer.prompts.length, 3, "the number prompt comes back");
+  buyer.answer(7);
+  assert.equal(buyer.menus.at(-1).title, "Purchase 7 impling jars for 14,000 coins?");
+  buyer.choose("Yes");
+  assert.equal(buyer.jars(), 10);
+  assert.equal(buyer.coins(), 80000);
+  assert.equal(buyer.lines.at(-1), "Here you go. If you need some more I'll have 10 new jars ready for purchase tomorrow.");
+  buyer.ask();
+  assert.equal(buyer.lines.at(-1), "You've already purchased 10 jars today, that's enough. Please come back tomorrow if you'd like to buy more.");
+  assert.equal(buyer.prompts.length, 3);
+  // Yesterday's purchases do not count.
+  buyer.attributes.set(BOUGHT_ATTRIBUTE, { day: "2000-01-01", count: 10 });
+  buyer.ask();
+  assert.equal(buyer.prompts.at(-1), "How many jars would you like to purchase? (1 - 10)");
+});
+
+test("no jars change hands for 0, No, too few coins or too little room", (t) => {
+  const refused = "My time is valuable, please give me a serious offer next time.";
+  const none = jarBuyer(t);
+  none.ask();
+  none.answer(0);
+  assert.equal(none.lines.at(-1), refused);
+  none.ask();
+  none.answer(2);
+  none.choose("No");
+  assert.equal(none.lines.at(-1), refused);
+  assert.deepEqual([none.jars(), none.coins()], [0, 100000]);
+
+  const poor = jarBuyer(t, { coins: 3999 });
+  poor.ask();
+  poor.answer(2);
+  poor.choose("Yes");
+  assert.equal(poor.lines.at(-1), "You don't seem to have brought enough coins, please come back with 4,000 coins if you'd like to buy the jars.");
+  assert.deepEqual([poor.jars(), poor.coins()], [0, 3999]);
+
+  // rsprox database 1104, tick 699: the game message and nothing more from him.
+  const full = jarBuyer(t, { filled: 28 - 1 });
+  full.ask();
+  full.answer(1);
+  const said = full.lines.length;
+  full.choose("Yes");
+  assert.deepEqual(full.messages, [plugin._test.jarSales.NO_ROOM_MESSAGE]);
+  assert.equal(full.lines.length, said);
+  assert.deepEqual([full.jars(), full.coins()], [0, 100000]);
+
+  // Spending the last coin frees their slot for the jar.
+  const exact = jarBuyer(t, { coins: 2000, filled: 27 });
+  exact.ask();
+  exact.answer(1);
+  exact.choose("Yes");
+  assert.deepEqual([exact.jars(), exact.coins(), exact.messages], [1, 0, []]);
+});
+
+test("both follow-up menus offer the jar sales", () => {
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
+  const { BEFORE_LEARNING } = plugin._test.elnock;
+  const { BUY_OPTION, afterPrompt, AFTER_LEARNING, INPUT_STEP } = plugin._test.jarSales;
+  const opening = el.variants[BEFORE_LEARNING].find((step) => step.type === "choice");
+  const followUp = opening.options.find((option) => option.text === "Can I catch these implings then?").steps.at(-1);
+  const second = followUp.options.find((option) => option.text.startsWith("So what's this equipment")).steps.at(-1);
+  for (const menu of [followUp, second]) {
+    const buy = menu.options.find((option) => option.text === BUY_OPTION);
+    assert.deepEqual(buy.steps, [{ type: "call", branch: "elnock:buy-jars" }]);
+  }
+  // What follows the number prompt, replayed after "That's too many".
+  const branch = el.branches["elnock:buy-jars"];
+  const rest = branch.slice(branch.findIndex((step) => step.id === INPUT_STEP) + 1);
+  assert.deepEqual(afterPrompt(el.variants[AFTER_LEARNING]), rest);
+});

@@ -12,8 +12,8 @@ attack cycle, piercing attack, charge bar and lightning in both forms:
 [echo-kalphite-queen.md](echo-kalphite-queen.md); the Kings' shared hitpoints, one attack cycle,
 rotating prayers, poison and enrage: [dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings);
 Dusk (Echo)'s cone, orbs and echoing flames with Dawn and Definitely Not Dusk joining:
-[echo-grotesque-guardians.md](echo-grotesque-guardians.md); the Hunllef's triple prayer, attack
-cycle, tornadoes, floor and two-part death: [echo-corrupted-hunllef.md](echo-corrupted-hunllef.md)).
+`echo-grotesque-guardians.md`; the Hunllef's triple prayer, attack cycle, tornadoes, floor and
+two-part death: `echo-corrupted-hunllef.md`).
 **The other three are placeholders:** each fights exactly like its normal boss; their
 Echo-specific attacks and special mechanics are not implemented. The recordings found were not
 searched exhaustively, so others may exist too. Each boss's module and page says what it keeps.

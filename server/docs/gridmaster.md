@@ -93,7 +93,7 @@ Seen and not copied: the Guardian horn is obj 28769 there, which revision 242 re
 whistle; `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
 not understood.
 
-The Sunlight spear (rsprox 3299, 3285, 3314): varp 4600 is its stacks (+1 an attack, -7 a slam, -1 every 50 idle ticks, 0 on a teleport); Sol Slam is animation 11933, graphic 3079, and sound 10043 a tick later, when the hits land. No source gives a base damage: the recorded hits are rolled, 5 to 205 with none missed, so the slam rolls the player's max hit, +3% per prayer bonus (the Wiki), with no accuracy roll; one case here is ours and unchecked: in single-way land it spares NPCs that are not fighting the player. The stacks do not survive a logout.
+The Sunlight spear (rsprox 3299, 3285, 3314): varp 4600 is its stacks (+1 an attack, -7 a slam, -1 every 50 idle ticks, 0 on a teleport); Sol Slam is animation 11933, graphic 3079, and sound 10043 a tick later, when the hits land. Base damage is the player's max hit, +3% per prayer bonus, typeless (the user's word; the recorded hits are rolled, 5 to 205, none missed): no accuracy roll, no defence or protection prayer; one case here is ours and unchecked: in single-way land it spares NPCs that are not fighting the player. The stacks do not survive a logout.
 
 Still to read: perk and reward-item effects, shops, and the interface events the grid is opened with.
 

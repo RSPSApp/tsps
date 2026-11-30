@@ -54,6 +54,8 @@
     "relicList": { "text": "{league} relics: {relics}", "source": "ours" },
     "relicNone": { "text": "none chosen", "source": "ours" },
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
+    "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
+    "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
     "foragerFound": { "text": "You find a herb whilst gathering and stash it in your Forager's Pouch.", "source": "rsprox 237/01098 (spam); 'You find some herbs whilst gathering and stash them in your Forager's Pouch.' when one action finds several" },
     "foragerHolds": { "text": "You look in your forager's pouch and see:", "source": "rsprox 237 (Check: this line, then one '{amount} x {herb}' line per herb)" },
@@ -103,6 +105,7 @@
     "recallSaved": { "text": "The crystal remembers this moment.", "source": "ours" },
     "recallCannotSave": { "text": "The crystal can't remember this place.", "source": "ours" },
     "recallNothing": { "text": "The crystal remembers nothing yet.", "source": "ours" },
+    "recallRub": { "text": "You rub the Crystal of echoes and it brings you back to a place you remember.", "source": "rsprox Grid Master worlds, rev 234 (3277)" },
     "recallMemory": { "text": "The crystal remembers {x}, {y} (plane {z}): {hitpoints} Hitpoints, {prayer} Prayer and {special}% special attack.", "source": "ours" },
     "bankersNoteNoted": { "text": "You note {amount} x {item}.", "source": "ours" },
     "bankersNoteUnnoted": { "text": "You unnote {amount} x {item}.", "source": "ours" },
@@ -417,14 +420,16 @@
     },
     "arcaneGrimoire": {
       "item": "Arcane grimoire",
+      "messageColours": { "default": "20c2fe", "6": "FE206A" },
       "options": { "change": "Change Spellbook", "previous": "Previous Spellbook", "check": "Check Previous" },
       "spellbooks": [
-        { "key": "NORMAL", "name": "Standard" },
+        { "key": "NORMAL", "name": "Standard", "said": "standard" },
         { "key": "ANCIENT", "name": "Ancient" },
         { "key": "LUNAR", "name": "Lunar" },
         { "key": "ARCEUUS", "name": "Arceuus" }
       ],
       "messages": {
+        "changed": { "text": "The <col={colour}>Arcane grimoire</col> refreshes your memory of the <col={colour}>{book}</col> spellbook.", "source": "rsprox Grid Master worlds, rev 234 (3278, 3280), and Demonic Pacts, rev 237/238 (237/01107), for each league's colour; live writes the standard book's name in lower case" },
         "choose": { "text": "Choose a spellbook", "source": "ours" },
         "cancel": { "text": "Cancel", "source": "ours" },
         "notLeague": { "text": "Only a league character can use the grimoire.", "source": "ours" },

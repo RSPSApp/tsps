@@ -44,9 +44,9 @@ function strike(attacker, target, tile, maximum, random = Math.random) {
   }
 }
 
-function graphic(gameval) {
+function graphic(gameval, delay = 0) {
   const { CacheDefinitions, Graphic } = Common.core;
-  return Graphic.atHeight(CacheDefinitions.getSpotanimId(gameval), 0);
+  return Graphic.atHeight(CacheDefinitions.getSpotanimId(gameval), 0, delay);
 }
 
 function sound(player, id, delay = 0) {
@@ -122,6 +122,19 @@ function teleported({ player }) {
   if (player && stacks(player)) { setStacks(player, 0); decays.get(player)?.stop(); }
 }
 
+/** The slam's dust: eight rays of `reach` tiles from the player, the graphic a tile further out arriving later (rsprox 3299). */
+function sendRays(player) {
+  const { Location } = Common.core;
+  const { reach, rays } = weapons.sunlightSpear;
+  const at = player.getLocation();
+  for (const [name, [dx, dy]] of Object.entries(rays.directions)) {
+    for (let step = 1; step <= reach; step++) {
+      const tile = new Location(at.getX() + dx * step, at.getY() + dy * step, at.getZ());
+      player.getPacketSender().sendGlobalGraphic(graphic(`${rays.graphic}${name}`, rays.delays[step - 1]), tile);
+    }
+  }
+}
+
 /** Sol Slam: the stacks pay for a hit on every NPC in reach, rolled up to the max hit plus 3% per prayer bonus. */
 function solSlam(player, random = Math.random) {
   const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task, HitDamage, HitMask } = Common.core;
@@ -131,6 +144,7 @@ function solSlam(player, random = Math.random) {
   restartDecay(player);
   player.performAnimation(new Common.core.Animation(Common.core.CacheDefinitions.getSeqId(spear.animation)));
   player.performGraphic(graphic(spear.graphic));
+  sendRays(player);
   const prayer = player.getBonusManager().getOtherBonus()[BonusManager.PRAYER] ?? 0;
   const maximum = Math.floor(DamageFormulas.sourceMaxHit(player, CombatType.MELEE) * (1 + spear.prayerShare * prayer));
   const at = player.getLocation();

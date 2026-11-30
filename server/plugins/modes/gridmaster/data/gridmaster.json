@@ -176,7 +176,7 @@
         "special": { "charge": "fx_khopesh_lightning_special", "sound": { "id": 9918, "delay": 0 } },
         "strike": { "graphic": "fx_khopesh_lightning_special_extra", "sound": { "id": 6182, "delay": 30 } }
       } },
-    "sunlightSpear": { "item": "weapon_of_sol", "varp": 4600, "maxStacks": 20, "cost": 7, "decayTicks": 50, "reach": 3, "prayerShare": 0.03, "animation": "league_5_spear_shield_special", "graphic": "league_5_shieldslam_special", "sound": { "id": 10043, "delay": 0 }, "delayTicks": 1, "needStacks": "You need 7 Sunlight stacks to do that." },
+    "sunlightSpear": { "item": "weapon_of_sol", "varp": 4600, "maxStacks": 20, "cost": 7, "decayTicks": 50, "reach": 3, "prayerShare": 0.03, "animation": "league_5_spear_shield_special", "graphic": "league_5_shieldslam_special", "rays": { "graphic": "league_5_shieldslam_dust_travel_", "delays": [30, 40, 50], "directions": { "north": [0, 1], "northeast": [1, 1], "east": [1, 0], "southeast": [1, -1], "south": [0, -1], "southwest": [-1, -1], "west": [-1, 0], "northwest": [-1, 1] } }, "sound": { "id": 10043, "delay": 0 }, "delayTicks": 1, "needStacks": "You need 7 Sunlight stacks to do that." },
     "dogsword": { "item": "echo_godsword", "drain": 50, "animation": "leagues_5_godsword_special", "graphic": "league_5_godsword_spotanim", "sound": 9900, "effects": ["BANDOS_GODSWORD", "ZAMORAK_GODSWORD", "SARADOMIN_GODSWORD", "ANCIENT_GODSWORD"] }
   },
   "_unlock": "Recorded on Grid Master worlds (rsprox rev 234: 3270-3285) for every claim and for binding a scroll: the animation, a graphic at that height (xp for XP rewards, Event lamps and scrolls; mastery for combat masteries; relic for the rest), sound and delay pairs, and ticks to the message box.",

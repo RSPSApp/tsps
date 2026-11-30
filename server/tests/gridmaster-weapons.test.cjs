@@ -19,6 +19,7 @@ let secondary = true;
 const core = {
   CacheDefinitions, ItemIdentifiers,
   Equipment: { WEAPON_SLOT: 3 },
+  Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
   CombatType: { MELEE: "melee", RANGED: "ranged" },
   CombatFactory: { canAttackSecondaryTarget: () => secondary },
   HitDamage: class { constructor(damage) { this.damage = damage; } setSource() { return this; } },
@@ -126,7 +127,7 @@ test("Sunlight spear: stacks per attack (20 at most), Sol Slam costs 7 and hits 
     DamageFormulas: { sourceMaxHit: () => 100 },
     BonusManager: { PRAYER: 3 },
     Animation: class { constructor(id) { this.id = id; } },
-    Graphic: { atHeight: (id) => id },
+    Graphic: { atHeight: (id, height, delay) => ({ id, delay, valueOf: () => id }) },
   });
   const hits = [];
   const near = mobile(12, 10, hits);
@@ -142,9 +143,10 @@ test("Sunlight spear: stacks per attack (20 at most), Sol Slam costs 7 and hits 
     getLocalNpcs: () => [near, edge, far, dead],
     getCombat: () => ({ getTarget: () => null }),
     getBonusManager: () => ({ getOtherBonus: () => [0, 0, 0, 10] }),
-    getPacketSender: () => ({ sendConfig: (id, value) => log.push(["varp", id, value]), sendSoundEffect: (id) => log.push(["sound", id]) }),
+    getPacketSender: () => ({ sendConfig: (id, value) => log.push(["varp", id, value]), sendSoundEffect: (id) => log.push(["sound", id]),
+      sendGlobalGraphic: (gfx, tile) => rays.push([gfx.id, gfx.delay, tile.x, tile.y]) }),
     performAnimation: (animation) => log.push(["anim", animation.id]),
-    performGraphic: (id) => log.push(["gfx", id]),
+    performGraphic: (gfx) => log.push(["gfx", gfx.id]),
     sendMessage: (text) => log.push(["msg", text]),
   };
   for (let n = 0; n < 25; n++) Weapons.addStack({ attacker: player, combatType: "melee" });
@@ -152,10 +154,15 @@ test("Sunlight spear: stacks per attack (20 at most), Sol Slam costs 7 and hits 
   Weapons.addStack({ attacker: player, combatType: "ranged" });
   assert.equal(Weapons.stacks(player), 20);
   log.length = 0;
+  const rays = [];
   const tasksBefore = tasks.length;
   Weapons.solSlam(player, () => 0.999);
   assert.equal(Weapons.stacks(player), 13);
   assert.deepEqual(log.slice(0, 3), [["varp", 4600, 13], ["anim", 11933], ["gfx", 3079]]);
+  const id = (name) => CacheDefinitions.getSpotanimId(`league_5_shieldslam_dust_travel_${name}`);
+  assert.equal(rays.length, 24, "eight rays of three tiles");
+  assert.deepEqual(rays.filter((ray) => ray[0] === id("north")), [[id("north"), 30, 10, 11], [id("north"), 40, 10, 12], [id("north"), 50, 10, 13]]);
+  assert.deepEqual(rays.filter((ray) => ray[0] === id("southwest")).map((ray) => ray.slice(1)), [[30, 9, 9], [40, 8, 8], [50, 7, 7]]);
   tasks.at(-1).execute();
   assert.ok(tasks.length > tasksBefore);
   assert.deepEqual(log.at(-1), ["sound", 10043]);

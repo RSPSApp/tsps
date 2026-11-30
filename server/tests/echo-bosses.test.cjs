@@ -83,13 +83,24 @@ test('each Echo wears its stub\'s whole model list without the normal recolours,
   assert.deepEqual(dressed('grotesque-guardians', 'dusk-death', 'gargboss_dusk_death').models, [60407]);
   assert.deepEqual(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').models, [60404]);
   assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk-death', 'gargboss_dusk_death'),
-    { name: 'Definitely Not Dusk', combatLevel: 328, models: [60407], recolours: [] });
+    { name: 'Definitely Not Dusk', combatLevel: 248, models: [60407], recolours: [] });
   // No NPC stub: the single Echo model the League Areas panel draws (leagues_echo_bosses struct).
   assert.deepEqual(dressed('king-black-dragon', 'boss', 'king_dragon'),
     { name: 'King Black Dragon (Echo)', combatLevel: 414, models: [60340], recolours: [] });
   // As live sends her (rsprox.net 1140, 7 of 7): the row's model in place of her body, her 54437, and 60339.
   assert.deepEqual(dressed('amoxliatl', 'boss', 'amoxliatl'),
     { name: 'Amoxliatl (Echo)', combatLevel: 328, models: [60338, 54437, 60339], recolours: [] });
+});
+
+test("Definitely Not Dusk fights with his own Echo profile, not Dawn's (Wiki infobox)", () => {
+  Actors.attach(pluginApi());
+  const npc = spawn('gargboss_dusk_phase2_attacking');
+  Actors.dress(npc, 'grotesque-guardians', 'definitely-not-dusk', true);
+  const stats = npc.getCurrentDefinition().getStats();
+  assert.equal(npc.getMaxHitpoints(), 450);
+  assert.deepEqual([stats[0], stats[1], stats[2], stats[3], stats[4]], [200, 140, 100, 140, 140], 'Attack, Strength, Defence, Ranged, Magic');
+  assert.equal(stats[13], 0, 'magic defence +0, where Dawn has +80');
+  assert.equal(variants.bosses['grotesque-guardians'].profiles.dawn.defence_magic, 80);
 });
 
 test('a form change keeps the damage dealt; an unknown role is refused', () => {

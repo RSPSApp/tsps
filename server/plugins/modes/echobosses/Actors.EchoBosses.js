@@ -24,8 +24,7 @@ const variants = require("../../../data/definitions/npc-encounter-variants.json"
  * appearance replaces; `echo` the official Echo stub whose models it wears. KBD and Amoxliatl
  * have no stub: `echoRow` names their `leagues_echo_bosses` row, whose struct holds the single
  * Echo model the League Areas panel draws. `models` is a recorded model list, worn in place of
- * either. `profile` names the Wiki profile when it differs from `role`; `combatLevel` is the level
- * live shows when no profile of its own exists.
+ * either. `profile` names the Wiki profile when it differs from `role`.
  */
 const ROLES = [
   // rsprox.net 1140 (7 of 7): the row's model in place of her body (54438), her 54437, and 60339.
@@ -40,14 +39,13 @@ const ROLES = [
   // third gargoyle is the size-4 Dusk stub's model under its own name and level.
   { boss: "grotesque-guardians", role: "dusk", normal: "gargboss_dusk_phase4", echo: null, models: [60406] },
   { boss: "grotesque-guardians", role: "dawn", normal: "gargboss_dawn_phase1", echo: "league_6_gg_dawn_alive", name: "Dawn" },
-  // The Wiki's Definitely Not Dusk has no generated Echo profile; ours: Dawn's (the same hitpoints, Defence and Ranged).
   { boss: "grotesque-guardians", role: "definitely-not-dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive",
-    name: "Definitely Not Dusk", combatLevel: 248, profile: "dawn" },
+    name: "Definitely Not Dusk" },
   // Their death forms wear the death stubs' models, as live sends them at the smash.
   { boss: "grotesque-guardians", role: "dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death", name: "Dusk (Echo)", profile: "dusk" },
   { boss: "grotesque-guardians", role: "dawn-death", normal: "gargboss_dawn_death", echo: "league_6_gg_dawn_death", name: "Dawn", profile: "dawn" },
   { boss: "grotesque-guardians", role: "definitely-not-dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death",
-    name: "Definitely Not Dusk", combatLevel: 328, profile: "dawn" },
+    name: "Definitely Not Dusk", profile: "definitely-not-dusk" },
   { boss: "hespori", role: "boss", normal: "hespori", echo: "league_6_hespori" },
   { boss: "kalphite-queen", role: "ground", normal: "kalphite_queen", echo: "league_6_kalphite_queen" },
   { boss: "kalphite-queen", role: "air", normal: "kalphite_flyingqueen", echo: "league_6_kalphite_flyingqueen" },
@@ -90,8 +88,7 @@ function profileOf(entry) {
  */
 function typeCustomisation(entry, normal, echo, profile, rowModel) {
   const custom = { name: entry.name ?? `${normal.name} (Echo)` };
-  if (Number.isSafeInteger(entry.combatLevel)) custom.combatLevel = entry.combatLevel;
-  else if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
+  if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
   if (entry.models?.length) {
     custom.models = [...entry.models];
     custom.recolours = [];

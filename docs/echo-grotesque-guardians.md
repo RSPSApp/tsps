@@ -135,8 +135,10 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 - The echoing flames' width rule (0.71 of a tile from the ray), fitted to the recorded lines.
 - The orbs' flight (10 + 5 cycles a tile; recorded 15-50), the trample's minimum (20) and cadence
   (every 4 ticks), the flame hits' minimum (15, the recorded one).
-- Definitely Not Dusk has no generated Echo profile; he takes Dawn's (the same hitpoints, Defence
-  and Ranged; the Wiki gives him 200 Attack, 140 Magic and +0 magic defence) with live's name and level.
+- Definitely Not Dusk fights with his own Echo profile, generated from his Wiki infobox
+  (osrsreboxed-db's encounter variants, RSPSApp/osrsreboxed-db#169): level 248, 450 hitpoints,
+  Attack 200, Magic 140, +0 magic defence, 40% earth weakness. His death form shows the same level
+  (live's showed 328).
 
 ## Recorded difference
 

@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 24 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 51 · untested: 81
+199 quests · ✅ passed: 24 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 52 · untested: 80
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -90,7 +90,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Icthlarin's Little Helper](ictlharins-little-helper/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | Imp Catcher | untested |  |  |  |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
-| In Search of Knowledge | untested |  |  |  |  |
+| [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
 | [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |

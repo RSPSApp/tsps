@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "brimstail-rune-essence-mine-teleport": {"kind": "deed", "event": "runecrafting:brimstail-essence", "count": 1},
     "create-the-colossal-rune-pouch": {"kind": "deed", "event": "runecrafting:pouches-stitched", "count": 1},
     "complete-1-farming-contract": {"kind": "deed", "event": "farming:contract-completed", "atLeast": {"completed": 1}, "count": 1},
     "complete-150-farming-contracts": {"kind": "deed", "event": "farming:contract-completed", "atLeast": {"completed": 150}, "count": 1},
@@ -129,6 +130,8 @@
     "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
   },
   "5": {
+    "cut-the-swaying-tree": {"kind": "deed", "event": "fremennik-trials:branch-cut", "count": 1},
+    "brimstail-rune-essence-mine-teleport": {"kind": "deed", "event": "runecrafting:brimstail-essence", "count": 1},
     "smith-shayzien-1": {"kind": "produce", "items": ["Shayzien helm (1)", "Shayzien platebody (1)", "Shayzien greaves (1)", "Shayzien gloves (1)", "Shayzien boots (1)"], "count": 1},
     "create-the-colossal-rune-pouch": {"kind": "deed", "event": "runecrafting:pouches-stitched", "count": 1},
     "complete-1-farming-contract": {"kind": "deed", "event": "farming:contract-completed", "atLeast": {"completed": 1}, "count": 1},
@@ -310,6 +313,9 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
+    "sell-some-silk-to-a-silk-trader": {"kind": "deed", "event": "silk-merchant:sold", "count": 1},
+    "cut-the-swaying-tree": {"kind": "deed", "event": "fremennik-trials:branch-cut", "count": 1},
+    "brimstail-rune-essence-mine-teleport": {"kind": "deed", "event": "runecrafting:brimstail-essence", "count": 1},
     "mine-1000-ancient-essence": {"kind": "deed", "event": "mining:success", "items": ["Ancient essence"], "sum": "amount", "count": 1000},
     "smith-shayzien-1": {"kind": "produce", "items": ["Shayzien helm (1)", "Shayzien platebody (1)", "Shayzien greaves (1)", "Shayzien gloves (1)", "Shayzien boots (1)"], "count": 1},
     "create-the-colossal-rune-pouch": {"kind": "deed", "event": "runecrafting:pouches-stitched", "count": 1},

@@ -102,6 +102,7 @@ function sellSilk(player, price) {
   inventory.delete(ItemIdentifiers.SILK, silk);
   inventory.adds(ItemIdentifiers.COINS, payout);
   clearAgreement(player);
+  api.emitCustomEvent("silk-merchant:sold", { player, amount: silk });
   return silk;
 }
 

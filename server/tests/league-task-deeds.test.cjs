@@ -302,6 +302,17 @@ test("crafting: Ancient essence adds up by amount, any Shayzien (1) piece smithe
   assert.equal(done(f, "create-the-colossal-rune-pouch"), true);
 });
 
+test("single deeds: silk sold, the swaying tree's branch, Brimstail's essence mine teleport", (t) => {
+  const f = pactsCharacter(t);
+  const cases = [["silk-merchant:sold", "sell-some-silk-to-a-silk-trader"], ["fremennik-trials:branch-cut", "cut-the-swaying-tree"],
+    ["runecrafting:brimstail-essence", "brimstail-rune-essence-mine-teleport"]];
+  for (const [event, id] of cases) {
+    assert.equal(done(f, id), false, id);
+    PM.emitCustomEvent(event, { player: f.player });
+    assert.equal(done(f, id), true, id);
+  }
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

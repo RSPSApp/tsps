@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: 88fa75d76 (working tree)
+commit: c0b8fc599
 cache: osrs-242_2026-11-03
 start: checkpoint
 travel: travel_to
@@ -44,7 +44,8 @@ match. The run died twice to the ice trolls and used `::tele` once to recover, s
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 
-- **Source:** working tree on `88fa75d76`, with the corrected Dunstan menu swapped into the dialogue data for the run.
+- **Source:** the code committed as `c0b8fc599`, run before committing on a working tree over `88fa75d76`, with the
+  corrected Dunstan menu swapped into the dialogue data for the run.
   Capture: local rsprox recording of a full playthrough on revision 242, 2026-11-08.
 - **Setup:** Death Plateau and Troll Stronghold completed with `::quest`, `::master`, ordinary supplies spawned
   (climbing boots, weapon, food, games necklace, logs, iron bar, rope, bucket of wax, swamp tar, cake tin); one `::tele`

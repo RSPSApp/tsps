@@ -8,7 +8,7 @@ const { STARTUP_ROUTINES_KEY, validateStartupRoutines } = require("../../bots/ru
 const { deployRoutineBots } = require("../../bots/runtime/Deploy.PlayerBots");
 
 function defaults(api) {
-  return validateStartupRoutines(api.getPluginConfig(STARTUP_ROUTINES_KEY, []));
+  return validateStartupRoutines(api.getPluginConfig(STARTUP_ROUTINES_KEY) ?? []);
 }
 
 function onlineByDeployment(api, runtime) {
@@ -31,7 +31,7 @@ function onlineByDeployment(api, runtime) {
 function configuredNative(api, id, siteOptions) {
   if (typeof siteOptions?.[id] === "boolean") return siteOptions[id];
   switch (id) {
-    case "ai": return api.getPluginConfig("PlayerBots:ai", {})?.enabled === true;
+    case "ai": return api.getPluginConfig("PlayerBots:ai")?.enabled === true;
     case "last-man-standing": return api.getPluginConfig("LastManStanding:seedBots", true) === true;
     default: return true;
   }
@@ -40,7 +40,7 @@ function configuredNative(api, id, siteOptions) {
 function deploymentSnapshot(api, runtime, brainRegistry, store = activation) {
   const schedule = customSchedule(defaults(api), store);
   const online = onlineByDeployment(api, runtime);
-  const allowedSources = api.getPluginConfig("PlayerBots:allowedActivities", null);
+  const allowedSources = api.getPluginConfig("PlayerBots:allowedActivities");
   const nativeDefaults = runtime?.activationDefaults;
   const sourceAllowed = source => !Array.isArray(allowedSources) || allowedSources.includes(source);
   const deployment = (id, name, trigger, configured, count = null) => ({
@@ -98,7 +98,7 @@ function updateDeployment(api, runtime, brainRegistry, body, store = activation,
   configured.set(id, want);
   try { validateStartupRoutines([...configured].map(([routine, size]) => ({ id: routine, count: size }))); }
   catch (error) { throw new HttpError(400, error.message); }
-  const allowed = api.getPluginConfig("PlayerBots:allowedActivities", null);
+  const allowed = api.getPluginConfig("PlayerBots:allowedActivities");
   if (Array.isArray(allowed) && !allowed.includes("developer")) throw new HttpError(403, "This world does not allow developer bot deployments.");
   store.set(id, true, want);
   const online = onlineByDeployment(api, runtime).get(id)?.length ?? 0;

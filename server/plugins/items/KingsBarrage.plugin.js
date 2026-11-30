@@ -207,6 +207,7 @@ function initialize(api) {
 
 module.exports = {
   name: "KingsBarrage",
+  description: "The King's barrage crossbow: in Leagues VI, a second ice bolt that freezes, with a toggle.",
   members: true,
   register(api) {
     initialize(api);

@@ -1261,6 +1261,8 @@ test('a canister hit credits the crew before the death animation can be interrup
     h.player.getInventory().adds(I.FUSE, 1);
     h.itemOnObject(I.FUSE, CANNON);
     h.advance(4);
+    h.player.isPlayer = () => true;
+    h.player.getCombat = () => ({ noteRecordedIn() {}, getHitQueue: () => ({ addPendingDamage() {} }) });
     h.object(CANNON, 'Fire!');
     assert.equal(h.player.getAttribute(CREW_HITS) ?? 0, 0, 'the shot is still in the air');
 

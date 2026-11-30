@@ -1,14 +1,14 @@
 /**
  * Corner Cutter (https://oldschool.runescape.wiki/w/Corner_Cutter_(Raging_Echoes_League)), Raging
  * Echoes' tier 2 relic: Agility actions always succeed, a lap counts twice and pays 25% more, a
- * mark of grace spawns with 10,000 coins, and pyramid tops, Hallowed marks, the Brimhaven arena's
- * tickets and vouchers and Prifddinas crystal shards come doubled (Wiki, and the cache's reward
+ * mark of grace spawns with 10,000 coins, and pyramid tops, Hallowed marks, Brimhaven vouchers
+ * (not the arena's tickets) and Prifddinas crystal shards come doubled (Wiki, and the cache's reward
  * text for the relic).
  *
  * It and Trickster give the Sage's greaves: custom item 50002, a copy of the cache's
  * league_relic_agility_boots under the greaves' live name (this cache calls them Searing boots).
- * Running in them pays Agility XP (Wiki "Sage's greaves"): about every 10 ticks of running, 0.66
- * of the Agility level, the leagues' formula.
+ * Running in them pays Agility XP (Wiki "Sage's greaves", "Trickster"): about every 10 ticks of
+ * running, 2/3 of the Agility level in Trailblazer Reloaded and 0.66 of it in Raging Echoes.
  */
 const Common = require("./Common.LeagueRelics");
 const Hotfoot = require("./Hotfoot.LeagueRelics");
@@ -54,7 +54,10 @@ const runs = Hotfoot.runWatch({
   wears: (player) => player.getEquipment().contains(effect.greaves),
   get ticks() { return effect.runXpTicks; },
   get step() { return effect.runStepTiles; },
-  xp: (player, level) => Math.floor(level * effect.runXpPerLevel),
+  xp: (player, level) => {
+    const [times, over] = effect.runXp[Common.leagueOf(player)];
+    return Math.floor((level * times) / over);
+  },
 });
 
 function watch({ player }) {

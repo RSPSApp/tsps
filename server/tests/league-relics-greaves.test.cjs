@@ -14,6 +14,7 @@ const RELICS = require("../plugins/modes/data/league-relics.json");
 
 let core;
 let CornerCutter;
+let league = 5;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -21,7 +22,7 @@ before(async () => {
   const api = {
     core, onCustomEvent() {},
     emitCustomEvent: (name, payload) => {
-      if (name === "league:profile") payload.league = 5;
+      if (name === "league:profile") payload.league = league;
     },
   };
   require("../plugins/modes/leaguerelics/Common.LeagueRelics").init(api);
@@ -62,13 +63,27 @@ test("every tenth running tick in the greaves pays 0.66 of the Agility level", (
   assert.deepEqual(player.gained, [65]);
 });
 
+test("Trickster's greaves pay two thirds of the Agility level, Trailblazer Reloaded's formula", () => {
+  league = 4;
+  try {
+    const player = runner();
+    player.getAttribute = (key) => (key === "league:relics" ? { 0: 3 } : {});
+    CornerCutter.runs.watch(player);
+    run(player, 0);
+    for (let tick = 0; tick < 10; tick++) run(player, 2);
+    assert.deepEqual(player.gained, [66]);
+  } finally {
+    league = 5;
+  }
+});
+
 test("without Corner Cutter nothing watches", () => {
   const player = runner(false);
   CornerCutter.runs.watch(player);
   assert.equal(CornerCutter.runs.runners.has(player), false);
 });
 
-test("pyramid tops, Hallowed marks, the Brimhaven arena's and Prifddinas shards come doubled", () => {
+test("pyramid tops, Hallowed marks, Brimhaven vouchers and Prifddinas shards come doubled", () => {
   const player = runner();
   const find = (course, name) => {
     const request = { player, course, itemId: core.ItemIdentifiers[name], amount: 1 };
@@ -80,7 +95,8 @@ test("pyramid tops, Hallowed marks, the Brimhaven arena's and Prifddinas shards 
   assert.equal(find("wyrm-basic", "TERMITES"), 1);
   const points = (minigame) => { const request = { player, minigame, points: 5 }; CornerCutter.minigamePoints(request); return request.points; };
   assert.equal(points("hallowed-sepulchre"), 10);
-  assert.equal(points("brimhaven-agility-arena"), 10);
+  assert.equal(points("brimhaven-vouchers"), 10);
+  assert.equal(points("brimhaven-agility-arena"), 5, "the tickets, and the tasks that count them, are not doubled");
   assert.equal(points("pest-control"), 5);
 });
 

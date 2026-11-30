@@ -250,7 +250,10 @@ function takePyramidTop({ player, core, api }) {
   const find = { player, course: "agility-pyramid", itemId: ItemIds.PYRAMID_TOP, amount: 1 };
   api.emitCustomEvent("agility:course-item", find);
   player.getInventory().addItem(new Item(ItemIds.PYRAMID_TOP, 1));
-  for (let n = 1; n < find.amount && !player.getInventory().isFull(); n++) player.getInventory().addItem(new Item(ItemIds.PYRAMID_TOP, 1));
+  let carried = 1;
+  for (; carried < find.amount && !player.getInventory().isFull(); carried++) player.getInventory().addItem(new Item(ItemIds.PYRAMID_TOP, 1));
+  // The floor takes what the inventory can't.
+  if (find.amount > carried) core.ItemOnGroundManager.registerLocation(player, new Item(ItemIds.PYRAMID_TOP, find.amount - carried), player.getLocation().clone());
   player.setAttribute(PYRAMID_TOP_ATTRIBUTE, true);
   player.getPacketSender().sendVarbit(PYRAMID_TOP_VARBIT, 1);
   // In an item box, the top beside the line (rsprox 1757).

@@ -266,7 +266,8 @@ test("server-owned items inherit gameplay and deliver external models before def
   assert.deepEqual(item.getRequirements(), base.getRequirements());
   assert.equal(CacheDefinitions.getItem(custom.id).inventoryActions[0], "Wield");
   assert.equal(CacheDefinitions.hasItem(custom.id), true);
-  assert.equal(CacheDefinitions.hasItem(custom.id + 1), false, "unused custom IDs are not valid items");
+  const unused = Math.max(...CacheDefinitions.getCustomItems().map((row) => row.id)) + 1;
+  assert.equal(CacheDefinitions.hasItem(unused), false, "unused custom IDs are not valid items");
   const delivered = [];
   onLogin({ player: { getPacketSender: () => ({
     sendContentData(source, datasets) {

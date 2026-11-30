@@ -26,7 +26,8 @@ const QUIDAMORTEM_TROLLS = { minX: 1200, maxX: 1260, minY: 3470, maxY: 3530, z: 
 const GREAT_KOUREND = { minX: 1100, maxX: 1900, minY: 3300, maxY: 4200, z: 0 };
 const HOSIDIUS_HOUSE_PORTAL = 8;
 const BLOOD_ALTAR = 27978;
-const FORSAKEN_TOWER_FURNACE = 56366;
+/** lovaquest_tower_furnace: the multiloc Smelt is clicked on once The Forsaken Tower lit it (its lit form is 33504). */
+const FORSAKEN_TOWER_FURNACE = 34591;
 const DENSE_ESSENCE_BOULDER = 27990;
 
 let api;

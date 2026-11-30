@@ -19,6 +19,7 @@ let itemActions;
 let tasks = [];
 let multi = false;
 let shots = [];
+let blocked = () => false;
 const prompts = [];
 const spawned = [];
 const removed = [];
@@ -36,6 +37,9 @@ before(async () => {
     AccuracyFormulasDpsCalc: { defenseMeleeRoll: () => defence.melee, defenseRangedRoll: () => defence.ranged, defenseMagicRoll: () => defence.magic },
     CombatRange: { overlapsEntities: () => false, rangedDestination: () => null },
     Sounds: { playAreaSound() {} },
+    RegionManager: { blocked: (tile) => blocked(tile) },
+    DialogueChainBuilder: class { add(entry) { this.entry = entry; return this; } },
+    StatementDialogue: class { constructor(index, text) { this.text = text; } },
     Projectile: { createProjectile: (...args) => { const shot = { args, withAngle: () => shot, withProgress: () => shot, sendProjectile: () => shots.push(args) }; return shot; } },
   };
   // A fake may stand in only for something plugins really get: one made up here once hid a crash.
@@ -46,10 +50,11 @@ before(async () => {
     getAreaManager: () => ({ inMulti: () => multi }),
     persistAttribute() {},
     onItemAction: (name, actions) => { if (name === DATA.horn) itemActions = actions; },
-    onItemOnItem() {}, onCustomEvent() {}, onPlayerLogout() {}, onPlayerDealtDamage() {},
+    onItemOnItem() {}, onCustomEvent() {}, onPlayerLogout() {}, onPlayerLogin() {}, onPlayerDealtDamage() {},
     emitCustomEvent: (name, payload) => {
       if (name === "league:profile") payload.league = 5;
       if (name === "magic:can-resurrect-thrall") payload.refusal = refusals.thrall;
+      if (name === "league:can-summon-guardian") require("../plugins/bosses/vorkath/Area.Vorkath").refuseGuardian(payload);
     },
     sendMultiChatboxPrompt: (player, title, ...flat) => prompts.push({ title, flat }),
     spawnNpc: (options) => { const npc = fakeNpc(options.id, options.x, options.y); spawned.push(npc); return npc; },
@@ -68,6 +73,7 @@ beforeEach(() => {
   shots = [];
   prompts.length = spawned.length = removed.length = 0;
   multi = false;
+  blocked = () => false;
   refusals.thrall = null;
   defence = { melee: 100, ranged: 100, magic: 10 };
   Guardian.guardians.clear();
@@ -99,6 +105,13 @@ function fakePlayer(perks = ["guardian"]) {
   const player = {
     perks, messages: [], target: null, nearby: [], horn: true, location: new Location(2999, 3000, 0),
     isPlayer: () => true, isRegistered: () => true, getLocation: () => player.location,
+    animations: [], graphics: [], varbits: [], boxes: [],
+    performAnimation: (animation) => player.animations.push(animation.getId()),
+    performGraphic: (graphic) => player.graphics.push(graphic.getId()),
+    getPacketSender: () => ({ sendVarbit: (id, value) => player.varbits.push([id, value]) }),
+    getDialogueManager: () => ({ startDialogues: (chain) => player.boxes.push(chain.entry.text) }),
+    getPrivateArea: () => null,
+    outterTiles: () => [new Location(player.location.getX() - 1, player.location.getY(), 0), new Location(player.location.getX() + 1, player.location.getY(), 0)],
     sendMessage: (message) => player.messages.push(message),
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getCombat: () => ({ getTarget: () => player.target, getAttacker: () => null }),
@@ -143,9 +156,8 @@ test("Summon calls one guardian with live's line; again too soon is refused, lat
   step(player, 2);
   itemActions["Change-outfit"]({ player });
   assert.equal(spawned.length, 2);
-  assert.deepEqual(spawned[0].animations.at(-1), seq(DATA.despawn.animation), "the first plays its leaving");
-  gameTick();
-  assert.deepEqual(removed, [spawned[0]]);
+  assert.deepEqual(removed, [spawned[0]], "the first goes at once");
+  assert.ok(!spawned[0].animations.includes(seq(DATA.despawn.animation)), "with no leaving");
 });
 
 test("the horn does nothing without the perk, and is refused where no thrall may rise", () => {
@@ -261,4 +273,60 @@ test("Dismiss sends it away, and its 30 minutes run out", () => {
   guardian.ticksLeft = 1;
   assert.equal(Guardian.tick(player, guardian), false);
   assert.equal(Guardian.guardians.has(player), false);
+});
+
+const varbit = (name) => core.CacheDefinitions.getVarbitId(name);
+
+test("the summoner blows the horn, the client's guardian timer restarts, and it appears on a free tile beside them", () => {
+  const player = fakePlayer();
+  blocked = (tile) => tile.getX() === 2998;
+  itemActions.Summon({ player });
+  assert.deepEqual(player.animations, [seq(DATA.summoner.animation)]);
+  assert.deepEqual(player.graphics, [core.CacheDefinitions.getSpotanimId(DATA.summoner.graphic)]);
+  assert.deepEqual([spawned[0].location.getX(), spawned[0].location.getY()], [3000, 3000], "not the blocked side, not the player's own tile");
+  assert.deepEqual(player.varbits, [[varbit(DATA.activeVarbit), 0]]);
+  for (let i = 0; i < DATA.activeDelayTicks; i++) gameTick();
+  assert.deepEqual(player.varbits.at(-1), [varbit(DATA.activeVarbit), 1]);
+  itemActions.Dismiss({ player });
+  assert.deepEqual(player.varbits.at(-1), [varbit(DATA.activeVarbit), 0]);
+});
+
+test("a Dismiss by hand stops the automatic summon until the next summon; time running out does not", () => {
+  const player = fakePlayer();
+  const hit = { player, target: fakeNpc(1), hit: { getOrigin: () => null } };
+  itemActions.Dismiss({ player });
+  assert.equal(player.messages.at(-1), "You don't appear to have a guardian active.");
+  itemActions.Summon({ player });
+  itemActions.Dismiss({ player });
+  Guardian.autoSummon(hit);
+  assert.equal(spawned.length, 1);
+  itemActions.Summon({ player });
+  Guardian.guardians.get(player).ticksLeft = 1;
+  Guardian.tick(player, Guardian.guardians.get(player));
+  Guardian.autoSummon(hit);
+  assert.equal(spawned.length, 3, "an expired guardian is called back");
+});
+
+test("each toggle says what the mode now does, and the area one is sent as its varbit", () => {
+  const player = fakePlayer();
+  const flip = (index) => { itemActions["Toggle-modes"]({ player }); prompts.at(-1).flat[index](); };
+  flip(1);
+  assert.deepEqual([player.boxes.at(-1), player.varbits.at(-1)], [DATA.modeLines.areaOff, [varbit(DATA.areaVarbit), 1]]);
+  itemActions["Toggle-modes"]({ player });
+  assert.equal(prompts.at(-1).flat[0], "Magic/Ranged Area of effect: <col=e00a19>(Disabled)");
+  flip(1);
+  assert.deepEqual([player.boxes.at(-1), player.varbits.at(-1)], [DATA.modeLines.areaOn, [varbit(DATA.areaVarbit), 0]]);
+  flip(3);
+  assert.equal(player.boxes.at(-1), DATA.modeLines.autoOff);
+  flip(3);
+  assert.equal(player.boxes.at(-1), DATA.modeLines.autoOn);
+});
+
+test("no guardian in Vorkath's crater, by hand or by itself", () => {
+  const player = fakePlayer();
+  player.location = new Location(2272, 4065, 0);
+  itemActions.Summon({ player });
+  Guardian.autoSummon({ player, target: fakeNpc(1), hit: { getOrigin: () => null } });
+  assert.equal(spawned.length, 0);
+  assert.equal(player.messages[0], "You can't summon your guardian here.");
 });

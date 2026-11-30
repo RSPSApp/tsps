@@ -7,7 +7,8 @@
  *
  * The horn is the cache's league_guardian_summon under the name it had (data/custom-items.json
  * gives the item; this cache renames it for Demonic Pacts' minion). Toggle-modes switches the
- * area attacks and the automatic summon (as live's menu); Change-outfit calls a fresh guardian, as
+ * area attacks and the automatic summon (as live's menu and message boxes); a Dismiss stops the
+ * automatic summon until the next one. Change-outfit calls a fresh guardian, as
  * recorded, though this cache holds one look a stance. Numbers, looks and lines: data
  * league-guardian.json. The following, pursuit and defence rolls are the Minion's, which live
  * built on this relic.
@@ -18,6 +19,8 @@ const DATA = require("../data/league-guardian.json");
 
 const AREA_ATTRIBUTE = "league:guardian-area";
 const AUTO_ATTRIBUTE = "league:guardian-auto";
+/** 1 from a Dismiss by hand until the next summon: no automatic one meanwhile. */
+const DISMISSED_ATTRIBUTE = "league:guardian-dismissed";
 
 let api;
 let core;
@@ -135,22 +138,52 @@ function schedule(player, guardian) {
   });
 }
 
+function sendActive(player, on) {
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(DATA.activeVarbit), on ? 1 : 0);
+}
+
+function sendArea(player) {
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(DATA.areaVarbit), player.getAttribute(AREA_ATTRIBUTE) === 1 ? 0 : 1);
+}
+
 /** Sends the guardian away, playing its leaving out before it goes. */
 function dismiss(player) {
   const guardian = guardians.get(player);
   guardians.delete(player);
   const npc = guardian?.npc;
+  if (guardian) sendActive(player, false);
   if (!npc?.isRegistered?.()) return;
   npc.performAnimation(new core.Animation(seq(DATA.despawn.animation)));
   npc.performGraphic(new core.Graphic(spotanim(DATA.despawn.graphic)));
   after(DATA.despawn.ticks, () => api.removeNpc(npc));
 }
 
-/** Content may refuse a guardian where no thrall may rise (`magic:can-resurrect-thrall`). */
+/** The Dismiss option: unlike time running out, it also stops the automatic summon. */
+function dismissByHand(player) {
+  if (!guardians.has(player)) {
+    player.sendMessage(DATA.noGuardian);
+    return;
+  }
+  player.setAttribute(DISMISSED_ATTRIBUTE, 1);
+  dismiss(player);
+}
+
+/**
+ * Content may refuse a guardian where no thrall may rise (`magic:can-resurrect-thrall`), or where
+ * thralls rise but a guardian may not (`league:can-summon-guardian` { player, refused }).
+ */
 function refused(player) {
-  const request = { player, refusal: null };
-  api.emitCustomEvent("magic:can-resurrect-thrall", request);
-  return Boolean(request.refusal);
+  const thrall = { player, refusal: null };
+  api.emitCustomEvent("magic:can-resurrect-thrall", thrall);
+  const guardian = { player, refused: false };
+  api.emitCustomEvent("league:can-summon-guardian", guardian);
+  return Boolean(thrall.refusal) || guardian.refused;
+}
+
+/** A free tile beside the player; their own when walled in. */
+function tileBeside(player, random = Math.random) {
+  const open = player.outterTiles().filter((tile) => !core.RegionManager.blocked(tile, player.getPrivateArea()));
+  return open.length > 0 ? open[Math.floor(random() * open.length)] : player.getLocation();
 }
 
 function summon(player) {
@@ -163,15 +196,25 @@ function summon(player) {
     player.sendMessage(DATA.tooSoon);
     return false;
   }
-  const here = player.getLocation();
-  const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
+  const at = tileBeside(player);
+  const npc = api.spawnNpc({ id: styleNpc("melee"), x: at.getX(), y: at.getY(), z: at.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return false;
-  dismiss(player);
+  // A fresh one replaces the last at once, with no leaving (recorded on Change-outfit).
+  guardians.delete(player);
+  if (previous?.npc?.isRegistered?.()) api.removeNpc(previous.npc);
   npc.setPet(true);
   npc.setUntargetable(true);
   npc.setFollowing(player);
   const guardian = { npc, ticksLeft: DATA.durationTicks, age: 0, style: "melee", attackIn: 0 };
   guardians.set(player, guardian);
+  player.setAttribute(DISMISSED_ATTRIBUTE, 0);
+  player.performAnimation(new core.Animation(seq(DATA.summoner.animation)));
+  player.performGraphic(new core.Graphic(spotanim(DATA.summoner.graphic)));
+  // The client's timer restarts: off now, on two ticks later.
+  sendActive(player, false);
+  after(DATA.activeDelayTicks, () => {
+    if (guardians.get(player) === guardian) sendActive(player, true);
+  });
   npc.performAnimation(new core.Animation(seq(DATA.spawn.animation)));
   npc.performGraphic(new core.Graphic(spotanim(DATA.spawn.graphic)));
   sound(player, DATA.spawn.sound);
@@ -189,20 +232,26 @@ function autoSummon(event) {
   const player = event?.player;
   // Its own late shot (a "thrall" hit) must not call back a guardian just dismissed.
   if (!player || event.hit?.getOrigin?.() === "thrall" || !event.target?.isNpc?.() || guardians.has(player) || player.getAttribute(AUTO_ATTRIBUTE) !== 1) return;
+  if (player.getAttribute(DISMISSED_ATTRIBUTE) === 1) return;
   if (!active(player) || !carriesHorn(player) || refused(player)) return;
   summon(player);
 }
 
-function toggle(player, attribute) {
-  player.setAttribute(attribute, player.getAttribute(attribute) === 1 ? 0 : 1);
+/** Flips a mode and says what it now does, in a message box. */
+function toggle(player, attribute, key) {
+  const on = player.getAttribute(attribute) !== 1;
+  player.setAttribute(attribute, on ? 1 : 0);
+  if (attribute === AREA_ATTRIBUTE) sendArea(player);
+  const line = DATA.modeLines[`${key}${on ? "On" : "Off"}`];
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, line)));
 }
 
 function toggleModes(player) {
   const menu = DATA.toggles;
   const line = (key, attribute) => menu[key].replace("{state}", player.getAttribute(attribute) === 1 ? menu.enabled : menu.disabled);
   api.sendMultiChatboxPrompt(player, menu.title,
-    line("area", AREA_ATTRIBUTE), () => toggle(player, AREA_ATTRIBUTE),
-    line("auto", AUTO_ATTRIBUTE), () => toggle(player, AUTO_ATTRIBUTE));
+    line("area", AREA_ATTRIBUTE), () => toggle(player, AREA_ATTRIBUTE, "area"),
+    line("auto", AUTO_ATTRIBUTE), () => toggle(player, AUTO_ATTRIBUTE, "auto"));
 }
 
 function only(fn) {
@@ -217,7 +266,12 @@ function only(fn) {
 function logout({ player }) {
   const guardian = guardians.get(player);
   guardians.delete(player);
+  if (guardian) sendActive(player, false);
   if (guardian?.npc?.isRegistered?.()) api.removeNpc(guardian.npc);
+}
+
+function login({ player }) {
+  if (active(player)) sendArea(player);
 }
 
 module.exports = function attach(pluginApi) {
@@ -226,9 +280,11 @@ module.exports = function attach(pluginApi) {
   effect = Common.data.effects.guardian;
   api.persistAttribute(AREA_ATTRIBUTE, 1);
   api.persistAttribute(AUTO_ATTRIBUTE, 1);
-  api.onItemAction(DATA.horn, { Summon: only(summon), Dismiss: only(dismiss), "Toggle-modes": only(toggleModes), "Change-outfit": only(summon) });
+  api.persistAttribute(DISMISSED_ATTRIBUTE, 0);
+  api.onPlayerLogin(login);
+  api.onItemAction(DATA.horn, { Summon: only(summon), Dismiss: only(dismissByHand), "Toggle-modes": only(toggleModes), "Change-outfit": only(summon) });
   api.onPlayerDealtDamage(autoSummon);
   api.onPlayerLogout(logout);
 };
 
-Object.assign(module.exports, { AREA_ATTRIBUTE, AUTO_ATTRIBUTE, guardians, tick, attack, volley, summon, dismiss, autoSummon, toggleModes });
+Object.assign(module.exports, { AREA_ATTRIBUTE, AUTO_ATTRIBUTE, DISMISSED_ATTRIBUTE, guardians, tick, attack, volley, summon, dismiss, autoSummon, toggleModes });

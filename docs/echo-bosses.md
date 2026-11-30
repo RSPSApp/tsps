@@ -4,15 +4,16 @@ A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is as
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's
 Echo. No orb is consumed. All nine encounters exist, with the Wiki's Echo stats and Echo
 equipment rolls. **The Echo Thermonuclear smoke devil, the Echo Amoxliatl, the Echo Kalphite
-Queen and the Echo Dagannoth Kings fight as live does**, from their recordings (Thermy's smoke
-pools, shot sets, charged special, prayer and enrage:
+Queen, the Echo Dagannoth Kings and the Echo Grotesque Guardians fight as live does**, from their
+recordings (Thermy's smoke pools, shot sets, charged special, prayer and enrage:
 [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
 phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md); the Queen's attack cycle, piercing
 attack, charge bar and lightning in both forms: [echo-kalphite-queen.md](echo-kalphite-queen.md);
 the Kings' shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
-[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings)). **The other five are placeholders:**
-each fights exactly like its normal boss; their Echo-specific attacks and special mechanics are
-not implemented. A capture of Echo Hunllef exists (below) and is left for a
+[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings); Dusk (Echo)'s cone, orbs and echoing
+flames with Dawn and Definitely Not Dusk joining: [echo-grotesque-guardians.md](echo-grotesque-guardians.md)).
+**The other four are placeholders:** each fights exactly like its normal boss; their Echo-specific
+attacks and special mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
 follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
 boss's module and page says what it keeps.
 
@@ -69,12 +70,12 @@ Echo run starts at the boss; live's Echo runs spend a few seconds in the start r
 
 | Boss | Echo appearance | Notes |
 |---|---|---|
-| Cerberus, Thermonuclear smoke devil, Corrupted Hunllef, Hespori, Kalphite Queen (both forms), the three Dagannoth Kings, Dawn, Dusk phases 1-3 | Echo models | The stub's whole model list and recolours (Rex and Prime drop their normal recolours) |
+| Cerberus, Thermonuclear smoke devil, Corrupted Hunllef, Hespori, Kalphite Queen (both forms), the three Dagannoth Kings, Dawn, Definitely Not Dusk and the Guardians' death forms | Echo models | The stub's whole model list and recolours (Rex and Prime drop their normal recolours) |
 | King Black Dragon | Echo model | No NPC stub: the single model (60340) its `leagues_echo_bosses` row's struct gives the League Areas panel (param 1999; param 1322 is the normal model) |
 | Amoxliatl | Echo models, as recorded | No NPC stub: live sends 60338 (her row's model) in place of her body (54438), her 54437, and 60339 (rsprox.net 1140, 7 of 7) |
-| Dusk phase 4 | Normal | A size-6 form with its own rig; the only Echo Dusk is size 4 |
+| Dusk (Echo) | Echo model, as recorded | The size-6 phase-4 Dusk wearing model 60406, which no stub has (live sends it so) |
 
-Every Echo is named `<normal name> (Echo)` with its Wiki Echo combat level. Thermy's name keeps
+Every Echo is named `<normal name> (Echo)` with its Wiki Echo combat level, except where live sends otherwise: Dawn keeps her name, Definitely Not Dusk has his own, and his death form shows the normal death form's level (328). Thermy's name keeps
 live's capitalisation, "Thermonuclear Smoke Devil (Echo)". That name shows in menus. The health bar
 (interface 303) is titled by the client's own script from the npc id: its param 510 if it has one,
 otherwise its cache name. So an Echo's bar reads "Corrupted Hunllef", "Dawn" and so on. The normal
@@ -100,7 +101,8 @@ fight (see dagannoth-kings.md).
    A form change re-emits `configure` with the new role; the damage dealt is kept.
 4. When the encounter ends (the airborne Queen, the last King, Dusk), the module emits
    `echo-boss:completed`. Sessions commits it once and calls `Loot.EchoBosses`; Progress
-   credits the completion.
+   credits the completion. Sessions answers `completed: true` when it accepted it, so a module
+   that rolls the normal boss's loot itself (the Guardians) rolls it only then.
 
 The marker keeps an Echo kill out of the normal boss's kill count, kill-count Combat
 Achievements, League kill tasks, collection-log kill count and normal Echo-orb rolls. Its loot is
@@ -124,7 +126,7 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 
 ## Not implemented
 
-For the five placeholders: Echo special attacks and phases, Echo floors, and anything else the
+For the four placeholders: Echo special attacks and phases, Echo floors, and anything else the
 Wiki describes that the normal fights lack. Whether an Echo kill
 counts toward a Slayer task is unverified; the normal boss's rule applies.
 

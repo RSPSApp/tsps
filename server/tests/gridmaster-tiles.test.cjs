@@ -20,6 +20,7 @@ const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
 const gridPlugin = require("../plugins/modes/GridMaster.plugin");
 const Common = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
 const tasksPlugin = require("../plugins/modes/Tasks.LeagueMode");
+const Rewards = require("../plugins/modes/gridmaster/Rewards.GridMaster");
 const FILE = require("../plugins/modes/gridmaster/data/tile-triggers.json");
 
 const handlers = new Map();

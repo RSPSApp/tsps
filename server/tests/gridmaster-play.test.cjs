@@ -335,12 +335,21 @@ test("Complete Tutorial completes the centre tile, and the tutorial stops being 
   assert.equal(varbit(player, "bingo_tutorial"), 4);
 });
 
+const Rewards = require("../plugins/modes/gridmaster/Rewards.GridMaster");
 const claimTile = (player, id, choice = 0) => {
   finish(player, id);
   click(player, [0, grid.tiles[id].slot, choice]);
 };
 const tileRewarding = (pattern) => grid.tiles.find((tile) => grid.slots[tile.slot].some((reward) => pattern.test(reward.name))).id;
 const emittedFor = (player, name) => hooks.emitted.filter((entry) => entry.name === name && entry.payload.player === player);
+
+test("the diary and combat achievement rewards ask for every one", () => {
+  const player = makePlayer();
+  claimTile(player, tileRewarding(/All Achievement Diaries/));
+  claimTile(player, tileRewarding(/All Combat Achievements/));
+  assert.equal(emittedFor(player, "diary:complete-all").length, 1);
+  assert.equal(emittedFor(player, "combat-achievements:complete-all").length, 1);
+});
 
 test("every quest reward names a quest this server has", () => {
   const fs = require("fs");
@@ -349,6 +358,56 @@ test("every quest reward names a quest this server has", () => {
   const names = grid.slots.flat().filter((reward) => reward.quests.length).map((reward) => Common.DATA.questNames[reward.name] ?? reward.name);
   assert.equal(names.length, 7);
   for (const name of names) assert.ok(source.includes(`"${name}"`) || source.includes(`'${name}'`), name);
+});
+
+test("Event lamps: each claimed lamp pays once, the smaller first", () => {
+  const player = makePlayer();
+  assert.equal(Rewards.nextAmount(player), null);
+  claimTile(player, tileRewarding(/100k XP Lamp/));
+  claimTile(player, tileRewarding(/25k XP Lamp/));
+  assert.equal(Rewards.nextAmount(player), 25000);
+  const lamp = {};
+  let xp = 0;
+  let held = lamp;
+  player.getInventory = () => ({ get: () => held, deleteAtSlot: () => { held = null; } });
+  player.getSkillManager = () => ({ getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } });
+  hooks.emitted.length = 0;
+  assert.equal(Rewards.rub({ player, item: lamp, slot: 0 }), true);
+  const { onConfirm } = hooks.emitted.find((entry) => entry.name === "xpreward:open").payload;
+  assert.match(onConfirm({}, "Agility"), /25,000 Agility/);
+  assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");
+  assert.equal(xp, 25000);
+  assert.equal(Rewards.nextAmount(player), 100000);
+});
+
+test("each mastery reward raises all three styles a tier, six in the grid, with the cache's graphic", () => {
+  const player = makePlayer();
+  const slots = grid.slots.map((rewards, slot) => ({ slot, rewards })).filter(({ rewards }) => rewards.some((reward) => reward.masteries.length));
+  assert.equal(slots.length, 6);
+  hooks.emitted.length = 0;
+  for (let id = 0; id < 49; id++) finish(player, id);
+  for (const { slot } of slots) click(player, [0, slot, 0]);
+  const tiers = emittedFor(player, "league:set-masteries").map((entry) => entry.payload.tier);
+  assert.deepEqual(tiers, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...new Set(player.graphics)], [3457]);
+});
+
+test("the masteries' effects apply to a Grid Master character at the tier set", () => {
+  const Masteries = require("../plugins/modes/leaguemasteries/Common.LeagueCombatMasteries");
+  const attach = require("../plugins/modes/leaguemasteries/Unlock.LeagueCombatMasteries");
+  const api = makeApi({ "GridMaster:enabled": true });
+  api.registerCommand = () => {};
+  Masteries.init(api);
+  attach(api);
+  const player = Object.assign(makePlayer(), { isPlayer: () => true });
+  assert.equal(Masteries.has(player, "melee", 1), false);
+  api.emitCustomEvent("league:set-masteries", { player, tier: 2 });
+  assert.deepEqual(Masteries.masteries(player), { melee: 2, ranged: 2, magic: 2 });
+  assert.equal(Masteries.has(player, "magic", 2), true);
+  assert.equal(Masteries.has(player, "magic", 3), false);
+  assert.ok(Masteries.passiveEffect(player, 1));
+  assert.equal(varbit(player, "league_melee_progress") ?? player.sent.varbits.get(11580), 2);
+  assert.equal(Masteries.isEchoes(player), false, "no points or tree");
 });
 
 test("the grid's X (the client's IF_CLOSE) closes the open grid, and does nothing when it is not open", () => {

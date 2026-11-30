@@ -20,8 +20,8 @@ const MIXES = [
 /**
  * Dyeing a cape (Wiki, each cape's page): any other coloured cape takes the dye, Crafting 1, 2.5 XP;
  * only the pink cape is members'. rsprox 90 t5351 and 1098 t30521: "You dye the red cape orange."
- * (spam), the new cape in the dye's slot, the old cape's slot emptied. Neither recording ties a
- * sound or animation to it, so none is played. The line from other source colours follows theirs.
+ * (spam), the new cape in the dye's slot, the old cape's slot emptied. Neither recording's own
+ * player has a sound, animation or graphic for it. The line from other source colours follows theirs.
  */
 const CAPE_COLOURS = ["red", "black", "blue", "yellow", "green", "purple", "orange", "pink"];
 const DYE_XP = 2.5;

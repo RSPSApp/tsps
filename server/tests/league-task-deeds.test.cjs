@@ -269,6 +269,21 @@ test("travel and catches: a fairy ring, two charter routes, the Molch boat and t
   for (const id of tasks) assert.equal(done(f, id), true, id);
 });
 
+test("farming contracts: the guild's own count reaches 1, 10 and 50", (t) => {
+  const f = pactsCharacter(t);
+  const handedIn = (n) => PM.emitCustomEvent("farming:contract-completed", { player: f.player, completed: n });
+  const ids = ["complete-1-farming-contract", "complete-10-farming-contracts", "complete-50-farming-contracts"];
+  const reached = () => ids.map((id) => done(f, id));
+  handedIn(1);
+  assert.deepEqual(reached(), [true, false, false]);
+  handedIn(9);
+  assert.deepEqual(reached(), [true, false, false]);
+  handedIn(10);
+  assert.deepEqual(reached(), [true, true, false]);
+  handedIn(50);
+  assert.deepEqual(reached(), [true, true, true]);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

@@ -59,19 +59,23 @@ the quest at revision 240.1). Tock completes 60 with 2 QP and bank access; Yusuf
 
 ## X Marks the Spot
 
-The capture sends cluequest 8063 through 0→1 on accepting,2 on Veos's scroll line,3/4/5 on the three clue digs,6 on finding the casket,7 on handing it over and 8 on completion. Existing saved stages 1–6 are mapped to this wire sequence, with an extra saved handover flag. The previously looping quest shortcut now reaches the same start menu as the longer introduction, with native Yes/No wording.
+Three full playthroughs: RSProx 20260815T221841 (rev 240, had not visited Kourend), 20261016T092607 (rev 241, had visited) and 20261022T184907 (rev 241, had visited, casket used on Veos). Docks talk from players who had not started it: 20261012 and 20261024.
 
-Scrolls open native clue-text 203:2 and map 267. Digging swaps the current clue and presents its native item box, including the casket's whisper and subsequent player dialogue. The recording successfully digs adjacent to the published pins at 3230,3209;3203,3212;3109,3264;3078,3259. The dig hook runs before generic spade handling. Canonical Veos parents 8632 and 1063 use visibility varbits 12151 and 12148; no permanent owner copies are spawned. From *A Kingdom Divided* stage 12 (`akd` 12296), when Cabin Boy Herbert takes over, 12148 is 0 and the Port Sarim Veos is gone, as captured at `akd` 150.
+**Stages and vars.** `cluequest` 8063 goes 0→1 on "Yes.", 2 on Veos's scroll line, 3/4/5 on the three clue digs, 6 on the casket, 7 on handing it over and 8 on completion. A player who had already visited Kourend also gets `cluequest_veos_already_met` (12152) on accepting. The quest counts as started from "Yes.", a stage before the scroll; talking to Veos again then plays "Ready to help with this treasure hunt?".
 
-The orb uses Chebyshev distance, previous-distance 8064, previous-coordinate 3697 and helper script 6473. Recorded readings reproduce cold 95, warm 86/76/73/61, hot 47/35/28 and very hot 22, including warmer/colder comparisons. Casket handover precedes completion, and the final Veos dialogue waits until the player closes the completion scroll; the reward is 200 coins, lamp 23072, beginner box 24361 and 1 QP, with captured reward flags and jingle 154. The lamp uses the shared native skill picker for 300 XP and records its consumed reward flag.
+**Journal.** The plugin sends the captured lines row for row, with the shorter intro when 12152 is set and a blank row before "QUEST COMPLETE!". Two rows are not in any capture and are worded after their neighbours: the unfinished intro of a player who had not visited Kourend, and the line while the third treasure scroll is held.
 
-Login after completion restores 8065=1 alongside 8066 and 8258. The bootstrap re-sends
-`cluequest` 8063 as value 8 and clears the sibling reward bits in the same varp, so restoring
-only the lamp and clue-box flags left the coin reward unset; a completed account now logs in
-with the same three captured reward flags it had at the hand-in. Post-quest Veos also still
-offers `Can you take me somewhere?` and travels to Port Piscarilius (setting
-`zeah_playerhasvisited`, 4897, to 1); the earlier report that Kourend access stayed
-unavailable after completion did not reproduce.
+**Dialogue.** Text and menus come from the dumper: the Lumbridge Yes/No start prompt in both variants, the "Okay, thanks Veos." / "Tell me more about Great Kourend." menu for a player who had not visited, the "Let's talk about my quest." menu mid-quest, and the captured casket lines. The "Tell me more" replies are the Wiki's (Transcript:Veos); no capture picks that option. Chat head animations are the captured ones. The casket can be used on Veos, which skips the greeting.
+
+**Digs.** The first, second and fourth digs match 3230,3209; 3203,3212; 3078,3259. The third was dug from both 3108,3262 and 3109,3264, so its spot is 3108,3263. Each plays sequence 830 and synth 1470; the third dig's box shows scroll 23068 while giving 23070. Scrolls open clue-text 203:2 and map 267. Opening the casket only draws the player's refusal line.
+
+**Orb.** Chebyshev distance, previous distance 8064, previous coordinate 3697, helper script 6473 and the temperature's synth (1198 cold, 1202 warm, 1200 hot and very hot). Recorded readings reproduce cold 95, warm 87/86/76/73/61, hot 47/35/29/28 and very hot 22, with warmer/colder comparisons. The incredibly hot, very cold and incredibly cold bands and their synths are not captured.
+
+**Reward and aftermath.** The casket is handed over before completion, and Veos's last lines wait for the completion scroll to close. The lamp takes the casket's slot, then the beginner box (24361) and 200 coins; 1 QP, jingle 154, flags 8065 and 8258. The lamp gives 300 XP once and sets 8066. Login restores 8065, 8066, 8258 and 12152.
+
+**Veos.** Parents 8632 (12151) and 1063 (12148); no permanent owner copies are spawned. He leaves Lumbridge when the casket is dug up. Completion does not give him the amulet: he stays plain until he next sails the player to or from Kourend (captured at the sail, `veos_amulet` 12150), and completed accounts that never sailed log in with him plain. A login is not a sail, so a relog leaves him plain. Only a completion saved before this was kept, which already showed the amulet, gets it back at login if the player has visited Kourend (inferred). A save already under way from before `cluequest_veos_already_met` was kept takes it from whether the player has visited at that login (inferred). From *A Kingdom Divided* stage 12, when Cabin Boy Herbert takes over, 12148 is 0 and he is gone (captured at `akd` 150). At Port Sarim, a player who has not started the quest gets his sailing talk, not the quest.
+
+**Not matched.** After the quest, a player who has not visited Kourend hears "Can you take me to Great Kourend?" and, on arrival, "Well here we are friend. Welcome to the Kingdom of Great Kourend." (RSProx revs 241/242). That is Veos's first-trip talk, which the Wiki transcript lacks; this server still plays the Wiki's docks menu.
 
 ## Verification and limits
 

@@ -1111,13 +1111,18 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (`farming:open-seed-vault`); crops never die (a diseased crop waits for a cure instead,
   `farming:plant-rules` `undying`); planting keeps the seed 75% of the time, with live's message
   ("Botanical allows you to keep your ...", Wiki trivia). These need only the relic (Wiki). Both
-  rules are kept on what is planted from then on. Online herb patches previously treated with
-  ultracompost can automatically harvest on reaching maturity if the matching seed is in the vault:
-  their herbs go to the bank, award normal Farming XP and complete matching Guild contracts without
-  manual harvest tasks or pet/Hespori rolls. The same seed is replanted using the existing planting
-  rules (applying the seed-saving roll here is our inference). Without the seed at maturity the
-  crop remains for manual harvesting; depositing a seed later does not restart it. Other crop types,
-  herbs without prior ultracompost and offline catch-up are not yet automated. Farming still uses the
+  rules are kept on what is planted from then on. While its owner is online, a herb, allotment,
+  hops or flower patch treated with ultracompost is harvested on reaching maturity if the vault
+  holds as many of its seed as a planting takes (herbs and flowers 1, allotments 3, hops 3 or 4):
+  the crop goes to the bank, awards normal Farming XP and completes a matching Guild contract
+  without manual harvest tasks or pet/Hespori rolls; a flower pays one pick for its whole yield, as
+  by hand. The patch is replanted with those seeds under the existing planting rules (applying the
+  seed-saving roll here is our inference). Without enough seed at maturity the crop remains for
+  manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
+  while logged in, so a crop that matured offline is picked by hand. Not yet: the crops whose
+  health is checked first (bushes, cacti, trees, spirit trees and the rest), belladonna, grapes and
+  other patches, and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,
   but a manual patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail
@@ -2654,7 +2659,7 @@ Most task triggers (see Tasks), the Echo bosses themselves (and so three of the 
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
-Of the relics, the remaining Overgrown crop types are their own item, as are the relics this cache cannot carry (Not in this cache, above).
+Of the relics, Overgrown's remaining crop types are their own item, as are the relics this cache cannot carry (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
 house's league hall, which this server doesn't build yet, so the scroll's options answer only where

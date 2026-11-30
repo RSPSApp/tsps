@@ -819,6 +819,13 @@ function canPick(player, patch) {
     }
     return PICKS[crop.type] ?? { anim: ANIM.PICK_LOW, delay: 1 };
 }
+/** What one pick of a flower gives: woad 3, limpwurt roots by level and tools, any other flower 1. */
+function flowerYield(player, crop, level, attas) {
+    if (crop.key === "WOAD") return 3;
+    if (crop.key !== "LIMPWURT") return 1;
+    return 3 + Math.floor(Math.floor(Math.random() * level) * (hasTool(player, "Magic secateurs") ? 1.1 : 1) * (attas ? 1.05 : 1) / 10);
+}
+
 function harvest(player, patch) {
     const state = stateFor(player, patch);
     const crop = Data.CROPS.get(state.crop);
@@ -827,7 +834,7 @@ function harvest(player, patch) {
     const level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
     const attas = Model.activeAnima(farmFor(player), Date.now()) === "ATTAS";
     const belladonna = Data.FORMULAS.belladonna;
-    let amount = crop.key === "WOAD" ? 3 : crop.key === "LIMPWURT" ? 3 + Math.floor(Math.floor(Math.random() * level) * (hasTool(player, "Magic secateurs") ? 1.1 : 1) * (attas ? 1.05 : 1) / 10)
+    let amount = crop.type === "FLOWER" ? flowerYield(player, crop, level, attas)
         : crop.type === "BELLADONNA" ? belladonna.base + Math.floor(Math.random() * (Math.floor(level / belladonna.levelStep) + 1))
         : crop.type === "CRYSTAL_TREE" ? 16 + state.compost * 4 + Math.floor(Math.random() * 5) : 1;
     let produce = crop.produce;
@@ -1235,7 +1242,9 @@ const dueMinuteOf = new WeakMap();
 const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
-// Partially banked automatic herb harvests belong to this online session only.
+// The crops harvested and replanted automatically: those picked from the patch with no health check.
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER"]);
+// Partially banked automatic harvests belong to this online session only.
 const AUTO_PENDING = new WeakMap();
 const AUTO_RUNNING = new WeakSet();
 const AUTO_DISCONNECTED = new WeakSet();
@@ -1267,13 +1276,13 @@ function syncAutomaticPatch(player, patch) {
     if (nearPatch(player, patch)) syncPatch(player, patch);
 }
 
-function automaticHerb(player, patch, state, expectedLives = state.lives) {
+function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     const farm = farmFor(player), key = Data.patchKey(patch), crop = Data.CROPS.get(state.crop);
-    if (crop?.type !== "HERB" || WORK.get(player)?.patch === patch
+    if (!AUTO_TYPES.has(crop?.type) || WORK.get(player)?.patch === patch
         || !tracked.has(player) || AUTO_DISCONNECTED.has(player) || !autoEnabled(player)
         || farmFor(player) !== farm || farm.patches[key] !== state || state.status !== "grown" || state.lives !== expectedLives
         || state.compost !== 3 || crop.produce <= 0
-        || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < 1) {
+        || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < crop.seedCount) {
         cancelAuto(player, patch);
         return;
     }
@@ -1282,15 +1291,17 @@ function automaticHerb(player, patch, state, expectedLives = state.lives) {
         if (!tracked.has(player) || AUTO_DISCONNECTED.has(player) || !autoEnabled(player)
             || farmFor(player) !== farm || farm.patches[key] !== state || state.status !== "grown"
             || state.crop !== crop.key || state.compost !== 3 || !Vault.eligible(crop.seed)
-            || Vault.held(farm, crop.seed) < 1) {
+            || Vault.held(farm, crop.seed) < crop.seedCount) {
             cancelAuto(player, patch);
             return;
         }
         const level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
         const attas = Model.activeAnima(farm, Date.now()) === "ATTAS";
         const tab = player.getBank(core.Bank.getTabForItem(player, crop.produce));
-        const item = new core.Item(crop.produce, 1);
-        if (tab.getAddableAmount(item) < 1) {
+        // A flower is one pick of several; the others come one at a time until the patch's lives run out.
+        const amount = crop.type === "FLOWER" ? flowerYield(player, crop, level, attas) : 1;
+        const item = new core.Item(crop.produce, amount);
+        if (tab.getAddableAmount(item) < amount) {
             if (credited) {
                 const pending = AUTO_PENDING.get(player) ?? new Map();
                 pending.set(key, { patch, state, lives: state.lives });
@@ -1301,24 +1312,24 @@ function automaticHerb(player, patch, state, expectedLives = state.lives) {
         }
         const before = tab.getAmount(crop.produce);
         tab.add(item, true);
-        if (tab.getAmount(crop.produce) !== before + 1) {
+        if (tab.getAmount(crop.produce) !== before + amount) {
             cancelAuto(player, patch);
             return;
         }
         credited = true;
         award(player, crop.harvest, patch);
-        const chance = saveLifeChance(player, patch, crop, level, attas);
-        if (Math.random() >= chance) state.lives--;
+        if (crop.type === "FLOWER") state.lives = 0;
+        else if (Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
     }
     cancelAuto(player, patch);
     const exhausted = () => farmFor(player) === farm && farm.patches[key] === state && state.crop === crop.key
         && state.status === "grown" && state.lives === 0 && state.compost === 3;
     const readyToReplant = () => {
         if (!exhausted() || !tracked.has(player) || AUTO_DISCONNECTED.has(player)
-            || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < 1) return false;
+            || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < crop.seedCount) return false;
         const enabled = autoEnabled(player);
         return enabled && exhausted() && tracked.has(player) && !AUTO_DISCONNECTED.has(player)
-            && Vault.eligible(crop.seed) && Vault.held(farm, crop.seed) >= 1;
+            && Vault.eligible(crop.seed) && Vault.held(farm, crop.seed) >= crop.seedCount;
     };
     const discardExhausted = () => {
         if (!exhausted()) return;
@@ -1334,7 +1345,7 @@ function automaticHerb(player, patch, state, expectedLives = state.lives) {
     core.PluginManager.emitCustomEvent("farming:plant-rules", rules);
     if (!readyToReplant()) { discardExhausted(); return; }
     const usedSeed = rules.keepSeed !== true;
-    if (usedSeed) farm.vault[crop.seed]--;
+    if (usedSeed) farm.vault[crop.seed] -= crop.seedCount;
     const plantedAt = Date.now();
     farm.patches[key] = { ...Model.emptyPatch(plantedAt, farm), crop: crop.key, compost: 3,
         plantedAt, plantedTick: Model.tickIndex(plantedAt, farm.offset),
@@ -1354,8 +1365,8 @@ function advanceFarm(player, now = Date.now()) {
     AUTO_RUNNING.add(player);
     try {
         for (const entry of [...(AUTO_PENDING.get(player)?.values() ?? [])])
-            automaticHerb(player, entry.patch, entry.state, entry.lives);
-        for (const { patch, state } of matured) automaticHerb(player, patch, state);
+            automaticHarvest(player, entry.patch, entry.state, entry.lives);
+        for (const { patch, state } of matured) automaticHarvest(player, patch, state);
     } finally {
         AUTO_RUNNING.delete(player);
     }

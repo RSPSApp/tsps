@@ -236,7 +236,8 @@ test("Port Sarim's Veos shows his travel options once Kourend has been visited",
   h.PM.emitCustomEvent("ferries:arrived", { player: before.player, route: "kourend-piscarilius" });
   assert.equal(before.player.getPacketSender().getVarbit(SARIM_VEOS_VIS), 4, "the first landing adds the travel options");
 
-  const done = actor(t, { at: [3054, 3246, 0], attributes: { "kourend:visited": true } });
+  // Veos has sailed them since X Marks the Spot, so he wears its amulet.
+  const done = actor(t, { at: [3054, 3246, 0], attributes: { "kourend:visited": true, "x-marks-the-spot:amulet": 1 } });
   h.PM.emitPlayerLogin({ player: done.player, username: done.player.getUsername() });
   assert.equal(done.player.getPacketSender().getVarbit(SARIM_VEOS_VIS), 2);
   const npc = h.spawn(done, 1063, [3054, 3245, 0]);

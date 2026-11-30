@@ -33,7 +33,8 @@ account's Grid Master character, saved apart from its other characters.
 Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 - **Character** (Account): starts in Lumbridge with the starter kit and the Wiki's completed
-  quests, an Ironman for good, 5x experience.
+  quests, an Ironman for good, 5x experience. It never visits Tutorial Island, so Learning the
+  Ropes is completed too (our addition to the Wiki's list of 30).
 - **Grid data** (Data): the 49 tiles, 14 lines and 65 reward slots read from the cache. Nothing
   shows or changes them yet.
 

@@ -72,9 +72,11 @@ function init(pluginApi) {
   core = pluginApi.core;
 }
 
-/** League characters have their own onboarding, even before LeagueMode's login hook runs. */
+/** Profiles with their own onboarding, which skips the island even before their mode's login hook runs. */
+const OWN_ONBOARDING = new Set(["league", "gridmaster"]);
+
 function appliesTo(player) {
-  return player?.getProfile?.() !== "league";
+  return !OWN_ONBOARDING.has(player?.getProfile?.());
 }
 
 /** Progress, migrating a legacy stage index the first time it is read. -1 when not participating. */

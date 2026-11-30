@@ -90,7 +90,7 @@ function strike(player, guardian, target, random) {
 
 /** The target, and in multi-combat with a ranged or magic stance the others within a tile of it. */
 function volley(player, guardian, target) {
-  if (guardian.style === "melee" || player.getAttribute(AREA_ATTRIBUTE) !== 1 || !core.AreaManager.inMulti(target)) return [target];
+  if (guardian.style === "melee" || player.getAttribute(AREA_ATTRIBUTE) !== 1 || !api.getAreaManager().inMulti(target)) return [target];
   const centre = target.getLocation();
   const near = (npc) => npc !== target && npc !== guardian.npc && npc.getHitpoints() > 0 && npc.getLocation().getZ() === centre.getZ()
     && Math.abs(npc.getLocation().getX() - centre.getX()) <= DATA.areaRadius && Math.abs(npc.getLocation().getY() - centre.getY()) <= DATA.areaRadius

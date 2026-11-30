@@ -30,18 +30,20 @@ let defence = { melee: 100, ranged: 100, magic: 10 };
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const real = PluginManager.getCoreApi();
-  core = {
-    ...real,
+  const fakes = {
     TaskManager: { submit: (task) => tasks.push(task) },
-    AreaManager: { inMulti: () => multi },
     CombatFactory: { canAttackPermission: () => real.CanAttackResponse.CAN_ATTACK, canAttackSecondaryTarget: (player, primary, npc) => !npc.protected },
     AccuracyFormulasDpsCalc: { defenseMeleeRoll: () => defence.melee, defenseRangedRoll: () => defence.ranged, defenseMagicRoll: () => defence.magic },
     CombatRange: { overlapsEntities: () => false, rangedDestination: () => null },
     Sounds: { playAreaSound() {} },
     Projectile: { createProjectile: (...args) => { const shot = { args, withAngle: () => shot, withProgress: () => shot, sendProjectile: () => shots.push(args) }; return shot; } },
   };
+  // A fake may stand in only for something plugins really get: one made up here once hid a crash.
+  for (const name of Object.keys(fakes)) assert.ok(real[name], `core.${name} is not part of the plugin API`);
+  core = { ...real, ...fakes };
   const api = {
     core,
+    getAreaManager: () => ({ inMulti: () => multi }),
     persistAttribute() {},
     onItemAction: (name, actions) => { if (name === DATA.horn) itemActions = actions; },
     onItemOnItem() {}, onCustomEvent() {}, onPlayerLogout() {}, onPlayerDealtDamage() {},

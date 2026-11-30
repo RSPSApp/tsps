@@ -2,13 +2,13 @@
 quest: Sins of the Father
 key: sins_of_the_father
 status: in-progress
-tested: 2026-11-03
+tested: 2026-11-29
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: eaeda7f9f
-cache: osrs-241_2026-10-20
-start: fresh
-travel: not run
+model: claude-sonnet-5-5
+commit: 81068e57e
+cache: osrs-242_2026-11-03
+start: seeded stages
+travel: partial
 ---
 
 # Sins of the Father
@@ -19,6 +19,19 @@ replayed in this pass; the recorded stages, auxiliary varbits and the plugin's l
 compared and one login mismatch was fixed.
 
 ## Findings
+
+- **fixed** (2026-11-29, [tsps#6068](https://github.com/RSPSApp/tsps/issues/6068)) Ivan's escort was
+  one corridor of personal objects in the real Mort Myre: no instance, a vine branch that only
+  appeared in some inventory states, and no visible broken bridge. It is now the captured trek
+  (`server/plugins/quests/quests/Trek.SinsOfTheFather.js`, below). Covered by
+  `server/tests/sins-ivan-trek.test.cjs`.
+- **fixed** (2026-11-29, tsps#6068) The barrel and crypt cutscenes moved the camera on a clock, so
+  a slow reader watched it move on without the dialogue. Each shot now follows the Continue before
+  it. Covered by `server/tests/sins-ivan-trek.test.cjs`.
+- **open** The other cutscenes (Paterdomus meeting, graveyard meeting, laboratory, Damien, prison,
+  Castle Drakan) still move their cameras on fixed ticks; they were not compared here.
+- **open** The barrel cutscene has no Carl walking out to the barrel, and the crypt scene shows no
+  cutscene actors; the capture plays both in a copy of the map.
 
 - **fixed** (2026-11-05) The Tome of Experience published only its saved chapter count in quest
   attributes. Capture 1637 raises `myq5_xp_reward` (varbit 10346) 1-3 for the first three chapters
@@ -34,6 +47,53 @@ compared and one login mismatch was fixed.
   and nothing handled `myq5_damien_fire_small` (loc 37996, "Magical Fire", Stamp-out). Now
   `server/plugins/quests/quests/Fires.SinsOfTheFather.js`. Covered by
   `server/tests/sins-damien-fires.test.cjs` and `server/tests/sins-qh-actions.test.cjs`.
+
+## Ivan's escort
+
+rsprox captures: 102 and 1637 (rsprox.net) and the user's local 101499 (rev 227, ticks 5486-5806).
+All three play the same four events in the same order from the same templates.
+
+- **Follower:** with a pet following, Ivan answers "I'm ready." with "Hmmm, it seems that you have
+  a follower. I think it may get lost on this journey..." and stays (102 ticks 1936-1971; Wiki).
+- **Setting off** (also "Yes." to a path's "Are you sure you want to continue?"): message box
+  "You escort Ivan through the swamp...", fade out; +3 ticks a one-chunk copy of 2048,5040 with
+  interface 329 (components 3, 12-14, 18, 19, 21, 25, 29 hidden, component 32 animated); 10-12
+  ticks later the event's copy, fade in and its opening line a tick after (the fade in at Burgh de
+  Rott is also a tick after the move). The trek's fades run to and from colour 3487788 (script
+  948). Varbit 4605 (multiway) is 1 for the trek.
+- **Copies** (source tiles, unturned): bog 2080-2103 x 5000-5031; nail beasts 2320-2343 x
+  5000-5023; bridge 2080-2103 x 5032-5047; juvinates 2384-2407 x 5000-5023.
+- **Bog:** backpack 13872; Cut-vine on 13847 steps the tree to 13850 (seq 3747, synth 2503); two
+  short vines say "You need at least three short vines..."; the long vine (seq 3740) used on 38004
+  (seq 3739) leaves 38005; Swing-from moves 2093,5013 to 2093,5017 (seq 751, loc anim 497).
+- **Nail beasts:** two 9612 and one 9613, attacking on arrival.
+- **Bridge:** dead trees 1365 give logs (stump 1352 for 16 ticks); 13834 to 13837, each Inspect
+  asking "Attempt to fix the bridge?"; needs an axe wielded or a hammer (seq 3741, synth 1800),
+  and says so in the two-item box with a hammer and a bronze axe (102 tick 2187);
+  Cross on 13837.
+- **Juvinates:** 9614 and 9615; each ends with "The vampyre transforms into a vaporous cloud and
+  escapes."
+- **Arrival:** 3485,3241 in Burgh de Rott with Ivan at 3486,3241; varbit 7255 goes 36 to 38 on
+  arrival and 38 to 40 after "Ivan departs towards the boathouse."
+- **Ours:** leaving the trek (a path's Escape and its wording, a teleport, a logout, a death)
+  abandons it and Ivan starts it again from Paterdomus; a path refuses while nail beasts or
+  juvinates stand; the zombie hands over a bronze axe; no pet can be dropped on the trek; the logs-missing message and the "hammer"
+  variant of the repair message. Not added: the mist (4435) the juvinates leave, Ivan taking part
+  in the fights or needing food, and Temple Trekking's random events.
+
+## Carl's cutscenes
+
+Ticks are counted from the Continue that starts each beat (captures 102, 1637, local 100913 and
+101499, and 1140).
+
+- **Barrel:** after the player's "...He'll need to collect more from his supplier soon.": fade
+  out, shot 1 at +4, fade in at +5, Carl's line at +15. After "...all out of Bloody Bracer
+  again.": shot 2 at +9, shot 3 at +25, the player's line at +26. After "...see what you're
+  hiding...": camera reset at +2, the chase at +3.
+- **Crypt:** a church shot before "The dungeon Carl?..."; then the lab (shots at +4 and +5, Kroy
+  at +19), +5 and +14 after "Fine." (Vanstrom at +24), +15 after "...require my attention."
+  (Kroy at +24), and the camera back +3 after "Yes... We shall...".
+- **Ours:** shutting the talk early gives the camera and movement back.
 
 ## Damien's magical fires
 
@@ -62,6 +122,17 @@ rsprox captures: the user's local 1000270 (rev 227, ticks 6281-6344), rsprox.net
   Escape/Quick-escape options nobody recorded).
 
 ## Runs
+
+### 2026-11-29 — Ivan's escort and Carl's cutscenes (tsps#6068)
+
+- **Setup:** developer `::quest` for the prerequisites and the stage (34 at Paterdomus, then 6 at
+  the barrel), `::tele` to each start; hammer, rune axe and Blisterwood flail given; stats maxed.
+- **Played** through the web client with the agent MCP: Ivan's departure, the travel map, all four
+  events with their real clicks and fights, arrival (varbit 7255 = 38) and `travel_to` from there
+  to the boathouse; the barrel cutscene with 30 seconds' wait on Carl's line; the chase; the crypt
+  cutscene through to Kroy (varbit 7255 = 16).
+- **Seeded:** the chase was kept at a safe distance with `::tele`, not walked.
+- **Not checked:** the full quest, a relog inside the trek, the zombie's axe in game, audio.
 
 ### 2026-11-03 — capture/source audit
 

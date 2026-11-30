@@ -16,7 +16,8 @@
  *
  * Instance scenes play in a copy of the map, as live's rebuild_region does: pass
  * `{ instance: { sourceChunk: [chunkX, chunkY], size }, at, exit }` to `open`. The copy takes
- * `size` x `size` chunks of every plane, unturned, from the source chunk (with `fill: true`, every ground
+ * `size` x `size` chunks of every plane (`size: [width, height]` for a block that isn't square), unturned,
+ * from the source chunk (with `fill: true`, every ground
  * chunk is a copy of the source chunk itself, and tiles count on from it); the player is moved to
  * `at`. Everything stays in source coordinates: tiles given as `[x, y, z]` arrays to `actor`,
  * `loc`, `face`, `camera`, `place` and `walk` are translated into the copy, while a `Location`
@@ -152,7 +153,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   // Built on first use, so a factory whose core has no instances (a test's stub) still works.
   const instanceScene = () => QuestInstanceScene ??= class extends sceneRules(TemplatedInstanceArea) {
     constructor(owner, bounds, { sourceChunk: [chunkX, chunkY] = [0, 0], size, fill = false, layout = null }) {
-      super(...(layout ? layout.size : [size, size]));
+      super(...(layout ? layout.size : Array.isArray(size) ? size : [size, size]));
       this.owner = owner;
       this.bounds = bounds;
       this.sourceX = chunkX * 8;
@@ -175,6 +176,14 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
         // sea around a view (The Corsair Curse's telescope). Tiles still count on from the source chunk.
         for (let x = 0; x < size; x++) for (let y = 0; y < size; y++) {
           this.setChunk(0, x, y, { sourceChunkX: chunkX, sourceChunkY: chunkY, sourcePlane: 0, rotation: 0 });
+        }
+        return;
+      }
+      if (Array.isArray(size)) {
+        // A block that isn't square (a Temple Trekking event): chunk by chunk.
+        const [width, height] = size;
+        for (let z = 0; z < PLANES; z++) for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) {
+          this.setChunk(z, x, y, { sourceChunkX: chunkX + x, sourceChunkY: chunkY + y, sourcePlane: z, rotation: 0 });
         }
         return;
       }
@@ -267,12 +276,13 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   /**
    * `cycles` is how long script 948 takes (client cycles); most captured scenes take 50. `alpha` is
-   * the darkness faded to or from: 255 black, less for a scene that only dims.
+   * the darkness faded to or from: 255 black, less for a scene that only dims. `colour` is the RGB
+   * faded to or from (Temple Trekking fades through a swamp green).
    */
-  function fade(player, out, cycles = FADE_CYCLES, alpha = 255) {
+  function fade(player, out, cycles = FADE_CYCLES, alpha = 255, colour = 0) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(FADE_UID, FADE_INTERFACE, 1, {
-      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, alpha, 0, 0, cycles] : [0, 0, 0, alpha, cycles] }],
+      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [colour, alpha, colour, 0, cycles] : [colour, 0, colour, alpha, cycles] }],
     });
     if (!out) TaskManager.submit(new CountdownTask(player, 3, () => sender.closeSubInterfaceMount(mount)));
   }

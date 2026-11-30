@@ -4,7 +4,15 @@ Source evidence is the revision 240 rsprox sessions dated 15–17 August 2026 fr
 
 ## Witch's Potion
 
-The ingredient request commits varp 67=1 when Hetty names the ingredients (capture tick 1462). Handing them over initially displays a statement; the four ingredients are removed and state 2 is sent when she says to drink (1574). Drinking the cauldron shows its statement before continuing to state 3, 325 Magic XP, 1 QP and jingle 154. Rats retain their quest-tail drop hook.
+Two full recordings, `20260815T221841-59bcb26` (revision 240) and `20261014T020026-df49f48` (revision 241), called the first and second below; [rsprox 468](https://rsprox.net/database) adds a cauldron click after completion.
+
+The ingredient request commits varp 67=1 when Hetty names the ingredients (first, tick 1462). Handing them over first displays a statement; the four ingredients are removed and state 2 is sent when she says to drink (tick 1574). Drinking the cauldron shows its statement and continuing it sends state 3, 325 Magic XP, 1 QP and jingle 154; closing the statement instead leaves state 2 (second, ticks 1251-1259). Otherwise the cauldron gets "As nice as that looks, I think I'll give it a miss for now."
+
+The journal lines are copied as sent: stage 1 in the second, ticks 538, 697 and 967, stage 2 tick 1227, complete tick 1265. Chat-head animations for the captured lines are in `plugins/quests/data/chathead-animations.json`.
+
+A rat killed during the quest drops its tail to the killer even when one is already carried: in the second recording the first tail is picked up on tick 680 and the next rat's tail appears on tick 682. Only one such case was recorded.
+
+Not captured: the "No." and "I've heard that you are a witch." branches, the partial-ingredient replies, and whether a tail still drops between the hand-in and drinking (tsps keeps dropping it).
 
 ## Pirate's Treasure
 

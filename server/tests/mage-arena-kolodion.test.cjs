@@ -363,7 +363,7 @@ test("a lone remains is handed in with the hand-in's own ending", () => {
   assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING);
 });
 
-test("all carried remains go in one conversation, straight on to the god cape (235/03344)", () => {
+test("all carried remains go in one conversation, straight on to the god cape (capture 3344)", () => {
   const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, inventory: [Items.ENCHANTED_SYMBOL, Items.JUSTICIARS_HAND, Items.ENTS_ROOTS, Items.DEMONS_HEART] });
   const lines = talk(player, []);
   const handed = lines.filter((line) => /^I've got the remains of /.test(line));
@@ -373,10 +373,73 @@ test("all carried remains go in one conversation, straight on to the god cape (2
     "I've got the remains of the Zamorakian Demon.",
   ]);
   assert.equal(said(lines, /but we aren't finished yet/), false);
+  assert.deepEqual(lines.filter((line) => /^Kolodion takes the /.test(line)), [
+    "Kolodion takes the Justiciar's remains.",
+    "Kolodion takes the Ent's remains.",
+    "Kolodion takes the Demon's remains.",
+  ], "as live, the Demon's too");
   assert.ok(said(lines, /now you just need to hand me the god cape you wish to have imbued/));
   assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
   assert.equal(MageArenaII.components(player), MageArenaII.ALL_COMPONENTS);
   assert.equal(player.messages.filter((m) => /^You hand Kolodion the remains of /.test(m)).length, 3);
+});
+
+test("the stage moves as the last hand-in's box is continued (capture 3344), or at the next talk", () => {
+  const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3, inventory: [Items.ENCHANTED_SYMBOL, Items.DEMONS_HEART] });
+  const request = { player, npc: null, npcId: KOLODION, handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  const manager = player.getDialogueManager();
+  const text = () => String(manager.getCurrent()?.getText?.() ?? "").replace(/\s+/g, " ");
+  for (let i = 0; i < 5 && !/takes the Demon's remains/.test(text()); i++) manager.advance();
+  assert.match(text(), /takes the Demon's remains/);
+  assert.equal(MageArenaII.components(player), MageArenaII.ALL_COMPONENTS);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING, "not before the box is continued");
+  // The box is closed instead of continued: the next talk moves it.
+  player.getPacketSender().sendInterfaceRemoval();
+  const lines = talk(player, []);
+  assert.ok(said(lines, /now you just need to hand me the god cape/));
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
+});
+
+/** Kolodion holding all three after the last hand-in's box was closed: the stage hasn't moved. */
+const closedBoxPlayer = (inventory) =>
+  makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: MageArenaII.ALL_COMPONENTS, inventory });
+
+test("after the last hand-in's box is closed, a god cape on him is imbued without talking first", () => {
+  const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3,
+    inventory: [Items.ENCHANTED_SYMBOL, Items.DEMONS_HEART, Items.ZAMORAK_CAPE] });
+  const request = { player, npc: null, npcId: KOLODION, handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  const manager = player.getDialogueManager();
+  const text = () => String(manager.getCurrent()?.getText?.() ?? "").replace(/\s+/g, " ");
+  for (let i = 0; i < 5 && !/takes the Demon's remains/.test(text()); i++) manager.advance();
+  assert.match(text(), /takes the Demon's remains/);
+  player.getPacketSender().sendInterfaceRemoval();
+  const { handled } = useOnKolodion(player, Items.ZAMORAK_CAPE, ["Yes."]);
+  assert.equal(handled, true);
+  assert.equal(player.getInventory().contains(Items.IMBUED_ZAMORAK_CAPE), true);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.COMPLETE);
+});
+
+test("with all three held, the journal asks for the cape and a login moves the stage", () => {
+  const { buildJournal, syncOnLogin } = MageArenaII._test;
+  const player = closedBoxPlayer([]);
+  assert.match(buildJournal(player).at(-1), /god cape/);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING, "reading the journal moves nothing");
+  syncOnLogin({ player });
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
+  const partway = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3 });
+  syncOnLogin({ player: partway });
+  assert.equal(MageArenaII.stageOf(partway), MageArenaII.STAGE.HUNTING);
+  assert.doesNotMatch(buildJournal(partway).join(" "), /god cape/);
+});
+
+test("both miniquests marked complete without the statue cape's flag still get his talk (#3701)", () => {
+  const player = makePlayer({ cape: false, stage: MageArenaII.STAGE.COMPLETE });
+  QuestRuntime.questNamed("Mage Arena I").setStage(player, 8);
+  const lines = talkInWorld(player, KOLODION, ["Thanks, bye."]);
+  assert.ok(said(lines, /^Here, take this enchanted symbol of the gods\./), String(lines?.join(" | ")));
+  assert.equal(player.getInventory().contains(Items.ENCHANTED_SYMBOL), true);
 });
 
 test("a god cape before all three remains is nothing to Kolodion", () => {

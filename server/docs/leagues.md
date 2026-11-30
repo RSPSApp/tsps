@@ -2335,6 +2335,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   the Prifddinas allotments (13151).
 - **The green flame** (overlay): `green-flame:inspected`, the campfire near the Salvager
   Overlook (loc 55099, rsprox 1106).
+- **Ashes in Yama's lair** (overlay): `prayer:scattered` { player, itemId, region }, map square
+  5975 (rsprox 1098).
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

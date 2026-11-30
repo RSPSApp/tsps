@@ -417,6 +417,15 @@ test("the green flame inspected (rsprox 1106)", (t) => {
   assert.equal(done(f, "inspect-a-green-flame"), true);
 });
 
+test("ashes scattered in Yama's lair, not elsewhere (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  const scatter = (region) => PM.emitCustomEvent("prayer:scattered", { player: f.player, itemId: 25769, region });
+  scatter(12850);
+  assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), false);
+  scatter(5975);
+  assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

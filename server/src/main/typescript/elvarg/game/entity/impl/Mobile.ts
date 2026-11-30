@@ -319,6 +319,7 @@ export abstract class Mobile extends Entity {
         this.slotGraphics?.clear();
         this.displayedHealth = null;
         this.healthBarHidden = false;
+        this.healthBarShown = false;
         this.tintState = null;
     }
 
@@ -341,6 +342,8 @@ export abstract class Mobile extends Entity {
     private displayedHealth: { current: number; max: number; bar?: { id: number; width: number } } | null = null;
     /** This tick's hits go out without a health bar (`showHitsplat(..., false)`). */
     private healthBarHidden = false;
+    /** The health bar goes out this tick even without a hit (`showHealthBar`). */
+    private healthBarShown = false;
 
     /**
      * Shows a hitsplat that changes nothing - a meter other than hitpoints, such as the
@@ -361,6 +364,19 @@ export abstract class Mobile extends Entity {
 
     isHealthBarHidden(): boolean {
         return this.healthBarHidden;
+    }
+
+    /**
+     * Sends the health bar with this tick's update though nothing hit the actor: its hitpoints
+     * changed some other way (a pool of hitpoints shared with another NPC).
+     */
+    showHealthBar(): void {
+        this.healthBarShown = true;
+        this.getUpdateFlag().flag(Flag.HIT);
+    }
+
+    isHealthBarShown(): boolean {
+        return this.healthBarShown;
     }
 
     getDisplayedHealth(): { current: number; max: number; bar?: { id: number; width: number } } | null {

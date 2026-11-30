@@ -62,5 +62,64 @@
     "rexTiles": 5,
     "primeTiles": 7,
     "supremeTiles": 7
+  },
+  "echo": {
+    "$comment": "The Echo Dagannoth Kings (Echo.DagannothKings.js, EchoFight.DagannothKings.js; docs/dagannoth-kings.md, Echo Dagannoth Kings). Names are cache gamevals. Ticks count from the kings' spawn or the event named; projectile and spotanim delays are client cycles (30 a tick); recorded projectile heights are wire values.",
+    "spawns": { "prime": [2911, 4451, 0], "supreme": [2906, 4448, 0], "rex": [2913, 4445, 0] },
+    "cycle": { "ticks": 5, "firstAttackTicks": 4, "offsets": { "prime": 0, "supreme": 1, "rex": 2 } },
+    "rexMovesTicks": 5,
+    "reach": 30,
+    "attacks": {
+      "prime": {
+        "projectile": "leagues_6_waterwave_travel",
+        "arc": { "delay": 10, "endBase": 46, "endPerTile": 5, "angle": 20, "progress": 50, "startHeight": 55, "endHeight": 25 },
+        "launchSound": 213,
+        "hit": { "spotanim": "leagues_6_dagannoth_whirlpool", "height": 0, "sound": 1072 },
+        "miss": { "spotanim": "leagues_6_failedspell_impact", "height": 124, "sound": 227 }
+      },
+      "supreme": {
+        "projectile": "leagues_6_dagannoth_spine_spotanim_travel",
+        "arc": { "delay": 10, "endBase": 46, "endPerTile": 5, "angle": 40, "progress": 50, "startHeight": 52, "endHeight": 25 },
+        "launchSound": 1624,
+        "hit": { "spotanim": null, "height": 0, "sound": 214 },
+        "miss": { "spotanim": "failedspell_impact", "height": 124, "sound": 227 }
+      },
+      "rex": { "hitDelay": 0 },
+      "soundRange": 10
+    },
+    "prayers": {
+      "headIcon": 9,
+      "protectedAtStart": ["prime", "rex"],
+      "unprotectedOrder": ["supreme", "rex", "prime"],
+      "damagePerRotation": 250,
+      "rotations": 6,
+      "transfer": { "spotanim": "leagues_6_gargboss_healing_sphere_large", "delay": 0, "end": 30, "angle": 255, "progress": 0, "startHeight": 100, "endHeight": 100 },
+      "sounds": [619, 10044],
+      "shake": { "axes": 3, "random": [2, 5] }
+    },
+    "enrage": { "hitpoints": 350 },
+    "creatures": {
+      "npc": "dagannoth_water_creature_echo",
+      "submerged": "dagannoth_water_creature_echo_invis",
+      "homes": [[2897, 4441], [2899, 4438], [2901, 4436], [2918, 4433], [2925, 4436], [2930, 4453], [2926, 4459], [2919, 4463], [2916, 4464], [2912, 4465], [2908, 4464], [2904, 4463], [2901, 4461]],
+      "submergedChance": 0.3,
+      "wanderRadius": 2,
+      "attackSeq": "dagannoth_water_creature_attack",
+      "surface": { "spotanim": "watersplash", "delay": 3, "sound": 1070 }
+    },
+    "volley": {
+      "afterRotationTicks": 1,
+      "enraged": { "afterMeleeTicks": 1, "everyTicks": 4 },
+      "first": [12, 28],
+      "later": [4, 26],
+      "launchSound": 898,
+      "projectile": { "spotanim": "echo_dagboss_poison_proj", "delay": 0, "end": 110, "angle": 40, "aimedAngle": 50, "progress": 0, "startHeight": 0, "endHeight": 0 },
+      "shadow": "gargboss_debris_shadow_90_small",
+      "landTicks": 4,
+      "floor": { "minX": 2899, "maxX": 2928, "minY": 4435, "maxY": 4463 }
+    },
+    "poison": { "loc": "echo_boss_dagboss_poison", "shape": 10, "splash": "echo_dagboss_poison_splash", "damage": [6, 7], "poisonSeverity": 10 },
+    "death": { "othersAfterTicks": 1, "completeAfterTicks": 3 },
+    "respawn": { "afterKillTicks": 50 }
   }
 }

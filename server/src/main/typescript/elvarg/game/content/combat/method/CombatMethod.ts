@@ -29,6 +29,11 @@ export abstract class CombatMethod {
         return true;
     }
 
+    /** True when the attack sends its own sounds, so the NPC's captured attack sound is not added to them. */
+    public playsOwnAttackSound(): boolean {
+        return false;
+    }
+
     public handleAfterHitEffects(hit: PendingHit): void {
     }
 

@@ -1219,7 +1219,9 @@ export class Combat {
         this.expectAttackAnimation();
         PluginManager.emitCustomEvent("combat:attack-started", { attacker: this.character, target, method });
         method.start(this.character, target);
-        if (this.character.isNpc() && target.isPlayer()) NpcCombatSounds.attack(this.character.getAsNpc(), target.getAsPlayer());
+        if (this.character.isNpc() && target.isPlayer() && method.playsOwnAttackSound?.() !== true) {
+            NpcCombatSounds.attack(this.character.getAsNpc(), target.getAsPlayer());
+        }
         this.measureAnimationCycle = -1;
         const hits = method.hits(this.character, target);
         if (hits == null) {

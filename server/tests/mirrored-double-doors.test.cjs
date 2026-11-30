@@ -1,10 +1,11 @@
 // Run after `yarn build`: node --test tests/mirrored-double-doors.test.cjs
 //
 // Double doors the cache names <door> and <door>_mirror, each with its own Close-only open loc
-// (Doors.plugin namedMirrorDoubleDoors). Their ids aren't neighbours, so they used to open as two
-// single doors (issue 7020: Fenkenstrain's castle; its own test is creature-of-fenkenstrain-capture).
-// Pest Control's gates, from the user's recording local 1001541 ticks 108-110: Open on either
-// leaf swings both a tile out, turned apart, with gate_open (67).
+// (Doors.plugin namedMirrorDoubleDoors). Fenkenstrain's castle (5183/5186, three ids apart) wasn't
+// paired at all before issue 7020; its test is creature-of-fenkenstrain-capture. Pest Control's
+// gates (two ids apart) were already paired by the closedId + 2 rule and now come from this one,
+// so this guards them: from the user's recording local 1001541 ticks 108-110, Open on either leaf
+// swings both a tile out, turned apart, with gate_open (67).
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before } = require("node:test");

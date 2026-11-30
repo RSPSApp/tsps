@@ -64,6 +64,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
 | `eatDelay` | Ticks until the next bite, per bite or for all (default 3). |
 | `combo` | A combo food. |
 | `leaves` | The item left after the last bite (`Pie dish`, `Bowl`). |
+| `keeps` | `true`: the bite doesn't use the item up (the corrupted shark). |
 | `leavesInFreeSlot` | `true`: that item goes to the first free slot once the food is gone, rather than its slot (the fruit blast and pineapple punch's cocktail glass). |
 | `boost`, `drain`, `restore` | Skills by name and amount: a boost to base + amount, a drain from it, a restore up to base. Boost and restore amounts may be `{ "flat", "percent" }` of the base level; percent is a fraction (for example, `0.02` for 2%). |
 | `refusedIn` | `{ "<area name>": "<message>" }`: refused with that message while the eater is in an area of that name (purple sweets in the Doom of Mokhaiotl, Fortis Colosseum and the Inferno; Wiki: Purple sweets, Inferno line from rsprox 227/00200). |

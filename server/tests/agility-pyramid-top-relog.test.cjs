@@ -104,3 +104,15 @@ test("a login on a pyramid floor sends agility_pyramid_level for that floor; one
     assert.equal(p.getPacketSender().getVarbit(1550), level, `${location.getX()},${location.getY()},${location.getZ()}`);
   }
 });
+
+test("a doubled golden pyramid with one slot free leaves the second on the floor", (t) => {
+  const p = player(t);
+  p.setLocation(SUMMIT());
+  for (let slot = 0; slot < 27; slot++) p.getInventory().addItem(new core.Item(core.ItemIdentifiers.LOGS, 1));
+  const floor = [];
+  const manager = { registerLocation: (owner, item, at) => floor.push([item.getId(), item.getAmount(), at.getZ()]) };
+  const api = { emitCustomEvent: (name, find) => { if (name === "agility:course-item") find.amount *= 2; } };
+  Pyramid.takePyramidTop({ player: p, core: { ...core, ItemOnGroundManager: manager }, api });
+  assert.equal(p.getInventory().getAmount(PYRAMID_TOP), 1);
+  assert.deepEqual(floor, [[PYRAMID_TOP, 1, 3]]);
+});

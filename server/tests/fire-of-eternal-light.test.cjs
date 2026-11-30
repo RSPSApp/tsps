@@ -156,3 +156,25 @@ test("the Lumbridge Swamp Caves fire lights that dark area; other pits' fires ar
   assert.equal(varbit(g.p, "my2arm_fire_gwd"), 0);
   assert.equal(g.p.getInventory().getAmount(core.ItemIdentifiers.STEEL_BAR), 2);
 });
+
+test("the God Wars Dungeon pit builds the Fire of Unseasonal Warmth, which stops the chill there for its builder (Wiki)", (t) => {
+  const { WARMTH_PIT } = require("../plugins/world/FireOfEternalLight.plugin")._test;
+  const f = builder(t);
+  f.p.getSkillManager().setMaxLevels(Skill.CONSTRUCTION, 60, false).setCurrentLevels(Skill.CONSTRUCTION, 59, false);
+  const pit = { loc: WARMTH_PIT.loc, varbit: WARMTH_PIT.varbit, at: [2906, 3735, 0] };
+  const shielded = (x, y) => {
+    f.p.setLocation(new core.Location(x, y, 0));
+    const request = { player: f.p, protected: false };
+    PM.emitCustomEvent("chill:protect", request);
+    return request.protected;
+  };
+  build(f.p, pit);
+  assert.equal(shielded(2906, 3736), false, "59 Construction is too few");
+  f.p.getSkillManager().setCurrentLevels(Skill.CONSTRUCTION, 60, false);
+  const I = core.ItemIdentifiers;
+  const had = [I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id) => f.p.getInventory().getAmount(id));
+  build(f.p, pit);
+  assert.equal(varbit(f.p, WARMTH_PIT.varbit), 1);
+  assert.deepEqual([I.TE_SALT, I.EFH_SALT, I.URT_SALT].map((id, i) => had[i] - f.p.getInventory().getAmount(id)), [100, 50, 300]);
+  assert.deepEqual([shielded(2880, 3712), shielded(2943, 3775), shielded(2879, 3740), shielded(2830, 3800)], [true, true, false, false]);
+});

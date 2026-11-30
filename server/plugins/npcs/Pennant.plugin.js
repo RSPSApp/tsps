@@ -138,6 +138,7 @@ function doTrade(event) {
 
 module.exports = {
   name: "Pennant",
+  description: "Pennant the seedsman trades a crystal weapon, armour or tool seed for a crystal acorn.",
   members: true,
   register(pluginApi) {
     api = pluginApi;

@@ -72,6 +72,9 @@ function makePlayer(profile = "gridmaster") {
     closeSubInterface: (uid) => (sent.closed.push(uid), sender),
     sendSoundEffect: (id, loops, delay) => (sent.sounds.push([id, delay]), sender),
     sendInterfaceRemoval: () => sender,
+    sendInterfaceFlagsRange: (...args) => (sent.flags ??= []).push(args) && sender,
+    isSubInterfaceOpen: (group) => sent.subs.some((args) => args[1] === group) && !sent.shut?.includes(group),
+    closeInterface: (group) => ((sent.shut ??= []).push(group), sender),
     sendConfig: (id, value) => (sent.varps.set(id, value), sender),
     sendVarbit: (id, value) => (sent.varbits.set(id, value), sender),
     sendMessage: (text) => (sent.messages.push(text), sender),
@@ -392,4 +395,30 @@ test("the masteries' effects apply to a Grid Master character at the tier set", 
   assert.ok(Masteries.passiveEffect(player, 1));
   assert.equal(varbit(player, "league_melee_progress") ?? player.sent.varbits.get(11580), 2);
   assert.equal(Masteries.isEchoes(player), false, "no points or tree");
+});
+
+test("the grid's X (the client's IF_CLOSE) closes the open grid, and does nothing when it is not open", () => {
+  const player = makePlayer();
+  const shut = () => {
+    const event = { player, handled: false };
+    Grid.closeRequest(event);
+    return event.handled;
+  };
+  assert.equal(shut(), false);
+  Grid.sync(player);
+  player.getPacketSender().sendSubInterface((161 << 16) | 18, 926, 1);
+  assert.equal(shut(), true);
+  assert.deepEqual(player.sent.shut, [926]);
+  assert.equal(shut(), false);
+});
+
+test("opening the grid enables its X (926:3, child 11), and a click on it closes the grid", () => {
+  const player = makePlayer();
+  Grid.sync(player);
+  hooks.commands.get('grid')({ player, parts: ['grid'] });
+  assert.deepEqual(player.sent.flags.at(-1), [(926 << 16) | 3, 11, 11, 1]);
+  const event = { player, buttonId: (926 << 16) | 3, scriptTrigger: false, handled: false };
+  Grid.gridTrigger(event);
+  assert.equal(event.handled, true);
+  assert.deepEqual(player.sent.shut, [926]);
 });

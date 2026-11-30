@@ -31,6 +31,8 @@ const STATE_ATTRIBUTE = "gridmaster:state";
 const GROUP = 926;
 const CLAIM_COMPONENT = (GROUP << 16) | 20;
 const TUTORIAL_COMPONENT = (GROUP << 16) | 21;
+const CLOSE_COMPONENT = (GROUP << 16) | 3;
+const CLOSE_SLOT = 11;
 const ORB_COMPONENT = (160 << 16) | 1;
 const COMPLETE_COLOUR = "<col=035920>";
 /** The tutorial tile's task row (action_bingo_tutorial), and the first `bingo_tutorial` value without the tutorial. */
@@ -280,6 +282,11 @@ function askThenClaim(player, slot, choice) {
 
 /** The grid's script triggers: the minimap orb, Claim and Complete Tutorial. */
 function gridTrigger(event) {
+  if (event.buttonId === CLOSE_COMPONENT && Common.isPlaying(event.player)) {
+    event.handled = true;
+    event.player.getPacketSender().closeInterface(GROUP);
+    return;
+  }
   if (!event.scriptTrigger || !Common.isPlaying(event.player)) return;
   if (![ORB_COMPONENT, CLAIM_COMPONENT, TUTORIAL_COMPONENT].includes(event.buttonId)) return;
   event.handled = true;
@@ -296,11 +303,21 @@ function gridTrigger(event) {
   if (args.length === 3 && args[0] === 0 && args[1] >= 0 && args[2] >= 0) askThenClaim(event.player, args[1], args[2]);
 }
 
+/** The grid's X is child 11 of component 3 (live sets its op in IfSetEventsV2); a close request (Esc) closes it too. */
+function closeRequest(event) {
+  const sender = event.player.getPacketSender();
+  if (!Common.isPlaying(event.player) || !sender.isSubInterfaceOpen(GROUP)) return;
+  sender.closeInterface(GROUP);
+  event.handled = true;
+}
+
 function open(player) {
   const saved = state(player);
   if (saved.flash) player.setAttribute(STATE_ATTRIBUTE, { ...saved, flash: false });
   sync(player);
-  player.getPacketSender().sendSubInterface(FLOATER_UID, GROUP, 1);
+  const sender = player.getPacketSender();
+  sender.sendSubInterface(FLOATER_UID, GROUP, 1);
+  sender.sendInterfaceFlagsRange(CLOSE_COMPONENT, CLOSE_SLOT, CLOSE_SLOT, 1);
 }
 
 module.exports = function attach(api) {
@@ -310,6 +327,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("gridmaster:tiles", tilesQuery);
   api.onCustomEvent("gridmaster:relics", relicsQuery);
   api.onInterfaceActionClick(gridTrigger);
+  api.onCustomEvent("interface:close", closeRequest);
   api.registerCommand("grid", ({ player }) => {
     if (!Common.isPlaying(player)) return false;
     open(player);
@@ -324,4 +342,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, closeRequest, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

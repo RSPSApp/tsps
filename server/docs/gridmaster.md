@@ -59,10 +59,10 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 - **Guardian** (the Inferno speed tile's perk): the cache has no guardian horn.
 - **Sunlight spear**: Sunlight Stacks and Sol Slam. The Wiki gives no base damage for Sol Slam.
-- **Boosts** the Wiki lists that have no hook: the Penance Queen's kill count and abyssal pearls.
+- **Boosts** the Wiki lists with nothing here to boost: the Penance Queen's kill count (no hook), and
+  abyssal pearls (the server's Rewards Guardian pays none yet).
 - **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
   decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
-- **Thunder khopesh**: no full damage to the Corporeal Beast.
 - **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
 - **Free-to-play worlds** and the Grid Point shop on main worlds.
 

@@ -10,7 +10,7 @@
  * The lightning's look is as recorded (rsprox 3267, rev 234): a charge graphic on the target as the
  * bolt is called, the strike graphic on it and its tile three ticks later, and their sounds; the
  * special also has its own animation, graphic on the wielder and charge graphic and sound.
- * Not modelled: the khopesh's full damage to the Corporeal Beast.
+ * Its full damage to the Corporeal Beast when stabbing is the Beast's own Corpbane list.
  */
 const Common = require("./Common.GridMaster");
 

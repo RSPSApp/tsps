@@ -1330,7 +1330,16 @@
     "I see. Fair enough.": 588,
     "I'm still working on it, but I could use some garlic to help me out.": 576,
     "Perfect, thanks.": 567,
-    "Now, about Count Draynor...": 554
+    "Now, about Count Draynor...": 554,
+    "I'm in search of adventure!": 567,
+    "Why does he have it?": 554,
+    "Ok, I will get it back.": 588,
+    "How can I find Handelmort's house? Ardougne is a big place...": 589,
+    "So, when are you going to deliver this crate?": 554,
+    "So what have you invented?": 554,
+    "Can I be teleported please?": 554,
+    "Yes, that sounds good. Teleport me!": 588,
+    "Yes I have.": 588
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -3197,5 +3206,28 @@
     "Can't. Theysh too strong. Nothing cansh hurt them.": 600,
     "Yoush don't get many vampyres around here. Pretty much none, actshually. There's speshial magic that stops them coming over here. Any that are here... theysh weak... and trapped.": 603,
     "Why bother? Hesh not killed anyone in a long time, so no one really caresh about him that much, apart from the odd adventurer thatsh looking to prove themshelves.": 602
+  },
+  "Kangai Mau": {
+    "Hello. I Kangai Mau of the Rantuki tribe.": 588,
+    "Adventure is something I may be able to give.": 588,
+    "I need someone to go on a mission to the city of Ardougne. There you will find the house of Lord Handelmort. In his house he has our tribal totem.": 590,
+    "We need it back.": 588,
+    "Lord Handelmort is an Ardougnese explorer which means he think he have the right to come to my tribal home, steal our stuff and put in his private museum.": 590,
+    "Best of luck with that adventurer.": 588,
+    "I don't know Ardougne. You tell me.": 588,
+    "Have you got our totem back?": 588,
+    "You have??? Many thanks brave adventurer! Here, have some freshly cooked Karamjan fish, caught specially by my tribe.": 569
+  },
+  "GPDT employee": {
+    "Welcome to GPDT!": 588,
+    "Well... I guess we could do it now...": 588
+  },
+  "Wizard Cromperty": {
+    "Hello there. My name is Cromperty. I am a wizard, and an inventor.": 589,
+    "You must be [player name]. My good friend Sedridor has told me about you. As both wizard and inventor, he has aided me in my great invention!": 590,
+    "Ah! My latest invention is my patent pending teleportation block! It emits a low level magical signal, that will allow me to locate it anywhere in the world, and teleport anything": 570,
+    "directly to it! I hope to revolutionise the entire teleportation system! Don't you think I'm great? Uh, I mean it's great?": 590,
+    "By all means! I'm afraid I can't give you any specifics as to where you will come out however. Presumably wherever the other block is located.": 569,
+    "Okey dokey! Ready?": 567
   }
 }

@@ -7599,7 +7599,8 @@
             "Fully implemented in WitchsPotion.plugin.js: registerQuest key witchs_potion, varp 67, the four-ingredient condition answers and the cauldron drink completion.",
             "Rat tails drop from the RAT_NPC_IDS set; eye of newt/onion/burnt meat sourcing is world content not owned by the plugin.",
             "No known gaps in the quest logic; the missing-world-content note (onion spawn / eye-of-newt shop) is a separate shops/spawns task.",
-            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-29, branch fix/witchs-potion-capture-parity from main 338157756: the journal sends the captured OSRS lines, a rat drops a tail even when one is carried, and Hetty's and the player's lines play the captured chat-head animations (RSProx 20260815T221841-59bcb26, 20261014T020026-df49f48). Verified by server/tests/qh-f2p-village-parity.test.cjs, server/tests/chathead-animations.test.cjs and the headless playthrough in docs/quests/witchs-potion/README.md. Not checked on a rendered client. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -10073,14 +10074,23 @@
           "wiki": "https://oldschool.runescape.wiki/w/The_Forsaken_Tower",
           "implementedIn": [
             "server/plugins/quests/quests/ForsakenTower.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/forsakentower/State.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Npcs.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Tower.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Basement.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Furnace.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Refinery.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Pylons.ForsakenTower.js",
+            "docs/quests/the-forsaken-tower/README.md"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ForsakenTower.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; Kourend puzzle quest, so model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Forsaken Tower' page in npc-dialogues.json carries 15 variants ('the-assembly-talking-to-lady-lovakengj'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The tower puzzle is object-driven; prefer name-based onObjectInteraction hooks.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-11-29, feat/quest-forsaken-tower: rebuilt from two whole revision 242 live runs (rsprox local 1002135, 1002193): live's stages 0-11 (one per tower machine), varps 2066-2069 saved and sent whole, the start prompt, Ignisia's first talk as Undor's gate, the power grid on interface 624 with its solution table, the coolant jugs' measuring puzzle with live's every line, the old notes' riddle over a per-player fluid order and the menu_new table, the refinery, the four-disk pylons with disk items, the hammer by item or talk, the reward scroll as live words it; the Kourend & Kebos diary's tower furnace id; Undor's briefing wording through osrsreboxed-db capture-sources. Verified by server/tests/the-forsaken-tower-capture.test.cjs and docs/quests/the-forsaken-tower/README.md. Not covered: a wrong fluid's and an early furnace light's damage (the Wiki's amounts conflict), the runic altar's and the ancient letter's text (no source)."
           ],
           "taskDetails": [
             {
@@ -43452,7 +43462,8 @@
             "server/tests/scythe-and-bowfa.test.cjs",
             "server/tests/sanguinesti-staff.test.cjs",
             "server/plugins/items/ElementalTomes.plugin.js",
-            "docs/elemental-tomes.md"
+            "docs/elemental-tomes.md",
+            "server/plugins/items/SoulBearer.plugin.js"
           ],
           "devNotes": [
             "Main 8166111fa: #1390 the bonecrusher's charges and bone XP.",
@@ -43467,7 +43478,8 @@
             "Main 8403b60db (4 November 2026): #2024, #2170, #2172, #2175, #2183 — Tentacle create/dissolve, optional worn actions, charged/empty tome bank identities and Tonalztics charge/refund/final-shot transitions are repaired.",
             "Main 3b61a15a8 (6 November 2026): #2390 Refuse uncharging and refunds that wouldn't fit, rather than losing them; #2392 Weapons: correct held stances and special animations; #2401 Items: implement and audit ornament kits; #2522 Refuse preset items in charging, storage and Grand Exchange sales; #2568 Give the Sanguinesti staff its captured graphics, sounds and timing; #2603 Hit and fly the Toxic blowpipe's darts by a large target's nearest tile. (9 merged PRs touch the recorded implementation; highlights shown.) Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4388 Serpentine helm: poisoned arrows and bolts envenom on 1/2. #4344 Poison sources: pass severity (hit x 5) to poisonEntity. #4229 Let the noxious halberd envenom a third of its melee hits. 17 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Barrows gear degrades from the first swing, counts a manual cast, breaks on drop only once confirmed, no longer breaks on a non-Wilderness player kill and leaves the bank placeholder when partly degraded (https://github.com/RSPSApp/tsps/pull/6072, https://github.com/RSPSApp/tsps/pull/6118, https://github.com/RSPSApp/tsps/pull/5767, https://github.com/RSPSApp/tsps/pull/5267); crystal equipment's shard prompt and recolouring (https://github.com/RSPSApp/tsps/pull/4659); the ring of suffering loads several recoils and opens its settings menu (https://github.com/RSPSApp/tsps/pull/4596, https://github.com/RSPSApp/tsps/pull/6172); toxic blowpipe Check, Dismantle and dart-swap fixes (https://github.com/RSPSApp/tsps/pull/4993, https://github.com/RSPSApp/tsps/pull/4913); the Sanguinesti staff's charge prompt and uncharged refusal (https://github.com/RSPSApp/tsps/pull/6363, https://github.com/RSPSApp/tsps/pull/6453). (Further fixes: https://github.com/RSPSApp/tsps/pull/4500, https://github.com/RSPSApp/tsps/pull/5223, https://github.com/RSPSApp/tsps/pull/4969, https://github.com/RSPSApp/tsps/pull/4865, https://github.com/RSPSApp/tsps/pull/6154, https://github.com/RSPSApp/tsps/pull/5934, https://github.com/RSPSApp/tsps/pull/5421, https://github.com/RSPSApp/tsps/pull/6392, https://github.com/RSPSApp/tsps/pull/5373.) Verified by server/tests/crystal-armour.test.cjs, ring-of-suffering.test.cjs, sanguinesti-staff.test.cjs and serpentine-helm.test.cjs. All tasks remain done."
+            "2026-11-24, main 74609edfe: Barrows gear degrades from the first swing, counts a manual cast, breaks on drop only once confirmed, no longer breaks on a non-Wilderness player kill and leaves the bank placeholder when partly degraded (https://github.com/RSPSApp/tsps/pull/6072, https://github.com/RSPSApp/tsps/pull/6118, https://github.com/RSPSApp/tsps/pull/5767, https://github.com/RSPSApp/tsps/pull/5267); crystal equipment's shard prompt and recolouring (https://github.com/RSPSApp/tsps/pull/4659); the ring of suffering loads several recoils and opens its settings menu (https://github.com/RSPSApp/tsps/pull/4596, https://github.com/RSPSApp/tsps/pull/6172); toxic blowpipe Check, Dismantle and dart-swap fixes (https://github.com/RSPSApp/tsps/pull/4993, https://github.com/RSPSApp/tsps/pull/4913); the Sanguinesti staff's charge prompt and uncharged refusal (https://github.com/RSPSApp/tsps/pull/6363, https://github.com/RSPSApp/tsps/pull/6453). (Further fixes: https://github.com/RSPSApp/tsps/pull/4500, https://github.com/RSPSApp/tsps/pull/5223, https://github.com/RSPSApp/tsps/pull/4969, https://github.com/RSPSApp/tsps/pull/4865, https://github.com/RSPSApp/tsps/pull/6154, https://github.com/RSPSApp/tsps/pull/5934, https://github.com/RSPSApp/tsps/pull/5421, https://github.com/RSPSApp/tsps/pull/6392, https://github.com/RSPSApp/tsps/pull/5373.) Verified by server/tests/crystal-armour.test.cjs, ring-of-suffering.test.cjs, sanguinesti-staff.test.cjs and serpentine-helm.test.cjs. All tasks remain done.",
+            "2026-11-29, branch fix/bear-your-soul-capture-parity: the Soul bearer (Bear Your Soul reward) is charged with blood and soul runes (up to 1,000), Fill banks one ensouled head per charge, and Check, Uncharge and bank Configure-Charges work (server/plugins/items/SoulBearer.plugin.js, server/tests/soul-bearer.test.cjs; played live, docs/quests/bear-your-soul/README.md). No capture uses a soul bearer, so its messages are not live ones."
           ],
           "taskDetails": [
             {

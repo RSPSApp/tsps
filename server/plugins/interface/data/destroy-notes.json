@@ -1,5 +1,5 @@
 {
- "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Quest items are not listed yet, except At First Light's, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
+ "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Quest items are not listed yet, except At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
  "items": {
   "afl_fur": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "afl_fur_prepped": "You can obtain some more from Atza in Outer Fortis.",
@@ -9,6 +9,7 @@
   "afl_report": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "aide_arrow": "You can get more Training arrows by talking to the Ranged Combat skill tutor north of Lumbridge Castle.",
   "aide_shortbow": "You can get another Training bow by talking to the Ranged Combat skill tutor north of Lumbridge Castle.",
+  "arceuus_soulbearer_damaged": "You can dig for another in the crypt of the Arceuus church.",
   "book_of_the_dead": "You can obtain another from Commander Fullore at Kourend Castle.",
   "brut_fishing_rod": "You can search Otto's bed for another.",
   "brut_logbook": "I can obtain another from Otto.",

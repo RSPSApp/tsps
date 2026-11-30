@@ -1,0 +1,271 @@
+/**
+ * The Forsaken Tower's people, as the live runs play them (rsprox local 1002135 ticks 26657-29913,
+ * 1002193 the same route; docs/quests/the-forsaken-tower). The words are the "The Forsaken Tower"
+ * transcript's (npc-dialogues.json); this unit picks its variants and does what live did around them.
+ *
+ * - Lady Lovakengj and Councillor Unkar: the start is live's own prompt, "Start The Forsaken Tower
+ *   quest?" with Yes./No. in place of the transcript's two options (t26707); the stage is 1 with Lady
+ *   Lovakengj's "Ah yes, the urgent matter..." (t26742, with the start message and the pylons' and
+ *   fluids' setup) and 2 with Unkar's "Could you go to him..." (t26788). The completion comes on the
+ *   continue after "Well here you go, have this then." (t29906) and her "Oh. The human is still here."
+ *   once the scroll closes (t29913).
+ * - Undor: sends the player to Ignisia until she has spoken to them (the Wiki's "before talking to
+ *   Ignisia"), briefs them, and the stage is 3 with "The Forsaken Tower, as it's now known..."
+ *   (t27273). The hammer is handed over by using it on him (t29502) or through "Let's talk about my
+ *   quest." (the Wiki's transcript); the stage is 10 with "You give Dinh's Hammer to Undor." (t29503).
+ * - Ignisia: her first talk is the transcript's first-time one (live played it, t26825); having had
+ *   it is what Undor waits for.
+ * - Chatheads: live shows the spawned multinpcs' heads (11145, 11146, 11147, 8626).
+ */
+module.exports = function attachForsakenTowerNpcs(api, ft) {
+  const { state, common } = ft;
+  const { STAGE, VARBIT } = state;
+  const { NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
+  const { Skill, NpcDialogue, DialogueChainBuilder, ActionDialogue } = api.core;
+  const { startTranscript } = require("../QuestRuntime");
+
+  const ASSEMBLY_IDS = new Set([...VULCANA_IDS, ...UNKAR_IDS]);
+  const quest = () => ft.quest();
+  const stage = (player) => state.stage(player);
+
+  const V = Object.freeze({
+    ASSEMBLY: "the-assembly-talking-to-lady-lovakengj",
+    ASSEMBLY_AGAIN: "the-assembly-talking-to-lady-lovakengj-talking-to-councillor-unkar-again",
+    UNDOR_BEFORE_IGNISIA: "the-quest-for-the-hammer-talking-to-undor-before-talking-to-ignisia",
+    UNDOR_BRIEFING: "the-quest-for-the-hammer-talking-to-undor-after-talking-to-ignisia",
+    UNDOR_AGAIN: "the-quest-for-the-hammer-talking-to-undor-after-talking-to-ignisia-talking-to-undor-again",
+    UNDOR_HANDOVER: "finishing-up-returning-to-undor",
+    UNDOR_HANDOVER_AGAIN: "finishing-up-returning-to-undor-talking-to-undor-again",
+    REWARD: "finishing-up-returning-to-lady-lovakengj",
+  });
+  const AFTER = Object.freeze({
+    VULCANA: { page: "Lady Vulcana Lovakengj", variant: "standard-dialogue-after-the-forsaken-tower" },
+    UNKAR: { page: "Councillor Unkar", variant: "after-completing-the-forsaken-tower-quest" },
+    IGNISIA_FIRST: { page: "Ignisia", variant: "first-time-talking-to-her" },
+  });
+
+  const COND = Object.freeze({
+    NO_REQUIREMENTS: "9LU1OH",
+    REQUIREMENTS: "WDsS9P",
+    UNDOR_NOT_COMPLETE: "yC9gQy",
+    UNDOR_COMPLETE: "Ht_Cjw",
+  });
+  const FIREMAKING_LOW = "If the player does not have at least 50 Firemaking:";
+  const FIREMAKING_OK = "If the player has at least 50 Firemaking:";
+  const FIREMAKING_REQUIREMENT = 50;
+
+  /** The transcript's "Start The Forsaken Tower quest?" marker, and its two answers. */
+  const START_MARKER = "5ceuGp";
+  const START_PROMPT = "Start The Forsaken Tower quest?";
+  const START_OPTION = "I'm looking for a quest.";
+  const DECLINE_OPTION = "Nothing.";
+  const START_LINE = "Ah yes, the urgent matter with the Doors of Dinh.";
+  const SENT_LINE = "Could you go to him and see what help he needs?";
+  const SENT_AGAIN_LINE = "Go and speak to Undor and see what he has discovered.";
+  const BRIEFED_LINE = "The Forsaken Tower, as it's now known, can be found west of Lovakengj.";
+  const HAND_IN_PROMPT = "Give Dinh's Hammer to Undor?";
+  const HAND_IN_MESSAGE = "w9a81Y";
+  const COMPLETE_ACTION = "g4UeAw";
+  const AFTER_SCROLL_ACTION = "wqFb1o";
+  const QUEST_SCROLL = 153;
+  /** Her line once the scroll closes (t29913, chatcon1). */
+  const STILL_HERE = "Oh. The human is still here.";
+  const STILL_HERE_ANIMATION = 575;
+  const REQUIREMENT_QUEST = "client_of_kourend";
+
+  const ownsPage = (pages) => Array.isArray(pages) && pages.some((entry) => entry?.page === PAGE);
+  const scrollOwed = new WeakSet();
+
+  function requirementsMet(player) {
+    return common.questComplete(player, REQUIREMENT_QUEST);
+  }
+
+  // --- Variants and conditions
+
+  function assemblyVariant(npcId, player) {
+    const current = stage(player);
+    if (current >= STAGE.COMPLETE) return VULCANA_IDS.has(npcId) ? AFTER.VULCANA : AFTER.UNKAR;
+    if (current >= STAGE.HAMMER_GIVEN) return V.REWARD;
+    if (current >= STAGE.STARTED) return V.ASSEMBLY_AGAIN;
+    return V.ASSEMBLY;
+  }
+
+  function undorVariant(player) {
+    const current = stage(player);
+    if (current <= STAGE.NOT_STARTED || current >= STAGE.COMPLETE) return null;
+    if (current < STAGE.FIND_HAMMER) return state.talkedToIgnisia(player) ? V.UNDOR_BRIEFING : V.UNDOR_BEFORE_IGNISIA;
+    if (current === STAGE.HAS_HAMMER && common.held(player, ITEM.HAMMER)) return V.UNDOR_HANDOVER;
+    if (current >= STAGE.HAMMER_GIVEN) return V.UNDOR_HANDOVER_AGAIN;
+    return V.UNDOR_AGAIN;
+  }
+
+  /** Her first talk; having had it is saved (Undor's "why not talk to that fiery lass?"). */
+  function ignisiaVariant(player) {
+    if (state.talkedToIgnisia(player)) return null;
+    state.setTalkedToIgnisia(player);
+    return AFTER.IGNISIA_FIRST;
+  }
+
+  function selectVariant({ npcId, player }) {
+    if (ASSEMBLY_IDS.has(npcId)) return assemblyVariant(npcId, player);
+    if (UNDOR_IDS.has(npcId)) return undorVariant(player);
+    if (npcId === NPC.IGNISIA) return ignisiaVariant(player);
+    return null;
+  }
+
+  function firemaking(player) {
+    return player.getSkillManager().getMaxLevel(Skill.FIREMAKING);
+  }
+
+  function answerCondition({ npcId, player, stepId, text }) {
+    if (ASSEMBLY_IDS.has(npcId)) {
+      if (stepId === COND.NO_REQUIREMENTS) return !requirementsMet(player);
+      if (stepId === COND.REQUIREMENTS) return requirementsMet(player);
+    }
+    if (UNDOR_IDS.has(npcId)) {
+      if (stepId === COND.UNDOR_NOT_COMPLETE) return !quest().isComplete(player);
+      if (stepId === COND.UNDOR_COMPLETE) return quest().isComplete(player);
+    }
+    if (npcId === NPC.IGNISIA) {
+      if (text === FIREMAKING_LOW) return firemaking(player) < FIREMAKING_REQUIREMENT;
+      if (text === FIREMAKING_OK) return firemaking(player) >= FIREMAKING_REQUIREMENT;
+    }
+    return null;
+  }
+
+  /** Live asks the start with its own prompt (t26707): "Yes." plays "I'm looking for a quest.", "No." "Nothing.". */
+  function handleMenu(notice) {
+    if (!ASSEMBLY_IDS.has(notice.npcId) || stage(notice.player) !== STAGE.NOT_STARTED) return;
+    const options = notice.options ?? [];
+    const yes = options.find((option) => option.text === START_OPTION);
+    const no = options.find((option) => option.text === DECLINE_OPTION);
+    if (!yes || !no) return;
+    notice.prompt = START_PROMPT;
+    notice.options = [{ ...yes, text: "Yes." }, { ...no, text: "No." }];
+  }
+
+  // --- Lines
+
+  /** The start (t26742): stage 1, the message, the pylons' disks on the west pylon and the table's fluids drawn. */
+  function startQuest(player) {
+    if (stage(player) !== STAGE.NOT_STARTED || !requirementsMet(player)) return;
+    quest().setStage(player, STAGE.STARTED);
+    player.sendMessage(ft.questStartMessage(player));
+    ft.setUpTower(player);
+  }
+
+  function sendToUndor(player) {
+    if (stage(player) === STAGE.STARTED) quest().setStage(player, STAGE.SENT_TO_UNDOR);
+  }
+
+  function briefed(player) {
+    const current = stage(player);
+    if (current >= STAGE.STARTED && current < STAGE.FIND_HAMMER) quest().setStage(player, STAGE.FIND_HAMMER);
+  }
+
+  function handleLine(request) {
+    if (!ownsPage(request.pages)) return;
+    const { player, step, text } = request;
+    const head = HEAD_BY_SPEAKER[step?.speaker];
+    if (head !== undefined && head !== null) request.speakerId = head;
+    if (typeof text !== "string") return;
+    if (text.startsWith(START_LINE)) request.before = () => startQuest(player);
+    else if (text.startsWith(SENT_LINE) || text.startsWith(SENT_AGAIN_LINE)) request.before = () => sendToUndor(player);
+    else if (text === BRIEFED_LINE) request.before = () => briefed(player);
+  }
+
+  // --- The hammer
+
+  /** "You give Dinh's Hammer to Undor." (t29503): the hammer goes, the stage is 10, in the item box. */
+  function giveHammer(player) {
+    if (stage(player) !== STAGE.HAS_HAMMER || !common.held(player, ITEM.HAMMER)) return false;
+    player.getInventory().deleteNumber(ITEM.HAMMER, 1);
+    quest().setStage(player, STAGE.HAMMER_GIVEN);
+    return true;
+  }
+
+  /** The Yes branch after its message: Undor's thanks, as the transcript writes them. */
+  function afterHandIn(steps) {
+    const choice = findChoice(steps, HAND_IN_PROMPT);
+    const yes = choice?.options?.find((option) => option.text === "Yes.");
+    return yes?.steps?.filter((entry) => entry.id !== HAND_IN_MESSAGE) ?? [];
+  }
+
+  function findChoice(steps, prompt) {
+    for (const step of steps ?? []) {
+      if (step?.type === "choice" && step.prompt === prompt) return step;
+      for (const option of step?.options ?? []) {
+        const found = findChoice(option.steps, prompt);
+        if (found) return found;
+      }
+      const nested = findChoice(step?.steps, prompt);
+      if (nested) return nested;
+    }
+    return null;
+  }
+
+  /** The hammer used on Undor (t29502): no question; the item box, then his thanks. */
+  function useHammerOnUndor(event) {
+    const { player, itemId, npcId } = event;
+    if (itemId !== ITEM.HAMMER || !UNDOR_IDS.has(npcId)) return;
+    if (stage(player) !== STAGE.HAS_HAMMER) return;
+    event.handled = true;
+    if (!giveHammer(player)) return;
+    common.box(player, "You give Dinh's Hammer to Undor.", {
+      item: ITEM.HAMMER,
+      then: () => startTranscript(api, player, NPC.UNDOR, PAGE, V.UNDOR_HANDOVER, afterHandIn, event.target ?? null),
+    });
+  }
+
+  // --- Actions
+
+  function handleAction(event) {
+    if (!ownsPage(event.pages)) return;
+    const { player, stepId } = event;
+    switch (stepId) {
+      case START_MARKER:
+        event.handled = true;
+        return;
+      case HAND_IN_MESSAGE:
+        if (!giveHammer(player)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        event.box = { items: [ITEM.HAMMER] };
+        return;
+      case COMPLETE_ACTION:
+        event.handled = true;
+        event.end = true;
+        if (stage(player) !== STAGE.HAMMER_GIVEN) return;
+        scrollOwed.add(player);
+        quest().complete(player);
+        return;
+      case AFTER_SCROLL_ACTION:
+        event.handled = true;
+        event.end = true;
+        return;
+      default:
+    }
+  }
+
+  /** The scroll closed (t29913): her line, then the talk is over. */
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== QUEST_SCROLL || !scrollOwed.has(player)) return;
+    scrollOwed.delete(player);
+    const line = new NpcDialogue(0, NPC.VULCANA, STILL_HERE, "Lady Vulcana Lovakengj", STILL_HERE_ANIMATION);
+    const end = new ActionDialogue(1, { execute: () => {
+      player.getDialogueManager().reset?.();
+      player.getPacketSender().sendInterfaceRemoval();
+    } });
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line).add(end));
+  }
+
+  api.onNpcDialogueVariant(selectVariant);
+  api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("interface:closed", scrollClosed);
+  api.onItemOnNpc(useHammerOnUndor);
+};

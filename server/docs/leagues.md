@@ -2319,7 +2319,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
-- **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount },
+- **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
+  (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.
 - **Deeds** (`Actions.LeagueTasks.js`) listen to the events the skills already emit, counted per
   task in `league:task-progress` (task id -> count) until done (a trigger with an `area` counts

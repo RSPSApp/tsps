@@ -313,6 +313,21 @@ test("single deeds: silk sold, the swaying tree's branch, Brimstail's essence mi
   }
 });
 
+test("silk sold into the Civitas silk stall's shop counts, as live (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const silk = core.ItemIdentifiers.SILK;
+  f.player.getInventory().add(new core.Item(silk, 1), true);
+  ShopManager.open(f.player, 1132); // Fortis Silk Stall
+  const slot = f.player.getInventory().getSlotForItemId(silk);
+  ShopManager.handleItemContainerAction(f.player, { kind: "buy_sell", containerId: ShopManager.INVENTORY_INTERFACE_ID, slot, itemId: silk, amount: 1 });
+  assert.equal(f.player.getInventory().getAmount(silk), 0, `the real shop buys it: ${f.messages}`);
+  assert.ok(done(f, "sell-some-silk-to-a-silk-trader"));
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

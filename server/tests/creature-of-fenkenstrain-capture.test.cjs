@@ -939,8 +939,10 @@ test('issue 7020: the ground floor\'s double doors swing both leaves outward fro
     [[[locId('fenk_door_open'), 0]], [[locId('fenk_door_open_mirror'), 2]]]);
   assert.deepEqual(leavesAt([[3548, 3535, 0], [3549, 3535, 0]]), [[], []], 'both closed leaves are gone');
   assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 81), 'nicedoor_open');
+  from = f.tick();
   await f.clickLoc(locId('fenk_door_open_mirror'), 3549, 3536, 1);
   f.step(3);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 80), 'nicedoor_close (rsprox 369 tick 1659)');
   assert.deepEqual(leavesAt([[3548, 3535, 0], [3549, 3535, 0]]),
     [[[locId('fenk_door'), 1]], [[locId('fenk_door_mirror'), 1]]], 'closed again');
 

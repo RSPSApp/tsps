@@ -688,7 +688,8 @@ test('quest map objects are isolated when players log in at different saved stag
   assert.equal(owned(h.player, O.STAIRS_102), true, 'the repaired stairs stay with the first player');
   assert.equal(owned(otherPlayer, O.STAIRS_101), true, 'the second player sees broken stairs');
   assert.equal(owned(h.player, O.CRATE_202), false, 'the shipped crate stays absent for the first player');
-  assert.equal(owned(otherPlayer, O.CRATE_202), true, 'the second player gets their own buildable crate');
+  // Issue 7020: no crate hotspot before Rufus hands over the crate parts (stage 9).
+  assert.equal(owned(otherPlayer, O.CRATE_202), false, 'the fresh player has no crate on the tower yet');
 
   h.logoutAs(h.player);
   assert.equal(owned(h.player, O.STATUE_77), false, 'logout removes the first player’s owned scenery');

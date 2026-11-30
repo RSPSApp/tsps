@@ -139,6 +139,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // doors send it as the opener's private synth (local 1001339 ticks 302/309, rsprox 3243).
   const arceuusSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0), areaRadius: 1 };
   const goblinOutpostSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
+  const fenkCastleSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
   // rsprox 3050 ticks 381/383 and 3053 ticks 481/483: these map-door families use
   // A_DOOR_OPEN/A_DOOR_CLOSE as private synths when operated.
   const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0) };
@@ -167,9 +168,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // close is unrecorded.
     [O.DOOR_377, { close: new Sound(55, 1, 0, 0) }],
     // Fenkenstrain's castle double doors open with nicedoor_open 81 (Creature of Fenkenstrain
-    // capture, ticks 1377, 1481); their close is unrecorded.
-    [O.DOOR_140, { open: new Sound(81, 1, 0, 0) }], // fenk_door
-    [O.DOOR_141, { open: new Sound(81, 1, 0, 0) }], // fenk_door_mirror
+    // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
+    [O.DOOR_140, fenkCastleSounds], // fenk_door
+    [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens

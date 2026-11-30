@@ -262893,7 +262893,7 @@
                 {
                   "type": "line",
                   "speaker": "Mysterious ghost",
-                  "text": "Ah, yer misunderstand me [lad/lass], I wasn't generalising about the whole dwarf species, I had just stolen a bundle of jewels from a very specific group of dwarves who happened to have an odious stench about them!"
+                  "text": "Ah, yer misunderstand me. I wasn't generalising about the whole dwarf species, I had just stolen a bundle of jewels from a very specific group of dwarves who happened to have an odious stench about them!"
                 },
                 {
                   "player": "Oh. Well I guess that's okay then. Please continue."
@@ -263325,7 +263325,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "WBDQro"
+                      "branch": "p8droL"
                     }
                   ],
                   "id": "O5o4S0"
@@ -263384,7 +263384,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "WBDQro"
+              "branch": "p8droL"
             }
           ],
           "id": "M9_fir"
@@ -264407,7 +264407,7 @@
                 {
                   "type": "line",
                   "speaker": "Mysterious ghost",
-                  "text": "But the god wars were another story entirely..."
+                  "text": "But the God Wars were another story entirely..."
                 },
                 {
                   "player": "But... I don't understand... If it was Zamorak who used the weapon, then why was it only you who were cursed?"
@@ -264706,11 +264706,16 @@
           "type": "end"
         }
       ],
-      "WBDQro": [
+      "p8droL": [
         {
           "type": "line",
           "speaker": "Mysterious ghost",
           "text": "Well, she was always sickeningly obedient to Saradomin, so I would expect her to have run to some great place of worship of him if she was affected by the curse to try and gain his blessing."
+        },
+        {
+          "type": "line",
+          "speaker": "Mysterious ghost",
+          "text": "I suggest you search the larger temples to his honour."
         },
         {
           "player": "Okay, well I'll try and find her for you then."

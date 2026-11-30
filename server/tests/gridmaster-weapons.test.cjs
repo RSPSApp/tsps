@@ -101,3 +101,16 @@ test("a bolt shows the recorded charge, then three ticks later the strike on the
   assert.deepEqual(log, [["target", 3031], ["tile", 3031, 10, 10], ["sound", 6182, 30]]);
   assert.equal(hits.length, 1);
 });
+
+test("the dogsword's special has its recorded animation, graphic and sound", () => {
+  const log = [];
+  Object.assign(core, { Animation: class { constructor(id) { this.id = id; } }, Graphic: { atHeight: (id) => id } });
+  Weapons.registerSpecials({ registerCombatSpecial: (special) => specials.set(special.id, special) });
+  specials.get("dogsword").combatMethod.start({
+    isPlayer: () => true,
+    performAnimation: (animation) => log.push(animation.id),
+    performGraphic: (id) => log.push(id),
+    getPacketSender: () => ({ sendSoundEffect: (id) => log.push(id) }),
+  });
+  assert.deepEqual(log, [11913, 3059, 9900]);
+});

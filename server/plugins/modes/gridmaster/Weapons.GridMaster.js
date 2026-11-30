@@ -108,7 +108,9 @@ function registerSpecials(api) {
   const judgement = new (class extends MeleeCombatMethod {
     start(character) {
       CombatSpecial.drain(character, dogsword.drain);
-      character.performAnimation(new Animation(dogsword.animation));
+      character.performAnimation(new Animation(Common.core.CacheDefinitions.getSeqId(dogsword.animation)));
+      character.performGraphic(graphic(dogsword.graphic));
+      if (character.isPlayer()) sound(character, dogsword.sound);
     }
 
     handleAfterHitEffects(hit) {

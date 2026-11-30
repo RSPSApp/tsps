@@ -12,20 +12,22 @@
  *   2 ticks after the 4th attack, and the next attack comes 5 ticks after it.
  * - Ranged and Magic attacks are two projectiles, from its tile nearest the player, and two hits,
  *   each up to 35 in perfected armour, or 7 against the right prayer, which a hit lands through
- *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, two
- *   times in three, the prayer inversion instead: with a protection prayer on it hits 19-38,
- *   drains that much prayer and turns every prayer off; without one it does nothing. The
+ *   only about as often as two accuracy rolls both succeed. The 4th Ranged attack is, half the
+ *   time, the prayer inversion instead: with a protection prayer on it hits up to 35, drains
+ *   25-30 prayer and turns every prayer off; without one it does nothing. The
  *   prayer-disabling Magic attack (a single hit) is usually the first of a Magic run that follows a
  *   plain Ranged run, never after the inversion, and now and then later in a run.
  * - Against its triple prayer every hit does nothing, unless it ignores protection prayers. The
  *   perfected crystal dagger's special (Crystalline Severance) takes the prayer down with a
  *   lightning strike, and every hit lands until the player's next attack starts: it prays against
- *   that attack's style, and from there switches prayer every 6th off-prayer hit as normal. At 75%,
- *   50% and 25% of its hitpoints it prays all three again (the next attack 6 ticks later) and, a
- *   tick after, another orange tornado appears.
+ *   that attack's style, and from there switches prayer every 6th off-prayer hit as normal. Once
+ *   the player's hits take it to 75%, 50% and 25% of its hitpoints, at their next attack another
+ *   orange tornado appears a tick later and, if the triple prayer is down, it prays all three
+ *   again (its next attack 6 ticks later); other damage (a thrall's) doesn't count until the
+ *   player hits again.
  * - Orange tornadoes never leave: one walks a fixed 88-tile loop round the arena's edge and both
  *   diagonals, and each new one joins it a quarter or half of the loop away, so four end up
- *   evenly spaced. One on the player's tile hits 20-30 (in steps of two); prayer stays on.
+ *   evenly spaced. One on the player's tile hurts as a normal tornado does and disables prayer.
  * - Its summoned tornadoes are its own Echo ones: 2 / 3 / 4 by its hitpoints' thirds, 3 ticks
  *   after the summon, chasing the player for 20 ticks; one hurts as a normal Gauntlet tornado does.
  *   A summon comes 6-11 attacks in, then 9-14 attacks after the last, never as a style's last
@@ -39,10 +41,12 @@
  * Graphics are the Leagues VI (`leagues_6_`) versions where live's Leagues VI plays them; the
  * prayer-disabling shot and the orange tornado's hit keep the normal Corrupted ones, as it does.
  *
- * Ours: hits roll the engine's accuracy against the Echo's levels and bonuses, twice against the
- * right prayer; the caps below perfected armour keep the normal Corrupted Hunllef's (with prayer,
- * 7/8 of them); the homing tornado and floor damage below perfected armour follow the normal tables;
- * the homing tornadoes and floor patterns pick their tiles at random.
+ * Where the Wiki gives no value the Echo's recordings do: the perfected-armour caps, the two-roll
+ * reading of the prayed hit rate, the inversion's 19 at least, the timings, patterns and tornado loop.
+ *
+ * Ours: hits roll the engine's accuracy against the Echo's levels and bonuses; the caps for basic
+ * and attuned armour; the homing tornado and floor damage below perfected armour follow the normal
+ * tables; the homing tornadoes and floor patterns pick their tiles at random.
  */
 
 const Shared = require("./Shared.Gauntlet");
@@ -97,13 +101,12 @@ const SWITCH_ANIMATION_TICKS = 2;
 const SWITCH_ATTACK_TICKS = 5;
 const REPRAY_ATTACK_TICKS = 6;
 const THRESHOLDS = [0.75, 0.5, 0.25];
-const INVERSION_CHANCE = 2 / 3;
+const INVERSION_CHANCE = 0.5;
 /** The prayer-disabling attack as a Magic run's first attack after a plain Ranged run, and later in a run. */
 const DISABLE_FIRST_CHANCE = 0.77;
 const DISABLE_LATER_CHANCE = 0.12;
-const INVERSION_DAMAGE = [19, 38];
-const ORANGE_DAMAGE = [10, 15];
-const ORANGE_DAMAGE_MULTIPLIER = 2;
+const INVERSION_DAMAGE = [19, 35];
+const INVERSION_DRAIN = [25, 30];
 const HOMING_COUNT = [2, 3, 4];
 const HOMING_DELAY = 3;
 const HOMING_TICKS = 20;
@@ -116,12 +119,13 @@ const ORANGE_TICKS = [10, 10, 6];
 const FIRST_WARN_TICKS = 8;
 const FIRST_ORANGE_TICKS = 14;
 /**
- * Each hit's cap by armour tier (none / basic / attuned / perfected): 7 against the right prayer
- * and 35 without in perfected armour; the lower tiers keep the normal Corrupted Hunllef's ratios.
+ * Each hit's cap by armour tier (none / basic / attuned / perfected): the Wiki's 85 unarmoured and
+ * unprayed; 7 against the right prayer and 35 without in perfected armour (recorded); the tiers
+ * between are ours.
  */
 const MAX_HIT = {
   prayed: { ranged: [14, 11, 8, 7], magic: [14, 11, 8, 7] },
-  unprayed: [68, 55, 45, 35],
+  unprayed: [85, 68, 56, 35],
 };
 /** Its projectiles: launch and landing cycles (the second 5 later; 5 more a tile from its nearest tile), heights, slope. */
 const SHOT = { starts: [19, 29], landBase: 49, secondLater: 5, perTile: 5, startHeight: 53, endHeight: 31, angle: 18 };
@@ -189,8 +193,9 @@ class EchoHunllefFight extends HunllefFight {
     this.fighting = false;
     this.dead = false;
     this.thresholds = 0;
+    this.pendingReprayers = 0;
     this.orange = [];
-    this.pendingOrange = null;
+    this.pendingOranges = [];
     this.nextSummon = randomInt(this.random, ...FIRST_SUMMON);
     this.firstPattern = true;
     this.patternEnds = 0;
@@ -240,7 +245,10 @@ class EchoHunllefFight extends HunllefFight {
       this.prayAll();
       this.addOrange();
     }
-    if (this.pendingOrange === this.ticks) this.addOrange();
+    if (this.pendingOranges.length && this.pendingOranges[0] <= this.ticks) {
+      this.pendingOranges.shift();
+      this.addOrange();
+    }
     if (this.dead || !this.fighting || player.getHitpoints?.() <= 0) return true;
     if (this.npc.getHitpoints() <= 0) {
       this.die();
@@ -253,7 +261,6 @@ class EchoHunllefFight extends HunllefFight {
     if (this.ticks >= this.nextPattern) this.startPattern();
     if (this.ticks === this.switchAt) this.npc.performAnimation(new (Shared.core().Animation)(this.style === "magic" ? ids().seqs.toMagic : ids().seqs.toRanged));
     if (this.ticks >= this.nextAttack) this.attack(player);
-    this.checkThresholds();
     return true;
   }
 
@@ -275,33 +282,61 @@ class EchoHunllefFight extends HunllefFight {
     this.npc.performGraphic?.(new (Shared.core().Graphic)(ids().spotanims.severance));
   }
 
-  /** At 75%, 50% and 25%: its triple prayer again, and another orange tornado a tick after. */
-  checkThresholds() {
+  /**
+   * A hit of the player's that takes it to or below 75%, 50% or 25% sets that threshold pending;
+   * other damage (a thrall's) takes it there without, and the player's next hit then counts.
+   */
+  noteThresholds(hit) {
+    const attacker = hit.getAttacker?.();
+    if (attacker && attacker !== this.run.player) return;
     const max = this.npc.getMaxHitpoints?.() ?? 1;
-    if (this.thresholds >= THRESHOLDS.length || this.npc.getHitpoints() > max * THRESHOLDS[this.thresholds]) return;
-    while (this.thresholds < THRESHOLDS.length && this.npc.getHitpoints() <= max * THRESHOLDS[this.thresholds]) this.thresholds++;
+    const after = this.npc.getHitpoints() - (hit.getTotalDamage?.() ?? 0);
+    while (this.thresholds < THRESHOLDS.length && after <= max * THRESHOLDS[this.thresholds]) {
+      this.thresholds++;
+      this.pendingReprayers++;
+    }
+  }
+
+  /**
+   * At the player's next attack after a threshold: another orange tornado a tick after for each
+   * threshold, and, if its triple prayer is down, the prayer again with `hunllef_spawn` and its
+   * next attack 6 ticks later (Wiki: "if this prayer has been disabled").
+   */
+  reprays() {
+    const crossed = this.pendingReprayers;
+    this.pendingReprayers = 0;
+    for (let i = 1; i <= crossed; i++) this.pendingOranges.push(this.ticks + i);
+    if (this.triple) return;
     this.prayAll();
     this.npc.performAnimation(new (Shared.core().Animation)(ids().seqs.spawn));
     this.nextAttack = this.ticks + REPRAY_ATTACK_TICKS;
-    this.pendingOrange = this.ticks + 1;
   }
 
   onHit(hit) {
     if (this.triple) {
       // Prayer penetration goes through all three prayers; nothing else does.
-      if (hit.bypassesProtectionPrayer?.()) return;
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
-      return;
+      if (!hit.bypassesProtectionPrayer?.()) {
+        for (const part of hit.getHits()) part.setDamage(0);
+        hit.updateTotalDamage();
+      }
+    } else if (this.protecting !== null) {
+      // With its prayer down every hit lands, the special's own two included.
+      super.onHit(hit);
     }
-    // With its prayer down every hit lands, the special's own two included.
-    if (this.protecting === null) return;
-    super.onHit(hit);
+    this.noteThresholds(hit);
   }
 
-  /** The player's next attack after the special: it prays against that attack's style as it starts. */
+  /**
+   * The player's attack as it starts: a pending threshold re-prays now; after the special the
+   * Hunllef prays against this attack's style.
+   */
   playerAttacks(combatType) {
-    if (this.triple || this.protecting !== null || this.dead) return;
+    if (this.dead) return;
+    if (this.pendingReprayers > 0) {
+      this.reprays();
+      return;
+    }
+    if (this.triple || this.protecting !== null) return;
     const style = styleOf(combatType);
     this.protecting = style;
     this.npc.setNpcTransformationId(this.ids[style]);
@@ -423,7 +458,7 @@ class EchoHunllefFight extends HunllefFight {
       this.taken.offPrayer += amount;
       damage(player, amount);
       this.turnOffPrayers(player);
-      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, amount, 0);
+      player.getSkillManager?.()?.decreaseCurrentLevel?.(Skill.PRAYER, randomInt(this.random, ...INVERSION_DRAIN), 0);
       player.sendMessage(INVERSION_MESSAGE);
     });
   }
@@ -530,16 +565,18 @@ class EchoHunllefFight extends HunllefFight {
 
   /**
    * One step along the loop each tick. One on the player's tile as the last tick ended (both
-   * positions as this tick begins) hits 20-30 now; prayer stays on.
+   * positions as this tick begins) hurts as a normal Corrupted tornado does and turns prayers off.
    */
   tickOrange(player) {
     const { Graphic } = Shared.core();
     for (const tornado of this.orange) {
       if (!this.dead && player.getHitpoints?.() > 0 && tornado.npc.getLocation().equals(player.getLocation())) {
-        const amount = ORANGE_DAMAGE_MULTIPLIER * randomInt(this.random, ...ORANGE_DAMAGE);
+        const [min, max] = Hunllef.TORNADO_DAMAGE.corrupted[Hunllef.armourTier(player, this.mode)];
+        const amount = randomInt(this.random, min, max);
         this.taken.avoidable += amount;
         damage(player, amount);
         player.performGraphic(new Graphic(ids().spotanims.orangeHit));
+        this.turnOffPrayers(player);
       }
       tornado.step = (tornado.step + 1) % LOOP.length;
       const movement = tornado.npc.getMovementQueue();

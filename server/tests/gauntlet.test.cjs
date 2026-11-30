@@ -1077,7 +1077,8 @@ function bossRun(name, options = {}) {
 function playerHit(style, amount = 10, bypass = false) {
   const parts = [{ damage: amount, setDamage(value) { this.damage = value; }, getDamage() { return this.damage; } }];
   const type = { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[style];
-  return { parts, getCombatType: () => type, getHits: () => parts, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass };
+  return { parts, getCombatType: () => type, getHits: () => parts, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass,
+    getTotalDamage: () => parts.reduce((sum, part) => sum + part.damage, 0) };
 }
 
 test('the Hunllef waits in its room and fights once the boss phase starts', () => {
@@ -1598,6 +1599,7 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
     assert.equal(fight.attackCap(true, 3, 'ranged'), 7);
     assert.equal(fight.attackCap(true, 3, 'magic'), 7);
     assert.equal(fight.attackCap(false, 3, 'ranged'), 35);
+    assert.equal(fight.attackCap(false, 0, 'ranged'), 85, "the Wiki's max hit, unarmoured");
     run.startBossPhase();
     fight.nextAttack = Infinity;
     player.prayers[PrayerHandler.PROTECT_FROM_MISSILES] = true;
@@ -1622,14 +1624,14 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
   }
 });
 
-test('Echo Hunllef: the 4th Ranged attack may be the inversion; it only hurts a praying player, draining that much prayer', () => {
+test('Echo Hunllef: the 4th Ranged attack is half the time the inversion; it only hurts a praying player: up to 35, 25-30 prayer', () => {
   const { player, run, fight } = echoRun('EchoInvert');
   try {
     run.startBossPhase();
     fight.nextAttack = Infinity; fight.nextPattern = Infinity;
     const drained = [];
     player.getSkillManager = () => ({ decreaseCurrentLevel: (skill, amount) => drained.push(amount) });
-    fight.random = () => 0.5;
+    fight.random = () => 0.4;
     fight.style = 'ranged'; fight.attacks = 3; fight.nextSummon = Infinity;
     player.prayers[PrayerHandler.PROTECT_FROM_MAGIC] = true;
     player.damage.length = 0;
@@ -1638,8 +1640,9 @@ test('Echo Hunllef: the 4th Ranged attack may be the inversion; it only hurts a 
     assert.equal(fight.style, 'magic', 'the 4th of the Ranged attacks');
     ticks(3);
     assert.equal(player.damage.length, 1);
-    assert.ok(player.damage[0] >= 19 && player.damage[0] <= 38, `19-38, got ${player.damage[0]}`);
-    assert.deepEqual(drained, player.damage, 'the same amount of prayer');
+    assert.ok(player.damage[0] >= 19 && player.damage[0] <= 35, `up to 35, got ${player.damage[0]}`);
+    assert.equal(drained.length, 1);
+    assert.ok(drained[0] >= 25 && drained[0] <= 30, `25-30 prayer, got ${drained[0]}`);
     assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MAGIC], false, 'prayers off');
     assert.ok(player.messages.includes('<col=ef1020>Your sacred connection is painfully severed!</col>'));
     // Unprayed it does nothing.
@@ -1648,8 +1651,8 @@ test('Echo Hunllef: the 4th Ranged attack may be the inversion; it only hurts a 
     ticks(3);
     assert.deepEqual(player.damage, [0]);
     assert.ok(!player.messages.some((m) => m.includes('severed')));
-    // One time in three it is a normal attack.
-    fight.random = () => 0.7;
+    // The other half it is a normal attack.
+    fight.random = () => 0.6;
     fight.style = 'ranged'; fight.attacks = 3;
     player.damage.length = 0;
     fight.attack(player);
@@ -1661,18 +1664,25 @@ test('Echo Hunllef: the 4th Ranged attack may be the inversion; it only hurts a 
   }
 });
 
-test('Echo Hunllef: at 75%, 50% and 25% it prays all three again and another orange tornado joins the loop', () => {
-  const { run, fight } = echoRun('EchoThresholds');
+test("Echo Hunllef: at 75%, 50% and 25% it prays all three again at the player's next attack, and an orange tornado joins the loop", () => {
+  const { player, run, fight } = echoRun('EchoThresholds');
   try {
     while (fight.ticks < 5) ticks(1);
     run.startBossPhase();
     fight.nextSummon = Infinity;
+    const magic = { type: () => CombatType.MAGIC };
     const spacing = [];
-    for (const [hp, expected] of [[825, 2], [550, 3], [275, 4]]) {
+    for (const [hp, expected] of [[835, 2], [560, 3], [285, 4]]) {
       fight.triple = false; fight.protecting = 'magic';
       fight.npc.hitpoints = hp;
-      ticks(1);
-      assert.equal(fight.triple, true, `${hp}: the triple prayer again`);
+      const hit = playerHit('ranged', 10);
+      fight.onHit(hit);
+      fight.npc.hitpoints -= hit.parts[0].damage;
+      ticks(2);
+      assert.equal(fight.triple, false, `${hp}: not on the hit that crosses`);
+      EchoRun.attackStarted({ attacker: player, target: fight.npc, method: magic });
+      assert.equal(fight.triple, true, 'at the next attack');
+      assert.ok(fight.npc.animations.at(-1) === echoIds().seqs.spawn);
       assert.equal(fight.nextAttack - fight.ticks, 6, 'its next attack 6 ticks later');
       assert.equal(fight.orange.length, expected - 1, 'the tornado comes a tick after');
       ticks(1);
@@ -1681,6 +1691,8 @@ test('Echo Hunllef: at 75%, 50% and 25% it prays all three again and another ora
     }
     assert.deepEqual(spacing, [44, 66, 22], 'four end up evenly spaced');
     fight.npc.hitpoints = 100;
+    fight.onHit(playerHit('ranged', 1));
+    EchoRun.attackStarted({ attacker: player, target: fight.npc, method: magic });
     ticks(2);
     assert.equal(fight.orange.length, 4, 'no more after the third');
   } finally {
@@ -1688,7 +1700,74 @@ test('Echo Hunllef: at 75%, 50% and 25% it prays all three again and another ora
   }
 });
 
-test('Echo Hunllef: tornadoes hurt a player who ended the last tick on their tile: orange 20-30, its own 5-10; prayer stays on', () => {
+test("Echo Hunllef: a thrall's damage doesn't set a threshold off; the player's next hit does", () => {
+  const { player, run, fight } = echoRun('EchoThrall');
+  try {
+    while (fight.ticks < 5) ticks(1);
+    run.startBossPhase();
+    fight.triple = false; fight.protecting = 'magic'; fight.nextSummon = Infinity;
+    const thrall = { isPlayer: () => false };
+    const minion = { ...playerHit('ranged', 300), getAttacker: () => thrall };
+    fight.onHit(minion);
+    fight.npc.hitpoints -= 300;
+    EchoRun.attackStarted({ attacker: player, target: fight.npc, method: { type: () => CombatType.RANGED } });
+    assert.equal(fight.triple, false, 'below 75% from a thrall alone: nothing');
+    fight.onHit(playerHit('ranged', 1));
+    EchoRun.attackStarted({ attacker: player, target: fight.npc, method: { type: () => CombatType.RANGED } });
+    assert.equal(fight.triple, true, "the player's own hit counts");
+    // One hit past two thresholds: one re-prayer, two orange tornadoes.
+    fight.triple = false; fight.npc.hitpoints = 560;
+    const big = playerHit('ranged', 400);
+    fight.onHit(big);
+    fight.npc.hitpoints -= 400;
+    const before = fight.orange.length;
+    EchoRun.attackStarted({ attacker: player, target: fight.npc, method: { type: () => CombatType.RANGED } });
+    ticks(2);
+    assert.equal(fight.orange.length - before, 2);
+  } finally {
+    run.end('exit');
+  }
+});
+
+test('Echo Hunllef: with its triple prayer still up a threshold only adds the orange tornado (Wiki: "if this prayer has been disabled")', () => {
+  const { player, run, fight } = echoRun('EchoStillUp');
+  try {
+    while (fight.ticks < 5) ticks(1);
+    run.startBossPhase();
+    fight.nextSummon = Infinity;
+    assert.equal(fight.triple, true);
+    fight.npc.hitpoints = 830;
+    fight.onHit(playerHit('magic', 10, true));
+    fight.npc.hitpoints -= 10;
+    const before = fight.npc.animations.length, next = fight.nextAttack, oranges = fight.orange.length;
+    EchoRun.attackStarted({ attacker: player, target: fight.npc, method: { type: () => CombatType.MAGIC } });
+    ticks(1);
+    assert.equal(fight.npc.animations.slice(before).includes(echoIds().seqs.spawn), false, 'no re-prayer animation');
+    assert.equal(fight.nextAttack, next, 'its attacks keep their time');
+    assert.equal(fight.orange.length, oranges + 1, 'the tornado still joins');
+  } finally {
+    run.end('exit');
+  }
+});
+
+test('Echo Hunllef: the nodes light nothing in the Echo: there is only the Hunllef', () => {
+  const { player, run } = echoRun('EchoNodes');
+  try {
+    player.inventory.adds(Run.items().corrupted.sceptre, 1);
+    const start = run.map.room(run.map.start.x, run.map.start.y);
+    const side = GauntletMap.SIDES.find((s) => !run.map.room(start.gridX + s.dx, start.gridY + s.dy)?.special);
+    const next = run.map.room(start.gridX + side.dx, start.gridY + side.dy);
+    const node = run.map.getTemplateObjects(run.map.roomTile(start, side.dx > 0 ? 15 : side.dx < 0 ? 0 : 7, side.dy > 0 ? 15 : side.dy < 0 ? 0 : 7))[0]
+      ?? { getLocation: () => run.map.roomTile(start, 7, 7), getDefinition: () => null, getFace: () => 0 };
+    hooks.objects.Node.Light({ player, object: node, objectId: 0 });
+    assert.equal(next.lit, false, 'the maze stays dark');
+    assert.ok(player.messages.includes('There is only the echo hunllef in this Gauntlet. It awaits you.'));
+  } finally {
+    run.end('exit');
+  }
+});
+
+test('Echo Hunllef: tornadoes hurt a player who ended the last tick on their tile: orange as a Corrupted tornado, prayer off; its own 5-10', () => {
   const { player, run, fight } = echoRun('EchoTornado');
   try {
     while (fight.ticks < 5) ticks(1);
@@ -1702,9 +1781,10 @@ test('Echo Hunllef: tornadoes hurt a player who ended the last tick on their til
     assert.deepEqual(player.damage, [], 'not on the tick it steps onto the player');
     ticks(1);
     assert.equal(player.damage.length, 1, 'but on the next');
-    assert.ok(player.damage[0] >= 20 && player.damage[0] <= 30 && player.damage[0] % 2 === 0, `even 20-30: ${player.damage}`);
+    assert.ok(player.damage[0] >= 7 && player.damage[0] <= 15, `perfected armour: 7-15 (${player.damage})`);
     assert.ok(player.graphics.some((g) => g.getId() === echoIds().spotanims.orangeHit));
-    assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MISSILES], true, 'prayer stays on');
+    assert.equal(player.prayers[PrayerHandler.PROTECT_FROM_MISSILES], false, 'prayer turned off');
+    player.prayers[PrayerHandler.PROTECT_FROM_MISSILES] = true;
     player.moveTo(fight.arenaTile(6, 6));
     for (const [hp, count] of [[1100, 2], [600, 3], [300, 4]]) {
       fight.thresholds = 3;

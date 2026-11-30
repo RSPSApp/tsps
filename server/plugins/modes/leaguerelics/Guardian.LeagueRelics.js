@@ -21,6 +21,7 @@ const AREA_ATTRIBUTE = "league:guardian-area";
 const AUTO_ATTRIBUTE = "league:guardian-auto";
 /** 1 from a Dismiss by hand until the next summon: no automatic one meanwhile. */
 const DISMISSED_ATTRIBUTE = "league:guardian-dismissed";
+const BESIDE = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 let api;
 let core;
@@ -180,9 +181,10 @@ function refused(player) {
   return Boolean(thrall.refusal) || guardian.refused;
 }
 
-/** A free tile beside the player; their own when walled in. */
+/** A free tile beside the player, corners too (rsprox 3365 spawns on both); their own when walled in. */
 function tileBeside(player, random = Math.random) {
-  const open = player.outterTiles().filter((tile) => !core.RegionManager.blocked(tile, player.getPrivateArea()));
+  const here = player.getLocation();
+  const open = BESIDE.map(([x, y]) => here.transform(x, y)).filter((tile) => !core.RegionManager.blocked(tile, player.getPrivateArea()));
   return open.length > 0 ? open[Math.floor(random() * open.length)] : player.getLocation();
 }
 

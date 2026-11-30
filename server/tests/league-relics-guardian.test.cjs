@@ -283,7 +283,18 @@ test("the summoner blows the horn, the client's guardian timer restarts, and it 
   itemActions.Summon({ player });
   assert.deepEqual(player.animations, [seq(DATA.summoner.animation)]);
   assert.deepEqual(player.graphics, [core.CacheDefinitions.getSpotanimId(DATA.summoner.graphic)]);
-  assert.deepEqual([spawned[0].location.getX(), spawned[0].location.getY()], [3000, 3000], "not the blocked side, not the player's own tile");
+  const [x, y] = [spawned[0].location.getX() - 2999, spawned[0].location.getY() - 3000];
+  assert.ok(Math.max(Math.abs(x), Math.abs(y)) === 1 && x !== -1, `beside the player, not on the blocked side or their own tile: ${x},${y}`);
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    blocked = () => false;
+    const other = fakePlayer();
+    itemActions.Summon({ player: other });
+    assert.deepEqual([spawned.at(-1).location.getX(), spawned.at(-1).location.getY()], [2998, 2999], "a corner counts too");
+  } finally {
+    Math.random = random;
+  }
   assert.deepEqual(player.varbits, [[varbit(DATA.activeVarbit), 0]]);
   for (let i = 0; i < DATA.activeDelayTicks; i++) gameTick();
   assert.deepEqual(player.varbits.at(-1), [varbit(DATA.activeVarbit), 1]);

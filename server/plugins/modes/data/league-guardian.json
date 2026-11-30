@@ -17,8 +17,8 @@
   "activeDelayTicks": 2,
   "summoner": { "animation": "trailblazer_summon_guardian_player_01", "graphic": "league5_summon_guardian_player_01_spotanim_01" },
   "modeLines": {
-    "areaOn": "Your Guardian will now attempt area of effect attacks in multi-combat areas with monsters weak to Ranged or Magic.",
-    "areaOff": "Your Guardian will <col=e00a19>no longer</col> attempt area of effect attacks in multi-combat areas with monsters weak to Ranged or Magic.",
+    "areaOn": "Your Guardian will now attempt area of effect attacks in multi- combat areas with monsters weak to Ranged or Magic.",
+    "areaOff": "Your Guardian will <col=e00a19>no longer</col> attempt area of effect attacks in multi- combat areas with monsters weak to Ranged or Magic.",
     "autoOn": "Your Guardian will now automatically appear by your side if you are in combat, holding the Guardian horn and your Guardian is not nearby. Normal guardian area restrictions apply. Dismissing your guardian manually will stop this effect until you re-summon.",
     "autoOff": "Your Guardian will no longer be summoned if you are in combat and your guardian is not nearby."
   },

@@ -691,6 +691,35 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   assert.equal(farm.patches[key].status, "grown");
 });
 
+test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "BELLADONNA");
+  assert.ok(patch, "a belladonna patch");
+  const { player, state } = onlineFarmer(t, "autobella", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Belladonna seed"), nightshade = Data.itemId("Nightshade");
+  depositSeeds(player, seed, 3);
+  const ultra = Data.itemId("Ultracompost");
+  player.getInventory().add(new Item(ultra), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
+  for (let i = 0; i < 2; i++) Patches.tick();
+  plant(player, patch, seed);
+  assert.equal(state.status, "growing", "manual seed planting completed");
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
+  const xp = player.getSkillManager().getExperience(Skill.FARMING);
+  const grown = { player, ms: 8 * 60 * 60 * 1000, handledBy: [] };
+  Patches.advanceTime(grown);
+  const next = farm.patches[Data.patchKey(patch)];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "BELLADONNA");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 3, "with ultracompost");
+  assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
+  assert.ok(player.getSkillManager().getExperience(Skill.FARMING) > xp, "harvest XP");
+  assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
+});
+
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {
   mockScenery(t);
   farmingRandom();

@@ -1243,7 +1243,7 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch with no health check.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA"]);
 // Partially banked automatic harvests belong to this online session only.
 const AUTO_PENDING = new WeakMap();
 const AUTO_RUNNING = new WeakSet();
@@ -1299,6 +1299,13 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         const attas = Model.activeAnima(farm, Date.now()) === "ATTAS";
         const tab = player.getBank(core.Bank.getTabForItem(player, crop.produce));
         // A flower is one pick of several; the others come one at a time until the patch's lives run out.
+        // Wiki (Overgrown): "The Belladonna patch will be replanted, but not yield Nightshade."
+        if (crop.type === "BELLADONNA") {
+            credited = true;
+            award(player, crop.harvest, patch);
+            state.lives = 0;
+            break;
+        }
         const amount = crop.type === "FLOWER" ? flowerYield(player, crop, level, attas) : 1;
         const item = new core.Item(crop.produce, amount);
         if (tab.getAddableAmount(item) < amount) {

@@ -1116,11 +1116,11 @@ Animal Wrangler's Hunter and cooking ones) do not.
   holds as many of its seed as a planting takes (herbs and flowers 1, allotments 3, hops 3 or 4):
   the crop goes to the bank, awards normal Farming XP and completes a matching Guild contract
   without manual harvest tasks or pet/Hespori rolls; a flower pays one pick for its whole yield, as
-  by hand. The patch is replanted with those seeds under the existing planting rules (applying the
+  by hand. Belladonna is replanted too, for its harvest XP with no nightshade (Wiki). The patch is replanted with those seeds under the existing planting rules (applying the
   seed-saving roll here is our inference). Without enough seed at maturity the crop remains for
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
   while logged in, so a crop that matured offline is picked by hand. Not yet: the crops whose
-  health is checked first (bushes, cacti, trees, spirit trees and the rest), belladonna, grapes and
+  health is checked first (bushes, cacti, trees, spirit trees and the rest), grapes and
   other patches, and asking a leprechaun to switch it off; a patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full

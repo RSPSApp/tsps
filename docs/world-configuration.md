@@ -690,6 +690,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BrimstoneRing` | BrimstoneRing | items | yes | Brimstone ring: combine the Hydra's eye, fang and heart, with a confirmation and a Proceed or Cancel prompt. (members only) |
 | `BrokenItems` | BrokenItems | items | yes | Untradeable items that break on a PvP death, and Perdu, who repairs, locks and unlocks them. |
 | `BryophytasStaff` | BryophytasStaff | items | yes | Bryophyta's staff: charged with up to 1,000 nature runes, Check, bank Configure-Charges, and worn it pays spells' nature runes with a 1/15 chance to save one. |
+| `BucketOfSap` | BucketOfSap | items | yes | A knife on an evergreen, pointy, snowy, Tirannwn or Prifddinas tree fills a held bucket with sap. (members only) |
 | `BurningClaws` | BurningClaws | items | yes | Burning claws: use one Burning claw on another to combine them after 4 ticks, with the captured animation, sound and item box. (members only) |
 | `CalcifiedMoth` | CalcifiedMoth | items | yes | Crushing a calcified moth teleports to Cam Torum once Perilous Moons has opened the city. (members only) |
 | `Camulet` | Camulet | items | yes | Camulet: teleports to Enakhra's Temple or the quarry entrance using charges, recharged with ugthanki dung. (members only) |

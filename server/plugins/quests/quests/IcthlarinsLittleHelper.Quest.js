@@ -163,8 +163,6 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   api.onCustomEvent("interface:close", ceremony.protectScene);
   api.onObjectInteraction(objectClickedEvent);
   api.onItemOnObject(itemOnObject);
-  api.onItemOnObject("Knife", ceremony.EVERGREEN, ceremony.knifeOnTree);
-  api.onItemOnObject("Knife", "Tree", ceremony.knifeOnTree);
   api.onItemAction("Bucket of sap", { Empty: ceremony.emptyBucket });
   api.onItemAction("Bucket of saltwater", { Empty: ceremony.emptyBucket });
   api.onItemDropPolicy(pyramid.dropJar);

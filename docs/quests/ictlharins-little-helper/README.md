@@ -25,6 +25,11 @@ order), then the post-quest catspeak talk with the cat, Klenter's farewell, the 
 Pollnivneach carpets. The recording account brought a bag of salt and a bucket of sap, already had willow logs,
 and got the Apmeken (intestines) jar.
 
+Sap is not the quest's own step: `plugins/items/BucketOfSap.plugin.js` fills a held bucket from a knife on any
+tree the Wiki's Bucket of sap page lists (evergreens; the pointy common, young and Prifddinas trees; Tirannwn and
+snowy trees), at any quest stage, since the Wiki has players bring it and The Eyes of Glouphrie needs it too
+(issue #7085). No recording covers collecting it.
+
 ## Facts the quest relies on
 
 ### Stage (varbit 418 `ics_little_var`, varp 445 bits 0-4) and its varbits

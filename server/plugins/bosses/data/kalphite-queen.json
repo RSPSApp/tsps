@@ -18,7 +18,8 @@
       "ground": { "seq": "kalphite_lightning", "spotanim": "leagues_6_kalphite_glow", "startHeight": 65 },
       "air": { "seq": "kalphite_queen_lightning", "spotanim": "kalphite_queen_glow", "startHeight": 87 },
       "projectile": "leagues_6_kalphite_glow_travel", "delay": 60, "end": 90, "impactTicks": 3, "endHeight": 43, "angle": 10, "progress": 144,
-      "castSound": 557, "soundRange": 20, "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559
+      "castSound": 557, "soundRange": 20, "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559,
+      "prayerDrain": 10, "prayerDrainSplat": 59
     },
     "ranged": { "seq": "kalphite_update_flying_queen_ranged_attack", "projectile": "leagues_6_kalphite_queen_spine", "startHeight": 62, "endHeight": 31, "sound": 555 },
     "punish": {

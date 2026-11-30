@@ -5,7 +5,7 @@
  * - She attacks every 4 ticks, 5 after a magic attack. Crawling, she bites or claws a player in
  *   melee range and casts magic after one to three of those; airborne, she fires spines and casts
  *   magic after two to four. Magic and spines always hit, up to 49 and 35, unless prayed against
- *   when they land.
+ *   when they land; an unprayed magic hit also drains 10 Prayer.
  * - A player out of reach (crawling: beyond melee range; airborne: more than 7 tiles away) gets a
  *   piercing attack instead, through prayer, with "The Queen punishes your distance with a
  *   piercing attack!".
@@ -335,7 +335,19 @@ class EchoFight {
       if (!this.present()) return;
       this.player.performGraphic(new Graphic(ids.magic.impact));
       this.sound(cast.impactSound);
+      this.drainPrayer(cast.prayerDrain);
     });
+  }
+
+  /** An unprayed magic hit drains Prayer, shown as a prayer-drain hitsplat. */
+  drainPrayer(amount) {
+    const { PrayerHandler, Skill } = core;
+    if (PrayerHandler.isActivated(this.player, PrayerHandler.PROTECT_FROM_MAGIC)) return;
+    const skills = this.player.getSkillManager();
+    const drained = Math.min(amount, skills.getCurrentLevel(Skill.PRAYER));
+    if (drained <= 0) return;
+    skills.decreaseCurrentLevel(Skill.PRAYER, drained, 0);
+    this.player.showHitsplat(drained, { mine: data.magic.prayerDrainSplat, others: data.magic.prayerDrainSplat }, false);
   }
 
   spine(fp) {

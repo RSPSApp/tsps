@@ -495,12 +495,17 @@ function awardConditionalDrops({ killer, npc }) {
 }
 
 /** Her loot lands on her middle tile, the Echo's as the normal Queen's. */
+/** Her middle tile, where her loot lands. */
+function middleTile(npc) {
+  const half = Math.floor(Math.max(1, npc.getSize?.() ?? 1) / 2);
+  const at = npc.getLocation();
+  return new core.Location(at.getX() + half, at.getY() + half, at.getZ());
+}
+
 function dropOnMiddle(where) {
   const npc = where.npc;
   if (!isKq(npc) || !where.location) return;
-  const half = Math.floor(Math.max(1, npc.getSize?.() ?? 1) / 2);
-  const at = npc.getLocation();
-  where.location = new core.Location(at.getX() + half, at.getY() + half, at.getZ());
+  where.location = middleTile(npc);
 }
 
 /** The collection log's "Kalphite Queen kills" are this plugin's own count. */
@@ -546,5 +551,6 @@ function attach(pluginApi) {
 module.exports = attach;
 module.exports.isAirborne = isAirborne;
 module.exports.isMolting = isMolting;
+module.exports.middleTile = middleTile;
 module.exports.configureEcho = configureEcho;
 module.exports._test = { createHit };

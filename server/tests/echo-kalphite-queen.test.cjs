@@ -29,7 +29,9 @@ before(async () => {
     static ticksToLand(cycles) { return base.Projectile.ticksToLand(cycles); }
   }
   class PendingHit { constructor(attacker, target, method, config) { Object.assign(this, { method: method.type(), config }); } }
-  core = { ...base, Projectile, PendingHit, TaskManager: { submit() {} },
+  // Protection prayers as the fake player has them on.
+  const PrayerHandler = { PROTECT_FROM_MAGIC: "magic", isActivated: (player, prayer) => player.prayers?.has(prayer) ?? false };
+  core = { ...base, Projectile, PendingHit, PrayerHandler, TaskManager: { submit() {} },
     ObjectManager: { register: (loc) => record("loc", loc.getId()), deregister: (loc) => record("loc-del", loc.getId()) } };
   // The encounter's hooks are no-ops here; it only has to know her forms and the molt.
   Encounter(new Proxy({ core, persistAttribute() {} }, { get: (target, key) => target[key] ?? (() => {}) }));
@@ -53,7 +55,12 @@ function scene({ form = "ground", playerAt = [3475, 9501], random = seeded(3) } 
   log.length = 0;
   const area = { add() {}, remove() {}, entities: [] };
   const player = {
-    at: new base.Location(playerAt[0], playerAt[1], 0), hp: 99,
+    at: new base.Location(playerAt[0], playerAt[1], 0), hp: 99, prayer: 70, prayers: new Set(),
+    getSkillManager: () => ({
+      getCurrentLevel: (skill) => (skill === base.Skill.PRAYER ? player.prayer : 99),
+      decreaseCurrentLevel: (skill, amount, floor) => { if (skill === base.Skill.PRAYER) player.prayer = Math.max(floor, player.prayer - amount); },
+    }),
+    showHitsplat: (value, type) => record("splat", { value, type: type.mine }),
     getLocation: () => player.at, getHitpoints: () => player.hp, isRegistered: () => true, getPrivateArea: () => area,
     sendMessage: (text) => record("message", text),
     performGraphic: (graphic) => record("player-graphic", graphic.getId()),
@@ -150,6 +157,22 @@ test("her melee bites (jaws) or claws, rolled normally; her magic always hits at
   const projectile = at("projectile", cast.tick)[0].value;
   assert.deepEqual([projectile.id, projectile.delay, projectile.endCycle, projectile.angle, projectile.progress], [ids.magic.projectile, 60, 90, 10, 144]);
   assert.ok(at("player-graphic", cast.tick + 3).some((row) => row.value === ids.magic.impact), "the glow impact on the player as it lands");
+});
+
+test("an unprayed magic hit drains 10 Prayer as it lands, with the prayer-drain hitsplat; Protect from Magic stops it", () => {
+  for (const [praying, prayer, drains] of [[false, 70, [10, 10]], [false, 14, [10, 4]], [false, 4, [4]], [true, 70, []]]) {
+    const { fight, player } = scene({ random: seeded(9) });
+    player.prayer = prayer;
+    if (praying) player.prayers.add("magic");
+    fight.engage();
+    run(fight, 25);
+    const casts = attacks().filter((row) => row.value === ids.magic.ground.seq);
+    assert.equal(casts.length, 2, "two magic attacks in the run");
+    // A drain splat only for Prayer actually taken: none once it is at 0.
+    const expected = drains.map((value, index) => [casts[index].tick + 3, value, 59]);
+    assert.deepEqual(at("splat").map((row) => [row.tick, row.value.value, row.value.type]), expected);
+    assert.equal(player.prayer, prayer - drains.reduce((sum, value) => sum + value, 0));
+  }
 });
 
 test("crawling, a player out of melee range gets the piercing attack, through prayer, with its message", () => {

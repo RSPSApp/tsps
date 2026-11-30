@@ -62,15 +62,15 @@ function start(request) {
     player.sendMessage("The Echo encounter could not start. Your orb has not been consumed."); api.log?.(String(error));
   }
 }
-/** The chamber's larvae and guardians, as the public chamber has them. */
+/** The chamber's larvae and guardians where the world spawns them, whether or not the public ones are alive. */
 function copyRoom(session) {
   const room = new Set(EchoFight.resolveIds().room);
-  const centre = new api.core.Location(SPAWN[0], SPAWN[1], SPAWN[2]);
-  for (const original of api.core.World.getNpcsNear(centre, 40)) {
-    if (original.getPrivateArea?.() || !room.has(original.getId())) continue;
-    const at = original.getSpawnPosition?.() ?? original.getLocation();
-    if (!inChamber(at)) continue;
-    const npc = api.spawnNpc({ id: original.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), owner: session.player });
+  for (const spawn of api.core.NpcSpawnDefinition.all()) {
+    const at = spawn.getPosition();
+    if (!room.has(spawn.getId()) || !inChamber(at)) continue;
+    const radius = spawn.getRadius?.();
+    const npc = api.spawnNpc({ id: spawn.getId(), x: at.getX(), y: at.getY(), z: at.getZ(), owner: session.player,
+      ...(Number.isInteger(radius) ? { wanderRadius: radius } : {}) });
     if (npc) { npc.__skipDefaultRespawn = true; session.area.add(npc); }
   }
 }
@@ -83,7 +83,7 @@ function died({ npc, killer }) {
   if (!session || session.ended || session.completed || !Encounter.isAirborne(npc) || killer !== session.player) return;
   session.completed = true;
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: "kalphite-queen", token: session.token, npcs: [npc],
-    location: npc.getLocation(), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined });
+    location: Encounter.middleTile(npc), privateArea: session.area, endedAt: session.fight?.diedAt ?? undefined });
 }
 function recover({ player }) { if (!player.getAttribute(RETURN_ATTRIBUTE) || sessions.has(player)) return; player.setAttribute(RETURN_ATTRIBUTE, null); player.moveTo(new api.core.Location(...OUTSIDE)); api.emitCustomEvent("persistence:save", { player, reason: "echo-kalphite-queen-recovery" }); }
 function grave(request) { if (sessions.has(request.player)) request.tile = { x: OUTSIDE[0], y: OUTSIDE[1], z: OUTSIDE[2] }; }

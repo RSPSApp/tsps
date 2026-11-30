@@ -30,6 +30,8 @@ const realRandom = Math.random;
 let core;
 let captured = null;
 let echoDrops = [];
+let placed = [];
+const completions = [];
 let next = 9900;
 
 function seeded(seed) {
@@ -57,6 +59,9 @@ before(async () => {
     event.handled = true;
   });
   api.onCustomEvent("npc-drops:roll", (event) => { if (event.echo) echoDrops.push(...event.drops); });
+  // Where the Echo's unique is put (the encounter's completion, not the death's drop table).
+  api.onCustomEvent("echo-boss:completed", (event) => { for (const listener of completions) listener(event); });
+  api.onCustomEvent("npc-drops:place", (event) => { placed.push(event); event.handled = true; });
 });
 after(() => { Math.random = realRandom; PM.emitServerShutdown({}); });
 
@@ -157,8 +162,23 @@ test("the drygore blowpipe comes at 1/20 a kill, and on the 40th kill at the lat
   try {
     const player = character(t, 0);
     let first = null;
-    for (let kill = 1; kill <= 40 && first === null; kill++) if (encounter(player).unique.some((item) => /^Drygore blowpipe/.test(item))) first = kill;
+    let where = null;
+    for (let kill = 1; kill <= 40 && first === null; kill++) {
+      placed = [];
+      const session = { npc: null };
+      const done = (event) => { session.npc = event.npcs?.[0]; session.sw = session.npc?.getLocation(); };
+      completions.push(done);
+      const { unique } = encounter(player);
+      completions.pop();
+      if (unique.some((item) => /^Drygore blowpipe/.test(item))) {
+        first = kill;
+        where = { placed: placed.find((event) => event.drops.some((drop) => /^Drygore blowpipe/.test(name(drop.itemId)))), sw: session.sw };
+      }
+    }
     assert.equal(first, 40);
+    // Recorded: the blowpipe lands with the rest of her loot, on her middle tile.
+    const at = where.placed.location;
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], [where.sw.getX() + 2, where.sw.getY() + 2, where.sw.getZ()]);
   } finally {
     Math.random = realRandom;
   }
@@ -187,6 +207,32 @@ test("her loot lands on her middle tile, as recorded for both the Echo and the n
     const where = { player, npc, npcId: npc.getId(), location: at, public: false };
     PM.emitCustomEvent("npc-drops:location", where);
     assert.deepEqual([where.location.getX(), where.location.getY(), where.location.getZ()], [at.getX() + 2, at.getY() + 2, at.getZ()]);
+  } finally {
+    Echo._test.end(session);
+  }
+});
+
+test("the Echo's chamber has its six larvae and two guardians where the world spawns them, whether or not the public ones are alive", (t) => {
+  const { NpcSpawnDefinition } = core;
+  // The world's spawn rows, without spawning the public NPCs: no public chamber NPC is alive.
+  const loader = new core.NpcSpawnDefinitionLoader();
+  loader.applyToWorld = () => 0;
+  loader.load();
+  const larva = core.CacheDefinitions.getNpcId("kalphite_larva"), guardian = core.CacheDefinitions.getNpcId("kalphite_lord_chamber");
+  const inChamber = (at) => at.getZ() === 0 && at.getX() >= 3456 && at.getX() <= 3519 && at.getY() >= 9472 && at.getY() <= 9535;
+  const spawns = NpcSpawnDefinition.all().filter((spawn) => [larva, guardian].includes(spawn.getId()) && inChamber(spawn.getPosition()));
+  assert.deepEqual([spawns.filter((s) => s.getId() === larva).length, spawns.filter((s) => s.getId() === guardian).length], [6, 2]);
+  const player = character(t, 0);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.DESERT_ECHO_ORB, 1));
+  PM.emitCustomEvent("echo-boss:start", { player, boss: "kalphite-queen", handled: false });
+  const session = Echo._test.sessions.get(player);
+  try {
+    const room = [...session.area.entities].filter((entity) => entity !== session.npc && entity.isNpc?.());
+    const tiles = (id) => room.filter((npc) => npc.getId() === id).map((npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`).sort();
+    const spawned = (id) => spawns.filter((spawn) => spawn.getId() === id).map((spawn) => `${spawn.getPosition().getX()},${spawn.getPosition().getY()}`).sort();
+    assert.deepEqual(tiles(larva), spawned(larva));
+    assert.deepEqual(tiles(guardian), spawned(guardian));
+    assert.ok(room.every((npc) => npc.getPrivateArea?.() === session.area), "each one in the Echo's own chamber");
   } finally {
     Echo._test.end(session);
   }

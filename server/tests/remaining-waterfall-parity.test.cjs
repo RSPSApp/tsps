@@ -145,6 +145,11 @@ function player({ holdDialogue = false } = {}) {
     }),
     sendMessage: (message) => messages.push(message),
     moveTo: (tile) => { location = tile; },
+    shouts: [], hits: [], stances: [],
+    forceChat: (text) => p.shouts.push(text),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => p.hits.push(...hits) }) }),
+    setRenderAnimations: (stance) => p.stances.push(stance),
+    getUpdateFlag: () => ({ flag() {} }),
     animations: [],
     performAnimation: (animation) => p.animations.push(animation.getId()),
     setForceMovement: (movement) => { p.forceMovement = movement; },
@@ -176,6 +181,7 @@ const say = (q, p, npcId, text) => {
 function startToPebble(q, p) {
   q.emit('npc-dialogue:hook', { player: p, npcId: NPC.almera, hook: 'quest:waterfall-quest:start' });
   q.call('onObjectInteraction', objectEvent(p, ID.raft, 2509, 3493));
+  q.tick(4);
   say(q, p, NPC.hudon, "I'm fine alone.");
   q.call('onObjectInteraction', objectEvent(p, ID.bookcase, 2520, 3426, 1));
   q.call('onItemAction', { player: p, itemId: ID.book, option: 'Read' });
@@ -188,8 +194,9 @@ function startToPebble(q, p) {
 function startToRelics(q, p) {
   startToPebble(q, p);
   q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
-  q.tick(2);
+  q.tick(3);
   q.call('onObjectInteraction', objectEvent(p, ID.chest, 2530, 9844));
+  q.tick(1);
   q.call('onObjectInteraction', objectEvent(p, ID.tomb, 2542, 9811));
 }
 
@@ -205,6 +212,8 @@ test('start, raft, Hudon, bookcase, Golrie key and pebble use only normal intera
     'raft fades out');
   assert.ok(p.packets.some(([method, group]) => method === 'sendChatboxInterface' && group === 229),
     'raft uses the captured messagebox');
+  q.tick(2);
+  assert.ok(p.getLocation().equals(new core.Location(2521, 3495, 0)), 'the raft is still pushing off on the second tick');
   q.tick(2);
   assert.ok(p.getLocation().equals(new core.Location(2512, 3481, 0)), 'raft lands on the walkable Hudon tile');
   assert.equal(q.quest.getStage(p), STAGE.started, 'raft alone does not skip Hudon');
@@ -253,7 +262,10 @@ test("Glarial's tombstone enforces its restricted items and yields both relics",
   startToPebble(q, p);
   const before = p.getLocation();
   q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
-  assert.ok(p.getLocation().equals(before), 'reading the closed tombstone does not enter');
+  assert.ok(p.getLocation().equals(before), 'reading the tombstone does not enter');
+  assert.ok(p.packets.some(([method, group]) => method === 'sendInterface' && group === 221), 'Read opens the inscription');
+  assert.ok(p.packets.some(([method, text, uid]) => method === 'sendString' && uid === ((221 << 16) | 6)
+    && text === 'Here lies Glarial, wife of Baxtorian, true'));
   p.give(ID.logs, 1);
   q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
   assert.ok(p.getLocation().equals(before), 'restricted item blocks entry');
@@ -266,20 +278,25 @@ test("Glarial's tombstone enforces its restricted items and yields both relics",
   p.items.delete(ID.sword);
 
   q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
-  q.tick(2);
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'tombstone lands in the tomb');
-  assert.equal(p.count(ID.pebble), 0);
+  assert.equal(p.count(ID.pebble), 1, 'the pebble is kept, as captured');
   assert.equal(q.quest.getStage(p), STAGE.tomb);
 
   q.call('onObjectInteraction', objectEvent(p, ID.chest, 2530, 9844));
+  assert.equal(p.count(ID.amulet), 0, 'opening the chest searches it a tick later');
+  q.tick(1);
   assert.equal(p.count(ID.amulet), 1);
+  assert.ok(p.animations.includes(536), 'chest opening animation');
   assert.equal(q.quest.getStage(p), STAGE.tomb, 'one relic is not enough to leave the tomb leg');
   q.call('onObjectInteraction', objectEvent(p, ID.tomb, 2542, 9811));
   assert.equal(p.count(ID.urn), 1);
   assert.equal(q.quest.getStage(p), STAGE.tomb);
-  q.call('onObjectInteraction', objectEvent(p, ID.chest, 2530, 9844));
+  q.call('onObjectInteraction', objectEvent(p, 1995, 2530, 9844));
   q.call('onObjectInteraction', objectEvent(p, ID.tomb, 2542, 9811));
   assert.equal(p.count(ID.amulet), 1, 'the chest does not duplicate the amulet');
+  assert.ok(p.messages.includes('You search the chest but find nothing.'));
+  assert.ok(p.messages.includes('You search the tomb but find nothing.'));
   assert.equal(p.count(ID.urn), 1, 'the coffin does not duplicate the urn');
 });
 
@@ -290,30 +307,36 @@ test('waterfall entry needs a worn amulet; the dungeon key, pillars, statue and 
   for (const rune of [ID.air, ID.water, ID.earth]) p.give(rune, 6);
 
   q.call('onObjectInteraction', objectEvent(p, ID.raft, 2509, 3493));
-  q.tick(2);
+  q.tick(4);
   q.call('onItemOnObject', itemOnObject(p, ID.rock, ID.rope, 2512, 3468));
-  q.tick(1);
-  assert.ok(p.getLocation().equals(new core.Location(2513, 3466, 0)), 'roped rock scripted crossing reaches the tree island');
-  q.call('onItemOnObject', itemOnObject(p, ID.deadTree, ID.rope, 2512, 3465));
   q.tick(3);
-  assert.ok(p.getLocation().equals(new core.Location(2511, 3463, 0)), 'roped tree reaches the ledge');
+  assert.ok(p.getLocation().equals(new core.Location(2513, 3468, 0)), 'roped rock scripted crossing reaches the tree island');
+  q.call('onItemOnObject', itemOnObject(p, ID.deadTree, ID.rope, 2512, 3465));
+  assert.ok(p.getLocation().equals(new core.Location(2511, 3463, 0)), 'rope on the tree goes straight to the ledge');
 
   q.call('onObjectInteraction', objectEvent(p, ID.waterfallDoor, 2511, 3464));
-  q.tick(2);
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)), 'no worn amulet floods the player downstream');
+  q.tick(3);
+  assert.deepEqual(p.shouts, ['Ouch!']);
+  assert.equal(p.hits.length, 1);
   assert.equal(p.count(ID.amulet), 1);
   assert.equal(q.quest.getStage(p), STAGE.tomb);
 
   p.wear(ID.amulet);
   q.call('onObjectInteraction', objectEvent(p, ID.waterfallDoor, 2511, 3464));
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2575, 9861, 0)), 'worn amulet enters the dungeon');
   assert.equal(q.quest.getStage(p), STAGE.dungeon);
 
-  q.call('onObjectInteraction', objectEvent(p, ID.baxDoor, 2566, 9901));
+  q.call('onObjectInteraction', objectEvent(p, ID.baxDoor, 2568, 9893));
   assert.equal(p.attributes.get('waterfall-quest:baxtorian-door') ?? 0, 0, 'locked without a key');
   assert.equal(q.quest.getStage(p), STAGE.dungeon);
   q.call('onObjectInteraction', objectEvent(p, ID.baxCrate, 2589, 9888));
   assert.equal(p.count(ID.baxKey), 1);
+  q.call('onObjectInteraction', objectEvent(p, ID.baxDoor, 2568, 9893));
+  assert.ok(p.messages.includes('You use the key to unlock the door.'));
+  assert.equal(q.quest.getStage(p), STAGE.dungeon, 'the first door does not move the quest on');
   q.call('onObjectInteraction', objectEvent(p, ID.baxDoor, 2566, 9901));
   assert.equal(p.count(ID.baxKey), 1, 'the dungeon key stays in the inventory');
   assert.equal(p.attributes.get('waterfall-quest:baxtorian-door'), undefined, 'opening never saves a key bypass');
@@ -323,9 +346,15 @@ test('waterfall entry needs a worn amulet; the dungeon key, pillars, statue and 
   for (const [rune] of [[ID.air], [ID.water], [ID.earth]]) {
     q.call('onItemOnObject', itemOnObject(p, ID.pillar, rune, PILLARS[0].x, PILLARS[0].y));
   }
+  assert.ok(p.packets.some(([method, graphic]) => method === 'sendGraphic' && graphic.id === 86),
+    'a puff on the pillar');
   p.items.delete(ID.amulet); // it was used as the worn amulet? no: worn copy is separate
   p.give(ID.amulet, 1);
   q.call('onItemOnObject', itemOnObject(p, ID.statue, ID.amulet, 2565, 9916));
+  q.tick(2);
+  assert.ok(p.getLocation().equals(new core.Location(2540, 9911, 2)), 'the flood sweeps through the flooded room');
+  q.tick(12);
+  assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)), 'then down the river');
   assert.equal(q.quest.getStage(p), STAGE.door, 'partial pillars do not raise the floor');
   assert.equal(p.count(ID.amulet), 1, 'failed statue use keeps the amulet');
 
@@ -343,14 +372,25 @@ test('waterfall entry needs a worn amulet; the dungeon key, pillars, statue and 
   assert.equal(p.count(ID.air), beforeRepeat, 'a duplicate rune is not consumed again');
 
   q.call('onItemOnObject', itemOnObject(p, ID.statue, ID.amulet, 2565, 9916));
+  assert.equal(p.packets.filter(([method, , amplitude]) => method === 'sendCameraShake' && amplitude === 6).length, 3,
+    'the camera shakes on three axes');
+  q.tick(2);
   assert.equal(q.quest.getStage(p), STAGE.amuletPlaced);
   assert.equal(p.count(ID.amulet), 0, 'statue consumes the amulet');
-  q.tick(2);
+  assert.ok(p.packets.some(([method]) => method === 'sendCameraReset'));
   assert.ok(p.getLocation().equals(new core.Location(2603, 9914, 0)), 'the raised floor moves the player to the chalice');
+  q.tick(1);
 
-  q.call('onObjectInteraction', objectEvent(p, ID.chalice, 2565, 9911, 1));
-  q.tick(2);
+  q.call('onObjectInteraction', objectEvent(p, ID.chalice, 2603, 9910));
+  q.tick(14);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)), 'taking the treasure before the urn floods the room');
+  q.tick(4);
+  const spare = Array.from({ length: 24 }, (_, i) => 20000 + i);
+  for (const id of spare) p.give(id);
+  q.call('onItemOnObject', itemOnObject(p, ID.chalice, ID.urn, 2565, 9911, 1));
+  assert.equal(q.quest.getStage(p), STAGE.amuletPlaced, 'the rewards need five free slots');
+  assert.equal(p.count(ID.urn), 1);
+  for (const id of spare) p.items.delete(id);
   q.call('onItemOnObject', itemOnObject(p, ID.chalice, ID.urn, 2565, 9911, 1));
   assert.equal(q.quest.getStage(p), STAGE.complete);
   assert.equal(p.count(ID.urn), 0);
@@ -369,56 +409,50 @@ test('waterfall entry needs a worn amulet; the dungeon key, pillars, statue and 
   assert.equal(p.attributes.get('quest.points'), pointsAfter);
 });
 
-test('old stage 8 saves are migrated back to the tomb instead of being stranded', () => {
+test('old stage 8 saves are migrated back to the book stage instead of being stranded', () => {
   const q = register(), p = player();
   q.quest.setStage(p, STAGE.amuletPlaced);
   q.call('onPlayerLogin', { player: p });
   assert.equal(q.quest.getStage(p), STAGE.book);
-  assert.equal(p.attributes.get('waterfall-quest:tombstone-open'), 1);
-  const before = p.getLocation();
-  q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
+  // Golrie hands out another pebble, which opens the tomb again.
+  q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: 'rXLNXI', kind: 'message', handled: false });
+  assert.equal(p.count(ID.pebble), 1);
+  q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'migrated save can re-enter the tomb');
-  assert.ok(!p.getLocation().equals(before));
 });
 
-test('tomb restriction covers worn equipment and rechecks open-tomb re-entry/relog', () => {
+test('tomb restriction covers worn equipment and applies on every pebble use', () => {
   const q = register(), p = player();
   p.give(ID.pebble, 1);
   p.equip(ID.sword, 3); // weapon slot is restricted even outside the inventory
-  const before = p.getLocation();
-  q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
-  assert.ok(p.getLocation().equals(before), 'equipped weapon blocks first pebble entry');
-  assert.equal(p.count(ID.pebble), 1, 'blocked pebble is retained');
-  assert.equal(p.attributes.get('waterfall-quest:tombstone-open') ?? 0, 0);
+  const outside = new core.Location(2558, 3446, 0);
+  p.moveTo(outside);
+  const use = () => {
+    q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
+    q.tick(3);
+  };
+  use();
+  assert.ok(p.getLocation().equals(outside), 'equipped weapon blocks entry');
+  assert.ok(p.messages.length === 0 || !p.messages.some((m) => m.includes('ladder')));
 
   p.unequip(3);
   p.equip(ID.amulet, 2); // jewellery is allowed
   p.give(ID.amulet, 1); p.give(ID.urn, 1); p.give(385, 1); // tomb quest items/food allowed
-  q.call('onItemOnObject', itemOnObject(p, ID.tombstone, ID.pebble, 2558, 3444));
-  q.tick(2);
+  use();
   assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'clean/allowed items still enter');
-  assert.equal(p.count(ID.pebble), 0);
-  assert.equal(p.attributes.get('waterfall-quest:tombstone-open'), 1);
+  assert.equal(p.count(ID.pebble), 1);
 
-  p.moveTo(new core.Location(2558, 3446, 0));
-  q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
-  assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'open tombstone re-entry works when clean');
-
-  p.equip(ID.sword, 3);
-  p.moveTo(new core.Location(2558, 3446, 0));
-  q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
-  assert.ok(p.getLocation().equals(new core.Location(2558, 3446, 0)), 'open re-entry refuses worn weapon');
-  assert.ok(p.messages.some((m) => m.includes('restricted items')));
-
-  p.unequip(3);
+  p.moveTo(outside);
   p.give(ID.air, 1);
-  q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
-  assert.ok(p.getLocation().equals(new core.Location(2558, 3446, 0)), 'open re-entry refuses newly acquired rune');
+  use();
+  assert.ok(p.getLocation().equals(outside), 'a newly acquired rune is refused');
   p.items.delete(ID.air);
-
-  q.call('onPlayerLogin', { player: p });
+  use();
+  assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'clean re-entry works');
+  p.moveTo(outside);
   q.call('onObjectInteraction', objectEvent(p, ID.tombstone, 2558, 3444));
-  assert.ok(p.getLocation().equals(new core.Location(2555, 9844, 0)), 'clean re-entry after relog works');
+  assert.ok(p.getLocation().equals(outside), 'the tombstone itself only reads');
 });
 
 test('relog resends the waterfall varp and conversation flags', () => {
@@ -457,16 +491,104 @@ test('the rock and river swim point route the player to the north bank', () => {
   assert.deepEqual(rock.destination, { x: 2512, y: 3476, z: 0 });
   const swim = { player: p, objectId: 10283, object: {}, sourceLocation: { x: 2512, y: 3481, z: 0 }, destination: null };
   q.call('onObjectRoute', swim);
-  assert.deepEqual(swim.destination, { x: 2511, y: 3477, z: 0 });
+  assert.deepEqual(swim.destination, { x: 2512, y: 3476, z: 0 });
   q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476));
-  q.tick(2);
+  assert.deepEqual(p.stances.at(-1), [773, 772, 772, 772, 772, 772, -1], 'swimming stance');
+  q.tick(5);
+  assert.deepEqual(p.stances.at(-1), [765, 765, 765, 765, 765, 765, -1], 'then going under');
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)), 'the real River Swim point washes the player downstream');
+  assert.equal(p.stances.at(-1), null, 'the normal stance returns');
+});
+
+test('on the tree island the rock only says it is no help', () => {
+  const q = register(), p = player();
+  p.moveTo(new core.Location(2513, 3468, 0));
+  q.call('onObjectInteraction', objectEvent(p, ID.rock, 2512, 3468));
+  assert.ok(p.messages.includes("You don't see that being any help."));
+  q.tick(10);
+  assert.ok(p.getLocation().equals(new core.Location(2513, 3468, 0)));
+});
+
+test('climbing the dead tree without using the rope on it slips, even with a rope held', () => {
+  const q = register(), p = player();
+  q.quest.setStage(p, STAGE.tomb);
+  p.give(ID.rope, 1);
+  p.moveTo(new core.Location(2512, 3466, 0));
+  q.call('onObjectInteraction', objectEvent(p, ID.deadTree, 2512, 3465));
+  q.tick(3);
+  assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)));
+  q.tick(3);
+  assert.deepEqual(p.shouts, ['Ouch!']);
+  assert.equal(p.count(ID.rope), 1);
+});
+
+test('Gerald speaks up when the player first washes ashore after meeting Hudon', () => {
+  const q = register(), p = player();
+  const started = [];
+  q.api.onCustomEvent('npc-dialogue:start', (event) => started.push(event.variant));
+  q.quest.setStage(p, STAGE.hudon);
+  q.call('onObjectInteraction', objectEvent(p, ID.barrel, 2512, 3463));
+  q.tick(3);
+  assert.deepEqual(started, ['starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon']);
+  say(q, p, NPC.gerald, "You could ask Hadley the tourist guide. He'll be in this building just here.");
+  assert.ok(p.packets.some(([method, id, value]) => method === 'sendVarbit' && id === 9108 && value === 1));
+  q.call('onObjectInteraction', objectEvent(p, ID.barrel, 2512, 3463));
+  q.tick(3);
+  assert.equal(started.length, 1, 'only the first time');
+});
+
+test('with the floor raised the second door leads into the raised room', () => {
+  for (const stage of [STAGE.amuletPlaced, STAGE.complete]) {
+    const q = register(), p = player();
+    q.quest.setStage(p, stage);
+    p.give(ID.baxKey);
+    p.moveTo(new core.Location(2566, 9900, 0));
+    const request = { player: p, objectId: ID.baxDoor, location: { x: 2566, y: 9901, z: 0 }, handled: false };
+    q.emit('door:toggle', request);
+    assert.equal(request.handled, true, 'no ordinary swing');
+    q.tick(3);
+    assert.ok(p.getLocation().equals(new core.Location(2604, 9901, 0)), `stage ${stage}`);
+    assert.equal(q.quest.getStage(p), stage);
+  }
+});
+
+test("the raised room's pillars take no runes", () => {
+  const q = register(), p = player();
+  q.quest.setStage(p, STAGE.amuletPlaced);
+  p.give(ID.air, 1);
+  const result = q.call('onItemOnObject', itemOnObject(p, ID.pillar, ID.air, 2607, 9909));
+  assert.notEqual(result[0], true);
+  assert.equal(p.count(ID.air), 1);
+});
+
+test('the journal names the pebble once it is held and the scroll matches the captured one', () => {
+  const q = register(), p = player();
+  q.quest.setStage(p, STAGE.book);
+  let lines = q.quest.buildJournal(p, q.quest);
+  assert.ok(lines.some((line) => line.includes('<col=800000>Tree Gnome Village')));
+  assert.ok(lines.some((line) => line.includes('taken by gnomes') || line.includes('was taken by gnomes')));
+  p.give(ID.pebble);
+  lines = q.quest.buildJournal(p, q.quest);
+  assert.ok(lines.some((line) => line.includes('able to use it to enter her tomb.')));
+  q.quest.setStage(p, STAGE.dungeon);
+  lines = q.quest.buildJournal(p, q.quest);
+  assert.ok(lines.some((line) => line.includes('I should look around and see if I can find the')));
+  assert.ok(lines.includes('<str>and used it to enter her tomb.'));
+  q.quest.setStage(p, STAGE.complete);
+  lines = q.quest.buildJournal(p, q.quest);
+  assert.deepEqual(lines.slice(-2), ['', '<col=ff0000>QUEST COMPLETE!</col>']);
+  assert.ok(!lines.some((line) => line.includes('{{')));
+  const { rewardLines } = require('../plugins/quests/QuestRuntime');
+  assert.deepEqual(rewardLines(q.quest, p), ['You are awarded:', '1 Quest Point', '13,750 Strength XP',
+    '13,750 Attack XP', '2 Diamonds', '2 Gold Bars', '40 Mithril Seeds']);
+  assert.equal(q.quest.scrollTitle, 'You have completed the Waterfall Quest!');
 });
 
 test('closing the downstream message without Continue releases the movement lock', () => {
   const q = register(), p = player({ holdDialogue: true });
   q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476));
-  q.tick(2);
+  q.tick(8);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)));
   assert.equal(p.isMovementBlocked(), true, 'the arrival message still holds the player');
   p.getDialogueManager().reset();
@@ -484,7 +606,7 @@ test('the key still gates the Baxtorian door when Doors handles it first', () =>
   assert.ok(p.messages.includes('The door is locked.'));
 
   p.give(ID.baxKey, 1);
-  const unlocked = { player: p, objectId: ID.baxDoor, handled: false };
+  const unlocked = { player: p, objectId: ID.baxDoor, location: { x: 2566, y: 9901, z: 0 }, handled: false };
   q.emit('door:toggle', unlocked);
   assert.equal(unlocked.handled, false, 'the keyed door is left for Doors to swing');
   assert.equal(q.quest.getStage(p), STAGE.door);
@@ -530,7 +652,9 @@ test('the inside waterfall door returns to the ledge', () => {
   };
   q.emit('door:toggle', exit);
   assert.equal(exit.handled, true, 'the inside door is not left for Doors to swing');
+  q.tick(3);
   assert.ok(p.getLocation().equals(new core.Location(2511, 3463, 0)), 'Open returns to the ledge');
+  assert.ok(p.packets.some(([method, id]) => method === 'sendSoundEffect' && id === 62));
 
   const elsewhere = {
     player: p, objectId: 2000, location: { x: 2000, y: 2000, z: 0 }, handled: false,
@@ -688,7 +812,7 @@ test('normal defaults reach and open both Baxtorian 2002 doors through the real 
   for (const [x, y] of [[2568, 9893], [2566, 9901]]) {
     p.moveTo(new core.Location(x, y, 0));
     open(ID.baxDoor, x, y);
-    assert.equal(q.quest.getStage(p), STAGE.door);
+    assert.equal(q.quest.getStage(p), y === 9893 ? STAGE.dungeon : STAGE.door, 'stage 6 is the second door');
     assert.ok(MapObjects.get(2003, new core.Location(x, y + 1, 0), null), 'physical open leaf');
     assert.ok(MapObjects.get(38848, new core.Location(x, y, 0), null), 'blocker guards the open doorway');
     assert.equal(route(x, y, x, y + 2).success, false, 'another account cannot follow through the open gap');
@@ -726,25 +850,33 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
 
   const route = { player: a, objectId: ID.deadTree, sourceLocation: { x: 2512, y: 3470, z: 0 }, destination: null };
   q.call('onObjectRoute', route);
-  assert.deepEqual(route.destination, { x: 2513, y: 3466, z: 0 });
+  assert.deepEqual(route.destination, { x: 2512, y: 3466, z: 0 });
 
   a.moveTo(new core.Location(2512, 3476, 0));
   b.moveTo(new core.Location(2512, 3476, 0));
   q.call('onItemOnObject', itemOnObject(a, ID.rock, ID.rope, 2512, 3468));
-  assert.equal(a.animations.at(-1), 774, 'the rope is thrown first (human_throwrope, unverified)');
-  assert.ok(a.packets.some(([method, graphic, at]) => method === 'sendGraphic' && graphic.id === 67 && graphic.delay === 3
-    && at.getX() === 2512 && at.getY() === 3474), 'captured map_anim rope_piece at 2512,3474, delay 3');
-  assert.equal(MapObjects.getPrivateArea(a, 1997, rockLocation), null, 'the rope appears a tick after the throw');
+  assert.equal(a.animations.at(-1), 774, 'the rope is thrown first (human_throwrope)');
+  const splash = () => a.packets.some(([method, graphic, at]) => method === 'sendGraphic' && graphic.id === 67
+    && graphic.delay === 3 && at.getX() === 2512 && at.getY() === 3474);
+  assert.equal(splash(), false);
   q.tick(1);
-  assert.ok(a.getLocation().equals(new core.Location(2513, 3466, 0)), 'scripted rope crossing reaches the captured tree tile');
+  assert.ok(splash(), 'captured map_anim rope_piece at 2512,3474, delay 3, a tick after the throw');
+  assert.equal(MapObjects.getPrivateArea(a, 1997, rockLocation), null, 'the rope appears two ticks after the throw');
+  q.tick(1);
+  assert.ok(a.getLocation().equals(new core.Location(2513, 3468, 0)), 'scripted rope crossing reaches the captured tile');
+  assert.deepEqual(a.stances.at(-1), [777, 823, 776, 820, 821, 822, -1], 'crossing stance');
   assert.equal(a.hasFlag('movement:ignore-clipping'), true, 'the crossing flag is scoped to the scripted steps');
-  q.call('onWalkRoute', { player: a, destination: { x: 2512, y: 3476, z: 0 }, handled: false });
-  assert.equal(a.hasFlag('movement:ignore-clipping'), false, 'another walk request clears the scoped flag');
-  const returnRoute = { player: a, objectId: ID.rock, sourceLocation: { x: 2513, y: 3466, z: 0 }, destination: null };
-  q.call('onObjectRoute', returnRoute);
-  assert.deepEqual(returnRoute.destination, { x: 2513, y: 3466, z: 0 });
-  q.call('onItemOnObject', itemOnObject(a, ID.rock, ID.rope, 2512, 3468));
+  const walk = { player: a, destination: { x: 2512, y: 3476, z: 0 }, handled: false };
+  q.call('onWalkRoute', walk);
+  assert.equal(walk.handled, true, 'a walk click mid-crossing is ignored');
   q.tick(1);
+  assert.equal(a.hasFlag('movement:ignore-clipping'), false, 'arrival clears the scoped flag');
+  assert.equal(a.stances.at(-1), null);
+  const returnRoute = { player: a, objectId: ID.rock, sourceLocation: { x: 2513, y: 3468, z: 0 }, destination: null };
+  q.call('onObjectRoute', returnRoute);
+  assert.deepEqual(returnRoute.destination, { x: 2513, y: 3468, z: 0 });
+  q.call('onItemOnObject', itemOnObject(a, ID.rock, ID.rope, 2512, 3468));
+  q.tick(2);
   assert.ok(a.getLocation().equals(new core.Location(2512, 3476, 0)), 'scripted rope return reaches the north bank');
   q.tick(2);
   assert.equal(MapObjects.getPrivateArea(a, 1997, rockLocation), null, 'the rope is gone once the player has crossed it');
@@ -754,7 +886,7 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
     crosser.getMovementQueue().addSteps = () => crosser.getMovementQueue();
     q.call('onItemOnObject', itemOnObject(crosser, ID.rock, ID.rope, 2512, 3468));
   }
-  q.tick(1);
+  q.tick(2);
   assert.ok(MapObjects.get(1996, rockLocation, null), 'the base rock is never globally deregistered');
   const ownedA = MapObjects.getPrivateArea(a, 1997, rockLocation);
   const ownedB = MapObjects.getPrivateArea(b, 1997, rockLocation);
@@ -801,18 +933,15 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
   assert.equal(MapObjects.getPrivateArea(b, 1997, rockLocation), null, 'the rock reverts with the last piece');
   assert.ok(MapObjects.getPrivateArea(a, 1997, rockLocation), 'only B rope went');
   assert.ok(MapObjects.get(1996, rockLocation, null), 'the base rock stays');
-  assert.equal(b.hasFlag('movement:ignore-clipping'), true, 'B keeps its own crossing flag');
+  assert.equal(b.hasFlag('movement:ignore-clipping'), false, 'B arrived, so its flag is gone');
   q.call('onPlayerLogout', { player: b });
-  assert.equal(b.hasFlag('movement:ignore-clipping'), false, 'B logout removes B scoped crossing flag');
   assert.ok(MapObjects.getPrivateArea(a, 1997, rockLocation), 'B logout leaves A rope');
   q.tick(40); // A never moved on: its 40-tick fallback fires
   assert.equal(a.hasFlag('movement:ignore-clipping'), false, 'A timeout removes the scoped crossing flag');
   assert.equal(MapObjects.getPrivateArea(a, 1997, rockLocation), null, 'A timeout removes A roped rock');
   assert.ok(MapObjects.get(1996, rockLocation, null), 'A timeout leaves the base rock');
-  b.moveTo(new core.Location(2513, 3466, 0));
+  b.moveTo(new core.Location(2512, 3466, 0));
   q.call('onItemOnObject', itemOnObject(b, ID.deadTree, ID.rope, 2512, 3465));
-  assert.equal(b.animations.at(-1), 776, 'the climb down plays human_wading (unverified)');
-  q.tick(3);
   assert.ok(b.getLocation().equals(new core.Location(2511, 3463, 0)),
     'relog on the island can still use the tree without rope visuals or a recovery teleport');
 });
@@ -864,10 +993,10 @@ test('real MovementQueue walks the scripted crossing over both clipped tiles wit
   const beforeBank = RegionManager.getClipping(2512, 3475, 0, null);
   assert.ok(beforeCorner > 0 && beforeBank > 0, 'both crossing tiles are actually clipped in cache');
   q.call('onItemOnObject', itemOnObject(character, ID.rock, ID.rope, 2512, 3468));
-  q.tick(1);
+  q.tick(2);
   assert.equal(character.hasFlag('movement:ignore-clipping'), true);
-  for (let i = 0; i < 14 && !state.location.equals(new core.Location(2513, 3466, 0)); i++) mq.process();
-  assert.ok(state.location.equals(new core.Location(2513, 3466, 0)), 'real MovementQueue crosses both clipped tiles');
+  for (let i = 0; i < 14 && !state.location.equals(new core.Location(2513, 3468, 0)); i++) mq.process();
+  assert.ok(state.location.equals(new core.Location(2513, 3468, 0)), 'real MovementQueue crosses both clipped tiles');
   assert.equal(RegionManager.getClipping(2513, 3469, 0, null), beforeCorner, 'crossing does not mutate the corner floor');
   assert.equal(RegionManager.getClipping(2512, 3475, 0, null), beforeBank, 'crossing does not mutate the bank floor');
   mq.process();
@@ -899,9 +1028,9 @@ test('statue travel completes through the real 229 messagebox resume handler', (
     player: p, objectId: ID.statue, itemId: ID.amulet, itemSlot: 0, handled: false,
   })[0];
   assert.equal(handled, true);
-  assert.equal(q.quest.getStage(p), STAGE.amuletPlaced);
   assert.equal(p.isMovementBlocked(), true, 'travel holds movement until the messagebox continue');
-  q.tick(2);
+  q.tick(3);
+  assert.equal(q.quest.getStage(p), STAGE.amuletPlaced);
   assert.ok(manager.getCurrent() instanceof core.StatementDialogue, 'the follow-up messagebox is managed');
   assert.equal(p.isMovementBlocked(), true);
   assert.equal(manager.handleResume(153 << 16, -1), false, 'interface 153 is not the messagebox control');
@@ -1109,7 +1238,7 @@ test('every player needs key 298 on each dungeon opening, independent of quest o
     request.handled = false;
     q.emit('door:toggle', request);
     assert.equal(request.handled, false);
-    assert.equal(q.quest.getStage(p), stage === STAGE.dungeon ? STAGE.door : stage);
+    assert.equal(q.quest.getStage(p), stage, 'the first door never moves the stage');
     p.items.delete(ID.baxKey);
     q.emit('door:toggle', request);
     assert.equal(request.handled, true, 'dropping the key locks it again');

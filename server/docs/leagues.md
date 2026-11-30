@@ -2333,6 +2333,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Patch harvests** (overlay): `farming:harvested` now carries the patch's map square `region`;
   Weiss (11325, rsprox 1858: the first pick counts), the Troll Stronghold herb patch (11321) and
   the Prifddinas allotments (13151).
+- **The green flame** (overlay): `green-flame:inspected`, the campfire near the Salvager
+  Overlook (loc 55099, rsprox 1106).
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

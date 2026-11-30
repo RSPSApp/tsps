@@ -410,6 +410,13 @@ test("harvests at named patches: the first pick counts, by crop and map square (
   assert.deepEqual(ids.map((id) => done(f, id)), [true, true, true]);
 });
 
+test("the green flame inspected (rsprox 1106)", (t) => {
+  const f = pactsCharacter(t);
+  assert.equal(done(f, "inspect-a-green-flame"), false);
+  PM.emitCustomEvent("green-flame:inspected", { player: f.player });
+  assert.equal(done(f, "inspect-a-green-flame"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

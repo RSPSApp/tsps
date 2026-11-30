@@ -69,12 +69,12 @@ Echo run starts at the boss; live's Echo runs spend a few seconds in the start r
 
 | Boss | Echo appearance | Notes |
 |---|---|---|
-| Cerberus, Thermonuclear smoke devil, Corrupted Hunllef, Hespori, Kalphite Queen (both forms), the three Dagannoth Kings, Dawn, Dusk phases 1-3 | Echo models | The stub's whole model list and recolours (Rex and Prime drop their normal recolours) |
+| Cerberus, Thermonuclear smoke devil, Corrupted Hunllef, Hespori, Kalphite Queen (both forms), the three Dagannoth Kings, Dawn, Definitely Not Dusk and the Guardians' death forms | Echo models | The stub's whole model list and recolours (Rex and Prime drop their normal recolours) |
 | King Black Dragon | Echo model | No NPC stub: the single model (60340) its `leagues_echo_bosses` row's struct gives the League Areas panel (param 1999; param 1322 is the normal model) |
 | Amoxliatl | Echo models, as recorded | No NPC stub: live sends 60338 (her row's model) in place of her body (54438), her 54437, and 60339 (rsprox.net 1140, 7 of 7) |
-| Dusk phase 4 | Normal | A size-6 form with its own rig; the only Echo Dusk is size 4 |
+| Dusk (Echo) | Echo model, as recorded | The size-6 phase-4 Dusk wearing model 60406, which no stub has (live sends it so) |
 
-Every Echo is named `<normal name> (Echo)` with its Wiki Echo combat level. Thermy's name keeps
+Every Echo is named `<normal name> (Echo)` with its Wiki Echo combat level, except where live sends otherwise: Dawn keeps her name, Definitely Not Dusk has his own, and his death form shows the normal death form's level (328). Thermy's name keeps
 live's capitalisation, "Thermonuclear Smoke Devil (Echo)". That name shows in menus. The health bar
 (interface 303) is titled by the client's own script from the npc id: its param 510 if it has one,
 otherwise its cache name. So an Echo's bar reads "Corrupted Hunllef", "Dawn" and so on. The normal

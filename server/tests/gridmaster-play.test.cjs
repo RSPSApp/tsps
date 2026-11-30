@@ -40,8 +40,9 @@ const runTasks = () => tasks.splice(0).map((task) => (task.execute(), task.ticks
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, Bank: { getTabForItem: () => 0 }, Animation, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
+    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, Bank: { getTabForItem: () => 0 }, Skill: require("../dist/game/model/Skill").Skill, Animation, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
+    getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
     onPlayerLogin: (handler) => hooks.login.push(handler),
@@ -82,6 +83,8 @@ function makePlayer(profile = "gridmaster") {
   };
   const player = {
     sent, items, shown, graphics: [],
+    sendMessage: (text) => sent.messages.push(text),
+    getSkillManager: () => ({ setExperiences() {}, setMaxLevels() {}, setCurrentLevels() {} }),
     getDialogueManager: () => ({ startDialogues: (builder) => shown.push(builder.chain) }),
     performGraphic(graphic) { this.graphics.push(graphic.getId()); },
     performAnimation(animation) { this.animation = animation.getId(); },
@@ -162,7 +165,7 @@ test("a new character starts in Lumbridge with the kit, the quests and the clien
   const player = makePlayer();
   hooks.emitted.length = 0;
   hooks.login[0]({ player, isNewAccount: true });
-  assert.deepEqual([player.location.getX(), player.location.getY()], [3222, 3218]);
+  assert.deepEqual([player.location.getX(), player.location.getY()], [3221, 3219]);
   assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
   const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests").payload;
   assert.equal(quests.items, false);

@@ -85,6 +85,9 @@ Newest first.
   post-quest talks and Morgan's 16275 form; a relog kept all of it.
 - **Second account** (stage set with `::quest`): the held-beer menu, a beer used on Dr Harlow
   through to the stake, and candle burns eight ticks apart while standing.
+- **Seen in the web client:** the coffin rise (lid, rising Count, closed coffin once he stands,
+  no doubled coffin).
+- **Not checked:** the Count's death, the candles, the cupboard and the scroll on a client.
 
 ### 2026-11-03 — agent — Claude Opus 5.5
 

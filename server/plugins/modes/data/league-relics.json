@@ -420,6 +420,7 @@
     },
     "arcaneGrimoire": {
       "item": "Arcane grimoire",
+      "messageColours": { "default": "20c2fe", "6": "FE206A" },
       "options": { "change": "Change Spellbook", "previous": "Previous Spellbook", "check": "Check Previous" },
       "spellbooks": [
         { "key": "NORMAL", "name": "Standard", "said": "standard" },
@@ -428,7 +429,7 @@
         { "key": "ARCEUUS", "name": "Arceuus" }
       ],
       "messages": {
-        "changed": { "text": "The <col=20c2fe>Arcane grimoire</col> refreshes your memory of the <col=20c2fe>{book}</col> spellbook.", "source": "rsprox Grid Master worlds, rev 234 (3278, 3280); live writes the standard book's name in lower case" },
+        "changed": { "text": "The <col={colour}>Arcane grimoire</col> refreshes your memory of the <col={colour}>{book}</col> spellbook.", "source": "rsprox Grid Master worlds, rev 234 (3278, 3280), and Demonic Pacts, rev 237/238 (237/01107), for each league's colour; live writes the standard book's name in lower case" },
         "choose": { "text": "Choose a spellbook", "source": "ours" },
         "cancel": { "text": "Cancel", "source": "ours" },
         "notLeague": { "text": "Only a league character can use the grimoire.", "source": "ours" },

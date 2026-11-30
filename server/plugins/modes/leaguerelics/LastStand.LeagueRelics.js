@@ -182,7 +182,10 @@ function settleOnLogin({ player }) {
 
 /** A real death ends the cooldown (Wiki). */
 function death({ player }) {
-  if (Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) > 0) player.setAttribute(READY_AT_ATTRIBUTE, 0);
+  const readyAt = Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) || 0;
+  // A death that cuts the cooldown short says so there and then (rsprox 227/00543); the pending notice then finds the time moved.
+  if (readyAt > Date.now()) player.sendMessage(Common.message("lastStandReady"));
+  if (readyAt > 0) player.setAttribute(READY_AT_ATTRIBUTE, 0);
   if (player) end(player);
 }
 

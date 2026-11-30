@@ -54,10 +54,11 @@ function teleportBack(player) {
     player.sendMessage(Common.message("recallNothing"));
     return;
   }
-  player.sendMessage(Common.message("recallRub"));
   const location = new core.Location(saved.x, saved.y, saved.z);
   Teleports.go(player, KEY, { label: "Memory", location }, {
     onArrival: () => {
+      // With the move, as recorded (rsprox 228/02208): a refused or cancelled teleport says nothing.
+      player.sendMessage(Common.message("recallRub"));
       player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, Math.max(1, saved.hitpoints), true);
       player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, saved.prayer, true);
       player.setSpecialPercentage(saved.special);

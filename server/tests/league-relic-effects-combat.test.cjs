@@ -797,3 +797,22 @@ test("Equilibrium on the real addExperience path: an untrained Sailing is not th
 test.after(() => {
   core.World.getProcessCycle = realCycle;
 });
+
+test("Last Stand: a death during the cooldown ends it and says so, once", () => {
+  const who = cases(LAST_STAND, 5);
+  const submit = core.TaskManager.submit;
+  const tasks = [];
+  core.TaskManager.submit = (task) => tasks.push(task);
+  try {
+    const said = [];
+    who.relic.sendMessage = (text) => said.push(text);
+    who.relic.setAttribute("league:last-stand-ready-at", Date.now() + 120000);
+    const ready = "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.";
+    hooks.onPlayerDeath({ player: who.relic });
+    assert.deepEqual(said, [ready]);
+    hooks.onPlayerDeath({ player: who.relic });
+    assert.deepEqual(said, [ready], "no cooldown, nothing to say");
+  } finally {
+    core.TaskManager.submit = submit;
+  }
+});

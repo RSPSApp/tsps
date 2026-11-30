@@ -732,6 +732,32 @@ test('Varlamore citizens, tourists and salvagers: pickpocketed as a man, named t
     }
 });
 
+// Wiki (Hengel 15406018, Anja 15406020, Drunken man 15374714, Cuffs 15374713, Narf 15374718, Rusty 15374724, Jeff
+// 15374717): level 1, 8 xp, 3 coins each. No capture names them; the cache files Anja in the
+// Woman NPC category (492) and the others in the Man category (266), so the lines say "the woman" and "the man" (Ours).
+test('Hengel, Anja, the Drunken man, Cuffs, Narf, Rusty and Jeff: pickpocketed as a man, named the man or the woman', async (t) => {
+    const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+    await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+    const { NpcDefinition } = require('../dist/game/definition/NpcDefinition');
+    const named = [
+        ['rimmington_hengel', 'Hengel', 'man'], ['rimmington_anja', 'Anja', 'woman'], ['falador_man1', 'Drunken man', 'man'],
+        ['falador_doric_area_man1', 'Cuffs', 'man'], ['falador_doric_area_man2', 'Narf', 'man'],
+        ['falador_doric_area_man3', 'Rusty', 'man'], ['falador_doric_area_man4', 'Jeff', 'man'],
+    ];
+    for (const [gameval, npcName, who] of named) {
+        const npcId = CacheDefinitions.getNpcId(gameval);
+        const definition = NpcDefinition.forId(npcId);
+        assert.equal(definition.getName(), npcName, gameval);
+        assert.ok(definition.getActions().includes('Pickpocket'), `${npcName} has Pickpocket in the cache`);
+        assert.ok(interactions.some(([n, o]) => n === npcName && o === 'Pickpocket'), `${npcName} is registered`);
+        assert.equal(Pickpocket._test.targetFor(npcName, npcId).key, 'man', npcName);
+        const { click, ticks } = attempt(t, { name: npcName, npcId });
+        assert.equal(click.at(-1), `spam: You attempt to pick the ${who}'s pocket.`, npcName);
+        assert.deepEqual(ticks[0], ['anim 881', `spam: You pick the ${who}'s pocket.`, 'add Coin pouch x1', 'xp 8', 'thieving:success'], npcName);
+    }
+});
+
 test('loot lines: seeds are counted, H.A.M. items named, a clue announced; the workman keeps the game channel', () => {
     const { lootLine } = Pickpocket._test;
     const target = (key) => DATA.targets.find((t) => t.key === key);

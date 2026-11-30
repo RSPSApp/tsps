@@ -40,6 +40,11 @@ test("4x points in the listed minigames only", () => {
   assert.equal(ask("minigame:points", { player: main, minigame: "pest-control", points: 5 }).points, 5);
 });
 
+test("Tai Bwo Wannai's boost is the favour earned, not the trading sticks it is cashed for (Wiki: \"favour\")", () => {
+  assert.equal(ask("minigame:points", { player: grid, minigame: "tai-bwo-wannai-cleanup-favour", points: 10 }).points, 40);
+  assert.equal(ask("minigame:points", { player: grid, minigame: "tai-bwo-wannai-cleanup", points: 10 }).points, 10);
+});
+
 test("4x the Guardians of the Rift's pearls and the Penance Queen kill count", () => {
   for (const minigame of ["guardians-of-the-rift-pearls", "barbarian-assault-queen-kills"]) {
     assert.equal(ask("minigame:points", { player: grid, minigame, points: 1 }).points, 4, minigame);

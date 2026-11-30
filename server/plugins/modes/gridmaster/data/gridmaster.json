@@ -136,7 +136,7 @@
     "dropRows": [5, 1001],
     "noXpRewards": ["pest-control", "soul-wars"],
     "minigamePoints": 4,
-    "minigames": ["aerial-fishing", "barbarian-assault", "barbarian-assault-queen-kills", "brimhaven-vouchers", "castle-wars", "giants-foundry", "guardians-of-the-rift", "guardians-of-the-rift-pearls", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup", "tithe-farm", "trouble-brewing", "volcanic-mine", "warriors-guild"],
+    "minigames": ["aerial-fishing", "barbarian-assault", "barbarian-assault-queen-kills", "brimhaven-vouchers", "castle-wars", "giants-foundry", "guardians-of-the-rift", "guardians-of-the-rift-pearls", "hallowed-sepulchre", "mage-training-arena", "mahogany-homes", "mastering-mixology", "pest-control", "rooftop-agility", "shooting-stars", "soul-wars", "tai-bwo-wannai-cleanup-favour", "tithe-farm", "trouble-brewing", "volcanic-mine", "warriors-guild"],
     "_chances": "The listed minigames whose boost is a likelier find (minigame:kind), not more points. The Tai Bwo Wannai gout tuber is not here: the Boosted drops page already makes it 8x. The Rogues' Den safe is the lobby wall safe: the maze's always pays.",
     "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"],
     "chompyKills": 4

@@ -9,6 +9,7 @@ float sdRoundedBox(vec2 p, vec2 b, float r) {
 // u_renderDistance. Evaluated per-vertex on the tile grid, so the fog edge
 // follows tile geometry like OSRS.
 float fogFactorOSRS(vec2 playerOffset) {
+    if (u_renderDistance < 0.0) return 0.0;
     float fogStart = min(u_fogDepth, u_renderDistance);
     float fogEnd = max(u_renderDistance, fogStart + 0.0001);
     float rounding = min(FOG_CORNER_ROUNDING, fogEnd);

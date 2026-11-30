@@ -328,8 +328,10 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         filtered.length = 0;
         const moving = map && host.mapManager.worldEntityMapIds.has(map.id);
         const point = map ? host.getRenderCullTile() : undefined;
-        const distance = map ? resolveFogRange({ renderDistance: host.getFrameRenderDistanceTiles(),
+        const renderDistance = map ? host.getFrameRenderDistanceTiles() : 0;
+        const fogEnd = map ? resolveFogRange({ renderDistance,
             ...fogSettings(host), hd: host.osrsClient.clientPlugins.hdEnabled() }).fogEnd : 0;
+        const distance = fogEnd < 0 ? renderDistance : fogEnd;
         const lodDistance = map ? host.getFrameLodThresholdTiles() : 0;
         const baseX = map?.getRenderBaseTileX() ?? 0, baseZ = map?.getRenderBaseTileY() ?? 0;
 

@@ -1,0 +1,199 @@
+.rl-sidebar-panel .distant-world {
+    --dw-text: #f0ebe3;
+    --dw-muted: #c1b9ad;
+    --dw-line: #514b43;
+    --dw-input: #1e1d1b;
+    --dw-accent: #dfb679;
+    --dw-fog: #a4b4bf;
+    padding: 14px 12px;
+    gap: 0;
+    color: var(--dw-text);
+}
+
+.distant-world .dw-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 12px;
+}
+
+.distant-world .dw-header h2 {
+    margin: 0;
+    color: var(--dw-text);
+    font-size: 21px;
+}
+
+.distant-world .dw-header span {
+    color: var(--dw-accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.distant-world .dw-section {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--dw-line);
+}
+
+.distant-world .dw-section h3 {
+    margin: 0;
+    color: var(--dw-accent);
+}
+
+.distant-world .dw-quality-status {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 10px;
+    color: var(--dw-muted);
+    font-family: var(--rl-font-small);
+}
+
+.distant-world .dw-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+}
+
+.distant-world .dw-number {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.distant-world .dw-number span,
+.distant-world .dw-scale-labels {
+    color: var(--dw-muted);
+    font-family: var(--rl-font-small);
+}
+
+.distant-world :is(input[type="number"], select, button) {
+    color: var(--dw-text);
+    background: var(--dw-input);
+    border: 1px solid var(--dw-line);
+    border-radius: 3px;
+    min-height: 30px;
+    box-sizing: border-box;
+    color-scheme: dark;
+}
+
+.distant-world input[type="number"] {
+    width: 63px;
+    padding: 3px 5px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.distant-world :is(select, button) {
+    padding: 3px 8px;
+    cursor: pointer;
+}
+
+.distant-world :is(input, select):disabled {
+    color: var(--dw-muted);
+    opacity: .65;
+    cursor: default;
+}
+
+.distant-world :is(input, select, button, summary):focus-visible {
+    outline: 1px solid var(--dw-accent);
+    outline-offset: 2px;
+}
+
+.distant-world .dw-check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 26px;
+    cursor: pointer;
+}
+
+.distant-world .dw-check input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    flex: 0 0 auto;
+    accent-color: var(--dw-accent);
+}
+
+.distant-world :is(.dw-note, .dw-notice, .dw-npc-status, .dw-approach p) {
+    margin: 0;
+    font-family: var(--rl-font-small);
+    line-height: 1.25;
+}
+
+.distant-world .dw-note {
+    color: var(--dw-muted);
+}
+
+.distant-world :is(.dw-notice, .dw-npc-status, .dw-approach) {
+    padding: 7px 8px;
+    background: var(--dw-input);
+    border-left: 2px solid var(--dw-fog);
+}
+
+.distant-world .dw-notice {
+    margin-bottom: 12px;
+}
+
+.distant-world .dw-approach button {
+    margin-top: 6px;
+}
+
+.distant-world .dw-fog-scale {
+    display: grid;
+    gap: 4px;
+}
+
+.distant-world .dw-fog-track {
+    height: 9px;
+    border: 1px solid var(--dw-line);
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--dw-input) var(--dw-fog-start), var(--dw-fog) var(--dw-fog-end));
+}
+
+.distant-world .dw-scale-labels {
+    display: flex;
+    justify-content: space-between;
+}
+
+.distant-world .dw-advanced summary {
+    width: fit-content;
+    color: var(--dw-accent);
+}
+
+.distant-world .dw-advanced-controls {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.distant-world .dw-advanced:not([open]) .dw-advanced-controls {
+    display: none;
+}
+
+.distant-world .dw-scaling {
+    display: grid;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--dw-line);
+}
+
+.distant-world .dw-scaling h4 {
+    margin: 0;
+    color: var(--dw-text);
+}
+
+.distant-world .dw-scaling-option .dw-field {
+    margin-left: 22px;
+}
+
+.rl-sidebar.mobile .distant-world :is(input[type="number"], select, button, .dw-check) {
+    min-height: 36px;
+}

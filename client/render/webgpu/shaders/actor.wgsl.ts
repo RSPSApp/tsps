@@ -247,6 +247,7 @@ fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
 }
 
 fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
+    if (scene.u_renderDistance < 0.0) { return 0.0; }
     let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
     let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
     let rounding = min(FOG_CORNER_ROUNDING, fogEnd);

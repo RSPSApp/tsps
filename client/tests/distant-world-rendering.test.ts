@@ -1,3 +1,4 @@
+import { resolveFogRange } from "../render/RenderDistancePolicy";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./register-render-assets";
@@ -244,4 +245,15 @@ test("a teleport into a far square waits for full geometry and expanded bounds r
     assert.equal(manager.isSquareReadyAt(3200, 3200, 2), true);
     const bounds = manager.getGridTileBounds()!;
     assert.ok(bounds.maxX - bounds.minX > 2000);
+});
+
+
+test("Distant World fog respects active distance and supports clear scenery", () => {
+    const ranges = { renderDistance: 154, autoFogDepth: true, autoFogDepthFactor: 0.8, manualFogDepth: 0 };
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "custom", start: 190, end: 384 } }),
+        { fogEnd: 154, fogDepth: 153 });
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "relative", endFraction: 1, fadeFraction: 0.5 } }),
+        { fogEnd: 154, fogDepth: 77 });
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "off" } }),
+        { fogEnd: -1, fogDepth: 0 });
 });

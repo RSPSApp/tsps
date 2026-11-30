@@ -38,6 +38,7 @@ export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: n
         streamAroundPlayer ? -1 : ClientState.baseY | 0,
         Math.max(client.expandedMapLoading | 0, padding),
         distance,
+        client.editorRenderDistance === undefined ? client.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
     );
     syncSceneryDetail(renderer);
 }

@@ -98,6 +98,7 @@ export class MapManager<T extends MapSquare> {
     gridMapCount: number = 0;
     gridMapIds: number[] = [];
     private gridMapIdSet: Set<number> = new Set();
+    private readonly retainedSceneryMapIds = new Set<number>();
     gridMinMapX: number = -1;
     gridMaxMapX: number = -1;
     gridMinMapY: number = -1;
@@ -191,6 +192,7 @@ export class MapManager<T extends MapSquare> {
     }
 
     clearMaps(): void {
+        this.retainedSceneryMapIds.clear();
         this.invalidMapIds.clear();
         this.loadingMapIds.clear();
         this.mapLoadFailureCounts.clear();
@@ -417,16 +419,21 @@ export class MapManager<T extends MapSquare> {
         this.loadMapFunction(mapX, mapY, streamGeneration | 0);
     }
 
-    private pruneOutsideGrid(gridSet: Set<number>): void {
+    private pruneOutsideGrid(gridSet: Set<number>, frameCount: number, retainReady: boolean): void {
         // In instance mode, don't prune — the instance map won't be in the normal grid
         if (ClientState.inInstance) return;
 
+        this.retainedSceneryMapIds.clear();
         const staleMapIds: number[] = [];
-        for (const mapId of this.mapSquares.keys()) {
+        for (const [mapId, map] of this.mapSquares) {
             // A world entity's map (a boat deck) is never in the grid: it lives as long as the
             // entity, or every move of the grid while sailing would drop the deck and rebuild it.
             if (!gridSet.has(mapId) && !this.worldEntityMapIds.has(mapId)) {
-                staleMapIds.push(mapId);
+                if (retainReady && map.canRender(frameCount)) {
+                    this.retainedSceneryMapIds.add(mapId);
+                } else {
+                    staleMapIds.push(mapId);
+                }
             }
         }
 
@@ -563,7 +570,7 @@ export class MapManager<T extends MapSquare> {
             range + CHUNK_SIZE;
     }
 
-    private commitTargetGridAsActive(): void {
+    private commitTargetGridAsActive(frameCount: number, retainReady: boolean): void {
         this.activeGridMapIds = this.gridMapIds.slice(0, this.gridMapCount).filter(id => this.isMapInView(id));
         this.activeGridMapCount = this.activeGridMapIds.length;
         this.activeGridMapIdSet = new Set(this.activeGridMapIds);
@@ -575,7 +582,7 @@ export class MapManager<T extends MapSquare> {
         this.activeSceneBaseX = this.currentSceneBaseX;
         this.activeSceneBaseY = this.currentSceneBaseY;
         this.activeExpandedMapLoading = this.currentExpandedMapLoading;
-        this.pruneOutsideGrid(this.gridMapIdSet);
+        this.pruneOutsideGrid(this.gridMapIdSet, frameCount, retainReady);
         this.gridTransitionPending = false;
     }
 
@@ -604,9 +611,12 @@ export class MapManager<T extends MapSquare> {
         sceneBaseY?: number,
         expandedMapLoading?: number,
         streamRangeTiles?: number,
+        retainReducedSceneryUntil?: number,
     ): void {
         // In instance mode, skip grid rebuild entirely — only render the instance scene
         if (ClientState.inInstance) {
+            for (const mapId of this.retainedSceneryMapIds) this.removeMap(mapId >> 8, mapId & 0xff);
+            this.retainedSceneryMapIds.clear();
             this.visibleMapCount = 0;
             for (const mapSquare of this.mapSquares.values()) {
                 if (mapSquare.canRender(frameCount)) {
@@ -640,6 +650,11 @@ export class MapManager<T extends MapSquare> {
         const expandedLoadingLevel = this.resolveExpandedMapLoading(expandedMapLoading, streamRangeTiles);
 
         const useSceneBaseStreaming = baseFiniteAndPositive;
+        const sameFocus = useSceneBaseStreaming === this.usingSceneBaseStreaming && (useSceneBaseStreaming
+            ? baseX === this.currentSceneBaseX && baseY === this.currentSceneBaseY
+            : playerMapX === this.currentMapX && playerMapY === this.currentMapY);
+        const retainReady = sameFocus && !MapManager.lowEnd && this.mapSquares.size <= this.maxResidentMaps
+            && retainReducedSceneryUntil !== undefined && performance.now() < retainReducedSceneryUntil;
         const sortX = camera.getPosX();
         const sortZ = camera.getPosZ();
 
@@ -823,8 +838,8 @@ export class MapManager<T extends MapSquare> {
         if (viewMapCount !== this.activeGridMapCount) this.gridTransitionPending = true;
 
         const foregroundReady = this.isTargetGridReady(frameCount);
-        if (this.gridTransitionPending && foregroundReady) {
-            this.commitTargetGridAsActive();
+        if (foregroundReady && (this.gridTransitionPending || (this.retainedSceneryMapIds.size > 0 && !retainReady))) {
+            this.commitTargetGridAsActive(frameCount, retainReady);
         }
 
         if (foregroundReady) {

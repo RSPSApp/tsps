@@ -10,6 +10,8 @@ Entry: the Tirannwn echo orb at the entrance, Enter or Enter-corrupted (EchoBoss
 room's door, with the perfected corrupted armour and halberd worn and the bow, staff, 14
 paddlefish, two egniol potions (4) and the perfected crystal dagger carried. Song of the
 Elves, Bryn, pet and pending-reward checks still apply. The fight starts through the barrier.
+Tool Storage stays open; the nodes light nothing ("There is only the echo hunllef in this
+Gauntlet. It awaits you.").
 `::gauntletecho` (developer) skips the checks and gives the orb on a Leagues VI world.
 
 The perfected crystal dagger's special, Crystalline Severance

@@ -8,13 +8,13 @@ Tirannwn echo orb answers Yes at the Gauntlet's Enter or Enter-corrupted and fig
 `server/plugins/combat/specials/CrystalDagger.SpecialAttack.js`. The shared Echo service is
 [echo-bosses.md](echo-bosses.md).
 
-Sources, in the order this boss uses them: Echo captures first (public rsprox.net 1158, rev 237,
+Sources: the Wiki where it states a value; where it doesn't, the Echo captures (public rsprox.net 1158, rev 237,
 Leagues VI, 119 Echo entries and 111 kills; private captures 2000289, 2000290, 2000291, 2000295,
 2000485, 2000498, 2000597 and 2000661, rev 227, Leagues V, 38 kills, used for the
-Crystalline Severance and its triple prayer, which 1158's player never needed), then the Wiki
-([Corrupted Hunllef (Echo)](https://oldschool.runescape.wiki/w/Corrupted_Hunllef_(Echo)),
-[Crystal dagger (perfected)](https://oldschool.runescape.wiki/w/Crystal_dagger_(perfected))), then
-the normal Corrupted Hunllef ([Corrupted Hunllef](https://oldschool.runescape.wiki/w/Corrupted_Hunllef),
+Crystalline Severance and its triple prayer, which 1158's player never needed). Wiki pages:
+[Corrupted Hunllef (Echo)](https://oldschool.runescape.wiki/w/Corrupted_Hunllef_(Echo)),
+[Crystal dagger (perfected)](https://oldschool.runescape.wiki/w/Crystal_dagger_(perfected)), and for
+what the Echo shares, the normal Corrupted Hunllef ([Corrupted Hunllef](https://oldschool.runescape.wiki/w/Corrupted_Hunllef),
 [Reward Chest (The Gauntlet)](https://oldschool.runescape.wiki/w/Reward_Chest_(The_Gauntlet))).
 
 ## What live does
@@ -55,11 +55,10 @@ single accuracy roll against these players lands 52-58%, so with the prayer a hi
 often as two rolls both succeed (0.58² = 0.33, so 71% zeros; Leagues VI 0.44² = 0.19 against 0.19-0.20
 recorded).
 
-- **The inversion** (`leagues_6_hunleff_antiprayer_travel`, landing at cycle 92, 3 ticks): the 4th
-  Ranged attack in 178 of 269 four-attack Ranged runs, and always a Ranged run's last attack. With
-  a protection prayer on it hits
-  19-38, drains as many prayer points (the drains mirror the damage: 19-38) and turns prayers off
-  with "Your sacred connection is painfully severed!"; without one it does nothing.
+- **The inversion** (`leagues_6_hunleff_antiprayer_travel`, landing at cycle 92, 3 ticks): the
+  4th Ranged attack about half the time (Wiki), always a Ranged run's last attack. With a protection
+  prayer on it hits up to 35 (Wiki; at least 19, recorded), drains 25-30 prayer (Wiki) and turns
+  prayers off with "Your sacred connection is painfully severed!"; without one it does nothing.
 - **Prayer-disabling magic** (`crystal_hunllef_prayer_travel_hm`): 160 of 1,003 Magic attacks, one
   hit, "Your prayers have been disabled!". It is the first Magic attack after a Ranged run that ended
   in a plain shot in 73 of 95, and never after one that ended in the inversion (0 of 196).
@@ -75,9 +74,9 @@ all walk one 88-tile loop a tile a tick: up the west edge, the diagonal to the s
 along the south edge, the diagonal to the north-east, down the east edge, the diagonal to the
 north-west, along the north edge and the diagonal back. Each later one joins 44, then 66, then 22
 steps ahead of the first (110 of 118, 96 of 116 and 84 of 114 entries; the rest a step less).
-A new one starts walking the tick after it appears. One on the player's tile hits 20-30 in steps of
-two with `crystal_hunllef_crystals_hit` (47 hits, all on that tornado), prayer left on (39 of 47;
-Leagues V and the Wiki say it turns prayer off).
+A new one starts walking the tick after it appears. One on the player's tile deals normal tornado
+damage (the Corrupted table: 7-15 in perfected armour) and disables the player's prayer (Wiki),
+with `crystal_hunllef_crystals_hit` (47 recorded hits, all on that tornado).
 
 **Contact timing.** A tornado or an orange tile hurts a player who ended a tick on it, with the
 hitsplat on the next tick: every one of the 158 tornado hits had the tornado on the player's tile
@@ -91,9 +90,12 @@ had full prayer penetration. In Leagues V the dagger's special (`puncture` with
 recorded special plays the same graphics. The special's own
 two hits land on the next two ticks and set nothing; it takes the form and prayer of the player's
 next attack as that attack starts (190 of 190). At 75%, 50% and 25% it plays `hunllef_spawn`, shows
-head icon 9 again (333 of 333; on the crossing tick in 221 of 348, the rest 1-22 ticks later), its
-next attack comes 6 ticks later (331 of 333) and the next orange tornado appears a tick after
-(348 of 348).
+head icon 9 again (333 of 333), its next attack comes 6 ticks later (331 of 333) and the next orange
+tornado appears a tick after (348 of 348). Wiki: it prays again "if this prayer has been disabled",
+"at the player's next attack after the threshold is reached", and "damage from minion does not
+trigger triple prayers"; an orange tornado joins at each threshold. The recording agrees on the
+timing: 221 of 348 come on the crossing tick (1158's player attacked every tick), the rest 1-22 ticks
+later. With the prayer still up the server only adds the tornado (see the recorded difference).
 
 **The floor** starts 7 ticks into the fight (111 of 111). Each pattern starts as the last one
 clears (755 of 755): crimson then orange for 8 then 14 (the first, 118 of 118), 7 then 10 above
@@ -109,6 +111,32 @@ after with "Your reward awaits you in the nearby chest." (111 of 111). The orang
 until the player leaves.
 
 **Deaths** (8 of 119 entries) end the run the normal way.
+
+**The maze stays dark.** Wiki (Corrupted Hunllef (Echo), trivia): lighting a node gives "There is
+only the echo hunllef in this Gauntlet. It awaits you." No recording has a node click in an Echo
+run, so the message type (a game message here) is ours. Tool Storage stays open, as the Wiki says.
+
+## Recorded differences
+
+The server follows the Wiki where it states a value. Where the recordings differ:
+
+**Orange tornadoes** (Wiki: normal tornado damage, prayer disabled). Leagues VI (1158): 20-30 in
+steps of two (47 hits), prayer left on (39 of 47). Leagues V (no pacts): 17-26, prayer turned off
+(14 of 24 contacts with prayer on), which agrees with the Wiki on prayer. 1158's player had pacts,
+which may account for some of its damage, as for its attack hits.
+
+**The inversion** (Wiki: ~50%, up to 35 damage, 25-30 prayer). Leagues VI: 178 of 269 four-attack
+Ranged runs (66%), 19-38, the prayer drain equal to the damage (109 of 113). Leagues V: 168 of 238
+(71%), 19-33 (80 hits). The server takes the Wiki's chance, cap and drain, and the recordings' 19
+as the least it hits (the Wiki gives none).
+
+**The re-prayer with the prayer still up** (Wiki: only "if this prayer has been disabled").
+1158's player never took the triple prayer down, and `hunllef_spawn` and the 6-tick delay still came
+at every threshold (333 of 333). The server adds only the tornado then.
+
+**Its max hit** (Wiki: 85). The server uses 85 unarmoured and unprayed. In perfected armour Leagues
+V's hits top out at 7 with the right prayer and about 35 without, which the server uses; the Wiki
+gives no per-armour values.
 
 ## Loot
 
@@ -144,9 +172,8 @@ although `leagues_6_crystal_hunleff_prayer_travel` and `_prayer_impact` exist in
 ## Ours
 
 The hits' accuracy (the engine's roll against the Echo's levels and bonuses) and the two-roll
-reading of the prayed hit rate; the caps below perfected armour (the normal Corrupted Hunllef's,
-with prayer 7/8 of them); the homing tornado and floor damage below perfected armour (the normal
-tables); the re-prayer always on the crossing tick, the floor's orange always 10 above two thirds,
+reading of the prayed hit rate; the caps for basic and attuned armour; the homing tornado and floor damage below perfected armour (the normal
+tables); the floor's orange always 10 above two thirds,
 and the inversion always the 4th Ranged attack (live: a Ranged run's last, which a re-prayer can
 make the 3rd); the prayer-disabling chances (77% for a Magic run's first attack after a plain Ranged
 run, 12% later); where the homing tornadoes and each floor pattern appear; the dagger special's two

@@ -1380137,6 +1380137,2189 @@
       ]
     }
   },
+  "The General's Shadow": {
+    "default": null,
+    "variants": {
+      "starting-the-miniquest": [
+        {
+          "type": "condition",
+          "text": "If the player is not wearing a ghostspeak amulet:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "Wooooo whooo wooo. Whoot!",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "player": "You tell 'em."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "t1eSmn"
+        },
+        {
+          "type": "condition",
+          "text": "If the player is not wearing all six pieces of the ghostly robes:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "You can see into the Shadow Realm and yet you are not of it. Oh well, you will be of no use.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "player": "Huh? What do you mean I am not of it?"
+            },
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "Your form is still solid. To be of the Shadow Realm you must be less opaque.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "UooZNR"
+        },
+        {
+          "player": "Hello, General."
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "What? You are not dead and yet you walk and talk in the Shadow Realm. Explain yourself.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "I'm a being of great power and experience. I can see and speak to ghosts. For my assistance they clothed me in their garb. Can I offer you assistance, General?"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "This intrigues me. How do you know me? You look familiar but I can't place it.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Uh, well, you don't really have eyes, so how can you tell?",
+              "steps": [
+                {
+                  "player": "Uh, well, you don't really have eyes, so how can you tell?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "There are ways to see that you humans cannot grasp.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                },
+                {
+                  "player": "Oh."
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "It doesn't matter anyway. You are not of the blood and I cannot trust you.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I'm a very trustworthy person.",
+                      "steps": [
+                        {
+                          "player": "I'm a very trustworthy person."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "General Khazard",
+                          "text": "That is not something I can take your word on.",
+                          "speaker_ids": [
+                            1213,
+                            3510,
+                            12025,
+                            12026,
+                            12027,
+                            12054,
+                            12055,
+                            12056,
+                            12057,
+                            12058,
+                            12059
+                          ]
+                        },
+                        {
+                          "player": "So who's word would you take?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "General Khazard",
+                          "text": "Hmm... There is one person's word I would believe. If you visited the Sin Seer, and she judged you trustworthy, then I would have use for you.",
+                          "speaker_ids": [
+                            1213,
+                            3510,
+                            12025,
+                            12026,
+                            12027,
+                            12054,
+                            12055,
+                            12056,
+                            12057,
+                            12058,
+                            12059
+                          ]
+                        },
+                        {
+                          "player": "Where would I find her?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "General Khazard",
+                          "text": "Well, considering I told you she was a seer, of sorts, I would imagine you would find her in Seers' Village. It is to the south of here, not far.",
+                          "speaker_ids": [
+                            1213,
+                            3510,
+                            12025,
+                            12026,
+                            12027,
+                            12054,
+                            12055,
+                            12056,
+                            12057,
+                            12058,
+                            12059
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "General Khazard",
+                          "text": "Go and see her, return with her report and I will see if I have use for you. You will be well rewarded.",
+                          "speaker_ids": [
+                            1213,
+                            3510,
+                            12025,
+                            12026,
+                            12027,
+                            12054,
+                            12055,
+                            12056,
+                            12057,
+                            12058,
+                            12059
+                          ]
+                        },
+                        {
+                          "player": "Okay! That sounds reasonable. Sin Seer, huh? How do you know someone like her?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "General Khazard",
+                          "text": "It's a long story, and I do not have the time to tell it.",
+                          "speaker_ids": [
+                            1213,
+                            3510,
+                            12025,
+                            12026,
+                            12027,
+                            12054,
+                            12055,
+                            12056,
+                            12057,
+                            12058,
+                            12059
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "You're right. I'm completely untrustworthy.",
+                      "steps": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "I just have one of those faces.",
+              "steps": [
+                {
+                  "player": "I just have one of those faces."
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "True, I never can tell you humans apart. You're all ugly creatures, anyway.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                },
+                {
+                  "player": "Hey!"
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "It doesn't matter anyway. You are not of the blood and I cannot trust you.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I'm a very trustworthy person.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "FaEK4X",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-5f912abe17e327ac"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "You're right. I'm completely untrustworthy.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "above",
+                          "id": "Szz32z"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "starting-the-miniquest-talking-to-khazard-again": [
+        {
+          "player": "Err, what was I supposed to do again?"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "You goldfish! Go find the Sin Seer - she will determine if you are trustworthy. She lives in Seers' Village to the south of here.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        }
+      ],
+      "talking-to-sin-seer": [
+        {
+          "player": "I'm looking for the Sin Seer."
+        },
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "Are you another one of those 'holier than thou' fools wanting to redeem themselves?",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "player": "Uh, no actually, I'm trying to join a really evil guy's team."
+        },
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "Really? Finally, something worthwhile.",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "It was fun messing with those devotees the first few times but, after a while, condemning people to an eternity of damnation gets a bit dull.",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "So, whom are you trying to hook up with? Dark priest? Warlord? Penguin?",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "player": "Uh, I want to prove to General Khazard I'm trustworthy."
+        },
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "Oh, that old fart? Is he still around? Humph. I dunno if I can be bothered.",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Bribe",
+              "steps": [
+                {
+                  "player": "What if I pay you for the trouble - would you then? I can't imagine you make much money, seeing people's sins and all."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sin Seer",
+                  "text": "Oh, there's money in it. I just don't get invited to many parties.",
+                  "speaker_ids": [
+                    3515
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sin Seer",
+                  "text": "You got me all excited about evil plots, and now it's just a matter of trust. I really can't be bothered to strain myself on that account.",
+                  "speaker_ids": [
+                    3515
+                  ]
+                },
+                {
+                  "player": "Fine, you don't actually have to see my sins, just pronounce me to be trustworthy. I'll pay you and be on my way."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sin Seer",
+                  "text": "He'll know it's a lie. But I do need the cash, so I'll do it. Gimme 40 gold coins and you'll be as trustworthy as a newborn.",
+                  "speaker_ids": [
+                    3515
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Here's the money.",
+                      "steps": [
+                        {
+                          "player": "Here's the money."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player does not have 40 coins:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jiQnUP"
+                            }
+                          ],
+                          "id": "8hL2wA"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sin Seer",
+                          "text": "Fine. I declare you trustworthy, if you consider bribing a seer a trustworthy transaction.",
+                          "speaker_ids": [
+                            3515
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sin Seer",
+                          "text": "Give this note to Khazard, it will prove you have been to see me.",
+                          "speaker_ids": [
+                            3515
+                          ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "You receive a note from the Sin Seer.",
+                          "id": "9Kb1G5"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Never mind.",
+                      "steps": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Plead",
+              "steps": [
+                {
+                  "player": "PLEASE! I want to know what he's up to."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sin Seer",
+                  "text": "Ooooh, you're going to learn of his plans and stab him in the back?",
+                  "speaker_ids": [
+                    3515
+                  ]
+                },
+                {
+                  "player": "Absolutely."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Sin Seer",
+                  "text": "Fine, give me 40 gold coins and I'll take a look at your sins.",
+                  "speaker_ids": [
+                    3515
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Here's the money.",
+                      "steps": [
+                        {
+                          "player": "Here's the money."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player does not have 40 coins:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jiQnUP"
+                            }
+                          ],
+                          "id": "Qx7NRs"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sin Seer",
+                          "text": "You have done many great deeds...but many terrible deeds. Sometimes you do them by accident, but are still sins. No, I would not trust you to walk my dog.",
+                          "speaker_ids": [
+                            3515
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Sin Seer",
+                          "text": "Give this note to Khazard, it will prove you have been to see me.",
+                          "speaker_ids": [
+                            3515
+                          ]
+                        },
+                        {
+                          "type": "message",
+                          "text": "You receive a note from the Sin Seer.",
+                          "id": "ffIp4m"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Never mind.",
+                      "steps": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "talking-to-sin-seer-talking-to-the-sin-seer-after-getting-the-note": [
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "Whatcha lookin' at chicken legs? Don't you have a General you should speak to?",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "I lost the note."
+            }
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player has the note:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Sin Seer",
+              "text": "You already have one. Get on with you!",
+              "speaker_ids": [
+                3515
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "4PW9Li"
+        },
+        {
+          "type": "condition",
+          "text": "If the player does not have the note:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Sin Seer",
+              "text": "Here ya go. Take more care of it this time.",
+              "speaker_ids": [
+                3515
+              ]
+            }
+          ],
+          "id": "9UOHVH"
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Yes, I should get to that.",
+              "steps": []
+            }
+          ]
+        }
+      ],
+      "returning-to-khazard": [
+        {
+          "player": "I have been to the Sin Seer. She has made her verdict."
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "And?",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player is not carrying the Sin Seer's note:",
+          "steps": [
+            {
+              "player": "Err, and I seem to have misplaced the note she gave me."
+            },
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "Well, you'd best go get another one! Be off with you!",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "FSuIWE"
+        },
+        {
+          "player": "She said to give you this note to prove I went to see her."
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "The note says you have committed many sins and atrocities in your life. I'm impressed; I will use you.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "It has been a long time since I have left my home in the south. I have lost track of what is going on in the world, but now it is imperative that I know.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "So, I sent out four scouts to gather information for me. I brought them to walk like me in the Shadow Realm, so they would be safe from my enemies.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "I sent them on four missions. One was to go to the land of the gnomes and explore their holdings. One was to go to a jungle to the south. One was to explore where the White Knights rule. And one to the place that",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "I once called home - a place of great heat.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "I am going to entrust you with a very important message, which you must deliver to each one of them.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Tell them: The planets are nearing alignment; we will meet in the place of half light and ice soon. Beware of the others, for though they are weak and few, they are cunning.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "You can trust me to do it, sir!"
+        }
+      ],
+      "returning-to-khazard-speaking-to-khazard-again": [
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Do you make progress in finding my scouts?",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not found any scouts:",
+          "steps": [
+            {
+              "player": "I haven't found any. Where were they headed?"
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "ZX-63V"
+            }
+          ],
+          "id": "x1QRUZ"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has found at least one but not all scouts:",
+          "steps": [
+            {
+              "player": "I've found [one/two/three], but they're kind of hard to find. Where were they headed again?"
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "MZI-dD"
+            }
+          ],
+          "id": "DqQLTA"
+        },
+        {
+          "type": "condition",
+          "text": "If the scout in Karamja has not been found:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "One was to go to a jungle to the south.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "ppzyRE"
+            }
+          ],
+          "id": "Q2Dc6g"
+        },
+        {
+          "type": "condition",
+          "text": "If the scout near the Gnome Stronghold has not been found:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "One was to go to the land of the gnomes and explore their holdings.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "HL97oO"
+            }
+          ],
+          "id": "HphlJ8"
+        },
+        {
+          "type": "condition",
+          "text": "If the scout near Falador has not been found:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "One was to explore where the White Knights rule.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "JSHvuu"
+            }
+          ],
+          "id": "AahJ3a"
+        },
+        {
+          "type": "condition",
+          "text": "If the scout near the Shantay pass has not been found:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "One was to go to a place of great heat.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "XDatS6"
+            }
+          ],
+          "id": "4XRG7W"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "If I knew more of their locations I would go myself. Now go and finish the job.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        }
+      ],
+      "the-four-scouts-talking-to-a-scout-without-ghostly-robes": [
+        {
+          "type": "message",
+          "text": "They object to your opaque clothes.",
+          "id": "3uTBN2"
+        },
+        {
+          "type": "random",
+          "options": [
+            {
+              "text": "Dialogue 1",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Scout",
+                  "text": "I am on a mission. I cannot spare time to speak to you."
+                },
+                {
+                  "player": "Okay."
+                }
+              ]
+            },
+            {
+              "text": "Dialogue 2",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Scout",
+                  "text": "Spy! I shall kill you!"
+                },
+                {
+                  "player": "Eek!"
+                }
+              ]
+            },
+            {
+              "text": "Dialogue 3",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Scout",
+                  "text": "You can see into the Shadow Realm, but you are not of it. I cannot trust you."
+                },
+                {
+                  "player": "I am not of it? What Shadow Realm? Hello? He's not listening."
+                }
+              ]
+            },
+            {
+              "text": "Dialogue 4",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Scout",
+                  "text": "Begone, you filthy human. I spare no words for you."
+                },
+                {
+                  "player": "All you had to say was: 'Please, come back some other time.'"
+                }
+              ]
+            },
+            {
+              "text": "Dialogue 5",
+              "steps": [
+                {
+                  "type": "line",
+                  "speaker": "Scout",
+                  "text": "A mere mortal can see into the Shadow Realm? The General will want to know of this."
+                },
+                {
+                  "player": "General who? Hello? How rude, he's not listening."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "the-four-scouts-scout-east-of-tai-bwo-wannai": [
+        {
+          "player": "Hello there! General Khazard sent me."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "You must be a great mage to be able to see me, human."
+        },
+        {
+          "player": "So, are you a ghost?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Nothing so morbid. I am a scout for Khazard, and I move more easily through the land unseen. There are enemies everywhere."
+        },
+        {
+          "player": "If you're not a ghost, why do I need an Amulet of Ghostspeak to talk to you?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Those who walk fully in the Shadow Realm become warped by it and speak as ghosts do. That is why I cannot speak to you unless you wear the amulet."
+        },
+        {
+          "player": "Oh. Well, here's your message."
+        },
+        {
+          "player": "Khazard says: 'The planets are nearing alignment; we will meet in the place of half light and ice soon. Beware of the others, for though they are weak and few, they are cunning.'"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Thank you, messenger."
+        },
+        {
+          "player": "So, how's your mission going?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "There is nothing pleasant about this land. The animals are vile, the temperature is unbearable and the plant life is often more dangerous than the animals."
+        },
+        {
+          "type": "condition",
+          "text": "If Jungle Potion has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "There were some strange occurrences in Tai Bwo Wannai. The people fled their village because their gods were angry with them, or the like, but now they have returned. I must investigate why."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "qYizOy"
+            }
+          ],
+          "id": "ud1sZf"
+        },
+        {
+          "type": "condition",
+          "text": "If Shilo Village has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "Shilo Village was overrun with the undead, but someone of great ability has brought the situation under control."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "lagENi"
+            }
+          ],
+          "id": "uwQWgm"
+        },
+        {
+          "player": "Well, there's always something interesting going on here."
+        },
+        {
+          "player": "Any idea where the other scouts are?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I am a scout, not a spy. I do not keep track of them."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I was told to go south, so here I am. I know one was to investigate the gnomes. I believe one headed towards Asgarnia. Another was told to go to a place of great heat, but that they would have to sneak through a pass."
+        }
+      ],
+      "the-four-scouts-scout-south-of-the-tree-gnome-stronghold": [
+        {
+          "player": "Hello there! General Khazard sent me."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "What news, skinbag?"
+        },
+        {
+          "player": "Hey, no need to be rude."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Your smell disgusts me, so make it quick."
+        },
+        {
+          "player": "Khazard says: 'The planets are nearing alignment; we will meet in the place of half light and ice soon. Beware of the others, for though they are weak and few, they are cunning.'"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I'll be glad when all this is over. The General will be strong again and we will push back this tide of filth that is humanity."
+        },
+        {
+          "player": "Oi! I am one of the filth, I mean, humans! Besides, we were here first."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Haa, haa, haa. Oh, you naive mortals. There were many here before you. The last time the General went north, all this land belonged to the elves. Do not think so highly of your race."
+        },
+        {
+          "player": "Discovered anything interesting on your travels?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has not completed Song of the Elves:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "As I passed through Ardougne, I overheard some news. The plague in the west grows worse. King Lathas's popularity continues to increase as he tries to combat it. I suspect there is more to be learned, but my"
+            },
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "mission is to observe gnomes, not humans."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "E8H4X1"
+            }
+          ],
+          "id": "2qyZtJ"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has completed Song of the Elves:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "As I passed through Ardougne, I overheard some news. The plague in the west was revealed to be a hoax. King Lathas was executed and a new king now rules in his place. I suspect there is more to be learned, but my"
+            },
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "mission is to observe gnomes, not humans."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "X3m4G2"
+            }
+          ],
+          "id": "mMPdLC"
+        },
+        {
+          "type": "condition",
+          "text": "If the player sided with Hazeel in Hazeel Cult:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "I have heard that the cultists, who think they are so well hidden in the sewers, have succeeded in their ritual."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "fugZNs"
+            }
+          ],
+          "id": "tmFIrG"
+        },
+        {
+          "type": "condition",
+          "text": "If the player sided with Ceril in Hazeel Cult:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "I have heard that the cultists, who think they are so well hidden in the sewers, have failed in their ritual."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "VlvfvA"
+            }
+          ],
+          "id": "hpiPTH"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I head to the land of the gnomes; rumours say it is peaceful right now."
+        },
+        {
+          "type": "condition",
+          "text": "If The Grand Tree has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "But I hear Glough has lost his position as advisor."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "Kap2db"
+            }
+          ],
+          "id": "oNAi70"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "That is all I have heard."
+        },
+        {
+          "player": "I'm still looking for some of the other scouts. Any suggestions?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I was ordered west. One was told to seek out the warmth of the jungles. The other two headed east: one in search of deserts, the other in search of knights."
+        }
+      ],
+      "the-four-scouts-scout-near-falador": [
+        {
+          "player": "Hello there! General Khazard sent me."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Finally, news! What message does he send?"
+        },
+        {
+          "player": "Err, it was something about planets."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Well, spit it out! I can't wait here all day."
+        },
+        {
+          "player": "Khazard says: 'The planets are nearing alignment; we will meet in the place of half light and ice soon. Beware of the others, for though they are weak and few, they are cunning.'"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Good. I long for the slaughter. These local squabbles and politics bore me. I wonder if the others have begun to move as well?"
+        },
+        {
+          "player": "The other what? Who are you slaughtering?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Ah, not for your ears, messenger!"
+        },
+        {
+          "player": "So how's your mission going. Enjoying the Draynor woods?"
+        },
+        {
+          "type": "condition",
+          "text": "If Vampyre Slayer hasn't been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "The villagers still live in fear of the Count of Draynor Manor, so all is as it should be."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "DNwoz2"
+            }
+          ],
+          "id": "zsELd-"
+        },
+        {
+          "type": "condition",
+          "text": "If Vampyre Slayer has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "There is talk in the village that the Count of Draynor Manor has been slain by some meddling adventurer. I will need to enter the manor to verify this."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "TFKbIo"
+            }
+          ],
+          "id": "yU-6z2"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Other than that, nothing of interest."
+        },
+        {
+          "player": "Have you been in touch with any of the other scouts?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I'm too busy scouting to be in touch. One headed this direction with me seeking the place of heat and sand, another sought a place of moisture and growth and the last sought gnomes."
+        }
+      ],
+      "the-four-scouts-scout-at-the-shantay-pass": [
+        {
+          "player": "Hello there! General Khazard sent me."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Gah! Don't sneak up on me!"
+        },
+        {
+          "player": "Uh, sorry."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I think I can see my heart pounding!"
+        },
+        {
+          "player": "You're pretty jumpy for a scout. I thought you'd be made of sterner stuff."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "What is it you want exactly?"
+        },
+        {
+          "player": "I bring a message from the General!"
+        },
+        {
+          "player": "Khazard says: 'The planets are nearing alignment; we will meet in the place of half light and ice soon. Beware of the others, for though they are weak and few, they are cunning.'"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Oh good, I long for the cold. This place is so hot! The General has told me much of his time spent here and I can see why he left."
+        },
+        {
+          "player": "Oh, did the General live here?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Long ago, yes. But not by choice. His evil lord and master forced him and his kind to reside here."
+        },
+        {
+          "player": "Khazard with a master? Hard to believe. Who was it?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I think I have said too much already."
+        },
+        {
+          "player": "So what have you discovered on your travels through the desert?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "The fighting in the desert has come to a stop. However, there is still much distrust between Menaphos and Al Kharid. It seems like it would be possible to reignite the war if needed."
+        },
+        {
+          "type": "condition",
+          "text": "If Desert Treasure I has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "I have heard whisperings in the bandit camp that the prisoner of Jaldraocht is now free."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "BjLchg"
+            }
+          ],
+          "id": "0nqsL3"
+        },
+        {
+          "type": "condition",
+          "text": "If Enakhra's Lament has been completed:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Scout",
+              "text": "I followed one called Lazim. He let slip that he had discovered the buried temple. Now the two others who were there are on the move. The General may find there are new players at the ritual this time."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "HefQwv"
+            }
+          ],
+          "id": "1NIICE"
+        },
+        {
+          "player": "The desert seems to be a hotbed of information. Do you want me to relay any of this to the General?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Not at this time. I must investigate further."
+        },
+        {
+          "player": "Any idea where I can find the other scouts?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Hmm, I left one of them near a haunted wood - the trees kept trying to hit us. One scout headed for the jungle and the other for the gnomes."
+        }
+      ],
+      "the-four-scouts-when-the-last-scout-is-found": [
+        {
+          "type": "action",
+          "text": "Following dialogue is carried on from whatever the last scout was:",
+          "id": "l6EO-_"
+        },
+        {
+          "player": "Well, I've found all of you now."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "How do you mean?"
+        },
+        {
+          "player": "The General sent me to find his four scouts, and now I've found all of you and delivered his message."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "You have served the General well. I hope he rewards you. How did you come to his service?"
+        },
+        {
+          "player": "He was surprised to see someone like me in the Shadow Realm and I offered to give him assistance if he needed it."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "You did not know of him before that? I am surprised he would speak to someone who did not know of his greatness."
+        },
+        {
+          "player": "Greatness? He's crazy. He kidnapped innocent people and butchered them in his arena. Not to mention sicking that dog on people. Killing it was the best thing I ever...heard about."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "Indeed? Strange you would serve a man you feel that way about, but I will not doubt the General's judgement. You'd best go back to the General and report. I have a message you could take him."
+        },
+        {
+          "player": "Okay, let 'er rip."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I have nothing to rip, but the message is 'We of the blood are still loyal. Pavlov is the messenger.'"
+        },
+        {
+          "player": "Right, I'll remember that. Anything else?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "No, you may go."
+        }
+      ],
+      "the-four-scouts-talking-to-a-scout-again": [
+        {
+          "player": "So, what was I supposed to do now?"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "You must speak to General Khazard to obtain your 'well-earned' reward."
+        }
+      ],
+      "talking-to-khazard-after-finding-all-of-the-scouts": [
+        {
+          "player": "I did it, sir! I found all of the scouts and delivered your message. The last one said I should report back to you."
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Oh, and what did he say that for?",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "He said to tell you, 'We of the blood are still loyal. Pavlov is the messenger.'"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Ah. Interesting. Well, you have served your purpose. Now to award you with something appropriate.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "There is a cave near where the fish-men gather. Go to the east branch of this cave and seek out one who lives in the Shadow Realm. He will reward you well.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "Right! Fish-men. Cave. Ghost. Thanks, General!"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Wait! Take this, it is the key to your reward.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player's inventory is full:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "You do not have enough space for it. Speak to me again when you do.",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "TbHVZF"
+        },
+        {
+          "type": "message",
+          "text": "The General hands you a severed leg.",
+          "id": "IWc01J"
+        },
+        {
+          "type": "action",
+          "action": "receive",
+          "text": "Severed leg",
+          "id": "0tEh9u"
+        },
+        {
+          "type": "condition",
+          "text": "If The Hand in the Sand has been completed:",
+          "steps": [
+            {
+              "player": "Ugh, well, at least it's not another hand."
+            },
+            {
+              "type": "line",
+              "speaker": "General Khazard",
+              "text": "Ah, you have dealt with severed limbs before?",
+              "speaker_ids": [
+                1213,
+                3510,
+                12025,
+                12026,
+                12027,
+                12054,
+                12055,
+                12056,
+                12057,
+                12058,
+                12059
+              ]
+            },
+            {
+              "player": "It's a long story."
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "eAjj6P"
+            }
+          ],
+          "id": "tb0vDN"
+        },
+        {
+          "type": "condition",
+          "text": "If The Hand in the Sand hasn't been completed:",
+          "steps": [
+            {
+              "player": "Ugh! A leg? That's revolting!"
+            },
+            {
+              "type": "jump",
+              "reference": "continues",
+              "id": "ceKnTI"
+            }
+          ],
+          "id": "n3TFsH"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Don't worry if you lose it, I can always get more to replace it.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        }
+      ],
+      "talking-to-khazard-again": [
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Sorry, sir. Where was my reward again?",
+              "steps": [
+                {
+                  "player": "Sorry, sir. Where was my reward again?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "There is a cave near where the fish-men gather. Go there and seek out one who lives in the Shadow Realm. He will reward you well.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "I lost the key to my reward.",
+              "steps": [
+                {
+                  "player": "I lost the key to my reward."
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "Incompetent fool!",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is already carrying a severed leg:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "General Khazard",
+                      "text": "You already have one. What use could you have for two?",
+                      "speaker_ids": [
+                        1213,
+                        3510,
+                        12025,
+                        12026,
+                        12027,
+                        12054,
+                        12055,
+                        12056,
+                        12057,
+                        12058,
+                        12059
+                      ]
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "UlBU-7"
+                },
+                {
+                  "type": "message",
+                  "text": "The General hands you a severed leg.",
+                  "id": "Vq3cha"
+                },
+                {
+                  "type": "action",
+                  "action": "receive",
+                  "text": "a severed leg",
+                  "id": "MDX3wB"
+                },
+                {
+                  "type": "line",
+                  "speaker": "General Khazard",
+                  "text": "Here, take another. They are easy to come by.",
+                  "speaker_ids": [
+                    1213,
+                    3510,
+                    12025,
+                    12026,
+                    12027,
+                    12054,
+                    12055,
+                    12056,
+                    12057,
+                    12058,
+                    12059
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Never mind.",
+              "steps": [
+                {
+                  "player": "Never mind."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg": [
+        {
+          "player": "The General said I would find my reward near where the fish-men gather. I don't know what he means!"
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "The General is a bit...cliché. Fish-men are fishermen. Now, away with you!"
+        }
+      ],
+      "entering-the-crevice-in-the-goblin-caves": [
+        {
+          "type": "message",
+          "text": "You have a bad feeling about crawling into the next cavern.",
+          "id": "sykj5o"
+        },
+        {
+          "type": "choice",
+          "prompt": "Do you want to enter the cavern?",
+          "options": [
+            {
+              "text": "Yes",
+              "steps": [
+                {
+                  "player": "What the...! It's Bouncer, Khazard's hell hound."
+                },
+                {
+                  "player": "Khazard tricked me! This is no reward, he's trying to get me killed...AGAIN!"
+                },
+                {
+                  "type": "message",
+                  "text": "An evil presence in the cave prevents your prayers from being heard.",
+                  "id": "vpfDpz"
+                }
+              ]
+            },
+            {
+              "text": "No",
+              "steps": []
+            }
+          ]
+        }
+      ],
+      "entering-the-crevice-in-the-goblin-caves-trying-to-enter-the-crevice-without-the-severed-leg": [
+        {
+          "player": "Hmm, I'd better not go in without the leg, I mean key. Khazard said I wouldn't get my reward without it."
+        }
+      ],
+      "entering-the-crevice-in-the-goblin-caves-defeating-bouncer": [
+        {
+          "type": "message",
+          "text": "You grab the severed leg and throw it to distract the hound.",
+          "id": "U0LmWo"
+        },
+        {
+          "player": "Away, darn spot!",
+          "presentation": "overhead"
+        }
+      ],
+      "talking-to-khazard-after-killing-bouncer-s-ghost": [
+        {
+          "player": "Your dog attacked me. AGAIN!"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "He was angry that you killed him. Quite natural, really.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Now get out of here, you filthy skinbag. I will not waste my time on you.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        }
+      ],
+      "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost": [
+        {
+          "player": "Hello again."
+        },
+        {
+          "type": "line",
+          "speaker": "Scout",
+          "text": "I can't speak to you; I must continue on my mission."
+        },
+        {
+          "type": "end"
+        },
+        {
+          "type": "unavailable",
+          "id": "_qqNEx"
+        }
+      ]
+    },
+    "branches": {
+      "jump-5f912abe17e327ac": [
+        {
+          "player": "I'm a very trustworthy person."
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "That is not something I can take your word on.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "So who's word would you take?"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Hmm... There is one person's word I would believe. If you visited the Sin Seer, and she judged you trustworthy, then I would have use for you.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "Where would I find her?"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Well, considering I told you she was a seer, of sorts, I would imagine you would find her in Seers' Village. It is to the south of here, not far.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "Go and see her, return with her report and I will see if I have use for you. You will be well rewarded.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "player": "Okay! That sounds reasonable. Sin Seer, huh? How do you know someone like her?"
+        },
+        {
+          "type": "line",
+          "speaker": "General Khazard",
+          "text": "It's a long story, and I do not have the time to tell it.",
+          "speaker_ids": [
+            1213,
+            3510,
+            12025,
+            12026,
+            12027,
+            12054,
+            12055,
+            12056,
+            12057,
+            12058,
+            12059
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "jiQnUP": [
+        {
+          "type": "line",
+          "speaker": "Sin Seer",
+          "text": "Sorry, you don't have enough money.",
+          "speaker_ids": [
+            3515
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ]
+    }
+  },
   "The Giant Dwarf": {
     "default": "starting-off-talking-to-dwarven-boatman",
     "variants": {

@@ -9133,6 +9133,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "1214": [
@@ -26670,6 +26682,82 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3511": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3512": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3513": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3514": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "3515": [
@@ -26678,6 +26766,13 @@
       "variants": [
         "standard-dialogue",
         "during-the-general-s-shadow"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "talking-to-sin-seer",
+        "talking-to-sin-seer-talking-to-the-sin-seer-after-getting-the-note"
       ]
     }
   ],
@@ -104697,6 +104792,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "12026": [
@@ -104742,6 +104849,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "12027": [
@@ -104786,6 +104905,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105237,6 +105368,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "12055": [
@@ -105281,6 +105424,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105327,6 +105482,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "12057": [
@@ -105371,6 +105538,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105417,6 +105596,18 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "12059": [
@@ -105461,6 +105652,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],

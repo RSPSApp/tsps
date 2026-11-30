@@ -38,7 +38,10 @@ const quest = () => h.quest(KEY);
 const stage = (f) => quest().getStage(f.player);
 const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
 const group = (f) => f.player.getPacketSender().getChatboxGroupId();
-const messages = (f) => f.messages.map((m) => String(m.text));
+// Game messages: live also logs each dialogue line to the chat ("Name|text", ChatType.DIALOGUE), which are not these.
+const messages = (f) => {
+  return f.messages.filter((m) => m.type !== h.core.ChatType.DIALOGUE).map((m) => String(m.text));
+};
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 
 function actor(t, { stage: value = 0, items = [], at: tile = BY_TRUFITUS, ritual = true } = {}) {

@@ -2310,6 +2310,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   ("in Shayzien", "in the Stonecutter Outpost"), a Lunar or item teleport the server names no cast
   of, or content the server doesn't have (pineapples are not pickable). Trailblazer Reloaded and Raging
   Echoes take the same entries for the tasks they share.
+- **Travel and tracking deeds** (overlay): the Aldarin fairy ring is `fairy-rings:travelled` code
+  CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
+  is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
+  `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
 - **Deeds** (`Actions.LeagueTasks.js`) listen to the events the skills already emit, counted per
   task in `league:task-progress` (task id -> count) until done (a trigger with an `area` counts
   only deeds done on its map there, where the player stands, `league:area-at`; a potion counts by

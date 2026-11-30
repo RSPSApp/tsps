@@ -248,6 +248,27 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player, ...payload });
+  // Another ring, the route sailed backwards, another dock and another creature earn nothing.
+  emit("fairy-rings:travelled", { code: "AIS" });
+  emit("charter-ships:arrived", { fromPort: "Civitas illa Fortis", toPort: "Sunset Coast" });
+  emit("lake-molch:travelled", { dock: "Molch" });
+  emit("hunter:success", { method: "tracking", creature: "COMMON_KEBBIT" });
+  const tasks = ["travel-to-aldarin-via-fairy-ring", "charter-a-ship-from-sunset-coast-to-civitas",
+    "charter-a-ship-from-prifddinas-to-port-tyras", "travel-to-molch-island", "catch-a-polar-kebbit", "catch-a-red-salamander"];
+  for (const id of tasks) assert.equal(done(f, id), false, id);
+  emit("fairy-rings:travelled", { code: "CKQ" });
+  emit("charter-ships:arrived", { fromPort: "Sunset Coast", toPort: "Civitas illa Fortis" });
+  emit("charter-ships:arrived", { fromPort: "Prifddinas", toPort: "Port Tyras" });
+  emit("lake-molch:travelled", { dock: "Molch Island" });
+  emit("hunter:success", { method: "tracking", creature: "POLAR_KEBBIT" });
+  emit("hunter:success", { method: "net", npcId: core.NpcIdentifiers.RED_SALAMANDER });
+  for (const id of tasks) assert.equal(done(f, id), true, id);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

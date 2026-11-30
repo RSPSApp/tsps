@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: d7094d86b
+commit: 73c58e84f
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -23,6 +23,9 @@ only they show. Facts: [docs/f2p-lumbridge-vampyre.md](../../f2p-lumbridge-vampy
 
 Newest first.
 
+- **fixed** Found in review: a cupboard search wrote its line twice (a game message beside the
+  box's own), and "The coffin is sealed shut." was a game message where live shows a message
+  box.
 - **fixed** The second quest varp `vampire_secondary` (5662) was never sent; Morgan did not
   change to his post-quest form.
 - **fixed** Dr Harlow lacked the held-beer menu, using a beer on him, and the "So, about Count
@@ -69,6 +72,14 @@ Newest first.
 ## Runs
 
 Newest first.
+
+### 2026-11-30 — agent — Claude Sonnet 5.5 (review recheck)
+
+- **Start:** fresh account, placed upstairs in Morgan's house and in the crypt with `::tele`.
+- **Result:** Open and two searches of the cupboard: "You open the cupboard.", then each
+  clove line once, in its item box. Opening the coffin off the quest: "The coffin is sealed
+  shut." once, in a message box.
+- **Not repeated:** the playthrough below; nothing else in the quest changed.
 
 ### 2026-11-30 — agent — Claude Sonnet 5.5
 

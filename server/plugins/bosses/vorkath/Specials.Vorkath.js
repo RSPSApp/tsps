@@ -269,7 +269,7 @@ function startSpawn(npc, target) {
       endSpawn(npc, fight);
       return;
     }
-    CombatFactory.freeze(target, Shared.FREEZE_SECONDS, FROZEN_MESSAGE);
+    CombatFactory.freezeTicks(target, Math.round(Shared.FREEZE_SECONDS / 0.6), FROZEN_MESSAGE, null, "icy-breath");
     Shared.playSound(target, Shared.SOUND.FREEZE, 28);
     npc.performAnimation(new core.Animation(HIGH_ANIMATION));
     const tile = pickSpawnTile(npc, target);

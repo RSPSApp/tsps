@@ -11,6 +11,8 @@
  *  - Rewards: all diaries, all combat achievements and the Event lamps
  *  - Perks: the perks that are no league relic's
  *  - Scrolls: the three skill scrolls
+ *  - Items: reward items' effects
+ *  - Weapons: the Thunder khopesh, the dogsword and the Sunlight spear
  *  - Sage: the tutor who hands lost items back
  * A world without the config loads nothing of it.
  */
@@ -34,6 +36,8 @@ module.exports = {
     require("./gridmaster/Rewards.GridMaster")(api);
     require("./gridmaster/Perks.GridMaster")(api);
     require("./gridmaster/Scrolls.GridMaster")(api);
+    require("./gridmaster/Items.GridMaster")(api);
+    require("./gridmaster/Weapons.GridMaster")(api);
     require("./gridmaster/Sage.GridMaster")(api);
   },
 };

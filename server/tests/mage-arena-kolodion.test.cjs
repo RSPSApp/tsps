@@ -401,6 +401,39 @@ test("the stage moves as the last hand-in's box is continued (capture 3344), or 
   assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
 });
 
+/** Kolodion holding all three after the last hand-in's box was closed: the stage hasn't moved. */
+const closedBoxPlayer = (inventory) =>
+  makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: MageArenaII.ALL_COMPONENTS, inventory });
+
+test("after the last hand-in's box is closed, a god cape on him is imbued without talking first", () => {
+  const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3,
+    inventory: [Items.ENCHANTED_SYMBOL, Items.DEMONS_HEART, Items.ZAMORAK_CAPE] });
+  const request = { player, npc: null, npcId: KOLODION, handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  const manager = player.getDialogueManager();
+  const text = () => String(manager.getCurrent()?.getText?.() ?? "").replace(/\s+/g, " ");
+  for (let i = 0; i < 5 && !/takes the Demon's remains/.test(text()); i++) manager.advance();
+  assert.match(text(), /takes the Demon's remains/);
+  player.getPacketSender().sendInterfaceRemoval();
+  const { handled } = useOnKolodion(player, Items.ZAMORAK_CAPE, ["Yes."]);
+  assert.equal(handled, true);
+  assert.equal(player.getInventory().contains(Items.IMBUED_ZAMORAK_CAPE), true);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.COMPLETE);
+});
+
+test("with all three held, the journal asks for the cape and a login moves the stage", () => {
+  const { buildJournal, syncOnLogin } = MageArenaII._test;
+  const player = closedBoxPlayer([]);
+  assert.match(buildJournal(player).at(-1), /god cape/);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING, "reading the journal moves nothing");
+  syncOnLogin({ player });
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
+  const partway = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3 });
+  syncOnLogin({ player: partway });
+  assert.equal(MageArenaII.stageOf(partway), MageArenaII.STAGE.HUNTING);
+  assert.doesNotMatch(buildJournal(partway).join(" "), /god cape/);
+});
+
 test("both miniquests marked complete without the statue cape's flag still get his talk (#3701)", () => {
   const player = makePlayer({ cape: false, stage: MageArenaII.STAGE.COMPLETE });
   QuestRuntime.questNamed("Mage Arena I").setStage(player, 8);

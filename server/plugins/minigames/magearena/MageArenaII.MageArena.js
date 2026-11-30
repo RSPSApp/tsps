@@ -119,6 +119,14 @@ function sendComponents(player, value = components(player)) {
   sender.sendVarbit(ALL_COMPONENTS_VARBIT, value);
 }
 
+/**
+ * Kolodion holds all three remains but the stage hasn't moved: the last hand-in's box was closed
+ * instead of continued. It moves at whatever next needs it: a talk, a cape on him or a login.
+ */
+function settleStage(player) {
+  if (stageOf(player) === STAGE.HUNTING && components(player) === ALL_COMPONENTS) setStage(player, STAGE.ALL_REMAINS);
+}
+
 function carries(player, follower) {
   return player.getInventory().contains(follower.remainsId);
 }
@@ -141,7 +149,8 @@ const JOURNAL = Object.freeze({
 function buildJournal(player) {
   const stage = stageOf(player);
   if (stage >= STAGE.COMPLETE) return [`<str>${JOURNAL.hunt}</str>`, `<str>${JOURNAL.cape}</str>`, "", "<col=ff0000>MINIQUEST COMPLETE!</col>"];
-  if (stage >= STAGE.ALL_REMAINS) return [`<str>${JOURNAL.hunt}</str>`, JOURNAL.cape];
+  // All three held counts as handed in, even before a closed box's stage has moved (settleStage).
+  if (stage >= STAGE.ALL_REMAINS || components(player) === ALL_COMPONENTS) return [`<str>${JOURNAL.hunt}</str>`, JOURNAL.cape];
   if (stage >= STAGE.STARTED) return [JOURNAL.hunt];
   return [JOURNAL.start];
 }
@@ -149,6 +158,7 @@ function buildJournal(player) {
 /** On login: Kolodion's held remains, which the client reads from their varbits. */
 function syncOnLogin({ player }) {
   sendComponents(player);
+  settleStage(player);
 }
 
 const QUEST_DEFINITION = Object.freeze({
@@ -181,6 +191,7 @@ Object.assign(module.exports, {
   followerByCape,
   stageOf,
   setStage,
+  settleStage,
   complete,
   components,
   holds,
@@ -188,5 +199,5 @@ Object.assign(module.exports, {
   carries,
   owns,
   hasMageArenaMagic,
-  _test: { QUEST_DEFINITION, PROGRESS_VARBIT, ALL_COMPONENTS_VARBIT, buildJournal, createFollowers },
+  _test: { QUEST_DEFINITION, PROGRESS_VARBIT, ALL_COMPONENTS_VARBIT, buildJournal, createFollowers, syncOnLogin },
 });

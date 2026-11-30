@@ -116,17 +116,13 @@ function pickVariant(event) {
   if (!isKolodion(event)) return null;
   const { player } = event;
   if (!player) return null;
+  MageArenaII.settleStage(player);
   const stage = MageArenaII.stageOf(player);
   // Mage Arena II's own stage stands for Mage Arena I too: an account whose miniquest is marked
   // under way or complete without the statue cape's flag still gets its talk (issue #3701).
   if (stage === STAGE.NOT_STARTED && player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) !== true) return null;
   if (stage === STAGE.NOT_STARTED) return VARIANT.start;
   if (stage === STAGE.STARTED) return VARIANT.again;
-  // The last hand-in's box was closed before the stage moved: he holds all three, so it moves now.
-  if (stage === STAGE.HUNTING && MageArenaII.components(player) === MageArenaII.ALL_COMPONENTS) {
-    MageArenaII.setStage(player, STAGE.ALL_REMAINS);
-    return VARIANT.allRemains;
-  }
   if (stage === STAGE.HUNTING) {
     const follower = remainsToHandIn(player);
     if (!follower) return VARIANT.again;
@@ -277,7 +273,9 @@ function useCapeOnKolodion(event) {
   const { player, itemId } = event;
   if (event.definition?.getName?.() !== NAME) return;
   const follower = MageArenaII.followerByCape(itemId);
-  if (!follower || MageArenaII.stageOf(player) < STAGE.ALL_REMAINS) return;
+  if (!follower) return;
+  MageArenaII.settleStage(player);
+  if (MageArenaII.stageOf(player) < STAGE.ALL_REMAINS) return;
   // Post-miniquest remains in the pack are handed over first, as he keeps them (Wiki).
   if (MageArenaII.stageOf(player) === STAGE.COMPLETE && MageArenaII.carries(player, follower)) takeRemains(player, follower);
   pending.set(player, follower);

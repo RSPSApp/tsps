@@ -564,6 +564,91 @@ test("remains can't be banked (silently) and are always lost on death; the symbo
   assert.notEqual(PluginManager.emitCanBankItem(player, new core.Item(Items.ENCHANTED_SYMBOL, 1)), false);
 });
 
+/** Every stack put on the floor, in place of the world's ground items. */
+function recordGround(t) {
+  const ground = [];
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item, at) => {
+    ground.push({ id: item.getId(), x: at.getX(), y: at.getY() });
+  });
+  return ground;
+}
+
+test("dying destroys remains outright, and the symbol unless it is a kept item", (t) => {
+  const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
+  const ground = recordGround(t);
+  // What a grave or the Wilderness rules are handed; neither may even see a destroyed item.
+  const handedOn = [];
+  const emitDrops = PluginManager.emitPlayerDeathDrops.bind(PluginManager);
+  t.mock.method(PluginManager, "emitPlayerDeathDrops", (event) => {
+    handedOn.push(...[...event.items, ...event.untradeables].map((item) => item.getId()));
+    emitDrops(event);
+  });
+  const die = (inventory) => {
+    const player = makePlayer({ inventory });
+    const kept = PlayerDeathTask.dropItems(player, null, player.getLocation()).map((item) => item.getId());
+    return { kept, floor: ground.splice(0).map((stack) => stack.id), handedOn: handedOn.splice(0) };
+  };
+  // Three whips or claws outrank the symbol for the three kept slots.
+  const outranked = die([Items.ENCHANTED_SYMBOL, Items.JUSTICIARS_HAND,
+    Items.DRAGON_CLAWS, Items.ABYSSAL_WHIP, Items.ABYSSAL_WHIP, Items.ABYSSAL_WHIP]);
+  assert.equal(outranked.kept.length, 3);
+  for (const id of [Items.ENCHANTED_SYMBOL, Items.JUSTICIARS_HAND]) {
+    assert.equal(outranked.kept.includes(id), false, `${id} not kept`);
+    assert.equal(outranked.floor.includes(id), false, `${id} not on the floor`);
+    assert.equal(outranked.handedOn.includes(id), false, `${id} destroyed, not handed on`);
+  }
+  const alone = die([Items.ENCHANTED_SYMBOL, Items.JUSTICIARS_HAND]);
+  assert.deepEqual(alone, { kept: [Items.ENCHANTED_SYMBOL], floor: [], handedOn: [] });
+});
+
+test("a dead follower's loot lands on its middle tile in a puff, with or without remains to drop", async (t) => {
+  const ground = recordGround(t);
+  const { area } = recordSounds(t);
+  const player = makePlayer({ components: 6 });
+  const [npc] = summonBy(player, "saradomin", 2);
+  const at = npc.getLocation();
+  const middle = [at.getX() + 1, at.getY() + 1];
+  const puffs = [];
+  t.mock.method(player.getPacketSender(), "sendGlobalGraphic",
+    (graphic, tile) => puffs.push([graphic.id, graphic.height, tile.getX(), tile.getY()]));
+  const die = async () => {
+    area.length = 0;
+    puffs.length = 0;
+    PluginManager.emitNpcDeath({ killer: player, damagers: [player], npc, npcId: npc.getRealId(),
+      location: { x: at.getX(), y: at.getY(), z: at.getZ() }, remains: null });
+    await null;
+    assert.deepEqual(puffs, [[86, 124, ...middle]]);
+    assert.deepEqual(area.filter(([id]) => id === 1930), [[1930, ...middle]]);
+    return ground.splice(0).filter((stack) => stack.id === Items.JUSTICIARS_HAND);
+  };
+  assert.deepEqual(await die(), [{ id: Items.JUSTICIARS_HAND, x: middle[0], y: middle[1] }]);
+  player.getInventory().adds(Items.JUSTICIARS_HAND, 1);
+  assert.deepEqual(await die(), [], "no second hand, but still the puff");
+  core.TaskManager.process();
+  PluginManager.removeNpc(npc); // what the death task does; it doesn't run here
+});
+
+test("the specials send their cache projectiles, and Derwen's summon its sound", (t) => {
+  const { synths } = recordSounds(t);
+  const sent = [];
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () { sent.push(this.projectileId); });
+  for (const [key, components, act, id] of [["zamorak", 3, "energyBall", 1514], ["saradomin", 6, "shockWave", 1515]]) {
+    const player = makePlayer({ components });
+    const [npc, state] = summonBy(player, key, 3);
+    sent.length = 0;
+    followers[act](npc, player, state);
+    assert.deepEqual(sent, [id], act);
+    followers.dismiss(npc, state);
+  }
+  const player = makePlayer({ components: 5 });
+  const [npc, state] = summonBy(player, "guthix", 6);
+  sent.length = 0;
+  synths.length = 0;
+  followers.chooseAttack(npc, player, { ...state, attacks: 1 });
+  assert.deepEqual(sent, [1512]);
+  assert.deepEqual(synths, [822]);
+});
+
 test("Derwen's and Porazdir's spells drain 1 + 5%, as live (197 to 187, 195 to 185)", () => {
   const player = makePlayer();
   player.getSkillManager().setMaxLevel(core.Skill.DEFENCE, 99, false).setCurrentLevel(core.Skill.DEFENCE, 197, false);

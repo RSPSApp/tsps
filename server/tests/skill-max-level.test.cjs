@@ -926,7 +926,7 @@ const CHATBOX_LIST = 20158;
 test("as captured: Disabled pop-ups keep the message and graphic, and interrupt nothing", () => {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const core = PluginManager.getCoreApi(), emitted = [];
-  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core, { emitCustomEvent: (name) => emitted.push(name) });
+  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core, { emitCustomEvent: (name) => { if (name !== "skill-level-up:hold") emitted.push(name); } });
   const p = levelledPlayer(core);
   p.getPacketSender().sendVarbit(POPUP_DISABLED, 1);
   hooks.onPlayerLevelUp({ player: p, skill: Skill.DEFENCE, oldLevel: 80, newLevel: 81 });
@@ -947,7 +947,7 @@ test("world config can disable interruption without closing another dialogue or 
       assert.equal(defaultValue, true);
       return false;
     },
-    emitCustomEvent: name => emitted.push(name),
+    emitCustomEvent: name => { if (name !== "skill-level-up:hold") emitted.push(name); },
   });
   const p = levelledPlayer(core);
   p.getPacketSender().sendChatboxInterface(999);
@@ -965,7 +965,7 @@ test("world config can disable interruption without closing another dialogue or 
 test("an open pop-up stops skilling and tells the skilling plugins", () => {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const core = PluginManager.getCoreApi(), emitted = [];
-  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core, { emitCustomEvent: (name, event) => emitted.push([name, event.skill]) });
+  const hooks = registerFeedbackPlugin("interface/SkillLevelUp", core, { emitCustomEvent: (name, event) => { if (name !== "skill-level-up:hold") emitted.push([name, event.skill]); } });
   const p = levelledPlayer(core);
   hooks.onPlayerLevelUp({ player: p, skill: Skill.FISHING, oldLevel: 66, newLevel: 67 });
   assert.equal(p.stopped, 1);

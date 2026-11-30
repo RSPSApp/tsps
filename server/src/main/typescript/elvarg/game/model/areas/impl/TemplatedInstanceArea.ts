@@ -264,6 +264,10 @@ export class TemplatedInstanceArea extends PrivateArea {
 
     /** The same template loc registered again (a tree grown back): found in the scene once more. */
     public override restoreTemplateObject(object: GameObject): void {
+        // Most registered locs were never removed: leave the collision grid alone for them.
+        let removed = false;
+        for (const loc of this.removedLocs.values()) if (loc.object === object) { removed = true; break; }
+        if (!removed) return;
         // Rebuild a stale index first, while the removal still keeps the loc out of it.
         this.collision();
         for (const [key, loc] of this.removedLocs) {

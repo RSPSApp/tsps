@@ -9,7 +9,7 @@ let enabled = false;
 /** Reads the world's config; on a Grid Master world claims its profile. Returns whether it is one. */
 function init(pluginApi) {
   api = pluginApi;
-  enabled = api.getPluginConfig(DATA.config, false) === true;
+  enabled = api.getPluginConfig("GridMaster:enabled", false) === true;
   if (enabled) api.setWorldProfile(PROFILE);
   return enabled;
 }

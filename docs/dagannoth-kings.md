@@ -240,12 +240,11 @@ Echo profile applies (EchoBosses).
   answer it (Wiki: Vengeance is "not activated on poison" hits), and the player doesn't retaliate.
 - **Enrage** at 350 hitpoints (Wiki; recorded at 236-350, at once, whatever the tick): all three drop
   their prayers, two spheres go from the open king to the two who prayed, and the shake. The poison
-  follows the Leagues VI Wiki, which wins over the captures on gameplay and describes this league
-  while the recordings are Leagues V's: it "will start to fall every 4th tick right after the melee hit", so the
-  creatures spit the tick after Rex's next blow, then every 4th tick. Recorded difference (Leagues V):
-  they spat the tick after the enrage (183 of 183), then every 5-tick cycle on Supreme's tick, before
-  Rex's blow (1,303 of 1,382). No Leagues VI recording shows which the Echo does now; the Wiki's own
-  strategy section ("Acid is only ever thrown during Prime's attack") reads differently again.
+  follows the Wiki's mechanics section: at 350 it "will start to fall every 4th tick right after the
+  melee hit", so the creatures spit the tick after Rex's next blow, then every 4th tick. The Wiki wins
+  over the captures on gameplay, and it describes Leagues VI while the recordings are Leagues V's.
+  Its strategy section ("Acid is only ever thrown during Prime's attack") contradicts that line; the
+  mechanics line is the one followed. See [Recorded difference](#recorded-difference).
 - **Death:** the king struck dies of the hit; the poison clears on that tick (155 of 155; live puts an
   invisible loc over each tile, here the poison loc is removed); the other two die the tick after
   (most endings). Live plays the struck king's death animation on that tick (128 of 155); the engine
@@ -263,6 +262,17 @@ Echo profile applies (EchoBosses).
 - **Leaving:** walking out, teleporting, logging out, dying or a shutdown ends the encounter: the
   fight stops, the poison goes and the orb's claim is released; a player who logs out inside comes
   back outside the Kings' ladder.
+
+### Recorded difference
+
+The enraged poison's timing in the Leagues V recordings, which this implementation does not follow
+(see Enrage above): the first volley comes the tick after the bar reaches 350 or less (183 of 183
+enrages), then one every 5-tick cycle on Supreme's tick, the tick after Prime's cast and before Rex's
+blow (1,303 of 1,382 enraged volleys; the rest are Rex walking up). In rsprox 89 the first enrage
+reaches 350 on tick 4957: volleys on 4958, 4962, 4967, 4972, 4977, 4982, 4987, 4992, 4997, with Prime
+casting on 4961, 4966, 4971 ... and Rex swinging on 4963, 4968, 4973 .... The second (5305) has the
+same shape: volleys on 5307, 5312, 5317 ..., Prime on 5306, 5311 ..., Rex on 5308, 5313 .... No Leagues VI
+recording of the Echo is known.
 
 ### Loot, simulated against the recordings
 

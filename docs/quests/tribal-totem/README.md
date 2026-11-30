@@ -5,7 +5,7 @@ status: passed
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: 1526e26e9
+commit: 3e057d38d
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -38,6 +38,7 @@ Newest first.
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 
+- **Replay:** after merging main 648759f49, a second fresh account played the same route from a script, with every stage, position, reward and relog check passing.
 - **Start:** fresh account, 21 Thieving and 5,000 coins as declared setup, placed in Brimhaven with `::tele`. One `::tele` to Cromperty after completion, to check the post-quest talk.
 - **Route:** `travel_to` between Brimhaven, East Ardougne and the sewers (Captain Barnaby's ships); doors, stairs, lock and chest clicked by hand.
 - **Result:** varp 200 went 0, 1, 2, 3, 4, 5; quest points +1, Thieving +1,775 XP (5,018 to 6,793), five swordfish.

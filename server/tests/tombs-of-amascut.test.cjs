@@ -1724,3 +1724,19 @@ test('the Wardens ready-up timer starts the fight 200 ticks after the first Begi
   assert.equal(wardens.room.isStarted(), true);
   assert.deepEqual(wardens.results(), [[WARDENS_START], [WARDENS_START], [WARDENS_START]]);
 });
+
+test('On a Diet refuses food, all but the corrupted shark (Wiki)', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { onADiet } = require('../plugins/minigames/toa/Raid.TombsOfAmascut');
+  const player = { getLocation: () => null, getAttribute: () => null, sendMessage() {} };
+  const raid = { settings: { isActive: (key) => key === 'ON_A_DIET' }, tally() {}, member: () => ({ failedTasks: new Set() }), failedTasks: new Set(), players: [] };
+  t.mock.method(Raid, 'raidOf', () => raid);
+  t.mock.method(Shared, 'inTombs', () => true);
+  Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
+  const eats = (itemId) => { const event = { player, itemId, allow: true }; onADiet(event); return event.allow; };
+  assert.equal(eats(CacheDefinitions.getObjId('shark')), false);
+  assert.equal(eats(CacheDefinitions.getObjId('event_corrupted_shark')), true);
+});

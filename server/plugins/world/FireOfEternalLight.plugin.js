@@ -18,8 +18,12 @@
  * The quest line is the Wiki's (Old fire pit). No source gives a line for too low a level or a missing tool,
  * so those refuse with no message.
  *
- * The Weiss, Mort Myre and God Wars Dungeon pits build other fires with other salts and effects; they are not
- * built here.
+ * The God Wars Dungeon pit (my2arm_fire_pit_gwd, on my2arm_fire_gwd) builds the Fire of Unseasonal Warmth
+ * (Wiki: 60 Construction, 100 te, 50 efh and 300 urt salt, 600 Construction experience), which stops the chill
+ * at the dungeon's entrance for its builder: it answers "chill:protect" inside the Wiki map's range. No capture
+ * shows it being built, so it shares the other fires' animation and sounds.
+ *
+ * The Weiss and Mort Myre pits build other fires with other salts and effects; they are not built here.
  */
 
 const Hammers = require("../items/Hammers");
@@ -43,6 +47,14 @@ const PITS = [
   { loc: "my2arm_fire_pit_lumb", varbit: "my2arm_fire_lumb", attribute: "fire-of-eternal-light:lumbridge-swamp-caves" },
   { loc: "my2arm_fire_pit_horrors", varbit: "my2arm_fire_horrors", attribute: "fire-of-eternal-light:mos-le-harmless-cave" },
 ];
+const WARMTH_PIT = {
+  loc: "my2arm_fire_pit_gwd", varbit: "my2arm_fire_gwd", attribute: "fire-of-unseasonal-warmth:god-wars-dungeon",
+  construction: 60, constructionExperience: 600, salts: { te: 100, efh: 50, urt: 300 },
+  // ponytail: no source gives this pit's short-of-materials line, so it refuses silently.
+  materialsMessage: null,
+};
+/** The Fire of Unseasonal Warmth's range (Wiki map), plane 0. */
+const WARMTH = { minX: 2880, maxX: 2943, minY: 3712, maxY: 3775 };
 
 let api;
 let core;
@@ -52,9 +64,9 @@ function lookup() {
   if (ids) return ids;
   const { CacheDefinitions, ItemIdentifiers: I } = core;
   ids = {
-    pits: new Map(PITS.map((pit) => [CacheDefinitions.getLocId(pit.loc), { ...pit, varbitId: CacheDefinitions.getVarbitId(pit.varbit) }])),
+    pits: new Map([...PITS, WARMTH_PIT].map((pit) => [CacheDefinitions.getLocId(pit.loc), { ...pit, varbitId: CacheDefinitions.getVarbitId(pit.varbit) }])),
     animation: new core.Animation(CacheDefinitions.getSeqId("human_poh_build")),
-    materials: [[I.MAHOGANY_PLANK, 2], [I.STEEL_BAR, 2], [I.TE_SALT, 300], [I.EFH_SALT, 100], [I.URT_SALT, 50]],
+    materials: ({ te, efh, urt } = { te: 300, efh: 100, urt: 50 }) => [[I.MAHOGANY_PLANK, 2], [I.STEEL_BAR, 2], [I.TE_SALT, te], [I.EFH_SALT, efh], [I.URT_SALT, urt]],
   };
   return ids;
 }
@@ -70,15 +82,15 @@ function hasTools(player) {
     && player.getInventory().contains(core.ItemIdentifiers.TINDERBOX);
 }
 
-function hasLevels(player) {
+function hasLevels(player, pit) {
   const skills = player.getSkillManager();
-  return skills.getCurrentLevel(core.Skill.CONSTRUCTION) >= CONSTRUCTION_LEVEL
+  return skills.getCurrentLevel(core.Skill.CONSTRUCTION) >= (pit.construction ?? CONSTRUCTION_LEVEL)
     && skills.getMaxLevel(core.Skill.FIREMAKING) >= FIREMAKING_LEVEL;
 }
 
-function hasMaterials(player) {
+function hasMaterials(player, pit) {
   const inventory = player.getInventory();
-  return lookup().materials.every(([id, amount]) => inventory.getAmount(id) >= amount);
+  return lookup().materials(pit.salts).every(([id, amount]) => inventory.getAmount(id) >= amount);
 }
 
 function showFire(player, pit) {
@@ -96,13 +108,13 @@ function buildFire(event) {
     player.sendMessage(QUEST_MESSAGE);
     return true;
   }
-  if (!hasLevels(player) || !hasTools(player)) return true;
-  if (!hasMaterials(player)) {
-    player.sendMessage(MATERIALS_MESSAGE);
+  if (!hasLevels(player, pit) || !hasTools(player)) return true;
+  if (!hasMaterials(player, pit)) {
+    if (pit.materialsMessage !== null) player.sendMessage(MATERIALS_MESSAGE);
     return true;
   }
   const inventory = player.getInventory();
-  for (const [id, amount] of known.materials) inventory.delete(id, amount);
+  for (const [id, amount] of known.materials(pit.salts)) inventory.delete(id, amount);
   player.setAttribute(pit.attribute, true);
   showFire(player, pit);
   player.performAnimation(known.animation);
@@ -111,7 +123,7 @@ function buildFire(event) {
   sender.sendSound(FIRE_LIT_SOUND, 1, FIRE_LIT_SOUND_DELAY);
   const skills = player.getSkillManager();
   skills.addExperiences(core.Skill.FIREMAKING, FIREMAKING_EXPERIENCE);
-  skills.addExperiences(core.Skill.CONSTRUCTION, CONSTRUCTION_EXPERIENCE);
+  skills.addExperiences(core.Skill.CONSTRUCTION, pit.constructionExperience ?? CONSTRUCTION_EXPERIENCE);
   return true;
 }
 
@@ -122,17 +134,25 @@ function restoreFires({ player }) {
   }
 }
 
+/** `chill:protect` { player, protected }. */
+function warmth(request) {
+  const at = request.player.getLocation();
+  if (request.player.getAttribute(WARMTH_PIT.attribute) !== true || at.getZ() !== 0) return;
+  if (at.getX() >= WARMTH.minX && at.getX() <= WARMTH.maxX && at.getY() >= WARMTH.minY && at.getY() <= WARMTH.maxY) request.protected = true;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
-  for (const pit of PITS) pluginApi.persistAttribute(pit.attribute, false);
+  for (const pit of [...PITS, WARMTH_PIT]) pluginApi.persistAttribute(pit.attribute, false);
+  pluginApi.onCustomEvent("chill:protect", warmth);
 }
 
 module.exports = {
   name: "FireOfEternalLight",
-  description: "Lets players build a Fire of Eternal Light in the Old fire pits of the Mole Hole, Lumbridge Swamp Caves and Mos Le'Harmless Cave.",
+  description: "Lets players build a Fire of Eternal Light in the Old fire pits of the Mole Hole, Lumbridge Swamp Caves and Mos Le'Harmless Cave, and the Fire of Unseasonal Warmth at the God Wars Dungeon.",
   members: true,
-  _test: { buildFire, restoreFires, PITS, QUEST_MESSAGE, MATERIALS_MESSAGE },
+  _test: { buildFire, restoreFires, PITS, WARMTH_PIT, QUEST_MESSAGE, MATERIALS_MESSAGE },
   register(pluginApi) {
     attach(pluginApi);
     pluginApi.onObjectInteraction("Old fire pit", { Build: buildFire });

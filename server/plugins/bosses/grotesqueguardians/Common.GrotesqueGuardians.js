@@ -15,6 +15,8 @@ let api = null;
 let core = null;
 let data = null;
 let ids = null;
+/** The Echo encounter's cache ids (data.echo.names). */
+let echoIds = null;
 
 function resolve(names, lookup, kind) {
   const out = {};
@@ -44,6 +46,13 @@ function init(pluginApi) {
     varbits: resolve(data.names.varbits, (name) => cache.getVarbitId(name), "varbit"),
     seqs: resolve(data.names.seqs, (name) => cache.getSeqId(name), "seq"),
     spotanims: resolve(data.names.spotanims, (name) => cache.getSpotanimId(name), "spotanim"),
+  };
+  const echo = data.echo.names;
+  echoIds = {
+    npcs: resolve(echo.npcs, (name) => cache.getNpcId(name), "npc"),
+    locs: resolve(echo.locs, (name) => cache.getLocId(name), "loc"),
+    seqs: resolve(echo.seqs, (name) => cache.getSeqId(name), "seq"),
+    spotanims: resolve(echo.spotanims, (name) => cache.getSpotanimId(name), "spotanim"),
   };
 }
 
@@ -141,4 +150,5 @@ module.exports = {
   get core() { return core; },
   get data() { return data; },
   get ids() { return ids; },
+  get echoIds() { return echoIds; },
 };

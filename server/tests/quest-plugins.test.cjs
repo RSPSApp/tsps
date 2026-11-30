@@ -22622,7 +22622,7 @@ test('Sins boat lands on Burgh shore with a collision-valid route inland', () =>
   assert.deepEqual(moved.at(-1), [3696, 3199, 0], 'shore boarding reaches the real Icyene landing');
 });
 
-test('Sins escort transcript returns the player to the Burgh shore, not the clipped boat anchor', () => {
+test('Sins escort transcript leaves the player in Burgh de Rott as Ivan departs', () => {
   const { api, handlers } = mockApi();
   const attributes = new Map();
   const moved = [];
@@ -22630,17 +22630,18 @@ test('Sins escort transcript returns the player to the Burgh shore, not the clip
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+    getPacketSender: () => new Proxy({}, { get: () => () => ({}) }),
     sendMessage() {},
+    isRegistered: () => true,
   };
   require('../plugins/quests/quests/SinsOfTheFather.Quest')(api);
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(entry => entry.key === 'sins_of_the_father').at(-1);
-  quest.setStage(player, 100);
+  quest.setStage(player, 36);
   handlers.custom.get('npc-dialogue:action').forEach(handler => handler({ player, stepId: 'uD7Qcw' }));
-  assert.deepEqual(moved, [[3529, 3169, 0]]);
+  assert.equal(quest.getStage(player), 38);
+  assert.deepEqual(moved, [], 'the trek has already brought the player to Burgh de Rott');
 });
-
 
 
 test('DT2 Lassar journal follows consumed keys and recalled devices to the next earned step', () => {
@@ -23620,18 +23621,33 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
     },
     get: () => null,
   };
+  const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+  let dialogue;
   const player = {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ startDialogues: () => {} }),
+    getDialogueManager: () => dialogue,
+    getUsername: () => 'ISKFull', getDisplayName: () => 'ISKFull', isPlayerBot: () => false,
+    getInterfaceId: () => -1, performAnimation: () => {},
     getSkillManager: () => ({
       getExperience: () => experience,
       addExperience: (_skill, amount) => { experience += amount; },
     }),
     sendMessage: (message) => messages.push(message),
     isRegistered: () => false,
+  };
+  dialogue = new DialogueManager(player);
+  /** The text of every chat box still to come, continuing past each; menus end the walk. */
+  const readDialogue = () => {
+    const lines = [];
+    for (let i = 0; i < 30 && dialogue.getCurrent(); i++) {
+      const current = dialogue.getCurrent();
+      if (typeof current.getText === 'function') lines.push(current.getText());
+      dialogue.advance();
+    }
+    return lines;
   };
   const target = {
     performAnimation: (animation) => animations.push(animation?.getId?.() ?? animation?.id),
@@ -23661,10 +23677,21 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
     assert.deepEqual(headbars.at(-1), [0, fed * 6], 'the 30-wide headbar gains 6 per feed');
   }
   assert.equal(headbars.at(-1)[1], 30);
+  assert.match(dialogue.getCurrent().getText(), /^Thanks for helping me/, 'the fifth feed opens the healed conversation');
+  dialogue.reset();
 
-  handlers.custom.get('npc-dialogue:line')[0]({
-    player, npcId: npcs.BROTHER_AIMERI_2, text: "I'll keep my eyes open.",
-  });
+  // The shelves give nothing until Aimeri has started the miniquest.
+  const early = {
+    player, objectId: objects.MUSTY_BOOKSHELF, clickType: 1, option: 'Search',
+    definition: { getName: () => 'Musty bookshelf' }, handled: false,
+  };
+  handlers.objects.at(-1)(early);
+  assert.equal(items.get(ids.TOME_OF_THE_SUN), undefined);
+
+  const keepEyes = { player, npcId: npcs.BROTHER_AIMERI_2, text: "I'll keep my eyes open." };
+  handlers.custom.get('npc-dialogue:line')[0](keepEyes);
+  assert.equal(attributes.get('quest.in_search_of_knowledge.stage'), undefined, 'not before the line is reached');
+  keepEyes.before();
   assert.equal(attributes.get('quest.in_search_of_knowledge.stage'), 1);
   assert.equal(varbits.get(8403), 1);
 
@@ -23690,6 +23717,24 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
   const check = { player, itemId: ids.TOME_OF_THE_SUN, handled: false };
   handlers.namedItemActions.get('Tome of the Sun').Check(check);
   assert.equal(messages.at(-1), 'There are 3 pages missing.');
+  const readEarly = { player, itemId: ids.TOME_OF_THE_SUN, handled: false };
+  handlers.namedItemActions.get('Tome of the Sun').Read(readEarly);
+  assert.equal(readEarly.handled, true);
+  assert.equal(messages.at(-1), 'There are 3 pages missing.', 'an unfinished tome is not opened');
+
+  // A stack goes in at once, only as many as are missing.
+  items.set(ids.TATTERED_SUN_PAGE, 5);
+  handlers.itemOnItem.at(-1)({ player, usedItemId: ids.TOME_OF_THE_SUN, usedWithItemId: ids.TATTERED_SUN_PAGE });
+  assert.equal(attributes.get('in-search-of-knowledge:pages').sun, 4);
+  assert.equal(items.get(ids.TATTERED_SUN_PAGE), 2);
+  assert.equal(messages.at(-1), 'You add the final sun pages to the Tome of the Sun. Perhaps Logosia would be interested in this?');
+  items.delete(ids.TATTERED_SUN_PAGE);
+
+  const strings = [];
+  sender.sendString = (text) => { strings.push(text); return sender; };
+  handlers.namedItemActions.get('Tome of the Sun').Read({ player, itemId: ids.TOME_OF_THE_SUN, handled: false });
+  assert.ok(strings.includes('Teachings of Ralos'));
+  assert.ok(strings.includes('<u>Origin of Ralos</u>'));
 
   attributes.set('in-search-of-knowledge:pages', { sun: 4, moon: 4, temple: 4 });
   handlers.namedItemActions.get('Tome of the Sun').Check(check);
@@ -23709,12 +23754,25 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
 
   const show = action('5vCu67');
   assert.deepEqual(show.box.items, [ids.TOME_OF_THE_SUN], 'the used tome is shown in its objectbox');
-  assert.equal(items.get(ids.TOME_OF_THE_SUN), 1, 'the tome leaves only after the box is continued');
+  // The engine judges all of a run's conditions together: answering them takes nothing.
   assert.equal(condition('PtKwvk', 'If the player has not handed in all three tomes:'), true);
+  assert.equal(condition('CLmQgd', 'If the player has the two other tomes in their inventory.'), true);
+  assert.equal(condition('zmZYKl', 'If the player has one other tome in their inventory:'), false);
+  assert.equal(items.get(ids.TOME_OF_THE_SUN), 1);
+  const seen = {
+    player, npcId: npcs.LOGOSIA,
+    text: 'I have not seen this before. Your donation to the library is appreciated.',
+  };
+  handlers.custom.get('npc-dialogue:line')[0](seen);
+  assert.equal(items.get(ids.TOME_OF_THE_SUN), 1, 'still held while the line shows');
+  seen.after();
   assert.equal(items.get(ids.TOME_OF_THE_SUN), undefined);
+  assert.equal(attributes.get('quest.in_search_of_knowledge.stage'), 1, 'stage 2 waits for all three');
 
   const two = action('6L2i6E');
   assert.deepEqual(two.box.items, [ids.TOME_OF_THE_MOON, ids.TOME_OF_THE_TEMPLE]);
+  assert.equal(items.get(ids.TOME_OF_THE_MOON), 1, 'the others stay until the box is continued');
+  two.after();
   const again = {
     player, npcId: npcs.LOGOSIA, text: 'Again, your donation to the library is appreciated', skip: false,
   };
@@ -23785,12 +23843,20 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
   );
   assert.equal(experience, 10000);
 
-  handlers.custom.get('npc-dialogue:action')[0]({ player, npcId: npcs.LOGOSIA, stepId: 'WQyrhA' });
+  const stop = { player, npcId: npcs.LOGOSIA, stepId: 'WQyrhA' };
+  handlers.custom.get('npc-dialogue:action')[0](stop);
+  assert.deepEqual(stop.box.items, [ids.TATTERED_MOON_PAGE, ids.TATTERED_SUN_PAGE]);
   assert.equal(attributes.get('in-search-of-knowledge:page-prevention'), 1);
   assert.equal(varbits.get(10245), 1);
   handlers.custom.get('npc-dialogue:action')[0]({ player, npcId: npcs.LOGOSIA, stepId: 'XWXpa4' });
   assert.equal(attributes.get('in-search-of-knowledge:page-prevention'), 0);
   assert.equal(varbits.get(10245), 0);
+
+  dialogue.reset();
+  const elsewhere = { player, npcId: npcs.LOGOSIA, option: 'Something else.' };
+  handlers.custom.get('npc-dialogue:choice')[0](elsewhere);
+  assert.equal(elsewhere.end, true);
+  assert.equal(dialogue.getCurrent().getText(), 'Shhhh!', 'her library talk follows');
 });
 
 test('In Search of Knowledge uses the real inventory for food eligibility and capped coin payouts', () => {
@@ -23862,6 +23928,105 @@ test('Desert Treasure II gives Kasonde\'s serum when the bag has a free slot (tr
   free = 0;
   assert.equal(ask('szffOl'), true, 'a full bag gets the "no room" branch');
   assert.equal(ask('other'), undefined, 'other conditions are left to their owners');
+});
+
+/** Uses the moon tome on Logosia and walks the real dialogue: [line, tomes still held, stage] per box. */
+function walkForthosHandIn(t, held, returned = { sun: 0, moon: 0, temple: 0 }) {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/InSearchOfKnowledge.Quest')(api);
+  const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+  const ids = api.core.ItemIdentifiers;
+  const npcs = api.core.NpcIdentifiers;
+  const tomes = [ids.TOME_OF_THE_SUN, ids.TOME_OF_THE_MOON, ids.TOME_OF_THE_TEMPLE];
+  const attributes = new Map([
+    ['quest.in_search_of_knowledge.stage', 1],
+    ['in-search-of-knowledge:pages', { sun: 4, moon: 4, temple: 4 }],
+    ['in-search-of-knowledge:tomes-returned', returned],
+  ]);
+  const items = new Map(held(ids).map((id) => [id, 1]));
+  const inventory = {
+    getAmount: (id) => items.get(id) ?? 0,
+    getItems: () => [],
+    adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
+    deleteNumber: (id) => items.delete(id),
+    getFreeSlots: () => 28,
+    isFull: () => false,
+    forceAdd: (_player, item) => inventory.adds(item.getId(), 1),
+  };
+  const sender = new Proxy({ getVarbit: () => 0, getVarp: () => 0 }, {
+    get: (target, key) => key in target ? target[key] : () => sender,
+  });
+  let manager;
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => inventory,
+    getPacketSender: () => sender,
+    getDialogueManager: () => manager,
+    getUsername: () => 'ISKHandIn', getDisplayName: () => 'ISKHandIn',
+    isPlayerBot: () => false,
+    sendMessage: () => {},
+    isRegistered: () => false,
+  };
+  manager = new DialogueManager(player);
+  // The engine asks the registered plugins; hand it this plugin's resolver.
+  t.mock.restoreAll();
+  t.mock.method(PluginManager, 'emitNpcDialogueCondition', (event) => handlers.condition
+    .map((resolve) => resolve(event)).find((answer) => typeof answer === 'boolean') ?? null);
+  handlers.itemOnNpc[1]({ player, npcId: npcs.LOGOSIA, itemId: ids.TOME_OF_THE_MOON, slot: -1, handled: false });
+
+  const seen = [];
+  for (let i = 0; i < 30 && manager.getCurrent(); i++) {
+    const current = manager.getCurrent();
+    if (typeof current.getText === 'function') {
+      seen.push([current.getText().slice(0, 18), tomes.filter((id) => items.has(id)).length,
+        attributes.get('quest.in_search_of_knowledge.stage')]);
+    }
+    manager.advance();
+  }
+  seen.push(['end', tomes.filter((id) => items.has(id)).length, attributes.get('quest.in_search_of_knowledge.stage')]);
+  return seen;
+}
+
+test('In Search of Knowledge hand-in takes each tome on the captured Continue', (t) => {
+  const all = (ids) => [ids.TOME_OF_THE_SUN, ids.TOME_OF_THE_MOON, ids.TOME_OF_THE_TEMPLE];
+  assert.deepEqual(walkForthosHandIn(t, all), [
+    ['You show Logosia t', 3, 1],
+    ['I have not seen th', 3, 1],
+    ['You can have these', 2, 1],
+    ['You hand Logosia t', 2, 1],
+    ['Your contributions', 0, 2],
+    ['You receive an exp', 0, 3],
+    ['If you find any sp', 0, 3],
+    ["I'll keep an eye o", 0, 3],
+    ['Enough talk now, S', 0, 3],
+    ['end', 0, 3],
+  ]);
+});
+
+test('In Search of Knowledge takes tomes brought one or two at a time', (t) => {
+  // One alone: taken, and nothing more until the others come.
+  assert.deepEqual(walkForthosHandIn(t, (ids) => [ids.TOME_OF_THE_MOON]), [
+    ['You show Logosia t', 1, 1],
+    ['I have not seen th', 1, 1],
+    ['end', 0, 1],
+  ]);
+  // Two together: both taken, no reward and no stage 2.
+  assert.deepEqual(walkForthosHandIn(t, (ids) => [ids.TOME_OF_THE_MOON, ids.TOME_OF_THE_SUN]), [
+    ['You show Logosia t', 2, 1],
+    ['I have not seen th', 2, 1],
+    ['You can have this ', 1, 1],
+    ['You hand Logosia t', 1, 1],
+    ['end', 0, 1],
+  ]);
+  // The last one brought alone completes the miniquest.
+  const last = walkForthosHandIn(t, (ids) => [ids.TOME_OF_THE_MOON], { sun: 1, moon: 0, temple: 1 });
+  assert.deepEqual(last.slice(0, 4), [
+    ['You show Logosia t', 1, 1],
+    ['I have not seen th', 1, 1],
+    ['Your contributions', 0, 2],
+    ['You receive an exp', 0, 3],
+  ]);
 });
 
 test('In Search of Knowledge resumes the reward after the final tome is handed in', () => {

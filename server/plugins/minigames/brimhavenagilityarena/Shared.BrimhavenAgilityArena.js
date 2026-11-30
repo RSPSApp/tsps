@@ -316,6 +316,9 @@ function rewardTag(player) {
   const count = diaryComplete(player, "elite") && random() < DIARY_DOUBLE_CHANCE ? 2 : 1;
   const award = { player, minigame: "brimhaven-agility-arena", points: count };
   api.emitCustomEvent("minigame:points", award);
+  // Content that pays more vouchers but no more tickets (Corner Cutter) answers for the vouchers alone.
+  const vouchers = { player, minigame: "brimhaven-vouchers", points: award.points };
+  api.emitCustomEvent("minigame:points", vouchers);
   // "brimhaven-agility-arena:streak" { player, tickets }: the run of clean tags so far, for a
   // league's "Receive 30 Agility Arena Tickets without missing any pillars".
   state.ticketStreak += count;
@@ -325,16 +328,16 @@ function rewardTag(player) {
   player.sendMessage(LAP_MESSAGE(laps));
   api.emitCustomEvent("diary:task", { player, ...DIARY_TASK });
   player.getInventory().forceAdd(player, new core.Item(Items.AGILITY_ARENA_TICKET_3, award.points));
-  player.getInventory().forceAdd(player, new core.Item(Items.BRIMHAVEN_VOUCHER, award.points));
+  player.getInventory().forceAdd(player, new core.Item(Items.BRIMHAVEN_VOUCHER, vouchers.points));
   // The cache's collection log still uses the original ticket ID for this slot.
   api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.AGILITY_ARENA_TICKET, amount: award.points });
-  api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.BRIMHAVEN_VOUCHER, amount: award.points });
+  api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.BRIMHAVEN_VOUCHER, amount: vouchers.points });
   addXp(player, tagXp(agilityLevel(player)));
   // ponytail: the main game's wording for more than one is not recorded; the Leagues one is
   // "You have received 1 Agility Arena Tickets and 8 Brimhaven Vouchers!" (rsprox 75).
-  const text = award.points === 1
+  const text = award.points === 1 && vouchers.points === 1
     ? RECEIVED_MESSAGE
-    : `You have received ${award.points} Agility Arena Tickets and ${award.points} Brimhaven Vouchers!`;
+    : `You have received ${award.points} Agility Arena Tickets and ${vouchers.points} Brimhaven Vouchers!`;
   const sender = player.getPacketSender();
   if (sender.sendTypedMessage && core.ChatType) sender.sendTypedMessage(core.ChatType.SPAM, text);
   else player.sendMessage(text);

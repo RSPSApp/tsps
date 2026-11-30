@@ -25,6 +25,7 @@ module.exports = {
     require("./specials/BrineSabre.SpecialAttack")(api);
     require("./specials/BurningClaws.SpecialAttack")(api);
     require("./specials/CrimsonKisten.SpecialAttack")(api);
+    require("./specials/CrystalDagger.SpecialAttack")(api);
     require("./specials/DarkBow.SpecialAttack")(api);
     require("./specials/Darklight.SpecialAttack")(api);
     require("./specials/Dawnbringer.SpecialAttack")(api);

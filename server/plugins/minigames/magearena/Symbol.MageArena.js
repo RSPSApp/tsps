@@ -5,51 +5,53 @@
  * locator. It "works similarly to the strange device" (Wiki): Activate reads how near the chosen
  * god's follower is, and hurts.
  *
- * As a live run shows it (rsprox_transcripts/235/03344.txt):
+ * As a live run shows it (rsprox capture 3344, rev 235):
  * - "Select an option" lists the followers it can still track, with Cancel; with one left there's
  *   no menu.
  * - "The enchanted symbol is <temperature>[, and warmer than last time | , but colder than last
  *   time | , and the same temperature as last time]." then "The power of the enchanted symbol
- *   hurts you in the process.", the shaking one too ("...visibly shaking and burns to the touch,
- *   and warmer than last time."). Measured to where each follower then appeared, the run's 58
- *   readings fit the strange device's bands (Wiki Strange_device: ice cold 500+ tiles, very cold
- *   200-499, cold 150-199, warm 100-149, hot 70-99, very hot 30-69, incredibly hot from 4) except
- *   visibly shaking, read at 11 and 12 tiles with incredibly hot at 18 and 20 (the Justiciar,
- *   Derwen). The edge is taken at 15 tiles, inside that range: inferred, not recorded.
- * - The reading is to the follower's own spawn tile, inside the Wiki map's 5-tile circle round its
- *   point; measured to the points, the Justiciar's and Derwen's readings contradict each other.
- * - The follower locations rotate on `ma2_timer_remaining` (6062), 250 at the first use. The Wiki
- *   (Mage_Arena_II) says they "change approximately every 45 minutes", only while the player is in
- *   the Wilderness, so it steps down one every 18 ticks (250 x 18 x 0.6 s = 45 minutes); the run
- *   stepped it every 10 ticks (25 minutes), and the Wiki wins. Once it runs out, the
- *   next use only says "It appears the creatures have moved locations, ..." (a box and the chat
- *   line, no damage), then asks again.
- * - At "visibly shaking and burns to the touch" the follower appears at its spawn tile
+ *   hurts you in the process.", the shaking one too, with the temperature's sound. "Last time" is
+ *   the last reading of any follower (the first Derwen reading compares with the Justiciar's), and
+ *   a relocation doesn't forget it.
+ * - A reading is the distance to the follower's point on the Wiki's spawn map: the run's three
+ *   arrival sounds played on three of its points, and all 58 readings fit the strange device's
+ *   bands (Wiki Strange_device: ice cold 500+ tiles, very cold 200-499, cold 150-199, warm
+ *   100-149, hot 70-99, very hot 30-69) measured to them, with visibly shaking under 15 tiles
+ *   (seen at 10-14; incredibly hot from 16).
+ * - Sounds: very cold 1199, warm 1202, hot and very hot 1200, incredibly hot and shaking 1197
+ *   (capture 3344). Cold 1198 and ice cold 1199 are the strange device's (captures 101663, 3929),
+ *   whose other temperatures use the same four sounds as the symbol's.
+ * - The follower locations rotate on `ma2_timer_remaining` (6062): 250, down one every 10 ticks
+ *   spent in the Wilderness (the run), which is the Wiki's "approximately every 25 minutes"
+ *   (Mage_Arena_II). Once it runs out, the next use only says "It appears the creatures have moved
+ *   locations, ..." (a box and the chat line, no damage), then asks again.
+ * - At "visibly shaking and burns to the touch" the follower appears by its point
  *   (Followers.MageArena.js).
  *
  * Wiki: only in the above-ground Wilderness; "randomly deals up to 16 damage", and the run's 58
  * hits were 8-12, so 8 to 16; a follower already handed in, or whose remains are carried, isn't
- * tracked. With nothing left to track the Wiki says the symbol tells you so, but not in what words
- * (none recorded), so it does nothing.
- * The locations are the Wiki's spawn map (Map:God_followers_spawn_locations, 17 points, which
- * doesn't say which god uses which), so each follower draws its own point from all of them.
+ * tracked; dying with it destroys it unless it's a kept item. With nothing left to track the Wiki
+ * says the symbol tells you so, but not in what words (none recorded), so it does nothing.
+ * The Wiki map (Map:God_followers_spawn_locations, 19 points) doesn't say which god uses which,
+ * so each follower draws its own point from all of them.
  */
 const MageArenaII = require("./MageArenaII.MageArena");
 const Followers = require("./Followers.MageArena");
 
 const TIMER_VARBIT = 6062;
 const TIMER_START = 250;
-/** Wiki: about 45 minutes for the 250 steps (the recorded run stepped every 10 ticks, 235/03344). */
-const TIMER_STEP_TICKS = 18;
+/** Capture 3344 and the Wiki: 250 steps of 10 ticks, about 25 minutes. */
+const TIMER_STEP_TICKS = 10;
 const MIN_DAMAGE = 8;
 const MAX_DAMAGE = 16;
-/** ma2_timer_remaining, and each follower's spawn point index and tile, saved per player. */
+/** ma2_timer_remaining, and each follower's [x, y] spawn point, saved per player. */
 const TIMER_ATTRIBUTE = "mage-arena-ii:location-timer";
 const LOCATIONS_ATTRIBUTE = "mage-arena-ii:locations";
 const SPAWN_POINTS = Object.freeze([
-  [3172, 3898], [3304, 3942], [3296, 3876], [3260, 3886], [3233, 3909], [3215, 3883],
-  [3231, 3873], [3276, 3842], [3248, 3831], [3261, 3800], [3168, 3796], [3158, 3842],
-  [3022, 3831], [3150, 3878], [3334, 3903], [3172, 3866], [3282, 3821],
+  [3266, 3814], [3279, 3823], [3251, 3822], [3246, 3834], [3314, 3876], [3335, 3902],
+  [3306, 3936], [3261, 3909], [3262, 3887], [3238, 3894], [3233, 3867], [3247, 3862],
+  [3185, 3791], [3170, 3865], [3220, 3867], [3224, 3882], [3140, 3868], [3146, 3895],
+  [3163, 3833],
 ]);
 /** The Wilderness above ground (the underground half starts at y 9920). */
 const UNDERGROUND_Y = 9920;
@@ -60,16 +62,23 @@ const MESSAGES = Object.freeze({
   hurts: "The power of the enchanted symbol hurts you in the process.",
 });
 const CANCEL = "Cancel";
-/** [below this many tiles, the temperature], hottest first; ice cold beyond. */
-const BANDS = Object.freeze([[15, "visibly shaking and burns to the touch"], [30, "incredibly hot"], [70, "very hot"], [100, "hot"],
-  [150, "warm"], [200, "cold"], [500, "very cold"]]);
+/** [below this many tiles, the temperature, its sound], hottest first; ice cold beyond. */
+const BANDS = Object.freeze([
+  [15, "visibly shaking and burns to the touch", 1197], [30, "incredibly hot", 1197], [70, "very hot", 1200],
+  [100, "hot", 1200], [150, "warm", 1202], [200, "cold", 1198], [500, "very cold", 1199],
+  [Infinity, "ice cold", 1199],
+]);
+
+function band(distance) {
+  return BANDS.find(([below]) => distance < below);
+}
 
 function temperature(distance) {
-  return BANDS.find(([below]) => distance < below)?.[1] ?? "ice cold";
+  return band(distance)[1];
 }
 
 let api;
-/** Player -> { follower key -> last distance read }, for "warmer/colder than last time". */
+/** Player -> the last distance read, of any follower, for "warmer/colder than last time". */
 const lastReadings = new WeakMap();
 /** Players whose location timer is counting down this session. */
 const ticking = new WeakSet();
@@ -101,30 +110,27 @@ function locations(player) {
   return saved && typeof saved === "object" ? saved : null;
 }
 
-/** A fresh point for each follower, distinct from each other, and its spawn tile there. */
+/** A fresh point for each follower, distinct from each other. */
 function rotate(player, random = Math.random) {
-  const indices = SPAWN_POINTS.map((_point, index) => index);
+  const points = [...SPAWN_POINTS];
   const chosen = {};
   for (const follower of MageArenaII.getFollowers()) {
-    const [index] = indices.splice(Math.floor(random() * indices.length), 1);
-    const tile = Followers.spawnTile(SPAWN_POINTS[index], random);
-    chosen[follower.key] = { point: index, tile: tile ? [tile.getX(), tile.getY()] : [...SPAWN_POINTS[index]] };
+    chosen[follower.key] = [...points.splice(Math.floor(random() * points.length), 1)[0]];
   }
   player.setAttribute(LOCATIONS_ATTRIBUTE, chosen);
   // "The creatures have moved locations": a follower still up at its old place goes.
   Followers.dismissFor(player);
-  lastReadings.delete(player);
   setTimer(player, TIMER_START);
   startTimer(player);
 }
 
-/** { point, tile: [x, y] } for a follower, or null (none chosen yet). */
+/** A follower's [x, y] point, or null (none chosen yet). */
 function locationOf(player, follower) {
   const saved = locations(player)?.[follower.key];
-  return Array.isArray(saved?.tile) ? saved : null;
+  return Array.isArray(saved) ? saved : null;
 }
 
-/** Counts the location timer down by one every 18 ticks the player spends in the Wilderness. */
+/** Counts the location timer down by one every 10 ticks the player spends in the Wilderness. */
 function startTimer(player) {
   if (ticking.has(player) || timerOf(player) <= 0) return;
   ticking.add(player);
@@ -145,30 +151,26 @@ function startTimer(player) {
 }
 
 function readingFor(player, follower) {
-  const [x, y] = locationOf(player, follower).tile;
+  const [x, y] = locationOf(player, follower);
   const at = player.getLocation();
   const current = Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y));
-  const readings = lastReadings.get(player) ?? {};
-  const previous = readings[follower.key];
-  readings[follower.key] = current;
-  lastReadings.set(player, readings);
-  const now = temperature(current);
+  const previous = lastReadings.get(player);
+  lastReadings.set(player, current);
+  const [, now, sound] = band(current);
   const change = previous == null ? "" : current < previous ? ", and warmer than last time" :
     current > previous ? ", but colder than last time" : ", and the same temperature as last time";
-  return { current, text: `The enchanted symbol is ${now}${change}.` };
+  return { current, sound, text: `The enchanted symbol is ${now}${change}.` };
 }
 
 /** One reading for a follower: the temperature, the blood sacrifice, and the follower at the spot. */
 function locate(player, follower, random = Math.random) {
-  const { current, text } = readingFor(player, follower);
+  const { current, sound, text } = readingFor(player, follower);
   player.sendMessage(text);
   player.sendMessage(MESSAGES.hurts);
+  api.core.Sounds.sendSound(player, new api.core.Sound(sound, 1, 0, 0));
   const damage = MIN_DAMAGE + Math.floor(random() * (MAX_DAMAGE - MIN_DAMAGE + 1));
   player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
-  if (current < BANDS[0][0]) {
-    const { point, tile } = locationOf(player, follower);
-    Followers.summon(player, follower, point, tile);
-  }
+  if (current < BANDS[0][0]) Followers.summon(player, follower, locationOf(player, follower));
 }
 
 function choose(player, options) {
@@ -218,6 +220,12 @@ function activate(event) {
   return true;
 }
 
+/** Wiki: dying with the symbol destroys it unless it is one of the kept items. */
+function lostOnDeath(event) {
+  if (event.kept || event.shouldDropItems === false) return;
+  if (event.item?.getId?.() === api.core.ItemIdentifiers.ENCHANTED_SYMBOL) event.handled = true;
+}
+
 /** Destroy, as the Wiki words it. */
 function destroyPrompt(prompt) {
   if (prompt.item?.getId?.() !== api.core.ItemIdentifiers.ENCHANTED_SYMBOL) return;
@@ -235,12 +243,13 @@ module.exports = function registerSymbol(pluginApi) {
   api.persistAttribute(LOCATIONS_ATTRIBUTE);
   api.onItemAction("Enchanted symbol", { Activate: activate });
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
+  api.onPlayerDeathItemDrop(lostOnDeath);
   api.onPlayerLogin(resumeTimer);
 };
 
 Object.assign(module.exports, {
   _test: {
     SPAWN_POINTS, BANDS, TIMER_START, TIMER_STEP_TICKS, TIMER_ATTRIBUTE, LOCATIONS_ATTRIBUTE, MESSAGES, MIN_DAMAGE, MAX_DAMAGE,
-    inWilderness, trackable, temperature, rotate, locationOf, readingFor, locate, activate, timerOf, startTimer, destroyPrompt,
+    inWilderness, trackable, temperature, rotate, locationOf, readingFor, locate, activate, timerOf, startTimer, destroyPrompt, lostOnDeath,
   },
 });

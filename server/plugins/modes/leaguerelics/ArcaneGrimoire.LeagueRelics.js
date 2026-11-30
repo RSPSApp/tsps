@@ -50,7 +50,7 @@ function swap(player, book) {
   }
   const from = currentBook(player);
   const before = player.getSpellbook();
-  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook[book.key]);
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook[book.key], false, text("changed", { book: book.said ?? book.name, colour: effect.messageColours[Common.leagueOf(player)] ?? effect.messageColours.default }));
   if (player.getSpellbook() !== before) player.setAttribute(PREVIOUS_SPELLBOOK_ATTRIBUTE, from.key);
 }
 

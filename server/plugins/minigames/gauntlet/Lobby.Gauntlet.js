@@ -34,11 +34,10 @@ function enterCorrupted(event) {
 
 /**
  * A league character carrying the echo orb is asked before anything else, items and all
- * ("echo-boss:entry"); No goes on with the usual checks.
+ * ("echo-boss:entry"), on Enter as on Enter-corrupted; No goes on with the usual checks.
  */
 function startRun(player, corrupted) {
   if (Run.runOf(player)) return true;
-  if (!corrupted) return tryStart(player, corrupted);
   const entry = { player, boss: "corrupted-hunllef", enter: () => tryStart(player, corrupted), handled: false };
   Shared.api().emitCustomEvent("echo-boss:entry", entry);
   if (!entry.handled) entry.enter();

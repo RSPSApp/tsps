@@ -35,6 +35,10 @@ cp docs/drops-json/subtables.json ../tsps/server/data/definitions/npc-drop-subta
 - **The drop dumper reads monster pages** already fetched by the monster updater (`scripts.monsters.update`), and takes NPC ids from osrsreboxed-db's monster database. A monster that's new since the last monster update gets no table until that runs.
 - **Noted drops:** the dump marks entries the Wiki shows as "(noted)" (`noted: true`).
 
+## Forthos tattered pages
+
+The Wiki gives each Forthos Dungeon monster one chance at "any tattered page" and says the player receives the page they have the fewest of. The dump exports the three page rows as one exclusive tertiary group (`tertiary_groups`), so a kill rolls at most one page at the published rate (baby red dragon 1/25, red dragon 1/10, Sarachnis 1/5, temple spider 1/30, undead druid 1/20). In Search of Knowledge's plugin then picks which page it is, and removes it outside the dungeon.
+
 ## God Wars variant loot
 
 The four generals use `gwdRareDrop`, `gwdGem` and nested `gwdMegaRare`, exported from their own Wiki source page. Their 128-slot variant tables have no empty outcomes and do not respond to ring of wealth. The main accesses preserve the source 8/127 and 2/127 chances.

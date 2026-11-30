@@ -1,23 +1,24 @@
-# Echo Grotesque Guardians placeholder
+# Grotesque Guardians
 
-The Echo adapter reuses the ordinary four-phase Guardians fight. This is explicitly a
-temporary placeholder, not a recreation of live Echo mechanics. The roof spawns the normal
-Guardians, and the shared Echo boss service ([docs/echo-bosses.md](../../../../docs/echo-bosses.md))
-gives each instance its Echo appearance, HP, levels, bonuses and attack speed. Dawn's
-documented melee slash uses her Echo maximum; her ranged/stone attacks and Dusk's ordinary
-attacks retain their normal caps. The documented Echo flame cone, multi-orb and wall attacks
-are not implemented and their max hits are not assigned to unrelated ordinary attacks.
+The plugin's units: `Roof` (the roof instance, entrance, bell, exit and hits), `Fight` (the
+normal four phases and their hazards), `Combat` (the normal attacks), `Kills` (deaths, loot and
+kill count), `Echo` (the Leagues VI Echo's entry) and `EchoFight` (the Echo encounter).
 
-The normal roof unlock and bell flow are retained. Echo entry waives the Slayer task,
-preserves the orb, and runs in a player-private roof. Both guardians take the normal phase
-forms and are re-dressed when their Echo role changes; Dusk's size-6 phase 4 has no Echo form
-and keeps its normal look. Half-health boundaries use each creature's actual maximum
-HP, so Echo Dusk's larger HP is not truncated at the ordinary 225 boundary.
+## The Echo (Leagues VI)
 
-Only the final Dusk defeat completes the Echo encounter. It rolls the normal Guardians table
-once, and the central service adds the Echo equipment roll and progression; ordinary guardian KC, personal
-bests and Slayer XP are not granted by the placeholder's normal reward handlers. Leaving,
-disconnecting, death and roof expiry clear the fight and release the encounter token.
+A League character carrying the Morytania echo orb who answers Yes at the Roof Entrance goes up
+4 ticks later to a private roof where Dusk (Echo) is already waiting; no task is needed, 75
+Slayer is. The encounter is not the normal four phases: Dusk stays in the middle and is joined by
+Dawn below 90% and Definitely Not Dusk below 60%, and below 30% he leaps south, flinging the player
+against the bell, and leaves echoing flames from then on. `EchoFight.GrotesqueGuardians.js` says
+what each attack does; the numbers are in `data/grotesque-guardians.json` `echo`, and the facts
+and their sources in [docs/echo-grotesque-guardians.md](../../../../docs/echo-grotesque-guardians.md).
 
-Verification extends `server/tests/grotesque-guardians.test.cjs`, alongside the shared Echo
-service suite. No live Echo mechanics should be inferred from this implementation.
+The shared Echo service ([docs/echo-bosses.md](../../../../docs/echo-bosses.md)) dresses each
+gargoyle in its Echo appearance and profile, holds the encounter's token and adds the Echo
+equipment roll, kill count and time on completion. The Guardians' normal table is rolled once, on
+Dusk's middle tile. Leaving, disconnecting, death and the roof closing end the encounter; leaving while Dusk dies still
+completes it.
+
+Developer commands: `::echogg` puts a League character on the top floor by the Roof Entrance with
+the roof unlocked and the orb in hand; `::echogghp <hitpoints>` sets Dusk (Echo)'s hitpoints.

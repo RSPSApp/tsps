@@ -1,6 +1,6 @@
 const fs = require("fs");
 const geometry = require("./EditGeometry.AgentMcp");
-const { templatesDir, templateFile, readTemplate, listTemplates } = require("./MapTemplateFiles");
+const { templatesDir, templateFile, templateExists, readTemplate, listTemplates } = require("./MapTemplateFiles");
 
 // Templates: copy a structure that already stands in the world (a Varrock house, a
 // Falador tower) and paste it anywhere, turned in quarter turns.
@@ -14,7 +14,7 @@ const { templatesDir, templateFile, readTemplate, listTemplates } = require("./M
 //   list_templates   - what has been captured
 //   paste_template   - place a template at a tile, rotated; dryRun reports without placing
 //
-// Templates are data in plugins/agent/data/templates/<name>.json, one file each, so a good
+// Runtime captures live in plugins/agent/data/templates/<name>.json, overlaid on the editor’s bundled templates, so a good
 // capture can be committed and reused like a preset.
 
 const MAX_TILES = 4096;
@@ -144,7 +144,7 @@ module.exports = function registerEditTemplateTools(ctx, { build, terrain }) {
 
   tool(
     "capture_template",
-    "Copy a structure that stands in the world into a reusable template: every loc in the rectangle on the chosen planes (cache scenery and placed objects alike), plus its terrain (floor overlays, underlays, heights, flags) unless terrain is false. Saved as plugins/agent/data/templates/<name>.json; paste_template places it anywhere, rotated. Draw the rectangle tight round one building so neighbours and loose scenery stay out.",
+    "Copy a structure that stands in the world into a reusable template: every loc in the rectangle on the chosen planes (cache scenery and placed objects alike), plus its terrain (floor overlays, underlays, heights, flags) unless terrain is false. Saved as plugins/agent/data/templates/<name>.json (or AGENT_MCP_TEMPLATES_DIR); paste_template places it anywhere, rotated. Draw the rectangle tight round one building so neighbours and loose scenery stay out.",
     {
       name: z.string().describe("Template name: lowercase letters, digits, - or _"),
       x1: z.number().int().describe("Rectangle corner x"),
@@ -158,7 +158,7 @@ module.exports = function registerEditTemplateTools(ctx, { build, terrain }) {
     },
     ({ name, x1, y1, x2, y2, planes = [0, 1, 2, 3], terrain: withTerrain = true, about, overwrite = false }) => {
       const file = templateFile(name);
-      if (fs.existsSync(file) && !overwrite) {
+      if (templateExists(name) && !overwrite) {
         throw new Error(`Template "${name}" exists; pass overwrite:true to replace it`);
       }
       const area = rect(x1, y1, x2, y2);

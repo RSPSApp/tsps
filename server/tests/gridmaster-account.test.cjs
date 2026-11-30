@@ -1,0 +1,74 @@
+// Run after `yarn build`: node --test tests/gridmaster-account.test.cjs
+// A Grid Master character's start (Wiki "Grid Master" and "Update:Grid Master - Out Today!").
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test, before } = require("node:test");
+
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+const { Item } = require("../dist/game/model/Item");
+const { Location } = require("../dist/game/model/Location");
+const plugin = require("../plugins/modes/GridMaster.plugin");
+
+const hooks = { events: [], persisted: [] };
+let worldProfile = null;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  plugin.register({
+    core: { CacheDefinitions, Item, Location },
+    getPluginConfig: (key, fallback) => (key === "GridMaster:enabled" ? true : fallback),
+    setWorldProfile: (profile) => { worldProfile = profile; },
+    onPlayerLogin: (handler) => { hooks.login = handler; },
+    onCanGainExperience: (handler) => { hooks.xp = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
+    emitCustomEvent: (name, payload) => hooks.events.push({ name, payload }),
+  });
+});
+
+function makePlayer(profile = "gridmaster") {
+  const items = [];
+  return {
+    items, location: null,
+    getProfile: () => profile,
+    getInventory: () => ({ add: (item) => items.push([item.getId(), item.getAmount()]) }),
+    moveTo(location) { this.location = location; },
+  };
+}
+
+const emitted = (name) => hooks.events.find((event) => event.name === name)?.payload;
+
+test("the world runs on the Grid Master profile", () => {
+  assert.equal(worldProfile, "gridmaster");
+});
+
+test("a new character starts in Lumbridge with the kit, the quests and Ironman", () => {
+  hooks.events.length = 0;
+  const player = makePlayer();
+  hooks.login({ player, isNewAccount: true });
+  assert.deepEqual([player.location.getX(), player.location.getY()], [3222, 3218]);
+  assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
+  assert.equal(emitted("league:complete-quests").items, false);
+  assert.ok(emitted("league:complete-quests").quests.includes("Priest in Peril"));
+  assert.ok(emitted("ironman:mode"), "asks for the character's mode");
+});
+
+test("a returning character keeps its place and gets no second kit; a main character gets nothing", () => {
+  const back = makePlayer();
+  hooks.login({ player: back, isNewAccount: false });
+  assert.deepEqual([back.location, back.items], [null, []]);
+  hooks.events.length = 0;
+  hooks.login({ player: makePlayer("main"), isNewAccount: true });
+  assert.deepEqual(hooks.events, []);
+});
+
+test("5x experience, and the Ironman mode cannot be changed", () => {
+  const gain = (player) => { const event = { player, multiplier: 1 }; hooks.xp(event); return event.multiplier; };
+  assert.deepEqual([gain(makePlayer()), gain(makePlayer("main"))], [5, 1]);
+  const change = { player: makePlayer(), allowed: true };
+  hooks["ironman:change-mode"](change);
+  assert.equal(change.allowed, false);
+});

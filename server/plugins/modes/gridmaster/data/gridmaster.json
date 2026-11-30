@@ -164,7 +164,7 @@
   "_items": "Cache gamevals of the reward items; each item's Wiki page.",
   "items": {
     "battlehat": "event_battlehat",
-    "ward": { "item": "thousand_bone_door", "immune": ["poison", "venom", "dragonfire", "disease"] },
+    "ward": { "item": "thousand_bone_door", "immune": ["poison", "venom", "dragonfire", "disease", "icy-breath", "ice-prison", "desert-heat", "karuulm-heat", "gas-cloud"] },
     "bracers": { "item": "sunlight_cuffs", "healMultiplier": 2 }
   },
   "_weapons": "Wiki 'Thunder khopesh' and 'The dogsword'. The khopesh's delay (3 ticks in each of 24 recorded bolts), graphics, sounds and special animation are rsprox 3267's. The dogsword's special animation, graphic and sound are rsprox 829's (32 specials with 837 and 3296). Its energy cost, 50%, is the Wiki's; the recorded 20 is the Specialist relic's flat cost.",

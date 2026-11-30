@@ -27,6 +27,11 @@ function immunity(status) {
   if (items.ward.immune.includes(status.kind) && wears(status.target, "SHIELD_SLOT", items.ward.item)) status.allow = false;
 }
 
+/** `desert-heat:protect`: the heat's own question, not a status. */
+function heatProtect(request) {
+  if (items.ward.immune.includes("desert-heat") && wears(request.player, "SHIELD_SLOT", items.ward.item)) request.protected = true;
+}
+
 function heal(healing) {
   if (healing.amount > 0 && wears(healing.player, "HANDS_SLOT", items.bracers.item)) healing.amount *= items.bracers.healMultiplier;
 }
@@ -34,8 +39,9 @@ function heal(healing) {
 module.exports = function attach(api) {
   api.onCustomEvent("slayer:helmet", slayerHelmet);
   api.onCustomEvent("combat:status-apply", immunity);
+  api.onCustomEvent("desert-heat:protect", heatProtect);
   // Every rise in hitpoints, natural regeneration too (core Player.setHitpoints).
   api.onCustomEvent("stats:heal", heal);
 };
 
-Object.assign(module.exports, { slayerHelmet, immunity, heal });
+Object.assign(module.exports, { slayerHelmet, immunity, heatProtect, heal });

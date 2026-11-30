@@ -44,6 +44,13 @@ test("the Thousand-dragon ward stops its statuses while worn", () => {
   assert.equal(apply(wearing(Equipment.SHIELD_SLOT, ward), "venom"), false);
   assert.equal(apply(wearing(Equipment.SHIELD_SLOT, ward), "freeze"), true);
   assert.equal(apply(wearing(Equipment.SHIELD_SLOT, -1), "venom"), true);
+  for (const kind of ["icy-breath", "ice-prison", "karuulm-heat", "gas-cloud"]) {
+    assert.equal(apply(wearing(Equipment.SHIELD_SLOT, ward), kind), false, kind);
+    assert.equal(apply(wearing(Equipment.SHIELD_SLOT, -1), kind), true, kind);
+  }
+  const heat = (id) => { const request = { player: wearing(Equipment.SHIELD_SLOT, id), protected: false }; Items.heatProtect(request); return request.protected; };
+  assert.equal(heat(ward), true);
+  assert.equal(heat(-1), false);
 });
 
 test("Sunlit bracers double a heal", () => {

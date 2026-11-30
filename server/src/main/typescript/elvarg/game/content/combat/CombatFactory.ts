@@ -1786,6 +1786,15 @@ export class CombatFactory {
             return;
         }
 
+        // A named freeze (an icy breath) may be refused outright, as poison is: content answers the same question.
+        if (kind) {
+            const status = { target: character, kind, allow: true };
+            PluginManager.emitCustomEvent("combat:status-apply", status);
+            if (status.allow === false) {
+                return;
+            }
+        }
+
         // The target area owns movement restrictions here. A veto precedes all new freeze
         // side effects; a neutral/absent policy keeps the existing duration and aftermath path.
         const area = character.getArea();

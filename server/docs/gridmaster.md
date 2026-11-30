@@ -61,8 +61,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Sunlight spear**: Sunlight Stacks and Sol Slam. The Wiki gives no base damage for Sol Slam.
 - **Boosts** the Wiki lists with nothing here to boost: the Penance Queen's kill count (no hook), and
   abyssal pearls (the server's Rewards Guardian pays none yet).
-- **Thousand-Dragon Ward**: only poison, venom, dragonfire and disease. Not icy breath, swamp
-  decay, desert heat, chill drains, Nex's ice prison, the Karuulm floor or gas clouds.
+- **Thousand-Dragon Ward**: also stops the freeze of the skeletal wyvern's and Vorkath's icy breath, Nex's ice prison, desert heat, the Karuulm floor and gas clouds. Not swamp decay or chill (the server has neither); the breath's damage is not stopped, only its freeze (the Wiki says neither way).
 - **The dogsword's Woof!**: the rare special that shouts and plays another sound. The Wiki gives no chance and none of the 32 recorded specials did it.
 - **Corrupted shark**: nothing special in Tombs of Amascut's On a Diet.
 - **Free-to-play worlds** and the Grid Point shop on main worlds.

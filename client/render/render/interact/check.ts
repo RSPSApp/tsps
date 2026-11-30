@@ -541,8 +541,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             ): void => {
                 const idx = ecsIndex | 0;
                 if (idx < 0) return;
-                // OSRS stops adding actors at 400 entries, and lists a stacked actor once for
-                // every actor under the cursor it shares a tile with.
+                // OSRS stops adding actors at 400 entries.
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
                 const sidRaw = playerEcs.getServerIdForIndex?.(idx);

@@ -354,6 +354,25 @@ test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only wher
   assert.equal(done(rellekka, "steal-a-cow-bell-in-rellekka"), true);
 });
 
+test("the Elidinis statuette, daeyalt runes and three different snelms worn", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  for (const [event, id] of [["spirits-of-the-elid:statuette-prayed", "pray-at-the-elidinis-statuette"],
+    ["runecrafting:daeyalt-used", "craft-a-rune-using-daeyalt-essence"]]) {
+    assert.equal(done(f, id), false, id);
+    PM.emitCustomEvent(event, { player });
+    assert.equal(done(f, id), true, id);
+  }
+  const wear = (name) => {
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(item(name), 1));
+    PM.emitCustomEvent("equipment:changed", { player });
+  };
+  for (const name of ["Myre snelm", "Pointed myre snelm", "Myre snelm"]) wear(name);
+  assert.equal(done(f, "wear-3-different-snelms"), false, "two different ones, one worn twice");
+  wear("Ochre snelm");
+  assert.equal(done(f, "wear-3-different-snelms"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

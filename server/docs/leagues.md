@@ -2324,6 +2324,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is
   `dairy-cow:cowbell-stolen` in the Fremennik area (rsprox 75); Sophanem pottery is a `produce`
   of an unfired piece there (rsprox 1757).
+- **More recorded deeds** (overlay): `spirits-of-the-elid:statuette-prayed` (rsprox 1788),
+  Runecrafting's `runecrafting:daeyalt-used` (rsprox 1862), and three different snelms worn by
+  `equip-count` (rsprox 1149, which awards it on the third chiselled and worn).
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

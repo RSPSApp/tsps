@@ -145,7 +145,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARROCK_CENTRE = { x: 3212, y: 3425 };
   const RING_ZAFF_RANGE = 9;
   const RING_FAR_BLOCKS = 100;
-  const LOW_KING_HITPOINTS = 5;
+  const LOW_KING_HITPOINTS = 3; // under this: "2 hitpoints or less" (Wiki quick guide)
   const SUMMON_ZAFF_MESSAGE = "Now would be a good time to summon Zaff!";
   const RAT_PAPER_DROP_MESSAGE = "<col=ef1020>Untradeable drop: Rat's paper</col>";
   const BATTLESTAFF_MESSAGE = "Zaff will now sell you battlestaves in his store, as a thank you for your help.";
@@ -168,11 +168,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   ];
   const SUROKS_THEME = 250;
   const SHOUT_TICKS = 25;
-  const KING_SHOUTS = [
-    "I will smite you, cur!", "Have at you!", "Take that, knave!", "A member of the Phoenix Gang!",
-    "Your gang isn't here now!", "That garden was awful!", "I'm allergic to roses!", "I hate gardens!",
-    "Back, minion of evil!", "You're with the Vampyres!",
-  ];
+  // The quests the transcript's conditional fight shouts name.
+  const KING_SHOUT_QUESTS = new Map([
+    ["If the player has completed Shield of Arrav:", "shield_of_arrav"],
+    ["If the player has completed Garden of Tranquillity:", "garden_of_tranquillity"],
+    ["If the player has completed Darkness of Hallowvale:", "darkness_of_hallowvale"],
+  ]);
 
   const RAT_START_VARIANT = "starting-the-quest-before-the-quest-is-started";
   const RAT_START_AGAIN_VARIANT = "starting-the-quest-talking-to-rat-burgiss-again";
@@ -352,11 +353,15 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const isPlayer = (value) => typeof value?.getInventory === "function";
   const nameOf = (player) => player.getDisplayName?.() ?? player.getUsername();
 
-  function meetsRequirements(player) {
-    if (player.getSkillManager().getMaxLevel(Skill.RUNECRAFTING) < RUNECRAFT_LEVEL) return false;
-    const request = { player, key: RUNE_MYSTERIES_KEY, complete: false };
+  function hasCompleted(player, key) {
+    const request = { player, key, complete: false };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function meetsRequirements(player) {
+    if (player.getSkillManager().getMaxLevel(Skill.RUNECRAFTING) < RUNECRAFT_LEVEL) return false;
+    return hasCompleted(player, RUNE_MYSTERIES_KEY);
   }
 
   function inBank(player, itemId) {
@@ -1058,9 +1063,18 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   function shout(player, fight) {
     Scenes.later(fight.scene, SHOUT_TICKS, () => {
       if (fight.phase !== "combat") return;
-      say(fight.king, KING_SHOUTS[Math.floor(Math.random() * KING_SHOUTS.length)]);
+      const lines = kingShouts(player);
+      say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
       shout(player, fight);
     });
+  }
+
+  /** The transcript's overheads for the fight, less those about quests the player hasn't done. */
+  function kingShouts(player) {
+    const [{ options }] = require("../../../data/definitions/npc-dialogues.json")[PAGE].variants[FIGHT_VARIANT];
+    return options
+      .filter(({ condition }) => !condition || hasCompleted(player, KING_SHOUT_QUESTS.get(condition)))
+      .map(({ steps }) => steps[0].text);
   }
 
   /** Ring operated with the King on his last legs: Zaff cures him and seals Surok in. */

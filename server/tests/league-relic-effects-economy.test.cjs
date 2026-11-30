@@ -1083,8 +1083,8 @@ test("Pocket Kingdom: the kingdom without the quests, half-price workers, twice 
   const usual = Kingdom.payDays(kingdom, 100, 10, false);
   const cheap = Kingdom.payDays(kingdom, 127, 10, false, { payMultiplier: 0.5, approval: 127 });
   assert.equal(100000 - usual.kingdom.coffer, 10005, "the usual day's pay");
-  assert.equal(100000 - cheap.kingdom.coffer, 5003, "half of it");
-  assert.ok(cheap.kingdom.points > usual.kingdom.points, "the same work, at the full approval");
+  assert.equal(100000 - cheap.kingdom.coffer, 10005, "the same tenth of the coffers, which at half price buys twice the work");
+  assert.ok(cheap.kingdom.points >= 2 * usual.kingdom.points, "twice the work, at the full approval");
   assert.equal(cheap.favour, 127, "approval does not fall");
   assert.ok(usual.favour < 100, "the usual approval falls");
 
@@ -1106,4 +1106,32 @@ test("Pocket Kingdom: the kingdom without the quests, half-price workers, twice 
     itemActions.get("Pocket kingdom").Check({ player, slot: 0 });
     assert.equal(player.messages.length, before, `${player.getUsername()}'s pocket kingdom does nothing`);
   }
+});
+
+test("Pocket Kingdom pays and works every hour, offline too: 37,500 coins once the coffers hold 375,000 (Wiki)", () => {
+  const who = cases(POCKET_KINGDOM, 5);
+  assert.equal(Kingdom.rules(who.relic).periodMs, Kingdom.HOUR_MS);
+  const hour = 1000 * 24 + 5;
+  const workers = { mine: 0, herbs: 0, wood: 10, fish: 5, hardwood: 0, farm: 0 };
+  const start = { ...Kingdom.kingdomOf(who.relic, 1000), workers, coffer: 375000, points: 0, lastDay: 1000, lastVisitDay: 1000 };
+  const rates = { payMultiplier: 0.5, approval: 127 };
+  const first = Kingdom.payDays(start, 127, 1000, true, { ...rates, hour });
+  assert.deepEqual([first.kingdom.coffer, first.kingdom.points, first.kingdom.lastHour], [375000, 0, hour], "the first hourly pay has nothing behind it");
+  const oneHour = Kingdom.payDays(first.kingdom, 127, 1000, true, { ...rates, hour: hour + 1 }).kingdom;
+  assert.equal(375000 - oneHour.coffer, 37500);
+  const oneDayAtFull = Kingdom.payDays({ ...start, coffer: 750000, lastDay: 999 }, 127, 1000, true, { approval: 127 }).kingdom;
+  assert.equal(oneHour.points, oneDayAtFull.points, "an hour is a full day's work");
+  const rich = { ...first.kingdom, coffer: 5000000 };
+  const aDayAway = Kingdom.payDays(rich, 127, 1001, true, { ...rates, hour: hour + 24 }).kingdom;
+  assert.equal(rich.coffer - aDayAway.coffer, 900000, "24 hours offline: the Wiki's 900,000 a day");
+  const same = Kingdom.payDays(aDayAway, 127, 1001, true, { ...rates, hour: hour + 24 }).kingdom;
+  assert.equal(same.coffer, aDayAway.coffer, "once an hour");
+});
+
+test("without the relic the kingdom still pays by the day, as before", () => {
+  const who = cases(POCKET_KINGDOM, 5);
+  const kingdom = { ...Kingdom.kingdomOf(who.relic, 10), coffer: 1000000, points: 0, lastDay: 8, lastVisitDay: 8 };
+  const paid = Kingdom.payDays(kingdom, 100, 10, true);
+  assert.equal(1000000 - paid.kingdom.coffer, 150000);
+  assert.equal(paid.kingdom.lastHour, undefined);
 });

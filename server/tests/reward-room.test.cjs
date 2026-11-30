@@ -155,13 +155,14 @@ const PATHS = [
   {
     name: "Colosseum chest",
     seed: (t, f, amount) => {
+      f.p.setInterfaceId(864); // the chest opens on 864 (bab25d7b5); 246 only carries the value line
       f.run = { chest: {}, loot: { rewards: [{ id: I.COINS, amount }], future: [], previous: [] } };
       const real = ColosseumRun.runOf;
       t.mock.method(ColosseumRun, "runOf", (player) => (player === f.p ? f.run : real(player)));
     },
     left: (f) => f.run.loot.rewards[0]?.amount ?? 0,
-    takeAll: (f) => button(f, 246, 7),
-    bankAll: (f) => button(f, 246, 5),
+    takeAll: (f) => button(f, 864, 14),
+    bankAll: (f) => button(f, 864, 15),
   },
   {
     name: "Chambers chest",

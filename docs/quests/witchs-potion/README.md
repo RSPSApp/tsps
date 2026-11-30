@@ -2,10 +2,10 @@
 quest: Witch's Potion
 key: witchs_potion
 status: passed
-tested: 2026-11-03
+tested: 2026-11-29
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: ee56b90ad
+model: claude-sonnet-5-5
+commit: 338157756
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,14 +13,35 @@ travel: travel_to
 
 # Witch's Potion
 
-Fresh stage-0 run to completion on the captured F2P route, including the quest-only rat's
-tail drop and the cauldron drink. No capture mismatch found.
+Fresh stage-0 run to completion with the journal, dialogue and rat drops compared against RSProx
+`20260815T221841-59bcb26` and `20261014T020026-df49f48`. Chat-head animations were checked by test,
+not on screen.
 
 ## Findings
 
-None recorded.
+- **fixed** The journal showed its own short summary at every stage; it now sends the captured lines.
+- **fixed** No second rat's tail dropped while one was carried; live drops one (`20261014T020026-df49f48` ticks 680-682).
+- **fixed** Hetty's and the player's lines used the default chat head; the captured animations now play.
+- **fixed** The cauldron's refusal line was built apart from the transcript, so it kept the default head.
 
 ## Runs
+
+### 2026-11-29 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account, placed by Hetty with `::tele` (the only teleport). Declared supplies:
+  3 raw beef (2 dropped unused) and 10 coins.
+- **Route:** cauldron refusal; started through Hetty; talked with none of the ingredients; walked
+  to the neighbouring house's range, cooked the beef and burnt the cooked meat; killed two
+  rats (a second tail dropped while one was carried); talked with some ingredients; picked an onion
+  north of Rimmington; bought an eye of newt from Betty in Port Sarim (3 coins); handed in; talked
+  before drinking; drank and closed the statement; drank again and continued.
+- **Result:** varp 67 went 0, 1, 2, 3, staying 2 after the closed statement; 1 quest point and
+  325 Magic XP, once. Journal read at stage 1 (none, two and all held), stage 2 and complete.
+  Repeat drink gave the refusal; post-quest dialogue played; a rat killed afterwards left no new
+  tail; stage, XP, quest point and journal survived a relog. A second account played the witch and
+  "No." branches and closed the start prompt; all left varp 67 at 0.
+- **Not checked:** nothing on a rendered client (chat heads, scroll, journal look); a full
+  inventory (the hand-in only removes items).
 
 ### 2026-11-03 · agent · DeepSeek V4.1 Flash
 

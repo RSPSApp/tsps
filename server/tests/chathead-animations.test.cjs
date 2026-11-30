@@ -35,6 +35,16 @@ test("an uncaptured line keeps the default head and a quest's own animation wins
   assert.equal(owned.expression, 123);
 });
 
+test("Hetty's captured Witch's Potion lines play their captured animations", () => {
+  const handler = lineHandler();
+  const typed = { step: { type: "line", speaker: "Hetty", text: "Well are you going to drink the potion or not?" } };
+  handler(typed);
+  assert.equal(typed.expression, 614);
+  const player = { step: { player: "I'm afraid I don't have any of them yet." } };
+  handler(player);
+  assert.equal(player.expression, 610);
+});
+
 test("the data holds only real animation ids, under speakers' names", () => {
   for (const [speaker, lines] of Object.entries(ANIMATIONS)) {
     assert.ok(speaker.length > 0);

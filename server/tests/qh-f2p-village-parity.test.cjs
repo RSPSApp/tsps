@@ -87,13 +87,63 @@ test("Witch's Potion drops the indoor rat's tail only while the quest is in prog
   q.call('onNpcDeath', { killer: p, npc, npcId: RAT_INDOORS });
   assert.equal(q.ground.length, 1);
   assert.equal(q.ground[0].item.getId(), core.ItemIdentifiers.RATS_TAIL);
+  // RSProx 20261014T020026-df49f48 ticks 680-682: the second rat drops a tail while the first is already carried.
   p.items.set(core.ItemIdentifiers.RATS_TAIL, 1);
   q.call('onNpcDeath', { killer: p, npc, npcId: RAT_INDOORS });
-  assert.equal(q.ground.length, 1, 'carrying a tail does not produce another');
-  p.items.delete(core.ItemIdentifiers.RATS_TAIL);
+  assert.equal(q.ground.length, 2, 'carrying a tail still drops another');
   q.quest.setStage(p, 3);
   q.call('onNpcDeath', { killer: p, npc, npcId: RAT_INDOORS });
-  assert.equal(q.ground.length, 1, 'no tail after completion');
+  assert.equal(q.ground.length, 2, 'no tail after completion');
+});
+
+test("Witch's Potion journal matches the captured lines at every stage", () => {
+  const q = register('WitchsPotion', 'witchs_potion'), p = player();
+  const I = core.ItemIdentifiers;
+  const journal = () => q.quest.buildJournal(p, q.quest);
+  assert.equal(q.quest.journalAsSent, true);
+
+  q.quest.setStage(p, 1);
+  const intro = [
+    "<str>I spoke to Hetty in her house at Rimmington. Hetty told me she",
+    "<str>could increase my magic power if I can bring her certain",
+    "<str>ingredients for a potion.",
+    "",
+    "<col=000080>Hetty needs me to bring her the following:",
+  ];
+  const onion = "<col=800000>An onion<col=000080>, I could probably find one at a farm.";
+  const meat = [
+    "<col=800000>A piece of burnt meat<col=000080>, I could thoroughly cook a piece of raw",
+    "<col=000080>beef.",
+  ];
+  const newt = [
+    "<col=800000>An eye of newt<col=000080>, maybe the <col=800000>Magic shop<col=000080> in <col=800000>Port Sarim<col=000080> would sell",
+    "<col=000080>me this?",
+  ];
+  assert.deepEqual(journal(), [...intro, onion,
+    "<col=800000>A rat's tail<col=000080>, I could get one from a small rat.", ...meat, ...newt]);
+  p.items.set(I.RATS_TAIL, 1);
+  assert.deepEqual(journal(), [...intro, onion, "<str>I have a rat's tail with me.", ...meat, ...newt]);
+
+  for (const id of [I.ONION, I.BURNT_MEAT, I.EYE_OF_NEWT]) p.items.set(id, 1);
+  assert.deepEqual(journal(), [...intro,
+    "<str>I have an onion with me",
+    "<str>I have a rat's tail with me.",
+    "<str>I have a piece of burnt meat with me.",
+    "<str>I have an eye of newt with me.",
+    "<col=000080>I should take these ingredients to <col=800000>Hetty<col=000080>.",
+  ]);
+
+  const handedIn = [
+    "<str>I brought her an onion, a rat's tail, a piece of burnt meat and",
+    "<str>an eye of newt which she used to make a potion.",
+    "",
+  ];
+  q.quest.setStage(p, 2);
+  assert.deepEqual(journal(), [...handedIn,
+    "<col=000080>I should drink from the <col=800000>cauldron<col=000080> and improve my magic!"]);
+  q.quest.setStage(p, 3);
+  assert.deepEqual(journal(), [...handedIn,
+    "<str>I drank from the cauldron and my magic power increased!", "", "<col=ff0000>QUEST COMPLETE!"]);
 });
 
 test('Witch\'s Potion maps every held ingredient combination to the real partial-item branches', () => {

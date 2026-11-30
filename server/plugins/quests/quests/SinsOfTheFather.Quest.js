@@ -59,9 +59,8 @@
  *   Father quest." choice starts the cutscene/Kroy room. Kroy's QH-only potion
  *   throw is not modelled (no capture evidence here). Tables are per-player
  *   overlays swapped on destroy.
- * - The Ivan escort is a scripted trek in Mort Myre (three vines -> long vine
- *   -> swing, two nail beasts, two juvinates) with no fail state; the bridge
- *   repair is a flavour line. There is no instance.
+ * - The Ivan escort is the captured four-event Temple Trekking journey, each event
+ *   in its own copy of the Trekking map: Trek.SinsOfTheFather.js.
  * - The mausoleum lock is the real cache Kakurasu interface 665: it opens
  *   after the briefing, shows captured row/column sums and accepts OP1 clicks
  *   on buttons 0-24; only a matching grid advances the quest.
@@ -98,6 +97,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   // The mausoleum cutscene plays in a copy of the graveyard; a server stop inside it comes back at
   // its exit. Its own factory, made after the quest's login hook (see the end of this file).
   let TombScenes = null;
+  let trek = null;
 
   const PAGE = "Sins of the Father";
   const START_HOOK = "quest:sins-of-the-father:start";
@@ -105,8 +105,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const BLOOD_MOON_KEY = "the_blood_moon_rises";
   const BITS_ATTRIBUTE = "quest.sins_of_the_father.bits";
   const TOME_USES_ATTRIBUTE = "quest.sins_of_the_father.tome-chapters";
-  const BRIDGE_ATTRIBUTE = "sins-of-the-father:bridge-repairs";
-  const VINE_ATTACHED_ATTRIBUTE = "sins-of-the-father:vine-attached";
   const VAMPYRE_NAME_ATTRIBUTE = "quest.sins_of_the_father.vampyre-name";
   const SCHEMA_ATTRIBUTE = "sins-of-the-father:schema";
   const CARL_PROGRESS_ATTRIBUTE = "sins-of-the-father:carl-progress";
@@ -202,13 +200,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const BIT_DAMIEN = 1 << 10; // Damien fight started
   const BIT_VANSTROM = 1 << 11; // Vanstrom fight started
   const BIT_PUZZLE_PLAYED = 1 << 12; // the mausoleum lock conversation seen
-  const BIT_TREK = 1 << 13; // escort crossed the bog on the vine
   const BIT_SVEN = 1 << 14; // bought from Trader Sven
-  const BIT_BRIDGE = 1 << 15; // escort crossed the repaired bridge
   const CONVINCED_MASK = BIT_KAEL | BIT_VERTIDA | BIT_IVAN | BIT_POLMAFI | BIT_RADIGAD;
   // 2-bit fields for the escort kill counts and the 3-bit valve fields.
-  const NAIL_SHIFT = 16;
-  const JUVI_SHIFT = 18;
   const VALVE_NORTH_SHIFT = 20;
   const VALVE_SOUTH_SHIFT = 23;
   const GALLONS_SHIFT = 26; // 6 bits (0-63)
@@ -277,8 +271,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const ACIDIC_BLOODVELD_ID = 9573;
   const BLOOD_ORB_OBJECT_ID = 38015;
   const BLOODVELD_ID = 9611; // myq5 mutated bloodveld
-  const NAIL_BEAST_IDS = [9612, 9613]; // myq5 nail beasts (lvl 69/141)
-  const JUVI_IDS = [9614, 9615]; // myq5 trek juvinates
   const PROP_ID = CARL_ID;
   const TRADER_SVEN_ID = NpcIdentifiers.TRADER_SVEN; // 3779, global world spawn
 
@@ -289,7 +281,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     VELIAF_ID, SAFALAAN_ID, VANESCULA_ID, VERTIDA_ID, KAEL_ID, RADIGAD_ID, POLMAFI_ID,
     IVAN_ID, IVAN_ESCORT_ID, DREZEL_ID, HAMELN_ID, CARL_ID, MARIA_ID,
     KROY_FIGHT_ID, DAMIEN_FIGHT_ID, VANSTROM_FIGHT_ID, BLOODVELD_ID,
-    ...NAIL_BEAST_IDS, ...JUVI_IDS,
     ACIDIC_BLOODVELD_ID, VANSTROM_SCENE_ID, SAFALAAN_SCENE_ID,
   ]);
 
@@ -332,10 +323,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   // three raise myq5_bonus_xp_reward 1-3; completion leaves both at 0.
   const TOME_XP_REWARD_VARBIT = 10346; // myq5_xp_reward, varp 2712 bits 9-10
   const TOME_BONUS_XP_REWARD_VARBIT = 14611; // myq5_bonus_xp_reward, varp 3055 bits 21-22
-  const LONG_VINE_ITEM_ID = 7777; // temple trekking long vine
-  const SHORT_VINE_ITEM_ID = 7778; // temple trekking short vine
-  const BRONZE_AXE_ITEM_ID = ItemIdentifiers.BRONZE_AXE; // 1351, zombie's axe
-  const LOGS_ITEM_ID = ItemIdentifiers.LOGS; // 1511, bridge repair
 
   // ---------------------------------------------------------------------------
   // Objects (cache ids; names are the cache's own)
@@ -367,13 +354,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const ARBORETUM_DOOR_IDS = new Set([39251, 39253]); // "Large door" Open
   const CRACKED_WALL_OBJECT_ID = 39170; // "Cracked wall" Enter
   const BOAT_OBJECT_ID = 38089; // "Boat" Board (installed at both docks)
-  const SWAMP_BRANCH_OBJECT_ID = 38004; // "Swamp tree branch" Use long vine
-  const SWAMP_TREE_OBJECT_ID = 38005; // "Swamp tree branch" Swing-from
-  const SWAMP_VINES_OBJECT_ID = 13847; // templetrek_swamptree_small_vines
-  const SWAMP_RUCKSACK_OBJECT_ID = 13872; // templetrek_swing_rucksack
-  const DEAD_TREE_OBJECT_ID = 1365; // deadtree2_swamp
-  const BRIDGE_OBJECT_IDS = [13834, 13835, 13836, 13837]; // broken, fixed 1-3
-  const ZOMBIE_NPC_ID = 5647; // templetrek_zombie
   const CARL_FOLLOW_NPC_ID = 9558; // myq5_carl_follow
   const CARL_FOLLOW_START = { x: 3748, y: 3310, z: 0 }; // capture 1637 tick 1164
   // Actual NPC 9558 spawn + walk updates from capture 1637 ticks 1164-1504.
@@ -507,21 +487,38 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   // Each entry is [tick offset, move, look, optional rates]; null move resets.
   // ---------------------------------------------------------------------------
 
-  const CAMERA_CARL_FOLLOW = [
-    [0, [3758, 3289, 710], [3749, 3292, 160]],
-    [22, [3756, 3297, 700], [3751, 3306, 150]],
-    [38, [3747, 3307, 600], [3756, 3307, 50]],
-    [43, null],
-  ];
-  const CAMERA_CRYPT_KROY = [
-    [0, [3728, 3300, 700], [3728, 3303, 10]],
-    [15, [3728, 9742, 620], [3728, 9768, 100]],
-    [16, [3728, 9749, 620], [3728, 9768, 100], { rate: 2, rate2: 0 }],
-    [50, [3724, 9747, 820], [3729, 9747, 120]],
-    [59, [3728, 9751, 720], [3728, 9760, 140]],
-    [154, [3730, 9764, 420], [3728, 9755, 220]],
-    [174, null],
-  ];
+  /**
+   * Carl's two cutscenes move the camera on the dialogue, never on a clock of their own: each shot
+   * is timed from the Continue before it (captures 102, 1637, local 100913 and 101499, and 1140).
+   * Each shot is [ticks after that Continue, move, look, optional rates]; `resume` is when the
+   * next line shows.
+   */
+  const CARL_SCENES = {
+    // "...He'll need to collect more from his supplier soon." Fade out, the first shot, fade in.
+    DxNRst: { fadeOut: true, fadeIn: 5, resume: 15, shots: [[4, [3758, 3289, 710], [3749, 3292, 160]]] },
+    // The crypt stairs: the church, before the first line.
+    OynlZA: { resume: 8, shots: [[0, [3728, 3300, 700], [3728, 3303, 10]]] },
+    // "The dungeon Carl?..." Fade out, down to the lab, a slow push in.
+    _jSa1A: { fadeOut: true, teleport: 3, fadeIn: 6, resume: 19, shots: [
+      [4, [3728, 9742, 620], [3728, 9768, 100]],
+      [5, [3728, 9749, 620], [3728, 9768, 100], { rate: 2, rate2: 0 }],
+    ] },
+    a7Vn2Y: { resume: 24, shots: [[5, [3724, 9747, 820], [3729, 9747, 120]], [14, [3728, 9751, 720], [3728, 9760, 140]]] },
+    pIepOm: { resume: 24, shots: [[15, [3730, 9764, 420], [3728, 9755, 220]]] },
+  };
+  /** "Huh. Looks like we're all out of Bloody Bracer again.": two more shots before the player speaks. */
+  const CARL_BARREL_LINE = /all out of Bloody Bracer again/i;
+  const CARL_BARREL_LINE_SCENE = { resume: 26, shots: [
+    [9, [3756, 3297, 700], [3751, 3306, 150]],
+    [25, [3747, 3307, 600], [3756, 3307, 50]],
+  ] };
+  /** Ticks with no chatbox before a talk shut early gives the camera and controls back (ours). */
+  const CARL_TALK_SHUT_TICKS = 3;
+
+  // Capture 102 ticks 1936-1971: with a follower, Ivan answers "I'm ready." with this and stays.
+  const IVAN_DEPARTS_LINE = "Then let us depart.";
+  const IVAN_FOLLOWER_LINE = "Hmmm, it seems that you have a follower. I think it may get lost on this journey if it's left to "
+    + "wander on its own. Let's leave when your follower is safe.";
   const CAMERA_PATERDOMUS_MEETING = [
     [5, [3541, 3514, 710], [3550, 3518, 160]],
     [16, [3525, 3500, 610], [3538, 3494, 110]],
@@ -637,24 +634,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const IVAN_MEETING_TILE = { x: 3548, y: 3516, z: 0 };
   const VELIAF_WOODS_TILE = { x: 3549, y: 3517, z: 0 };
   const IVAN_TREK_TILE = { x: 3444, y: 3485, z: 0 };
-  const TREK_START = { x: 3445, y: 3412, z: 0 };
-  const TREK_TREE_TILE = { x: 3442, y: 3408, z: 0 };
-  const TREK_CROSSED = { x: 3437, y: 3402, z: 0 };
-  const TREK_RUCKSACK_TILE = { x: 3446, y: 3411, z: 0 };
-  const BRIDGE_TILE = { x: 3439, y: 3400, z: 0, rotation: 1 };
-  const DEAD_TREE_TILE = { x: 3441, y: 3403, z: 0 };
-  const ZOMBIE_TILE = { x: 3442, y: 3398, z: 0 };
-  // Capture 1637: player encounter start 2334,5005; 9612 add at (-2,+3) and
-  // 9613 add at (-6,+5).  Source post-vine corridor anchor 3438,3398 maps
-  // those to dry, melee-reachable 3436,3401 and 3432,3403 (old tiles were water).
-  const TREK_NAIL_TILES = [
-    { x: 3436, y: 3401, z: 0 },
-    { x: 3432, y: 3403, z: 0 },
-  ];
-  const TREK_JUVI_TILES = [
-    { x: 3426, y: 3390, z: 0 },
-    { x: 3424, y: 3388, z: 0 },
-  ];
+  // Capture local 101499 tick 5792: the trek ends here, Ivan one tile east.
+  const BURGH_ARRIVAL_IVAN_TILE = { x: 3486, y: 3241, z: 0 };
   const BURGH_DOCKS = { x: 3523, y: 3169, z: 0 };
   // The boat is anchored in the water, so its map anchor cannot be used as a
   // player landing tile.  The first clear shore tile east of the dock connects
@@ -718,6 +699,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const vanstromFights = new WeakMap();
   const vanstromNpcMeta = new WeakMap();
   const carlFollowSessions = new WeakMap();
+  const carlTalks = new WeakSet();
   const carlFailureActors = new WeakMap();
   const personalObjects = new WeakMap();
 
@@ -804,6 +786,66 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function resetCamera(player) {
     Scenes.cancel(player);
     player.getPacketSender().sendCameraReset();
+  }
+
+  /** Holds the player for one of Carl's cutscenes until releaseCarlScene, or until the talk is shut. */
+  function holdCarlScene(player) {
+    if (carlTalks.has(player)) return;
+    carlTalks.add(player);
+    Scenes.controls(player, true);
+    const watch = (shut) => {
+      if (!carlTalks.has(player)) return;
+      const quiet = Scenes.chatOpen(player) ? 0 : shut + 1;
+      if (quiet >= CARL_TALK_SHUT_TICKS) return releaseCarlScene(player);
+      Scenes.later(player, 1, () => watch(quiet));
+    };
+    Scenes.later(player, 1, () => watch(0));
+  }
+
+  function releaseCarlScene(player) {
+    if (!carlTalks.delete(player)) return;
+    resetCamera(player);
+    Scenes.controls(player, false);
+    Scenes.closeFade(player);
+  }
+
+  /** Plays one beat's shots (and its fade and move), counted from now. */
+  function playCarlBeat(player, beat) {
+    holdCarlScene(player);
+    if (beat.fadeOut) Scenes.fade(player, true);
+    if (beat.teleport) Scenes.later(player, beat.teleport, () => teleport(player, KROY_ARRIVAL));
+    for (const [at, move, look, rates] of beat.shots) {
+      Scenes.later(player, at, () => Scenes.camera(player, move, look, rates));
+    }
+    if (beat.fadeIn) Scenes.later(player, beat.fadeIn, () => Scenes.fade(player, false));
+  }
+
+  function hasFollower(player) {
+    for (const npc of api.getWorld?.()?.getNpcs?.() ?? []) {
+      if (npc?.isPet?.() === true && npc.getOwner?.() === player) return true;
+    }
+    return false;
+  }
+
+  /** Ivan will not set off with a pet: his refusal takes the place of the departure, and the talk ends there. */
+  function ivanFollowerLine(event) {
+    const { player } = event;
+    if (event.text !== IVAN_DEPARTS_LINE || !IVAN_IDS.has(event.npcId)) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_MEETING || stage >= STAGE_ESCORT_DONE || !hasFollower(player)) return;
+    event.text = IVAN_FOLLOWER_LINE;
+    event.after = () => {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    };
+  }
+
+  /** The Carl line the barrel scene's last two shots follow. */
+  function carlSceneLine(event) {
+    const { player } = event;
+    if (!carlTalks.has(player) || !CARL_BARREL_LINE.test(String(event.text ?? ""))) return;
+    event.pauseTicks = CARL_BARREL_LINE_SCENE.resume;
+    event.after = () => playCarlBeat(player, CARL_BARREL_LINE_SCENE);
   }
 
   function returnToCastle(player) {
@@ -1021,14 +1063,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       while (player.getInventory().getAmount(id) > 0) player.getInventory().deleteNumber(id, 1);
     }
     for (const id of toIds) give(player, id, 1);
-  }
-
-  function bridgeRepairs(player) {
-    return Math.max(0, Math.min(3, Number(player.getAttribute(BRIDGE_ATTRIBUTE)) || 0));
-  }
-
-  function setBridgeRepairs(player, value) {
-    player.setAttribute(BRIDGE_ATTRIBUTE, Math.max(0, Math.min(3, value | 0)));
   }
 
   function requiredGallons(player) {
@@ -1281,7 +1315,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     spawnAt(player, "veliaf_grave_late", VELIAF_ID, GRAVEYARD_VELIAF_TILE, STAGE_DARKMEYER_PLAN, STAGE_VANSTROM_DEAD);
     spawnAt(player, "drezel", DREZEL_ID, DREZEL_TEMPLE_TILE, STAGE_VELIAF_REPORTED, STAGE_MEETING);
     spawnAt(player, "ivan_meet", IVAN_ID, IVAN_MEETING_TILE, STAGE_PATERDOMUS, STAGE_MEETING);
-    spawnAt(player, "ivan_start", IVAN_ESCORT_ID, IVAN_TREK_TILE, STAGE_MEETING, STAGE_ESCORT);
+    spawnAt(player, "ivan_start", IVAN_ESCORT_ID, IVAN_TREK_TILE, STAGE_MEETING, STAGE_ESCORT_DONE);
+    if (stage >= STAGE_GRAVEYARD) despawnKey(player, "ivan_arrival");
     spawnAt(player, "ivan_boat", IVAN_ID, IVAN_BOATHOUSE_TILE, STAGE_ESCORT_DONE, STAGE_GRAVEYARD);
     spawnAt(player, "ivan_grave", IVAN_ID, GRAVEYARD_IVAN_TILE, STAGE_GRAVEYARD, STAGE_VANSTROM_DEAD);
     // The escape conversation completes the quest; keep Ivan at the hideout while
@@ -1331,37 +1366,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     } else {
       despawnKey(player, "damien_fight");
       damienFires.stop(player);
-    }
-    if (stage >= STAGE_ESCORT && stage < STAGE_ESCORT_DONE) {
-      spawnKey(player, "ivan_trek", IVAN_ESCORT_ID, TREK_START);
-      const nails = field(player, NAIL_SHIFT);
-      const juvis = field(player, JUVI_SHIFT);
-      if (hasBit(player, BIT_TREK) && nails < 2) {
-        spawnKey(player, "nail1", NAIL_BEAST_IDS[0], TREK_NAIL_TILES[0]);
-        spawnKey(player, "nail2", NAIL_BEAST_IDS[1], TREK_NAIL_TILES[1]);
-      } else {
-        despawnKey(player, "nail1");
-        despawnKey(player, "nail2");
-      }
-      if (nails >= 2 && !hasBit(player, BIT_BRIDGE)) {
-        spawnKey(player, "zombie", ZOMBIE_NPC_ID, ZOMBIE_TILE);
-      } else {
-        despawnKey(player, "zombie");
-      }
-      if (nails >= 2 && hasBit(player, BIT_BRIDGE) && juvis < 2) {
-        spawnKey(player, "juvi1", JUVI_IDS[0], TREK_JUVI_TILES[0]);
-        spawnKey(player, "juvi2", JUVI_IDS[1], TREK_JUVI_TILES[1]);
-      } else {
-        despawnKey(player, "juvi1");
-        despawnKey(player, "juvi2");
-      }
-    } else {
-      despawnKey(player, "ivan_trek");
-      despawnKey(player, "nail1");
-      despawnKey(player, "nail2");
-      despawnKey(player, "zombie");
-      despawnKey(player, "juvi1");
-      despawnKey(player, "juvi2");
     }
     if (stage >= STAGE_CASTLE && stage < STAGE_VANSTROM_DEAD && hasBit(player, BIT_VANSTROM)) {
       const vanstrom = spawnKey(player, "vanstrom_fight", VANSTROM_FIGHT_ID, CASTLE_ARENA);
@@ -1456,31 +1460,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
         const tile = KROY_TABLE_TILES[index];
         const broken = hasBit(player, index === 0 ? BIT_TABLE_1 : BIT_TABLE_2);
         syncPersonalObject(player, tile, broken ? KROY_TABLE_BROKEN_OBJECT_ID : KROY_TABLE_OP_OBJECT_ID, 10, tile.rotation);
-      }
-    }
-    if (stage >= STAGE_ESCORT && stage < STAGE_ESCORT_DONE) {
-      if (!hasBit(player, BIT_TREK)) {
-        // With the long vine, the branch accepts Use; only after the throw/wrap
-        // does the Swing-from object 38005 replace it. Before that the small-vines
-        // Cut-vine object is the only interaction.
-        const treeObject = held(player, LONG_VINE_ITEM_ID)
-          ? SWAMP_BRANCH_OBJECT_ID
-          : player.getAttribute(VINE_ATTACHED_ATTRIBUTE) ? SWAMP_TREE_OBJECT_ID : SWAMP_VINES_OBJECT_ID;
-        syncPersonalObject(player, TREK_TREE_TILE, treeObject);
-        syncPersonalObject(player, TREK_RUCKSACK_TILE, SWAMP_RUCKSACK_OBJECT_ID);
-      } else {
-        syncPersonalObject(player, TREK_TREE_TILE, SWAMP_TREE_OBJECT_ID);
-      }
-      const repairs = bridgeRepairs(player);
-      syncPersonalObject(player, BRIDGE_TILE, BRIDGE_OBJECT_IDS[repairs], 22, BRIDGE_TILE.rotation);
-      if (field(player, NAIL_SHIFT) >= 2 && repairs < 3) {
-        syncPersonalObject(player, DEAD_TREE_TILE, DEAD_TREE_OBJECT_ID);
-      } else {
-        clearPersonalObject(player, DEAD_TREE_TILE);
-      }
-    } else {
-      for (const tile of [TREK_TREE_TILE, TREK_RUCKSACK_TILE, BRIDGE_TILE, DEAD_TREE_TILE]) {
-        clearPersonalObject(player, tile);
       }
     }
     // The cache's base 39519 is a no-action transform parent; install the
@@ -1879,30 +1858,64 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
+    const beat = CARL_SCENES[stepId];
+    if (beat) {
+      // The transcript waits while the scene's shots play out, then carries on.
+      event.wait = (resume) => {
+        playCarlBeat(player, beat);
+        Scenes.later(player, beat.resume, resume);
+      };
+      return;
+    }
     switch (stepId) {
       case "bsrbMj": // The player begins following Carl.
-        player.setAttribute(CARL_PROGRESS_ATTRIBUTE, 0);
-        teleport(player, { x: 3754, y: 3307, z: 0 }); // capture 1637 tick 1164
-        if (quest.getStage(player) < STAGE_FOLLOWING) advance(player, STAGE_FOLLOWING);
+        // Fade out, the camera back after two ticks, the start of the chase on the third and the fade
+        // in on the fifth (capture 1637 ticks 1161-1166).
+        carlTalks.delete(player);
+        Scenes.cancel(player);
+        Scenes.controls(player, true);
+        Scenes.fade(player, true);
+        Scenes.later(player, 2, () => player.getPacketSender().sendCameraReset());
+        Scenes.later(player, 3, () => {
+          player.setAttribute(CARL_PROGRESS_ATTRIBUTE, 0);
+          teleport(player, { x: 3754, y: 3307, z: 0 }); // capture 1637 tick 1164
+          if (quest.getStage(player) < STAGE_FOLLOWING) advance(player, STAGE_FOLLOWING);
+        });
+        Scenes.later(player, 5, () => {
+          Scenes.controls(player, false);
+          Scenes.fade(player, false);
+        });
         return;
       case "5Nx48P": // Kroy attacks the player.
-        setBit(player, BIT_TRAIL);
-        if (quest.getStage(player) < STAGE_KROY_FIGHT) advance(player, STAGE_KROY_FIGHT);
-        else applyStageSpawns(player);
+        // The camera comes back three ticks after the last line (capture 1637 ticks 1670-1673).
+        holdCarlScene(player);
+        Scenes.later(player, 3, () => {
+          releaseCarlScene(player);
+          setBit(player, BIT_TRAIL);
+          if (quest.getStage(player) < STAGE_KROY_FIGHT) advance(player, STAGE_KROY_FIGHT);
+          else applyStageSpawns(player);
+        });
         return;
       case "uRyt8i": // Ivan and Veliaf depart, leaving you alone in the woods.
         if (quest.getStage(player) < STAGE_MEETING) advance(player, STAGE_MEETING);
         else applyStageSpawns(player);
         return;
       case "_popnC": // You escort Ivan through the swamp...
+        // The trek draws this box itself, held while the screen is faded.
+        event.handled = true;
         if (quest.getStage(player) < STAGE_ESCORT) advance(player, STAGE_ESCORT);
         else applyStageSpawns(player);
-        teleport(player, TREK_START);
+        trek.depart(player, 0);
         return;
       case "uD7Qcw": // Ivan departs towards the boathouse.
-        teleport(player, BURGH_LANDING);
         if (quest.getStage(player) < STAGE_ESCORT_DONE) advance(player, STAGE_ESCORT_DONE);
         else applyStageSpawns(player);
+        // The screen fades over Ivan leaving; the player stays in Burgh de Rott (local 101499 ticks 5797-5801).
+        fade(player, true);
+        later(player, 4, () => {
+          despawnKey(player, "ivan_arrival");
+          fade(player, false);
+        });
         return;
       case "2Ond7l":
       case "_TdnV6": // The player and Safalaan enter the laboratory.
@@ -2564,18 +2577,11 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       play(player, npcId, "an-unwelcome-surprise-meeting-at-the-haunted-woods");
       return true;
     }
-    if (stage < STAGE_ESCORT) {
-      play(player, npcId, "an-unwelcome-surprise-escorting-ivan-again");
-      return true;
-    }
     if (stage < STAGE_ESCORT_DONE) {
-      // If the final juvinate died while the finishing cutscene was lost (a
-      // weapon swap or log during it), replay it so the trek cannot soft-lock.
-      if (field(player, NAIL_SHIFT) >= 2 && field(player, JUVI_SHIFT) >= 2) {
-        play(player, npcId, "an-unwelcome-surprise-escorting-ivan-again-finishing-temple-trekking");
-      } else {
-        play(player, npcId, "an-unwelcome-surprise-escorting-ivan-again-talking-to-ivan-during-temple-trekking");
-      }
+      // Off the trek (it was abandoned), Ivan offers to set off again.
+      play(player, npcId, trek.trekking(player)
+        ? "an-unwelcome-surprise-escorting-ivan-again-talking-to-ivan-during-temple-trekking"
+        : "an-unwelcome-surprise-escorting-ivan-again");
       return true;
     }
     if (stage < STAGE_GRAVEYARD) {
@@ -2750,8 +2756,11 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (IVAN_IDS.has(npcId)) {
       if (stage < STAGE_PATERDOMUS) return null;
       if (stage < STAGE_MEETING) return "an-unwelcome-surprise-meeting-at-the-haunted-woods";
-      if (stage < STAGE_ESCORT) return "an-unwelcome-surprise-escorting-ivan-again";
-      if (stage < STAGE_ESCORT_DONE) return "an-unwelcome-surprise-escorting-ivan-again-talking-to-ivan-during-temple-trekking";
+      if (stage < STAGE_ESCORT_DONE) {
+        return trek.trekking(player)
+          ? "an-unwelcome-surprise-escorting-ivan-again-talking-to-ivan-during-temple-trekking"
+          : "an-unwelcome-surprise-escorting-ivan-again";
+      }
       if (stage < STAGE_GRAVEYARD) return "an-unwelcome-surprise-talking-to-veliaf-at-burgh-de-rott-talking-to-ivan-again";
       if (stage < STAGE_CONVINCING) return "a-nice-and-simple-plan-speaking-to-the-myreque-talking-to-ivan";
       if (stage < STAGE_CONVINCED) {
@@ -2994,6 +3003,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (!killer || killer.isPlayer?.() !== true) return;
     const player = killer;
     const stage = quest.getStage(player);
+    if (stage === STAGE_ESCORT && trek.handleNpcDeath(event)) return;
     if (event.npcId === KROY_FIGHT_ID && stage >= STAGE_KROY_FIGHT && stage < STAGE_KROY_DEAD) {
       despawnKey(player, "kroy_fight");
       advance(player, STAGE_KROY_DEAD);
@@ -3012,38 +3022,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       play(player, DAMIEN_FIGHT_ID, "a-vyre-ry-noble-disguise-going-back-to-slepe-death-of-damien");
       return;
     }
-    if (stage === STAGE_ESCORT) {
-      if (event.npcId === ZOMBIE_NPC_ID) {
-        api.removeNpc(event.npc);
-        if (!hasAxe(player)) give(player, BRONZE_AXE_ITEM_ID, 1);
-        player.sendMessage("The zombie drops an axe.");
-        applyStageSpawns(player);
-        syncQuestObjects(player);
-        return;
-      }
-      if (event.npcId === NAIL_BEAST_IDS[0] || event.npcId === NAIL_BEAST_IDS[1]) {
-        api.removeNpc(event.npc);
-        const kills = field(player, NAIL_SHIFT) + 1;
-        setField(player, NAIL_SHIFT, 2, kills);
-        if (kills >= 2) player.sendMessage("Ivan: The bridge is out. We'll need logs and an axe.");
-        applyStageSpawns(player);
-        syncQuestObjects(player);
-        return;
-      }
-      if (event.npcId === JUVI_IDS[0] || event.npcId === JUVI_IDS[1]) {
-        api.removeNpc(event.npc);
-        const kills = field(player, JUVI_SHIFT) + 1;
-        setField(player, JUVI_SHIFT, 2, kills);
-        if (kills >= 2) {
-          later(player, 1, () =>
-            play(player, IVAN_ESCORT_ID, "an-unwelcome-surprise-escorting-ivan-again-finishing-temple-trekking")
-          );
-        } else {
-          applyStageSpawns(player);
-        }
-        return;
-      }
-    }
     if ((event.npcId === VANSTROM_FIGHT_ID || event.npcId === VANSTROM_ENRAGE_ID) && stage >= STAGE_CASTLE && stage < STAGE_VANSTROM_DEAD) {
       cleanupVanstromFight(player);
       despawnKey(player, "vanstrom_fight");
@@ -3060,7 +3038,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_HAMELN || stage >= STAGE_KROY_FIGHT) return false;
     event.handled = true;
-    playCamera(player, CAMERA_CARL_FOLLOW);
     play(player, PROP_ID, "plague-s-end-barrel-investigation");
     return true;
   }
@@ -3106,81 +3083,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       teleport(player, BURGH_LANDING);
       return true;
     }
-    return true;
-  }
-
-  function cutTrekVines(event) {
-    const { player } = event;
-    if (quest.getStage(player) !== STAGE_ESCORT || hasBit(player, BIT_TREK)) return false;
-    event.handled = true;
-    if (!hasKnife(player)) {
-      player.sendMessage("You need a knife to cut the vines.");
-      return true;
-    }
-    const held = player.getInventory().getAmount(SHORT_VINE_ITEM_ID);
-    if (held >= 3) {
-      player.sendMessage("You have enough short vines.");
-      return true;
-    }
-    give(player, SHORT_VINE_ITEM_ID, 1);
-    player.sendMessage("You slice a vine from the tree.");
-    return true;
-  }
-
-  function searchTrekRucksack(event) {
-    const { player } = event;
-    if (quest.getStage(player) !== STAGE_ESCORT || hasBit(player, BIT_TREK)) return false;
-    event.handled = true;
-    if (!hasKnife(player)) {
-      give(player, KNIFE_ITEM_ID, 1);
-      player.sendMessage("You find a knife in the rucksack.");
-    } else {
-      player.sendMessage("You search the rucksack but find nothing else useful.");
-    }
-    return true;
-  }
-
-  function chopBridgeTree(event) {
-    const { player } = event;
-    if (quest.getStage(player) !== STAGE_ESCORT || field(player, NAIL_SHIFT) < 2) return false;
-    event.handled = true;
-    if (!hasAxe(player)) {
-      player.sendMessage("You need an axe to chop the dead tree.");
-      return true;
-    }
-    give(player, LOGS_ITEM_ID, 1);
-    player.sendMessage("You swing your axe at the tree.");
-    player.sendMessage("You get some logs.");
-    return true;
-  }
-
-  function useBridge(event) {
-    const { player, objectId } = event;
-    if (quest.getStage(player) !== STAGE_ESCORT) return false;
-    const repairs = bridgeRepairs(player);
-    const index = BRIDGE_OBJECT_IDS.indexOf(objectId);
-    if (index === -1 || index !== repairs) return false;
-    event.handled = true;
-    if (repairs >= 3) {
-      setBit(player, BIT_BRIDGE);
-      player.sendMessage("You walk across the fixed bridge.");
-      teleport(player, TREK_JUVI_TILES[0]);
-      applyStageSpawns(player);
-      return true;
-    }
-    if (!hasAxe(player)) {
-      player.sendMessage("You'll need an axe equipped or in your inventory to fix the bridge.");
-      return true;
-    }
-    if (!held(player, LOGS_ITEM_ID)) {
-      player.sendMessage("You need some logs to repair the bridge.");
-      return true;
-    }
-    player.getInventory().deleteNumber(LOGS_ITEM_ID, 1);
-    setBridgeRepairs(player, repairs + 1);
-    player.sendMessage("You place a log down over the shaky wooden support struts.");
-    player.sendMessage("You carefully use your axe to tap the log into place.");
-    syncQuestObjects(player);
     return true;
   }
 
@@ -3237,20 +3139,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player || event.handled) return;
-    if (objectId === SWAMP_VINES_OBJECT_ID) {
-      cutTrekVines(event);
-      return;
-    }
-    if (objectId === SWAMP_RUCKSACK_OBJECT_ID) {
-      searchTrekRucksack(event);
-      return;
-    }
-    if (objectId === DEAD_TREE_OBJECT_ID) {
-      chopBridgeTree(event);
-      return;
-    }
-    if (BRIDGE_OBJECT_IDS.includes(objectId)) {
-      useBridge(event);
+    if (trek.handleObject(event)) {
+      event.handled = true;
       return;
     }
     if (objectId === BARREL_OBJECT_ID) {
@@ -3271,24 +3161,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       if (!held(player, SILVER_SICKLE_BLESSED_ITEM_ID)) {
         give(player, SILVER_SICKLE_BLESSED_ITEM_ID, 1);
         player.sendMessage("You find a silver sickle (b).");
-      }
-      return;
-    }
-    if (objectId === SWAMP_TREE_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_ESCORT) return;
-      event.handled = true;
-      if (!hasBit(player, BIT_TREK)) {
-        if (!player.getAttribute(VINE_ATTACHED_ATTRIBUTE)) {
-          play(player, IVAN_ESCORT_ID, "an-unwelcome-surprise-escorting-ivan-again-vine-puzzle");
-          return;
-        }
-        play(player, IVAN_ESCORT_ID, "an-unwelcome-surprise-escorting-ivan-again-after-crossing");
-        setBit(player, BIT_TREK);
-        teleport(player, TREK_CROSSED);
-        applyStageSpawns(player);
-        syncQuestObjects(player);
-      } else {
-        teleport(player, TREK_CROSSED);
       }
       return;
     }
@@ -3326,14 +3198,10 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     }]);
   }
 
-  /** The captured crypt cutscene after the Continue choice: camera, Kroy room, eavesdrop. */
+  /** The captured crypt cutscene after the Continue choice: its shots follow the transcript (CARL_SCENES). */
   function beginKroyCryptScene(player) {
     if (quest.getStage(player) < STAGE_CARL_DONE) advance(player, STAGE_CARL_DONE);
-    playCamera(player, CAMERA_CRYPT_KROY);
-    later(player, 3, () => {
-      teleport(player, KROY_ARRIVAL);
-      play(player, PROP_ID, "plague-s-end-eavesdropping-on-carl");
-    });
+    play(player, PROP_ID, "plague-s-end-eavesdropping-on-carl");
   }
 
   function handleDoorToggle(request) {
@@ -3721,26 +3589,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   // ---------------------------------------------------------------------------
 
   function handleItemOnObject(event) {
-    const { player, itemId, objectId } = event;
+    const { player } = event;
     if (!player) return;
-    if (objectId === SWAMP_VINES_OBJECT_ID && itemId === KNIFE_ITEM_ID) {
-      cutTrekVines(event);
-      return;
-    }
-    if (objectId === SWAMP_BRANCH_OBJECT_ID && itemId === LONG_VINE_ITEM_ID) {
-      if (quest.getStage(player) !== STAGE_ESCORT || hasBit(player, BIT_TREK)) return;
-      event.handled = true;
-      player.getInventory().deleteNumber(LONG_VINE_ITEM_ID, 1);
-      player.setAttribute(VINE_ATTACHED_ATTRIBUTE, true);
-      player.sendMessage("You throw the vine up and wrap it around the branch.");
-      syncQuestObjects(player);
-      return;
-    }
-    if (objectId === SWAMP_BRANCH_OBJECT_ID && itemId === SHORT_VINE_ITEM_ID) {
-      event.handled = true;
-      player.sendMessage("You don't think the short vine will reach, but something similar might.");
-      return;
-    }
+    if (trek.handleItemOnObject(event)) event.handled = true;
   }
 
   /** The ruby on a silver sickle (b) (Crafting's gem sickles) is made between Vertida's logs and the flail. */
@@ -3755,17 +3606,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (!player) return;
     const pair = new Set([usedItemId, usedWithItemId]);
     const stage = quest.getStage(player);
-    if (usedItemId === SHORT_VINE_ITEM_ID && usedWithItemId === SHORT_VINE_ITEM_ID) {
-      if (stage !== STAGE_ESCORT || hasBit(player, BIT_TREK)) return;
+    if (trek.handleItemOnItem(event)) {
       event.handled = true;
-      if (player.getInventory().getAmount(SHORT_VINE_ITEM_ID) < 3) {
-        player.sendMessage("You need at least three short vines in order to make a long vine.");
-        return;
-      }
-      player.getInventory().deleteNumber(SHORT_VINE_ITEM_ID, 3);
-      give(player, LONG_VINE_ITEM_ID, 1);
-      player.sendMessage("You twist the vines together to make a long vine.");
-      syncQuestObjects(player);
       return;
     }
     if (pair.has(COSMIC_RUNE_ITEM_ID) && pair.has(RUBY_SICKLE_ITEM_ID)) {
@@ -3919,6 +3761,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
 
   function handleLogout({ player }) {
     valveMenus.delete(player);
+    carlTalks.delete(player);
     resetCamera(player);
     cleanupVanstromFight(player);
     damienFires.stop(player);
@@ -3936,13 +3779,11 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(TOME_USES_ATTRIBUTE);
   api.persistAttribute(VAMPYRE_NAME_ATTRIBUTE);
-  api.persistAttribute(BRIDGE_ATTRIBUTE, 0);
-  api.persistAttribute(VINE_ATTACHED_ATTRIBUTE, false);
   api.persistAttribute(SCHEMA_ATTRIBUTE, 0);
   api.persistAttribute(CARL_PROGRESS_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
-    combatNpcIds: () => [KROY_FIGHT_ID, DAMIEN_FIGHT_ID, VANSTROM_FIGHT_ID, VANSTROM_ENRAGE_ID, BLOODVELD_ID, ACIDIC_BLOODVELD_ID, ...NAIL_BEAST_IDS, ...JUVI_IDS, ZOMBIE_NPC_ID],
+    combatNpcIds: () => [KROY_FIGHT_ID, DAMIEN_FIGHT_ID, VANSTROM_FIGHT_ID, VANSTROM_ENRAGE_ID, BLOODVELD_ID, ACIDIC_BLOODVELD_ID, ...(trek?.foeIds ?? [])],
     key: "sins_of_the_father",
     name: "Sins of the Father",
     varpId: 2712, // myq5
@@ -3970,6 +3811,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   api.onCustomEvent("npc-dialogue:line", fillTranscriptText);
   api.onCustomEvent("npc-dialogue:line", handleNpcLine);
   api.onCustomEvent("npc-dialogue:line", mausoleumSceneLine);
+  api.onCustomEvent("npc-dialogue:line", carlSceneLine);
+  api.onCustomEvent("npc-dialogue:line", ivanFollowerLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("ladders:climb", handleClimbRequest);
   api.onCustomEvent("door:toggle", handleDoorToggle);
@@ -4022,6 +3865,11 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   TombScenes = createQuestScenes(api, { recoveryAttribute: "quest.sins_of_the_father.scene-exit" });
+  trek = require("./Trek.SinsOfTheFather")(api, {
+    stageIs: (player) => quest.getStage(player),
+    advance, play, give, held, hasKnife, STAGE_ESCORT, STAGE_ESCORT_DONE,
+    spawnArrivalIvan: (player) => spawnKey(player, "ivan_arrival", IVAN_ESCORT_ID, BURGH_ARRIVAL_IVAN_TILE),
+  });
   api.onPlayerDisconnect(handleLogout);
   api.onRegionLoaded(handleRegionLoaded);
 };

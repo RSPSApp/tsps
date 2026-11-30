@@ -1356,10 +1356,13 @@ export class WebGPUActors {
         const cache = this.gfx?.cache;
         if (!cache) return;
         let entry: number | undefined;
-        const opaqueGeometry = cache.ensureFrameGeometry(spotId, frameIdx, false, frameCycle);
+        // Projectiles keep the faces a graphic leaves out, so each use has its own mesh.
+        const projectile = kind === "projectile";
+        const meshKey = `s:${spotId}|${frameIdx}|${frameCycle}${projectile ? "|p" : ""}`;
+        const opaqueGeometry = cache.ensureFrameGeometry(spotId, frameIdx, false, frameCycle, projectile);
         if (opaqueGeometry && this.pipelines.get(kind)?.[0]) {
             const gpu = this.geometry?.getOrCreate(
-                `s:${spotId}|${frameIdx}|${frameCycle}|o`,
+                `${meshKey}|o`,
                 opaqueGeometry.vertices,
                 opaqueGeometry.indices,
             );
@@ -1382,9 +1385,9 @@ export class WebGPUActors {
                 });
             }
         }
-        const alphaGeometry = cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle);
+        const alphaGeometry = cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle, projectile);
         if (alphaGeometry && this.pipelines.get(kind)?.[1]) {
-            const alphaKey = `s:${spotId}|${frameIdx}|${frameCycle}|a`;
+            const alphaKey = `${meshKey}|a`;
             // Translucent layers of several priorities (the Echo Amoxliatl icicle's black, dark red
             // and bright red shells) are painted in the OSRS painter's order. Projectiles also
             // pitch and roll, so they keep the static priority order.

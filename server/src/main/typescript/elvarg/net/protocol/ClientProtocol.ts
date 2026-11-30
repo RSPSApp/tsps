@@ -3300,7 +3300,7 @@ function playerUpdateMask(
     (view.faceDirection !== undefined ? PLAYER_MASK.FACE_DIR : 0) |
     (writeAppearance ? PLAYER_MASK.APPEARANCE : 0) |
     (view.animation ? PLAYER_MASK.ANIMATION : 0) |
-    (view.hits ? PLAYER_MASK.HIT : 0) |
+    (view.hits || view.health ? PLAYER_MASK.HIT : 0) |
     (writeInteraction ? PLAYER_MASK.FACE_ENTITY : 0) |
     (view.forcedMovement ? PLAYER_MASK.FORCE_MOVEMENT : 0) |
     (writeMovementType ? PLAYER_MASK.MOVEMENT_TYPE : 0) |
@@ -3313,7 +3313,7 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
   return (writeInteraction ? NPC_MASK.FACE_ENTITY : 0) |
     (writeHeadIcon ? NPC_MASK.HEAD_ICONS : 0) |
     (view.animation ? NPC_MASK.ANIMATION : 0) |
-    (view.hits || view.bars?.length ? NPC_MASK.HIT : 0) |
+    (view.hits || view.health || view.bars?.length ? NPC_MASK.HIT : 0) |
     (view.forcedChat !== undefined ? NPC_MASK.FORCED_CHAT : 0) |
     (view.tint ? NPC_MASK.TINT : 0) |
     (view.exactMove ? NPC_MASK.EXACT_MOVE : 0) |
@@ -3378,7 +3378,7 @@ function writePlayerUpdateBlock(
     shortLEA(bytes, view.animation.id < 0 ? 0xffff : view.animation.id);
     bytes.push(view.animation.delay & 0xff);
   }
-  if (view.hits) writeHits(bytes, view, false);
+  if (view.hits || view.health) writeHits(bytes, view, false);
   if (writeMovementType) byteC(bytes, movementType ?? 0);
   if (writeAppearance) {
     const length = Math.min(255, view.appearance.length);
@@ -3416,7 +3416,7 @@ function writeNpcUpdateBlock(view: NpcView, writeInteraction: boolean, writeHead
     shortLEA(bytes, target);
     byteA(bytes, target >>> 16);
   }
-  if (view.hits || view.bars?.length) writeHits(bytes, view, true);
+  if (view.hits || view.health || view.bars?.length) writeHits(bytes, view, true);
   if (view.forcedChat !== undefined) writeText(bytes, view.forcedChat);
   if (view.tint) {
     // After the say text, as the client reads an NPC's blocks (not the player block's order).

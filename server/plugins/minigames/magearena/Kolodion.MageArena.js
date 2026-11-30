@@ -10,9 +10,10 @@
  * - After it, Mage Arena II's stage picks the variant: "starting-off" (his after-Mage-Arena-I talk
  *   with the cast thresholds, and the miniquest's start), "talking to Kolodion again" (a symbol if
  *   none is owned), a remains hand-in, "after handing in all 3 remains", and after the miniquest.
- * - Hand-ins and imbuing as a live run shows them (rsprox_transcripts/235/03344.txt): each remains
- *   is taken with "You hand Kolodion the remains of ...", the third moves straight on to "now you
- *   just need to hand me the god cape", and the cape is swapped for its imbued one.
+ * - Hand-ins and imbuing as a live run shows them (rsprox capture 3344): each remains is taken
+ *   with "You hand Kolodion the remains of ..." and a "Kolodion takes the ... remains." box, the
+ *   third moves straight on to "now you just need to hand me the god cape" (the stage moves as its
+ *   box is continued), and the cape is swapped for its imbued one.
  */
 const Spells = require("./Spells.MageArena");
 const Statues = require("./Statues.MageArena");
@@ -114,8 +115,12 @@ function takeRemains(player, follower) {
 function pickVariant(event) {
   if (!isKolodion(event)) return null;
   const { player } = event;
-  if (player?.getAttribute(CAPE_RECEIVED_ATTRIBUTE) !== true) return null;
+  if (!player) return null;
+  MageArenaII.settleStage(player);
   const stage = MageArenaII.stageOf(player);
+  // Mage Arena II's own stage stands for Mage Arena I too: an account whose miniquest is marked
+  // under way or complete without the statue cape's flag still gets its talk (issue #3701).
+  if (stage === STAGE.NOT_STARTED && player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) !== true) return null;
   if (stage === STAGE.NOT_STARTED) return VARIANT.start;
   if (stage === STAGE.STARTED) return VARIANT.again;
   if (stage === STAGE.HUNTING) {
@@ -179,7 +184,6 @@ function handInRemains(action, follower) {
     return;
   }
   const last = MageArenaII.components(player) === MageArenaII.ALL_COMPONENTS;
-  if (last) MageArenaII.setStage(player, STAGE.ALL_REMAINS);
   // Live, the next carried remains follows straight on in the same conversation (235/03344).
   const another = last ? null : remainsToHandIn(player);
   if (another) pending.set(player, another);
@@ -188,8 +192,11 @@ function handInRemains(action, follower) {
       : { variant: { page: PAGE, variant: follower.handInVariant }, select: handInTail };
   const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
   const box = new DialogueChainBuilder();
-  box.add(new ItemStatementDialogue(0, follower.remainsId, String(action.text)));
-  box.add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, ...next }) }));
+  box.add(new ItemStatementDialogue(0, follower.remainsId, follower.takenLine));
+  box.add(new ActionDialogue(1, { execute: () => {
+    if (last) MageArenaII.setStage(player, STAGE.ALL_REMAINS);
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, ...next });
+  } }));
   player.getDialogueManager().startDialogues(box);
 }
 
@@ -266,7 +273,9 @@ function useCapeOnKolodion(event) {
   const { player, itemId } = event;
   if (event.definition?.getName?.() !== NAME) return;
   const follower = MageArenaII.followerByCape(itemId);
-  if (!follower || MageArenaII.stageOf(player) < STAGE.ALL_REMAINS) return;
+  if (!follower) return;
+  MageArenaII.settleStage(player);
+  if (MageArenaII.stageOf(player) < STAGE.ALL_REMAINS) return;
   // Post-miniquest remains in the pack are handed over first, as he keeps them (Wiki).
   if (MageArenaII.stageOf(player) === STAGE.COMPLETE && MageArenaII.carries(player, follower)) takeRemains(player, follower);
   pending.set(player, follower);

@@ -31,6 +31,8 @@ const WIKI_CHART = {
     // chart citing Mod Ash ("LOW: 35 HIGH: 160", "LOW: 33 HIGH: 140"), which the Wiki doesn't show.
     paladin: [40, 170], gnome: [43, 175], hero: [39, 160], vyre: [8, 128],
     elf_lletya: [6, 100], elf_prifddinas: [6, 100], tzhaar_hur: [-200, 200],
+    // The builders' pages ('Black-eye' and the others): 180/240.
+    builder: [180, 240],
 };
 /** The Wiki has no chart for these: each uses the one its `estimatedFrom` names. */
 const ESTIMATED_CHART = {

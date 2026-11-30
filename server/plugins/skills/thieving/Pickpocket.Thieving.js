@@ -288,7 +288,7 @@ function storedGems(player, id, amount) {
  * Returns the loot as given (amounts doubled), for its lines.
  */
 function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
-  // `single` (the Desert Phoenix: one feather owned at a time, Wiki) is never doubled.
+  // `single` loot is never doubled.
   const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
   const inventory = player.getInventory();
   const given = [];
@@ -460,7 +460,8 @@ function caughtTask(player, npc, target) { return new (class extends core.Task {
     }
     if (npc.isRegistered()) {
       npc.setPositionToFace(player.getLocation());
-      npc.performAnimation(new core.Animation(target.catchAnimation ?? npc.getAttackAnim()));
+      // `catchAnimation` -1: the NPC doesn't strike (the Tower of Life builders, Bandit-HaxUnit's local rsprox recording 1002189).
+      if (target.catchAnimation !== -1) npc.performAnimation(new core.Animation(target.catchAnimation ?? npc.getAttackAnim()));
     }
     caughtAt.delete(player);
     if (dodgyNecklaceProtects(player)) {
@@ -593,7 +594,7 @@ function pickpocket(event) {
   npc.getTimers().registers(core.TimerKey.ATTACK_IMMUNITY, 10);
   // `alwaysSucceeds` (a league relic) lands every attempt as an unconscious target does, coin pouches kept;
   // `chanceBonus` raises the success chance by that percent and `painless` stuns without the damage (a league fragment).
-  const tuned = request.chanceBonus > 0 || request.painless ? { ...target, chanceBonus: Math.max(0, request.chanceBonus | 0), painless: request.painless === true } : target;
+  const tuned = request.chanceBonus > 0 || request.painless ? { ...target, chanceBonus: Math.max(0, request.chanceBonus | 0), painless: request.painless === true || target.painless === true } : target;
   const rolled = request.unconscious ? { ...tuned, low: 256, high: 256, coinPouch: null } : request.alwaysSucceeds ? { ...tuned, low: 256, high: 256 } : tuned;
   const task = pickpocketTask(player, npc, rolled, name, event);
   latestAttempt.set(player, task);

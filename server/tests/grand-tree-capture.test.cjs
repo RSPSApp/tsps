@@ -305,6 +305,93 @@ test("Femi sneaks the player in after the lumber order: her cart drops them at 2
   assert.equal(npcsNear(f, N.FEMI, 2).length >= 1, true, "Femi is beside the player inside");
 });
 
+/** Opens the stronghold gate and follows the player until it has shut again. */
+async function crossGate(f) {
+  const shut = () => objectAt(190, [2459, 3383, 0]);
+  const seen = { path: [at(f)] };
+  const watch = () => {
+    if (!shut()) seen.opened ??= f.tick;
+    else if (seen.opened !== undefined) seen.shut ??= f.tick;
+    if (String(at(f)) === String(seen.path.at(-1))) return;
+    seen.path.push(at(f));
+    if (seen.opened !== undefined && at(f)[1] !== seen.path.at(-2)[1]) seen.firstStep ??= f.tick;
+  };
+  await h.dispatch(f, { type: "object_option", id: 190, x: 2459, y: 3383, clickType: 1 });
+  for (let i = 0; i < 20 && seen.shut === undefined; i++) {
+    watch();
+    h.tick(f);
+  }
+  assert.ok(seen.shut !== undefined, `the gate opened and shut: ${JSON.stringify(seen)}`);
+  return seen;
+}
+
+test("Femi's boxes: the first gate click asks, and helping carries them to her cart (local 105974 t19334-19358)", async (t) => {
+  const GATE = [2459, 3383];
+  const pile = () => objectAt(361, [2460, 3380, 0]);
+  const cart = (id) => objectAt(id, [2458, 3378, 0]);
+  const f = actor(t, { tile: [2459, 3382, 0] });
+  await h.clickObject(f, 190, GATE);
+  assert.equal(h.shown(f)?.text, "Hello there.", "the gate does not open; Femi speaks (t19336)");
+  assert.ok(objectAt(190, [...GATE, 0]), "the gate stays shut");
+  await until(f, "Okay then.");
+  await h.choose(f, "Okay then.");
+  await until(f, "Thanks traveller!");
+
+  const from = f.tick + 1;
+  await h.continueLine(f);
+  const path = [at(f)];
+  const seen = {};
+  for (let i = 0; i < 20 && !h.shown(f)?.text?.startsWith("Thanks again friend!"); i++) {
+    h.tick(f);
+    if (String(at(f)) !== String(path.at(-1))) path.push(at(f));
+    if (!pile()) seen.lifted ??= f.tick - from;
+    if (cart(308)) seen.loaded ??= f.tick - from;
+    // A click while the boxes are in hand is dropped (105527 t7030).
+    if (f.tick - from === 3) await h.dispatch(f, { type: "object_option", id: 190, x: GATE[0], y: GATE[1], clickType: 1 });
+  }
+  assert.equal(f.tick - from, 9, "her thanks 9 ticks after the continue (t19349-19358)");
+  assert.deepEqual(path.filter(([x, y]) => x !== 2459 || y !== 3382), [[2460, 3382, 0], [2461, 3381, 0], [2461, 3380, 0]],
+    "walked to the boxes a tile a tick (t19349-19351)");
+  assert.deepEqual(f.animations.filter((a) => a.id === 827).map((a) => a.tick - from), [5, 7], "lifts, then loads");
+  assert.deepEqual(seen, { lifted: 6, loaded: 8 }, "the pile goes, then the cart holds it (t19355, t19357)");
+  assert.ok(!cart(307), "the empty cart is replaced");
+  await finish(f);
+
+  await talk(f, N.FEMI, [2459, 3382, 0]);
+  assert.equal(f.messages.at(-1)?.text ?? h.shown(f)?.text, "The little gnome is too busy to talk.");
+  await finish(f);
+
+  const through = await crossGate(f);
+  assert.equal(h.shown(f), null, "the next click is the gate's own (t19363)");
+  assert.deepEqual(through.path.slice(-4), [[2461, 3382, 0], [2461, 3383, 0], [2461, 3384, 0], [2461, 3385, 0]]);
+  assert.equal(through.firstStep - through.opened, 1, "the first step through, a tick after it opens (t19365-19366)");
+  assert.equal(through.shut - through.opened, 4, "shut 4 ticks after opening (t19365-19369)");
+
+  h.ticks(f, 100);
+  assert.ok(pile(), "the boxes are back");
+  assert.ok(cart(307) && !cart(308), "and the cart is empty again");
+});
+
+test("Femi's boxes: turning her down once leaves the gate to open (Wiki: Femi)", async (t) => {
+  const f = actor(t, { tile: [2460, 3382, 0] });
+  await h.clickObject(f, 190, [2459, 3383]);
+  await until(f, "Sorry, I'm a bit busy.");
+  await h.choose(f, "Sorry, I'm a bit busy.");
+  await finish(f);
+  assert.ok(!f.animations.some((a) => a.id === 827), "no lifting");
+  await crossGate(f);
+  assert.equal(h.shown(f), null, "she does not ask again");
+  assert.deepEqual(at(f), [2461, 3385, 0], "and the player goes in");
+});
+
+test("the stronghold gate on the way out asks nothing and walks the player down its middle (rsprox 2769 t88-96)", async (t) => {
+  const f = actor(t, { tile: [2461, 3385, 0] });
+  const out = await crossGate(f);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(out.path, [[2461, 3385, 0], [2461, 3384, 0], [2461, 3383, 0], [2461, 3382, 0]]);
+  assert.equal(out.shut - out.opened, 4);
+});
+
 test("Charlie's clue keeps the lumber order; Anita's key box; the chest keeps the key (t11723, t11870, t11988-11989)", async (t) => {
   const f = actor(t, { stage: 90, items: [[I.LUMBER_ORDER, 1]], tile: [2465, 3496, 3] });
   await talk(f, 122, [2464, 3495, 3]);

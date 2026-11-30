@@ -59,6 +59,13 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
   const levels = new Map(Skill.values().map((skill) => [skill, 99]));
   let location = new Location(x, y, 0);
   let chain = null;
+  const movement = {
+    blocked: false,
+    reset() { return movement; },
+    setBlockMovement(on) { movement.blocked = on; return movement; },
+    isMovementBlocked: () => movement.blocked,
+    didMovePreviousCycle: () => true,
+  };
   let at = 0;
   const sender = {
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
@@ -67,6 +74,7 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
     sendInterfaceDisplayState: () => sender,
     sendInterfaceRemoval: () => { log.push("close"); return sender; },
     sendJingle: (id) => { log.push(`jingle ${id}`); return sender; },
+    sendTypedMessage: (type, text) => { log.push(`type ${type} ${text}`); return sender; },
     sendCreationMenu: (menu) => { log.push(`menu ${menu.getTitle?.() ?? menu.title}`); player.menu = menu; return sender; },
   };
   const player = {
@@ -78,7 +86,7 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
     moveTo: (to) => { location = to; log.push(`move ${to.getX()},${to.getY()},${to.getZ()}`); },
     sendMessage: (message) => log.push(message),
     performAnimation: (animation) => log.push(`anim ${animation.getId()}`),
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+    getMovementQueue: () => movement,
     getInventory: () => ({
       adds: (id, amount) => inventory.push([id, amount]),
       getFreeSlots: () => free,
@@ -122,6 +130,7 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     assert.equal(name(floor.portal), "Portal");
     if (floor.down) assert.ok(["Ladder", "Dripping vine"].includes(name(floor.down)));
     for (const id of floor.up) assert.ok(["Ladder", "Dripping vine", "Bone Chain", "Boney ladder"].includes(name(id)));
+    for (const id of floor.ropeUp ?? []) assert.ok(["Spikey chain", "Rope", "Goo covered vine"].includes(name(id)));
   }
   assert.deepEqual(Data.DATA.boots.map((boot) => CacheDefinitions.getItem(boot.item).name), Data.DATA.boots.map((boot) => boot.name));
   assert.equal(Data.DATA.questions.length, 33);
@@ -129,6 +138,15 @@ test("the data: every object and boot item as the cache names it, 33 questions w
     assert.ok(question.options.length >= 2, question.question);
     for (const option of question.options) assert.ok(option.text && option.response, question.question);
   }
+  const pin = Data.DATA.questions.find((question) => question.question === "What is an example of a good bank PIN?");
+  assert.deepEqual(pin.options.map((option) => option.text), [
+    "Your real life bank PIN.", "Your birthday.", "The birthday of a famous person or event.",
+  ], "Wiki: Transcript:Gate of War");
+  assert.deepEqual(pin.options.map((option) => option.response.split(/[.!]/)[0]), [
+    "This is a bad idea as if someone happens to find out your bank PIN on Old School RuneScape, they then have your real life bank PIN",
+    "Not a good idea",
+    "Well done",
+  ], "each option keeps its own response");
 });
 
 test("as captured: a door speaks with its floor's door NPC as the head, door_chathead, under its name", () => {
@@ -267,7 +285,7 @@ test("as captured: the ladder down warns, then climbs; floor 2 completes the Var
   assert.deepEqual(player.log, ["close", "anim 828"]);
   player.log.length = 0;
   runTicks();
-  assert.deepEqual(player.log, ["You climb down the ladder to the next level.", "move 2042,5245,0"]);
+  assert.deepEqual(player.log, ["type 105 You climb down the ladder to the next level.", "move 2042,5245,0"], "a spam line (rsprox 1723, 3211)");
   assert.deepEqual(events.map((e) => [e.name, e.diary, e.task]), [["diary:task", "varrock", "enter-the-second-level-of-the-stronghold-of-secu"]]);
   // "Don't ask me this again", offered once it has been shown six times.
   player.setAttribute("warning-screens:warning-4", 6);
@@ -277,18 +295,18 @@ test("as captured: the ladder down warns, then climbs; floor 2 completes the Var
   assert.deepEqual(player.log, ["anim 828"]);
 });
 
-test("as captured: portals need the floor done (or the Wiki's combat level); entrance, up-ladders and the bone chain", () => {
+test("portals need the floor done (or the Wiki's combat level); entrance, up-ladders and the bone chain", () => {
   // Wiki: floors 1-3 let a high enough combat level take the portal even before the reward is
   // claimed (floor 1 from 26, floor 2 from 51, floor 3 from 76). That is the "first portal right
   // away" in issue #1811, not a bug; below the level it is refused.
   for (const floor of Data.FLOORS.slice(0, 3)) {
     const below = createPlayer({ combat: floor.portalCombat - 1 });
     Travel.usePortal({ player: below, object: { getId: () => floor.portal } });
-    assert.deepEqual(below.log, ["You must have completed this level to take this shortcut."], `floor ${floor.name} below ${floor.portalCombat}`);
+    assert.deepEqual(below.log, ["You are not of sufficient experience to take the shortcut through this level."], `floor ${floor.name} below ${floor.portalCombat}`);
     const at = createPlayer({ combat: floor.portalCombat });
     Travel.usePortal({ player: at, object: { getId: () => floor.portal } });
     assert.deepEqual(at.log, [
-      "You enter the portal to be whisked through to the treasure room.",
+      "type 105 You enter the portal to be whisked through to the treasure room.",
       `move ${floor.treasure.join(",")}`,
     ], `floor ${floor.name} at ${floor.portalCombat}`);
   }
@@ -303,18 +321,31 @@ test("as captured: portals need the floor done (or the Wiki's combat level); ent
   events.length = 0;
   Travel.climbUp({ player, object: { getId: () => 19003 } });
   assert.equal(events[0].name, "ladders:climbUp");
-  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "1902,5221");
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "1859,5243", "floor 2's ladder lands at the start of floor 1");
+  events.length = 0;
+  Travel.climbUp({ player, object: { getId: () => 23705 } });
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()}`, "2042,5245",
+    "Wiki: the Dripping vine climbs back to the start of the Catacomb of Famine");
   player.log.length = 0;
-  Travel.climbUp({ player, object: { getId: () => 23732 } });
-  assert.deepEqual(player.log, [
-    "You shin up the rope, squeeze through a passage then climb a ladder.",
-    "You climb up the ladder which seems to twist and wind in all directions.",
-    "move 3081,3421,0",
-  ]);
+  tasks.length = 0;
+  assert.equal(Travel.climbUp({ player, object: { getId: () => 23732 } }), true);
+  assert.deepEqual(player.log, [], "after the arrive delay");
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    runTicks();
+    seen.push(player.log.splice(0).join(" + "));
+  }
+  assert.deepEqual(seen, [
+    "anim 828",
+    "type 105 You shin up the rope, squeeze through a passage then climb a ladder.",
+    "type 105 You climb up the ladder which seems to twist and wind in all directions. + move 3081,3421,0",
+    "",
+  ], "as captured (1723): the animation, then a spam line each tick, the second with the move");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "the hold ends with the climb");
   events.length = 0;
   Travel.climbUp({ player, object: { getId: () => 23921 } });
-  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()},${events[0].destination.getZ()}`, "2148,5283,0",
-    "floor 4's Boney ladder lands beside floor 3's vine down");
+  assert.equal(`${events[0].destination.getX()},${events[0].destination.getY()},${events[0].destination.getZ()}`, "2123,5252,0",
+    "floor 4's Boney ladder lands at the start of floor 3");
   assert.equal(Travel.climbDown({ player, object: { getId: () => 1 } }), false, "other ladders fall through");
 });
 

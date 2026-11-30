@@ -15,13 +15,14 @@ before(async()=>{
 });
 function fixture(t,net=I.BUTTERFLY_NET,jar=false){
   const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
-  const p=new Player(new PlayerSession(channel),new core.Location(2337,3604)),messages=[],xp=[],graphics=[];
+  const p=new Player(new PlayerSession(channel),new core.Location(2337,3604)),messages=[],xp=[],graphics=[],animations=[];
   p.setIndex(1700);p.setUsername('butterfly-test');p.setRegistered(true);p.setNeedsPlacement(false);p.setHitpoints(10);
   p.getSkillManager().setMaxLevel(core.Skill.HUNTER,15).setCurrentLevels(core.Skill.HUNTER,15);
   if(net)p.getEquipment().set(core.Equipment.WEAPON_SLOT,new core.Item(net));
   if(jar)p.getInventory().adds(I.BUTTERFLY_JAR,1);
   t.mock.method(p,'sendMessage',text=>messages.push(text));
   t.mock.method(p,'performGraphic',graphic=>graphics.push(graphic));
+  t.mock.method(p,'performAnimation',animation=>animations.push(animation.getId()));
   t.mock.method(p.getPacketSender(),'sendTypedMessage',(_type,text)=>messages.push(text));
   t.mock.method(p.getSkillManager(),'addExperiences',(_skill,amount)=>xp.push(amount));
   const walks=[],sounds=[];let roll=0;
@@ -34,7 +35,7 @@ function fixture(t,net=I.BUTTERFLY_NET,jar=false){
   p.setMobileInteraction(npc); // as walking up to the clicked butterfly leaves it
   t.after(()=>{core.TaskManager.cancelTasks(p.getIndex());core.TaskManager.process();p.setRegistered(false);npc.setRegistered(false);C.H.actions.clear();C.H.players.clear();C.H.hidden.clear();C.H.reserved.clear();});
   const catchNpc=()=>Catching.catchNpc({player:p,npc,npcId:npc.getId()});
-  return {p,npc,messages,xp,graphics,sounds,walks,misses,catchNpc,miss:()=>{roll=1;},hit:()=>{roll=0;}};
+  return {p,npc,messages,xp,graphics,animations,sounds,walks,misses,catchNpc,miss:()=>{roll=1;},hit:()=>{roll=0;}};
 }
 // Game ticks: the Hunter clock, then the engine's tasks.
 const ticks=n=>{for(let i=0;i<n;i++){C.H.tick++;core.TaskManager.process();}};
@@ -44,12 +45,15 @@ for(const net of [I.BUTTERFLY_NET,I.MAGIC_BUTTERFLY_NET]){
     assert.deepEqual(f.messages,['You catch and release the ruby harvest butterfly.']);
     assert.deepEqual(f.xp,[24]);assert.equal(f.p.getInventory().getAmount(I.RUBY_HARVEST),0);
     assert.equal(f.graphics.length,1,'the let-go creature shows its release graphic');
+    assert.ok(f.sounds.includes(2623),'the throw sound');
+    assert.deepEqual(f.animations,[net===I.MAGIC_BUTTERFLY_NET?6605:6606]);
     assert.ok(f.sounds.includes(7870),'and its release sound');
     assert.ok(C.H.hidden.has(f.npc),'the released butterfly is gone');
   });
   test('net '+net+' with a jar preserves the captured-creature message and exchange',t=>{
     const f=fixture(t,net,true);f.catchNpc();
-    assert.deepEqual(f.messages,['You catch the creature in a jar.']);
+    assert.deepEqual(f.messages,['You manage to catch the butterfly and place it in a jar.']);
+    assert.ok(f.sounds.includes(2623),'the throw sound');
     assert.equal(f.p.getInventory().getAmount(I.BUTTERFLY_JAR),0);
     assert.equal(f.p.getInventory().getAmount(I.RUBY_HARVEST),1);assert.deepEqual(f.xp,[24]);
     assert.equal(f.graphics.length,0,'a jarred catch has no release graphic');
@@ -58,6 +62,15 @@ for(const net of [I.BUTTERFLY_NET,I.MAGIC_BUTTERFLY_NET]){
   });
 }
 const barehanded=[];
+
+// rsprox 95 and local 101557 (barehanded), local 105662 and 106000 (netted).
+for(const [name,net] of [['a net',I.BUTTERFLY_NET],['bare hands',null]]){
+  test('a sapphire glacialis let go with '+name+' is only released',t=>{
+    const f=fixture(t,net);f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,99).setCurrentLevels(core.Skill.HUNTER,99);
+    Catching.catchNpc({player:f.p,npc:f.npc,npcId:core.NpcIdentifiers.SAPPHIRE_GLACIALIS});
+    assert.deepEqual(f.messages,['You release the sapphire glacialis butterfly.']);
+  });
+}
 
 test('hands15 still reject, while hands25 keep native catch/release text and XP',t=>{
   const f=fixture(t,null);f.catchNpc();
@@ -74,6 +87,7 @@ for(const [name,net] of [['a net',I.BUTTERFLY_NET],['bare hands',null]]){
     const f=fixture(t,net);f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,25).setCurrentLevels(core.Skill.HUNTER,25);
     f.miss();f.catchNpc();
     assert.equal(f.misses(),1);assert.deepEqual(f.messages,[],'a miss says nothing');
+    assert.deepEqual(f.sounds,net?[2623,1999]:[1999],'only a net throw has the throw sound');
     ticks(3);assert.equal(f.walks.length,0);
     ticks(1);assert.equal(f.walks.length,1);assert.equal(f.walks[0].target,f.npc);
     f.walks[0].arrive();assert.equal(f.misses(),2,'missed again on arrival');assert.deepEqual(f.messages,[]);

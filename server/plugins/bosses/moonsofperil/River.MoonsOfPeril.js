@@ -4,7 +4,7 @@
  * Fish from while river_fishing_is_fishing is 0, and then it and the stream's click zones
  * (river_fishing_clickzone) are "Stream" tiles to Align-net in, which sets river_fishing_dir to
  * the zone's lane. As captured, the fish swim down the three lanes (pmoon_fish, two legs of 90
- * and 80 cycles); one that reaches the net's lane is caught - always one bream, a second on a
+ * and 80 cycles, three ticks apart, weaving between the columns on the way); one that reaches the net's lane is caught - always one bream, a second on a
  * skilling roll ("You manage to catch an additional fish!"); 20 Fishing and a big fishing net
  * (Wiki). Fishing stops on walking away, a full inventory, or 30 seconds without a click.
  *
@@ -199,18 +199,27 @@ function process() {
   }
 }
 
-/** A fish sets off down a random lane: its two legs as captured, seen by those fishing there. */
+/**
+ * A fish sets off down a random lane: its two legs as captured, seen by those fishing there. A
+ * spot with `wobble` has the fish start, turn and end in a column of its own choosing each time
+ * (it ends in its lane, where it is caught); `legDelay` is the ticks from the first leg to the
+ * second, and `arrive` the ticks until the fish is at the net.
+ */
 function release(spot, watchers) {
   const s = methodOf(spot);
   const lane = nextLane(spot, s);
   const fish = swimming.get(spot) ?? [];
-  fish.push({ lane, arrives: tick + s.arrive });
+  fish.push({ lane, arrives: tick + (spot.arrive ?? s.arrive) });
   swimming.set(spot, fish);
-  const along = spot.axis === "x" ? [spot.lanes[lane], spot.tile[1]] : [spot.tile[0], spot.lanes[lane]];
-  const points = spot.path.map(([dx, dy]) => new Common.core.Location(along[0] + dx, along[1] + dy, 0));
+  const points = spot.path.map(([dx, dy], index) => {
+    const column = !spot.wobble || index === spot.path.length - 1 ? lane : Common.randomInt(0, spot.lanes.length - 1);
+    const [x, y] = spot.axis === "x" ? [spot.lanes[column], spot.tile[1]] : [spot.tile[0], spot.lanes[column]];
+    return new Common.core.Location(x + dx, y + dy, 0);
+  });
   const legs = [[points[0], points[1], s.legs[0]], [points[1], points[2], s.legs[1]]];
   legs.forEach(([from, to, end], index) => {
-    Common.later(index === 0 ? 0 : 1, () => {
+    // `later` takes a tick at the least.
+    Common.later(index === 0 ? 1 : 1 + (spot.legDelay ?? 0), () => {
       for (const player of watchers) {
         if (!player.isRegistered()) continue;
         Common.projectile(player, from, to, { id: s.fish, start: 0, end, angle: 255, progress: 0, startHeight: 0, endHeight: 0 });

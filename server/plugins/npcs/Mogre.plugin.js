@@ -4,11 +4,12 @@
  * Mogres at Mudskipper Point (docs/mogre.md): a fishing explosive thrown at one of the three
  * Ominous Fishing Spots lures a Mogre out of the water, and it attacks the thrower.
  *
- * Captured (rsprox 464, 3299; see the docs page): the throw (animation 929, graphic 50, sound
- * 2708, the vial's flight) uses one explosive and says "You hurl the shuddering vial into the
- * water..." at once; the blast sounds 3 ticks on; at 5 ticks "...and a Mogre appears!" shows,
- * the hint arrow points at the Mogre and it fights the thrower. While that Mogre is alive a
- * second throw only says "There is already one Mogre attacking you!" and keeps the explosive.
+ * Captured (rsprox 464, 3299, 101150; see the docs page): the throw (animation 929, graphic 50,
+ * sound 2708, the vial's flight) uses one explosive and says "You hurl the shuddering vial into
+ * the water..." at once; the blast sounds 3 ticks on; at 5 ticks "...and a Mogre appears!" shows,
+ * the Mogre surfaces beside the spot shouting, the hint arrow points at it and it fights the
+ * thrower. While that Mogre is alive a second throw only says "There is already one Mogre
+ * attacking you!" and keeps the explosive.
  * Wiki (Fishing explosive): before Skippy and the Mogres is finished the thrower refuses
  * ("Sinister as that fishing spot is..."), and within two squares of the spot they warn
  * themselves aloud. Wiki (Mogre): Lure and Bait do nothing ("Something seems to have scared all
@@ -20,6 +21,7 @@ const EXPLOSIVE_NAME = "Fishing explosive";
 const QUEST_KEY = "skippy_and_the_mogres";
 
 const THROW_ANIMATION = 929; // human_stake2
+const THROW_ANIMATION_DELAY = 1;
 const THROW_GRAPHIC = 50; // vial_launch
 const THROW_GRAPHIC_HEIGHT = 96;
 const VIAL_PROJECTILE = 49; // vial_travel
@@ -27,9 +29,12 @@ const THROW_SOUND = 2708;
 const BLAST_SOUND = 1487;
 const BLAST_SOUND_TICKS = 3;
 const MOGRE_TICKS = 5;
-/** Projectile packet values from the captures: start/end height, arc angle, start progress, launch delay. */
-const VIAL_START_HEIGHT = 163;
-const VIAL_END_HEIGHT = 30;
+/**
+ * Projectile values from the captures: start/end height, arc angle, start progress, launch delay.
+ * The packet's heights (163, 30) are four times the server's.
+ */
+const VIAL_START_HEIGHT = 163 / 4;
+const VIAL_END_HEIGHT = 30 / 4;
 const VIAL_ANGLE = 15;
 const VIAL_PROGRESS = 11;
 const VIAL_LAUNCH_DELAY = 41;
@@ -48,6 +53,22 @@ const ALREADY_ONE_MESSAGE = "There is already one Mogre attacking you!";
 const NOT_YET_MESSAGE = "Sinister as that fishing spot is, why would I want to explode it?";
 const NEAR_SPOT_CHAT = "If this thing explodes, I think I should stand a liiiiittle further away...";
 const SCARED_FISH_MESSAGE = "Something seems to have scared all the fishes away...";
+/** What it shouts as it surfaces: seven lines, about evenly spread over 36 captured Mogres. */
+const SHOUTS = [
+  "Da boom-boom kill all da fishies!",
+  "Human hit me on the head!",
+  "Human scare all da fishies!",
+  "I get you!",
+  "I smack you good!",
+  "Smash stupid human!",
+  "Tasty human!",
+];
+/** Where live's Mogre surfaces for each spot ("x,y" of the spot's loc), as captured. */
+const SURFACE_TILES = new Map([
+  ["2982,3113", [2983, 3113]],
+  ["2996,3106", [2996, 3108]],
+  ["3005,3117", [3004, 3117]],
+]);
 
 let core = null;
 let questApi = null;
@@ -158,7 +179,7 @@ function holdsExplosive(player, itemId) {
 
 function throwVial(player, spot) {
   const { Animation, Graphic, Projectile } = core;
-  player.performAnimation(new Animation(THROW_ANIMATION));
+  player.performAnimation(new Animation(THROW_ANIMATION, THROW_ANIMATION_DELAY));
   player.performGraphic(new Graphic(THROW_GRAPHIC, 0, THROW_GRAPHIC_HEIGHT));
   player.getPacketSender().sendSoundEffect(THROW_SOUND, 1, 0);
   sendSpam(player, HURL_MESSAGE);
@@ -170,11 +191,13 @@ function throwVial(player, spot) {
 }
 
 /**
- * The spot itself is water the Mogre cannot walk out of, so it comes up on the nearest free 2x2
- * of land (estimate: the captures do not show where it stands), the one closest to the player on a tie.
+ * The captured surfacing tile for the spot. For a spot with none (not one of the three at the
+ * Point): the nearest free 2x2 of land (estimate), the one closest to the player on a tie.
  */
-function shoreTile(player, spot) {
+function surfaceTile(player, spot) {
   const { Location, RegionManager } = core;
+  const captured = SURFACE_TILES.get(`${spot.getX()},${spot.getY()}`);
+  if (captured) return new Location(captured[0], captured[1], spot.getZ());
   const area = player.getPrivateArea?.() ?? null;
   let best = null;
   for (let dx = -SHORE_SEARCH; dx <= SHORE_SEARCH; dx++) {
@@ -194,7 +217,7 @@ function shoreTile(player, spot) {
 
 function spawnMogre(player, spot) {
   const { NPC, NpcIdentifiers, World } = core;
-  const npc = new NPC(NpcIdentifiers.MOGRE, shoreTile(player, spot).clone());
+  const npc = new NPC(NpcIdentifiers.MOGRE, surfaceTile(player, spot).clone());
   npc.setOwner(player);
   npc.__skipDefaultRespawn = true;
   npc.onAdd = function onAdd() {
@@ -204,6 +227,7 @@ function spawnMogre(player, spot) {
       World.getRemoveNPCQueue().push(this);
       return;
     }
+    this.forceChat(SHOUTS[Math.floor(Math.random() * SHOUTS.length)]);
     this.getCombat().attack(player);
   };
   mogres.set(player, npc);

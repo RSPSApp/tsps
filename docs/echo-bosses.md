@@ -3,12 +3,14 @@
 A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is asked at the
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's
 Echo. No orb is consumed. All nine encounters exist, with the Wiki's Echo stats and Echo
-equipment rolls. **The Echo Thermonuclear smoke devil and the Echo Amoxliatl fight as live does**,
-from their recordings (Thermy's smoke pools, shot sets, charged special, prayer and enrage:
+equipment rolls. **The Echo Thermonuclear smoke devil, the Echo Amoxliatl, the Echo Kalphite
+Queen and the Echo Dagannoth Kings fight as live does**, from their recordings (Thermy's smoke
+pools, shot sets, charged special, prayer and enrage:
 [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
-phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md)), **and so do the Echo Dagannoth Kings**
-(shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
-[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings)). **The other six are placeholders:**
+phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md); the Queen's attack cycle, piercing
+attack, charge bar and lightning in both forms: [echo-kalphite-queen.md](echo-kalphite-queen.md);
+the Kings' shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
+[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings)). **The other five are placeholders:**
 each fights exactly like its normal boss; their Echo-specific attacks and special mechanics are
 not implemented. A capture of Echo Hunllef exists (below) and is left for a
 follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
@@ -122,7 +124,7 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 
 ## Not implemented
 
-For the six placeholders: Echo special attacks and phases, Echo floors, and anything else the
+For the five placeholders: Echo special attacks and phases, Echo floors, and anything else the
 Wiki describes that the normal fights lack. Whether an Echo kill
 counts toward a Slayer task is unverified; the normal boss's rule applies.
 

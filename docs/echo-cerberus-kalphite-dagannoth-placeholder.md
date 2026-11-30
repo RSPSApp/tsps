@@ -11,12 +11,8 @@ changed. This does not claim parity with the real Echo attack patterns.
   declining the orb prompt still rechecks the normal task requirement. Souls,
   projectiles and firewall belong to the private encounter. Echo death never
   increments the ordinary Cerberus kill count.
-- The Queen retains the normal ground/air phases, molt protection, worker hatching,
-  prayer drain and projectile attacks. Each form is re-dressed as it changes, in its
-  own Echo models and level (see echo-bosses.md), with the Echo HP and
-  the Wiki's separate melee, ranged and magic maxima (38, 35 and 49),
-  including the post-molt HP restore. Only the final form can complete the Echo
-  encounter; it does not award the normal 256-kill tattered head or ordinary KC.
+- The Queen is no longer a placeholder: she fights as the Echo does
+  ([echo-kalphite-queen.md](echo-kalphite-queen.md)).
 - The Echo Dagannoth Kings are no longer a placeholder: they fight as the Leagues V
   recordings and the Wiki's Leagues VI page show (shared hitpoints, one attack cycle,
   rotating prayers, the water creatures' poison, the enrage), in

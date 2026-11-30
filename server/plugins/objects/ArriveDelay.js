@@ -4,8 +4,9 @@
  * acts at once. The core runs an op on the tick after the arrival (MovementQueue), so this is the
  * tick after that. The delayed op runs first thing on its tick, before the player's own clicks and
  * steps, and only if the player is still alive on the same tile and in the same private area.
- * Input during the delay is ignored (osrs-docs), so a handler drops a click on the tick the delayed
- * op is due (isDelayed).
+ * Input during the delay is ignored (osrs-docs): the hook ignoreInputWhenDue registers claims every
+ * world click on the tick the delayed op is due, and a handler drops one that still reaches it
+ * (isDelayed).
  */
 
 /** Each player's last delayed op: the world cycle it was due on. */
@@ -29,4 +30,15 @@ function afterArrival(core, player, action) {
 /** True on the tick a delayed op of the player's was due: that tick's clicks came during the delay. */
 const isDelayed = (core, player) => dueOn.get(player) === core.World.getProcessCycle();
 
-module.exports = { afterArrival, isDelayed };
+/**
+ * Registers the "player:world-input" hook that ignores every world click, a walk click included, on
+ * the tick a delayed op is due, so it neither acts nor closes what the delayed op has just opened.
+ * Each plugin that uses afterArrival calls it from register.
+ */
+function ignoreInputWhenDue(api) {
+  api.onCustomEvent("player:world-input", (input) => {
+    if (isDelayed(api.core, input.player)) input.handled = true;
+  });
+}
+
+module.exports = { afterArrival, isDelayed, ignoreInputWhenDue };

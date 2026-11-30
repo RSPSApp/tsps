@@ -256,11 +256,19 @@ function toggleModes(player) {
     line("auto", AUTO_ATTRIBUTE), () => toggle(player, AUTO_ATTRIBUTE, "auto"));
 }
 
+/** Ours: the wording (group storage's members line); no recording of the horn on a free world. */
+const FREE_WORLD_REFUSAL = "To use this item please login to a members' world.";
+
+/**
+ * One of the horn's options. Wiki (Guardian horn): in Free-to-Play the thrall is still summoned
+ * automatically, but the item's options can't be used.
+ */
 function only(fn) {
   return (event) => {
     if (!active(event.player)) return false;
     event.handled = true;
-    fn(event.player);
+    if (core.WorldDefinition.isMembersWorld()) fn(event.player);
+    else event.player.sendMessage(FREE_WORLD_REFUSAL);
     return true;
   };
 }

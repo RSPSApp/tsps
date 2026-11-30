@@ -139,9 +139,20 @@ test('the Wise Old Man menu only shows cape options the player can use', () => {
     'Can I buy a Quest Point Cape, please?', 'More...',
   ]);
 
+  // The recording offers the hood, not the purchase, to a cape owner.
   const bothNotice = capeMenu(owner);
   filterCapeMenu(bothNotice);
-  assert.equal(bothNotice.options.length, 3);
+  assert.deepEqual(bothNotice.options.map((option) => option.text), [
+    'Can I get another hood for my Quest Point Cape?', 'More...',
+  ]);
+
+  // With no cape option left the More menu is taken directly instead of paging.
+  answers.quests = false;
+  const direct = capeMenu(menuPlayer());
+  direct.options.at(-1).steps = [{ type: 'choice', options: [{ text: 'Could you check my items for junk, please?' }] }];
+  filterCapeMenu(direct);
+  assert.deepEqual(direct.options.map((option) => option.text), ['More...']);
+  assert.equal(direct.direct, true);
   answers.quests = true;
 });
 
@@ -186,11 +197,24 @@ test('the transcript refuses a hood or cape without room, coins or quests', () =
   };
   handleCapeAction(fullEvent);
   assert.deepEqual(full.items, []);
-  assert.equal(fullEvent.box.statement, true);
-  assert.match(fullEvent.text, /enough space/);
-  // The action has already refused; the transcript's sibling check must not repeat it.
+  assert.equal(fullEvent.box, undefined);
+  assert.equal(fullEvent.handled, true);
+  // The transcript's own condition then speaks the refusal.
   assert.equal(answerCapeCondition({
     player: full, definition: { getName: () => 'Wise Old Man' },
+    text: 'If the player has no inventory space:',
+  }), true);
+
+  // One free slot is enough: the hood fills it and no refusal follows.
+  const oneSlot = playerWithInventory(0, 1);
+  const oneSlotEvent = {
+    player: oneSlot, definition: { getName: () => 'Wise Old Man' },
+    text: 'The Wise Old Man hands you a free hood.',
+  };
+  handleCapeAction(oneSlotEvent);
+  assert.deepEqual(oneSlot.items, [[api.core.ItemIdentifiers.QUEST_POINT_HOOD, 1]]);
+  assert.equal(answerCapeCondition({
+    player: oneSlot, definition: { getName: () => 'Wise Old Man' },
     text: 'If the player has no inventory space:',
   }), false);
 
@@ -202,7 +226,9 @@ test('the transcript refuses a hood or cape without room, coins or quests', () =
   handleCapeAction(noRoomEvent);
   assert.deepEqual(noRoom.items, []);
   assert.equal(noRoom.inventory.getAmount(), 99000);
-  assert.match(noRoomEvent.text, /hold them now/);
+  assert.equal(noRoomEvent.box, undefined);
+  assert.match(noRoomEvent.steps[0].npc, /hold them now/);
+  assert.equal(noRoomEvent.steps.at(-1).type, 'end');
 
   const noCoins = playerWithInventory(0, 1);
   const noCoinsEvent = {
@@ -211,7 +237,8 @@ test('the transcript refuses a hood or cape without room, coins or quests', () =
   };
   handleCapeAction(noCoinsEvent);
   assert.deepEqual(noCoins.items, []);
-  assert.match(noCoinsEvent.text, /come back another time/i);
+  assert.match(noCoinsEvent.steps[0].player, /come back another time/i);
+  assert.equal(noCoinsEvent.steps.at(-1).type, 'end');
 
   answers.quests = false;
   const missing = playerWithInventory();
@@ -221,19 +248,28 @@ test('the transcript refuses a hood or cape without room, coins or quests', () =
   };
   handleCapeAction(missingEvent);
   assert.deepEqual(missing.items, []);
-  assert.match(missingEvent.text, /complete every quest/);
+  assert.match(missingEvent.steps[0].npc, /complete every quest/);
   answers.quests = true;
 });
 
 test('the transcript conditions use real space and coin counts', () => {
   answers.quests = true;
+  const full = playerWithInventory(0, 0);
+  handleCapeAction({
+    player: full, definition: { getName: () => 'Wise Old Man' },
+    text: 'The Wise Old Man hands you a free hood.',
+  });
+  assert.equal(answerCapeCondition({
+    player: full, definition: { getName: () => 'Wise Old Man' },
+    text: 'If the player has no inventory space:',
+  }), true);
   assert.equal(answerCapeCondition({
     player: playerWithInventory(0, 1), definition: { getName: () => 'Wise Old Man' },
     text: 'If the player has no inventory space:',
   }), false);
   assert.equal(answerCapeCondition({
     player: playerWithInventory(0, 0), definition: { getName: () => 'Wise Old Man' },
-    text: 'If the player has no inventory space:',
+    text: 'If the player only has one or no inventory space open:',
   }), true);
   assert.equal(answerCapeCondition({
     player: playerWithInventory(99000, 1), definition: { getName: () => 'Wise Old Man' },

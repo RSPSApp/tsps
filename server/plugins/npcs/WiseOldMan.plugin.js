@@ -10,8 +10,9 @@
  *
  * The junk catalogue is the cache's own: enums 2074/2075 map each item enum to the
  * quest DB row it belongs to, and that item enum lists the item ids. An item is
- * offered only when its quest is complete. "Remove All" clears those items from the
- * inventory and every bank tab, matching the interface's own display.
+ * offered only when its quest is complete. "Remove All" shows the confirmation layer;
+ * Confirm then clears those items from every bank tab, as the Wiki and recording 559
+ * show. The members quest enum is skipped on a free-to-play world.
  */
 const QuestRuntime = require("../quests/QuestRuntime");
 
@@ -21,9 +22,14 @@ const WISE_OLD_MAN = "Wise Old Man";
 const FREE_QUEST_ENUM = 2074;
 const MEMBERS_QUEST_ENUM = 2075;
 const TAB_VARBIT = "wom_interface_tab";
+const CONFIRM_LAYER_COMPONENT = 16;
 const REMOVE_ALL_BUTTON = (RECYCLING_INTERFACE << 16) | 26;
 const CONFIRM_BUTTON = (RECYCLING_INTERFACE << 16) | 33;
 const DECLINE_BUTTON = (RECYCLING_INTERFACE << 16) | 34;
+const CONFIRM_LAYER = (RECYCLING_INTERFACE << 16) | CONFIRM_LAYER_COMPONENT;
+const REMOVE_SOUND = 1181;
+const CAPE_OPTION = /another hood for my Quest Point Cape|buy a Quest Point Cape/i;
+const MORE_OPTION = /^more(?:\.\.\.|\u2026)?$/i;
 
 let pluginApi;
 
@@ -37,6 +43,20 @@ function answerCondition(event) {
   if (/^If the player is in a F2P world:$/i.test(event.text)) return !isMembersWorld();
   if (/^If the player is in a members world:$/i.test(event.text)) return isMembersWorld();
   return null;
+}
+
+/**
+ * QuestCape is members-only, so on a free-to-play world this unit hides the two cape
+ * options its menu filter would otherwise remove. With no cape option left, the More
+ * option is taken directly, as the recordings show the cleanup menu without a page turn.
+ */
+function filterCapeOptions(notice) {
+  if (isMembersWorld() || notice?.definition?.getName?.() !== WISE_OLD_MAN || !Array.isArray(notice.options)) return;
+  const before = notice.options.length;
+  notice.options = notice.options.filter((option) => !CAPE_OPTION.test(String(option?.text ?? "")));
+  if (notice.options.length < before && notice.options.length === 1 && MORE_OPTION.test(String(notice.options[0]?.text ?? "").trim())) {
+    notice.direct = true;
+  }
 }
 
 /** The quest a junk-item enum belongs to, from its cache DB row's own quest title. */
@@ -68,7 +88,8 @@ function questComplete(player, quest) {
 function junkItemIds(player) {
   const cache = pluginApi.core.CacheDefinitions;
   const ids = new Set();
-  for (const questEnum of [FREE_QUEST_ENUM, MEMBERS_QUEST_ENUM]) {
+  const questEnums = isMembersWorld() ? [FREE_QUEST_ENUM, MEMBERS_QUEST_ENUM] : [FREE_QUEST_ENUM];
+  for (const questEnum of questEnums) {
     for (const [itemEnum, dbrowRef] of cache.getEnumValues(questEnum)) {
       const quest = questForRow(dbrowRef);
       if (!quest || !questComplete(player, quest)) continue;
@@ -81,84 +102,99 @@ function junkItemIds(player) {
   return ids;
 }
 
-function clearItems(player, ids) {
+/** Clears every junk stack from the player's banks; returns the number of stacks removed. */
+function clearBankItems(player, ids) {
   let removed = 0;
-  const inventory = player.getInventory();
-  for (const id of ids) {
-    const amount = inventory.getAmount(id);
-    if (amount > 0) {
-      inventory.deleteNumber(id, amount);
-      removed += amount;
-    }
-  }
   for (const bank of player.getBanks()) {
     if (!bank) continue;
     for (const id of ids) {
       const amount = bank.getAmount(id);
       if (amount > 0) {
         bank.deleteNumber(id, amount);
-        removed += amount;
+        removed++;
       }
     }
   }
-  if (removed > 0) {
-    inventory.refreshItems();
-    player.getBank(0)?.refreshItems();
-  }
+  if (removed > 0) player.getBank(0)?.refreshItems();
   return removed;
 }
 
-function removeJunk(player) {
-  const removed = clearItems(player, junkItemIds(player));
-  player.sendMessage(removed > 0
-    ? `The Wise Old Man clears ${removed} junk item${removed === 1 ? "" : "s"} from your possessions.`
-    : "You have no junk items for the Wise Old Man to clear.");
+/** Confirm on the recycling interface: the Wiki and recording 559 clear the bank only. */
+function confirmRecycling(player) {
+  const removed = clearBankItems(player, junkItemIds(player));
+  const sender = player.getPacketSender();
+  if (removed > 0) {
+    player.sendMessage(`You have removed ${removed} item${removed === 1 ? "" : "s"}.`);
+    sender.sendSound(REMOVE_SOUND, 1, 0);
+  }
+  sender.sendInterfaceDisplayState(CONFIRM_LAYER, true);
   return removed;
 }
 
 function openRecycling(player) {
+  // The Wiki's Changes section: the Wise Old Man respects a set Bank PIN before his
+  // menu deletes anything. A locked PIN asks first, then reopens through `resume`.
+  const pin = { player, feature: "wise-old-man", resume: () => openRecycling(player) };
+  pluginApi.emitCustomEvent("bank-pin:guard", pin);
+  if (pin.locked) return;
   const sender = player.getPacketSender();
   const tab = pluginApi.core.CacheDefinitions.getVarbitId(TAB_VARBIT);
   if (Number.isInteger(tab)) sender.sendVarbit(tab, 0);
   player.getInventory().refreshItems();
   sender.sendBankSnapshot();
   sender.sendInterface(RECYCLING_INTERFACE);
+  sender.sendInterfaceDisplayState(CONFIRM_LAYER, true);
   player.setInterfaceId?.(RECYCLING_INTERFACE);
+}
+
+/** Runs after the current dialogue step; the chatbox must close before a PIN keypad opens. */
+function later(player, ticks, action) {
+  const { TaskManager, CountdownTask } = pluginApi.core;
+  if (!TaskManager || !CountdownTask) {
+    action();
+    return;
+  }
+  TaskManager.submit(new CountdownTask(player, ticks, action));
 }
 
 /** The transcript's cleanup option. */
 function handleDialogueAction(event) {
   if (event?.definition?.getName?.() !== WISE_OLD_MAN) return;
   if (event.action === "open_interface" && event.target === RECYCLING_TARGET) {
-    openRecycling(event.player);
     event.handled = true;
+    event.end = true;
+    later(event.player, 1, () => openRecycling(event.player));
   }
 }
 
 function handleRecyclingButton(event) {
   if (!event?.player) return false;
-  if (event.buttonId === REMOVE_ALL_BUTTON || event.buttonId === CONFIRM_BUTTON) {
-    removeJunk(event.player);
-    openRecycling(event.player);
+  const sender = event.player.getPacketSender();
+  if (event.buttonId === REMOVE_ALL_BUTTON) {
+    // Recording 559: Remove All only reveals the confirmation layer.
+    sender.sendInterfaceDisplayState(CONFIRM_LAYER, false);
+    return true;
+  }
+  if (event.buttonId === CONFIRM_BUTTON) {
+    confirmRecycling(event.player);
     return true;
   }
   if (event.buttonId === DECLINE_BUTTON) {
-    openRecycling(event.player);
+    sender.sendInterfaceDisplayState(CONFIRM_LAYER, true);
     return true;
   }
   return false;
 }
 
-/** The Remove op on one item graphic: clear every copy of that junk item. */
+/** The Remove op on one item graphic: clear every bank copy of that junk item. */
 function handleRecyclingItem(event) {
   if (!event?.player || event.groupId !== RECYCLING_INTERFACE) return false;
   const itemId = event.itemId ?? event.targetItemId ?? event.sourceItemId;
   if (!Number.isInteger(itemId) || (event.opId ?? event.action) !== 1) return false;
   if (!junkItemIds(event.player).has(itemId)) return false;
-  const removed = clearItems(event.player, [itemId]);
+  const removed = clearBankItems(event.player, [itemId]);
   if (removed > 0) {
-    event.player.sendMessage(`The Wise Old Man clears ${removed} junk item${removed === 1 ? "" : "s"} from your possessions.`);
-    openRecycling(event.player);
+    event.player.sendMessage(`You have removed ${removed} item${removed === 1 ? "" : "s"}.`);
   }
   return removed > 0;
 }
@@ -166,6 +202,7 @@ function handleRecyclingItem(event) {
 function attachWiseOldMan(api) {
   pluginApi = api;
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", filterCapeOptions);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onInterfaceActionButton([REMOVE_ALL_BUTTON, CONFIRM_BUTTON, DECLINE_BUTTON], handleRecyclingButton);
   api.onInterfaceActionClick(handleRecyclingItem);
@@ -174,13 +211,12 @@ function attachWiseOldMan(api) {
 module.exports = {
   name: "WiseOldMan",
   description: "The Wise Old Man's world conditions and Recycling Centre cleanup.",
-  members: true,
   register(api) {
     attachWiseOldMan(api);
   },
 };
 
 module.exports._test = {
-  answerCondition, questForRow, junkItemIds, clearItems, removeJunk, openRecycling,
-  handleDialogueAction, handleRecyclingButton, handleRecyclingItem,
+  answerCondition, filterCapeOptions, questForRow, junkItemIds, clearBankItems, confirmRecycling, openRecycling,
+  handleDialogueAction, handleRecyclingButton, handleRecyclingItem, CONFIRM_LAYER, REMOVE_SOUND,
 };

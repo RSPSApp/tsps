@@ -13,7 +13,8 @@
  * an `after` callback run once the player continues
  * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
- * hand-outs, instead of a chat message, and `after` to run once the player continues past
+ * hand-outs, instead of a chat message, `steps` to replace the box with transcript
+ * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
  * that box. A statement box can also hold its continue for `box.holdTicks` while a scene
  * plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
@@ -496,61 +497,6 @@ function nestOrphanConditions(steps) {
   });
 }
 
-/** Whether a branch contains an option, which makes its condition a gate rather than a post-option check. */
-function containsChoice(steps) {
-  return Array.isArray(steps) && steps.some((step) =>
-    step?.type === "choice" ||
-    containsChoice(step?.steps) ||
-    (Array.isArray(step?.options) && step.options.some((option) => containsChoice(option?.steps))));
-}
-
-/**
- * Rejoin a menu the exporter split around a top-level condition.
- *
- * The Wiki writes one `tselect` with sibling `topt` bullets. A post-option `tcond`
- * between two of them (Wise Old Man's "If the player has no inventory space:") makes
- * the exporter close the first menu and start another. A one-option menu, a run of
- * conditions that hold no options, and a following menu are that one menu: the
- * conditions follow the last option chosen and the later options are its siblings.
- * A condition that holds an option is left alone: it gates that option.
- */
-function mergeSplitMenus(steps) {
-  if (!Array.isArray(steps)) return [];
-  const nodes = steps.map((step) => {
-    if (Array.isArray(step?.options)) {
-      return { ...step, options: step.options.map((option) => ({ ...option, steps: mergeSplitMenus(option.steps || []) })) };
-    }
-    if (Array.isArray(step?.steps)) return { ...step, steps: mergeSplitMenus(step.steps) };
-    return step;
-  });
-  const merged = [];
-  for (let i = 0; i < nodes.length; i++) {
-    const menu = nodes[i];
-    if (menu?.type !== "choice" || menu.options?.length !== 1) {
-      merged.push(menu);
-      continue;
-    }
-    const options = [...menu.options];
-    let j = i + 1;
-    while (j < nodes.length && nodes[j]?.type === "condition" && !containsChoice(nodes[j].steps)) {
-      const guards = [];
-      while (j < nodes.length && nodes[j]?.type === "condition" && !containsChoice(nodes[j].steps)) guards.push(nodes[j++]);
-      const next = nodes[j];
-      if (next?.type !== "choice" || !next.options?.length) {
-        j -= guards.length;
-        break;
-      }
-      const last = options.length - 1;
-      options[last] = { ...options[last], steps: [...(options[last].steps || []), ...guards] };
-      options.push(...next.options);
-      j++;
-    }
-    merged.push(options.length === menu.options.length ? menu : { ...menu, options });
-    i = j - 1;
-  }
-  return merged;
-}
-
 /**
  * The quest start warning ("Before starting this quest, be aware that your combat level is
  * lower than the recommended level of N") sits under this exact wiki condition. Plugins that
@@ -606,7 +552,7 @@ function chooseCondition(run, resolveCondition) {
  * `opts.wrapBranch` can splice bookkeeping steps in front of a chosen branch.
  */
 function flatten(steps, opts = {}) {
-  steps = mergeSplitMenus(nestOrphanConditions(steps));
+  steps = nestOrphanConditions(steps);
   const resolveCondition = typeof opts.resolveCondition === "function" ? opts.resolveCondition : () => null;
   const resolveJump = typeof opts.resolveJump === "function" ? opts.resolveJump : () => null;
   const wrapBranch = typeof opts.wrapBranch === "function" ? opts.wrapBranch : (_chosen, branch) => branch;
@@ -1422,6 +1368,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             return;
           }
           if (message.end) return close();
+          // A handler can replace a message-only step with transcript speech (the
+          // Wiki's refusal lines), then continue the step's own tail.
+          if (Array.isArray(message.steps) && message.steps.length) {
+            return run([...message.steps, ...rest], currentRecord);
+          }
           playedAny = true;
           const [first, second] = Array.isArray(message.box?.items) ? message.box.items : [];
           if (first !== undefined || message.box?.statement === true) {
@@ -1618,7 +1569,6 @@ module.exports = {
   pickVariant,
   aliasKeys,
   flatten,
-  mergeSplitMenus,
   chooseCondition,
   combatLevelCondition,
   skillLevelCondition,

@@ -40,8 +40,11 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   column rewards, the tile banner, and the claim flow (bank for items, a warning for quests).
 - **Tiles**: 48 complete from game events through the league task engine
   (`data/tile-triggers.json`); the 49th is the tutorial.
+- **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
+  minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
+  Wars points.
 
-Coming in later changes: rates, rewards and perks, reward items, Nevet's reward shop and
+Coming in later changes: rewards and perks, reward items, Nevet's reward shop and
 free-to-play worlds. Until then a claim records its slot and hands out only what the grid itself
 does (items, quests, experience boosts).
 

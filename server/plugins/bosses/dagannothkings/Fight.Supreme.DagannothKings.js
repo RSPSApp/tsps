@@ -12,6 +12,7 @@
  */
 const Common = require("./Common.DagannothKings");
 const Hud = require("./Hud.DagannothKings");
+const EchoFight = require("./EchoFight.DagannothKings");
 
 let SupremeMethod = null;
 
@@ -23,8 +24,9 @@ function methodClass() {
       return CombatType.RANGED;
     }
 
-    attackDistance() {
-      return Common.SUPREME_DISTANCE;
+    attackDistance(character) {
+      // The Echo attacks from anywhere in the room (Wiki: aggressive wherever the player stands).
+      return Common.isEchoKing(character) ? Common.ECHO.reach : Common.SUPREME_DISTANCE;
     }
 
     attackSpeed(character) {
@@ -32,12 +34,18 @@ function methodClass() {
     }
 
     start(character, target) {
+      if (Common.isEchoKing(character)) {
+        EchoFight.launch(character, target, "supreme");
+        if (target?.isPlayer?.()) Hud.engaged(character, target);
+        return;
+      }
       character.performAnimation(new Animation(Common.ANIM.supremeRange));
       if (target?.isPlayer?.()) Hud.engaged(character, target);
       Projectile.createProjectile(character, target, Common.PROJECTILE.supreme, 0, 20, 43, 31).sendProjectile();
     }
 
     hits(character, target) {
+      if (Common.isEchoKing(character)) return EchoFight.shotHit(character, target, "supreme", this);
       const victims = [target];
       const at = target.getLocation();
       for (const player of Common.playersAround(character, at, Common.SUPREME_SPLASH_RADIUS, Common.SUPREME_DISTANCE + Common.SUPREME_SPLASH_RADIUS)) {
@@ -49,6 +57,8 @@ function methodClass() {
     }
 
     handleAfterHitEffects(hit) {
+      // The Echo's impact went out with the shot (EchoFight.shotHit).
+      if (Common.isEchoKing(hit.getAttacker?.())) return;
       const target = hit.getTarget?.();
       if (!target || !hit.isAccurate()) return;
       // Captured as an area sound at the target with the projectile's delay.

@@ -11,8 +11,9 @@ The Stronghold of Security lives in `server/plugins/areas/strongholdofsecurity/`
   - floor 3's chest;
   - floor 4's doors, Solztun and the Cradle of Life;
   - the bone chain back up.
-- **The Wiki:** the questions table, the reward coins, and the portals' combat levels.
-- **The cache's map:** the positions the run didn't visit, such as where each up-ladder leads.
+- **The Wiki:** the questions table, the reward coins, the portals' combat levels, and the pages cited below.
+- **The cache's map:** the positions the run didn't visit.
+- **Others:** cited where used below.
 
 Where the capture showed a question or response, its wording replaces the Wiki's, fixing typos such as "muse make sure" and "authentiation".
 
@@ -28,7 +29,7 @@ The doors are Gate of War, Rickety door, Oozing barrier and Portal of Death. The
 
 **Any answer passes.** The door gives that answer's response, and on its continue, opens. The capture shows this for a wrong answer.
 
-**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Rickety Door" or "Portal of Death", as captured. Floors 1 and 3 use their NPC's name, not captured. The lines are "To pass you must answer me this: …", then the options, then the response.
+**The dialogue:** the door speaks as its floor's door NPC: the head (Gate of War 2494, Ricketty door 2495, Oozing barrier 2496, Portal of Death 2497) playing `door_chathead` (4281), under the name "Gate of War", "Rickety Door" or "Portal of Death", as captured (the Gate of War in rsprox 1723). Floor 3 uses its NPC's name, not captured. The lines are "To pass you must answer me this: …", then the options, then the response.
 
 **Passing a door:**
 
@@ -46,11 +47,28 @@ After a question, the move comes on the response's continue.
 - **Down** (Ladder 20785, Ladder 19004, Dripping vine 23706):
   1. the warning (579, "Are you sure you want to climb down?"); `cws_warning_4` (varbit 3854) counts up each time it's shown;
   2. on "Yes": animation 828;
-  3. a tick later: "You climb down the ladder to the next level." and the next floor (2042,5245; 2123,5252; 2358,5215).
+  3. a tick later: the spam line "You climb down the ladder to the next level." and the next floor (2042,5245; 2123,5252; 2358,5215).
 
   "Don't ask me this again" skips the warning from then on. Going down to floor 2 completes the Varrock easy diary task "Enter the second level of the Stronghold of Security".
-- **Up:** the ladders and vine climb as any ladder does (`ladders:climbUp`). Floor 1's go to the surface; the others, floor 4's Boney ladder (23921) included, land beside the ladder down on the floor above. Floor 4's Bone Chain says "You shin up the rope, squeeze through a passage then climb a ladder." and "You climb up the ladder which seems to twist and wind in all directions.", then puts you at 3081,3421.
-- **The portals** ("You enter the portal to be whisked through to the treasure room.") work once the floor's reward is claimed. On floors 1–3 they also work from combat level 26, 51 and 76 (Wiki). Otherwise: "You must have completed this level to take this shortcut." The floor 1 portal therefore opens at combat 26+ before its reward is claimed; that is the Wiki's shortcut, not a bug, and a lower combat level is refused.
+- **Ropes and chains:** floor 1's Spikey chain, floor 2's four Ropes and floor 3's Goo covered vine climb back to the start of their own floor (its arrival tile), as the Stronghold notes say: "All ropes and chains will take you to the start of the level that you are on." (Wiki, Transcript:Stronghold notes, revision 14330815; the Goo covered vine's page, revision 15334176, agrees). They climb as floor 4's Bone Chain does (below), its two spam lines included: animation 828 two ticks after the arrival, the first line a tick later, and the second with the move a tick after that. Bandit-HaxUnit's local rsprox recording 1000342 (revision 227, a Leagues V world, ticks 9879-9883) shows this for floor 2's rope at 2040,5208, with the move to 2042,5245. Ours: the Spikey chain and the Goo covered vine climb as the rope does.
+- **Up:** the ladders and vine climb as any ladder does (`ladders:climbUp`). Floor 1's go to the surface; the others, floor 4's Boney ladder (23921) included, land at the start of the floor above (its arrival tile). The Wiki's Dripping vine page (revision 15334175) has the vine climb "back to the start of the Catacomb of Famine"; the Boney ladder's (revision 15334173) only "back up to the third floor", and floor 2's ladder has no page; Shortest Path's transports (`server/plugins/agent/data/transports.json`) land both on the floor above's start. No rsprox.net capture shows an up-ladder. Floor 4's Bone Chain (rsprox 1723 ticks 10235-10239 and 3275 ticks 887-891): a tick after the arrival the player faces it, a tick later the climb animation (828), a tick later the spam line "You shin up the rope, squeeze through a passage then climb a ladder." and a tick after that "You climb up the ladder which seems to twist and wind in all directions." with the move to 3081,3421. The player is held in place until then. Clicked from beside, it starts on the click's tick: the arrive delay only follows a step (osrs-docs, Delays; rsprox 1044, the Slayer Tower chain).
+- **The portals** (the spam line "You enter the portal to be whisked through to the treasure room.") work once the floor's reward is claimed. On floors 1–3 they also work from combat level 26, 51 and 76 (Wiki). Otherwise floors 1-3 answer "You are not of sufficient experience to take the shortcut through this level." (a player's report on the Wiki, Talk:Portal (Stronghold of Security), revision 14995018), and floor 4 "You must have completed this level to take this shortcut." The floor 1 portal therefore opens at combat 26+ before its reward is claimed; that is the Wiki's shortcut, not a bug, and a lower combat level is refused.
+
+## The dead explorer
+
+The dead explorer (`sos_skelly_bag`, 1860,5240) just inside the entrance gives the Stronghold notes. The texts are the Wiki's Transcript:Dead Explorer (revision 15402476), the order, animation and sound Bandit-HaxUnit's local rsprox recording 1001332 (revision 240, ticks 767-773):
+
+- **Not owning the notes:** on the search, `human_pickpocket` (881), sound 2581, the notes and the message box "You rummage around in the dead explorer's bag....."; then "You find a book of hand written notes.", and the next continue closes the chatbox. Owning counts the unnoted notes in the inventory, worn items and the bank (`Bank.owns`), as for other "only if unowned" items.
+- **Owning them:** the game message "You don't find anything."
+- **Full inventory:** the message box "I'd better make room in my inventory first!"
+- **Timing:** clicked from beside, the search acts on the click's tick, as recorded; walked up to, it waits out the arrive delay (osrs-docs, Delays), and a Search click during it is ignored. Ours: the refusals come at once, before the delay, as the spade's full-inventory line does (rsprox 233/00468 tick 496).
+- **Ours:** a player who owns the notes gets "You don't find anything." whatever their free space (they would get nothing anyway, so asking them to make room would mislead).
+
+## The Stronghold notes
+
+Read on the notes (`sos_stronghold_book`, 9004) opens the indexed book (680) "Stronghold of Security - Notes": a contents page ("Chapters") with seven entries, and 16 pages in all, each chapter starting on a new page with its heading in `#000080`. The title, pages, line breaks and colour follow the Wiki's eight interface images of the item (Stronghold notes (interface, 1-8).png), and the text matches the Wiki's Transcript:Stronghold notes (revision 14330815). The book is `server/plugins/areas/data/stronghold-notes.json`. Bandit-HaxUnit's local rsprox recording 1001332 (revision 240, ticks 777-801) shows a read of the notes: the same 16 pages, the read animation (`human_readbook`) on Read, the page-turn animations, and the stop on close. No recording clicks a contents entry of the notes; rsprox 331 shows another book in the same interface (The Little Book of Embalming) opening the spread its chapter's heading is on.
+
+On a free-to-play world with the `Quests` plugin turned off, the book opens but its buttons do nothing: there only `Quests` registers the indexed book's buttons (`registerQuestWidgets`). Registering them from this plugin would come first, as plugins load in path order, and would drop the skip for bots that `Quests` adds to the quest list's player hooks.
 
 ## Rewards
 
@@ -120,9 +138,17 @@ A new sceptre starts with the most charges the player can hold (Wiki).
 - "You chisel the … into N bone fragments."
 - The charges message with 1 charge left. It is sent as "1 charges", as written in the captured template.
 
+## Combat
+
+Floor 1 (the Vault of War) is multi-combat, and floors 2-4 are single-combat: a `multi-combat` zone in `server/data/definitions/world.json` covers floor 1's map square (Wiki: Stronghold of Security, revision 15402845, and Multicombat area, revision 15307059; in rsprox 1723 `multiway_indicator` stays on throughout floor 1 and goes off on arrival at floor 2).
+
 ## Not modelled
 
-- **Solztun's `sos_brother_found` varbit (5639)** and the dead explorer's notes. His transcript dialogue plays as for any NPC.
-- **Monster aggression** inside the Stronghold.
+- **Solztun's `sos_brother_found` varbit (5639).** His transcript dialogue plays as for any NPC.
 - **The ladder warning's exact varbit meaning:** the capture shows it counting up. The "don't ask" choice is kept server-side.
-- **Messages not captured:** the Cradle when you have no inventory space, and the line when reclaiming boots (written without the emote part).
+- **Messages not captured:** the Cradle when you have no inventory space, the line when reclaiming boots (written without the emote part), and floor 4's portal refusal.
+- **The first door's greeting:** live greets a player at the first Gate of War on their first pass with two door lines ("Greetings Adventurer. This place is kept safe by the spirits within the doors. …" and "Please pass through and begin your adventure, beware of the various monsters that dwell within."), then the player's "Oh my! I just got sucked through that door... what a weird feeling! …" (rsprox 1723 ticks 9506-9512, and 3275 ticks 373-377; Wiki, Transcript:Gate of War, revision 15407387). Here the player passes without it.
+- **The door questions' main-world flow:** the Wiki's door transcripts (Transcript:Gate of War, Rickety door, Oozing barrier and Portal of Death, revisions 15407387, 15407390, 15407394 and 15407396) have a wrong answer lead on to another random question, with only a correct one passing, two random tips (a rumble and screen shake, then a line on Jagex Accounts or on two-factor authentication), and 35 questions, among them "Who is it okay to share my account with?" and "How do I set up two-factor authentication for my Old School RuneScape account?". This module follows the full-run capture, where any answer passes after its response, and has 33 questions. The other questions' wording follows the Wiki's Doors table; the transcripts have some of it corrected (for example "verified" for "varified").
+- **Arrival timing:** counted from the arrival, the doors, the portals, the entrance and the ladders down act a tick earlier than in rsprox 1723 and 3211, which show the arrive delay the ropes and the Bone Chain follow (above).
+- **Floor 4's skeletons** (2520-2526) hit at most 1: the NPC data has no max hit for them, and the Wiki only gives "max hit = 10?" (Skeleton (Stronghold of Security), revision 15215935).
+- **The Notice** (`sos_thankplayers`, 7054, at 2349,5211) does nothing on Read. Live opens a scroll (221) headed "Thanks to the following who made an offering:" with a list of names (rsprox 3211, ticks 643-656).

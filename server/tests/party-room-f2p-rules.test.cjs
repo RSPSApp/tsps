@@ -126,7 +126,9 @@ function freePlayer(name) {
   return player;
 }
 async function openChest(player) {
-  await send(player, { type: 'object_option', id: 26193, x: 3054, y: 3376, clickType: 1 });
+  // The chest stands open after the first Open: Deposit (op 2 of 2418) from then on.
+  const isOpen = core.ObjectManager.objectsAt(new core.Location(3054, 3376, 0)).some((object) => object.getId() === 2418);
+  await send(player, { type: 'object_option', id: isOpen ? 2418 : 26193, x: 3054, y: 3376, clickType: isOpen ? 2 : 1 });
   assert.equal(player.getPacketSender().isSubInterfaceOpen(265), true);
 }
 async function offerCoins(player) {

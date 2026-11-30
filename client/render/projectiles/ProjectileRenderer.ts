@@ -68,6 +68,7 @@ export class ProjectileRenderer {
             programKey,
             program,
             frameCycle,
+            true,
         );
     }
 

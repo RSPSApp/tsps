@@ -284,6 +284,24 @@ test("farming contracts: the guild's own count reaches 1, 10 and 50", (t) => {
   assert.deepEqual(reached(), [true, true, true]);
 });
 
+test("crafting: Ancient essence adds up by amount, any Shayzien (1) piece smithed, the pouches stitched", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const mined = (itemId, amount) => PM.emitCustomEvent("mining:success", { player, itemId, amount });
+  mined(core.ItemIdentifiers.PURE_ESSENCE, 1000);
+  for (let i = 0; i < 249; i++) mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 4);
+  mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 3);
+  assert.equal(done(f, "mine-1000-ancient-essence"), false, "999 mined");
+  mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 1);
+  assert.equal(done(f, "mine-1000-ancient-essence"), true);
+  assert.equal(done(f, "smith-shayzien-1"), false);
+  PM.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: item("Shayzien greaves (1)"), amount: 1, kind: "smith" });
+  assert.equal(done(f, "smith-shayzien-1"), true);
+  assert.equal(done(f, "create-the-colossal-rune-pouch"), false);
+  PM.emitCustomEvent("runecrafting:pouches-stitched", { player });
+  assert.equal(done(f, "create-the-colossal-rune-pouch"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

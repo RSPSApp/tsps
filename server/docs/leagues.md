@@ -2316,6 +2316,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
 - **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
   Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
+- **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
+  not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
+  `runecrafting:pouches-stitched` { player }.
 - **Deeds** (`Actions.LeagueTasks.js`) listen to the events the skills already emit, counted per
   task in `league:task-progress` (task id -> count) until done (a trigger with an `area` counts
   only deeds done on its map there, where the player stands, `league:area-at`; a potion counts by

@@ -61,6 +61,7 @@ function player(attributes = {}, bot = false) {
     sendString(text, uid) { strings.set(uid, text); writes.push([uid, text]); return this; },
     sendSubInterface(uid, group) { mounts.push([uid, group]); return this; },
     sendVarbit(id, value) { varbits.set(id, value); return this; },
+    sendClientScript() { return this; },
     getVarbit: id => varbits.get(id) ?? 0,
     sendMessage(message) { messages.push(message); return this; },
     sendTypedMessage(_type, message) { messages.push(message); return this; },

@@ -14,6 +14,7 @@ let dropPolicy;
 let deathDrop;
 BarrowsEquipment.register({
   core: { Bank },
+  onNpcDialogueCondition() {},
   getBonusManager: () => ({ update() {} }),
   getTaskManager: () => ({ submit() {} }),
   getCombatFactory: () => ({ inCombat: () => false }),

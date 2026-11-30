@@ -802,7 +802,11 @@ test('every quest a cache hint names is a registered quest, or a known missing o
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.Quest.js'))) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8');
     // registerQuest(api, { key, name, ... }) opens the def literal; its name is the first one in it.
-    for (const match of source.matchAll(/registerQuest\(\w+,\s*\{[^]*?\bname:\s*"([^"]+)"/g)) registered.add(match[1]);
+    // The name is a string, or a constant of the file (`name: PAGE` with `const PAGE = "Eagles' Peak"`).
+    for (const match of source.matchAll(/registerQuest\(\w+,\s*\{[^]*?\bname:\s*(?:"([^"]+)"|(\w+))/g)) {
+      const constant = match[2] && new RegExp(`const ${match[2]}\\s*=\\s*"([^"]+)"`).exec(source);
+      if (match[1] ?? constant?.[1]) registered.add(match[1] ?? constant[1]);
+    }
   }
   assert.ok(registered.size > 100, `found ${registered.size} quest definitions`);
   // Quests the server has not got yet; their tracks stay locked until it does.

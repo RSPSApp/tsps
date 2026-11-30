@@ -7599,7 +7599,8 @@
             "Fully implemented in WitchsPotion.plugin.js: registerQuest key witchs_potion, varp 67, the four-ingredient condition answers and the cauldron drink completion.",
             "Rat tails drop from the RAT_NPC_IDS set; eye of newt/onion/burnt meat sourcing is world content not owned by the plugin.",
             "No known gaps in the quest logic; the missing-world-content note (onion spawn / eye-of-newt shop) is a separate shops/spawns task.",
-            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-29, branch fix/witchs-potion-capture-parity from main 338157756: the journal sends the captured OSRS lines, a rat drops a tail even when one is carried, and Hetty's and the player's lines play the captured chat-head animations (RSProx 20260815T221841-59bcb26, 20261014T020026-df49f48). Verified by server/tests/qh-f2p-village-parity.test.cjs, server/tests/chathead-animations.test.cjs and the headless playthrough in docs/quests/witchs-potion/README.md. Not checked on a rendered client. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

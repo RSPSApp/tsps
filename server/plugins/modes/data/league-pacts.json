@@ -23,7 +23,7 @@
     "resets": 2
   },
   "resetTasks": {
-    "_comment": "Pact reset tasks: each gives a reset after its pact point, with the resetEarned line (237/01158: Defeat 3 unique Echo Bosses, the point, then talent_resets_available 2 -> 3 and the line). Wiki: the Hueycoatl's first kill became a reset task on 23 April 2026, and three resets come from echo bosses; which three of the four unique-echo-boss tasks is ours (1, 2 and 3; 3 is the recorded one).",
+    "_comment": "Pact reset tasks: each gives a reset after its pact point, with the resetEarned line (237/01158: Defeat 3 unique Echo Bosses, the point, then talent_resets_available 2 -> 3 and the line). Wiki: the Hueycoatl's first kill became a reset task on 23 April 2026, and three resets come from echo bosses; the three unique-echo-boss tasks that give one are 1, 2 and 3 (237/01140, 01144, 01158, a recording each).",
     "hueycoatl": "defeat-hueycoatl-1-time",
     "tasks": ["defeat-hueycoatl-1-time", "defeat-1-unique-echo-boss", "defeat-2-unique-echo-bosses", "defeat-3-unique-echo-bosses"]
   },
@@ -50,7 +50,8 @@
     "alreadyOpen": { "text": "The Demonic Pacts interface is already open.", "source": "237/01102" },
     "earned": { "text": "<col=229628>Congratulations, you've earned a Demonic Pact! You now have {count} Demonic Pacts to spend.</col>", "source": "237/01103 and twelve more, plural even for 1 to spend" },
     "firstEarned": { "text": "<col=229628>Congratulations, you've earned a Demonic Pact! You now have {count} Demonic Pact to spend.</col>", "source": "237/01098: the first point earned (talent_points_earned 0 -> 1), the only singular in the recordings" },
-    "resetEarned": { "text": "<col=229628>Congratulations, you've earned a Full Pact reset! You now have {count} Full Pact resets</col>", "source": "237/01158 (3 resets; the wording at 1 is not recorded)" },
+    "resetEarned": { "text": "<col=229628>Congratulations, you've earned a Full Pact reset! You now have {count} Full Pact resets</col>", "source": "237/01144 (2 resets), 237/01158 (3)" },
+    "firstResetEarned": { "text": "<col=229628>Congratulations, you've earned a Full Pact reset! You now have {count} Full Pact reset</col>", "source": "237/01140: singular at 1" },
     "resetConfirm": { "text": "Are you sure you want to reset your pacts, this opportunity might not arise again.", "source": "237/01158 (mesbox)" },
     "resetTitle": { "text": "Reset Pacts?", "source": "237/01158 (chatbox_multi_init)" },
     "resetDone": { "text": "Demonic Pacts have been reset, you have {count} points to spend.", "source": "237/01158 (mesbox)" },

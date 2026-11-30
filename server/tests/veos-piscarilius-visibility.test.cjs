@@ -6,6 +6,7 @@ require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
+const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
@@ -62,6 +63,8 @@ function actor(t, xmarks = 6, akd = 0) {
   player.needsPlacement = false;
   const connection = new ClientConnection(channel);
   connection.player = player;
+  // As the server does for a new account or a loaded save, before any login hook.
+  PlayerSave.applyAttributeDefaults(player);
   quest(X_MARKS).setStage(player, xmarks);
   quest(AKD).setStage(player, akd);
   const login = () => {
@@ -131,13 +134,16 @@ test('real quest lifecycle publishes the correct amulet/departure forms and pres
   const backingVar = definition.baseVar;
   const unrelatedBit = 1 << 25;
   f.sender.sendConfig(backingVar, f.sender.getVarp(backingVar) | unrelatedBit);
-  for (const [xmarks, akd, visibility, id] of [
-    [0, 0, 2, 10726], [5, 0, 2, 10726], [6, 0, 1, 10727],
+  for (const [xmarks, akd, visibility, id, sails] of [
+    // Completion alone leaves him plain; the amulet comes with the next sail (rsprox rev 241
+    // 20261016T092607 tick 3759, 20261022T184907 tick 5223).
+    [0, 0, 2, 10726], [5, 0, 2, 10726], [6, 0, 2, 10726], [6, 0, 1, 10727, 'kourend-piscarilius'],
     [6, 11, 1, 10727], [6, 12, 0, undefined], [6, 24, 0, undefined],
     [6, 150, 0, undefined], [6, 0, 1, 10727], [0, 0, 2, 10726],
   ]) {
     quest(X_MARKS).setStage(f.player, xmarks);
     quest(AKD).setStage(f.player, akd);
+    if (sails) PM.emitCustomEvent('ferries:arrived', { player: f.player, route: sails });
     assert.equal(f.sender.getVarbit(PISC_VIS), visibility, `X Marks ${xmarks}, AKD ${akd}`);
     assert.equal(veos.getCurrentDefinition(f.player)?.getId(), id);
     assert.equal(f.sender.getVarp(backingVar) & unrelatedBit, unrelatedBit, 'sibling backing-varp bit survives');
@@ -149,6 +155,30 @@ test('real quest lifecycle publishes the correct amulet/departure forms and pres
   f.login();
   assert.equal(f.sender.getVarbit(PISC_VIS), 0);
   assert.equal(veos.getCurrentDefinition(f.player), undefined);
+});
+
+test('a login on Kourend gives the amulet only to a completion saved before it was kept (real login order)', (t) => {
+  // The amulet is Port Sarim's Veos form 2 for a player who has visited Kourend, plain is 4.
+  const sarim = (f) => f.sender.getVarbit(12148);
+  const loggedIn = (xmarks) => {
+    const f = actor(t, xmarks, 0);
+    f.player.setAttribute('kourend:visited', true);
+    return f;
+  };
+
+  const saved = loggedIn(6);
+  saved.login();
+  assert.equal(sarim(saved), 2, 'a completion from before already showed the amulet');
+  assert.equal(saved.player.getAttribute('x-marks-the-spot:already-met'), 1, 'the visit is sent before X Marks reads it');
+  assert.equal(saved.sender.getVarbit(12152), 1);
+
+  const fresh = loggedIn(5);
+  fresh.login();
+  quest(X_MARKS).complete(fresh.player, { scroll: false });
+  fresh.login();
+  assert.equal(sarim(fresh), 4, 'a relog is not a sail');
+  PM.emitCustomEvent('ferries:arrived', { player: fresh.player, route: 'kourend-piscarilius' });
+  assert.equal(sarim(fresh), 2);
 });
 
 test('one shared dock NPC resolves independently for two real players through changes and login', (t) => {

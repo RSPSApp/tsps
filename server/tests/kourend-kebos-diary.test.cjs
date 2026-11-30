@@ -111,7 +111,7 @@ test("boulder, Forsaken Tower furnace and dark-essence blood runes credit their 
   const p = player(1776, 3880);
   Plugin._test.agilityObstacle({ player: p, objectId: 27990 });
   Plugin._test.agilityObstacle({ player: p, objectId: 27988 });
-  Plugin._test.smelted({ player: p, itemId: I.ADAMANTITE_BAR, furnaceId: 56366 });
+  Plugin._test.smelted({ player: p, itemId: I.ADAMANTITE_BAR, furnaceId: 34591 }); // lovaquest_tower_furnace
   Plugin._test.smelted({ player: p, itemId: I.ADAMANTITE_BAR, furnaceId: 28565 });
   Plugin._test.craftedRunes({ player: p, runeId: I.BLOOD_RUNE, altarId: O.BLOOD_ALTAR });
   Plugin._test.craftedRunes({ player: p, runeId: I.BLOOD_RUNE, altarId: O.ALTAR_83 });

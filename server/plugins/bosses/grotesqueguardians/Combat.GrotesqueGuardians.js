@@ -95,7 +95,8 @@ function methods() {
       this.plan = null;
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
-      if (!fight || fight.stopped || fight.phase === 2 || fight.phase === 4) {
+      // The Echo gargoyles attack on their fight's tick (EchoFight.GrotesqueGuardians.js).
+      if (!fight || fight.stopped || npc.__ggEcho || fight.phase === 2 || fight.phase === 4) {
         character.getCombat().setAttackDelay(2);
         return;
       }
@@ -119,7 +120,7 @@ function methods() {
       }
       if (distance <= 1) {
         npc.performAnimation(new Animation(ids.seqs.dawnSlash));
-        this.plan = [{ style: "melee", delay: 0, max: npc.__ggRoof?.echo ? npc.getCurrentDefinition().getMaxHit() : dawn.meleeMax }];
+        this.plan = [{ style: "melee", delay: 0, max: dawn.meleeMax }];
         return;
       }
       npc.performAnimation(new Animation(ids.seqs.dawnRanged));
@@ -134,8 +135,8 @@ function methods() {
       return 8;
     }
 
-    attackSpeed(character) {
-      return character?.__ggRoof?.echo ? character.getCurrentDefinition().getAttackSpeed() : dawn.attackSpeed;
+    attackSpeed() {
+      return dawn.attackSpeed;
     }
 
     type() {
@@ -153,6 +154,10 @@ function methods() {
       const npc = character?.getAsNpc?.();
       const fight = npc?.__ggFight;
       if (!fight || fight.stopped) return;
+      if (npc.__ggEcho) {
+        character.getCombat().setAttackDelay(2);
+        return;
+      }
       fight.attacks.dusk += 1;
       const { ids } = Common;
       const n = fight.attacks.dusk;
@@ -199,8 +204,8 @@ function methods() {
       return character?.getAsNpc?.()?.__ggFight?.phase === 4 ? 8 : 1;
     }
 
-    attackSpeed(character) {
-      return character?.__ggRoof?.echo ? character.getCurrentDefinition().getAttackSpeed() : dusk.attackSpeed;
+    attackSpeed() {
+      return dusk.attackSpeed;
     }
 
     type() {

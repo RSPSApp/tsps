@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 24 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 52 · untested: 80
+199 quests · ✅ passed: 24 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 54 · untested: 78
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -91,7 +91,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Imp Catcher | untested |  |  |  |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
 | [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
-| [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
+| [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
 | Land of the Goblins | untested |  |  |  |  |
@@ -167,7 +167,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | untested |  |  |  |  |
 | [The Final Dawn](the-final-dawn/README.md) | untested |  |  |  |  |
-| The Forsaken Tower | untested |  |  |  |  |
+| [The Forsaken Tower](the-forsaken-tower/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | The Fremennik Exiles | untested |  |  |  |  |
 | The Fremennik Isles | untested |  |  |  |  |
 | [The Fremennik Trials](fremennik-trials/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-opus-5-5 | 2 |

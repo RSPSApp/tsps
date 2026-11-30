@@ -10074,14 +10074,23 @@
           "wiki": "https://oldschool.runescape.wiki/w/The_Forsaken_Tower",
           "implementedIn": [
             "server/plugins/quests/quests/ForsakenTower.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/forsakentower/State.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Npcs.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Tower.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Basement.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Furnace.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Refinery.ForsakenTower.js",
+            "server/plugins/quests/forsakentower/Pylons.ForsakenTower.js",
+            "docs/quests/the-forsaken-tower/README.md"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/ForsakenTower.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; Kourend puzzle quest, so model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Forsaken Tower' page in npc-dialogues.json carries 15 variants ('the-assembly-talking-to-lady-lovakengj'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The tower puzzle is object-driven; prefer name-based onObjectInteraction hooks.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
+            "2026-11-29, feat/quest-forsaken-tower: rebuilt from two whole revision 242 live runs (rsprox local 1002135, 1002193): live's stages 0-11 (one per tower machine), varps 2066-2069 saved and sent whole, the start prompt, Ignisia's first talk as Undor's gate, the power grid on interface 624 with its solution table, the coolant jugs' measuring puzzle with live's every line, the old notes' riddle over a per-player fluid order and the menu_new table, the refinery, the four-disk pylons with disk items, the hammer by item or talk, the reward scroll as live words it; the Kourend & Kebos diary's tower furnace id; Undor's briefing wording through osrsreboxed-db capture-sources. Verified by server/tests/the-forsaken-tower-capture.test.cjs and docs/quests/the-forsaken-tower/README.md. Not covered: a wrong fluid's and an early furnace light's damage (the Wiki's amounts conflict), the runic altar's and the ancient letter's text (no source)."
           ],
           "taskDetails": [
             {
@@ -25555,9 +25564,13 @@
             "server/plugins/minigames/gauntlet/RunState.Gauntlet.js",
             "server/plugins/minigames/gauntlet/Hunllef.Gauntlet.js",
             "server/plugins/minigames/gauntlet/Rewards.Gauntlet.js",
+            "server/plugins/minigames/gauntlet/Echo.Gauntlet.js",
+            "server/plugins/minigames/gauntlet/EchoHunllef.Gauntlet.js",
+            "server/plugins/combat/specials/CrystalDagger.SpecialAttack.js",
             "server/src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea.ts",
             "docs/gauntlet.md",
-            "server/tests/gauntlet.test.cjs"
+            "server/tests/gauntlet.test.cjs",
+            "server/tests/echo-corrupted-hunllef-drops.test.cjs"
           ],
           "devNotes": [
             "Greenfield. Instanced PvM in Prifddinas: gather resources in the prep phase, craft weapons/armour and food, then fight the Hunllef (with a harder Corrupted Gauntlet). Model the instance on PestControl.plugin.js's PrivateArea/match and a prep-timer state machine.",
@@ -25565,7 +25578,8 @@
             "PR #215 (47b763ce): Gauntlet and Corrupted Gauntlet on the core TemplatedInstanceArea: 7x7 maze, lobby/Bryn, prep timer, resources, singing bowl, Egniol potions, monsters/demi-bosses with Wiki drops, weapons, the Hunllef (style cycle, prayer switch, tornadoes, floor), reward chest, points, stats and scoreboard; see docs/gauntlet.md. Remaining: no Song of the Elves unlock check (empty-handed is the only gate) and the dragon's impact graphic.",
             "Main 3b61a15a8 (6 November 2026): #2431 Items: Implement Mithril seed planting; #2538 Stop reward chests losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-24, main 74609edfe: Gathering timing, XP, shards, messages and sounds follow captures (https://github.com/RSPSApp/tsps/pull/5499, docs/gauntlet.md); Hunllef prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154). Entry remains in-progress per its earlier notes. Existing task statuses are unchanged.",
-            "2026-11-24, #6708: normal, Corrupted and Echo entries durably store carried inventory/equipment and restore exact slots/metadata on exit, death, logout or recovery. Selected Demonic Pacts Flask of Fervour remains usable when carried into a run, with entry cooldown reset (https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); non-League players also receive ordinary item storage (https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames). See docs/gauntlet.md and native tests in server/tests/gauntlet.test.cjs plus server/tests/league-relics-demonic-pacts.test.cjs: delayed/failed writes, stale transfer inputs, real backend reload, both fades and flask activation. Existing task statuses remain; no rendered clients or retail timing capture were used, and supplying an uncarried flask is not claimed."
+            "2026-11-24, #6708: normal, Corrupted and Echo entries durably store carried inventory/equipment and restore exact slots/metadata on exit, death, logout or recovery. Selected Demonic Pacts Flask of Fervour remains usable when carried into a run, with entry cooldown reset (https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); non-League players also receive ordinary item storage (https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames). See docs/gauntlet.md and native tests in server/tests/gauntlet.test.cjs plus server/tests/league-relics-demonic-pacts.test.cjs: delayed/failed writes, stale transfer inputs, real backend reload, both fades and flask activation. Existing task statuses remain; no rendered clients or retail timing capture were used, and supplying an uncarried flask is not claimed.",
+            "2026-11-29: the Leagues VI Echo Corrupted Hunllef replaces its normal-fight placeholder with live's encounter (111 recorded Leagues VI Echo kills; Wiki Corrupted Hunllef (Echo)): arrival at the boss room door with the Echo kit, the triple prayer and Crystalline Severance, two-hit attacks every 4 ticks with the prayer inversion, orange tornadoes on their loop and its own homing ones, live's floor patterns and timing, the re-prayer at 75/50/25%, and the 7-tick death with the Echo death form. Verified by server/tests/gauntlet.test.cjs, echo-corrupted-hunllef-drops.test.cjs and an agent MCP run from the entrance to the kill, the chest, a death and an exit. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -29901,8 +29915,11 @@
             "server/plugins/bosses/grotesqueguardians/Fight.GrotesqueGuardians.js",
             "server/plugins/bosses/grotesqueguardians/Kills.GrotesqueGuardians.js",
             "server/plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians.js",
+            "server/plugins/bosses/grotesqueguardians/Echo.GrotesqueGuardians.js",
+            "server/plugins/bosses/grotesqueguardians/EchoFight.GrotesqueGuardians.js",
             "server/plugins/bosses/data/grotesque-guardians.json",
-            "server/tests/grotesque-guardians.test.cjs"
+            "server/tests/grotesque-guardians.test.cjs",
+            "server/tests/echo-grotesque-guardians.test.cjs"
           ],
           "devNotes": [
             "PR #976: Slayer 75 and task access, a permanent brittle-key rooftop unlock, private paired Dawn/Dusk fights, four phases, rockfall, lightning, energy spheres, trample and final imprisonment are implemented.",
@@ -29913,7 +29930,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4226 Settings: dialogues, messages and switches follow their All Settings rows. #3623 Grotesque Guardians: a Dusk kill counts once in the collection log.",
             "2026-11-24, main 74609edfe: An idle roof warns, then closes after five minutes (https://github.com/RSPSApp/tsps/pull/5606), and live's arrival and fight music play (https://github.com/RSPSApp/tsps/pull/6583). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged.",
             "2026-11-26, issue #6853: the black tourmaline core can be used on Bandos boots to make guardian boots, with live's confirmation box, Yes./No. menu and absorption text (rsprox capture 2225, server/plugins/items/GuardianBoots.plugin.js). Verified by server/tests/guardian-boots.test.cjs and an agent MCP run. Existing task statuses are unchanged.",
-            "2026-11-28, issue #6575: the phase 2 rockfall follows live's timing, spread and falling rocks (first fall 16 ticks after Dawn takes off, then every 15-30; 6-9 ticks to land; not aimed at the player's tile), a knockout shows the stun stars and block animation, and Dawn leaves the roof until phase 3 (rsprox roof recordings). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged."
+            "2026-11-28, issue #6575: the phase 2 rockfall follows live's timing, spread and falling rocks (first fall 16 ticks after Dawn takes off, then every 15-30; 6-9 ticks to land; not aimed at the player's tile), a knockout shows the stun stars and block animation, and Dawn leaves the roof until phase 3 (rsprox roof recordings). Verified by server/tests/grotesque-guardians.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-29: the Leagues VI Echo replaces its normal-fight placeholder with live's encounter (19 recorded Leagues VI Echo kills; Wiki Grotesque Guardians (Echo)): Dusk (Echo) waiting on arrival, his cone and orbs every 6 ticks, Dawn below 90% and Definitely Not Dusk below 60% with their blasts and debris, the phase-2 leap and fling below 30% with echoing flames and fire, the trample, and the kill taking the other two with him before the Echo completion. Verified by server/tests/echo-grotesque-guardians.test.cjs, echo-bosses.test.cjs and an agent MCP run through every phase to the kill; see docs/echo-grotesque-guardians.md. Not covered: Slayer task credit for the Echo kill. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

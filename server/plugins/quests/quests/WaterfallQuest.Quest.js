@@ -887,6 +887,22 @@ module.exports = function registerWaterfallQuest(api) {
     Scenes.closeFade(player);
   }
 
+  /**
+   * A shutdown or tick-error save skips the logout hook, so a player can be saved mid-water.
+   * Nothing is crossing at login: the river strip and both ends of it lose the clipping flag.
+   */
+  function leaveWaterOnLogin({ player }) {
+    const here = player.getLocation();
+    if (here.equals(FLOODED_ROOM)) {
+      player.moveTo(DOWNSTREAM_SHORE);
+      return;
+    }
+    const inRiver = isInRiver(here);
+    if (!inRiver && !here.equals(ROCK_ROUTE_TILE) && !here.equals(ISLAND_LANDING)) return;
+    player.removeFlag(IGNORE_CLIPPING_FLAG);
+    if (inRiver) player.moveTo(ROCK_ROUTE_TILE);
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== ALMERA_NPC_ID || hook !== START_HOOK) return;
     if (stageOf(player) < STAGE_STARTED) {
@@ -1607,4 +1623,5 @@ module.exports = function registerWaterfallQuest(api) {
   api.onObjectRoute(routeWaterfallCrossing);
   api.onWalkRoute(handleWalk);
   api.onPlayerLogin(sendWaterfallVarbits);
+  api.onPlayerLogin(leaveWaterOnLogin);
 };

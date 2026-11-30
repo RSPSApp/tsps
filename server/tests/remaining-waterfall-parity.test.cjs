@@ -580,6 +580,32 @@ test('a teleport out of the water ends the swim or crossing where it lands', () 
   }
 });
 
+test('a login after a save that skipped the logout hook takes the player out of the water', () => {
+  const FLAG = 'movement:ignore-clipping';
+  const logIn = (x, y, z = 0) => {
+    const q = register(), p = player();
+    p.moveTo(new core.Location(x, y, z));
+    p.setFlag(FLAG, true);
+    q.call('onPlayerLogin', { player: p });
+    return p;
+  };
+  for (const [x, y] of [[2512, 3475], [2512, 3473], [2512, 3469]]) {
+    const p = logIn(x, y);
+    assert.ok(p.getLocation().equals(new core.Location(2512, 3476, 0)), `saved at ${y}: back on the north bank`);
+    assert.equal(p.hasFlag(FLAG), false);
+  }
+  // Saved on the arrival tick, before the flag was cleared.
+  for (const [x, y] of [[2512, 3476], [2513, 3468]]) {
+    const p = logIn(x, y);
+    assert.ok(p.getLocation().equals(new core.Location(x, y, 0)), 'already on land: left there');
+    assert.equal(p.hasFlag(FLAG), false);
+  }
+  assert.ok(logIn(2540, 9911, 2).getLocation().equals(new core.Location(2527, 3413, 0)), 'out of the flooded room');
+  const elsewhere = logIn(3222, 3218);
+  assert.ok(elsewhere.getLocation().equals(new core.Location(3222, 3218, 0)));
+  assert.equal(elsewhere.hasFlag(FLAG), true, "other content's flag is left alone");
+});
+
 test('the fall is capped when it lands, after anything that landed first', () => {
   const q = register(), p = player();
   q.call('onObjectInteraction', objectEvent(p, ID.deadTree, 2512, 3465));

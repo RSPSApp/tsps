@@ -206,14 +206,14 @@ const LISTEN_SPEAKER = "Keeper of Keys";
 const LISTEN_PLAYER_ANIMATION = 554;
 const LISTEN_NPC_ANIMATION = 590;
 
-/** "No adventurers are in the northern cave. One adventurer is in the western cave. ..." */
+/** "No adventurers are in the northern cave.<br>One adventurer is in the western cave.<br>..." */
 function adventurerReport() {
   return LISTEN_ORDER.map(([name, side]) => {
     const count = arenas.find((arena) => arena.name === name)?.players().length ?? 0;
     // Captured: "No" and "One". No capture has a cave holding more, so the digits are ours.
     if (count === 1) return `One adventurer is in the ${side} cave.`;
     return `${count === 0 ? "No" : count} adventurers are in the ${side} cave.`;
-  }).join(" ");
+  }).join("<br>"); // one sentence a line (rsprox 3250 ticks 3131 and 3159)
 }
 
 function answerAdventurers(request) {

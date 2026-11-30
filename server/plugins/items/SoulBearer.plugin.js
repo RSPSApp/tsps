@@ -68,8 +68,11 @@ function isEnsouledHead(item) {
 /** Moves up to `wanted` of the head in `slot` into the bank; returns how many the bank took. */
 function bankHead(player, slot, head, wanted) {
   if (head.isPresetItem?.() || head.isUnbankable?.()) return 0;
-  const bank = player.getBank(core.Bank.getTabForItem(player, head.getId()));
-  const copy = head.clone().setAmount(wanted);
+  // Noted heads share the name; the bank only ever holds the real item.
+  const definition = head.getDefinition();
+  const id = definition.isNoted() ? definition.unNote() : head.getId();
+  const bank = player.getBank(core.Bank.getTabForItem(player, id));
+  const copy = head.clone().setId(id).setAmount(wanted);
   const accepted = Math.min(wanted, bank.getAddableAmount(copy));
   if (accepted <= 0) return 0;
   bank.add(copy.setAmount(accepted), false);

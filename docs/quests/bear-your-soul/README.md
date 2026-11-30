@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-29
 tester: agent
 model: claude-sonnet-5-5
-commit: 338157756
+commit: f3e5f4181
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -28,6 +28,8 @@ Newest first.
   around here?" / "Okay, I'll leave."). The text comes from the dialogue dumper.
 - **open** The Key Master's reply to "What voices?" after the repair is in no capture and not on
   the Wiki, so the option ends the conversation as the generated transcript has it.
+- **fixed** Fill banked noted ensouled heads as notes, and the Listen answer did not break after
+  each sentence as live does (review of the PR; focused tests, not a live run).
 - **fixed** The soul bearer reward had no behaviour: Fill, Check, Uncharge, charging with blood
   and soul runes and bank Configure-Charges now work (`server/plugins/items/SoulBearer.plugin.js`).
 - **fixed** The repair swapped the item and finished at once. Live holds the item box for two
@@ -77,6 +79,8 @@ Newest first.
 
 ### 2026-11-29 · agent · claude-sonnet-5-5
 
+- **Code:** the quest plugin as committed in `f3e5f4181`, run on its base (`28baaea26`, then
+  `338157756` for the reward, recovery and relog checks).
 - **Start:** fresh account placed in the Arceuus Library with `::tele` (the only teleport
   command during the miniquest).
 - **Setup:** `::master`, a spade, a dusty key and runes for Falador Teleport. The inventory was

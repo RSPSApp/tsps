@@ -116,6 +116,20 @@ test("Fill banks one ensouled head per charge and keeps the rest", (t) => {
   assert.equal(f.messages.at(-1), Bearer.MESSAGE.noCharges);
 });
 
+test("Fill banks noted heads as the real item", (t) => {
+  const f = actor(t);
+  const item = bearer(f, 5);
+  const head = I.ENSOULED_GOBLIN_HEAD_2;
+  const noted = I.ENSOULED_GOBLIN_HEAD_3; // the note of 13448
+  f.inv.setItem(1, new core.Item(noted, 3));
+  act(f, 0, "Fill");
+  assert.ok(new core.Item(noted).getDefinition().isNoted());
+  assert.equal(bankAmount(f, noted), 0);
+  assert.equal(bankAmount(f, head), 3);
+  assert.equal(f.inv.getAmount(noted), 0);
+  assert.equal(Bearer.charges(item), 2);
+});
+
 test("Fill with no heads costs nothing", (t) => {
   const f = actor(t);
   const item = bearer(f, 5);
@@ -267,6 +281,8 @@ test("after the miniquest he is thanked, and his menus match the capture", (t) =
 });
 
 test("Listen names who is in each cave", (t) => {
+  // Live breaks the answer after every sentence.
+  assert.equal(require("../plugins/bosses/cerberus/Lair.Cerberus.js").adventurerReport().split("<br>").length, 3);
   const f = actor(t);
   assert.equal(talk(f, 3), true);
   assert.deepEqual(walk(f, []), [LISTEN, EMPTY_CAVES]);

@@ -25564,9 +25564,13 @@
             "server/plugins/minigames/gauntlet/RunState.Gauntlet.js",
             "server/plugins/minigames/gauntlet/Hunllef.Gauntlet.js",
             "server/plugins/minigames/gauntlet/Rewards.Gauntlet.js",
+            "server/plugins/minigames/gauntlet/Echo.Gauntlet.js",
+            "server/plugins/minigames/gauntlet/EchoHunllef.Gauntlet.js",
+            "server/plugins/combat/specials/CrystalDagger.SpecialAttack.js",
             "server/src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea.ts",
             "docs/gauntlet.md",
-            "server/tests/gauntlet.test.cjs"
+            "server/tests/gauntlet.test.cjs",
+            "server/tests/echo-corrupted-hunllef-drops.test.cjs"
           ],
           "devNotes": [
             "Greenfield. Instanced PvM in Prifddinas: gather resources in the prep phase, craft weapons/armour and food, then fight the Hunllef (with a harder Corrupted Gauntlet). Model the instance on PestControl.plugin.js's PrivateArea/match and a prep-timer state machine.",
@@ -25574,7 +25578,8 @@
             "PR #215 (47b763ce): Gauntlet and Corrupted Gauntlet on the core TemplatedInstanceArea: 7x7 maze, lobby/Bryn, prep timer, resources, singing bowl, Egniol potions, monsters/demi-bosses with Wiki drops, weapons, the Hunllef (style cycle, prayer switch, tornadoes, floor), reward chest, points, stats and scoreboard; see docs/gauntlet.md. Remaining: no Song of the Elves unlock check (empty-handed is the only gate) and the dragon's impact graphic.",
             "Main 3b61a15a8 (6 November 2026): #2431 Items: Implement Mithril seed planting; #2538 Stop reward chests losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-24, main 74609edfe: Gathering timing, XP, shards, messages and sounds follow captures (https://github.com/RSPSApp/tsps/pull/5499, docs/gauntlet.md); Hunllef prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154). Entry remains in-progress per its earlier notes. Existing task statuses are unchanged.",
-            "2026-11-24, #6708: normal, Corrupted and Echo entries durably store carried inventory/equipment and restore exact slots/metadata on exit, death, logout or recovery. Selected Demonic Pacts Flask of Fervour remains usable when carried into a run, with entry cooldown reset (https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); non-League players also receive ordinary item storage (https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames). See docs/gauntlet.md and native tests in server/tests/gauntlet.test.cjs plus server/tests/league-relics-demonic-pacts.test.cjs: delayed/failed writes, stale transfer inputs, real backend reload, both fades and flask activation. Existing task statuses remain; no rendered clients or retail timing capture were used, and supplying an uncarried flask is not claimed."
+            "2026-11-24, #6708: normal, Corrupted and Echo entries durably store carried inventory/equipment and restore exact slots/metadata on exit, death, logout or recovery. Selected Demonic Pacts Flask of Fervour remains usable when carried into a run, with entry cooldown reset (https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); non-League players also receive ordinary item storage (https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames). See docs/gauntlet.md and native tests in server/tests/gauntlet.test.cjs plus server/tests/league-relics-demonic-pacts.test.cjs: delayed/failed writes, stale transfer inputs, real backend reload, both fades and flask activation. Existing task statuses remain; no rendered clients or retail timing capture were used, and supplying an uncarried flask is not claimed.",
+            "2026-11-29: the Leagues VI Echo Corrupted Hunllef replaces its normal-fight placeholder with live's encounter (111 recorded Leagues VI Echo kills; Wiki Corrupted Hunllef (Echo)): arrival at the boss room door with the Echo kit, the triple prayer and Crystalline Severance, two-hit attacks every 4 ticks with the prayer inversion, orange tornadoes on their loop and its own homing ones, live's floor patterns and timing, the re-prayer at 75/50/25%, and the 7-tick death with the Echo death form. Verified by server/tests/gauntlet.test.cjs, echo-corrupted-hunllef-drops.test.cjs and an agent MCP run from the entrance to the kill, the chest, a death and an exit. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

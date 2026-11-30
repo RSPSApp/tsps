@@ -185,13 +185,6 @@ class HunllefFight {
     npc.setHeadIcon(HEAD_ICON[this.protecting]);
     npc.getMovementQueue().setBlockMovement(true);
     this.run.map.add(npc);
-    if (this.run.echo) {
-      // The normal Corrupted Hunllef; its three style forms share one model, so the Echo
-      // appearance EchoBosses gives this instance holds through every style change.
-      const configure = { player: this.run.player, boss: "corrupted-hunllef", role: "boss", npc, token: this.run.echo.token, configured: false };
-      Shared.api().emitCustomEvent("echo-boss:configure", configure);
-      if (!configure.configured) throw new Error("Echo Hunllef could not be configured");
-    }
     return npc;
   }
 
@@ -271,7 +264,7 @@ class HunllefFight {
 
   attack(player) {
     const { Animation } = Shared.core();
-    this.nextAttack = this.ticks + (this.run.echo ? this.npc.getCurrentDefinition().getAttackSpeed() : ATTACK_SPEED);
+    this.nextAttack = this.ticks + ATTACK_SPEED;
     if (this.underneath(player)) {
       // The stomp is not one of the four attacks before a switch.
       this.npc.performAnimation(new Animation(ANIMATION.STOMP));
@@ -317,10 +310,7 @@ class HunllefFight {
   }
 
   attackCap(prayed, tier) {
-    const normal = MAX_HIT[this.mode][prayed ? "prayed" : "unprayed"][tier];
-    if (!this.run.echo) return normal;
-    // Placeholder-derived caps: Wiki's 85 base hit, normal Corrupted armour/prayer ratios.
-    return Math.floor(normal * this.npc.getCurrentDefinition().getMaxHit() / MAX_HIT.corrupted.unprayed[0]);
+    return MAX_HIT[this.mode][prayed ? "prayed" : "unprayed"][tier];
   }
 
   // -------------------------------------------------------------- tornadoes
@@ -453,4 +443,7 @@ function walkToward(npc, target) {
   movement.addSteps(from.transform(dx, dy));
 }
 
-module.exports = { HunllefFight, IDS, HEAD_ICON, MAX_HIT, TORNADO_DAMAGE, TORNADOES, PATTERNS, armourTier, HITPOINTS };
+module.exports = {
+  HunllefFight, IDS, HEAD_ICON, MAX_HIT, TORNADO_DAMAGE, TORNADOES, PATTERNS, armourTier, HITPOINTS,
+  ANIMATION, ARENA, SIZE, FLOOR_DAMAGE, DISABLE_PRAYER_CHANCE, square, rectangle, randomInt, protects, damage, styleOf, walkToward,
+};

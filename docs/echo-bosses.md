@@ -4,18 +4,19 @@ A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is as
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's
 Echo. No orb is consumed. All nine encounters exist, with the Wiki's Echo stats and Echo
 equipment rolls. **The Echo Thermonuclear smoke devil, the Echo Amoxliatl, the Echo Kalphite
-Queen, the Echo Dagannoth Kings and the Echo Grotesque Guardians fight as live does**, from their
-recordings (Thermy's smoke pools, shot sets, charged special, prayer and enrage:
-[thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's shots, black icicles,
-phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md); the Queen's attack cycle, piercing
-attack, charge bar and lightning in both forms: [echo-kalphite-queen.md](echo-kalphite-queen.md);
-the Kings' shared hitpoints, one attack cycle, rotating prayers, poison and enrage:
-[dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings); Dusk (Echo)'s cone, orbs and echoing
-flames with Dawn and Definitely Not Dusk joining: [echo-grotesque-guardians.md](echo-grotesque-guardians.md)).
-**The other four are placeholders:** each fights exactly like its normal boss; their Echo-specific
-attacks and special mechanics are not implemented. A capture of Echo Hunllef exists (below) and is left for a
-follow-up; the recordings found were not searched exhaustively, so others may exist too. Each
-boss's module and page says what it keeps.
+Queen, the Echo Dagannoth Kings, the Echo Grotesque Guardians and the Echo Corrupted Hunllef
+fight as live does**, from their recordings (Thermy's smoke pools, shot sets, charged special,
+prayer and enrage: [thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md); Amoxliatl's
+shots, black icicles, phase casts, enrage and pools: [amoxliatl.md](amoxliatl.md); the Queen's
+attack cycle, piercing attack, charge bar and lightning in both forms:
+[echo-kalphite-queen.md](echo-kalphite-queen.md); the Kings' shared hitpoints, one attack cycle,
+rotating prayers, poison and enrage: [dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings);
+Dusk (Echo)'s cone, orbs and echoing flames with Dawn and Definitely Not Dusk joining:
+[echo-grotesque-guardians.md](echo-grotesque-guardians.md); the Hunllef's triple prayer, attack
+cycle, tornadoes, floor and two-part death: [echo-corrupted-hunllef.md](echo-corrupted-hunllef.md)).
+**The other three are placeholders:** each fights exactly like its normal boss; their
+Echo-specific attacks and special mechanics are not implemented. The recordings found were not
+searched exhaustively, so others may exist too. Each boss's module and page says what it keeps.
 
 Source: [Echo bosses and echo equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment)
 and each linked boss page.
@@ -64,9 +65,9 @@ space after), then "You have set a new personal best" or else "Duration" (timed 
 the `league_echo_pb_`/`killcount_` varbits. Echo Hunllef first sends the Corrupted Gauntlet's
 own "Corrupted challenge duration" and "Preparation time" lines. It shares the Corrupted personal
 best but adds no Corrupted completion count (live's `total_completed_gauntlet_hm` is unchanged).
-Not sent: Echo Hunllef's death model, because this server's Hunllef (normal fights too) never
-takes its death form (`crystal_hunllef_death_hm`). Its preparation time reads 0:00.00, since the
-Echo run starts at the boss; live's Echo runs spend a few seconds in the start room first.
+Echo Hunllef's death form (`crystal_hunllef_death_hm` with the `league_6_crystal_hunllef_death`
+stub's model) is the `death` role; the fight and its timings are in
+[echo-corrupted-hunllef.md](echo-corrupted-hunllef.md).
 
 | Boss | Echo appearance | Notes |
 |---|---|---|
@@ -126,7 +127,7 @@ preparation and the kit don't, since the Echo run skips the first and supplies t
 
 ## Not implemented
 
-For the four placeholders: Echo special attacks and phases, Echo floors, and anything else the
+For the three placeholders: Echo special attacks and phases, Echo floors, and anything else the
 Wiki describes that the normal fights lack. Whether an Echo kill
 counts toward a Slayer task is unverified; the normal boss's rule applies.
 
@@ -134,7 +135,7 @@ Captures of Echo mechanics, for that follow-up:
 
 | Recording | Fights | Echo-only mechanics recorded |
 |---|---|---|
-| rsprox.net 1158 (rev 237) | 110 Echo Corrupted Hunllef kills | Echo crystals (`crystal_hunllef_crystals_echo_crystals`, 14142) and their hits (`leagues_6_crystal_hunleff_crystals_hit`); Echo ranged and magic projectiles (`leagues_6_crystal_hunleff_range_travel`, `_magic_travel`); an anti-prayer attack (`leagues_6_hunleff_antiprayer_travel`) |
+| rsprox.net 1158 (rev 237) | 111 Echo Corrupted Hunllef kills | Implemented, with the Wiki: see [echo-corrupted-hunllef.md](echo-corrupted-hunllef.md) |
 | rsprox.net 1161 (rev 237) | 31 Echo Thermonuclear smoke devil kills | Implemented: smoke pools, the ranged/magic shot sets, the charged special, its prayer and the enrage ([thermonuclear-smoke-devil.md](thermonuclear-smoke-devil.md)) |
 | rsprox.net 1140 (rev 237) | 6 Echo Amoxliatl kills | Implemented: see [amoxliatl.md](amoxliatl.md) |
 | rsprox.net 89, 86 (rev 227) | Leagues V Echo Dagannoth Kings encounters | Implemented, with the Wiki's Leagues VI page: see [dagannoth-kings.md](dagannoth-kings.md#echo-dagannoth-kings) |

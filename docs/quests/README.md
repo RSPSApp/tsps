@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 25 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 54 · untested: 77
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 27 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 77
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -173,6 +173,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Fremennik Trials](fremennik-trials/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [The Frozen Door](the-frozen-door/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 |  |
 | The Garden of Death | untested |  |  |  |  |
+| [The General's Shadow](the-generals-shadow/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 5 |
 | [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  |  |
 | [The Golem](the-golem/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [The Grand Tree](grand-tree/README.md) | 🔁 needs recheck | 2026-10-29 | agent | claude-haiku-5-5 | 4 |

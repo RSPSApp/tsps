@@ -9,8 +9,12 @@
  * on sets it to 1, the ring of shadows to 2, and taking either off sets it to 0. The uncharged ring
  * of shadows is in the cache's own list of rings that show Viggora, so it counts as the ring of
  * shadows here; no capture shows its value.
+ *
+ * General Khazard's ghost (The General's Shadow) hangs off its own bit, `shadow_maj_visibility`
+ * (varp 976 bit 14), which 226/01694 clears and sets with the same ring changes.
  */
 const VISIBILITY_VARBIT = "shadow_realm_visibility";
+const KHAZARD_VARBIT = "shadow_maj_visibility";
 let core;
 
 function visibility(player) {
@@ -21,12 +25,17 @@ function visibility(player) {
   return 0;
 }
 
-/** Sends the varbit when it changes; the server's own copy resolves the ghosts' Talk-To. */
+/** Sends each varbit when it changes; the server's own copy resolves the ghosts' Talk-To. */
 function sync({ player }) {
-  const id = core.CacheDefinitions.getVarbitId(VISIBILITY_VARBIT);
+  const value = visibility(player);
+  send(player, VISIBILITY_VARBIT, value);
+  send(player, KHAZARD_VARBIT, value > 0 ? 1 : 0);
+}
+
+function send(player, varbit, value) {
+  const id = core.CacheDefinitions.getVarbitId(varbit);
   if (id == null) return;
   const sender = player.getPacketSender();
-  const value = visibility(player);
   if (sender.getVarbit(id) !== value) sender.sendVarbit(id, value);
 }
 

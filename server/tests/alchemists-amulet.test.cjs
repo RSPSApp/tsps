@@ -313,7 +313,9 @@ test('native death preview matches the worn PvP grave exception without spending
         assert.equal(graveItem.meta?.[KEY],pvp?undefined:37,mode);
       }else{
         assert.equal(state.grave,null,mode);
-        assert.ok(kept.some(item=>item.getId()===originalId&&JSON.stringify(item.getMeta())===originalMeta),mode);
+        // Wiki, Ultimate ironman: "Cannot keep any items on death", untradeables included (2d8651372).
+        const keptAmulet=kept.some(item=>item.getId()===originalId&&JSON.stringify(item.getMeta())===originalMeta);
+        assert.equal(keptAmulet,mode!=='ultimate-pvp',mode);
       }
       PM.emitCustomEvent('gravestones:forfeit',{player:f.p});
     }finally{

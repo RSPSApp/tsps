@@ -3,16 +3,17 @@
 /**
  * Mage Arena II's three followers (https://oldschool.runescape.wiki/w/Mage_Arena_II): Justiciar
  * Zachariah (Saradomin), Derwen (Guthix) and Porazdir (Zamorak), summoned by the Enchanted symbol
- * for the player who found them. Only what the Wiki or the live run (rsprox_transcripts/235/03344.txt)
- * gives is built.
+ * for the player who found them. Built from the live run (rsprox capture 3344, rev 235), the Wiki
+ * and the cache's own names; their block, death and melee animations and their hit and death
+ * sounds are in data/definitions/npc-combat-defs.json.
  *
  * As the live run shows them:
- * - Each appears at its own location, inside the Wiki map's 5-tile circle round its spawn point
- *   (measured from its 3x3 centre: the Justiciar's 3 and Derwen's 5 tiles from points 15 and 17),
- *   11-12 tiles from the player: the Justiciar as his spawning form (5977, sequence 7964), 7858 two
- *   ticks later; Derwen as 7513 (sequence 7844), 7859 three ticks later. Area sound 1930 there.
- *   Porazdir's arrival wasn't seen (he came into view later, already walking), so he simply
- *   appears as 7860; cache id 7515 is probably his spawning form, unconfirmed.
+ * - Area sound 1930 plays on the follower's spawn point, and it appears within a few tiles (the
+ *   Justiciar's south-west tile 2 east and 1 north of it, Derwen's 2 west): the Justiciar as his
+ *   spawning form (5977, sequence 7964), 7858 two ticks later; Derwen as 7513 (sequence 7844),
+ *   7859 three ticks later. Porazdir's arrival wasn't seen: his spawning form is the cache's
+ *   ma2_boss_zamorak_spawning (7515) with zamorak_demon_boss_spawn (7842), for that sequence's
+ *   5 ticks (the other two sequences last exactly their recorded 2 and 3).
  * - Each then goes for the player: Derwen cast as he arrived; the Justiciar walked up and cast
  *   unprovoked. The Wiki says "the follower will appear and attack you", though its infoboxes list
  *   only Derwen as aggressive; the run and the Mage Arena II page agree, so all three attack.
@@ -22,20 +23,22 @@
  *   (195 to 185). A splash shows 85 (height 124) with 1656 (the Justiciar) or 227. The hit lands a
  *   tick after the cast.
  * - Derwen's 2nd attack, then every 6th (ticks 5836 and 5872 of a fight from 5830), is projectile
- *   1512 to a tile between him and the player, 2-4 tiles from them; an energy ball
+ *   1512 with sound 822 to a tile between him and the player, 2-4 tiles from them; an energy ball
  *   (ma2_guthix_healer 7514) appears there floor(end / 30) ticks later (end 106: 3, end 86: 2).
  *   One fired 1513 at Derwen 10 ticks after appearing (the other was killed first). Wiki: each
  *   heals him for 5 "every few seconds" and has 20 Hitpoints. Inferred: the target tile (a step of
  *   up to 4 toward him on each axis; matches the second summon, not the first), the heal landing
  *   with its projectile and repeating every 10 ticks, and no cap on balls (the run had one at a time).
- * - Their remains drop for the killer only, with "Untradeable drop: <name>" (npc-drops.json's
- *   always-drop rows).
+ * - Each is removed 5 (the Justiciar) or 3 ticks after its death animation, with a puff (spot
+ *   animation 86, height 124, area sound 1930) on its middle tile, where its remains land for the
+ *   killer only (npc-drops.json's always-drop rows). The run's "Untradeable drop: <name>" is the
+ *   loot drop notification (ValueWarnings), so nothing is sent here.
  *
  * Wiki: only a follower's own god spell hurts it (not its energy balls); god-spell max hits 43,
  * the Justiciar's 26; remains can't be banked and are always lost on death.
  *
- * Also from the Wiki, with no rate, timing or visuals in either source (the run's 20 attacks show
- * none of them), so those are TSPS choices, marked below:
+ * Also from the Wiki, with no rate or timing in either source (the run's 20 attacks show none of
+ * them), so those are TSPS choices, marked below:
  * - melee beside the target (not diagonally), max 16 (the Justiciar's 43): TSPS half the time;
  * - Ice Barrage, "can be dodged by stepping off the square": the spell's own max 30, 32-tick
  *   freeze and impact graphic; accuracy applies and Protect from Magic halves it, as for all their
@@ -43,15 +46,16 @@
  * - Tele Block, lasting "a minute if Protect from Magic is used, rather than two minutes" (read as 2
  *   minutes without: an interpretation), fading when the follower dies; it rolls magic accuracy
  *   (TSPS: the Wiki doesn't say);
- * - Porazdir's energy ball through prayer, "upwards of 30", none from 12 tiles away, with "Porazdir
- *   fires a ball of energy directly linked to his power!"; TSPS: up to 30 beside him falling to
- *   none at 12 tiles, rolled between half that and it;
- * - the Justiciar's shock wave at the player's tile: still there, they're dragged into melee (TSPS:
- *   the nearest free tile beside him) and bound, his sword swinging every 3 ticks.
+ * - Porazdir's energy ball (projectile 1514, ma2_zamorak_proj) through prayer, "upwards of 30",
+ *   none from 12 tiles away, with the red "Porazdir fires a ball of energy directly linked to his
+ *   power!"; TSPS: up to 30 beside him falling to none at 12 tiles, rolled between half that and it;
+ * - the Justiciar's sword swing (7853) sending its wave (1515, wild_zealot_sword_proj) at the
+ *   player's tile: still there, they're dragged into melee (TSPS: the nearest free tile beside him)
+ *   and bound, his sword swinging every 3 ticks.
  * TSPS: one attack in five is one of these specials (on Derwen's turns that aren't his recorded
- * summons), each lands 2 ticks after it's cast (the dodge window), the bind lasts 8 ticks, and they
- * play the follower's attack animation (the energy ball its recorded cast). A dying follower's
- * pending specials don't land.
+ * summons), each lands 2 ticks after it's cast (the dodge window, and the projectiles' flight),
+ * the bind lasts 8 ticks, the Justiciar casts Ice Barrage and Tele Block with wild_zealot_magic2
+ * (7963) and the others with their god-spell cast. A dying follower's pending specials don't land.
  *
  * Not built: a despawn timer ("if the followers are not slain quick enough, they will despawn",
  * no time given). A follower goes when it
@@ -65,10 +69,17 @@ const SPAWN_SOUND = 1930;
 const SPLASH_GRAPHIC = 85;
 const SPLASH_HEIGHT = 124;
 const ATTACK_SPEED = 6;
-const SPAWN_RADIUS = 5;
-/** A follower's 3x3 centre is one tile in from its south-west tile. */
-const CENTRE_OFFSET = 1;
+const SPAWN_SOUND_RADIUS = 10;
+/** Its south-west tile is this near its point (recorded 2 east and 1 north, and 2 west). */
+const SPAWN_OFFSET = 2;
+/** Where nothing that near is free, as far as the Wiki map's squares reach. */
+const SPAWN_FALLBACK_OFFSET = 5;
 const FOLLOWER_SIZE = 3;
+/** The puff a dead follower vanishes in (smokepuff, capture 3344). */
+const DEATH_GRAPHIC = 86;
+const DEATH_GRAPHIC_HEIGHT = 124;
+/** The specials' projectiles (cache ma2_zamorak_proj, wild_zealot_sword_proj); their flight is TSPS's. */
+const SPECIAL_PROJECTILE = Object.freeze({ start: 30, end: 60, startHeight: 100, endHeight: 20 });
 /** Derwen's 2nd attack and every 6th after it summon an energy ball (235/03344). */
 const SUMMON_FIRST = 2;
 const SUMMON_EVERY = 6;
@@ -78,7 +89,6 @@ const HEAL_INTERVAL_TICKS = 10;
 const WATCH_INTERVAL_TICKS = 5;
 /** The Wilderness above ground (the underground half starts at y 9920). */
 const UNDERGROUND_Y = 9920;
-const untradeableDrop = (name) => `<col=ef1020>Untradeable drop: ${name}</col>`;
 // The Wiki's specials. TSPS choices: the chance, the 2-tick landing and the 8-tick bind.
 const SPECIAL_CHANCE = 5;
 const SPECIAL_LAND_TICKS = 2;
@@ -91,7 +101,7 @@ const BARRAGE_FREEZE_TICKS = 32;
 /** Wiki: "upwards of 30", none 12 or more tiles away. */
 const ENERGY_BALL_MAX = 30;
 const ENERGY_BALL_RANGE = 12;
-const ENERGY_BALL_MESSAGE = "Porazdir fires a ball of energy directly linked to his power!";
+const ENERGY_BALL_MESSAGE = "<col=ef1020>Porazdir fires a ball of energy directly linked to his power!";
 /** Wiki: 2 minutes, 1 with Protect from Magic. */
 const TELE_BLOCK_SECONDS = 120;
 const TELE_BLOCK_PROTECTED_SECONDS = 60;
@@ -103,20 +113,25 @@ const TELE_BLOCK_PROTECTED_SECONDS = 60;
  */
 const PROTECTED_DAMAGE_FACTOR = 0.5;
 
-/** Each follower's recorded arrival and god-spell attack. */
+/**
+ * Each follower's arrival and god-spell attack. `castAnim` is what it plays for Ice Barrage and
+ * Tele Block, `specialAnim` and `specialProjectile` for its own special.
+ */
 const COMBAT = Object.freeze({
   saradomin: {
-    spawnAnim: 7964, spawnTicks: 2, special: "shockWave", meleeMaxHit: 43,
+    spawnAnim: 7964, spawnTicks: 2, special: "shockWave", specialAnim: 7853, specialProjectile: 1515, castAnim: 7963,
+    meleeMaxHit: 43,
     magic: { anim: 7962, gfx: 1518, height: 128, sound: 1659, splashSound: 1656, maxHit: 26 },
   },
   guthix: {
-    spawnAnim: 7844, spawnTicks: 3, special: null, meleeMaxHit: 16,
-    summon: { projectile: 1512, start: 30, base: 46, perTile: 10, startHeight: 100, endHeight: 20 },
+    spawnAnim: 7844, spawnTicks: 3, special: null, castAnim: 7849, meleeMaxHit: 16,
+    summon: { projectile: 1512, sound: 822, start: 30, base: 46, perTile: 10, startHeight: 100, endHeight: 20 },
     heal: { projectile: 1513, start: 0, end: 106, angle: 20, startHeight: 10, endHeight: 220 },
     magic: { anim: 7849, gfx: 1511, height: 96, sound: 1653, splashSound: 227, maxHit: 43, drain: "DEFENCE", message: "You feel weakened." },
   },
   zamorak: {
-    spawnAnim: null, spawnTicks: 0, special: "energyBall", meleeMaxHit: 16,
+    spawnAnim: 7842, spawnTicks: 5, special: "energyBall", specialAnim: 7841, specialProjectile: 1514, castAnim: 7841,
+    meleeMaxHit: 16,
     magic: { anim: 7841, gfx: 78, height: 0, sound: 1655, splashSound: 227, maxHit: 43, drain: "MAGIC", message: "You feel your magical powers weaken." },
   },
 });
@@ -215,7 +230,10 @@ function followerOfPlayer(player, follower) {
   return null;
 }
 
-/** A free 3x3 footprint whose centre is within the map's 5-tile circle round the spawn point. */
+/**
+ * A free 3x3 footprint by the follower's point ([x, y]): its south-west tile within SPAWN_OFFSET
+ * of it, or failing that within SPAWN_FALLBACK_OFFSET. Null when nothing there is free.
+ */
 function spawnTile([px, py], random = Math.random) {
   const region = api.getRegionManager();
   const free = (x, y) => {
@@ -226,40 +244,48 @@ function spawnTile([px, py], random = Math.random) {
     }
     return true;
   };
-  const tiles = [];
-  for (let dx = -SPAWN_RADIUS; dx <= SPAWN_RADIUS; dx++) {
-    for (let dy = -SPAWN_RADIUS; dy <= SPAWN_RADIUS; dy++) {
-      const x = px + dx - CENTRE_OFFSET;
-      const y = py + dy - CENTRE_OFFSET;
-      if (dx * dx + dy * dy <= SPAWN_RADIUS * SPAWN_RADIUS && free(x, y)) tiles.push([x, y]);
+  for (const radius of [SPAWN_OFFSET, SPAWN_FALLBACK_OFFSET]) {
+    const tiles = [];
+    for (let x = px - radius; x <= px + radius; x++) {
+      for (let y = py - radius; y <= py + radius; y++) {
+        if (free(x, y)) tiles.push([x, y]);
+      }
+    }
+    if (tiles.length) {
+      const [x, y] = tiles[Math.floor(random() * tiles.length)];
+      return new core.Location(x, y, 0);
     }
   }
-  if (!tiles.length) return null;
-  const [x, y] = tiles[Math.floor(random() * tiles.length)];
-  return new core.Location(x, y, 0);
+  return null;
+}
+
+/** The sound a follower arrives with, on a tile, for everyone near it. */
+function arrivalSound(player, x, y) {
+  core.Sounds.playAreaSound({ soundId: SPAWN_SOUND, x, y, level: 0, radius: SPAWN_SOUND_RADIUS, source: player });
 }
 
 /**
- * The symbol at "visibly shaking": the follower appears at its own spawn tile ([x, y], chosen with
- * spawnTile when the locations rotated). One per spawn point at a time (Wiki: someone else's
- * follower there must despawn first), one of each per player.
+ * The symbol at "visibly shaking": the follower appears by its spawn point ([x, y]). One per spawn
+ * point at a time (Wiki: someone else's follower there must despawn first), one of each per player.
  */
-function summon(player, follower, pointIndex, [x, y]) {
+function summon(player, follower, [px, py]) {
   if (followerOfPlayer(player, follower)) return null;
+  const tile = spawnTile([px, py]);
+  if (!tile) return null;
   const npc = api.spawnNpc({
-    id: follower.npcId, x, y, z: 0,
-    owner: player, wanderRadius: 0, unique: `mage-arena-ii:point:${pointIndex}`,
+    id: follower.npcId, x: tile.getX(), y: tile.getY(), z: 0,
+    owner: player, wanderRadius: 0, unique: `mage-arena-ii:point:${px},${py}`,
   });
   if (!npc) return null;
   const combat = COMBAT[follower.key];
   active.set(npc, { player, follower, combat, attacks: 0, healers: new Set(), bound: false, teleBlockUntil: 0 });
   every(WATCH_INTERVAL_TICKS, () => watch(npc));
-  sound(npc, SPAWN_SOUND);
-  if (follower.spawningId != null) npc.setNpcTransformationId(follower.spawningId);
-  if (combat.spawnAnim != null) npc.performAnimation(new core.Animation(combat.spawnAnim));
-  later(Math.max(1, combat.spawnTicks), () => {
+  arrivalSound(player, px, py);
+  npc.setNpcTransformationId(follower.spawningId);
+  npc.performAnimation(new core.Animation(combat.spawnAnim));
+  later(combat.spawnTicks, () => {
     if (!npc.isRegistered()) return;
-    if (follower.spawningId != null) npc.setNpcTransformationId(-1);
+    npc.setNpcTransformationId(-1);
     if (player.isRegistered()) npc.getCombat().attack(player);
   });
   return npc;
@@ -320,6 +346,7 @@ function ballTile(npc, target) {
 function summonHealer(npc, target, state) {
   const spec = state.combat.summon;
   npc.performAnimation(new core.Animation(state.combat.magic.anim));
+  sound(target, spec.sound);
   const tile = ballTile(npc, target);
   const start = core.Projectile.centreOf(npc);
   const end = spec.base + spec.perTile * start.getDistance(tile);
@@ -394,10 +421,16 @@ function dragTile(npc, target) {
   return free[0] ?? null;
 }
 
+/** A special's projectile from the follower to a tile (a copy, so it lands where the player stood). */
+function specialProjectile(npc, tile, id, homing = null) {
+  const { start, end, startHeight, endHeight } = SPECIAL_PROJECTILE;
+  new core.Projectile(core.Projectile.centreOf(npc), tile, homing, id, start, end, startHeight, endHeight, null).sendProjectile();
+}
+
 /** Ice Barrage at the tile the player stood on: dodged by leaving it (Wiki). */
-function iceBarrage(npc, target) {
+function iceBarrage(npc, target, state) {
   const spell = core.CombatSpells.ICE_BARRAGE.getSpell();
-  npc.performAnimation(new core.Animation(npc.getAttackAnim()));
+  npc.performAnimation(new core.Animation(state.combat.castAnim));
   const aimed = tileOf(target);
   later(SPECIAL_LAND_TICKS, () => {
     if (!stateOf(npc) || !alive(npc) || !target.isRegistered() || !sameTile(target.getLocation(), aimed)) return;
@@ -416,7 +449,7 @@ function iceBarrage(npc, target) {
 
 /** Tele Block: 2 minutes, 1 with Protect from Magic (Wiki), fading when the follower dies. */
 function teleBlock(npc, target, state) {
-  npc.performAnimation(new core.Animation(npc.getAttackAnim()));
+  npc.performAnimation(new core.Animation(state.combat.castAnim));
   later(SPECIAL_LAND_TICKS, () => {
     if (!stateOf(npc) || !alive(npc) || !target.isRegistered() || core.TeleBlock.isBlocked(target)) return;
     if (!magicHit(npc, target, 0).isAccurate()) {
@@ -431,8 +464,9 @@ function teleBlock(npc, target, state) {
 }
 
 /** Porazdir's energy ball: through prayer, up to 30 up close and nothing from 12 tiles (Wiki). */
-function energyBall(npc, target) {
-  npc.performAnimation(new core.Animation(COMBAT.zamorak.magic.anim));
+function energyBall(npc, target, state) {
+  npc.performAnimation(new core.Animation(state.combat.specialAnim));
+  specialProjectile(npc, tileOf(target), state.combat.specialProjectile, target);
   target.sendMessage(ENERGY_BALL_MESSAGE);
   later(SPECIAL_LAND_TICKS, () => {
     if (!stateOf(npc) || !alive(npc) || !target.isRegistered()) return;
@@ -447,8 +481,9 @@ function energyBall(npc, target) {
 
 /** The Justiciar's shock wave at the player's tile: still there, they're pulled beside him and bound (Wiki). */
 function shockWave(npc, target, state) {
-  npc.performAnimation(new core.Animation(npc.getAttackAnim()));
+  npc.performAnimation(new core.Animation(state.combat.specialAnim));
   const aimed = tileOf(target);
+  specialProjectile(npc, aimed, state.combat.specialProjectile);
   later(SPECIAL_LAND_TICKS, () => {
     if (!stateOf(npc) || !alive(npc) || !target.isRegistered() || !sameTile(target.getLocation(), aimed)) return;
     const tile = dragTile(npc, target);
@@ -495,7 +530,7 @@ function chooseAttack(npc, target, state) {
     if (!core.TeleBlock.isBlocked(target)) options.push("teleBlock");
     if (state.combat.special) options.push(state.combat.special);
     const pick = options[core.Misc.randomInclusive(0, options.length - 1)];
-    if (pick === "barrage") iceBarrage(npc, target);
+    if (pick === "barrage") iceBarrage(npc, target, state);
     else if (pick === "teleBlock") teleBlock(npc, target, state);
     else SPECIALS[pick](npc, target, state);
     return null;
@@ -564,18 +599,25 @@ function godSpellOnly({ npc, hit }) {
   if (hit.getSpell?.()?.spellId?.() !== state.follower.spellId) hit.setTotalDamage(0);
 }
 
-/** Its remains only for an owner who doesn't already carry them; the drop is announced as live. */
+/** Its remains only for an owner who doesn't already carry them. */
 function remainsDrop({ player, npc, drops }) {
   const state = stateOf(npc);
   if (!state) return;
   const { follower } = state;
   const index = drops.findIndex((drop) => drop.itemId === follower.remainsId);
   if (index < 0) return;
-  if (MageArenaII.carries(player, follower)) {
-    drops.splice(index, 1);
-    return;
-  }
-  player.sendMessage(untradeableDrop(core.ItemDefinition.forId(follower.remainsId).getName()));
+  if (MageArenaII.carries(player, follower)) drops.splice(index, 1);
+}
+
+/** Wiki and capture 3344: a dead follower goes in a puff, its loot on its middle tile. */
+function dropOnMiddle(where) {
+  const state = stateOf(where.npc);
+  if (!state) return;
+  const centre = core.Projectile.centreOf(where.npc);
+  where.location = centre;
+  const puff = graphic(DEATH_GRAPHIC, DEATH_GRAPHIC_HEIGHT);
+  state.player.getPacketSender().sendGlobalGraphic(puff, centre);
+  arrivalSound(state.player, centre.getX(), centre.getY());
 }
 
 /**
@@ -622,6 +664,12 @@ function loseOnDeath(event) {
   if (isRemains(event.item)) event.keep = false;
 }
 
+/** Wiki: remains are "always lost on death": destroyed, not left on the floor or in a grave. */
+function destroyOnDeath(event) {
+  if (event.shouldDropItems === false) return;
+  if (isRemains(event.item)) event.handled = true;
+}
+
 function remainsDestroyPrompt(prompt) {
   const follower = MageArenaII.followerByRemains(prompt.item?.getId?.());
   if (!follower) return;
@@ -636,12 +684,14 @@ module.exports = function registerFollowers(pluginApi) {
   for (const follower of MageArenaII.getFollowers()) api.registerNpcCombatMethodProvider(follower.npcId, method, { singleton: false });
   api.onNpcHitModify(godSpellOnly);
   api.onCustomEvent("npc-drops:roll", remainsDrop);
+  api.onCustomEvent("npc-drops:location", dropOnMiddle);
   api.onNpcDeath(followerDied);
   api.onPlayerLogout(ownerLeft);
   api.onPlayerDisconnect(ownerLeft);
   api.onPlayerDefeated(ownerDefeated);
   api.onCanBankItem(refuseBank);
   api.onShouldKeepItemOnDeath(loseOnDeath);
+  api.onPlayerDeathItemDrop(destroyOnDeath);
   api.onCustomEvent("destroy-item:prompt", remainsDestroyPrompt);
 };
 
@@ -650,8 +700,8 @@ Object.assign(module.exports, {
   spawnTile,
   dismissFor,
   _test: {
-    COMBAT, SPAWN_RADIUS, active, stateOf, summon, watch, dismiss, dismissFor, followerDied, chooseAttack, createCombatMethod, ballTile, landingTicks,
+    COMBAT, SPAWN_OFFSET, SPAWN_FALLBACK_OFFSET, ENERGY_BALL_MESSAGE, active, stateOf, summon, watch, dismiss, dismissFor, followerDied, chooseAttack, createCombatMethod, ballTile, landingTicks,
     PROTECTED_DAMAGE_FACTOR, rollDamage, magicHit, edgeDistance, besideSide, dragTile, meleeOrMagic, shockWave, teleBlock, iceBarrage, energyBall,
-    godSpellOnly, remainsDrop, refuseBank, loseOnDeath, remainsDestroyPrompt, drain,
+    godSpellOnly, remainsDrop, refuseBank, loseOnDeath, destroyOnDeath, dropOnMiddle, remainsDestroyPrompt, drain,
   },
 });

@@ -293,11 +293,16 @@ test('Draynor east stairs claim the Count room and return to the manor, leaving 
     }, { get: (target, prop) => prop in target ? target[prop] : () => {} });
     require('../plugins/bosses/CountDraynor.plugin').register(api);
     const attrs = new Map();
-    const player = { setAttribute: (key, value) => attrs.set(key, value) };
-    for (const [id, expected, name] of [
-        [core.ObjectIdentifiers.STAIRS_11, [3077, 9772, 0], 'ladders:climbDown'],
-        [core.ObjectIdentifiers.STAIRS_12, [3116, 3356, 0], 'ladders:climbUp'],
+    let from;
+    const player = { setAttribute: (key, value) => attrs.set(key, value), getLocation: () => new core.Location(...from) };
+    // rsprox 105341 (the west column) and 105381 (the east one).
+    for (const [id, stoodAt, expected, name] of [
+        [core.ObjectIdentifiers.STAIRS_11, [3115, 3356, 0], [3077, 9771, 0], 'ladders:climbDown'],
+        [core.ObjectIdentifiers.STAIRS_12, [3077, 9771, 0], [3115, 3356, 0], 'ladders:climbUp'],
+        [core.ObjectIdentifiers.STAIRS_11, [3116, 3356, 0], [3078, 9771, 0], 'ladders:climbDown'],
+        [core.ObjectIdentifiers.STAIRS_12, [3078, 9771, 0], [3116, 3356, 0], 'ladders:climbUp'],
     ]) {
+        from = stoodAt;
         const request = { player, objectId: id, handled: false };
         listeners.get('ladders:climb')(request);
         assert.equal(request.handled, true);
@@ -309,7 +314,7 @@ test('Draynor east stairs claim the Count room and return to the manor, leaving 
     const request = { player, objectId: core.ObjectIdentifiers.LADDER_6, handled: false };
     listeners.get('ladders:climb')(request);
     assert.equal(request.handled, false);
-    assert.equal(climbs.length, 2);
+    assert.equal(climbs.length, 4);
 });
 
 test('Ardougne castle main staircase arrives on walkable landings in both directions', () => {

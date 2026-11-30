@@ -14,7 +14,7 @@
  *   the last reading of any follower (the first Derwen reading compares with the Justiciar's), and
  *   a relocation doesn't forget it.
  * - A reading is the distance to the follower's point on the Wiki's spawn map: the run's three
- *   arrival sounds played on three of its points, and all 59 readings fit the strange device's
+ *   arrival sounds played on three of its points, and all 58 readings fit the strange device's
  *   bands (Wiki Strange_device: ice cold 500+ tiles, very cold 200-499, cold 150-199, warm
  *   100-149, hot 70-99, very hot 30-69) measured to them, with visibly shaking under 15 tiles
  *   (seen at 10-14; incredibly hot from 16).

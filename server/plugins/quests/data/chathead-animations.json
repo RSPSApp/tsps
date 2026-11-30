@@ -1155,7 +1155,18 @@
     "No, sorry, I don't.": 610,
     "OK old monk, what can I do?": 567,
     "Well, I'll do my best.": 588,
-    "I have replaced all the cogs!": 567
+    "I have replaced all the cogs!": 567,
+    "I am in search of a quest.": 588,
+    "What do I need?": 588,
+    "Well, is it ready?": 588,
+    "Yes, I will.": 588,
+    "As nice as that looks, I think I'll give it a miss for now.": 588,
+    "Yes, help me become one with my darker side.": 567,
+    "Great, I'll go and get them.": 567,
+    "I've been looking for those ingredients.": 567,
+    "In fact I have everything!": 567,
+    "I'm practicing and slowly getting better.": 567,
+    "I'm afraid I don't have any of them yet.": 610
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -2717,5 +2728,20 @@
     "Thank you again! And remember to be careful, the cellar is full of strange beasts!": 568,
     "Really..? Wait, listen! Well done, well done! Yes yes yes, you've done it! You ARE clever!": 568,
     "The townsfolk will all be able to know the correct time now! Thank you so much for all of your help! And as promised, here is your reward!": 569
+  },
+  "Hetty": {
+    "What could you want with an old woman like me?": 588,
+    "Hmmm... Maybe I can think of something for you.": 588,
+    "You will need certain ingredients.": 588,
+    "Would you like to become more proficient in the dark arts?": 568,
+    "Okay, I'm going to make a potion to help bring out your darker self.": 568,
+    "You need an eye of newt, a rat's tail, an onion... Oh and a piece of burnt meat.": 589,
+    "So what have you found so far?": 567,
+    "Excellent, can I have them then?": 567,
+    "Ok, now drink from the cauldron.": 567,
+    "How's your magic coming along?": 567,
+    "Good, good.": 567,
+    "Well I can't make the potion without them! Remember... You need an eye of newt, a rat's tail, an onion, and a piece of burnt meat. Off you go dear!": 612,
+    "Well are you going to drink the potion or not?": 614
   }
 }

@@ -1364,7 +1364,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                         // OSRS X-ray menu: when a size-1 NPC is centered on a tile, add all entities at same coords.
                         if (npcSize === 1 && (localSubX & 127) === 64 && (localSubY & 127) === 64) {
-                            const hitMapId = hit.mapId | 0;
+                            const hitMapId = npcEcs.getMapId(ecsId) | 0;
                             const npcWorldSubX = (((hitMapId >> 8) & 0xff) << 13) + localSubX;
                             const npcWorldSubY = ((hitMapId & 0xff) << 13) + localSubY;
                             if (!claimStackedTile(npcWorldSubX, npcWorldSubY, -1 - (npcServerId | 0))) continue;

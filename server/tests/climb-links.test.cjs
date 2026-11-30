@@ -521,3 +521,103 @@ test('Temple of Ikov ordinary return remains available after removing the suppli
     await bootsWalkToReturn(f); await f.click(f.up, 'Climb-up', 12);
     assert.deepEqual(bootsWhere(f.player), [2649, 9805, 0], 'exact return remains available without light');
 });
+
+test('editor inspects the Edgeville ladder using the game climb resolver without changing it', () => {
+    const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
+    RegionManager.loadMapFiles(3083, 3513);
+    const objects = MapObjects.mapObjects.get(MapObjects.getHash(3083, 3513, 0)) ?? [];
+    const ladder = objects.find(object => ObjectDefinition.forId(object.getId()).getName() === 'Ladder');
+    assert.ok(ladder, 'the reported ladder exists in the cache');
+    let endpoint, worldEndpoint;
+    require('../plugins/world/EditModeApi.plugin').register({
+        core: { RegionManager, MapObjects, Location, ObjectDefinition },
+        registerContentEndpoint: (name, handler) => {
+            if (name === 'editor-travel') endpoint = handler;
+            if (name === 'world') worldEndpoint = handler;
+        },
+    });
+    const query = new URLSearchParams({ id: String(ladder.getId()), x: '3083', y: '3513', z: '0' });
+    assert.ok(endpoint, 'travel lookups use the public HTTP/WebRTC content API');
+    assert.equal(endpoint(query, ['npc-spawns']), undefined, 'travel API cannot expose editor-only world resources');
+    assert.equal(endpoint(query, ['templates']), undefined, 'template captures remain development-only');
+    assert.ok(worldEndpoint(new URLSearchParams(), ['templates']).some(template => template.name === 'varrock-tent'));
+    assert.equal(worldEndpoint(new URLSearchParams(), ['templates', 'varrock-tent']).name, 'varrock-tent');
+    const registered = new Set();
+    const production = Server.PRODUCTION;
+    try {
+        Server.PRODUCTION = true;
+        require('../plugins/world/EditModeApi.plugin').register({
+            core: {}, registerContentEndpoint: name => registered.add(name),
+        });
+        assert.deepEqual([...registered], ['editor-travel'], 'only public travel inspection is available in production');
+    } finally { Server.PRODUCTION = production; }
+    const result = endpoint(query, ['object-travel']);
+    const up = result.find(route => /climb.up/i.test(route.actionLabel));
+    assert.ok(up, 'existing Climb-up action has a resolved destination');
+    assert.equal(up.destinations[0].to[2], 1, 'the ladder goes to the first floor');
+    assert.deepEqual(up.destinations[0].to, lands(ladder, ClimbLinks.UP, ladder.getLocation()));
+    assert.equal(up.op, ObjectDefinition.forId(ladder.getId()).getInteractions().indexOf(up.actionLabel) + 1);
+    assert.equal(up.mapDerived, true);
+    assert.equal(MapObjects.get(ladder.getId(), ladder.getLocation(), null), ladder, 'inspection never replaces the source object');
+    assert.deepEqual(endpoint(new URLSearchParams('id=1&x=-1&y=3513&z=0'), ['object-travel']), []);
+    assert.deepEqual(endpoint(new URLSearchParams('id=1&x=3083&y=3513&z=4'), ['object-travel']), []);
+});
+
+
+test('public object travel inspection never loads source, destination, or landing map regions', () => {
+    const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
+    const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
+    let endpoint;
+    const production = Server.PRODUCTION;
+    try {
+        Server.PRODUCTION = true;
+        require('../plugins/world/EditModeApi.plugin').register({
+            core: { RegionManager, MapObjects, ObjectDefinition },
+            registerContentEndpoint: (_name, handler) => { endpoint = handler; },
+        });
+    } finally { Server.PRODUCTION = production; }
+    const query = (id, x, y, z) => new URLSearchParams({ id: String(id), x: String(x), y: String(y), z: String(z) });
+    RegionManager.loadMapFiles(3083, 3513);
+    const sources = [
+        // Ordinary underground search, and a declared landing which skips the search.
+        [14880, 3209, 3216, 0, 3209, 9616],
+        [34865, 1669, 3567, 0, 1800, 9968],
+    ];
+    for (const [id, x, y, z] of sources) mapObject(x, y, z, id);
+    const destinationRegions = sources.map(([, , , , x, y]) => RegionManager.getRegionid(RegionManager.regionIdForTile(x, y)));
+    const destinationLoaded = destinationRegions.map(region => region.isLoaded());
+    // Leave stale map objects in place: loaded state, not their presence, must gate inspection.
+    destinationRegions.forEach(region => region.setLoaded(false));
+    const loadedCount = () => {
+        let count = 0;
+        for (let id = 0; id <= 0xffff; id++) if (RegionManager.getRegionid(id)?.isLoaded()) count++;
+        return count;
+    };
+    const before = loadedCount();
+    const loadMapFiles = RegionManager.loadMapFiles;
+    let loadAttempts = 0;
+    RegionManager.loadMapFiles = () => { loadAttempts++; throw new Error('Public inspection attempted map loading'); };
+    try {
+        const up = endpoint(query(16683, 3083, 3513, 0), ['object-travel']);
+        assert.deepEqual(up[0]?.destinations[0].to, [3082, 3513, 1], 'loaded ladders remain inspectable');
+        for (const [id, x, y, z] of sources) {
+            assert.deepEqual(endpoint(query(id, x, y, z), ['object-travel']), [], 'unloaded underground destinations are not resolved');
+        }
+        // Exercise landing/reach clipping at the edge of a loaded map square too.
+        const edge = new GameObject(16683, new Location(3072, 3456, 0), 10, 0, null);
+        ClimbLinks.landingTile(edge, { x: 3071, y: 3456 }, null, false);
+        for (let x = 0; x <= 16383; x += 192) {
+            for (let y = 0; y <= 16383; y += 192) endpoint(query(1, x, y, 0), ['object-travel']);
+        }
+        for (const input of ['', 'id=1&x=-1&y=3513&z=0', 'id=1&x=3083&y=3513&z=4',
+            'id=1&x=16384&y=0&z=0', 'id=abc&x=1&y=1&z=0', 'id=1&x=1.5&y=1&z=0',
+            'id=999999999999999999999999&x=1&y=1&z=0']) {
+            assert.deepEqual(endpoint(new URLSearchParams(input), ['object-travel']), [], 'malformed input is quietly rejected');
+        }
+        assert.equal(loadAttempts, 0, 'no direct or indirect lazy-loader calls');
+        assert.equal(loadedCount(), before, 'a world-wide grid of public requests does not grow the loaded map');
+    } finally {
+        RegionManager.loadMapFiles = loadMapFiles;
+        destinationRegions.forEach((region, index) => region.setLoaded(destinationLoaded[index]));
+    }
+});

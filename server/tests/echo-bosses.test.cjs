@@ -50,7 +50,8 @@ test('every Echo role dresses its normal boss with the Wiki profile, leaving the
     if (Number.isInteger(profile.defence_level)) assert.equal(npc.getCurrentDefinition().getStats()[2], profile.defence_level);
     assert.deepEqual({ hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] }, before,
       `${entry.normal}'s own definition is untouched`);
-    assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
+    // A death form (the Hunllef's `death`, or any `-death` role) has no actions to keep.
+    if (entry.role !== 'death' && !entry.role.endsWith('-death')) assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
   }
   assert.deepEqual(logs, []);
 });
@@ -71,15 +72,38 @@ test('each Echo wears its stub\'s whole model list without the normal recolours,
   }
   assert.deepEqual(dressed('kalphite-queen', 'air', 'kalphite_flyingqueen').models, stub('league_6_kalphite_flyingqueen').modelIds);
   assert.equal(dressed('kalphite-queen', 'ground', 'kalphite_queen').combatLevel, 499, 'each Queen form its own level');
-  const dusk = dressed('grotesque-guardians', 'dusk-final', 'gargboss_dusk_phase4');
-  assert.equal(dusk.models, undefined, 'the size-6 phase 4 keeps its normal appearance');
-  assert.equal(dusk.name, 'Dusk (Echo)');
+  // As live sends the three Echo gargoyles (Leagues VI recordings, docs/echo-grotesque-guardians.md).
+  assert.deepEqual(dressed('grotesque-guardians', 'dusk', 'gargboss_dusk_phase4'),
+    { name: 'Dusk (Echo)', combatLevel: 656, models: [60406], recolours: [] });
+  assert.deepEqual(dressed('grotesque-guardians', 'dawn', 'gargboss_dawn_spawn'),
+    { name: 'Dawn', combatLevel: 228, models: [60403], recolours: [] });
+  assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk', 'gargboss_dusk_spawn'),
+    { name: 'Definitely Not Dusk', combatLevel: 248, models: [60405], recolours: [] });
+  // And their death forms, as live sends them at the smash: the death stubs' models.
+  assert.deepEqual(dressed('grotesque-guardians', 'dusk-death', 'gargboss_dusk_death').models, [60407]);
+  assert.deepEqual(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').models, [60404]);
+  // Definitely Not Dusk's at the normal death form's own cache level, as live sends it (328), not his profile's 248.
+  assert.equal(stub('gargboss_dusk_death').combatLevel, 328);
+  assert.deepEqual(dressed('grotesque-guardians', 'definitely-not-dusk-death', 'gargboss_dusk_death'),
+    { name: 'Definitely Not Dusk', combatLevel: 328, models: [60407], recolours: [] });
+  assert.equal(dressed('grotesque-guardians', 'dawn-death', 'gargboss_dawn_death').combatLevel, 228, "Dawn's as live sends it");
   // No NPC stub: the single Echo model the League Areas panel draws (leagues_echo_bosses struct).
   assert.deepEqual(dressed('king-black-dragon', 'boss', 'king_dragon'),
     { name: 'King Black Dragon (Echo)', combatLevel: 414, models: [60340], recolours: [] });
   // As live sends her (rsprox.net 1140, 7 of 7): the row's model in place of her body, her 54437, and 60339.
   assert.deepEqual(dressed('amoxliatl', 'boss', 'amoxliatl'),
     { name: 'Amoxliatl (Echo)', combatLevel: 328, models: [60338, 54437, 60339], recolours: [] });
+});
+
+test("Definitely Not Dusk fights with his own Echo profile, not Dawn's (Wiki infobox)", () => {
+  Actors.attach(pluginApi());
+  const npc = spawn('gargboss_dusk_phase2_attacking');
+  Actors.dress(npc, 'grotesque-guardians', 'definitely-not-dusk', true);
+  const stats = npc.getCurrentDefinition().getStats();
+  assert.equal(npc.getMaxHitpoints(), 450);
+  assert.deepEqual([stats[0], stats[1], stats[2], stats[3], stats[4]], [200, 140, 100, 140, 140], 'Attack, Strength, Defence, Ranged, Magic');
+  assert.equal(stats[13], 0, 'magic defence +0, where Dawn has +80');
+  assert.equal(variants.bosses['grotesque-guardians'].profiles.dawn.defence_magic, 80);
 });
 
 test('a form change keeps the damage dealt; an unknown role is refused', () => {
@@ -104,10 +128,26 @@ test('Sessions dresses and marks only its own actors, and completes an encounter
   Sessions.configure(configure);
   assert.equal(configure.configured, true); assert.equal(npc.getAttribute('echo-boss:encounter').token, claim.token); assert.equal(npc.getMaxHitpoints(), 1620);
   const completed = { player, boss: 'cerberus', token: claim.token, npcs: [npc], location: npc.getLocation() };
-  Sessions.completed(completed); Sessions.completed({ ...completed });
+  const again = { ...completed };
+  Sessions.completed(completed); Sessions.completed(again);
+  assert.equal(completed.completed, true, 'answers that it accepted the completion');
+  assert.equal(again.completed, undefined, 'and not a second time');
   assert.equal(events.filter(row => row.name === 'echo-boss:credited').length, 1);
   assert.equal(events.find(row => row.name === 'echo-boss:credited').event.killCount, 1);
   Sessions.release({ player, token: claim.token }); assert.equal(Sessions.sessions.has(player), false);
+});
+
+test("Sessions refuses a dead player's completion and answers so", () => {
+  const api = pluginApi(); Actors.attach(api); Loot.attach(api); Sessions.attach(api);
+  const player = leaguePlayer('EchoDead'), claim = { player, boss: 'cerberus', token: null };
+  Sessions.claim(claim); assert.ok(claim.token);
+  const npc = spawn('cerberus_attacking');
+  Sessions.configure({ player, boss: 'cerberus', role: 'boss', npc, token: claim.token, configured: false });
+  player.getHitpoints = () => 0;
+  const completed = { player, boss: 'cerberus', token: claim.token, npcs: [npc], location: npc.getLocation() };
+  Sessions.completed(completed);
+  assert.notEqual(completed.completed, true);
+  Sessions.release({ player, token: claim.token });
 });
 
 test('an Echo timed from its spawn: timeFromNow restarts the time as it is configured (rsprox.net 1140)', (t) => {
@@ -126,6 +166,18 @@ test('an Echo timed from its spawn: timeFromNow restarts the time as it is confi
   Sessions.completed({ player, boss: 'amoxliatl', token: claim.token, npcs: [npc], location: npc.getLocation() });
   assert.equal(events.find(row => row.name === 'echo-boss:credited').event.ticks, 99);
   Sessions.release({ player, token: claim.token });
+  // A completion that waits on the death (Echo Dusk's 7 ticks) is timed to the tick the fight ended.
+  const second = { player, boss: 'amoxliatl', token: null };
+  Sessions.claim(second);
+  const echo = spawn('amoxliatl');
+  Sessions.configure({ player, boss: 'amoxliatl', role: 'boss', npc: echo, token: second.token, configured: false, timeFromNow: true });
+  cycle += 129;
+  const endedAt = cycle;
+  cycle += 7;
+  events.length = 0;
+  Sessions.completed({ player, boss: 'amoxliatl', token: second.token, npcs: [echo], location: echo.getLocation(), endedAt });
+  assert.equal(events.find(row => row.name === 'echo-boss:credited').event.ticks, 129);
+  Sessions.release({ player, token: second.token });
 });
 
 test('Echo equipment: listed rate, guarantee at twice it, boss rare multiplier once, received never re-guaranteed', () => {

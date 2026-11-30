@@ -20,6 +20,7 @@
  * fight is restarted by re-entering the trapdoor; clicking out of the conversation replays it ("treachery-revealed-
  * glough-s-pet-when-clicking-out-of-the-cutscene").
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { startTranscript } = require("../QuestRuntime");
 
@@ -149,7 +150,7 @@ module.exports = function createDemonEncounter(api, { onDefeated } = {}) {
         scene.owner.getPacketSender().sendSoundEffect(DEMON_ATTACK_SOUND, 1, DEMON_REVEAL_DELAY);
       }
       scenes.camera(scene.owner, [2487, 9866, 600], [2475, 9863, 300], { rate: 232, rate2: 232 });
-      scene.owner.getPacketSender().sendCameraShake(0, 6, 6, 2);
+      CameraShake.send(scene.owner.getPacketSender(), "atmospheric", 0, 6, 6, 2);
       scenes.later(scene, 5, () => scenes.walk(scene.glough, GLOUGH_RETREAT));
     };
   }

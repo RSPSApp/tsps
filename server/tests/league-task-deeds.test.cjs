@@ -328,6 +328,32 @@ test("silk sold into the Civitas silk stall's shop counts, as live (rsprox 1098)
   assert.ok(done(f, "sell-some-silk-to-a-silk-trader"));
 });
 
+test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only where the task says", (t) => {
+  const away = pactsCharacter(t);
+  const emit = (f, name, payload = {}) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit(away, "regicide:trap-passed", { trap: "pass" });
+  assert.equal(done(away, "cross-a-trap-in-isafdar"), true);
+  assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
+  emit(away, "regicide:trap-passed", { trap: "tripwire" });
+  assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
+  assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
+  emit(away, "chests:opened", { chest: "Chest", key: "moon" });
+  assert.equal(done(away, "open-the-varlamore-moon-chest"), true);
+  assert.equal(done(away, "open-a-chest-with-the-moon-key"), true);
+  const bowl = { skill: core.Skill.CRAFTING, itemId: item("Unfired bowl"), amount: 1, kind: "pottery" };
+  emit(away, "skills:produced", bowl);
+  emit(away, "dairy-cow:cowbell-stolen");
+  assert.equal(done(away, "craft-some-pottery-in-sophanem"), false, "shaped elsewhere");
+  assert.equal(done(away, "steal-a-cow-bell-in-rellekka"), false, "stolen elsewhere");
+  const sophanem = pactsCharacter(t, [3297, 2783, 0], [6]);
+  emit(sophanem, "skills:produced", bowl);
+  assert.equal(done(sophanem, "craft-some-pottery-in-sophanem"), true);
+  const rellekka = pactsCharacter(t, [2678, 3698, 0], [8]);
+  emit(rellekka, "dairy-cow:cowbell-stolen");
+  assert.equal(done(rellekka, "steal-a-cow-bell-in-rellekka"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

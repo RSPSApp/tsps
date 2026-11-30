@@ -67,6 +67,8 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   afresh at each summon, which the server cannot send, so Change-outfit calls a fresh guardian that
   looks the same. Echo Cuthbert is not in the cache. Ours: the ranged and magic reach, an automatic
   summon needing the horn carried, "(Disabled)", and the refusal where thralls are refused.
+  On a free-to-play world the horn's options only refuse, with live's members-item line (chat
+  type 4, rsprox 3205); the automatic summon still works (Wiki, Guardian horn).
 - **Boosts**: 4x Guardians of the Rift abyssal pearls and Penance Queen kill count; the Queen's
   wave 10 honour bonus is boosted like the other waves'.
 - **Thousand-Dragon Ward**: also stops swamp decay (areas/SwampDecay, rsprox 1635 and 1638) and

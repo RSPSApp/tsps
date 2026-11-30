@@ -40,8 +40,7 @@ const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(),
 const group = (f) => f.player.getPacketSender().getChatboxGroupId();
 // Game messages: live also logs each dialogue line to the chat ("Name|text", ChatType.DIALOGUE), which are not these.
 const messages = (f) => {
-  const { DIALOGUE } = require("../dist/plugins/PluginManager").PluginManager.getCoreApi().ChatType;
-  return f.messages.filter((m) => m.type !== DIALOGUE).map((m) => String(m.text));
+  return f.messages.filter((m) => m.type !== h.core.ChatType.DIALOGUE).map((m) => String(m.text));
 };
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 

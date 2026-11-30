@@ -69,7 +69,7 @@ function give(player, id, amount) {
   const inventory = player.getInventory();
   const stacks = core().ItemDefinition.forId(id).isStackable();
   if (inventory.getFreeSlots() > 0 || (stacks && inventory.getAmount(id) > 0)) {
-    inventory.add(new (core().Item)(id, amount));
+    inventory.add(new (core().Item)(id, amount), false);
   } else {
     core().ItemOnGroundManager.registerNonGlobals(player, new (core().Item)(id, amount), player.getLocation().clone());
   }
@@ -155,7 +155,7 @@ function tag({ player }) {
   if (clue != null) give(player, clue, 1);
   if (slotsForExtra > 0) {
     const [extra] = weighted(DATA.extra, 1);
-    inventory.add(new (core().Item)(extra, 1));
+    inventory.add(new (core().Item)(extra, 1), false);
     player.sendMessage(message("awardedExtra", { ...values, extra: itemName(extra) }));
   } else {
     player.sendMessage(message("awarded", values));
@@ -179,7 +179,7 @@ function payFee(player) {
   watchPaid(player);
   player.sendMessage(message("paid"));
   if (!ownsLootingBag(player)) {
-    inventory.add(new (core().Item)(DATA.lootingBags[0], 1));
+    inventory.add(new (core().Item)(DATA.lootingBags[0], 1), false);
     player.sendMessage(message("bagGiven"));
   }
   inventory.refreshItems();

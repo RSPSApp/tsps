@@ -381,6 +381,20 @@ test("a cape dyed the task's colour (rsprox 1098)", (t) => {
   assert.equal(done(f, "dye-a-cape-purple"), true);
 });
 
+test("Pirate Jackie's snapdragon and full Mort'ton sanctity (rsprox 1102, 1846)", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const bought = (shop, name) => PM.emitCustomEvent("omnishop:bought", { player, shop, itemId: item(name), amount: 1 });
+  bought("another_shop", "Snapdragon");
+  bought("agilityarena_rewards_newshop", "Coins");
+  assert.equal(done(f, "buy-a-snapdragon-from-pirate-jackie-the-fruit"), false);
+  bought("agilityarena_rewards_newshop", "Snapdragon");
+  assert.equal(done(f, "buy-a-snapdragon-from-pirate-jackie-the-fruit"), true);
+  assert.equal(done(f, "achieve-100-shades-of-mort-ton-sanctity"), false);
+  PM.emitCustomEvent("shades-of-mortton:full-sanctity", { player });
+  assert.equal(done(f, "achieve-100-shades-of-mort-ton-sanctity"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

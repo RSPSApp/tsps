@@ -1128,9 +1128,13 @@ Animal Wrangler's Hunter and cooking ones) do not.
   enhancements (`miscellania:rules`); the workers cost half the coins for the same work, gather
   twice as much (every resource doubled; the easy clue stays as rolled: ours), and approval is held
   at its maximum (127, 100%). Managing it anywhere counts as a visit (`visiting`), so the subjects'
-  30 days without a visit run from the last login or use of the item. Not here:
-  the hourly cycle and its 37,500 coins an hour once the coffers hold 375,000; the kingdom keeps
-  its daily cycle.
+  30 days without a visit run from the last login or use of the item. The kingdom is paid and
+  works every hour (`periodMs`), hours spent offline included, each as much as a day at the full
+  wage; at half price the coffers give up the usual tenth, at most 37,500 an hour, from 375,000
+  held (Wiki "Pocket kingdom (item)"). Ours: the first hour counts from the first time the item's
+  kingdom is brought up to date (a day or so still owed by the daily rule when the relic is taken
+  is not paid), and like the daily cycle it is brought up to date when asked
+  (a login, the item, a visit), not on a timer.
 
 ### The clue and Slayer relics
 
@@ -2650,8 +2654,7 @@ Most task triggers (see Tasks), the Echo bosses themselves (and so three of the 
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
-Of the relics, the remaining Overgrown crop types and Pocket Kingdom's hourly cycle are their own
-items, as are the relics this cache cannot carry (Not in this cache, above).
+Of the relics, the remaining Overgrown crop types are their own item, as are the relics this cache cannot carry (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
 house's league hall, which this server doesn't build yet, so the scroll's options answer only where

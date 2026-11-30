@@ -1237,7 +1237,22 @@
     "Does this mean the Wintertodt won't be a threat anymore?": 555,
     "But I've done what you asked!": 567,
     "Undor had found some damage caused to the Doors of Dinh. He suspected someone had sabotaged them. He asked me to fetch him Dinh's Hammer so that he could fix the Doors.": 570,
-    "I found the hammer and gave it to Undor. He should be fixing the Doors as we speak.": 568
+    "I found the hammer and gave it to Undor. He should be fixing the Doors as we speak.": 568,
+    "How can I help?": 588,
+    "I could go and take a look for you if you like?": 575,
+    "Hello son, are you okay? You need help?": 588,
+    "Your mum sent me to find you.": 588,
+    "Where is this treasure you talk of?": 588,
+    "Maybe I could help.": 588,
+    "Hmm... I wonder what this treasure is.": 588,
+    "Treasure hunters?": 554,
+    "Interesting, is there somewhere I can learn more about this?": 589,
+    "Okay... I'll have a look for a key.": 575,
+    "Who are you, and what are you doing here?": 575,
+    "Do you need some help?": 554,
+    "In that case, do you mind if I have a look around?": 554,
+    "Could I take this old pebble?": 554,
+    "No problem. Take care, Golrie.": 567
   },
   "Gillie Groats": {
     "Hello, I'm Gillie the Milkmaid. What can I do for you?": 567,
@@ -2953,5 +2968,29 @@
     "That should be the case in the long run. I suspect it will take a long time though. The Doors were damaged for a while and the Wintertodt will have gained a lot of power.": 591,
     "I reckon that magic lot will have to do their fiery tricks for a bit longer before everything is back to normal.": 589,
     "Anyway, I'll get to work fixing the Doors. You should head back to Lady Lovakengj and let her know that the problem has been solved.": 590
+  },
+  "Almera": {
+    "Ah, hello there. Nice to see an outsider for a change. Are you busy? I have a problem.": 589,
+    "It's my son Hudon, he's always getting into trouble. The boy's convinced there's hidden treasure in the river and I'm a bit worried about his safety, the poor lad can't even swim.": 578,
+    "Would you? You are kind. You can use the small raft out back if you wish, do be careful, the current down stream is very strong.": 569
+  },
+  "Hudon": {
+    "It looks like you need the help.": 588,
+    "Don't play nice with me, I know you're looking for the treasure too.": 589,
+    "Just because I'm small doesn't mean I'm dumb! If I told you, you would take it all for yourself.": 589,
+    "I'm fine alone.": 588
+  },
+  "Gerald": {
+    "Blimey! Where did you come from? Not another one of those treasure hunters are you?": 572,
+    "They say there's treasure hidden within the waterfall, left behind by the old elven king. Not that anyone's ever found anything.": 590,
+    "You could ask Hadley the tourist guide. He'll be in this building just here.": 589
+  },
+  "Golrie": {
+    "Oh, don't worry, I'm totally fine. I locked myself in here for protection, but I've left the key somewhere.": 589,
+    "I'm Golrie, and this is my home. Thing is, as you can see, I've got a small problem. Those hob-gobs are all over the place trying to steal my family's heirlooms. I've been stuck here for ages!": 591,
+    "Oh don't worry, I'm sure I'll work something out. I just need some time to think.": 589,
+    "No, of course not.": 588,
+    "Oh that. Yes, have it. It's just some old elven junk I believe.": 589,
+    "Ah, thanks a lot for the key, traveller.": 588
   }
 }

@@ -4,7 +4,8 @@
  * Every ten ticks in the cold, each skill drains by 1, never below 1, so the cold never kills. The
  * first drain also empties run and special attack energy. It waits while an interface is open.
  * Content may protect against it ("chill:protect" { player, protected }).
- * Not modelled: the Fire of Unseasonal Warmth.
+ * The Fire of Unseasonal Warmth keeps it off its builder at the God Wars Dungeon entrance
+ * (FireOfEternalLight.plugin answers the protect event).
  *
  * No capture gives a message or a graphic; none is sent.
  */

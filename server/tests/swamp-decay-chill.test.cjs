@@ -12,12 +12,15 @@ const SwampDecay = require("../plugins/areas/SwampDecay.plugin");
 const Chill = require("../plugins/areas/Chill.plugin");
 
 let core;
+let queued = [];
+/** The next game tick: the tasks due run. */
+const nextTick = () => { const due = queued; queued = []; for (const task of due) task.execute(); };
 /** Answers "<area>:protect", as a worn ward would. */
 let shielded = false;
 
 before(async () => {
   await CachePipeline.initialize();
-  core = { ...PluginManager.getCoreApi(), TaskManager: { submit() {} }, CombatSpecial: { updateBar() {} } };
+  core = { ...PluginManager.getCoreApi(), TaskManager: { submit: (task) => queued.push(task) }, CombatSpecial: { updateBar() {} } };
   for (const plugin of [SwampDecay, Chill]) {
     plugin.register({
       core,
@@ -30,6 +33,7 @@ before(async () => {
 
 beforeEach(() => {
   shielded = false;
+  queued = [];
   for (const plugin of [SwampDecay, Chill]) plugin._test.timers.clear();
 });
 
@@ -39,11 +43,13 @@ function fakePlayer(x, y) {
     at: new Location(x, y, 0), carried: new Set(), messages: [], hits: [], run: 100, special: 100, interfaceOpen: false,
     getLocation: () => player.at,
     getHitpoints: () => 50,
+    isRegistered: () => true,
+    sounds: [],
     sendMessage: (message) => player.messages.push(message),
     performGraphic() {}, performAnimation() {},
     busy: () => false,
     hasBlockingInterface: () => player.interfaceOpen,
-    getPacketSender: () => ({ sendSoundEffect() {} }),
+    getPacketSender: () => ({ sendSoundEffect: (id) => player.sounds.push(id) }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.hits.push(...hits) }) }),
     getInventory: () => ({ contains: (id) => player.carried.has(id) }),
     getEquipment: () => ({ contains: () => false }),
@@ -68,11 +74,43 @@ test("swamp decay strikes 200 ticks after the swamp is entered, and again 200 la
   assert.equal(player.hits.length, 0, "the timer starts on the first tick in the swamp");
   decay(player);
   assert.deepEqual(player.messages, ["The swamp decays you!"]);
+  assert.deepEqual([player.hits.length, player.sounds.length], [0, 0], "the wound comes a tick after the message (rsprox 1635 ticks 227, 228)");
+  nextTick();
   assert.equal(player.hits.length, 1);
+  assert.ok(player.sounds[0] >= 518 && player.sounds[0] <= 521, `sound ${player.sounds[0]}`);
   const damage = player.hits[0].getDamage();
   assert.ok(damage >= 1 && damage <= 3, `damage ${damage}`);
   repeat(200, () => decay(player));
+  nextTick();
   assert.equal(player.hits.length, 2);
+});
+
+test("the decay area is the Wiki's four map squares: the swamp's east strikes, the road north of it does not", () => {
+  const { decay, timers } = SwampDecay._test;
+  const east = fakePlayer(3506, 3440);
+  repeat(201, () => decay(east));
+  assert.deepEqual(east.messages, ["The swamp decays you!"]);
+  const north = fakePlayer(3440, 3340);
+  decay(north);
+  north.at = new Location(3410, 3488, 0);
+  repeat(200, () => decay(north));
+  assert.deepEqual(north.messages, ["The swamp decay effect is now over."]);
+  assert.equal(timers.has(north), false);
+});
+
+test("Filliman's camp turns the decay away with its own line", () => {
+  const listeners = {};
+  const Quest = require("../plugins/quests/quests/NatureSpirit.Quest");
+  const anything = new Proxy(function () {}, { get: (_, key) => (key === "core" ? core : anything), apply: () => anything });
+  Quest(new Proxy({}, { get: (_, key) => (key === "core" ? core : key === "onCustomEvent" ? (name, handler) => { listeners[name] = handler; } : anything) }));
+  const camper = Object.assign(fakePlayer(3440, 3333), {});
+  const request = { player: camper, protected: false };
+  listeners["swamp-decay:protect"](request);
+  assert.equal(request.protected, true);
+  assert.deepEqual(camper.messages, ["The aura of Fillimans camp protects you from the swamp."]);
+  const outside = { player: fakePlayer(3440, 3350), protected: false };
+  listeners["swamp-decay:protect"](outside);
+  assert.equal(outside.protected, false);
 });
 
 test("a blessed sickle or the Rod of Ivandis stops the timer; content may protect against a strike", () => {

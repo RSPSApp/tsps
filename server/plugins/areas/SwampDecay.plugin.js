@@ -9,7 +9,8 @@
  *
  * Captures (rsprox 1635, 1638): strikes come 200 ticks apart; the message, the gas cloud and the
  * flinch share a tick (spotanim 267 and sequence 8017, both delayed 30 client cycles), and the
- * damage and its sound come a tick later.
+ * damage and one of the four human hit sounds come a tick later. Filliman's camp turns a strike
+ * away (NatureSpirit.Quest answers the protect event).
  *
  * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here),
  * and the Fire of Dehumidification.
@@ -18,7 +19,8 @@ const TIMER_TICKS = 200;
 const CLOUD_GRAPHIC = 267;
 const FLINCH_ANIMATION = 8017;
 const EFFECT_DELAY = 30;
-const SOUND = 519;
+/** The human hit sounds 518-521; rsprox 1635 and 1638 play each of them on a strike. */
+const SOUNDS = [518, 519, 520, 521];
 const SOUND_DELAY = 20;
 const MIN_DAMAGE = 1;
 const MAX_DAMAGE = 3;
@@ -26,10 +28,10 @@ const PROTECT_EVENT = "swamp-decay:protect";
 const STRIKE_MESSAGE = "The swamp decays you!";
 const OVER_MESSAGE = "The swamp decay effect is now over.";
 
-/** The swamp itself, south of the Canifis gate (plane 0). */
-const SWAMP = { minX: 3392, maxX: 3455, minY: 3329, maxY: 3457 };
-/** The decay area is whole map squares: 53 x 52-54. */
-const SQUARES = new Set(["53,52", "53,53", "53,54"]);
+/** The swamp itself (Wiki map: x 3392-3518, y from 3329), south of the Canifis gate (plane 0). */
+const SWAMP = { minX: 3392, maxX: 3518, minY: 3329, maxY: 3457 };
+/** The decay area is whole map squares: 53-54 x 52-53 (Wiki; rsprox 101, 1000230 and 1636 run timers east of x 3455). */
+const SQUARES = new Set(["53,52", "53,53", "54,52", "54,53"]);
 const GATE_X = [3443, 3444];
 
 let core;
@@ -69,8 +71,19 @@ function strike(player) {
   player.sendMessage(STRIKE_MESSAGE);
   player.performGraphic(core.Graphic.delayed(CLOUD_GRAPHIC, EFFECT_DELAY));
   player.performAnimation(new core.Animation(FLINCH_ANIMATION, EFFECT_DELAY));
-  player.getPacketSender().sendSoundEffect(SOUND, 1, SOUND_DELAY, 0);
-  const damage = MIN_DAMAGE + Math.floor(Math.random() * (MAX_DAMAGE - MIN_DAMAGE + 1));
+  core.TaskManager.submit(new (class extends core.Task {
+    execute() {
+      this.stop();
+      wound(player);
+    }
+  })(1));
+}
+
+/** The strike's damage and cry, the tick after its message. */
+function wound(player, random = Math.random) {
+  if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+  player.getPacketSender().sendSoundEffect(SOUNDS[Math.floor(random() * SOUNDS.length)], 1, SOUND_DELAY, 0);
+  const damage = MIN_DAMAGE + Math.floor(random() * (MAX_DAMAGE - MIN_DAMAGE + 1));
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
 }
 

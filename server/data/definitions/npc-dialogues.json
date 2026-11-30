@@ -1599433,7 +1599433,7 @@
                 {
                   "type": "line",
                   "speaker": "Veos",
-                  "text": "I'm here on a bit of a hunt. The hunt for treasure. Back in my home of Great Kourend, I came across a scroll. I believe it will lead me to something of great value.",
+                  "text": "I am here on a bit of a hunt. The hunt for treasure. Back in my home of Great Kourend I came across a scroll. I believe it will lead me to something of great value.",
                   "speaker_ids": [
                     2850,
                     8484,
@@ -1599534,7 +1599534,7 @@
                                     {
                                       "type": "line",
                                       "speaker": "Veos",
-                                      "text": "You'll probably want a spade, I find they're pretty much always needed when it comes to hunting treasure. Check the general store if you don't have one. If you need any extra help, just let me know.",
+                                      "text": "You'll probably want a spade, I find they're pretty much always needed when it comes to hunting treasure. Check the general store if you don't have one.",
                                       "speaker_ids": [
                                         2850,
                                         8484,
@@ -1599562,21 +1599562,84 @@
                                       ]
                                     },
                                     {
-                                      "player": "Okay, thanks Veos."
-                                    },
-                                    {
-                                      "type": "line",
-                                      "speaker": "Veos",
-                                      "text": "Good luck.",
-                                      "speaker_ids": [
-                                        2850,
-                                        8484,
-                                        8630,
-                                        10723,
-                                        10724,
-                                        10726,
-                                        10727,
-                                        10949
+                                      "type": "choice",
+                                      "options": [
+                                        {
+                                          "text": "Okay, thanks Veos.",
+                                          "steps": [
+                                            {
+                                              "player": "Okay, thanks Veos."
+                                            },
+                                            {
+                                              "type": "line",
+                                              "speaker": "Veos",
+                                              "text": "Good luck.",
+                                              "speaker_ids": [
+                                                2850,
+                                                8484,
+                                                8630,
+                                                10723,
+                                                10724,
+                                                10726,
+                                                10727,
+                                                10949
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "text": "Tell me more about Great Kourend.",
+                                          "steps": [
+                                            {
+                                              "player": "Tell me more about Great Kourend."
+                                            },
+                                            {
+                                              "type": "line",
+                                              "speaker": "Veos",
+                                              "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                                              "speaker_ids": [
+                                                2850,
+                                                8484,
+                                                8630,
+                                                10723,
+                                                10724,
+                                                10726,
+                                                10727,
+                                                10949
+                                              ]
+                                            },
+                                            {
+                                              "type": "line",
+                                              "speaker": "Veos",
+                                              "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                                              "speaker_ids": [
+                                                2850,
+                                                8484,
+                                                8630,
+                                                10723,
+                                                10724,
+                                                10726,
+                                                10727,
+                                                10949
+                                              ]
+                                            },
+                                            {
+                                              "type": "line",
+                                              "speaker": "Veos",
+                                              "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
+                                              "speaker_ids": [
+                                                2850,
+                                                8484,
+                                                8630,
+                                                10723,
+                                                10724,
+                                                10726,
+                                                10727,
+                                                10949
+                                              ]
+                                            }
+                                          ]
+                                        }
                                       ]
                                     }
                                   ],
@@ -1599670,7 +1599733,7 @@
                     {
                       "type": "line",
                       "speaker": "Veos",
-                      "text": "I'm here on a bit of a hunt. The hunt for treasure. Back in my home of Great Kourend, I came across a scroll. I believe it will lead me to something of great value.",
+                      "text": "I am here on a bit of a hunt. The hunt for treasure. Back in my home of Great Kourend I came across a scroll. I believe it will lead me to something of great value.",
                       "speaker_ids": [
                         2850,
                         8484,
@@ -1599771,7 +1599834,7 @@
                                         {
                                           "type": "line",
                                           "speaker": "Veos",
-                                          "text": "You'll probably want a spade, I find they're pretty much always needed when it comes to hunting treasure. Check the general store if you don't have one. If you need any extra help, just let me know.",
+                                          "text": "You'll probably want a spade, I find they're pretty much always needed when it comes to hunting treasure. Check the general store if you don't have one.",
                                           "speaker_ids": [
                                             2850,
                                             8484,
@@ -1599799,21 +1599862,84 @@
                                           ]
                                         },
                                         {
-                                          "player": "Okay, thanks Veos."
-                                        },
-                                        {
-                                          "type": "line",
-                                          "speaker": "Veos",
-                                          "text": "Good luck.",
-                                          "speaker_ids": [
-                                            2850,
-                                            8484,
-                                            8630,
-                                            10723,
-                                            10724,
-                                            10726,
-                                            10727,
-                                            10949
+                                          "type": "choice",
+                                          "options": [
+                                            {
+                                              "text": "Okay, thanks Veos.",
+                                              "steps": [
+                                                {
+                                                  "player": "Okay, thanks Veos."
+                                                },
+                                                {
+                                                  "type": "line",
+                                                  "speaker": "Veos",
+                                                  "text": "Good luck.",
+                                                  "speaker_ids": [
+                                                    2850,
+                                                    8484,
+                                                    8630,
+                                                    10723,
+                                                    10724,
+                                                    10726,
+                                                    10727,
+                                                    10949
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "text": "Tell me more about Great Kourend.",
+                                              "steps": [
+                                                {
+                                                  "player": "Tell me more about Great Kourend."
+                                                },
+                                                {
+                                                  "type": "line",
+                                                  "speaker": "Veos",
+                                                  "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                                                  "speaker_ids": [
+                                                    2850,
+                                                    8484,
+                                                    8630,
+                                                    10723,
+                                                    10724,
+                                                    10726,
+                                                    10727,
+                                                    10949
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "line",
+                                                  "speaker": "Veos",
+                                                  "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                                                  "speaker_ids": [
+                                                    2850,
+                                                    8484,
+                                                    8630,
+                                                    10723,
+                                                    10724,
+                                                    10726,
+                                                    10727,
+                                                    10949
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "line",
+                                                  "speaker": "Veos",
+                                                  "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
+                                                  "speaker_ids": [
+                                                    2850,
+                                                    8484,
+                                                    8630,
+                                                    10723,
+                                                    10724,
+                                                    10726,
+                                                    10727,
+                                                    10949
+                                                  ]
+                                                }
+                                              ]
+                                            }
                                           ]
                                         }
                                       ],
@@ -1599951,7 +1600077,7 @@
                   "type": "choice",
                   "options": [
                     {
-                      "text": "Sounds good, what should I do?",
+                      "text": "Yes.",
                       "steps": [
                         {
                           "player": "Sounds good, what should I do?"
@@ -1600046,8 +1600172,32 @@
                           "id": "XcCOzz"
                         }
                       ]
+                    },
+                    {
+                      "text": "No.",
+                      "steps": [
+                        {
+                          "player": "I'm good thanks."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Veos",
+                          "text": "Fair enough. I'll be here if you change your mind.",
+                          "speaker_ids": [
+                            2850,
+                            8484,
+                            8630,
+                            10723,
+                            10724,
+                            10726,
+                            10727,
+                            10949
+                          ]
+                        }
+                      ]
                     }
-                  ]
+                  ],
+                  "prompt": "Start the X Marks the Spot quest?"
                 }
               ]
             },
@@ -1600097,9 +1600247,75 @@
           "text": "If the player has a free inventory space:",
           "steps": [
             {
-              "type": "jump",
-              "reference": "above",
-              "id": "VSJpI1"
+              "type": "line",
+              "speaker": "Veos",
+              "text": "Take this scroll. It should lead you to the treasure I seek. Once you've found it, meet me at my ship. It's docked at the northernmost pier in Port Sarim.",
+              "speaker_ids": [
+                2850,
+                8484,
+                8630,
+                10723,
+                10724,
+                10726,
+                10727,
+                10949
+              ]
+            },
+            {
+              "type": "message",
+              "text": "Veos has given you a scroll.",
+              "id": "6c4VUj"
+            },
+            {
+              "player": "Awesome. Anything else I should know?"
+            },
+            {
+              "type": "line",
+              "speaker": "Veos",
+              "text": "You'll probably want a spade, I find they're pretty much always needed when it comes to hunting treasure. Check the general store if you don't have one.",
+              "speaker_ids": [
+                2850,
+                8484,
+                8630,
+                10723,
+                10724,
+                10726,
+                10727,
+                10949
+              ]
+            },
+            {
+              "type": "line",
+              "speaker": "Veos",
+              "text": "I'll be sticking around here a little longer before heading back to my ship. If you need extra guidance with anything, just let me know and I'll see what I can do.",
+              "speaker_ids": [
+                2850,
+                8484,
+                8630,
+                10723,
+                10724,
+                10726,
+                10727,
+                10949
+              ]
+            },
+            {
+              "player": "Okay, thanks Veos."
+            },
+            {
+              "type": "line",
+              "speaker": "Veos",
+              "text": "Good luck.",
+              "speaker_ids": [
+                2850,
+                8484,
+                8630,
+                10723,
+                10724,
+                10726,
+                10727,
+                10949
+              ]
             }
           ],
           "id": "pohdnC"
@@ -1600183,38 +1600399,148 @@
           "player": "Hello Veos."
         },
         {
-          "player": "Let's talk about my quest."
-        },
-        {
-          "type": "line",
-          "speaker": "Veos",
-          "text": "How's the treasure hunt going?",
-          "speaker_ids": [
-            2850,
-            8484,
-            8630,
-            10723,
-            10724,
-            10726,
-            10727,
-            10949
-          ]
-        },
-        {
           "type": "choice",
           "options": [
             {
-              "text": "I could do with some extra help.",
+              "text": "Let's talk about my quest.",
               "steps": [
                 {
-                  "type": "message",
-                  "text": "You show the scroll to Veos.",
-                  "id": "LwCVJ0"
+                  "player": "Let's talk about my quest."
                 },
                 {
                   "type": "line",
                   "speaker": "Veos",
-                  "text": "This is the scroll I gave you. I don't know how to solve it I'm afraid. Maybe look for someone named Bob?",
+                  "text": "How's the treasure hunt going?",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I could do with some extra help.",
+                      "steps": [
+                        {
+                          "player": "I could do with some extra help."
+                        },
+                        {
+                          "type": "message",
+                          "text": "You show the scroll to Veos.",
+                          "id": "LwCVJ0"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Veos",
+                          "text": "This is the scroll I gave you. I don't know how to solve it I'm afraid. Maybe look for someone called Bob?",
+                          "speaker_ids": [
+                            2850,
+                            8484,
+                            8630,
+                            10723,
+                            10724,
+                            10726,
+                            10727,
+                            10949
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I'm still working on it.",
+                      "steps": [
+                        {
+                          "player": "I'm still working on it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Lumbridge:",
+                          "steps": [
+                            {
+                              "type": "line",
+                              "speaker": "Veos",
+                              "text": "Well keep at it. Once you've found the treasure, meet me at my ship. It's docked at the northernmost pier in Port Sarim.",
+                              "speaker_ids": [
+                                2850,
+                                8484,
+                                8630,
+                                10723,
+                                10724,
+                                10726,
+                                10727,
+                                10949
+                              ]
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ],
+                          "id": "oANzOg"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Port Sarim:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "2wx_K_"
+                            }
+                          ],
+                          "id": "1c5uQl"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Tell me more about Great Kourend.",
+              "steps": [
+                {
+                  "player": "Tell me more about Great Kourend."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
                   "speaker_ids": [
                     2850,
                     8484,
@@ -1600229,46 +1600555,10 @@
               ]
             },
             {
-              "text": "I'm still working on it.",
+              "text": "See you later.",
               "steps": [
                 {
-                  "player": "I'm still working on it."
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Lumbridge:",
-                  "steps": [
-                    {
-                      "type": "line",
-                      "speaker": "Veos",
-                      "text": "Well keep at it. Once you've found the treasure, meet me at my ship. It's docked at the northernmost pier in Port Sarim.",
-                      "speaker_ids": [
-                        2850,
-                        8484,
-                        8630,
-                        10723,
-                        10724,
-                        10726,
-                        10727,
-                        10949
-                      ]
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ],
-                  "id": "oANzOg"
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Port Sarim:",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "2wx_K_"
-                    }
-                  ],
-                  "id": "1c5uQl"
+                  "player": "See you later."
                 }
               ]
             }
@@ -1600295,38 +1600585,119 @@
           "player": "Hello Veos."
         },
         {
-          "player": "Let's talk about my quest."
-        },
-        {
-          "type": "line",
-          "speaker": "Veos",
-          "text": "How's the treasure hunt going?",
-          "speaker_ids": [
-            2850,
-            8484,
-            8630,
-            10723,
-            10724,
-            10726,
-            10727,
-            10949
-          ]
-        },
-        {
           "type": "choice",
           "options": [
             {
-              "text": "I could do with some extra help.",
+              "text": "Let's talk about my quest.",
               "steps": [
                 {
-                  "type": "message",
-                  "text": "You show the scroll to Veos.",
-                  "id": "o1ZFeh"
+                  "player": "Let's talk about my quest."
                 },
                 {
                   "type": "line",
                   "speaker": "Veos",
-                  "text": "Looks like a map to me. I'd assume the X marks where you need to go.",
+                  "text": "How's the treasure hunt going?",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I could do with some extra help.",
+                      "steps": [
+                        {
+                          "type": "message",
+                          "text": "You show the scroll to Veos.",
+                          "id": "o1ZFeh"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Veos",
+                          "text": "Looks like a map to me. I'd assume the X marks where you need to go.",
+                          "speaker_ids": [
+                            2850,
+                            8484,
+                            8630,
+                            10723,
+                            10724,
+                            10726,
+                            10727,
+                            10949
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I'm still working on it.",
+                      "steps": [
+                        {
+                          "player": "I'm still working on it."
+                        },
+                        {
+                          "type": "jump",
+                          "id": "QDerlm",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-4d0d79ebf9a7d483"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Tell me more about Great Kourend.",
+              "steps": [
+                {
+                  "player": "Tell me more about Great Kourend."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
                   "speaker_ids": [
                     2850,
                     8484,
@@ -1600341,20 +1600712,10 @@
               ]
             },
             {
-              "text": "I'm still working on it.",
+              "text": "See you later.",
               "steps": [
                 {
-                  "player": "I'm still working on it."
-                },
-                {
-                  "type": "jump",
-                  "id": "QDerlm",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "jump-4d0d79ebf9a7d483"
-                    }
-                  ]
+                  "player": "See you later."
                 }
               ]
             }
@@ -1600381,41 +1600742,134 @@
           "player": "Hello Veos."
         },
         {
-          "player": "Let's talk about my quest."
-        },
-        {
-          "type": "line",
-          "speaker": "Veos",
-          "text": "How's the treasure hunt going?",
-          "speaker_ids": [
-            2850,
-            8484,
-            8630,
-            10723,
-            10724,
-            10726,
-            10727,
-            10949
-          ]
-        },
-        {
           "type": "choice",
           "options": [
             {
-              "text": "I could do with some extra help.",
+              "text": "Let's talk about my quest.",
               "steps": [
                 {
-                  "player": "I could do with some extra help."
-                },
-                {
-                  "type": "message",
-                  "text": "You show the orb to Veos.",
-                  "id": "lPfEU9"
+                  "player": "Let's talk about my quest."
                 },
                 {
                   "type": "line",
                   "speaker": "Veos",
-                  "text": "Interesting, these are quite rare. They work using temperature. The closer you are, the hotter the orb.",
+                  "text": "How's the treasure hunt going?",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I could do with some extra help.",
+                      "steps": [
+                        {
+                          "player": "I could do with some extra help."
+                        },
+                        {
+                          "type": "message",
+                          "text": "You show the orb to Veos.",
+                          "id": "lPfEU9"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Veos",
+                          "text": "Interesting, these are quite rare. They work using temperature. The closer you are, the hotter the orb.",
+                          "speaker_ids": [
+                            2850,
+                            8484,
+                            8630,
+                            10723,
+                            10724,
+                            10726,
+                            10727,
+                            10949
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I'm still working on it.",
+                      "steps": [
+                        {
+                          "player": "I'm still working on it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Lumbridge:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "gLxs8h"
+                            }
+                          ],
+                          "id": "ehKT6E"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Port Sarim:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "2wx_K_"
+                            }
+                          ],
+                          "id": "aAyWpK"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Tell me more about Great Kourend.",
+              "steps": [
+                {
+                  "player": "Tell me more about Great Kourend."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
                   "speaker_ids": [
                     2850,
                     8484,
@@ -1600430,32 +1600884,10 @@
               ]
             },
             {
-              "text": "I'm still working on it.",
+              "text": "See you later.",
               "steps": [
                 {
-                  "player": "I'm still working on it."
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Lumbridge:",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "gLxs8h"
-                    }
-                  ],
-                  "id": "ehKT6E"
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Port Sarim:",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "2wx_K_"
-                    }
-                  ],
-                  "id": "aAyWpK"
+                  "player": "See you later."
                 }
               ]
             }
@@ -1600482,41 +1600914,134 @@
           "player": "Hello Veos."
         },
         {
-          "player": "Let's talk about my quest."
-        },
-        {
-          "type": "line",
-          "speaker": "Veos",
-          "text": "How's the treasure hunt going?",
-          "speaker_ids": [
-            2850,
-            8484,
-            8630,
-            10723,
-            10724,
-            10726,
-            10727,
-            10949
-          ]
-        },
-        {
           "type": "choice",
           "options": [
             {
-              "text": "I could do with some extra help.",
+              "text": "Let's talk about my quest.",
               "steps": [
                 {
-                  "player": "I could do with some extra help."
-                },
-                {
-                  "type": "message",
-                  "text": "You show the scroll to Veos.",
-                  "id": "J70ben"
+                  "player": "Let's talk about my quest."
                 },
                 {
                   "type": "line",
                   "speaker": "Veos",
-                  "text": "Ah a cipher, I've seen these before. Try shifting the letters to the left or right. That normally works.",
+                  "text": "How's the treasure hunt going?",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I could do with some extra help.",
+                      "steps": [
+                        {
+                          "player": "I could do with some extra help."
+                        },
+                        {
+                          "type": "message",
+                          "text": "You show the scroll to Veos.",
+                          "id": "J70ben"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Veos",
+                          "text": "Ah a cipher, I've seen these before. Try shifting the letters to the left or right. That normally works.",
+                          "speaker_ids": [
+                            2850,
+                            8484,
+                            8630,
+                            10723,
+                            10724,
+                            10726,
+                            10727,
+                            10949
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I'm still working on it.",
+                      "steps": [
+                        {
+                          "player": "I'm still working on it."
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Lumbridge:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "gLxs8h"
+                            }
+                          ],
+                          "id": "Xa8TZn"
+                        },
+                        {
+                          "type": "condition",
+                          "text": "If the player talks to Veos in Port Sarim:",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "2wx_K_"
+                            }
+                          ],
+                          "id": "nyN23M"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Tell me more about Great Kourend.",
+              "steps": [
+                {
+                  "player": "Tell me more about Great Kourend."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to.",
+                  "speaker_ids": [
+                    2850,
+                    8484,
+                    8630,
+                    10723,
+                    10724,
+                    10726,
+                    10727,
+                    10949
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Veos",
+                  "text": "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council.",
                   "speaker_ids": [
                     2850,
                     8484,
@@ -1600531,32 +1601056,10 @@
               ]
             },
             {
-              "text": "I'm still working on it.",
+              "text": "See you later.",
               "steps": [
                 {
-                  "player": "I'm still working on it."
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Lumbridge:",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "gLxs8h"
-                    }
-                  ],
-                  "id": "Xa8TZn"
-                },
-                {
-                  "type": "condition",
-                  "text": "If the player talks to Veos in Port Sarim:",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "2wx_K_"
-                    }
-                  ],
-                  "id": "nyN23M"
+                  "player": "See you later."
                 }
               ]
             }
@@ -1600570,7 +1601073,7 @@
           "id": "TS1Ekm"
         },
         {
-          "player": "Hmmmm... Must have been the wind."
+          "player": "Hmm... Must have been the wind."
         },
         {
           "player": "Anyway, this must be the treasure that Veos is after. I should take it to him. If I remember right, he's docked at the northernmost pier in Port Sarim."
@@ -1600578,7 +1601081,7 @@
       ],
       "attempting-to-open-the-ancient-casket": [
         {
-          "player": "I don't think Veos would want me to open his treasure. I should take it to him. If I remember right, it's docked at the northernmost pier in Port Sarim."
+          "player": "I don't think Veos would want me to open his treasure. I should take it to him. If I remember right, he's docked at the northernmost pier in Port Sarim."
         }
       ],
       "finishing-up": [

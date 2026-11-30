@@ -1,6 +1,7 @@
 "use strict";
 /**
- * The Echo of the Grotesque Guardians (Wiki: Grotesque Guardians (Echo)), as Leagues VI plays it
+ * The Echo of the Grotesque Guardians (Wiki: Grotesque Guardians (Echo)), as Leagues VI plays it, with
+ * the Wiki's thresholds and phase-2 damage
  * (data/grotesque-guardians.json `echo`; the facts and recordings in docs/echo-grotesque-guardians.md):
  * - Dusk (Echo) waits in the roof's middle and attacks every 6 ticks from 6 after the player
  *   arrives: beside one of his sides, a cone of flame in front of them (a fan out of the corner
@@ -8,11 +9,12 @@
  *   21 (12 with Protect from Missiles), the first at its maximum when it hits.
  * - Below 90% Dawn flies in from the east: three stone blasts every 12 ticks, one on the player's
  *   tile and two near it, up to 12 (1 with Protect from Missiles) and frozen for 4 ticks; a kick
- *   beside her. Below 65% Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
+ *   beside her. Below 60% Definitely Not Dusk jumps in from the west: debris every 12 ticks, each
  *   rock on one tile, 10-17 and knocked out for 12.
- * - On the hit that takes him below a third Dusk jumps 3 tiles south and flings the player against
- *   the bell. From then on every attack also sends echoing flames toward the player: a line of fire
- *   that stays 15 ticks, two hits for a player on it; Dawn and Definitely Not Dusk attack every 6 ticks.
+ * - On the hit that takes him below 30% Dusk jumps 3 tiles south and flings the player against
+ *   the bell. From then on his cone hits three times (25-34 each) and every attack also sends
+ *   echoing flames toward the player: a line of fire that stays 15 ticks, four hits of up to 20 for
+ *   a player on it; Dawn and Definitely Not Dusk attack every 6 ticks.
  * - Standing under Dusk tramples. Killing Dusk ends the encounter: the other two die a tick after
  *   him and, 7 ticks after his death, the kill is counted and the loot drops on his middle tile.
  * It runs on the roof's tick (Roof.GrotesqueGuardians.js), not the combat engine's attack turn:
@@ -286,7 +288,7 @@ class EchoFight {
     return npc;
   }
 
-  /** Below a third: Dusk leaps south and the player is flung against the bell, which swings. */
+  /** Below 30%: Dusk leaps south and the player is flung against the bell, which swings. */
   beginPhase2() {
     if (this.over || this.phase === 2) return;
     const { Animation, ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
@@ -334,7 +336,12 @@ class EchoFight {
     const tiles = coneTiles(fp, tile.getX(), tile.getY()).filter((t) => this.onRoof(t.x, t.y));
     for (const t of tiles) this.tileGraphic(ids.spotanims.cone, t.x, t.y, t.delay);
     for (const [sound, delay] of cone.sounds) player.getPacketSender().sendSound(sound, 1, delay);
-    this.hitIfStill(player, tiles, () => Common.hurtPlayer(player, Common.randomInt(cone.min, cone.max)));
+    // From phase 2 it hits three times, each up to the phase-2 maximum (Wiki).
+    const hits = this.phase === 2 ? cone.phase2.hits : 1;
+    const max = this.phase === 2 ? cone.phase2.max : cone.max;
+    this.hitIfStill(player, tiles, () => {
+      for (let i = 0; i < hits; i++) Common.hurtPlayer(player, Common.randomInt(cone.min, max));
+    });
   }
 
   /**

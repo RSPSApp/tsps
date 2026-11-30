@@ -811,11 +811,11 @@
       "moveTicks": 4,
       "closeFadeTicks": 2
     },
-    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (16; his bar at 36-39 of 60), and phase 2 begins on the hit that takes him below a third (19 of 19, the first hitsplat of the tick; his bar at 20-23 of 60). The recorded thresholds are used.",
+    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (16; his bar at 36-39 of 60), and phase 2 begins on the hit that takes him below a third (19 of 19, the first hitsplat of the tick; his bar at 20-23 of 60). The Wiki's are used (docs/echo-grotesque-guardians.md, Recorded difference).",
     "phases": {
       "dawnBelow": 0.9,
-      "dndBelow": 0.65,
-      "phase2Below": 0.3333333
+      "dndBelow": 0.6,
+      "phase2Below": 0.3
     },
     "dusk": {
       "_attacks": "Recorded: his first attack 6 ticks after the player arrives, then one every 6; the cone when the player was beside one of his sides on the tick before, the orbs otherwise (diagonal or 2+ tiles away), in every recorded attack.",
@@ -829,6 +829,8 @@
         "min": 25,
         "max": 32,
         "rowDelay": 10,
+        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). The three land together, on the cone's hit tick: the Wiki gives no spacing. Recorded: one 25-32 hit (Recorded difference in the docs page).",
+        "phase2": { "hits": 3, "max": 34 },
         "sounds": [
           [428, 15],
           [1471, 15]
@@ -846,12 +848,12 @@
         "_flight_ours": "flight = 10 + 5 a tile, fitted to the recorded 15-50 cycles"
       },
       "line": {
-        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after takes two flame hits the tick after that, in the cone or not (15-20 each; Dusk (Echo)'s infobox: flame wall 20).",
+        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after is hit the tick after that, in the cone or not. Wiki (Dusk (Echo)'s infobox): flame wall 20 x 4, so four hits of up to 20. Recorded: two hits of 15-20 (Recorded difference in the docs page); the minimum, which the Wiki does not give, is the recorded one.",
         "length": 8,
         "width": 0.71,
         "stepDelay": 10,
         "fireTicks": 15,
-        "hits": 2,
+        "hits": 4,
         "min": 15,
         "max": 20,
         "_min_ours": "the recorded minimum",

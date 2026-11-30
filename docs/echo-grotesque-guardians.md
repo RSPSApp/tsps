@@ -120,7 +120,8 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 
 ## Ours
 
-- The phase thresholds' rounding: 90%, 65% and a third are read off the recorded health bars.
+- The thresholds are the Wiki's 90%, 60% and 30%, each crossed by the hit that takes Dusk below
+  it; the phase-2 cone's three hits and the flame wall's four (below) are the Wiki's too.
 - Dawn and Definitely Not Dusk are added on their plinths (the Stone Plinth stands on the tile
   Definitely Not Dusk is added at), and their flight and jump sequences hold back a walk until they
   end, so live's tile-a-tick moves would land them inside the plinth in clients that keep to that
@@ -137,6 +138,23 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 - Definitely Not Dusk has no generated Echo profile; he takes Dawn's (the same hitpoints, Defence
   and Ranged; the Wiki gives him 200 Attack, 140 Magic and +0 magic defence) with live's name and level.
 
+## Recorded difference
+
+Where the Wiki states a value, it is used; the Leagues VI recordings above differ on these:
+
+- **Definitely Not Dusk's threshold:** the Wiki's 60% is used. Recorded: he appears on the hit
+  that takes Dusk below about 65% (16 of 19, his bar at 36-39 of 60).
+- **Phase 2's threshold:** the Wiki's 30% (324 hitpoints) is used. Recorded: on the hit that takes
+  Dusk below a third (19 of 19, his bar at 20-23 of 60).
+- **Phase 2's cone:** the Wiki's "hits three times per attack", 25-34 each, is used; the three land
+  together on the cone's hit tick (the Wiki gives no spacing). Recorded: a player who stayed in the
+  cone took one 25-32 hit.
+- **The flame wall:** Dusk (Echo)'s infobox "20 x 4" is used: four hits of up to 20 (the minimum,
+  15, is the recorded one; the Wiki gives none). Recorded: two hits of 15-20.
+
+The Wiki's Echo Guardians pages date from Leagues V (Raging Echoes) and still carry some of its
+text (Definitely Not Dusk's page gives Leagues V's Echo unique), so these may be Leagues V values.
+
 ## Not covered
 
 - Slayer: live counts the Echo kill on a Guardians/gargoyle task and gives Slayer experience; here
@@ -144,5 +162,3 @@ differ in kind: live's Echo unique is `lithic_sceptre_uncharged`, where the gene
 - The Echo unique: live's drop is `lithic_sceptre_uncharged` (33257); the generated Echo table
   (`npc-encounter-variants.json`, osrsreboxed-db) gives `lithic_sceptre_charged` (33255), so that is
   what drops until its dumper is fixed.
-- The Wiki's phase-2 cone of three hits when the player does not move: recorded, a player who
-  stayed in the cone took one cone hit (and the two flame hits only on the line).

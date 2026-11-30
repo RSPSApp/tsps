@@ -261,11 +261,11 @@ test("Dawn's blast traps only a player on its tile both the tick before it lands
   assert.equal(run(false, true), false, 'stepped on as it lands');
 });
 
-test('Definitely Not Dusk appears below 65% to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
+test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 700;
+  dusk.hitpoints = 640;
   ticks(fight, player, 1);
   const dnd = roof.spawned.find((s) => s.role === 'definitely-not-dusk');
   assert.deepEqual([dnd.id, dnd.x, dnd.y], [ids.npcs.dndSpawn, 1685, 4573]);
@@ -291,16 +291,16 @@ test('Definitely Not Dusk appears below 65% to the west and brings down debris 4
   assert.ok(player.damage.some((d) => d >= 10 && d <= 17), `10-17: ${player.damage}`);
 });
 
-test('phase 2 on the hit that takes Dusk below a third: he leaps south, the player is flung to the bell, and flames follow every attack', () => {
+test('phase 2 on the hit that takes Dusk below 30% (Wiki): he leaps south, the player is flung to the bell, and flames follow every attack', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
   fight.dawn = fakeNpc(0, 0, 0, { hp: 0 });
   fight.dnd = fakeNpc(0, 0, 0, { hp: 0 });
-  dusk.hitpoints = 360;
+  dusk.hitpoints = 324;
   ticks(fight, player, 1);
-  assert.equal(fight.phase, 1, 'a third exactly: not yet');
-  dusk.hitpoints = 359;
+  assert.equal(fight.phase, 1, '30% exactly: not yet');
+  dusk.hitpoints = 323;
   ticks(fight, player, 1);
   assert.equal(fight.phase, 2);
   player.moveTo(loc(...Common.data.echo.arena.flungTo));
@@ -320,14 +320,16 @@ test('phase 2 on the hit that takes Dusk below a third: he leaps south, the play
   assert.equal(line.length, 8, 'straight down: one tile a step');
   assert.equal(player.damage.length, 0);
   ticks(fight, player, 1);
-  assert.equal(player.damage.length, 3, 'in the cone and on the line: the cone and two flames');
+  assert.equal(player.damage.length, 7, "in the cone and on the line: the cone's three hits and four flames (Wiki)");
+  assert.ok(player.damage.slice(0, 3).every((d) => d >= 25 && d <= 34), 'the cone: 25-34 each from phase 2');
+  assert.ok(player.damage.slice(3).every((d) => d >= 15 && d <= 20), 'the flames: up to 20 each');
   // On the line but out of the cone: the flames alone.
   player.damage.length = 0;
   fight.orbs = () => {}; // Two or more tiles out he throws orbs; only the flames matter here.
   player.moveTo(loc(1696, 4568));
   ticks(fight, player, 6);
-  assert.equal(player.damage.length, 2, 'two flame hits, no cone');
-  assert.ok(player.damage.slice(1).every((d) => d >= 15 && d <= 20));
+  assert.equal(player.damage.length, 4, 'four flame hits, no cone');
+  assert.ok(player.damage.every((d) => d >= 15 && d <= 20));
   assert.ok(objects.some((o) => o.getId() === ids.locs.fire), 'fire rises on the line');
   const fires = objects.length;
   ticks(fight, player, 20);
@@ -420,7 +422,7 @@ test('Dawn and Definitely Not Dusk glide off their plinths over the 4 ticks of t
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const { arena } = Common.data.echo;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 700;
+  dusk.hitpoints = 640;
   ticks(fight, player, 9);
   for (const { npc, role } of roof.spawned) {
     const dawn = role === 'dawn';
@@ -558,7 +560,7 @@ test("Dusk turns to the player after his arrival tick, and the others once they 
 test('a rock hits the player who stood on its tile at the end of the tick before it lands', () => {
   const { fight, dusk, player } = newFight(1690, 4568);
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 700;
+  dusk.hitpoints = 640;
   ticks(fight, player, 12);
   fight.dawn.__ggNextAttack = Infinity;
   fight.dnd.__ggNextAttack = fight.tickCount + 1;

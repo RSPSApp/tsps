@@ -309,7 +309,7 @@ test("a priest rises already after its caller, and waits before its first attack
   const f = actor(t, { at: CRYPT });
   const npc = raiseFromGrave(t, f);
   assert.equal(npc.getCombat().getTarget(), f.p);
-  assert.ok(npc.getCombat().getAttackDelay() >= 8);
+  assert.equal(npc.getCombat().getAttackDelay(), 10, "the captured ten ticks");
 });
 
 test("a new priest's death despawns the bones the last one left", (t) => {

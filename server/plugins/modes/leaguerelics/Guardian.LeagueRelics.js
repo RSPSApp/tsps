@@ -256,8 +256,12 @@ function toggleModes(player) {
     line("auto", AUTO_ATTRIBUTE), () => toggle(player, AUTO_ATTRIBUTE, "auto"));
 }
 
-/** Ours: the wording (group storage's members line); no recording of the horn on a free world. */
-const FREE_WORLD_REFUSAL = "To use this item please login to a members' world.";
+/**
+ * Live's refusal of a members item, chat type 4 (rsprox 3205 t1204, another item's use); no
+ * recording has the horn itself on a free world.
+ */
+const FREE_WORLD_REFUSAL = "To use this item please login to a members' server.";
+const MEMBERS_ITEM_CHAT_TYPE = 4;
 
 /**
  * One of the horn's options. Wiki (Guardian horn): in Free-to-Play the thrall is still summoned
@@ -268,7 +272,7 @@ function only(fn) {
     if (!active(event.player)) return false;
     event.handled = true;
     if (core.WorldDefinition.isMembersWorld()) fn(event.player);
-    else event.player.sendMessage(FREE_WORLD_REFUSAL);
+    else event.player.getPacketSender().sendTypedMessage(MEMBERS_ITEM_CHAT_TYPE, FREE_WORLD_REFUSAL);
     return true;
   };
 }

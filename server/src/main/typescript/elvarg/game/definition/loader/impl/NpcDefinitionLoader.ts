@@ -55,7 +55,7 @@ type CombatStats = {
 
 type CombatAnimation = {
     anims?: { spawn?: number | null; attack?: number; block?: number; death?: number };
-    sounds?: { death?: number };
+    sounds?: { death?: number; hit?: number };
     projectile?: number;
     /** The spotanim the npc plays on its own tick when it fires a ranged shot (an arrow drawn on a bow). */
     launchGraphic?: number;
@@ -580,6 +580,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     deathAnim: animation.anims?.death ?? definition.getDeathAnim(),
                     spawnAnim: animation.anims?.spawn ?? definition.getSpawnAnim(),
                     deathSound: animation.sounds?.death ?? definition.getDeathSound(),
+                    hitSound: animation.sounds?.hit ?? definition.getHitSound(),
                 });
             }
             // A hand-set deathTicks wins, then this NPC's captured timing, then the timing every

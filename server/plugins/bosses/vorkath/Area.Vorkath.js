@@ -168,6 +168,11 @@ function leaveWorld({ player }) {
   destroyArea(player);
 }
 
+/** Wiki "Guardian (Raging Echoes League)": the horn may enter, the guardian cannot be summoned there. */
+function refuseGuardian(request) {
+  if (insideCrater(request.player?.getLocation?.())) request.refused = true;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -180,6 +185,7 @@ function attach(pluginApi) {
 module.exports = {
   attach,
   insideCrater,
+  refuseGuardian,
   canEnter,
   areaOf,
   ensureSleeper,

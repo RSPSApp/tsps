@@ -11,7 +11,8 @@ Waterbirth Island Dungeon's deepest level, built from the OSRS Wiki
 against live rsprox captures (<https://rsprox.net/database>; submissions 89 and 86
 on rev 227, 1856/1863 on rev 227, 3433 on rev 235). The plugin is
 `server/plugins/bosses/DagannothKings.plugin.js`, with its units in
-`server/plugins/bosses/dagannothkings/`. Ticks count from the attack unless stated.
+`server/plugins/bosses/dagannothkings/`. Ticks count from the attack unless stated. The
+Leagues VI Echo encounter is described in [Echo Dagannoth Kings](#echo-dagannoth-kings).
 
 Reference implementations in other private servers (behaviour oracles only, never
 justification on their own): ReasonPS' `DagannothPrime/DagannothRex/DagannothSupreme/
@@ -32,6 +33,8 @@ all three kings.
 | `Area.DagannothKings.js` | The multicombat lairs, aggression ranges, no tolerance. |
 | `Entrance.DagannothKings.js` | The Kings' ladder (Standard/Slayer/Private/Peek) and the exits. |
 | `Hud.DagannothKings.js` | The boss HUD per king. |
+| `Echo.DagannothKings.js` | The Leagues VI Echo encounter: its private room, the kings and water creatures, completion and respawn. |
+| `EchoFight.DagannothKings.js` | The Echo fight: shared pool, attack cycle, prayer rotation, volleys, poison, enrage and the end. |
 
 ## Evidence
 
@@ -58,8 +61,8 @@ Diarchy - both already implemented, matching the captures' messages).
 - **Entrance (89, tick 4822; 3433, tick ~6125):** `oploc Kings' ladder (3831)` at
 (1911, 4367) - a plain teleport to (2900, 4449) after the 89 click, and to
 (2900, 4385) after 3433's Slayer-option click, both with no animation. The 89
-click opens the "Fight the Raging Echo" modal (Leagues echo flow, not
-implemented); the task lair needs no modal.
+click opens Leagues V's "Fight the Raging Echo" modal; the Leagues VI Echo prompt
+is in [Echo Dagannoth Kings](#echo-dagannoth-kings). The task lair needs no modal.
 - **Cache (rev 241):** NPCs 2265/2266/2267; SEQs 2852-2856
 (`dagannoth_meganoth_defend/melee/mage/range/death`); spotanims 162
 `waterwave_travel`, 475/476 `dagannoth_spine_spotanim_travel[/travel2]`, 474
@@ -151,6 +154,160 @@ spinolyp plays 2866, becomes its paired water form (5947/5961/5963 to
 special-cased beyond the standard drops.
 - **Spawns** for both forms already exist in `npc-spawns.json` in both lairs; the
 cycle drives them whichever form is up.
+
+## Echo Dagannoth Kings
+
+The Leagues VI Echo (Wiki: [Dagannoth Kings (Echo)](https://oldschool.runescape.wiki/w/Dagannoth_Kings_(Echo))),
+in `Echo.DagannothKings.js` (the encounter) and `EchoFight.DagannothKings.js` (the fight), data in
+`plugins/bosses/data/dagannoth-kings.json` `echo`. No Leagues VI recording of it is known; the
+Leagues V Echo recordings [rsprox.net 89](https://rsprox.net/download/89) (37 Echo kills) and
+[rsprox.net 86](https://rsprox.net/download/86) (rev 227) give the packet facts, and the Wiki's
+Leagues VI page the rules. With twelve private captures (2000295, 2000306, 2000520 and others; rev
+227, Leagues V) they hold 209 encounters and 155 kills; the counts below are over all of them unless
+a recording is named. Where the two leagues differ (the Wiki's Leagues VI defence changes), the Wiki's
+Echo profile applies (EchoBosses).
+
+- **Entry:** a Leagues VI character holding the Fremennik echo orb picks Standard on the Kings'
+  ladder and answers "Yes." to "Fight the Echo of the Dagannoth Kings?" (the prompt is ours); the
+  orb is not consumed. The encounter is a private copy of the public lair.
+- **Spawn:** the three normal kings at their public-lair tiles, dressed by EchoBosses. Thirteen water
+  creatures (`dagannoth_water_creature_echo`, 14140, named "Spinolyp" in the cache) round the edge
+  of the room, some submerged (`_echo_invis`, 14141); they only spit poison and can't be attacked
+  (Wiki: "not attackable"). The room's own spinolyps (`dagannoth_water_creature_1x*`) are not there:
+  13 creatures in 112 of 112 spawns as the player enters, and no spinolyp on any Echo tick of the
+  fourteen recordings.
+- **Stats** (the Wiki's Echo profiles, after its 23 April 2026 defence changes): 1,800 hitpoints
+  shared, defence level 255 for all three. Defence bonuses: Prime +100 melee and magic, +10 ranged;
+  Rex +100 melee and ranged, +10 magic; Supreme +10 melee, +100 magic, +150 ranged. Rex has 400
+  attack and strength, Prime 400 magic, Supreme 550 ranged; attack speed 5.
+- **Shared hitpoints:** damage to any king comes off all three; the boss bar (varbits 6099/6100)
+  shows the pool and follows the king struck (varp 1683), and every king's headbar updates on the
+  same tick, without a hitsplat on the two not struck. The Wiki: the kings share one pool of 1,800.
+- **Attack cycle:** 5 ticks. Prime casts 4 ticks after the spawn and Supreme the tick after him (205
+  of 205 encounters with attacks), Rex the tick after that (Supreme at Prime +1 in 7,863 of 7,892
+  cycles, Rex at +2 in 6,519: the rest are Rex walking up). Rex stands for 5 ticks, then walks
+  straight at the player, through Supreme, and swings on his first cycle tick once there (moving on
+  tick 5 in 110 of 111 spawns with the player at the entry tile). A king who misses his tick waits
+  for the next cycle (Wiki: Rex "delays himself to re-sync").
+- **Leagues VI graphics:** the recordings are Leagues V's and show its `echo_` graphics. The cache
+  has a Leagues VI version of each, with a new model and the same animation, and those are sent:
+  `leagues_6_waterwave_travel` (3691) for 3168, `leagues_6_dagannoth_spine_spotanim_travel` (3690)
+  for 3167, `leagues_6_dagannoth_whirlpool` (3693) for 3170, `leagues_6_failedspell_impact` (3692)
+  for 3169. The prayer change's sphere is `leagues_6_gargboss_healing_sphere_large` (3651), the
+  Leagues VI version of the normal sphere Leagues V sent (1441); that one is ours, as no Leagues VI
+  recording shows which this fight sends. The poison, splash, shadow and splash-up graphics and the
+  poison loc have no Leagues VI version and are as recorded. The ids below are the recordings'.
+- **Shots:** Prime `echo_waterwave_travel` (3168), Supreme `echo_dagannoth_spine_spotanim_travel`
+  (3167), both from the king's centre, start 10, end 46 + 5 a tile from his south-west tile (every
+  shot recorded: 7,892 and 7,863). The look is decided as he attacks and sent then with the flight's
+  delay: Prime's hit `echo_dagannoth_whirlpool` (3170) with sound 1072, his miss
+  `echo_failedspell_impact` (3169, height 124) with 227; Supreme's hit sound 214 and no spotanim,
+  his miss `failedspell_impact` (85, height 124) with 227. Launch sounds 213 (Prime) and 1624
+  (Supreme) at the king. The hitsplat comes the flight's whole ticks after the cast (end / 30,
+  rounded down: 303 of 303 clean Prime shots and 1,182 of 1,182 Supreme's whose landing ticks
+  are unambiguous), and Rex's on the tick he swings (319 of 319 in 89). So from the entry tile
+  Rex's splat shows first and Prime's and Supreme's land together the tick after.
+- **Prayer flicking:** each king's hit is blocked by the protection prayer up on his own attack tick,
+  not on the tick it lands: of the shots in 89 cast with the prayer up and landing with it down,
+  Prime's were all blocked (20 of 20), Supreme's too (335 of 335), and Rex's melee lands on his
+  attack tick (319 of 319 blocked). Magic, missiles and melee on three consecutive ticks block all
+  three; the engine reads an NPC's hit the same way, and a scripted perfect flick (magic on the tick
+  before and of Prime's attack, missiles on Supreme's, melee on Rex's) takes no damage from any
+  king. The prayer has to be up on the tick a king's animation is sent, so the click goes in the
+  tick before; the splats come later and can land together, so flicking to them, or reacting to the
+  animation, is too late, in live as here.
+- **Prayers:** Prime and Rex pray against all three styles (headicon 9 of `headicons_prayer`),
+  Supreme none (209 of 209). Once 250 damage has been dealt since the last change, the prayers move
+  on at the next Prime tick (980 of 980 rotations on Prime's tick): the open king prays again and a
+  `gargboss_healing_sphere_large` (1441) goes from him to the king who loses his prayer; synths 619 and 10044, a camera shake of 2-5 on each axis, and a
+  camera reset the tick after. The open king goes Supreme, Rex, Prime, round again (980 of 980); an
+  encounter has 4-6 changes before the enrage (5 in 152 of 183). The count starts again at each
+  change, and damage past the 250 doesn't carry over. Counting from the bar at the last change, every
+  one of 968 rotations in eleven recordings comes within a cycle of the 250. Counted as fixed
+  thresholds from 1,800 (250, 500, ...), 133 would come more than a cycle late. The damage counted is
+  what the player's hits deal as they are rolled, so a rotation can come before the bar shows the
+  full 250: the bar fell 200-400 between changes.
+- **Volleys:** the tick after a rotation (980 of 980) the water creatures spit `echo_dagboss_poison_proj`
+  (3034; start 0, end 110, angle 40): one glob at the player's tile (angle 50), the rest at random
+  floor tiles, each from a random creature. A `gargboss_debris_shadow_90_small` (2380) marks each
+  tile, a submerged creature surfaces (`watersplash` 68 and sound 1070), each one firing plays 2868
+  with sound 898. Globs a volley in 89: 12-28 the first time (mean 20), 4-26 after (mean 13); a few
+  volleys elsewhere go outside those (3-31).
+- **Poison:** lands 4 ticks after the spit (2,143 of 2,143) as `echo_boss_dagboss_poison` (55813) with
+  `echo_dagboss_poison_splash` (3035), and stays until the kings die. Standing on it: 6-7 a tick
+  (Wiki), a poison splat, and poisoned from 2 (Wiki). Recorded in Leagues V: a splat on 464 of 662
+  ticks stood on it, 4-7 in most. The floor is no one's attack: a ring of recoil and Vengeance don't
+  answer it (Wiki: Vengeance is "not activated on poison" hits), and the player doesn't retaliate.
+- **Enrage** at 350 hitpoints (Wiki; recorded at 236-350, at once, whatever the tick): all three drop
+  their prayers, two spheres go from the open king to the two who prayed, and the shake. The poison
+  follows the Wiki's mechanics section: at 350 it "will start to fall every 4th tick right after the
+  melee hit", so the creatures spit the tick after Rex's next blow, then every 4th tick. The Wiki wins
+  over the captures on gameplay, and it describes Leagues VI while the recordings are Leagues V's.
+  Its strategy section ("Acid is only ever thrown during Prime's attack") contradicts that line; the
+  mechanics line is the one followed. See [Recorded difference](#recorded-difference).
+- **Death:** the king struck dies of the hit; the poison clears on that tick (155 of 155; live puts an
+  invisible loc over each tile, here the poison loc is removed); the other two die the tick after
+  (most endings). Live plays the struck king's death animation on that tick (128 of 155); the engine
+  plays each a tick later, as for the normal kings. Each king a player damaged drops its own table
+  (no undamaged king dropped, 155 of 155; Wiki: the player must deal at least 1 damage to each king
+  for its loot). The credit lasts the whole encounter: as the pool runs out, each king the player
+  damaged credits them afresh, so a king struck only in an early window still drops. The encounter
+  completes once, with the kill count, 3 ticks after the pool runs out (105 of 155; 2-5 in all).
+- **Respawn:** while the player stays in the room, the kings come back 50 ticks after the kill
+  (99 of 99 kills where the player stayed; 50-52 ticks in 97). They return to none of the 100 kills
+  after which the player left first. A new encounter
+  begins as the first did, Prime casting 4 ticks after the kings appear (98 of 99), except that Rex
+  walks up at once (97 of 99); the water creatures stay as they were. Here each comes back as a
+  new orb encounter (its own kill count and loot), only while the player still holds the orb.
+- **Leaving:** walking out, teleporting, logging out, dying or a shutdown ends the encounter: the
+  fight stops, the poison goes and the orb's claim is released; a player who logs out inside comes
+  back outside the Kings' ladder.
+
+### Recorded difference
+
+The enraged poison's timing in the Leagues V recordings, which this implementation does not follow
+(see Enrage above): the first volley comes the tick after the bar reaches 350 or less (183 of 183
+enrages), then one every 5-tick cycle on Supreme's tick, the tick after Prime's cast and before Rex's
+blow (1,303 of 1,382 enraged volleys; the rest are Rex walking up). In rsprox 89 the first enrage
+reaches 350 on tick 4957: volleys on 4958, 4962, 4967, 4972, 4977, 4982, 4987, 4992, 4997, with Prime
+casting on 4961, 4966, 4971 ... and Rex swinging on 4963, 4968, 4973 .... The second (5305) has the
+same shape: volleys on 5307, 5312, 5317 ..., Prime on 5306, 5311 ..., Rex on 5308, 5313 .... No Leagues VI
+recording of the Echo is known.
+
+### Loot, simulated against the recordings
+
+`server/tests/echo-dagannoth-kings-drops.test.cjs` kills seeded Echo encounters through the real
+path (all plugins, a Demonic Pacts character, EchoBosses' dressing, the engine's death event, the
+encounter's completion). A longer run of the same harness, 2,000 kills each at relic tiers 0, 1 and 4,
+against the 155 recorded kills (440 king piles; 421 placed at a king):
+
+| | Recorded (Leagues V) | Tier 0 | Tier 1 (2x) | Tier 4 (5x) |
+| --- | --- | --- | --- | --- |
+| Piles per kill | 3 in 138 of 155 (fewer: kings not damaged) | 3 | 3 | 3 |
+| Bones and hide | every pile | every pile | every pile | every pile |
+| Rares a pile (the ten boosted items and the armour) | 1 in 4-5 (95% CI 1/3-1/8 per king) | 1 in 17-29 | 1 in 13-14 | 1 in 6.5-6.7 |
+| Main roll, chi-square per king (Prime, Supreme, Rex) | | p 0.29, 0.005, 0.01 | p 0.25, 0.12, 0.07 | p 0.77, 0.66, 0.47 |
+| Hard clue a pile | 6 in 440 (as scroll boxes) | clue scroll 1 in 37 | scroll box 1 in 43 | scroll box 1 in 39 |
+| Ensouled dagannoth head a pile | 17 in 440 | 1 in 19 | 1 in 22 | 1 in 21 |
+| Echo unique a kill | Leagues V's (Amulet of the monarchs, Emperor ring): 10 in 155 | V's helm 1 in 22 | 1 in 30 | 1 in 19 |
+
+The recorded player's loot fits the 5x boost (relic tier 4 or more); no relic or 2x fits worse. Two
+items stand out at 5x: Dragon axe (28 in 421 king piles, about 1 in 15) and Archer helm (12 in 139 of
+Supreme's, about 1 in 12) drop about twice as often as the tables give (1 in 29-31). Four talismans
+(body, fire, air, mind; one each) appear that the tables never drop. The tables are the generated
+`npc-drops.json`; neither difference is changed here. V's helm follows the Wiki's 1/25, doubled until
+the first one, and is guaranteed by the 50th.
+
+Ours:
+- Prime and Supreme reach across the whole room (Wiki: aggressive wherever the player stands; casts
+  recorded from 13 tiles); none of the kings is ever tolerant.
+- The volley sizes are drawn evenly from 89's ranges, and the creature for each glob at random; the
+  creatures wander 2 tiles from their homes and never attack or take damage.
+- A respawned encounter needs the orb still in the inventory, and counts and rolls as its own kill.
+
+Known client issue: the web client draws the landing shadow (`gargboss_debris_shadow_90_small`,
+2380) as a solid black square for its 3 ticks, where live shows a ground shadow; the server sends it
+as live does. It is a client rendering fix of its own.
 
 ## Combat Achievements (cache names, rev 241)
 

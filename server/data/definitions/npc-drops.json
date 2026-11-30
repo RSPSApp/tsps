@@ -13131,55 +13131,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of.",
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -13193,6 +13144,66 @@
           "notes": [
             "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
             "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of.",
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -146044,55 +146055,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of.",
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 13511,
           "name": "Ensouled dragon head",
           "quantity": [
@@ -146134,6 +146096,66 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 10
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of.",
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -165907,51 +165929,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23517,
           "name": "Giant egg sac(full)",
           "quantity": [
@@ -166043,6 +166020,62 @@
           "notes": [
             "The elite clue scroll drop rate increases to 1/57 after unlocking the elite Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 5
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -191991,51 +192024,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -192062,6 +192050,62 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/190 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 30
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ]
@@ -204354,51 +204398,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -204437,6 +204436,62 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/95 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 20
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ]

@@ -86,11 +86,9 @@ class Fight {
     return false;
   }
 
-  phaseThreshold(npc) { return this.roof.echo ? Math.floor(npc.getMaxHitpoints() / 2) :
-    Common.data.phases[npc === this.dawn ? "dawnFliesBelow" : "dawnReturnsBelow"]; }
+  phaseThreshold(npc) { return Common.data.phases[npc === this.dawn ? "dawnFliesBelow" : "dawnReturnsBelow"]; }
   changeForm(npc, ordinary) {
-    if (this.roof.form) this.roof.form(npc, ordinary);
-    else npc.setNpcTransformationId(Common.ids.npcs[ordinary]);
+    npc.setNpcTransformationId(Common.ids.npcs[ordinary]);
   }
 
   /** Phase 2: Dawn climbs into the sky and is gone from the roof until she comes back. */
@@ -329,10 +327,10 @@ class Fight {
 }
 
 /** A direct rock: stunned, with the circling stars, the block animation and the sound. */
-function knockOut(player) {
+function knockOut(player, ticks = Common.data.rockfall.stunTicks) {
   const { Animation, Graphic } = Common.core;
   const { rockfall } = Common.data;
-  bind(player, rockfall.stunTicks);
+  bind(player, ticks);
   player.performGraphic(Graphic.delayed(Common.ids.spotanims.stunned, 0, rockfall.stunHeight));
   const block = player.getBlockAnim();
   if (block >= 0) player.performAnimation(new Animation(block));
@@ -361,4 +359,4 @@ function bind(player, ticks) {
   });
 }
 
-module.exports = { Fight, bind };
+module.exports = { Fight, bind, knockOut };

@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: 831c66225
+commit: fac2ae2da
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -26,8 +26,16 @@ errors that need the dumper are still showing.
 - **open** `travel_to` plans the Chaos Maze ladder at 2259,4846 as Climb-up 16683, but the loc is 16679 with Climb-down; the ladder was clicked directly.
 - **fixed** The cache spells Anna Jones's and the second Surok's option "Talk-To", which the shared dialogue player never answered, so neither spoke and the quest could not continue past Rat's letter in the library.
 - **fixed** Stages, Surok's second form (varbit 9654), the statue (3524/3529), the tunnel and portal tiles, folder and page messages, the animations and sounds of the letter, dig and altar, both cutscenes, the instanced fight, the completion prompt and scroll now match the capture. The diary, history book and Zaff's instructions can be read; the history book comes from the library bookcase; Zaff sells battlestaves only after Surok is sealed.
+- **fixed** The ring cured the King, and the summon message showed, at 4 or fewer hitpoints; both now need 2 or fewer, as the Wiki quick guide says.
+- **fixed** The King shouted the Shield of Arrav, Garden of Tranquillity and Darkness of Hallowvale lines to players who had not done those quests.
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 · fight recheck after review
+
+- **Start:** the completed account, `::master`, `::infhp`, `::quest` to stage 110 and `::tele` to the library before each fight; King lowered with `set_npc_hitpoints`.
+- **Result:** the ring at 3 hitpoints was too soon (no summon message, stage 110, outside Zaff's). The message showed once at 2 or fewer; the ring started the cure at 2, and a fight carried through from 1 hitpoint reached stage 140. Only the three unconditional shouts appeared.
+- **Not rechecked:** the rest of the quest.
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 

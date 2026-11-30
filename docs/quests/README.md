@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-199 quests · ✅ passed: 23 · ⚠️ passed with issues: 26 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 52 · untested: 81
+199 quests · ✅ passed: 24 · ⚠️ passed with issues: 27 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 50 · untested: 81
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -22,7 +22,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Animal Magnetism](animal-magnetism/README.md) | untested |  |  |  |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
-| [Bear Your Soul](bear-your-soul/README.md) | 🔄 in progress | 2026-10-31 | agent | DeepSeek V4.1 Flash |  |
+| [Bear Your Soul](bear-your-soul/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Below Ice Mountain](below-ice-mountain/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 6 |
 | [Beneath Cursed Sands](beneath-cursed-sands/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 1 |
 | [Between a Rock...](between-a-rock/README.md) | 🔄 in progress | 2026-11-13 | agent | claude-opus-5-5 |  |
@@ -146,7 +146,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Sheep Shearer](sheep-shearer/README.md) | 🔁 needs recheck | 2026-11-07 | agent | claude-opus-5-5 | 5 |
 | [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-11-03 | agent | claude-opus-5-5 | 7 |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
-| [Sins of the Father](sins-of-the-father/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
+| [Sins of the Father](sins-of-the-father/README.md) | 🔄 in progress | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Skippy and the Mogres](skippy-and-the-mogres/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-08 | agent | claude-sonnet-5-5 |  |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
@@ -207,6 +207,6 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [What Lies Below](what-lies-below/README.md) | untested |  |  |  |  |
 | [While Guthix Sleeps](while-guthix-sleeps/README.md) | untested |  |  |  | 1 |
 | [Witch's House](witchs-house/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 5 |
-| [Witch's Potion](witchs-potion/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
+| [Witch's Potion](witchs-potion/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 |  |
 | [X Marks the Spot](x-marks-the-spot/README.md) | ✅ passed | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Zogre Flesh Eaters](zogre-flesh-eaters/README.md) | 🔄 in progress | 2026-11-18 | agent | claude-opus-5-5 |  |

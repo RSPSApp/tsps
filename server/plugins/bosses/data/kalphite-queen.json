@@ -1,0 +1,56 @@
+{
+  "$comment": "The Leagues VI Echo Kalphite Queen's fight (EchoFight.KalphiteQueen.js; facts and recordings in docs/echo-kalphite-queen.md). Names are cache gamevals: the Leagues VI recolours (leagues_6_*) of the Leagues V Echo graphics recorded, each with the same sequence; the Echo legs loc already wears the Leagues VI model. Sounds are synth ids. Ticks are game ticks, cycles client cycles (30 a tick). Heights are wire values (the engine's projectiles take a quarter). `ground` is her first (crawling) form, `air` her second.",
+  "echo": {
+    "attackTicks": 4,
+    "afterMagicTicks": 5,
+    "$magicAfter": "Normal attacks between two magic attacks, picked evenly from [low, high]; never two magic attacks in a row.",
+    "magicAfter": { "ground": [1, 3], "air": [2, 4] },
+    "$punishBeyond": "Wiki: the first form punishes a player out of melee range, the second one more than 7 tiles away (Chebyshev from her footprint).",
+    "punishBeyond": { "ground": 1, "air": 7 },
+    "$reach": "She comes to within `engageDistance` of the player for her first attack, then stays where she is and attacks from anywhere in the chamber.",
+    "engageDistance": 8,
+    "engagedReach": 64,
+    "melee": [
+      { "seq": "kalphite_update_queen_jaws_attack", "sound": 563, "weight": 2 },
+      { "seq": "kalphite_attack_claws", "sound": 574, "weight": 1 }
+    ],
+    "magic": {
+      "ground": { "seq": "kalphite_lightning", "spotanim": "leagues_6_kalphite_glow", "startHeight": 65 },
+      "air": { "seq": "kalphite_queen_lightning", "spotanim": "kalphite_queen_glow", "startHeight": 87 },
+      "projectile": "leagues_6_kalphite_glow_travel", "delay": 60, "end": 90, "impactTicks": 3, "endHeight": 43, "angle": 10, "progress": 144,
+      "castSound": 557, "soundRange": 20, "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559,
+      "prayerDrain": 10, "prayerDrainSplat": 59
+    },
+    "ranged": { "seq": "kalphite_update_flying_queen_ranged_attack", "projectile": "leagues_6_kalphite_queen_spine", "startHeight": 62, "endHeight": 31, "sound": 555 },
+    "punish": {
+      "ground": { "seq": "kalphite_update_queen_ranged_attack" },
+      "air": { "seq": "kalphite_update_flying_queen_ranged_attack" },
+      "projectile": "leagues_6_kalphite_queen_ranged", "startHeight": 50, "endHeight": 31, "sound": 555,
+      "message": "<col=a53fff>The Queen punishes your distance with a piercing attack!"
+    },
+    "$flight": "Spines and the piercing attack leave 30 cycles in and land after 20 + 8 cycles a tile from her middle, 40 at least; the hit comes on the whole tick `hitLead` cycles before it lands.",
+    "flight": { "delay": 30, "base": 20, "perTile": 8, "min": 40, "hitLead": 16, "angle": 20, "progress": 255 },
+    "special": {
+      "chargeTicks": 24, "headbar": 34, "fill": 60, "cycles": 720, "say": "Bzzzz!",
+      "lightning": "leagues_6_kalphite_queen_lightning_strike", "strikeTicks": 2, "stepDelay": 3,
+      "castSounds": [[557, 0, 20], [559, 60, 15]],
+      "damage": [12, 33], "impact": "leagues_6_kalphite_glow_impact", "impactSound": 559,
+      "$kills": "Kalphites the lightning kills outright, with the ticks after the strike they die on.",
+      "kills": [["kalphite_worker_chamber", 0], ["kalphite_lord_chamber", 1]],
+      "ground": { "seq": "kalphite_lightning_dupe", "spotanim": "leagues_6_kalphite_glow", "firstCast": 0, "every": 2, "resumeTicks": 13,
+        "strikes": ["outer", "inner", "outer", "inner", "outer"], "inner": [0, 2], "outer": [3, 6] },
+      "air": { "seq": "kalphite_queen_ranged_attack_dupe", "spotanim": "leagues_6_kalphite_queen_glow", "firstCast": 2, "every": 3, "casts": 6,
+        "resumeTicks": 23, "beyond": 5, "shadow": "gargboss_debris_shadow_60_small" }
+    },
+    "molt": {
+      "spotanim": "leagues_6_update_flying_queen_emerge_echo_spotanim", "sound": 552, "soundRange": 20,
+      "legs": "kalphite_update_queen_emerging_legs_echo", "legsShape": 10, "legsTicks": 9,
+      "$legsRotation": "The legs' rotation by the side of her the player is on: south, west, north, east.",
+      "legsRotation": { "south": 0, "west": 1, "north": 2, "east": 3 },
+      "$firstAttackTicks": "From the molt's start to the airborne form's first attack; her charge bar goes the tick before.",
+      "firstAttackTicks": 14
+    },
+    "$room": "The chamber's own NPCs, copied into the Echo's instance.",
+    "room": ["kalphite_larva", "kalphite_lord_chamber"]
+  }
+}

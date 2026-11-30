@@ -23,7 +23,7 @@ the Wise Old Man's Recycling Centre, after the Bank PIN guard. It lists junk ite
 cache's quest enums whose quests the player has completed. "Remove All" reveals the interface's
 confirmation layer; Confirm clears every eligible item from every bank tab (not the inventory),
 says "You have removed N items." and plays sound 1181. An item's own "Remove" op clears every
-bank copy of that item.
+bank copy of that item. The buttons and item ops only act while interface 371 is open.
 
 The cape can be trimmed or untrimmed after all tiers of every Achievement Diary are complete.
 The requirement is checked from diary progress, not by looking for an Achievement diary cape;

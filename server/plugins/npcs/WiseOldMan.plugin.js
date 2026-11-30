@@ -168,7 +168,7 @@ function handleDialogueAction(event) {
 }
 
 function handleRecyclingButton(event) {
-  if (!event?.player) return false;
+  if (!event?.player || event.player.getInterfaceId?.() !== RECYCLING_INTERFACE) return false;
   const sender = event.player.getPacketSender();
   if (event.buttonId === REMOVE_ALL_BUTTON) {
     // Recording 559: Remove All only reveals the confirmation layer.
@@ -188,7 +188,7 @@ function handleRecyclingButton(event) {
 
 /** The Remove op on one item graphic: clear every bank copy of that junk item. */
 function handleRecyclingItem(event) {
-  if (!event?.player || event.groupId !== RECYCLING_INTERFACE) return false;
+  if (!event?.player || event.player.getInterfaceId?.() !== RECYCLING_INTERFACE || event.groupId !== RECYCLING_INTERFACE) return false;
   const itemId = event.itemId ?? event.targetItemId ?? event.sourceItemId;
   if (!Number.isInteger(itemId) || (event.opId ?? event.action) !== 1) return false;
   if (!junkItemIds(event.player).has(itemId)) return false;

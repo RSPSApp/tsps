@@ -45,11 +45,12 @@ const {
   CONFIRM_LAYER, REMOVE_SOUND,
 } = WiseOldMan._test;
 
-function playerWith(items, bankItems) {
+function playerWith(items, bankItems, interfaceId = 371) {
   const inventoryItems = new Map(items);
   const bank = new Map(bankItems);
   const messages = [];
   const packets = [];
+  let currentInterface = interfaceId;
   const inventory = {
     getAmount: (id) => inventoryItems.get(id) || 0,
     deleteNumber(id, amount) {
@@ -76,7 +77,8 @@ function playerWith(items, bankItems) {
       sendInterfaceDisplayState: (id, hidden) => packets.push(['display', id, hidden]),
       sendSound: (...args) => packets.push(['sound', ...args]),
     }),
-    setInterfaceId() {},
+    setInterfaceId: (id) => { currentInterface = id; },
+    getInterfaceId: () => currentInterface,
     sendMessage: (message) => messages.push(message),
   };
 }
@@ -169,6 +171,21 @@ test('a second Confirm removes nothing and says nothing', () => {
   assert.match(player.messages[0], /^You have removed 1 item\.$/);
   handleRecyclingButton({ player, buttonId: (371 << 16) | 33 });
   assert.equal(player.messages.length, 1);
+});
+
+test('371 buttons and item ops do nothing while the interface is closed', () => {
+  const player = playerWith([], [[456, 3]], -1);
+  assert.equal(handleRecyclingButton({ player, buttonId: (371 << 16) | 26 }), false);
+  assert.equal(handleRecyclingButton({ player, buttonId: (371 << 16) | 33 }), false);
+  assert.equal(handleRecyclingItem({ player, groupId: 371, itemId: 456, action: 1 }), false);
+  assert.equal(player.bank.get(456), 3);
+  assert.equal(player.messages.length, 0);
+  assert.deepEqual(player.packets, []);
+
+  // Once open, the same handlers work.
+  player.setInterfaceId(371);
+  assert.equal(handleRecyclingButton({ player, buttonId: (371 << 16) | 33 }), true);
+  assert.equal(player.bank.get(456), 0);
 });
 
 test('one junk item graphic clears every bank copy, but only from Remove', () => {

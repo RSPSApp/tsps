@@ -14872,7 +14872,8 @@
             "The 'Troll Romance' page in npc-dialogues.json carries 23 variants ('getting-started-talking-to-ug'); source ids/slugs from npc-dialogue-index.json.",
             "Arrg uses melee and a piercing ranged attack; the Trollweiss can only be reached by sledding (28 Agility).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests).",
-            "2026-11-24, main 74609edfe: Tenzing's Trollweiss dialogue is no longer masked by Death Plateau and his shared answers return to the Trollweiss menu (https://github.com/RSPSApp/tsps/pull/5627, https://github.com/RSPSApp/tsps/pull/5850). Verified by server/tests/troll-romance-tenzing-menu.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Tenzing's Trollweiss dialogue is no longer masked by Death Plateau and his shared answers return to the Trollweiss menu (https://github.com/RSPSApp/tsps/pull/5627, https://github.com/RSPSApp/tsps/pull/5850). Verified by server/tests/troll-romance-tenzing-menu.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-30, main 88fa75d76 (working tree): capture parity from a full local playthrough. Stages and hand-ins on the captured lines; wax and cake tin; the waxed sled worn with Ride; both sled slides with camera, sounds and 25 Agility XP; cave, crevasse and tunnel exits; Arrg's arena, rock throw and hint arrow; reward scroll with no second sled. Verified by server/tests/troll-romance-capture-parity.test.cjs and docs/quests/troll-romance/README.md. Remaining: the crash slide and Arrg's hits through prayer (no captured or Wiki odds), and Dunstan's menu correction awaiting import from osrsreboxed-db."
           ],
           "taskDetails": [
             {

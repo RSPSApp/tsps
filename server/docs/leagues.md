@@ -2330,6 +2330,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Shop and sanctity deeds** (overlay): Omnishop's `omnishop:bought` { player, shop, itemId,
   amount } for Pirate Jackie's snapdragon (rsprox 1102), and
   `shades-of-mortton:full-sanctity` when sanctity reaches 100% (rsprox 1846).
+- **Patch harvests** (overlay): `farming:harvested` now carries the patch's map square `region`;
+  Weiss (11325, rsprox 1858: the first pick counts), the Troll Stronghold herb patch (11321) and
+  the Prifddinas allotments (13151).
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

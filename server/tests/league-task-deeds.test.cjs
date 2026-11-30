@@ -395,6 +395,21 @@ test("Pirate Jackie's snapdragon and full Mort'ton sanctity (rsprox 1102, 1846)"
   assert.equal(done(f, "achieve-100-shades-of-mort-ton-sanctity"), true);
 });
 
+test("harvests at named patches: the first pick counts, by crop and map square (rsprox 1858)", (t) => {
+  const f = pactsCharacter(t);
+  const pick = (crop, region) => PM.emitCustomEvent("farming:harvested", { player: f.player, crop, region, itemId: 1, amount: 1 });
+  const ids = ["harvest-a-snapdragon-in-weiss", "harvest-any-herb-at-the-troll-stronghold", "harvest-some-snape-grass-in-prifddinas"];
+  pick("SNAPDRAGON", 12083); // Falador's herb patch
+  pick("SNAPE_GRASS", 12083);
+  pick("GUAM", 11325); // Weiss, but no snapdragon
+  assert.deepEqual(ids.map((id) => done(f, id)), [false, false, false]);
+  pick("SNAPDRAGON", 11325);
+  assert.deepEqual(ids.map((id) => done(f, id)), [true, false, false]);
+  pick("GUAM", 11321);
+  pick("SNAPE_GRASS", 13151);
+  assert.deepEqual(ids.map((id) => done(f, id)), [true, true, true]);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

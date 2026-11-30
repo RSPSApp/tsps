@@ -54,6 +54,7 @@ function buildApi(overrides = {}) {
     emitCustomEvent(name, payload) {
       for (const handler of listeners.get(name) ?? []) handler(payload);
     },
+    onNpcDialogueCondition: noop,
     registerCombatEffectiveLevelModifier: noop,
     registerMagicDamageBonusModifier: noop,
     registerMeleeHitModifier: noop,

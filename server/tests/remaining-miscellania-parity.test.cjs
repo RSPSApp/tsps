@@ -969,7 +969,7 @@ test('Royal Trouble: the captured heavy-box ledge is walk-reachable by cache Pat
   };
   const fake = {
     isPlayer: () => true,
-    getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', isPlayerBot: () => false }),
+    getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', isPlayerBot: () => false, getAttribute: () => undefined }),
     getLocation: () => new core.Location(2612, 10278, 0),
     getSize: () => 1,
     getPrivateArea: () => null,

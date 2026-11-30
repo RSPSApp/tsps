@@ -57,6 +57,7 @@ function fakePlayer(stage, attributes = {}) {
       String(key) === 'quest.shield_of_arrav.stage' ? 0 : String(key).endsWith('.stage') ? stage : attributes[key],
     setAttribute: () => {},
     getInventory: () => ({
+      getItems: () => [],
       getAmount: amount,
       getFreeSlots: () => 28,
       isFull: () => false,

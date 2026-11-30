@@ -22,6 +22,8 @@ function makePlayer(x = 3204, y = 3204) {
   const player = new Player(null, new Location(x, y, 0));
   // Keep the movement dispatch free of client packets; this test owns no session.
   player.isPlayerBot = () => true;
+  const packet = new Proxy({}, { get: () => () => packet });
+  player.getPacketSender = () => packet;
   return player;
 }
 

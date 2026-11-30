@@ -1236,7 +1236,7 @@ test('Temple tower apprentices spawn on the captured first-floor tiles reachable
       setPathX() { return this; }, setPathY() { return this; }, syncDestinationFlagToRoute() { return this; },
       addCheckpoint(tile) { checkpoints.push(tile); return this; } };
     const entity = { getMovementQueue: () => queue, getLocation: () => new Location(3113, 3163, 1), getSize: () => 1,
-      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity' }) };
+      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', getAttribute: () => undefined }) };
     return PathFinder.calculateRoute(entity, 1, dx, dy, 0, 0, 0, 0, false);
   };
   assert.equal(RegionManager.blocked(new Location(3113, 3163, 1), null), false);
@@ -1269,7 +1269,7 @@ test('Wizards Tower basement ladder 2148 reaches the 2147 ground-floor ladder th
       setPathX() { return this; }, setPathY() { return this; }, syncDestinationFlagToRoute() { return this; },
       addCheckpoint(tile) { checkpoints.push(tile); return this; } };
     const entity = { getMovementQueue: () => queue, getLocation: () => new Location(sx, sy, 0), getSize: () => 1,
-      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity' }) };
+      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', getAttribute: () => undefined }) };
     const steps = PathFinder.calculateRoute(entity, 1, dx, dy, 0, 0, 0, 0, false);
     return { steps, last: checkpoints.at(-1) };
   };

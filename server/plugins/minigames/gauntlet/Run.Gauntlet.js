@@ -175,6 +175,7 @@ function hitHunllef(event) {
 function hunllefDied(event) {
   const fight = event.npc?.__gauntletHunllef;
   if (!fight || fight.run.stage !== "boss") return;
+  if (fight.run.echo) return require("./Echo.Gauntlet").died(event, fight);
   fight.stop();
   Shared.later(fight.run, 2, () => fight.run.end("completed"));
 }

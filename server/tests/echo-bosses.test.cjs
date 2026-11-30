@@ -50,7 +50,8 @@ test('every Echo role dresses its normal boss with the Wiki profile, leaving the
     if (Number.isInteger(profile.defence_level)) assert.equal(npc.getCurrentDefinition().getStats()[2], profile.defence_level);
     assert.deepEqual({ hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] }, before,
       `${entry.normal}'s own definition is untouched`);
-    assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
+    // A death form (the Hunllef's) has no actions to keep.
+    if (entry.role !== 'death') assert.ok(CacheDefinitions.getNpc(npc.getId()).actions.includes('Attack'), `${entry.normal} keeps its Attack action`);
   }
   assert.deepEqual(logs, []);
 });

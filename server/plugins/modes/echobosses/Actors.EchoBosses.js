@@ -32,6 +32,8 @@ const ROLES = [
   { boss: "amoxliatl", role: "boss", normal: "amoxliatl", echo: null, echoRow: "leagues_echo_amoxliatl", models: [60338, 54437, 60339] },
   { boss: "cerberus", role: "boss", normal: "cerberus_attacking", echo: "league_6_cerberus" },
   { boss: "corrupted-hunllef", role: "boss", normal: "crystal_hunllef_melee_hm", echo: "league_6_crystal_hunllef_melee" },
+  // Its death form: the Echo death stub's model on the normal death form, as live sends it.
+  { boss: "corrupted-hunllef", role: "death", normal: "crystal_hunllef_death_hm", echo: "league_6_crystal_hunllef_death", profile: "boss" },
   { boss: "dagannoth-kings", role: "rex", normal: "dagcave_melee_boss", echo: "league_6_dagcave_melee_boss" },
   { boss: "dagannoth-kings", role: "prime", normal: "dagcave_magic_boss", echo: "league_6_dagcave_magic_boss" },
   { boss: "dagannoth-kings", role: "supreme", normal: "dagcave_ranged_boss", echo: "league_6_dagcave_ranged_boss" },

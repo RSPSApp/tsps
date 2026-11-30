@@ -515,6 +515,7 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
     onItemOnObject() {},
     onCustomEvent() {},
     onBeforeObjectInteraction() {},
+    emitCustomEvent() {},
     sendMultiChatboxPrompt() {},
   });
 

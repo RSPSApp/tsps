@@ -893,11 +893,10 @@ test('Camdozaal golems rise per owner, keep canonical drops and disintegrate whe
   assert.equal(rubbleDefinition.getName(), '<col=00ffff>Rubble</col>');
   assert.equal(rubbleDefinition.getActions()[0], 'Awaken');
   assert.ok(golemDefinition.getActions().includes('Attack'));
-  assert.notEqual(require('../plugins/npcs/CamdozaalGolems.plugin').members, true, 'only Chaos golems are members-only (Wiki), so the plugin gates per golem');
   core.RegionManager.loadMapFiles(3017, 5784);
   assert.equal(core.RegionManager.blocked(new core.Location(3017, 5784, 0), null), false);
 
-  function rubble(x, y) {
+  function rubble(x, y, rubbleId = 10690) {
     let transformation = -1;
     let hitpoints = rubbleDefinition.getHitpoints();
     let owner = null;
@@ -907,10 +906,10 @@ test('Camdozaal golems rise per owner, keep canonical drops and disintegrate whe
       ...state,
       getNpcTransformationId: () => transformation,
       setNpcTransformationId(id) { transformation = id; return npc; },
-      getCurrentDefinition: () => core.NpcDefinition.forId(transformation !== -1 ? transformation : 10690),
-      getContentId: () => transformation !== -1 ? transformation : 10690,
-      getId: () => transformation !== -1 ? transformation : 10690,
-      getRealId: () => 10690,
+      getCurrentDefinition: () => core.NpcDefinition.forId(transformation !== -1 ? transformation : rubbleId),
+      getContentId: () => transformation !== -1 ? transformation : rubbleId,
+      getId: () => transformation !== -1 ? transformation : rubbleId,
+      getRealId: () => rubbleId,
       getMaxHitpoints() { return this.getCurrentDefinition().getHitpoints(); },
       getHitpoints: () => hitpoints,
       setHitpoints(value) { hitpoints = value; return npc; },
@@ -954,6 +953,21 @@ test('Camdozaal golems rise per owner, keep canonical drops and disintegrate whe
   const p3 = player(); p3.username = 'Three';
   invoke(p3, one);
   assert.equal(one.getOwner(), p1, 'another player cannot steal the same owned golem');
+
+  // Free-to-play worlds: only Chaos golems are members-only (Wiki infoboxes). Chaos rubble (10690) is refused and stays
+  // rubble; Flawed rubble (10696) awakens.
+  const wasMembers = core.WorldDefinition.isMembersWorld;
+  core.WorldDefinition.isMembersWorld = () => false;
+  try {
+    const f2p = player(); f2p.username = 'F2P'; f2p.moveTo(new core.Location(3022, 5782, 0));
+    const chaosRubble = rubble(3017, 5790, 10690), flawedRubble = rubble(3019, 5792, 10696);
+    invoke(f2p, chaosRubble);
+    assert.ok(f2p.messages.some(text => text.includes("members' world")), 'Chaos rubble is refused on a free-to-play world');
+    assert.equal(require('../plugins/npcs/CamdozaalGolems.plugin')._test.stateByPlayer.has(f2p), false, 'nothing was awakened');
+    invoke(f2p, flawedRubble);
+    assert.equal(require('../plugins/npcs/CamdozaalGolems.plugin')._test.stateByPlayer.has(f2p), true, 'Flawed rubble awakens on a free-to-play world');
+    h.hooks.onPlayerLogout[0]({ player: f2p });
+  } finally { core.WorldDefinition.isMembersWorld = wasMembers; }
 
   // Canonical npc-drops: Chaos core is tertiary 2/15, not guaranteed and not quest-gated.
   const drops = require('../plugins/npcs/NpcDrops.plugin').__internals;

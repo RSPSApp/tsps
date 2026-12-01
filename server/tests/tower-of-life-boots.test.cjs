@@ -154,6 +154,21 @@ test("a boots attempt fails 3 times in 4, as the builders' recorded failure, wha
   assert.equal(geared.p.getInventory().getAmount(BOOTS), 0);
 });
 
+// Wiki (Builder's boots 15226469): "If you have destroyed or lost your builder's boots, pickpocket 'No fingers' for
+// another pair."; ('No fingers' 15241814): "during and after the Tower of Life quest ... Only if not already owned."
+// After the quest no talk sets tol_nofingers_asked, so none is needed.
+test("after the quest the boots come again while none are owned, with no refusal needed; banked boots count as owned", (t) => {
+  const f = actor(t, 18);
+  pickpocket(t, f, 0.24);
+  assert.equal(f.p.getInventory().getAmount(BOOTS), 1);
+  assert.ok(f.log.includes("1 You pick the man's pocket...and find some boots!"), f.log.join(" | "));
+  const banked = actor(t, 18);
+  banked.p.getBank(0).add(new core.Item(BOOTS, 1));
+  pickpocket(t, banked, 0.24);
+  assert.equal(banked.p.getInventory().getAmount(BOOTS), 0);
+  assert.equal(banked.p.getInventory().getAmount(SANDWICH), 1, "the builders' sandwich");
+});
+
 // Wiki (RuneScape:Varbit/3376): a save past the outfit stage without the refusal (boots got before it was needed)
 // has it set at login, so lost boots come again.
 test("past the outfit stage with no refusal saved, the boots come again after a login", (t) => {

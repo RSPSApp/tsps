@@ -616,8 +616,14 @@ test("No fingers' boots: the quest swaps in the boots pickpocket while they are 
     assert.equal(swap(), builder, where);
     h.items.delete(I.BUILDERS_BOOTS); h.equipment.clear(); h.banked.clear();
   }
+  at(h, 17);
+  h.attributes.set(FLAGS, 0);
+  assert.equal(swap(), builder, 'stage 17, not refused');
   at(h, 18);
-  assert.equal(swap(), builder, 'after the quest');
+  assert.notEqual(swap(), builder, 'after the quest: no refusal needed');
+  h.banked.set(I.BUILDERS_BOOTS, 1);
+  assert.equal(swap(), builder, 'after the quest, owned');
+  h.banked.clear();
   at(h, 4);
   PluginManager.emitCustomEvent('thieving:looted', { player: h.player, target: 'builder', loot: [{ id: I.BUILDERS_BOOTS, amount: 1 }] });
   assert.ok((h.attributes.get(FLAGS) & (1 << 3)) !== 0, 'FLAG_BOOTS');

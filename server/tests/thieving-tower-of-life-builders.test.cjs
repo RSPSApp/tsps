@@ -103,7 +103,7 @@ test("'Black-eye', 'Gummy' and 'The Guns' give a triangle sandwich and 8 Thievin
 });
 
 // The boots pickpocket itself: tests/tower-of-life-boots.test.cjs.
-test("'No fingers' gives his boots while the quest wants them, and a sandwich otherwise", (t) => {
+test("'No fingers' gives his boots while they are due, and a sandwich otherwise", (t) => {
   const quest = actor(t);
   at(quest, 4);
   quest.p.setAttribute(FLAGS, ASKED);
@@ -114,13 +114,20 @@ test("'No fingers' gives his boots while the quest wants them, and a sandwich ot
   assert.equal(pickpocket(t, quest, "tol_npc_builder02").handled, true);
   assert.equal(quest.p.getInventory().getAmount(SANDWICH), 1, "boots held");
   assert.equal(quest.p.getInventory().getAmount(BOOTS), 1, "boots held");
-  for (const stage of [0, 4, 18]) {
+  for (const stage of [0, 4]) {
     const f = actor(t);
     at(f, stage);
     assert.equal(pickpocket(t, f, "tol_npc_builder02", 0.2).handled, true);
     assert.equal(f.p.getInventory().getAmount(SANDWICH), 1, `stage ${stage}, not asked`);
     assert.equal(f.p.getInventory().getAmount(BOOTS), 0, `stage ${stage}, not asked`);
   }
+  // After the quest: the boots again while none are owned, the sandwich once they are.
+  const done = actor(t);
+  at(done, 18);
+  assert.equal(pickpocket(t, done, "tol_npc_builder02", 0.2).handled, true);
+  assert.equal(done.p.getInventory().getAmount(BOOTS), 1, "after the quest, none owned");
+  assert.equal(pickpocket(t, done, "tol_npc_builder02").handled, true);
+  assert.equal(done.p.getInventory().getAmount(SANDWICH), 1, "after the quest, boots owned");
 });
 
 // Wiki ('Black-eye'): "Rogue equipment does not give double loot when pickpocketing this NPC."

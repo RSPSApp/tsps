@@ -51,10 +51,13 @@ Saves from before this scale (stages 2-16 with flags) are moved onto it once at 
   "You attempt to pick the man's pocket.", a tick later "You pick the man's pocket...and find some boots!",
   seq 881, sound 2581 and 8 Thieving xp (691-692). Boots used on him: "Nothing interesting happens." (706).
 - The boots are the Thieving plugin's builder pickpocket with the boots as its loot (`thieving:pickpocket-target`),
-  while they are due: in the quest, once 'No fingers' has refused them (Wiki: RuneScape:Varbit/3376), and while
-  none are owned. The Wiki ('No fingers') gives a flat 1 in 4, citing Mod Ash ("regardless of skill or other
-  buffs"); a failure plays as the builders' (Bandit-HaxUnit's local rsprox recording 1002189, revision 242, ticks
-  7423-7426). A success gives the boots alone (Transcript:Tower of Life), with a loot tracker
+  while they are due: in the quest, once 'No fingers' has refused them (Wiki: RuneScape:Varbit/3376), and after it
+  with no refusal needed (Wiki: Builder's boots, "If you have destroyed or lost your builder's boots, pickpocket 'No
+  fingers' for another pair."; no post-quest talk has the refusal); either way only while none are owned
+  ('No fingers': "Only if not already owned."). The Wiki ('No fingers') gives a flat 1 in 4, citing Mod Ash
+  ("regardless of skill or other buffs"); a failure plays as the
+  builders' (Bandit-HaxUnit's local rsprox recording 1002189, revision 242, ticks 7423-7426). A success gives the
+  boots alone (Transcript:Tower of Life), with a loot tracker
   entry (script 7192: Bandit-HaxUnit's local rsprox recordings 1002285, tick 692, and 1002189). A login past the
   outfit stage sets the refusal, as reaching the tower needs the boots and so the refusal.
 - Plants (tol_plant4, 21924): "You search the plant..." with seq 5216; five ticks later "Nope, nothing here."

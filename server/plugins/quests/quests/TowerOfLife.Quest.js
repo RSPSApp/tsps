@@ -814,8 +814,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
   /**
    * Pickpocketing 'No fingers' for the boots is the Thieving plugin's builder pickpocket with the boots as its loot:
    * its checks, timing and recorded failure. Wiki ('No fingers', Mod Ash): a flat 1 in 4, whatever the level or
-   * buffs. Wiki (RuneScape:Varbit/3376): only once he has said he won't give them (tol_nofingers_asked). The lines
-   * and the 8 xp are the capture's (ticks 691-692); a success gives the boots alone.
+   * buffs. Wiki (RuneScape:Varbit/3376): in the quest, only once he has said he won't give them (tol_nofingers_asked).
+   * Wiki (Builder's boots, 'No fingers'): after the quest, whenever they are lost, with no refusal needed (no
+   * post-quest talk has it). The lines and the 8 xp are the capture's (ticks 691-692); a success gives the boots alone.
    */
   const BOOTS_PICKPOCKET = Object.freeze({
     fixedChance: 1 / 4,
@@ -823,10 +824,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     always: [{ id: BOOTS_ITEM_ID, name: "Builder's boots", amount: 1 }],
   });
 
-  /** Whether 'No fingers' gives the boots: in the quest, once he has refused them, while none are owned (Bank.owns). */
+  /** Whether 'No fingers' gives the boots: while none are owned (Bank.owns), in the quest once he has refused them. */
   function bootsDue(player) {
     const stage = stageOf(player);
-    return stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && hasFlag(player, FLAG_NOFINGERS_ASKED) && !Bank.owns(player, BOOTS_ITEM_ID);
+    if (stage < STAGE.OUTFIT || Bank.owns(player, BOOTS_ITEM_ID)) return false;
+    return stage >= STAGE.COMPLETE || hasFlag(player, FLAG_NOFINGERS_ASKED);
   }
 
   /** `thieving:pickpocket-target`: 'No fingers' pickpocketed while the boots are due. */

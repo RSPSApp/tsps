@@ -307,14 +307,44 @@ test("in a private instance: a boss task is the killer's alone, and a solo insta
   area.add(b);
   kill(a);
   assert.equal(count(b), 19);
-  // ...a boss task is not.
-  const boss = [...Data.get().bosses.keys()][0];
-  for (const p of [a, b]) State.update(p, { slayer_target_bossid: boss }, { slayer_target: Data.BOSS_TASK_ID });
-  assert.equal(Partner.partnerKill({ player: a, npc: elf(a), killed: null, task: Tasks.current(a) }), undefined);
-  assert.equal(count(b), 19);
+  // ...a boss task is not (review of PR #7113, finding 1: a real boss, so only the guard stops the share).
+  const { bossId, npcId } = bossTarget();
+  for (const p of [a, b]) {
+    State.update(p, { slayer_target_bossid: bossId }, { slayer_count: 20, slayer_count_original: 20, slayer_target: Data.BOSS_TASK_ID });
+  }
+  Tasks.npcKilled({ killer: a, npc: npcBeside(a, npcId), npcId });
+  assert.equal(count(a), 19, "the killer's own boss kill counts");
+  assert.equal(count(b), 20, "the instanced boss kill is the killer's alone");
+  assert.ok(!a.messages.includes(Partner.MESSAGE.TOO_FAR), "and nothing is said");
+  // The same kill on the open map is shared: the guard is what kept B at 20 above.
   area.remove(a);
   area.remove(b);
+  Tasks.npcKilled({ killer: a, npc: npcBeside(a, npcId), npcId });
+  assert.equal(count(a), 18);
+  assert.equal(count(b), 19);
 });
+
+/** A boss task and an attackable NPC that counts for it (Data.isBossNpc), as the death event hands it over. */
+function bossTarget() {
+  const total = core.CacheDefinitions.getCounts().npcs;
+  for (const bossId of Data.get().bosses.keys()) {
+    for (let id = 0; id < total; id++) {
+      const type = core.CacheDefinitions.getNpc(id);
+      if (type?.name && (type.actions ?? []).includes("Attack") && Data.isBossNpc(bossId, type.name)) return { bossId, npcId: id };
+    }
+  }
+  throw new Error("no boss NPC counts for any boss task");
+}
+
+function npcBeside(near, id) {
+  const definition = core.NpcDefinition.forId(id);
+  const at = near.getLocation();
+  const location = new core.Location(at.getX() + 1, at.getY(), at.getZ());
+  return {
+    getId: () => id, isNpc: () => true, isPlayer: () => false, getIndex: () => 2,
+    getLocation: () => location, getDefinition: () => definition, getCurrentDefinition: () => definition,
+  };
+}
 
 test("Mortimer's points modifier is split the same way (derived)", () => {
   const a = player("pkmort1");

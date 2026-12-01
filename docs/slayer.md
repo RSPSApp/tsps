@@ -452,7 +452,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     (Duradel's 10th task: 60 bonus "and up to 15 points from the shared task"); a league's points
     multiplier applies to the sum. The Wiki's worked example (150 elves, 70/50 shared, then 30 each)
     is a test and gives 10 and 68 points.
-  - Mortimer's points modifier is split the same way (derived: no source speaks of it). `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
+  - Mortimer's points modifier is split the same way (derived: no source speaks of it).
+- **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
   (git-ignored, `TSPS_SLAYER_PARTNERS_FILE` for tests), keyed `profile|encoded` the way the
   grouping store keys accounts, so a dismissal by one player is the same fact for an offline
   partner — the record of an offline partner cannot be read out of their save.

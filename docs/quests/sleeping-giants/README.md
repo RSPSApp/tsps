@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: a80d8f329
+commit: 7de402332
 cache: osrs-242_2026-11-03
 start: fresh
 travel: walk_to
@@ -13,7 +13,7 @@ travel: walk_to
 
 # Sleeping Giants
 
-Run of 2026-11-30 played the whole quest on a fresh account from the strike to the completion scroll, then the post-quest talk, exit, relog and journal. A second account replayed it with the new dialogue export. Behaviour was compared with RSProx captures 105403, 105410, 105407, 106220, 106222 (local recordings, revisions 241-242) and 96.
+The first run of 2026-11-30 played the whole quest on a fresh account from the strike to the completion scroll, then the post-quest talk, exit, relog and journal. A second account replayed it with the new dialogue export. Behaviour was compared with RSProx captures 105403, 105410, 105407, 106220, 106222 (local recordings, revisions 241-242) and 96.
 
 ## Findings
 
@@ -30,6 +30,13 @@ Run of 2026-11-30 played the whole quest on a fresh account from the strike to t
 - **fixed** Using a bucket of water on the poured mould did nothing, so the sword could not be cooled without ice gloves. It now empties the bucket and cools the jig, and Pick-up takes the preform. [#4249](https://github.com/RSPSApp/tsps/issues/4249).
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 (recheck after review)
+
+- **Start:** the finished account from the run below, placed by `::tele`; bars and ore by command.
+- **Route:** only what the review of [#7090](https://github.com/RSPSApp/tsps/pull/7090) changed: the cave exit and entry, and the crucible filled to 28.
+- **Result:** both passages fade two ticks after the last step, move on the fourth and fade back on the fifth. On the full crucible iron ore gets "You cannot add this item to the crucible." and a bronze bar "The crucible is full...".
+- **Not checked:** the rest of the quest was not replayed.
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 

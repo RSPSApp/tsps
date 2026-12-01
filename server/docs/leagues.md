@@ -833,7 +833,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 2 | Friendly Forager | partial: Raging Echoes' unit, plus Herblore at once and 100 of each herb (Wiki, 15 April 2026); the recorded lines, the Withdraw menu and the bank's Empty. Not the worn Withdraw-all and Withdraw-last (their behaviour is in no source), nor the herb sack's shared store (Wiki: it shares the silklined herb sack's) |
 | 2 | Woodsman | partial: Fletching batches, log burning, Hunter catches, impling loot doubled and noted (`hunter:impling-loot`), double rumour XP and sack loot rolls (`hunter:rumour-reward`, `hunter:sack-rolls`), whistles that keep their charges (`quetzals:whistle-charge`); not the trap's herb or tree seed: the Wiki says only "a random herb seed or tree seed", and no Leagues VI recording has a Woodsman holder (every trapper in them chose Friendly Forager) |
 | 3 | Bank Heist | done |
-| 3 | Evil Eye | partial: the Wiki's 60 bosses and raids by area, each on the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas); not the strike-through of bosses whose own requirements are unmet |
+| 3 | Evil Eye | partial: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is); not the strike-through of Doom of Mokhaiotl, whose requirement is unrecorded |
 | 3 | Map of Alacrity | partial: 73 of the Wiki map's 141 shortcuts, those the server has with a side the pin and the data agree on, or that the shortcut's Wiki page names (`league-map-of-alacrity.json`, which lists the rest and why), no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
 | 4 | Transmute | done: Alchemic Divergence and Convergence (218:199, 218:200) move up to 10 of an item a tier along the cache's `transmutation` table, 10 Magic XP each, no level or runes, every 5 ticks, a stack cast on again while its slot holds it, noted stays noted, to the bank by toggle, loose items in place, 10 or fewer held with no free slot, more held only with a slot for each of the 10 (237/01102, 01106, 238/04211); the alchemy spell while toggled off; the ledger's endless nature runes and its scroll for an item used on it; not Divergence on a top tier (unrecorded), the ledger's Read (nothing says what it shows), or which skilling pauses the casts |
 | 4 | Conniving Clues | done |
@@ -1185,9 +1185,18 @@ Animal Wrangler's Hunter and cooking ones) do not.
 Their teleports share the standard animation (Demonic Pacts' Map of alacrity: its own cast,
 hotfoot_grace_teleport with spotanim leagues_6_hotfoot, inferred from the Wiki's video and the
 cache's names; the Evil eye: its own recorded cast), their item's Wilderness limit, and the league's
+areas. An item's own cast is not ended by combat (rsprox.net 1137 ticks 6238-6254: hit, the Evil Eye
+cast, a block mid-cast, the landing); walking still ends it before it locks. On the league's
 areas: a destination in an area the character has not unlocked is refused (`league:area-at`
 and `league:areas`, answered by the league's area unlocks; with nobody answering, everywhere is
-open). Each item remembers its last destination. The menus' grouping and wording are ours.
+open). A tile that content gates is refused with that content's message, and struck through on
+the menus (`teleport:destination-refusal`): Mor Ul Rek's inner city, behind the hot vent doors,
+until the Fight Caves are completed (a TzTok-Jad kill on Combat Achievements' count), access was
+given or a fire cape is carried or worn; a cape lost or sacrificed to the Inferno since does not
+shut the player out. Live strikes Evil Eye's Inferno and TzHaar-Ket-Rak and Bank Heist's Mor Ul Rek
+for a character without a Jad kill (rsprox.net 1098; 3270, 3275, 3276), and opens Bank Heist's
+straight after one (3276: varp total_jad_kills 0 -> 1, the cape carried and shown to a guard only later);
+that live reads the completion rather than the cape is inferred, as both changed together. Each item remembers its last destination. The menus' grouping and wording are ours.
 
 - **Fairy's Flight** (Trailblazer Reloaded tier 2, Raging Echoes tier 3; Demonic Pacts' Nature's
   Accord): the fairy mushroom's Teleport asks in the chat as live does ("Fairy mushroom teleports":
@@ -1219,8 +1228,8 @@ open). Each item remembers its last destination. The menus' grouping and wording
   (their trails are kept apart).
 - **Bank Heist** (Raging Echoes tier 3, Demonic Pacts): the Banker's briefcase's Teleport opens
   interface 187's menu, "Bank Heist teleports", with live's 113 banks in live's order (rsprox
-  234/3278); one in an area not unlocked, behind the Wiki's quest for it, or whose guild the character
-  can't enter is struck through, and picking it says why. The guilds, as live strikes them (3270, 3275,
+  234/3278); one in an area not unlocked, behind the Wiki's quest for it, whose guild the character
+  can't enter, or inside Mor Ul Rek's doors (as above) is struck through, and picking it says why. The guilds, as live strikes them (3270, 3275,
   3278, against the recorded levels) and the Wiki gives them, on current levels: Farming 45, Fishing
   68, Mining 60, Woodcutting 60, Crafting 40, Warriors' 130 Attack and Strength combined (or 99 in
   either), the Cooks' Guild bank's hard Varrock Diary or 99 Cooking, and Alchemy Guild's Children of
@@ -1235,11 +1244,20 @@ open). Each item remembers its last destination. The menus' grouping and wording
   carried or worn) lists an area's bosses and raids, Last-destination repeats the last; to the
   entrance of each (Barrows' chest or its surface, each Moon of Peril), from any Wilderness level,
   only in unlocked areas (the submenu's area and the tile's own). The Wiki's pins often mark a
-  dungeon's surface: `plugins/modes/data/league-evil-eye.json` takes each tile from the server's
-  own lair, raid or teleport data (its `source`), checked open on the cache's map. A boss's own
-  requirements (kill counts, keys, tasks) are met or refused at its entrance. The cast is the
+  dungeon's surface: `plugins/modes/data/league-evil-eye.json` takes each tile from live's landings
+  where rsprox.net records them (1098-1162, rev 237; 4190, rev 238; 127 casts: the Abyssal Sire by
+  the Abyssal Nexus's fairy ring, the Thermonuclear smoke devil's dungeon entrance on the surface,
+  the Gauntlet's and the Colosseum's lobbies, the Hueycoatl's camp, Ver Sinhaza west of the Theatre),
+  else from the server's own lair, raid or teleport data (its `source`), checked open on the cache's
+  map. Live's recorded landings for one destination spread over up to 3x3 tiles; here, the
+  centre, every time. A boss's own requirements
+  (kill counts, keys, tasks) are met or refused at its entrance; Mor Ul Rek's inner city (the
+  Inferno, TzHaar-Ket-Rak) is refused before, as above, and Amoxliatl until The Heart of Darkness is
+  complete (live strikes it until then: rsprox.net 1098-1140, opening in 1140 straight after the
+  quest). The cast is the
   eye's own, as 237/04057 records it: evil_eye_cast01 and spotanim leagues_6_evil_eye a tick after
-  the pick, the move four ticks later, and varp league_default_teleport_last_destination set to the
+  the pick, with the caster's synths 11467 and 11466 (delays 36 and 76; every recorded cast), the
+  move four ticks later, and varp league_default_teleport_last_destination set to the
   tile (packed z << 28 | x << 14 | y). Live's menus are interface 187's (script 217): "Select a
   region" with locked areas struck through, then "Evil Eye teleports - <area>" with live's own
   labels ("Barrows Chest", "Fight Caves", "TzHaar-Ket-Rak", ...) and Back; only five areas' lists

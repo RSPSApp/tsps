@@ -134,6 +134,8 @@ module.exports = {
   members: true,
   _test: { chargesOf, setCharges, rechargeCondition, rechargePayment, CHARGES_META_KEY },
   register(api) {
+    // Set now, not only at startup: a test that loads plugins without emitting startup still runs the hooks below.
+    core = api.core;
     api.onServerStartup(initialize.bind(null, api.core));
     api.onSpellDisabled(refuseEmptyStaff);
     api.onCustomEvent("magic:cast-committed", spendCharges);

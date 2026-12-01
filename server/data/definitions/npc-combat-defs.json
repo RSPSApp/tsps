@@ -229,6 +229,7 @@
     "3970": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 512}},
     "3971": {"name": "Zombie rat", "anims": {"attack": 4933, "block": 4934, "death": 4935}, "sounds": {"death": 512}},
     "4000": {"name": "Mouse", "anims": {"attack": 240, "block": 241, "death": 243}, "sounds": {"death": 512}},
+    "4163": {"name": "King Roald", "anims": {"attack": 6101, "block": 6100, "death": 6099}},
     "4270": {"name": "Man", "anims": {"attack": 422, "block": 424, "death": 836}, "sounds": {"death": 512}},
     "4271": {"name": "Man", "anims": {"attack": 422, "block": 424, "death": 836}, "sounds": {"death": 512}},
     "4441": {"name": "Ivan Strom", "anims": {"attack": 422, "block": 425, "death": 836}},

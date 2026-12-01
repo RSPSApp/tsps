@@ -32,6 +32,7 @@ module.exports = {
     Combat.attach(api);
     Specials.attach(api);
     Area.attach(api);
+    api.onCustomEvent("league:can-summon-guardian", Area.refuseGuardian);
     Hud.attach(api);
     CombatAchievements.attach(api);
     Retrieval.attach(api);

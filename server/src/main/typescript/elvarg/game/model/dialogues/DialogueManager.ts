@@ -6,6 +6,7 @@ import { TestStaticDialogue } from '../../model/dialogues/builders/impl/TestStat
 import { DialogueOption } from "./DialogueOption";
 import { OptionDialogue } from "./entries/impl/OptionDialogue";
 import { ActionDialogue } from "./entries/impl/ActionDialogue";
+import { MultiChatboxPrompt } from "../menu/MultiChatboxPrompt";
 import { DialogueIdentifiers } from "../../../util/DialogueIdentifiers";
 
 interface StaticDialogueDefinition {
@@ -96,6 +97,8 @@ export class DialogueManager {
         const groupId = widgetId >>> 16;
         // A held box (sent without its continue) waits for its scene, as live ignores the resume.
         if (!sender.isChatboxInterface(groupId) || sender.isChatboxPauseOff(widgetId)) return false;
+        // A menu with an owner of its own (a choice it rejected lands here) is not a lone box.
+        if (MultiChatboxPrompt.getPending(this.player)) return false;
         sender.closeInterface(groupId);
         return true;
     }

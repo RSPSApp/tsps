@@ -209,7 +209,7 @@ test("free worlds: Churn refuses with the members' line, and milk on a churn is 
   const p = churner(99, [["bucket_milk", 1]]);
   churn(p);
   assert.equal(p.sent.menu, null);
-  assert.deepEqual(p.sent.messages, ["To use this item please login to a members' world."]);
+  assert.deepEqual(p.sent.spam, ["To use this item please login to a members' server."]); // chat type 4, which this fake files with the typed lines
   assert.equal(useOnChurn(p, "bucket_milk").handled, false);
   assert.equal(p.sent.menu, null);
   ticks(30);

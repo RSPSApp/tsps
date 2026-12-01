@@ -58,6 +58,9 @@ function player({ agility = 50, coins = 0, hitpoints = 99, x = 2804, y = 9590, z
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     performAnimation: (animation) => p.animations.push(animation.getId()),
+    skillAnimation: 0,
+    getSkillAnimation: () => p.skillAnimation,
+    setSkillAnimation: (id) => { p.skillAnimation = id; return p; },
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       deleteNumber: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),

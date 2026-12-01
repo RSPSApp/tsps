@@ -72,6 +72,7 @@ test("a new character starts in Lumbridge with the kit, the quests and Ironman",
   assert.deepEqual(player.items.length, 19);
   assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
   assert.equal(emitted("league:complete-quests").items, false);
+  assert.equal(emitted("league:complete-quests").announce, false, "quietly, as rsprox 3275 shows");
   assert.ok(emitted("league:complete-quests").quests.includes("Priest in Peril"));
   assert.ok(emitted("ironman:mode"), "asks for the character's mode");
 });

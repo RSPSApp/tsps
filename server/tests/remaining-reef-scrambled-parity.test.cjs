@@ -194,6 +194,9 @@ test('Scrambled hand-overs send each man to the temple behind a blink', () => {
     h.emit('npc-dialogue:action', event);
     assert.equal(event.handled, true);
     assert.ok(event.box.holdTicks > 0);
+    const key = { [N.ACATZIN]: 'acatzin', [N.NEZKETI]: 'nezketi', [N.KAUAYOTL]: 'kauayotl' }[npcId];
+    assert.equal(p.attrs.get(`scrambled:man-${key}`), 7, 'saved with the item, before the blink ends');
+    assert.notEqual(p.varbits.get({ acatzin: 16765, nezketi: 16759, kauayotl: 16764 }[key]), 7, 'shown when the screen is back');
     h.tick(event.box.holdTicks);
     if (itemId) assert.equal(p.items.get(itemId), 0);
   };
@@ -206,6 +209,47 @@ test('Scrambled hand-overs send each man to the temple behind a blink', () => {
   h.line(p, N.KAUAYOTL, "Right then. I'll be back once I have some eggs.");
   assert.equal(h.quest.getStage(p), 18);
   assert.deepEqual(eggVarbits(p), [1, 1, 1]);
+});
+
+test('Scrambled hand-overs survive a logout or a death inside the blink', () => {
+  const h = harness('Scrambled'), p = player();
+  h.quest.setStage(p, 14);
+  p.attrs.set('scrambled:version', 2);
+  p.attrs.set('scrambled:man-acatzin', 4);
+  p.items.set(I.ACATZINS_AXE_2, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.ACATZIN, stepId: 'vP_T1a', kind: 'message', handled: false });
+  h.tick(1); h.logout(p); h.tick(10); h.login(p);
+  assert.equal(p.items.get(I.ACATZINS_AXE_2), 0);
+  assert.equal(p.attrs.get('scrambled:man-acatzin'), 7, 'the axe is not lost with Acatzin left in the village');
+  assert.equal(p.varbits.get(16765), 7);
+
+  p.attrs.set('scrambled:man-nezketi', 2);
+  p.items.set(I.CUP_OF_TEA_22, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.NEZKETI, stepId: 'mLipel', kind: 'message', handled: false });
+  h.tick(2); h.death(p); h.tick(10); h.login(p);
+  assert.equal(p.items.get(I.CUP_OF_TEA_22), 0);
+  assert.equal(p.attrs.get('scrambled:man-nezketi'), 7);
+  p.attrs.set('scrambled:man-kauayotl', 7);
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 16, 'the stage follows the men once all three are gone');
+
+  h.quest.setStage(p, 18);
+  p.items.set(I.LARGE_EGG, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.ACATZIN, stepId: '0pMMZD', kind: 'message', handled: false });
+  h.tick(1); h.logout(p); h.tick(10); h.login(p);
+  assert.equal(p.items.get(I.LARGE_EGG), 0);
+  assert.equal(p.varbits.get(16770), 4, 'a set-up egg stays set up');
+  assert.equal(h.quest.getStage(p), 19);
+
+  // An egg dropped inside the blink is not set up a second time out of thin air.
+  p.items.set(I.JAGUAR_EGG, 1);
+  const event = { player: p, npcId: N.NEZKETI, stepId: 'NXRXMq', kind: 'message', handled: false };
+  h.emit('npc-dialogue:action', event);
+  assert.equal(p.items.get(I.JAGUAR_EGG), 0);
+  p.items.set(I.JAGUAR_EGG, 1);
+  const again = { player: p, npcId: N.NEZKETI, stepId: 'NXRXMq', kind: 'message', handled: false };
+  h.emit('npc-dialogue:action', again);
+  assert.equal(p.items.get(I.JAGUAR_EGG), 1, 'an egg already set up takes nothing more');
 });
 
 test('Scrambled first egg set up is stage 19, the third plays the judging, then the jigsaw opens', () => {
@@ -301,7 +345,7 @@ test('Scrambled egg piles wake a guardian that points itself out, and give the e
 
   p.attrs.set('scrambled:egg-jaguar', 1);
   search(h, p, 56932);
-  assert.ok(p.messages.some(text => text.endsWith('take one of the eggs.')), 'the captured jaguar wording');
+  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."), "the Wiki's jaguar wording");
   h.logout(p); h.login(p);
   assert.equal(p.varbits.get(16766), 1, 'a guardian left out goes back to its eggs');
 });
@@ -496,11 +540,13 @@ test('Scrambled whetstone and cart repairs use the real locs, take their time an
   p.items.set(I.PLANK, 2); p.items.set(I.IRON_NAILS, 4); p.items.set(I.STEEL_NAILS, 2); p.items.set(I.SAW, 1);
   cart({ player: p, objectId: 56941, handled: false });
   h.continueToMenu(p); h.choose(p, 'Yes.');
-  h.tick(4);
-  assert.equal(p.attrs.get('scrambled:man-kauayotl'), 2, 'one nail a tick');
-  h.tick(4);
+  assert.equal(p.items.get(I.PLANK), 0, 'the planks go with the saved repair, so dropping them later changes nothing');
   assert.equal(p.attrs.get('scrambled:man-kauayotl'), 3);
-  assert.equal(p.items.get(I.PLANK), 0);
+  h.tick(4);
+  assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 6 - 3, 'one nail a tick');
+  assert.notEqual(p.varbits.get(16764), 3, 'the cart mends when the hammering is done');
+  h.tick(4);
+  assert.equal(p.varbits.get(16764), 3);
   assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 0, 'nails of any kind');
 });
 
@@ -780,6 +826,7 @@ test('Scrambled relog after the ending but before the scroll completes once', ()
   h.quest.setStage(p, 28);
   h.login(p);
   assert.equal(h.quest.getStage(p), 30);
+  assert.equal(h.ground.length, 1, "Alan's bones are laid again if the ending's arrival never happened");
   const rewards = p.xp.slice();
   assert.equal(rewards.length, 3);
   h.login(p);

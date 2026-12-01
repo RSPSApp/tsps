@@ -103,8 +103,9 @@ module.exports = function registerScrambledQuest(api) {
       locIds: [56932, 56933],
       guardianId: NpcIdentifiers.BLACK_JAGUAR_2,
       guardianTile: { x: 1332, y: 3124 },
-      // Both captures say "the eggs" where the Wiki transcript says "its eggs".
-      warning: "A nearby jaguar doesn't take kindly to you trying to take one of the eggs.",
+      // Recordings 3072 and 1106 both say "one of the eggs"; the Wiki transcript says "its eggs", which the
+      // project's conflict rule keeps until a maintainer accepts the recorded line.
+      warning: "A nearby jaguar doesn't take kindly to you trying to take one of its eggs.",
       taken: "You find an egg. You're not convinced a jaguar laid it, but you take it anyway.",
       noRoom: "You find an egg, but you don't have enough room to take it.",
       giveNpc: MAN_NEZKETI,
@@ -348,6 +349,12 @@ module.exports = function registerScrambledQuest(api) {
   const setMan = (player, key, value) => writeState(player, MEN.get(key).varbit, value, "man", key);
   const eggValue = (player, egg) => readState(player, "egg", egg.key);
   const setEgg = (player, egg, value) => writeState(player, egg.varbit, value, "egg", egg.key);
+  /**
+   * A hand-over saves its state in the tick it takes the item and shows it when the screen blinks back,
+   * so a logout or a death inside the blink loses neither (the login sends what is saved).
+   */
+  const recordMan = (player, key, value) => player.setAttribute(stateKey("man", key), value | 0);
+  const recordEgg = (player, egg, value) => player.setAttribute(stateKey("egg", egg.key), value | 0);
   const nailsTaken = (player) => readState(player, "misc", "nails") > 0;
   const setNailsTaken = (player) => writeState(player, VARBIT_NAILS, 1, "misc", "nails");
 
@@ -734,7 +741,13 @@ module.exports = function registerScrambledQuest(api) {
     };
     const egg = EGG_BY_SETUP_STEP.get(stepId);
     if (egg) {
-      asBox({ items: [egg.itemId], holdTicks: scenes.handOver(player, () => setUpEgg(player, egg)) });
+      if (!held(player, egg.itemId) || eggValue(player, egg) >= EGG_SET_UP) {
+        event.handled = true;
+        return;
+      }
+      take(player, egg.itemId);
+      recordEgg(player, egg, EGG_SET_UP);
+      asBox({ items: [egg.itemId], holdTicks: scenes.handOver(player, () => showEggSetUp(player, egg)) });
       // The box closes this talk, so the remark about the last egg opens its own a tick later.
       event.after = () => later(player, 1, () => {
         if (quest.getStage(player) === STAGE_GIVEN) play(player, MEN.get(egg.giveNpc).npcId, V_ALL_EGGS);
@@ -757,10 +770,12 @@ module.exports = function registerScrambledQuest(api) {
         return;
       case AXE_HANDED_STEP:
         take(player, FIXED_AXE_ITEM_ID);
-        asBox({ items: [FIXED_AXE_ITEM_ID], holdTicks: scenes.handOver(player, () => depart(player, MAN_ACATZIN)) });
+        recordMan(player, MAN_ACATZIN, DEPARTED);
+        asBox({ items: [FIXED_AXE_ITEM_ID], holdTicks: scenes.handOver(player, () => showDeparture(player, MAN_ACATZIN)) });
         return;
       case TEA_HANDED_STEP: {
         take(player, DAMIANA_TEA_CUP_ITEM_ID);
+        recordMan(player, MAN_NEZKETI, DEPARTED);
         const nezketi = event.npc;
         later(player, 1, () => {
           if (nezketi) {
@@ -769,11 +784,12 @@ module.exports = function registerScrambledQuest(api) {
           }
           sound(player, POUR_SOUND);
         });
-        asBox({ items: [DAMIANA_TEA_CUP_ITEM_ID], holdTicks: scenes.handOver(player, () => depart(player, MAN_NEZKETI), 3) });
+        asBox({ items: [DAMIANA_TEA_CUP_ITEM_ID], holdTicks: scenes.handOver(player, () => showDeparture(player, MAN_NEZKETI), 3) });
         return;
       }
       case KAUAYOTL_DEPARTED_STEP:
-        asBox({ statement: true, holdTicks: scenes.handOver(player, () => depart(player, MAN_KAUAYOTL)) });
+        recordMan(player, MAN_KAUAYOTL, DEPARTED);
+        asBox({ statement: true, holdTicks: scenes.handOver(player, () => showDeparture(player, MAN_KAUAYOTL)) });
         return;
       case CART_FIXED_STEP:
         asBox({ statement: true, delayTicks: 8 });
@@ -798,20 +814,27 @@ module.exports = function registerScrambledQuest(api) {
     }
   }
 
-  function depart(player, key) {
-    if (man(player, key) >= DEPARTED) return;
-    setMan(player, key, DEPARTED);
-    if (quest.getStage(player) === STAGE_MEN && [...MEN.keys()].every((other) => man(player, other) >= DEPARTED)) {
-      setStage(player, STAGE_GATHERED);
-    }
+  function showDeparture(player, key) {
+    player.getPacketSender().sendVarbit(MEN.get(key).varbit, man(player, key));
+    reconcileProgress(player);
   }
 
-  function setUpEgg(player, egg) {
-    if (eggValue(player, egg) >= EGG_SET_UP) return;
-    take(player, egg.itemId);
-    setEgg(player, egg, EGG_SET_UP);
-    const given = EGGS.filter((entry) => eggValue(player, entry) >= EGG_SET_UP).length;
-    setStage(player, given === EGGS.length ? STAGE_GIVEN : STAGE_FIRST_EGG);
+  function showEggSetUp(player, egg) {
+    player.getPacketSender().sendVarbit(egg.varbit, eggValue(player, egg));
+    reconcileProgress(player);
+  }
+
+  /** The stage follows what the hand-overs have saved: the men all gone, then each egg set up. */
+  function reconcileProgress(player) {
+    const stage = quest.getStage(player);
+    if (stage === STAGE_MEN && [...MEN.keys()].every((key) => man(player, key) >= DEPARTED)) {
+      setStage(player, STAGE_GATHERED);
+    }
+    if (stage >= STAGE_PLAN && stage <= STAGE_FIRST_EGG) {
+      const given = EGGS.filter((egg) => eggValue(player, egg) >= EGG_SET_UP).length;
+      if (given === EGGS.length) setStage(player, STAGE_GIVEN);
+      else if (given > 0) setStage(player, STAGE_FIRST_EGG);
+    }
   }
 
   // ==========================================================================
@@ -855,12 +878,16 @@ module.exports = function registerScrambledQuest(api) {
     sendEggOnWall(player);
   }
 
-  function arriveAfterFinale(player) {
-    player.sendMessage("<col=ef1020>Untradeable drop: Alan's bones</col>");
+  function layBones(player) {
     const ground = api.getItemOnGroundManager();
     if (!ground.getGroundItem(player.getUsername(), ALANS_BONES_ITEM_ID, BONES_TILE)) {
       ground.registerLocation(player, new Item(ALANS_BONES_ITEM_ID, 1), BONES_TILE);
     }
+  }
+
+  function arriveAfterFinale(player) {
+    player.sendMessage("<col=ef1020>Untradeable drop: Alan's bones</col>");
+    layBones(player);
   }
 
   function endFinale(player) {
@@ -995,6 +1022,9 @@ module.exports = function registerScrambledQuest(api) {
       working.delete(player);
       return;
     }
+    // The planks go and the repair is saved now; the cart itself mends when the hammering is done.
+    take(player, PLANK_ITEM_ID, CART_PLANKS);
+    recordMan(player, MAN_KAUAYOTL, TASKED);
     later(player, 1, () => hit(0));
     for (let tick = 1; tick <= CART_NAILS; tick++) {
       later(player, tick + 1, () => {
@@ -1004,9 +1034,7 @@ module.exports = function registerScrambledQuest(api) {
     }
     later(player, CART_NAILS + 2, () => {
       working.delete(player);
-      if (man(player, MAN_KAUAYOTL) !== AGREED) return;
-      take(player, PLANK_ITEM_ID, CART_PLANKS);
-      setMan(player, MAN_KAUAYOTL, TASKED);
+      player.getPacketSender().sendVarbit(MEN.get(MAN_KAUAYOTL).varbit, man(player, MAN_KAUAYOTL));
     });
   }
 
@@ -1282,10 +1310,14 @@ module.exports = function registerScrambledQuest(api) {
     for (const egg of EGGS) if (eggValue(player, egg) === EGG_GUARDED) setEgg(player, egg, EGG_TO_FIND);
     recoverPetEgg(player);
     sendStateVarbits(player);
+    reconcileProgress(player);
     player.getPacketSender().sendConfig(JIGSAW_PROGRESS_VARP, jigsawMask(player));
     if (quest.getStage(player) === STAGE_FIXING && jigsawComplete(player)) quest.setStage(player, STAGE_FIXED);
-    // The ending had played out; only the scroll was missing.
-    if (quest.getStage(player) === STAGE_FINALE) quest.complete(player);
+    // The ending had played out; only the scroll, and perhaps the bones, were missing.
+    if (quest.getStage(player) === STAGE_FINALE) {
+      layBones(player);
+      quest.complete(player);
+    }
     ensureTools(player);
     refreshQuestList(player);
   }

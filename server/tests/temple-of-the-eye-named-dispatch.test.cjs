@@ -373,7 +373,9 @@ test('the temple, vision and tutorial play in separate instances, and closing re
   play(action('9R5c1w', N.WIZARD_PERSTEN_3));
   assert.equal(quest.getStage(player), 110, 'tote 110 as the group regroups for the rift scene');
   play(action('dUuNRU', N.WIZARD_PERSTEN_3), 8);
+  const keeps = () => { const event = { player, handled: false }; PluginManager.emitCustomEvent('interface:close', event); return event.handled; };
   assert.equal(play(action('2OgBfc', N.THE_GREAT_GUARDIAN_3)).handled, true);
+  assert.equal(keeps(), false, 'the tutorial gives Escape back with the controls');
   const tutorial = player.getPrivateArea();
   assert.ok(tutorial?.contains?.(player.getLocation()), 'the tutorial is its own instance');
   assert.notEqual(tutorial, temple);
@@ -484,6 +486,9 @@ test('the vision walks the player to the Mysterious Stone before the voices star
   const start = { x: player.getLocation().getX(), y: player.getLocation().getY() };
   assert.deepEqual(start, { x: vision.getBaseX() + 32, y: vision.getBaseY() + 42 }, 'the player arrives at 2400,5738');
   const voices = () => manager.getCurrent()?.getText?.() === 'Saradomin be with you.';
+  // Escape and a world click, as the client sends them: true when the scene keeps them.
+  const keeps = name => { const event = { player, handled: false }; PluginManager.emitCustomEvent(name, event); return event.handled; };
+  assert.ok(keeps('interface:close') && keeps('player:world-input'), 'Escape cannot strand the walk to the stone');
 
   const path = [], blocked = [];
   for (let i = 1; i <= 24 && !voices(); i++) {
@@ -507,6 +512,7 @@ test('the vision walks the player to the Mysterious Stone before the voices star
   assert.deepEqual(pan && [pan.x - vision.getBaseX(), pan.y - vision.getBaseY(), pan.height], [35, 32, 560],
     'the camera pans to the stone (2403,5728) as the walk starts');
 
+  assert.ok(keeps('interface:close') && keeps('player:world-input'), 'nor the voices that end the vision');
   manager.advance(); tick();
   assert.match(manager.getCurrent()?.getText?.() ?? '', /^And with you, Zachariah/, 'the transcript carries on');
 });

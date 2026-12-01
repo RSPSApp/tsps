@@ -840,6 +840,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
   }
 
+  /**
+   * A cutscene ends from its own last lines: Escape or a world click that dropped the chat would
+   * leave the player in it, locked, tinted and with the side tabs closed.
+   */
+  function protectScene(event) {
+    // Only while the scene's chat is up: with none, there is nothing for a close to end.
+    if (cinematicTabs.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
+  }
+
   /** Live's cut: fade to black, the change two ticks later, then the fade back in. */
   function transition(player, change, then) {
     Scenes.fade?.(player, true);
@@ -2499,6 +2508,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       syncSpawns(player);
       Scenes.closeFade?.(player);
       if (ownScene) endScene(player);
+      else cinematicTabs.delete(player);
     };
     Scenes.fade?.(player, true);
     Scenes.later(player, 2, () => {
@@ -2586,6 +2596,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       if (south !== undefined && player.getLocation().getY() < south) moveTo(player, TEMPLE_ARRIVAL_STOP_TILE);
       for (const actor of ARRIVAL_CAST) setSpawn(player, actor.key, null, false);
       endScene(player);
+    } else {
+      // Another scene has the player now; its controls are its own.
+      cinematicTabs.delete(player);
     }
     return false;
   }
@@ -4559,6 +4572,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", titleStartMenu);
+  api.onCustomEvent("interface:close", protectScene);
+  api.onCustomEvent("player:world-input", protectScene);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

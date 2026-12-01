@@ -445,6 +445,29 @@ test('the pushed boulder goes back across the passage once nobody is left in the
   assert.equal(quitter.forced, null);
 });
 
+test('logging in past the boulder after a push finds it out of the way again, not shut in (relog)', () => {
+  const npc = boulderNpc();
+  const player = fakePlayer(3420, 9563, 0);
+  online = [player];
+  Eyries.pushBoulder({ player, npc });
+  advance(6);
+  // Logged out on the eagles' side; the eyrie empties and the boulder goes back.
+  online = [];
+  advance(Common.data.boulder.resetCheckTicks + 1);
+  assert.equal(Eyries.boulder.pushed, false);
+  online = [player];
+  clipped = [];
+  Eyries.boulderLogin({ player });
+  assert.equal(Eyries.boulder.pushed, true);
+  assert.deepEqual([npc.tile.getX(), npc.tile.getY()], [3419, 9569]);
+  assert.deepEqual(clipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles.map(([x, y]) => [x, y + 5]));
+  // Nobody else: a player who never pushed it, or one on the cave side, leaves it where it is.
+  Eyries.resetBoulder();
+  Eyries.boulderLogin({ player: fakePlayer(3420, 9567, 0) });
+  Eyries.boulderLogin({ player: Object.assign(fakePlayer(3420, 9562, 0), { attributes: { [Eyries.DESERT_ATTRIBUTE]: true } }) });
+  assert.equal(Eyries.boulder.pushed, false);
+});
+
 test("Eagles' Peak's saved stage is eaglepeak_quest itself, 40 once complete: the value the far eagles show at", () => {
   const state = require('../plugins/quests/eaglespeak/State.EaglesPeak')({ core, persistAttribute() {} });
   assert.equal(state.VARBIT.QUEST, 2780);

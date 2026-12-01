@@ -255,6 +255,36 @@ function watchBoulder() {
   Common.later(Common.data.boulder.endTicks + Common.data.boulder.resetCheckTicks, check);
 }
 
+/** The boulder's NPC: the one pushed this run, else the spawn on its home tile (after a restart). */
+function findBoulder() {
+  if (boulder.npc?.isRegistered?.() !== false && boulder.npc) return boulder.npc;
+  const [x, y, z] = Common.data.boulder.home;
+  for (const npc of [...Common.core.World.getNpcs()]) {
+    const at = npc?.getLocation?.();
+    if (npc?.getId?.() === Common.ids.npcs.boulder && at?.getX() === x && at?.getY() === y && at?.getZ() === z) return npc;
+  }
+  return null;
+}
+
+/**
+ * Logging in past the boulder after pushing it: live's eyrie is the player's own copy, so it would still be out of
+ * the way. Here the one boulder may have gone back meanwhile, which would shut them in, so it is pushed again
+ * (Ours). A player who came by eagle and never pushed it has the rope they came with.
+ */
+function boulderLogin({ player }) {
+  const { data } = Common;
+  if (boulder.pushed || player.getAttribute(DESERT_ATTRIBUTE) !== true) return;
+  const at = player.getLocation();
+  if (!Common.inBox(at, data.eyries.desert.box) || at.getY() <= data.boulder.south) return;
+  const npc = findBoulder();
+  if (!npc) return;
+  boulder.npc = npc;
+  setPushed(true);
+  const [x, y, z] = data.boulder.home;
+  npc.moveTo?.(new Common.core.Location(x, y + data.boulder.steps, z));
+  watchBoulder();
+}
+
 function resetBoulder() {
   setPushed(false);
   boulder.npc?.moveTo?.(Common.toLocation(Common.data.boulder.home));
@@ -275,10 +305,11 @@ function attach(api) {
   api.onPlayerProcess(tendVine);
   api.onPlayerLogout(vineLogout);
   api.onPlayerLogin(vineLogin);
+  api.onPlayerLogin(boulderLogin);
 }
 
 module.exports = {
   attach, clipBoulder, resetBoulder, enterCave, exitCave, guideVine, climbVine, tendVine, vineStage, vineTicks, vineLogout, vineLogin,
-  pushBoulder, boulder,
+  pushBoulder, boulderLogin, boulder,
   VINE_ATTRIBUTE, DESERT_ATTRIBUTE,
 };

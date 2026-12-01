@@ -207,6 +207,10 @@ test("reads the Wiki's coordinate forms", () => {
   assert.deepEqual(parsePoint('x:2580,y:8589'), { x: 2580, y: 8589 });
   assert.deepEqual(parsePoint('2615,8625'), { x: 2615, y: 8625 });
   assert.equal(parsePoint('zoom=3'), null);
+  // Frost Crab's LocLine carries marker options after the coordinate; the point still counts.
+  assert.deepEqual(parsePoint('x:1704,y:9631,icon:bluePin,title:Small version'), { x: 1704, y: 9631 });
+  assert.deepEqual(parsePoint('x:1718,y:9610,title:Large version'), { x: 1718, y: 9610 });
+  assert.equal(parsePoint('title:Small version'), null);
   // Cormac: a square around one tile; Mortimer: named coordinates on a plane.
   assert.deepEqual(parseInfoboxMaps('|map = {{Map|2576,2253|mtype=square|r=3|zoom=3}}'),
     [{ version: null, points: [{ x: 2576, y: 2253 }], plane: 0, mapId: null }]);
@@ -373,7 +377,7 @@ test("multi-version NPCs: each place has its own version, and quest stages are l
   assert.deepEqual([ids(2415, 4451), ids(2410, 4456)], [[5843], [5844]], "Zanaris's grey and light-grey sheep");
   // Varrock's Primio is the multi-NPC live spawns (13371, vmq2_first_travel picks 12886/12887/12888;
   // rev 242 capture tick 408), so she has no Travel before the first trip is agreed.
-  assert.deepEqual([ids(1703, 3142), ids(3277, 3411)], [[12889], [13371]], "Primio at both ends of his route");
+  assert.deepEqual([ids(1702, 3141), ids(3277, 3411)], [[12889], [13371]], "Primio at both ends of his route");
 });
 
 test("pairs closest first: a Wiki spawn on an existing one isn't added on top of it", () => {

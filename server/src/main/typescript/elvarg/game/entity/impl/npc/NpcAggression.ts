@@ -102,10 +102,13 @@ export class NpcAggression {
                 continue;
             }
 
-            if (CombatFactory.inCombat(npc)) {
-                // An npc keeps the target it acquired until combat ends - it never
-                // re-hunts (or randomly re-rolls) while it has one, multi or not.
-                // Matches LostCity's consumeHuntTarget()/huntAll() and OSRS.
+            const target = npc.getCombat().getTarget();
+            // Opt-in hunters may leave a free NPC rivalry for a player. Never steal an owned NPC's
+            // fight or switch away from another player; every normal aggression/range check below applies.
+            const prefersPlayer = npc.hasFlag("combat:prefer-players") && target?.isNpc() === true
+                && target.getAsNpc().getOwner() == null;
+            if (CombatFactory.inCombat(npc) && !prefersPlayer) {
+                // Ordinary NPCs keep their target until combat ends.
                 continue;
             }
 

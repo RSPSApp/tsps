@@ -639,7 +639,10 @@ test('Port Sarim Veos leaves once Cabin Boy Herbert takes over in A Kingdom Divi
   const q = register('XMarksTheSpot', 'x_marks_the_spot'), akd = register('AKingdomDivided', 'a_kingdom_divided'), p = player();
   const sarim = () => p.packets.filter(([m, id]) => m === 'sendVarbit' && id === 12148).at(-1)?.[2];
   q.call('onPlayerLogin', { player: p }); assert.equal(sarim(), 3);
-  q.quest.setStage(p, 6); q.call('onPlayerLogin', { player: p }); assert.equal(sarim(), 1);
+  // As captured, completing leaves him plain until he next sails the player.
+  q.quest.setStage(p, 6); q.call('onPlayerLogin', { player: p }); assert.equal(sarim(), 3);
+  q.emit('ferries:arrived', { player: p, route: 'karamja' }); assert.equal(sarim(), 3, 'another ship changes nothing');
+  q.emit('ferries:arrived', { player: p, route: 'kourend-sarim' }); assert.equal(sarim(), 1);
   for (const [stage, visibility] of [[11, 1], [12, 0], [150, 0], [0, 1]]) {
     akd.quest.setStage(p, stage); q.emit('quest:stage-changed', { player: p, key: 'a_kingdom_divided', stage });
     assert.equal(sarim(), visibility, `akd ${stage}`);
@@ -707,6 +710,133 @@ test('X Marks lamp uses the shared native picker and grants 300 XP once while ch
   assert.equal(request.onConfirm(core.Skill.SMITHING,'Smithing'),'<col=0000ff>Your wish has been granted!</col> You have been awarded 300 Smithing experience!');
   assert.equal(experience,300);assert.equal(p.items.get(23072),0);assert.ok(p.packets.some(([m,id,v])=>m==='sendVarbit'&&id===8066&&v===1));
   assert.equal(request.onConfirm(core.Skill.SMITHING,'Smithing'),null);assert.equal(experience,300);
+});
+
+const xmarksJournal = (q, p) => q.quest.buildJournal(p, q.quest);
+
+test('X Marks journal sends live lines for a player who did and did not know Kourend (rsprox rev 240/241)', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot'), met = player(), unmet = player();
+  assert.match(xmarksJournal(q, unmet)[0], /^I can start this quest by talking to <col=800000>Veos/);
+  assert.equal(q.quest.isStarted(unmet), false);
+  met.getPacketSender().sendVarbit(4897, 1);
+  for (const p of [met, unmet]) {
+    const line = { player: p, npcId: 8484, text: 'Sounds good, what should I do?' };
+    q.emit('npc-dialogue:line', line); line.before();
+    assert.equal(q.quest.getStage(p), 0);
+    assert.equal(q.quest.isStarted(p), true, 'accepted is started, a stage before the scroll');
+  }
+  const sentMet = (p) => p.packets.some(([m, id, v]) => m === 'sendVarbit' && id === 12152 && v === 1);
+  assert.equal(sentMet(met), true); assert.equal(sentMet(unmet), false);
+  assert.equal(xmarksJournal(q, met).length, 4);
+  assert.equal(xmarksJournal(q, met)[3], '<col=000080>again to get started.');
+  q.quest.setStage(met, 3);
+  assert.deepEqual(xmarksJournal(q, met).slice(2, 7), [
+    '<str>asked me to help him find this treasure.',
+    '<str>Veos gave me a Treasure Scroll which I used to help me find a',
+    '<str>second Treasure Scroll.',
+    '<col=000080>Using the second <col=800000>Treasure Scroll<col=000080>, I managed to find a',
+    '<col=000080><col=800000>Mysterious Orb<col=000080>. I should see if I can use the orb to find the',
+  ]);
+  q.quest.setStage(unmet, 5);
+  assert.equal(xmarksJournal(q, unmet).length, 13);
+  assert.equal(xmarksJournal(q, unmet)[12], '<col=000080>northernmost dock in <col=800000>Port Sarim<col=000080>.');
+  unmet.setAttribute('x-marks-the-spot:handed-casket', 1);
+  assert.equal(xmarksJournal(q, unmet).length, 12 + 2);
+  assert.equal(xmarksJournal(q, unmet).at(-1), '<col=000080>should speak to him again to get my reward.');
+  q.quest.setStage(unmet, 6);
+  const done = xmarksJournal(q, unmet);
+  assert.equal(done.length, 16, 'the captured complete journal is 16 rows');
+  assert.deepEqual(done.slice(-2), ['', '<col=ff0000>QUEST COMPLETE!']);
+});
+
+test('X Marks: a save already under way learns at login whether the player knew Kourend', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot');
+  const recorded = (p) => p.getAttribute('x-marks-the-spot:already-met');
+  const sentMet = (p) => p.packets.some(([m, id, v]) => m === 'sendVarbit' && id === 12152 && v === 1);
+  const loggedIn = (visited, stage) => {
+    const p = player();
+    p.setAttribute('x-marks-the-spot:already-met', -1); // what a save without the key loads with
+    if (visited) p.getPacketSender().sendVarbit(4897, 1);
+    q.quest.setStage(p, stage);
+    q.call('onPlayerLogin', { player: p });
+    return p;
+  };
+  for (const stage of [3, 6]) {
+    const met = loggedIn(true, stage), unmet = loggedIn(false, stage);
+    assert.equal(recorded(met), 1); assert.equal(sentMet(met), true);
+    assert.equal(recorded(unmet), 0); assert.equal(sentMet(unmet), false);
+    assert.notDeepEqual(xmarksJournal(q, met), xmarksJournal(q, unmet), `stage ${stage}`);
+  }
+  assert.equal(recorded(loggedIn(true, 0)), -1, 'not started: accepting decides it');
+});
+
+test('X Marks starts only in Lumbridge, retakes an unhanded scroll, and Port Sarim talks of sailing', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot'), p = player();
+  const hooks = [];
+  const api = new Proxy({ core, persistAttribute() {}, onNpcDialogueVariant: (fn) => hooks.push(fn), onCustomEvent() {} },
+    { get: (target, key) => key in target ? target[key] : () => {} });
+  require('../plugins/quests/quests/XMarksTheSpot.Quest')(api);
+  const at = (x, y) => ({ getLocation: () => new core.Location(x, y, 0) });
+  const lumbridge = at(3228, 3241), sarim = at(3054, 3245);
+  const variant = (npc) => hooks.map((fn) => fn({ npcId: 8484, npc, player: p })).find((v) => v !== null && v !== undefined);
+  assert.equal(variant(lumbridge), 'starting-off-if-the-player-has-not-visited-great-kourend-before');
+  assert.equal(variant(sarim), 'standard-dialogue-at-port-sarim-first-time');
+  p.getPacketSender().sendVarbit(4897, 1);
+  assert.equal(variant(lumbridge), 'starting-off-if-the-player-has-visited-great-kourend-before');
+  assert.equal(variant(sarim), 'standard-dialogue-at-port-sarim-subsequent-dialogue');
+  p.setAttribute('x-marks-the-spot:accepted', 1);
+  assert.match(variant(lumbridge), /^starting-off-talking-to-veos-again/);
+});
+
+test('X Marks casket used on Port Sarim Veos is handed over without the greeting (rsprox rev 241)', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot'), p = player();
+  q.quest.setStage(p, 5); p.items.set(23071, 1);
+  // Runs the chain's actions (the message step is one) and keeps what each box says.
+  const said = [];
+  let current;
+  p.getDialogueManager = () => ({ reset() {}, advance() {}, getCurrent: () => current,
+    startDialogues(chain) {
+      current = chain;
+      for (const entry of [...chain.getDialogues().values()].sort((a, b) => a.getIndex() - b.getIndex())) {
+        if (current !== chain) break;
+        if (entry.getText) said.push(String(entry.getText()));
+        else if (entry.constructor.name === 'ActionDialogue') entry.send(p);
+      }
+    },
+  });
+  const target = { getLocation: () => new core.Location(3054, 3245, 0) };
+  const elsewhere = { player: p, npcId: 8484, itemId: 23071, target: { getLocation: () => new core.Location(3228, 3241, 0) } };
+  q.call('onItemOnNpc', elsewhere);
+  assert.equal(elsewhere.handled, undefined);
+  const use = { player: p, npcId: 8484, itemId: 23071, target };
+  q.call('onItemOnNpc', use);
+  assert.equal(use.handled, true);
+  assert.ok(said.some((text) => text.includes('You give Veos the Ancient Casket.')), JSON.stringify(said));
+  assert.ok(!said.some((text) => text.includes('Hello there.')), 'the greeting is skipped');
+  assert.equal(p.items.get(23071), 0);
+  assert.equal(q.quest.varpValue(5, p), 7);
+});
+
+test('X Marks digs and the orb play their captured synths and item boxes', () => {
+  const q = register('XMarksTheSpot', 'x_marks_the_spot'), p = player();
+  const boxes = [];
+  p.getDialogueManager = () => ({ reset() {}, startDialogues(chain) { boxes.push(...chain.getDialogues().values()); } });
+  const sounds = () => p.packets.filter(([m]) => m === 'sendSoundEffect' || m === 'sendSound').map(([, sound, ...rest]) => sound?.getId?.() ?? sound);
+  q.quest.setStage(p, 3); p.items.set(23069, 1);
+  p.moveTo(new core.Location(3203, 3212, 0)); q.call('onItemAction', { player: p, itemId: 23069, option: 'Feel' });
+  assert.ok(sounds().includes(1198), JSON.stringify(p.packets.slice(-5).map((packet) => packet[0])));
+  p.moveTo(new core.Location(3155, 3237, 0)); q.call('onItemAction', { player: p, itemId: 23069, option: 'Feel' });
+  assert.ok(sounds().includes(1200));
+  // Both captured third-dig tiles; the box shows the second scroll while the third is given.
+  for (const [x, y] of [[3108, 3262], [3109, 3264]]) {
+    q.quest.setStage(p, 3); p.items.set(23069, 1); p.items.delete(23070); boxes.length = 0;
+    p.moveTo(new core.Location(x, y, 0));
+    const dig = { player: p, itemId: 952, option: 'Dig' }; q.call('onCanUseItem', dig);
+    assert.equal(dig.allow, false, `${x},${y}`);
+    assert.equal(p.items.get(23070), 1);
+    assert.equal(boxes[0].getItemId(), 23068);
+  }
+  assert.ok(sounds().includes(1470));
 });
 
 test('Pirate chest remains open for four ticks, exchanges the key at closing, and cleans up on logout', () => {

@@ -18,6 +18,7 @@
 
 const Shared = require("./Shared.Tempoross");
 const Records = require("./Records.Tempoross");
+const CombatAchievements = require("./CombatAchievements.Tempoross");
 const Spots = require("./Spots.Tempoross");
 const Cannons = require("./Cannons.Tempoross");
 const Tethers = require("./Tethers.Tempoross");
@@ -284,7 +285,7 @@ class Fight {
     const points = Shared.points(player);
     const earned = Records.permitsFor(points);
     const bests = Records.recordBests(player, time, points);
-    if (earned > 0) Records.addPermits(player, earned);
+    const awarded = earned > 0 ? Records.addPermits(player, earned) : 0;
     const kills = Records.addKill(player);
     Shared.stopAction(player);
     player.sendMessage(`<col=${Shared.PINK}>The skies clear as Tempoross retreats to the depths.</col>`);
@@ -297,8 +298,9 @@ class Fight {
     player.sendMessage(bests.newPoints
       ? `Points: <col=ef1020>${points.toLocaleString("en-GB")}</col> (new personal best).`
       : `Points: <col=ef1020>${points.toLocaleString("en-GB")}</col>. Personal best: ${bests.points.toLocaleString("en-GB")}.`);
-    player.sendMessage(`Reward permits: <col=ef1020>${earned}</col>. Total permits: <col=ef1020>${Records.permits(player)}</col>.`);
+    player.sendMessage(`Reward permits: <col=ef1020>${awarded}</col>. Total permits: <col=ef1020>${Records.permits(player)}</col>.`);
     sendBossKillCount(player, `Your Tempoross kill count is: <col=ff0000>${kills}</col>.`);
+    CombatAchievements.subdued(this, player, { permits: awarded, kills });
     player.getPacketSender().sendJingle(JINGLE.VICTORY, 0);
     Shared.api().emitCustomEvent("tempoross:subdued", { player, points, permits: earned, ticks: time });
   }

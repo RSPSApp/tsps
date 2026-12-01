@@ -94,6 +94,11 @@ module.exports = function registerGrandTreeQuest(api) {
   /** Transcript actions that end the shipyard password branch. */
   const PASSWORD_CORRECT_ACTION_ID = "CDM9ud";
   const PASSWORD_WRONG_ACTION_ID = "svX7Pp";
+  /** Transcript action: the player lifts Femi's boxes. */
+  const FEMI_BOXES_ACTION_ID = "CWsctI";
+  /** Femi's own page: before and after the player's first way into the stronghold. */
+  const FEMI_FIRST_VISIT = "attemping-to-enter-the-tree-gnome-stronghold-for-the-first-time";
+  const FEMI_AFTER_ENTERING = "attempting-to-talk-after-entering-the-tree-gnome-stronghold";
   /** Transcript actions that sneak the player back into the stronghold. */
   const FEMI_SNEAK_ACTION_ID = "6QWAFm";
   const FEMI_PAID_SNEAK_ACTION_ID = "Op5eXj";
@@ -342,6 +347,20 @@ module.exports = function registerGrandTreeQuest(api) {
       "searching-glough-s-cupboard-imprisoned-fleeing-the-grand-tree", null, npc);
   }
 
+  /** Whether Femi has already asked about her boxes and had an answer. */
+  const metFemi = (player) => player.getAttribute(FEMI_HELPED_ATTRIBUTE) === true
+    || player.getAttribute(FEMI_REFUSED_ATTRIBUTE) === true;
+
+  /**
+   * The first way in through the stronghold's gate: Femi asks for a hand instead (rsprox local 105974 t19334-19336).
+   * `stronghold-gate:enter` is areas/GrandTree asking before it opens; the next click goes through.
+   */
+  function femiAtGate(entry) {
+    const { player } = entry;
+    if (entry.handled || quest.getStage(player) !== STAGE_NOT_STARTED || metFemi(player)) return;
+    entry.handled = startTranscript(api, player, NpcIdentifiers.FEMI, "Femi", FEMI_FIRST_VISIT);
+  }
+
   /**
    * Which transcript variant the clicked NPC plays. Shared NPCs are only owned
    * inside their Grand Tree stage window; outside it a later quest plugin gets
@@ -386,7 +405,7 @@ module.exports = function registerGrandTreeQuest(api) {
     }
     if (npcId === NpcIdentifiers.FEMI) {
       if (stage === STAGE_NOT_STARTED) {
-        return { page: "Femi", variant: "attemping-to-enter-the-tree-gnome-stronghold-for-the-first-time" };
+        return { page: "Femi", variant: metFemi(player) ? FEMI_AFTER_ENTERING : FEMI_FIRST_VISIT };
       }
       if (stage < STAGE_RELEASED || stage >= STAGE_CHARLIE_CLUE) return null;
       // The Femi who brought the player in with her cart; the one at the gate sneaks them in (capture
@@ -653,8 +672,9 @@ module.exports = function registerGrandTreeQuest(api) {
     const { player, npcId, stepId } = event;
     if (!player || !stepId) return;
 
-    if (npcId === NpcIdentifiers.FEMI && stepId === "CWsctI") {
+    if (npcId === NpcIdentifiers.FEMI && stepId === FEMI_BOXES_ACTION_ID) {
       player.setAttribute(FEMI_HELPED_ATTRIBUTE, true);
+      scenes.femiBoxes(event);
       return;
     }
 
@@ -1169,6 +1189,8 @@ module.exports = function registerGrandTreeQuest(api) {
   api.onCustomEvent("npc-dialogue:line", demonEncounter.handleLine);
   api.onCustomEvent("npc-dialogue:action", demonEncounter.handleAction);
   api.onCustomEvent("gnome-gliders:glider", fleeOnGlider);
+  api.onCustomEvent("stronghold-gate:enter", femiAtGate);
+  api.onCustomEvent("player:world-input", scenes.holdBoxes);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: closeCupboard });
   api.onObjectInteraction("Closed chest", { Open: openChest });
   api.onItemOnObject(useKeyOnChest);

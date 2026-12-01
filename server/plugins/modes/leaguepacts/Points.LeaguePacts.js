@@ -56,7 +56,8 @@ function grantReset(player, taskId) {
   const sender = player.getPacketSender();
   if (hueycoatl) sender.sendVarbit(Common.ids.varbits.hueycoatlReset, 1);
   sender.sendVarbit(Common.ids.varbits.resets, Common.resets(player));
-  player.sendMessage(Common.message("resetEarned", { count: Common.resets(player) }));
+  const count = Common.resets(player);
+  player.sendMessage(Common.message(count === 1 ? "firstResetEarned" : "resetEarned", { count }));
 }
 
 function taskCompleted({ player, league, id, pactTask }) {

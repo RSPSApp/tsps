@@ -22,6 +22,14 @@
  * 1 is Valdez, then three spots each for Rennard (2-4), Dhalak (5-7), Kharrim (8-10), Lennissa
  * (11-13) and Viggora (14-16), in sequence order.
  *
+ * Live (RSProx capture 20261113T055333-d73fc6a, revision 242, the whole miniquest in sequence 1):
+ * each story ends in the ghost's gift. As the player continues past that line the robe, the
+ * backstory bit and the next stage land together, before the question about the next ghost
+ * (ticks 1556, 1895, 2190, 2715, 2922, 3578). Valdez's gift also draws the sequence (varbit 815),
+ * and Viggora's completes the miniquest with no scroll, jingle or message. The head animations of
+ * those talks are in data/curse-of-the-empty-lord-chatheads.json, and the ghosts keep within a
+ * tile of their spawn (npc-spawns.json).
+ *
  * Speech is the imported miniquest transcript (first and repeat talks, with each ghost's three
  * location branches) and the ghosts' own NPC pages (no ghostspeak, wrong spot, after the miniquest
  * with robe reclaiming). Historian Minas's report and lamp are in Museum.plugin.js. Viggora's
@@ -40,6 +48,7 @@
 module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   const { ItemIdentifiers: I, Equipment, Skill } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const CHATHEADS = require("../data/curse-of-the-empty-lord-chatheads.json");
 
   const QUEST_KEY = "curse_of_the_empty_lord";
   const VARP = 520;
@@ -47,6 +56,7 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   const VARBIT_SEQUENCE = 815;
   const VARBIT_FIRST_BACKSTORY = 816;
   const STAGE_COMPLETE = 6;
+  const QUIET_COMPLETION = { scroll: false, announce: false };
   const SEQUENCE_ATTRIBUTE = "curse-of-the-empty-lord:sequence";
   const VIGGORA_EVENT = "curse-of-the-empty-lord:viggora";
   const PAGE = "Curse of the Empty Lord";
@@ -58,24 +68,27 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
 
   /**
    * The ghosts in story order. `spawns` are the secret_ghost ids at sequence 1, 2 and 3; `here`
-   * is how the ghost before it names each spot in its location branches.
+   * is how the ghost before it names each spot in its location branches; `gift` ends the line
+   * that hands over its robe.
    */
   const GHOSTS = [
-    { name: "Valdez", npcId: 3452, spawns: [6104] },
-    { name: "Rennard", npcId: 3450, spawns: [6105, 6106, 6107],
+    { name: "Valdez", npcId: 3452, spawns: [6104], gift: "please take it as payment..." },
+    { name: "Rennard", npcId: 3450, spawns: [6105, 6106, 6107], gift: "they might bring yer some luck.",
       here: ["near the Pirates' Hideout", "in the Wilderness Bandit Camp", "in The Big Heist Lodge"] },
-    { name: "Kharrim", npcId: 3453, spawns: [6111, 6112, 6113],
+    { name: "Kharrim", npcId: 3453, spawns: [6111, 6112, 6113], gift: "may they aid you in your travels.",
       here: ["in the Chaos Temple (church)", "in the Graveyard of Shadows", "in the Lava Maze"] },
     // Wiki: Morytania legs can't be used for Lennissa at Entrana church.
     { name: "Lennissa", npcId: 3454, spawns: [6114, 6115, 6116], amuletOnly: [6114],
+      gift: "discover why I am cursed like this!",
       here: ["in the Entrana church", "in Port Sarim", "in the Tree Gnome Stronghold"] },
-    { name: "Dhalak", npcId: 3451, spawns: [6108, 6109, 6110],
+    { name: "Dhalak", npcId: 3451, spawns: [6108, 6109, 6110], gift: "and may bring you luck.",
       here: ["in the Wizards' Tower", "in the Edgeville Monastery", "in the Falador Party Room"] },
-    { name: "Viggora", npcId: 3455, spawns: [6117, 6122, 6123],
+    { name: "Viggora", npcId: 3455, spawns: [6117, 6122, 6123], gift: "may bring you luck in battle.",
       here: ["in the Rogues' Castle", "in the Slayer Tower", "in the Edgeville Dungeon"] },
   ];
   const VIGGORA = GHOSTS.length - 1;
-  const VIGGORA_LAST_LINE = "He was Zaros.";
+  // Viggora's story asks "So what then?" twice, with a different head the first time (t3441).
+  const FIRST_SO_WHAT_THEN = { after: "could not reach him to assist him!", animation: 571 };
   const GHOST_BY_SPAWN = new Map(GHOSTS.flatMap((ghost, index) =>
     ghost.spawns.map((spawn, spot) => [spawn, { ghost, index, sequence: index === 0 ? null : spot + 1 }])));
   const GHOST_BY_NPC = new Map(GHOSTS.map((ghost, index) => [ghost.npcId, index]));
@@ -83,6 +96,8 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   let quest;
   /** The story being told: the ghost whose turn it is, until its robe is handed over. */
   const telling = new WeakMap();
+  /** The ghost line shown last, for the one question whose head depends on it. */
+  const lastGhostLine = new WeakMap();
 
   const slug = (ghost) => ghost.name.toLowerCase();
   const stageOf = (player) => quest.getStage(player);
@@ -118,13 +133,14 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   function storyTold(player, index) {
     if (stageOf(player) !== index) return;
     telling.delete(player);
-    give(player, ROBES[index]);
-    if (index === VIGGORA) quest.complete(player);
+    if (index === 0) drawSequence(player);
+    if (index === VIGGORA) quest.complete(player, QUIET_COMPLETION);
     else quest.setStage(player, index + 1);
     sendNativeState(player);
+    give(player, ROBES[index]);
   }
 
-  /** Valdez's first talk draws the player's sequence (Wiki: one of three). */
+  /** Valdez's gift draws the player's sequence (Wiki: one of three). */
   function drawSequence(player) {
     if (sequenceOf(player)) return;
     player.setAttribute(SEQUENCE_ATTRIBUTE, 1 + Math.floor(Math.random() * 3));
@@ -153,9 +169,9 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
     const spawnId = npc?.getId?.();
     const route = variantFor(player, spawnId);
     if (!route) return false;
-    const { ghost, index } = GHOST_BY_SPAWN.get(spawnId);
+    const { ghost } = GHOST_BY_SPAWN.get(spawnId);
     // A stage set without Valdez (a quest command) still needs a sequence to follow.
-    if ((index === 0 && route.telling === 0) || stageOf(player) > 0) drawSequence(player);
+    if (stageOf(player) > 0) drawSequence(player);
     if (route.telling !== undefined) telling.set(player, route.telling);
     else telling.delete(player);
     return startTranscript(api, player, ghost.npcId, route.page, route.variant, undefined, npc);
@@ -174,22 +190,31 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
     return null;
   }
 
-  /** Reaching the next ghost's location in a first talk means the story was told. */
-  function locationGiven({ player, npcId, text }) {
-    const index = telling.get(player);
-    if (index === undefined || GHOST_BY_NPC.get(npcId) !== index || index === VIGGORA) return;
-    if (String(text ?? "").startsWith(`If ${GHOSTS[index + 1].name} is `)) storyTold(player, index);
-  }
-
-  /** Viggora has no one to send the player on to; his story ends on its last line. */
-  function viggoraFinished(request) {
+  /** The gift's line: the story is told as the player continues past it. */
+  function giftGiven(request) {
     const { player, npcId, text } = request;
-    if (telling.get(player) !== VIGGORA || npcId !== GHOSTS[VIGGORA].npcId || String(text ?? "").trim() !== VIGGORA_LAST_LINE) return;
+    const index = telling.get(player);
+    if (index === undefined || GHOST_BY_NPC.get(npcId) !== index) return;
+    if (!String(text ?? "").trim().endsWith(GHOSTS[index].gift)) return;
     const previous = request.after;
     request.after = () => {
       previous?.();
-      storyTold(player, VIGGORA);
+      storyTold(player, index);
     };
+  }
+
+  /** The captured head of a first talk's line; anything else keeps the shared or default one. */
+  function chathead(request) {
+    const { player, npcId, step } = request;
+    if (!GHOST_BY_NPC.has(npcId) || !step) return;
+    const asked = typeof step.player === "string";
+    const speech = asked ? step.player : step.text;
+    let animation = (asked ? CHATHEADS.player : CHATHEADS.npc)[speech];
+    if (asked && speech === "So what then?" && lastGhostLine.get(player)?.endsWith(FIRST_SO_WHAT_THEN.after)) {
+      animation = FIRST_SO_WHAT_THEN.animation;
+    }
+    if (!asked) lastGhostLine.set(player, String(speech ?? ""));
+    if (animation !== undefined) request.expression = animation;
   }
 
   /** Runs once the conversation has closed the chatbox (as Sawmill.plugin.js opens its menu). */
@@ -306,8 +331,8 @@ module.exports = function registerCurseOfTheEmptyLordQuest(api) {
   api.persistAttribute(SEQUENCE_ATTRIBUTE, 0);
   api.onNpcInteraction("Mysterious ghost", { "Talk-To": talkToGhost, "Talk-to": talkToGhost });
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:condition", locationGiven);
-  api.onCustomEvent("npc-dialogue:line", viggoraFinished);
+  api.onCustomEvent("npc-dialogue:line", giftGiven);
+  api.onCustomEvent("npc-dialogue:line", chathead);
   api.onCustomEvent("npc-dialogue:action", reclaimRobes);
   api.onCustomEvent("player:bootstrap-complete", syncOnLogin);
   api.onCustomEvent(VIGGORA_EVENT, answerViggora);

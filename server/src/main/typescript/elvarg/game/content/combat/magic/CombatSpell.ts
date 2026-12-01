@@ -90,11 +90,14 @@ export abstract class CombatSpell extends Spell {
           && timing.endCycleOffset > timing.startCycleOffset
           && this.getSpellbook() === MagicSpellbook.NORMAL && this.hitDelay() == null) {
         const radius = typeof (this as any).spellRadius === "function" ? (this as any).spellRadius() : 0;
-        if (radius === 0) context.data.set(PROJECTILE_VISUAL_CONTEXT, {
-          target: castOn, endCycleOffset: timing.endCycleOffset, queued: false,
-        } satisfies ProjectileVisual);
+        if (radius === 0) this.setProjectileVisual(context, castOn, timing.endCycleOffset);
       }
     }
+  }
+
+  /** Has this cast's impact (or splash) graphic and sound queued for a projectile ending at `endCycleOffset`. */
+  protected setProjectileVisual(context: SpellCastContext, target: Mobile, endCycleOffset: number): void {
+    context.data.set(PROJECTILE_VISUAL_CONTEXT, { target, endCycleOffset, queued: false } satisfies ProjectileVisual);
   }
 
   public getProjectileVisual(context: SpellCastContext | null, target: Mobile): ProjectileVisual | null {

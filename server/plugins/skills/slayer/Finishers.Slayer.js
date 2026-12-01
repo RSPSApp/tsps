@@ -13,6 +13,8 @@ const Tasks = require("./Tasks.Slayer");
 
 /** Set on an NPC an item has finished, so its death goes ahead. */
 const FINISHED_ATTRIBUTE = "slayer:finished";
+/** EchoBosses' mark on an Echo encounter's NPCs (Sessions.EchoBosses.js). */
+const ECHO_ENCOUNTER_ATTRIBUTE = "echo-boss:encounter";
 
 let core = null;
 const byName = new Map();
@@ -77,6 +79,8 @@ function beforeDeath(event) {
   const { npc } = event;
   const finisher = finisherFor(npc);
   if (!finisher || npc.getAttribute?.(FINISHED_ATTRIBUTE) === true) return;
+  // Wiki (Grotesque Guardians (Echo)): no Echo gargoyle needs a rock hammer.
+  if (npc.getAttribute?.(ECHO_ENCOUNTER_ATTRIBUTE)) return;
   const player = npc.getCombat?.()?.getKiller?.(false);
   if (player && wieldsAny(player, finisher.weapons)) return;
   // The granite hammer smashes gargoyles by itself while wielded, with no Gargoyle Smasher

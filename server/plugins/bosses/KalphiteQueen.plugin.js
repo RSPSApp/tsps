@@ -5,5 +5,6 @@ module.exports = {
   register(api) {
     require("./kalphitequeen/Encounter.KalphiteQueen")(api);
     require("./kalphitequeen/Echo.KalphiteQueen")(api);
+    require("./kalphitequeen/Commands.KalphiteQueen")(api);
   },
 };

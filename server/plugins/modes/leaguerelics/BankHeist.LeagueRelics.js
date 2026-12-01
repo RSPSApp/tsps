@@ -6,10 +6,11 @@
  * As live (rsprox 234/3278): Teleport opens the menu interface (187), "Bank Heist teleports", one list
  * of live's banks in live's order (plugins/modes/data/league-bank-heist.json, with each one's tile and
  * source); one in an area not unlocked, behind a quest not done (the Wiki's), or whose `requires` the
- * character doesn't meet (a guild's levels, the Cooks' Guild bank's diary: live strikes these too), is
- * struck through, and picking it says why. The teleport is the standard one, and as it starts the
- * destination's tile goes to varp league_bank_heist_last_destination (plane << 28 | x << 14 | y), as
- * live sends it.
+ * character doesn't meet (a guild's levels, the Cooks' Guild bank's diary: live strikes these too), or
+ * whose tile its content gates (Mor Ul Rek's, inside the inner city's doors: struck in 234/3270, 3275,
+ * 3276 while the other Karamja banks were open), is struck through, and picking it says why. The
+ * teleport is the standard one, and as it starts the destination's tile goes to varp
+ * league_bank_heist_last_destination (plane << 28 | x << 14 | y), as live sends it.
  * Alchemy Guild's 70 Herblore is the recordings' (the Wiki says 60; live strikes it at 68 with the
  * quest done, and no recording shows 69).
  */
@@ -89,7 +90,8 @@ function choose(player, bank) {
 function teleport(player) {
   Teleports.listMenu(player, Common.message("bankHeistTitle"), banks().map((bank) => ({
     label: bank.label,
-    locked: !Teleports.areaOpen(player, bank.location) || !questDone(player, bank.quest) || !meets(player, bank),
+    locked: !Teleports.areaOpen(player, bank.location) || !questDone(player, bank.quest) || !meets(player, bank)
+      || Teleports.destinationRefusal(player, bank.location) !== null,
     choose: () => choose(player, bank),
   })));
 }

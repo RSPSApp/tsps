@@ -14,19 +14,29 @@
  * Its loadSteps keys are 0, 1 and 2; the four values fit the 2-bit field.
  *
  * Speech is the generated "Aretha" and "Key Master" transcripts (Aretha
- * standard-dialogue, Key Master during-bear-your-soul). The generated data has
- * no page for the wiki's "after recovering the damaged soul bearer" section, so
- * the two lines that branch adds are played from the reviewed Wiki transcript
- * through the line hook; the rest of Aretha's conversation stays transcript-led.
+ * standard-dialogue, Key Master during-bear-your-soul and standard-dialogue). The
+ * generated data has no page for the wiki's "after recovering the damaged soul
+ * bearer" section, so the two lines that branch adds are played from the reviewed
+ * Wiki transcript through the line hook; the rest of Aretha's conversation stays
+ * transcript-led. The Key Master's repair menu also offers "Can you hear many other
+ * people around here?" (rsprox 1702 tick 965), and once the miniquest is done his
+ * greeting is the one rsprox 3250 (ticks 2845-3928) records, which no Wiki page has.
  *
- * Approximation: OSRS pins the book to one random Arceuus Library shelf. The
- * server does not model that rotation, so any shelf there finds it while the
- * book is still unread. Digging is likewise scoped to the crypt area rather than
- * a single tile, matching the Wiki's "dig anywhere".
+ * Live timing (rsprox 1702): the shelf search animation starts 15 client cycles in;
+ * the Key Master's repair box shows for two ticks without "Click here to continue"
+ * before the bearer is swapped, the stage moves and the box gains its continue.
+ *
+ * The Journey of Souls sits on one shelf of the Arceuus Library plugin's rotating
+ * layout; the shelf search here only serves a world running without that plugin.
+ * Digging is scoped to the crypt area rather than a single tile, matching the
+ * Wiki's "dig anywhere".
+ *
+ * Not captured: the Key Master's reply to "What voices?" (the Wiki has none), and
+ * the damaged bearer's Check line (ours).
  */
 module.exports = function registerBearYourSoulQuest(api) {
   const {
-    Animation, DialogueChainBuilder, EndDialogue, ItemIdentifiers: Items, ItemStatementDialogue,
+    Animation, DialogueChainBuilder, EndDialogue, Item, ItemIdentifiers: Items, ItemStatementDialogue,
     NpcDialogue, NpcIdentifiers: Npcs, PlayerDialogue,
   } = api.core;
   const { openBook, registerQuest, startTranscript } = require("../QuestRuntime");
@@ -44,14 +54,24 @@ module.exports = function registerBearYourSoulQuest(api) {
   const DAMAGED_SOUL_BEARER = Items.DAMAGED_SOUL_BEARER; // 19636
   const SOUL_BEARER = Items.SOUL_BEARER; // 19634
   const SPADE = Items.SPADE; // 952
-  const SEARCH_ANIMATION = new Animation(832); // human_pickuptable
+  const SEARCH_ANIMATION = new Animation(832, 15); // human_pickuptable
   const DIG_ANIMATION = new Animation(830); // human_dig
   const DIG_SOUND = 1470;
   const REPAIR_SOUND = 1595;
 
   const KEY_MASTER_PAGE = "Key Master";
   const KEY_MASTER_REPAIR_VARIANT = "during-bear-your-soul";
+  const KEY_MASTER_STANDARD_VARIANT = "standard-dialogue";
   const MESSAGE_REPAIR = "VKnY1K";
+  const REPAIR_TICKS = 2;
+
+  const LISTEN_QUESTION = "Can you hear many other people around here?";
+  const LISTEN_SPEAKER = "Keeper of Keys";
+  /** Filled by the line hook with the Cerberus lair's head count. */
+  const LISTEN_PLACEHOLDER = "[adventurers in each cave]";
+  const ABOUT_VOICES = "Uh-oh! Tell me about those voices.";
+  /** Chathead animations rsprox 1702 and 3250 send for these lines. */
+  const EXPRESSION = { thanks: 567, question: 554, answer: 590, voices: 614 };
 
   const BOOK_PAGES = require("../data/bear-your-soul-book.json");
   const BOOK_TITLE = "The Journey of Souls";
@@ -65,6 +85,7 @@ module.exports = function registerBearYourSoulQuest(api) {
   const BOOK_READ_MESSAGE = "The book referred to an artefact being buried in Kourend, but the author did not specify where it was buried. Maybe you could persuade her to change her mind.";
   const BEARER_FOUND_MESSAGE = "You have found the soul bearer.";
   const BEARER_ALREADY_FOUND_MESSAGE = "You have already found the soul bearer.";
+  const DAMAGED_CHECK_MESSAGE = "The soul bearer is damaged. The Key Master may be able to repair it.";
   const AREATHA_REPAIRED_LINE = "I got it repaired by the Key Master";
   const AREATHA_REMINDER_LINE = "Use it carefully, traveller";
 
@@ -178,6 +199,7 @@ module.exports = function registerBearYourSoulQuest(api) {
    * the rest of that section after the first reply.
    */
   function handleDialogueLine(event) {
+    if (event.npcId === KEY_MASTER) return fillCaveCount(event);
     if (event.npcId !== ARETHA) return;
     if (typeof event.text !== "string") return;
     const { player } = event;
@@ -232,14 +254,87 @@ module.exports = function registerBearYourSoulQuest(api) {
     return true;
   }
 
+  function checkDamagedBearer({ player }) {
+    player.sendMessage(DAMAGED_CHECK_MESSAGE);
+    return true;
+  }
+
   // ==========================================================================
   // The Key Master
   // ==========================================================================
 
+  /** The "Can you hear many other people around here?" option of his menus. */
+  function listenOption() {
+    return {
+      text: LISTEN_QUESTION,
+      steps: [
+        { player: LISTEN_QUESTION, expression: EXPRESSION.question },
+        { type: "line", speaker: LISTEN_SPEAKER, text: LISTEN_PLACEHOLDER, expression: EXPRESSION.answer },
+      ],
+    };
+  }
+
+  /** A transcript choice with the listen option put before its closing one. */
+  function withListenOption(choice, closingText) {
+    const at = choice.options.findIndex((option) => option.text === closingText);
+    const options = [...choice.options];
+    options.splice(at < 0 ? options.length : at, 0, listenOption());
+    return { ...choice, options };
+  }
+
+  function repairSteps(steps) {
+    return steps.map((step) => (step.type === "choice" ? withListenOption(step, "Thanks, I will.") : step));
+  }
+
+  /** After the miniquest (rsprox 3250): thanks, the voices, then the Wiki's curse menu. */
+  function postQuestSteps(standard) {
+    const curseMenu = standard.find((step) => step.type === "choice");
+    if (!curseMenu) return standard;
+    return [
+      { player: "Thanks for repairing my soul bearer.", expression: EXPRESSION.thanks },
+      { npc: "The voices! The voices in my head!", expression: EXPRESSION.voices },
+      {
+        type: "choice",
+        options: [
+          {
+            text: ABOUT_VOICES,
+            steps: [
+              { player: ABOUT_VOICES },
+              { npc: "They changed me and cursed me to remain here!", expression: EXPRESSION.voices },
+              withListenOption(curseMenu, "Goodbye."),
+            ],
+          },
+          listenOption(),
+        ],
+      },
+    ];
+  }
+
   function talkToKeyMaster(event) {
-    const { player } = event;
-    if (stageOf(player) < STAGE_STARTED || !has(player, DAMAGED_SOUL_BEARER)) return false;
-    return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_REPAIR_VARIANT);
+    const { player, npc } = event;
+    if (stageOf(player) >= STAGE_STARTED && has(player, DAMAGED_SOUL_BEARER)) {
+      return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_REPAIR_VARIANT, repairSteps, npc);
+    }
+    if (!quest.isComplete(player)) return false;
+    return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_STANDARD_VARIANT, postQuestSteps, npc);
+  }
+
+  function fillCaveCount(event) {
+    if (event.text !== LISTEN_PLACEHOLDER) return;
+    const request = { player: event.player, text: null };
+    api.emitCustomEvent("cerberus:adventurers", request);
+    if (!request.text) {
+      event.skip = true;
+      return;
+    }
+    event.text = request.text;
+    event.speakerId = KEY_MASTER;
+  }
+
+  /** His "other options" leave out the one just answered (rsprox 3250 ticks 3492 and 3928). */
+  function trimMenu(notice) {
+    if (notice.npcId !== KEY_MASTER || notice.via !== "other") return;
+    notice.options = notice.options.filter((option) => option.text !== notice.chosen);
   }
 
   function handleDialogueAction(event) {
@@ -250,18 +345,19 @@ module.exports = function registerBearYourSoulQuest(api) {
       event.end = true;
       return;
     }
-    const before = inventory(player).getAmount(DAMAGED_SOUL_BEARER);
-    inventory(player).deleteNumber(DAMAGED_SOUL_BEARER, 1);
-    if (inventory(player).getAmount(DAMAGED_SOUL_BEARER) === before) {
-      event.handled = true;
-      event.end = true;
-      return;
-    }
-    inventory(player).adds(SOUL_BEARER, 1);
     // Live sends only the repair sound and item box here; the completion
     // jingle, scroll and "Congratulations" line are not part of this miniquest.
     player.getPacketSender().sendSound(REPAIR_SOUND, 1, 0);
-    event.box = { items: [SOUL_BEARER] };
+    event.box = { items: [SOUL_BEARER], holdTicks: REPAIR_TICKS };
+    later(player, REPAIR_TICKS, () => finishRepair(player));
+  }
+
+  /** Swaps the damaged bearer for the repaired one in its slot and finishes the miniquest. */
+  function finishRepair(player) {
+    const slot = inventory(player).getItems().findIndex((item) => item?.getId() === DAMAGED_SOUL_BEARER);
+    if (slot < 0) return;
+    inventory(player).setItem(slot, new Item(SOUL_BEARER, 1));
+    inventory(player).refreshItems();
     quest.complete(player, { scroll: false, announce: false });
   }
 
@@ -322,8 +418,10 @@ module.exports = function registerBearYourSoulQuest(api) {
   api.onObjectInteraction("Bookshelf", { Search: searchBookshelf });
   api.onItemAction("Soul Journey", { Read: readBook });
   api.onItemAction("Spade", { Dig: digForBearer });
+  api.onItemAction("Damaged soul bearer", { Check: checkDamagedBearer });
   api.onNpcInteraction("Key Master", { "Talk-to": talkToKeyMaster });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:menu", trimMenu);
 };

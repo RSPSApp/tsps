@@ -16,14 +16,50 @@ const ARENA_ARRIVAL = [3105, 3934, 0];
 const KOLODION_SPAWN = [3106, 3934, 0];
 const BANK_RETURN = [2541, 4717, 0];
 
-// RSProx 3344 rev 235 t3822–3877. The arena remains public Wilderness.
+// RSProx 3344 rev 235 t3814-3877. The arena remains public Wilderness.
+// Each form leaves with its own teleport sequence (cache HUMAN_CASTTELEPORT, GIANT_TELEPORT, ...)
+// and the next arrives with the reverse of it; `attackAnim` is its casting sequence.
 const FORMS = [
-  { id: "KOLODION_3", overhead: "You must prove yourself... now!" },
-  { id: "KOLODION_4", overhead: "This is only the beginning; you can't beat me!", animation: 134, graphic: 188, height: 124 },
-  { id: "KOLODION_5", overhead: "Foolish mortal; I am unstoppable.", animation: 5324, graphic: 190, height: 16 },
-  { id: "KOLODION_6", overhead: "Now you feel it... The dark energy.", animation: 715 },
-  { id: "KOLODION_7", overhead: "Aaaaaaaarrgghhhh! The power!", animation: 4681, graphic: 191, height: 16 },
+  { id: "KOLODION_3", overhead: "You must prove yourself... now!",
+    attackAnim: 811, deathAnim: 714, deathSound: 513 },
+  { id: "KOLODION_4", overhead: "This is only the beginning; you can't beat me!",
+    anim: 134, graphic: { id: 188, delay: 34, height: 124 }, attackAnim: 132, deathAnim: 133, deathSound: 451 },
+  { id: "KOLODION_5", overhead: "Foolish mortal; I am unstoppable.",
+    anim: 5324, graphic: { id: 190, delay: 35, height: 16 }, attackAnim: 5322, deathAnim: 5323, deathSound: 543 },
+  { id: "KOLODION_6", overhead: "Now you feel it... The dark energy.",
+    anim: 715, tileGraphic: { id: 188, delay: 10, height: 124 }, attackAnim: 812, deathAnim: 714, deathSound: 665 },
+  { id: "KOLODION_7", overhead: "Aaaaaaaarrgghhhh! The power!",
+    anim: 4681, graphic: { id: 191, delay: 0, height: 16 }, attackAnim: 69, deathAnim: 69, deathSound: 399 },
 ];
+
+/** His attacks are the three god spells (Wiki: Kolodion), each heard as its own cast sound (3344). */
+const GOD_ATTACKS = [
+  { spell: "SARADOMIN_STRIKE", sound: 1656 },
+  { spell: "CLAWS_OF_GUTHIX", sound: 1652 },
+  { spell: "FLAMES_OF_ZAMORAK", sound: 1654 },
+];
+
+// Ticks after the player lands: smoke where he will stand, Kolodion, his turn to the player,
+// then his shout and first attack (3344 t3822, t3825, t3827-3829).
+const SPAWN_SMOKE_TICK = 3;
+const SPAWN_TICK = 5;
+const SPAWN_FACE_TICK = 6;
+const SPAWN_SHOUT_TICK = 7;
+// Ticks after a form's defeat: its teleport out, the next form, its turn, its shout and attack
+// (t3833-3840, t3841-3848, t3852-3859, t3860-3867).
+const LEAVE_TICK = 1;
+const NEXT_FORM_TICK = 4;
+const NEXT_FACE_TICK = 6;
+const NEXT_SHOUT_TICK = 7;
+// After the last form: the player's teleport cast, then Kolodion himself again (t3870-3877).
+const EXIT_CAST_TICK = 3;
+const EXIT_KOLODION_TICK = 5;
+
+const SPAWN_SOUND = 1930;
+const SMOKE_GRAPHIC = 188;
+const TELEPORT = { anim: 714, graphic: 111, height: 92, sound: 200, delay: 60, ticks: 4 };
+/** Kolodion's wave as he sends the player to the arena (t3818). */
+const SEND_ANIMATION = { id: 811, delay: 30 };
 
 let api;
 let core;
@@ -36,9 +72,10 @@ function stageOf(player) {
   return quest?.getStage(player) ?? 0;
 }
 
+/** Also true while the last form's defeat is still playing out, before the player is sent back. */
 function hasUnfinishedDuel(player) {
   const stage = stageOf(player);
-  return stage >= STARTED && stage < DUEL_WON;
+  return (stage >= STARTED && stage < DUEL_WON) || duels.has(player);
 }
 
 function canUseArena(player) {
@@ -174,7 +211,7 @@ function show(player, lines, next, npcId = core.NpcIdentifiers.KOLODION) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-function introduction(player, repeat = false) {
+function introduction(player, kolodion, repeat = false) {
   show(player, repeat ? [] : [
     { player: "Hello there. What is this place?" },
     "I am the great Kolodion, master of battle magic, and this is my battle arena. Top wizards travel from all over Gielinor to fight here.",
@@ -183,20 +220,20 @@ function introduction(player, repeat = false) {
       { player: "Can I fight here?" },
       "My arena is open to any high level wizard, but this is no game. Many wizards fall in this arena, never to rise again. The strongest mages have been destroyed.",
       "If you're sure you want in?",
-    ], joinOptions(player))],
+    ], joinOptions(player, kolodion))],
     ["What's the point of that?", () => show(player, [
       { player: "What's the point of that?" },
       "We learn how to use our magic to its fullest and how to channel the forces of the cosmos into our world...",
       "But mainly, I just like blasting people into dust.",
-    ], () => introduction(player, true))],
+    ], () => introduction(player, kolodion, true))],
     ["That's barbaric!", () => show(player, [
       { player: "That's barbaric!" },
       "Nope, it's magic. But I know what you mean. So do you want to join us?",
-    ], joinOptions(player))],
+    ], joinOptions(player, kolodion))],
   ]);
 }
 
-function joinOptions(player) {
+function joinOptions(player, kolodion) {
   return [
     ["Yes indeedy.", () => show(player, [
       { player: "Yes indeedy." },
@@ -204,12 +241,16 @@ function joinOptions(player) {
       "Remember, traveller - in my arena, hand-to-hand combat is useless. Your strength will diminish as you enter the arena, but the spells you can learn are amongst the most powerful in all of Gielinor.",
       "Before I can accept you in, we must duel.",
     ], [
-      ["Okay, let's fight.", () => show(player, [
-        { player: "Okay, let's fight." },
-        "I must first check that you are up to scratch.",
-        { player: "You don't need to worry about that." },
-        "Not just any magician can enter - only the most powerful and most feared. Before you can use the power of this arena, you must prove yourself against me.",
-      ], () => enterDuel(player))],
+      ["Okay, let's fight.", () => {
+        // The miniquest starts on the choice, before his answer (3344 t3814).
+        if (stageOf(player) === 0) quest.setStage(player, STARTED);
+        show(player, [
+          { player: "Okay, let's fight." },
+          "I must first check that you are up to scratch.",
+          { player: "You don't need to worry about that." },
+          "Not just any magician can enter - only the most powerful and most feared. Before you can use the power of this arena, you must prove yourself against me.",
+        ], () => enterDuel(player, kolodion));
+      }],
       ["No thanks.", () => show(player, [{ player: "No thanks." }])],
     ])],
     ["No I don't.", () => show(player, [{ player: "No I don't." }, "Your loss."])],
@@ -227,7 +268,7 @@ function afterDuel(player, returning) {
   ]);
 }
 
-function talkToKolodion({ player, npcId }) {
+function talkToKolodion({ player, npc, npcId }) {
   if (npcId !== core.NpcIdentifiers.KOLODION) return false;
   const stage = stageOf(player);
   if (stage >= CAPE_CHOSEN) return false;
@@ -236,7 +277,7 @@ function talkToKolodion({ player, npcId }) {
     return true;
   }
   if (player.getSkillManager().getMaxLevel(core.Skill.MAGIC) < REQUIRED_MAGIC) return false;
-  introduction(player);
+  introduction(player, npc);
   return true;
 }
 
@@ -302,53 +343,118 @@ function talkToGuardian({ player, npcId }) {
   return true;
 }
 
-function enterDuel(player) {
+/** The guardian's talk once the staff is had: another from his shop, or the Charge spell. */
+function guardianVariant({ player, definition }) {
+  if (definition?.getName?.() !== "Chamber guardian" || !quest.isComplete(player)) return null;
+  return "post-miniquest";
+}
+
+function teleportSteps(tile) {
+  return [
+    { anim: TELEPORT.anim, delay: TELEPORT.delay },
+    { gfx: TELEPORT.graphic, delay: TELEPORT.delay, height: TELEPORT.height },
+    { sound: TELEPORT.sound },
+    { wait: TELEPORT.ticks },
+    { tele: tile },
+  ];
+}
+
+function enterDuel(player, kolodion) {
   if (canUseRewardChamber(player) || ObstacleRunner.isBusy(player)) return;
-  if (stageOf(player) === 0) quest.setStage(player, STARTED);
   player.getPacketSender().sendInterfaceRemoval();
-  ObstacleRunner.run({ player }, [
-    { anim: 714 }, { gfx: 111, height: 92 }, { sound: 200 },
-    { wait: 4 }, { tele: ARENA_ARRIVAL },
-  ]);
+  kolodion?.performAnimation(new core.Animation(SEND_ANIMATION.id, SEND_ANIMATION.delay));
+  ObstacleRunner.run({ player }, teleportSteps(ARENA_ARRIVAL));
 }
 
 function clearDuel({ player }) {
-  const npc = duels.get(player);
-  if (!npc) return;
+  const duel = duels.get(player);
+  if (!duel) return;
   duels.delete(player);
+  const { npc } = duel;
+  if (!npc) return;
   owners.delete(npc);
   npc.getCombat().reset();
   npc.getCombat().getHitQueue().clear();
   api.removeNpc(npc);
 }
 
-function showForm(npc, form) {
-  if (form.animation) npc.performAnimation(new core.Animation(form.animation));
-  if (form.graphic) npc.performGraphic(new core.Graphic(form.graphic, 0, form.height));
-  npc.forceChat(form.overhead);
+/**
+ * The last defeat is saved at once but the trip back is a few ticks later: a logout in between
+ * must not leave a won duel saved in the arena.
+ */
+function endDuelOnLogout({ player }) {
+  if (duels.has(player) && stageOf(player) === DUEL_WON) player.setLocation(new core.Location(...BANK_RETURN));
+  clearDuel({ player });
 }
 
+/** Runs `action` in `ticks` game ticks, unless the player has left that duel by then. */
+function later(player, duel, ticks, action) {
+  const { Task } = core;
+  api.getTaskManager().submit(new (class extends Task {
+    constructor() {
+      super(ticks);
+    }
+    execute() {
+      this.stop();
+      if (duels.get(player) === duel) action();
+    }
+  })());
+}
+
+function sound(player, soundId) {
+  player.getPacketSender().sendSoundEffect(soundId, 1, 0);
+}
+
+function tileGraphic(player, graphic, location) {
+  player.getPacketSender().sendGraphic(new core.Graphic(graphic.id, graphic.delay, graphic.height), location);
+}
+
+/** The form's line opens its fight: only then may either side attack (3344 t3866-3868). */
+function engage(player, duel, form) {
+  duel.changing = false;
+  duel.npc.forceChat(form.overhead);
+  duel.npc.getCombat().attack(player);
+}
+
+/** Each visit gets the form still to be beaten (Wiki: leaving keeps the form you were up to). */
 function startFight({ player }) {
   const form = FORMS[stageOf(player) - STARTED];
   if (!form || duels.has(player)) return;
+  // `changing` holds both sides off until the form to be fought has said its line.
+  const duel = { npc: null, changing: true };
+  duels.set(player, duel);
   const [x, y, z] = KOLODION_SPAWN;
-  const npc = api.spawnNpc({ id: core.NpcIdentifiers[form.id], x, y, z, owner: player, ownerOnly: true, wanderRadius: 0 });
-  if (!npc) return;
-  duels.set(player, npc);
-  owners.set(npc, player);
-  api.getTaskManager().submit(new core.CountdownTask(player, 2, () => {
-    if (duels.get(player) !== npc || !npc.isRegistered()) return;
-    showForm(npc, form);
-    npc.getCombat().attack(player);
-  }));
+  later(player, duel, SPAWN_SMOKE_TICK, () => {
+    tileGraphic(player, { id: SMOKE_GRAPHIC, delay: 40, height: 124 }, new core.Location(x, y, z));
+    sound(player, SPAWN_SOUND);
+  });
+  later(player, duel, SPAWN_TICK, () => {
+    const npc = api.spawnNpc({ id: core.NpcIdentifiers[form.id], x, y, z, owner: player, ownerOnly: true, wanderRadius: 0 });
+    if (!npc) {
+      duels.delete(player);
+      return;
+    }
+    // He attacks once he has said his piece, not on sight.
+    npc.isAggressiveTo = () => false;
+    duel.npc = npc;
+    owners.set(npc, player);
+  });
+  later(player, duel, SPAWN_FACE_TICK, () => duel.npc?.setMobileInteraction(player));
+  later(player, duel, SPAWN_SHOUT_TICK, () => duel.npc && engage(player, duel, form));
 }
 
+/** The duel is the player's magic against his, and neither side acts before a form's line. */
 function restrictAttacks(event) {
+  if (duels.get(owners.get(event.attacker))?.changing) {
+    event.allow = false;
+    return;
+  }
   const player = owners.get(event.target);
   if (!player) return;
-  if (event.attacker === player && event.method?.type() === core.CombatType.MAGIC) return;
+  const changing = duels.get(player)?.changing === true;
+  if (!changing && event.attacker === player && event.method?.type() === core.CombatType.MAGIC) return;
   event.allow = false;
-  if (event.attacker === player) {
+  if (!changing && event.attacker === player) {
     const tick = core.World.getProcessCycle();
     if (tick - (lastMagicReminder.get(player) ?? -10) >= 10) {
       lastMagicReminder.set(player, tick);
@@ -359,14 +465,28 @@ function restrictAttacks(event) {
 
 function protectDuel({ npc, hit }) {
   const player = owners.get(npc);
-  if (!player || (hit.getAttacker() === player && hit.getCombatType() === core.CombatType.MAGIC)) return;
+  if (!player) return;
+  const changing = duels.get(player)?.changing === true;
+  if (!changing && hit.getAttacker() === player && hit.getCombatType() === core.CombatType.MAGIC) return;
   hit.setTotalDamage(0);
 }
 
-function returnToBank(player) {
-  if (!player.isRegistered()) return;
-  player.moveTo(new core.Location(...BANK_RETURN));
-  afterDuel(player, true);
+/** Back downstairs, facing him, as he starts talking (t3873-3877). */
+function sendBack(player) {
+  ObstacleRunner.run({ player }, [
+    ...teleportSteps(BANK_RETURN),
+    { faceDir: "south" },
+    { run: () => afterDuel(player, true) },
+  ]);
+}
+
+function changeForm(player, duel, form) {
+  const { npc } = duel;
+  npc.setNpcTransformationId(core.NpcIdentifiers[form.id]);
+  npc.setHitpoints(npc.getMaxHitpoints());
+  if (form.anim) npc.performAnimation(new core.Animation(form.anim));
+  if (form.graphic) npc.performGraphic(new core.Graphic(form.graphic.id, form.graphic.delay, form.graphic.height));
+  if (form.tileGraphic) tileGraphic(player, form.tileGraphic, npc.getLocation().clone());
 }
 
 function advanceForm(event) {
@@ -374,20 +494,62 @@ function advanceForm(event) {
   const player = owners.get(npc);
   if (!player) return;
   event.preventDeath = true;
-  const next = stageOf(player) + 1;
-  quest.setStage(player, next);
-  const form = FORMS[next - STARTED];
-  if (!form) {
-    clearDuel({ player });
-    returnToBank(player);
-    return;
-  }
+  const duel = duels.get(player);
+  if (!duel || duel.changing) return;
+  const index = stageOf(player) - STARTED;
+  const form = FORMS[index];
+  if (!form) return;
+  const next = FORMS[index + 1];
+  duel.changing = true;
+  quest.setStage(player, STARTED + index + 1);
+  sound(player, form.deathSound);
   npc.getCombat().reset();
   npc.getCombat().getHitQueue().clear();
-  npc.setNpcTransformationId(core.NpcIdentifiers[form.id]);
-  npc.setHitpoints(npc.getMaxHitpoints());
-  showForm(npc, form);
-  npc.getCombat().attack(player);
+  npc.setMobileInteraction(null);
+  player.getCombat().reset(false);
+  later(player, duel, LEAVE_TICK, () => {
+    npc.performAnimation(new core.Animation(form.deathAnim, 30));
+    if (!next) tileGraphic(player, { id: SMOKE_GRAPHIC, delay: 90, height: 124 }, npc.getLocation().clone());
+  });
+  if (!next) {
+    later(player, duel, EXIT_CAST_TICK, () => sendBack(player));
+    later(player, duel, EXIT_KOLODION_TICK, () => {
+      npc.setNpcTransformationId(core.NpcIdentifiers.KOLODION_2);
+      npc.performAnimation(new core.Animation(core.Animation.DEFAULT_RESET_ANIMATION.getId()));
+      npc.setMobileInteraction(player);
+    });
+    return;
+  }
+  later(player, duel, NEXT_FORM_TICK, () => changeForm(player, duel, next));
+  later(player, duel, NEXT_FACE_TICK, () => npc.setMobileInteraction(player));
+  later(player, duel, NEXT_SHOUT_TICK, () => engage(player, duel, next));
+}
+
+function formOf(npc) {
+  const transformed = npc.getNpcTransformationId();
+  const id = transformed > 0 ? transformed : npc.getId();
+  return FORMS.find((form) => core.NpcIdentifiers[form.id] === id) ?? FORMS[0];
+}
+
+/** One of the three god spells each attack, cast with the form's own sequence and no projectile. */
+function kolodionCombatMethod() {
+  return class KolodionCombat extends core.MagicCombatMethod {
+    start(npc, target) {
+      const attack = GOD_ATTACKS[Math.floor(Math.random() * GOD_ATTACKS.length)];
+      npc.getCombat().setCastSpell(core.CombatSpells[attack.spell]);
+      npc.performAnimation(new core.Animation(formOf(npc).attackAnim));
+      if (target.isPlayer()) sound(target, attack.sound);
+    }
+
+    attackSpeed(npc) {
+      return npc.getCurrentDefinition().getAttackSpeed();
+    }
+
+    finished(npc) {
+      npc.getCombat().setPreviousCast(npc.getCombat().getCastSpell());
+      npc.getCombat().setCastSpell(null);
+    }
+  };
 }
 
 module.exports = function registerMageArenaI(pluginApi) {
@@ -410,9 +572,11 @@ module.exports = function registerMageArenaI(pluginApi) {
   api.onPlayerLogin(restoreStaffCompletion);
   api.onNpcInteraction("Kolodion", { "Talk-to": talkToKolodion });
   api.onNpcInteraction("Chamber guardian", { "Talk-to": talkToGuardian });
+  api.onNpcDialogueVariant(guardianVariant);
+  api.registerNpcCombatMethodProvider(FORMS.map(form => core.NpcIdentifiers[form.id]), kolodionCombatMethod());
   api.onZoneEnter(ARENA, startFight);
   api.onZoneExit(ARENA, clearDuel);
-  api.onPlayerLogout(clearDuel);
+  api.onPlayerLogout(endDuelOnLogout);
   api.onCanAttack(restrictAttacks);
   api.onNpcHitModify(protectDuel);
   api.onNpcBeforeDeath(advanceForm);
@@ -420,5 +584,5 @@ module.exports = function registerMageArenaI(pluginApi) {
 
 Object.assign(module.exports, {
   hasUnfinishedDuel, canUseArena, canUseRewardChamber, recordCapeChoice, refuseArena,
-  _test: { textWidth, JOURNAL_WIDTH },
+  _test: { textWidth, JOURNAL_WIDTH, FORMS, GOD_ATTACKS },
 });

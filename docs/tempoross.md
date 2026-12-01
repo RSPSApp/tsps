@@ -16,6 +16,9 @@ Status:
   - the wave (tethering, masts and totems breaking, repairs), lightning and spreading fires,
     the torrent;
   - points, permits, kill count, personal bests; the reward pool, its net and casket;
+  - the eight Combat Achievements: the subdued counts, five fires doused in one fight, a mast
+    or totem repaired, both cannons on both ships loaded, a solo win with no fire, torrent or
+    wave hit, ten permits from one win, and the angler outfit;
   - the `::teleports` Minigames entry and `::tempoross` developer commands.
 - **Not done:** listed under "Not captured" and "Follow-ups".
 
@@ -272,5 +275,5 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- Combat achievements, the Spirit Angler stats board, the Retired sailor's exchange, the hosts'
-  Talk-to variants in the cove.
+- The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
+  the cove.

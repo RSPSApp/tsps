@@ -22,7 +22,8 @@
  * Help (the customers' second option) starts the request directly, and Talk-to with the requested
  * book in the inventory hands it in. Biblia names the floor and bay of the requested book from the
  * current layout. The library's stairs have one "Climb" option whose direction depends on the
- * stair (rsprox 1702: 27853/27851 go up, 27852/27856 go down, with no prompt). A Book of Arcane
+ * stair (rsprox 1702: 27853/27851 go up, 27852/27856 go down, with no prompt), in the church
+ * next door as well. A Book of Arcane
  * Knowledge is read for 15x Magic or 5x Runecraft experience (Wiki: Book of Arcane Knowledge).
  *
  * The empty-shelf line and the search animation are the live ones (846/207,
@@ -53,6 +54,8 @@ const RUNECRAFT_XP_PER_LEVEL = 5;
 const STAIRS_UP = new Set([27851, 27853, 27854]);
 const STAIRS_DOWN = new Set([27852, 27855, 27856]);
 const FLOOR_NAMES = ["bottom", "middle", "top"];
+/** The Arceuus church beside the library has the same stairs (rsprox 1702 ticks 738-773: no prompt). */
+const CHURCH_ZONE = { minX: 1678, maxX: 1710, minY: 3780, maxY: 3805, levels: [0, 1, 2] };
 // The central room sits between the two north-south shelf lines; the bays are the four corners.
 const CENTRE = { x: 1632.5, y: 3807.5, halfWidth: 7, halfHeight: 7 };
 const BIBLIA_FLOOR_PLACEHOLDER = "[bottom/middle/top] floor, [central area/north-eastern bay/south-eastern bay/south-western bay/north-western bay]";
@@ -64,6 +67,7 @@ const DEPTHS_GALANA_STAGE = 3;
 
 const LIBRARY_ZONE = { minX: 1600, maxX: 1665, minY: 3780, maxY: 3835, levels: [0, 1, 2] };
 const SEARCH_ANIMATION = 832;
+const SEARCH_ANIMATION_DELAY = 15;
 const EMPTY_MESSAGE = "You don't find anything useful here.";
 const RESET_MESSAGE = "<col=ef1020>You hear the shifting of books due to a mysterious force...or are you just hearing things?</col>";
 const RESET_MIN_MINUTES = 80;
@@ -99,11 +103,15 @@ function pointOf(location) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y, z: Number.isFinite(z) ? z : 0 } : null;
 }
 
-function inLibrary(location) {
+function inZone(zone, location) {
   const at = pointOf(location);
-  return !!at && LIBRARY_ZONE.levels.includes(at.z)
-    && at.x >= LIBRARY_ZONE.minX && at.x <= LIBRARY_ZONE.maxX
-    && at.y >= LIBRARY_ZONE.minY && at.y <= LIBRARY_ZONE.maxY;
+  return !!at && zone.levels.includes(at.z)
+    && at.x >= zone.minX && at.x <= zone.maxX
+    && at.y >= zone.minY && at.y <= zone.maxY;
+}
+
+function inLibrary(location) {
+  return inZone(LIBRARY_ZONE, location);
 }
 
 function questStage(player, key) {
@@ -181,7 +189,7 @@ function search(event) {
 
   event.handled = true;
   const book = bookAt(location);
-  player.performAnimation?.(new core.Animation(SEARCH_ANIMATION));
+  player.performAnimation?.(new core.Animation(SEARCH_ANIMATION, SEARCH_ANIMATION_DELAY));
   if (book == null || (book === VARLAMORE_ENVOY && !depthsComplete(player))) {
     player.sendMessage(EMPTY_MESSAGE);
     return true;
@@ -321,7 +329,7 @@ function climbStairs(request) {
   const up = STAIRS_UP.has(request.objectId);
   if (!up && !STAIRS_DOWN.has(request.objectId)) return;
   const location = request.object?.getLocation?.();
-  if (!inLibrary(location)) return;
+  if (!inLibrary(location) && !inZone(CHURCH_ZONE, location)) return;
   const covered = { object: request.object, clickType: request.clickType, captured: false };
   api.emitCustomEvent("loc-teleports:captured", covered);
   if (covered.captured) return;

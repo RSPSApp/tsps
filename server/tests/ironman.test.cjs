@@ -21,6 +21,7 @@ const emitted = [];
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, registerContentEndpoint() {}, onPlayerLogin() {} });
   core = PluginManager.getCoreApi();
   const on = (name) => (handler) => (hooks[name] = handler);
   const api = new Proxy({

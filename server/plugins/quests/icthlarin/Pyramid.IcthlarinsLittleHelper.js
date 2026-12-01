@@ -771,8 +771,8 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
 
   /** A logout inside the copy: out at the door with the present's item back (Wiki, Flashback Mechanics). */
   function logout({ player }) {
+    // Scenes.end reaches sceneEnded, which drops a door step's clipping exemption. Other players' flags are not ours to clear.
     if (inPyramid(player)) Scenes.end(player, true);
-    player.removeFlag?.(IGNORE_CLIPPING);
   }
 
   /** Wiki (Flashback Mechanics): dying in a flashback costs the cat. */

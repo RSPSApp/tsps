@@ -49,6 +49,8 @@ export interface WeaponCombatProfile {
     fireSound?: Sound;
     /** The fire sound when a several-arrow weapon looses only one (the dark bow's darkbow_fire). */
     singleFireSound?: Sound;
+    /** The fire sound stays the archer's own, even against a player. */
+    privateFireSound?: boolean;
     ammoRequired?: number;
     boltEffects?: boolean;
     /** Scales the enchanted bolt effects' chance (the Ascension crossbows halve it). */
@@ -309,6 +311,8 @@ export class WeaponProfiles {
             fireSound: Sound.SHOOT_BOW_QUIET,
             // rsprox 229/02760.txt:12022: one dark bow arrow plays darkbow_fire (3734) to the archer (Wiki sound list).
             singleFireSound: Sound.DARK_BOW_FIRE,
+            // Against a player its area sound is at the victim, with none at the archer (rsprox 2510 tick 745).
+            privateFireSound: true,
             ammoRequired: 2,
             doubleStartGraphic: true,
         });

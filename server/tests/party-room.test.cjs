@@ -143,6 +143,21 @@ async function nativeChoice(player, choice, widgetId = (219 << 16) | 1) {
   await tick();
 }
 
+const objectsOn = ([x, y, z = 0]) => core.ObjectManager.objectsAt(new core.Location(x, y, z)).map((object) => object.getId());
+/** Open the shut chest, or Deposit at it once someone has opened it. */
+const useChest = (player) => send(player, objectsOn(CHEST).includes(OPEN_CHEST)
+  ? objectClick(OPEN_CHEST, CHEST, 2) : objectClick(CLOSED_CHEST, CHEST));
+
+/** The lever's pick and, for the two paid ones, its Confirm. */
+async function pick(player, choice) {
+  await nativeChoice(player, choice);
+  await nativeChoice(player, 1);
+}
+
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
+
 /** The chest's loc, put where RSProx saw it if the map doesn't already have that one. */
 function ensureObject(id, [x, y, z], face = 1) {
   const there = core.ObjectManager.objectsAt(new core.Location(x, y, z)).some((object) => object.getId() === id);
@@ -168,7 +183,7 @@ const offerSlot = (player, id) => send(player, widget(SIDE, 0, { slot: player.ge
 async function offering(name, id = COINS, amount = 100) {
   const player = newPlayer(name);
   player.getInventory().adds(id, amount);
-  await send(player, objectClick(CLOSED_CHEST, CHEST));
+  await useChest(player);
   assert.equal(screenOpen(player), true, 'the click on the chest opened the screen');
   await offerSlot(player, id);
   assert.equal(player.getInventory().getAmount(id), 0, 'offered, so out of the inventory');
@@ -340,7 +355,7 @@ test('a fast relog during the flush: the old session cannot touch the new one', 
   const fresh = newPlayer('relog');
   saved.applyToPlayer(fresh);
   fresh.getInventory().adds(WHIP, 1);
-  await send(fresh, objectClick(CLOSED_CHEST, CHEST));
+  await useChest(fresh);
   await offerSlot(fresh, WHIP);
   flush.resolve();
   await tick();
@@ -410,11 +425,11 @@ test('a held offer is settled before a chest that reads again can write over it'
   holder.setAttribute(ATTRIBUTE, { id: 'x', items: [{ id: COINS, amount: 7 }] });
   PM.emitCustomEvent('player:bootstrap-complete', { player: holder });
   assert.deepEqual(holder.getAttribute(ATTRIBUTE).items, [{ id: COINS, amount: 7 }], 'held at login');
-  await send(holder, objectClick(CLOSED_CHEST, CHEST));
+  await useChest(holder);
   assert.equal(screenOpen(holder), false, 'still unreadable: refused, and still held');
   assert.deepEqual(holder.getAttribute(ATTRIBUTE).items, [{ id: COINS, amount: 7 }]);
   fs.writeFileSync(file, JSON.stringify({ version: 1, chest: [], confirmed: {} }));
-  await send(holder, objectClick(CLOSED_CHEST, CHEST));
+  await useChest(holder);
   assert.equal(holder.getInventory().getAmount(COINS), 7, 'settled on opening: returned once');
   assert.equal(screenOpen(holder), true);
   PM.emitCustomEvent('interface:closed', { player: holder, interfaceId: MAIN });
@@ -530,14 +545,16 @@ test('the lever, by packet: 1,000 coins, balloons the chest can be walked to, on
   const puller = newPlayer('puller', new core.Location(3054, 3377, 0));
   await send(puller, objectClick(LEVER, tile));
   assert.deepEqual(core.MultiChatboxPrompt.getPending(puller).options, [
-    'Balloon Bonanza (1,000 coins)', 'Nightly Dance (500 coins)', 'No action',
+    'Balloon Bonanza.', 'Nightly Dance.', 'No action.',
   ]);
+  await nativeChoice(puller, 1);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(puller).options, ['Confirm', 'Cancel']);
   await nativeChoice(puller, 1);
   assert.equal(Room.balloonCount(), 0, 'no coins, no balloons');
   puller.getInventory().adds(COINS, 1500);
   await send(puller, objectClick(LEVER, tile));
   assert.equal(puller.getInventory().getAmount(COINS), 1500, 'opening the menu costs nothing');
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 500, '1,000 coins taken');
   assert.ok(Room.balloonCount() > 0, 'balloons released');
   assert.ok(Room.balloonCount() <= 200);
@@ -545,7 +562,7 @@ test('the lever, by packet: 1,000 coins, balloons the chest can be walked to, on
   assert.ok(reachable.size > 0, 'the chest has somewhere to stand');
   for (const key of Room.balloonKeys()) assert.ok(reachable.has(key), `balloon ${key} can be walked to from the chest`);
   await send(puller, objectClick(LEVER, tile));
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 500, 'a second pull during the drop costs nothing');
 });
 
@@ -569,12 +586,12 @@ test('the knight choice charges only for one shared performance, even with an em
   const second = newPlayer('knightsecond', new core.Location(3054, 3377, 0));
   first.getInventory().adds(COINS, 499);
   await send(first, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(first, 2);
+  await pick(first, 2);
   assert.equal(first.getInventory().getAmount(COINS), 499);
   assert.equal(Knights.performance(), null);
   first.getInventory().adds(COINS, 1);
   await send(first, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(first, 2);
+  await pick(first, 2);
   const show = Knights.performance();
   assert.ok(show, 'the performance started');
   assert.equal(first.getInventory().getAmount(COINS), 0);
@@ -590,7 +607,7 @@ test('the knight choice charges only for one shared performance, even with an em
   first.setRegistered(false); // The purchaser leaving must not end a world-shared performance.
   second.getInventory().adds(COINS, 500);
   await send(second, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(second, 2);
+  await pick(second, 2);
   assert.equal(second.getInventory().getAmount(COINS), 500, 'already dancing costs nothing');
   assert.equal(Knights.performance(), show);
   for (let i = 0; i < 50; i++) core.TaskManager.process();
@@ -611,7 +628,7 @@ test('a partial NPC registration failure returns every slot and does not charge'
   let calls = 0;
   t.mock.method(list, 'add', (npc) => ++calls === 3 ? false : originalAdd(npc));
   await send(player, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(player, 2);
+  await pick(player, 2);
   assert.equal(calls, 3);
   assert.equal(list.sizeReturn(), before);
   assert.equal(player.getInventory().getAmount(COINS), 500);
@@ -627,7 +644,7 @@ test('an unavailable song cannot take payment or leave knights behind', async (t
     name === 'npc-dialogue:start' ? undefined : emit.call(PM, name, ...args));
   const before = core.World.getNpcs().sizeReturn();
   await send(player, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(player, 2);
+  await pick(player, 2);
   assert.equal(player.getInventory().getAmount(COINS), 500);
   assert.equal(core.World.getNpcs().sizeReturn(), before);
   assert.equal(Knights.performance(), null);
@@ -788,18 +805,19 @@ test('native lever selection validates choice and cannot replay a completed or c
   await send(puller, widget(149, 0, { buttonNum: 1 }));
   assert.ok(core.MultiChatboxPrompt.getPending(puller), 'unrelated input did not consume the prompt');
   assert.equal(puller.getInventory().getAmount(COINS), 999);
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 999, 'insufficient money is kept');
   assert.equal(Room.balloonCount(), 0);
   puller.getInventory().adds(COINS, 1);
   await nativeChoice(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 1000, 'a completed prompt cannot be replayed');
   await send(puller, objectClick(LEVER, LEVER_TILE));
+  await nativeChoice(puller, 1);
   await send(puller, { type: 'interface_close' });
   await nativeChoice(puller, 1);
-  assert.equal(puller.getInventory().getAmount(COINS), 1000, 'closing prevents a stale choice');
+  assert.equal(puller.getInventory().getAmount(COINS), 1000, 'closing prevents a stale Confirm');
   await send(puller, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 0, 'exactly 1000 pays for one drop');
   assert.ok(Room.balloonCount() > 0);
   assert.deepEqual(Store.chest(), [{ id: WHIP, amount: 5 }], 'release does not consume chest items');
@@ -823,12 +841,12 @@ test('the menu preserves payment when the chest is empty or no balloon can land'
   const puller = newPlayer('menunoland', new core.Location(3054, 3377, 0));
   puller.getInventory().adds(COINS, 1000);
   await send(puller, objectClick(LEVER, LEVER_TILE));
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 1000, 'empty chest');
   seed([{ id: WHIP, amount: 5 }]);
   await send(puller, objectClick(LEVER, LEVER_TILE));
   t.mock.method(core.RegionManager, 'blocked', () => true);
-  await nativeChoice(puller, 1);
+  await pick(puller, 1);
   assert.equal(puller.getInventory().getAmount(COINS), 1000, 'no landing tile');
   assert.deepEqual(Store.chest(), [{ id: WHIP, amount: 5 }]);
   assert.equal(Room.balloonCount(), 0);
@@ -869,3 +887,113 @@ test('confirming tells the league task, once the chest has the items', async () 
     PM.emitCustomEvent = emit;
   }
 });
+
+const animationsOf = (player) => {
+  const seen = [];
+  const perform = player.performAnimation.bind(player);
+  player.performAnimation = (animation) => { seen.push(animation.getId()); return perform(animation); };
+  return seen;
+};
+
+test('Open lifts the lid a tick before the screen, and Shut puts the shut chest back', async () => {
+  present();
+  ensureObject(CLOSED_CHEST, CHEST);
+  const player = newPlayer('lidlifter', new core.Location(3053, 3376, 0));
+  const anims = animationsOf(player);
+  Room.openShutChest({ player, object: core.MapObjects.get(CLOSED_CHEST, new core.Location(...CHEST), null) });
+  assert.deepEqual(anims, [536]);
+  assert.equal(screenOpen(player), false, 'not at once');
+  ticks(1);
+  assert.deepEqual(objectsOn(CHEST), [OPEN_CHEST], 'the chest stands open');
+  assert.equal(screenOpen(player), false);
+  ticks(1);
+  assert.equal(screenOpen(player), true);
+  screen().playerGone(player);
+  await send(player, objectClick(OPEN_CHEST, CHEST, 3));
+  assert.deepEqual(anims, [536, 535]);
+  assert.ok(core.MapObjects.get(CLOSED_CHEST, new core.Location(...CHEST), null), 'shut again');
+  assert.equal(core.MapObjects.get(OPEN_CHEST, new core.Location(...CHEST), null), null);
+});
+
+test('balloons fall four at first, then up to four a tick', async () => {
+  present();
+  seed([{ id: WHIP, amount: 5 }]);
+  const puller = newPlayer('pacer', new core.Location(3054, 3377, 0));
+  puller.getInventory().adds(COINS, 1000);
+  const anims = animationsOf(puller);
+  assert.equal(Room.pullLever({ player: puller }), true);
+  assert.deepEqual(anims, [798]);
+  assert.equal(Room.balloonCount(), 4);
+  let previous = 4;
+  for (let tick = 0; tick < 20; tick++) {
+    ticks(1);
+    const added = Room.balloonCount() - previous;
+    assert.ok(added >= 0 && added <= 4, `tick ${tick} added ${added}`);
+    previous = Room.balloonCount();
+  }
+  assert.ok(previous > 4 && previous <= 84, `${previous} after 20 ticks`);
+  ticks(150);
+  assert.ok(Room.balloonCount() <= 200);
+});
+
+test('the room is where RSProx 101126 saw balloons land', () => {
+  present();
+  const reachable = new Set(Room.landingTiles().map(([x, y]) => `${x},${y}`));
+  for (const key of ['3037,3373', '3043,3384', '3054,3372', '3050,3376', '3037,3375']) {
+    assert.ok(reachable.has(key), `${key} is a landing tile`);
+  }
+});
+
+test('a burst stamps, shows the popped balloon the next tick, then removes it', async (t) => {
+  present();
+  seed([{ id: WHIP, amount: 216 }]);
+  const ironman = newPlayer('stamper', new core.Location(3050, 3375, 0));
+  ironman.setAttribute('ironman:mode', 'ironman');
+  const messages = [];
+  ironman.sendMessage = (text) => messages.push(text);
+  const anims = animationsOf(ironman);
+  Room.placeBalloon('3050,3375', new core.Location(...BALLOON_TILE), 1);
+  Room.burst({ player: ironman, location: { x: 3050, y: 3375, z: 0 } });
+  assert.deepEqual(anims, [794]);
+  assert.deepEqual(objectsOn(BALLOON_TILE), [BALLOON + 1], 'still whole on the stamp');
+  ticks(1);
+  assert.deepEqual(objectsOn(BALLOON_TILE), [BALLOON + 9], 'balloon_red_pop');
+  assert.deepEqual(messages, ['As an Ironman, you cannot receive items from the balloons.']);
+  ticks(1);
+  assert.deepEqual(objectsOn(BALLOON_TILE), []);
+  assert.equal(Room.balloonCount(), 0);
+});
+
+test('a refused Open leaves the chest shut: no animation, sound or swap', async () => {
+  present();
+  const chestTile = new core.Location(...CHEST);
+  const refused = async (player) => {
+    const anims = animationsOf(player);
+    const sounds = [];
+    const sender = player.getPacketSender();
+    const sendSound = sender.sendSoundEffect.bind(sender);
+    sender.sendSoundEffect = (id, ...rest) => { sounds.push(id); return sendSound(id, ...rest); };
+    await send(player, objectClick(CLOSED_CHEST, CHEST));
+    assert.deepEqual(anims, [], `${player.getUsername()} does not lift the lid`);
+    assert.deepEqual(sounds, []);
+    assert.ok(core.MapObjects.get(CLOSED_CHEST, chestTile, null), 'still shut for everyone');
+    assert.equal(core.MapObjects.get(OPEN_CHEST, chestTile, null), null);
+    assert.equal(screenOpen(player), false);
+  };
+  seed([{ id: WHIP, amount: 5 }]);
+  ensureObject(CLOSED_CHEST, CHEST);
+  const ironman = newPlayer('refusediron', new core.Location(3053, 3376, 0));
+  ironman.setAttribute('ironman:mode', 'ironman');
+  await refused(ironman);
+
+  fs.writeFileSync(file, '{ not json');
+  Room.reset();
+  const log = console.error;
+  console.error = () => {};
+  try {
+    await refused(newPlayer('refusedcorrupt', new core.Location(3053, 3376, 0)));
+  } finally {
+    console.error = log;
+  }
+});
+

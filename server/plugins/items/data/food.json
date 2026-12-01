@@ -210,6 +210,7 @@
     {"name": "Scrambled egg", "heal": 5, "leaves": "Bowl"},
     {"name": "Sea turtle", "heal": 21},
     {"name": "Shark", "heal": 20},
+    {"name": "Corrupted shark", "heal": 20, "keeps": true, "message": "You bite a chunk out of the corrupted shark, but it quickly regrows."},
     {"name": "Shrimps", "heal": 3},
     {"name": "Slice of birthday cake", "heal": 3, "area": "birthday-event"},
     {"name": "Sliced banana", "heal": 2},

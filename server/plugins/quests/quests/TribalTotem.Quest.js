@@ -3,16 +3,23 @@
  *
  * Words come from the "Tribal Totem" transcript page:
  *   Kangai Mau, not started -> getting-started-talking-to-kangai-mau
- *   Kangai Mau, carrying the totem -> returning-back-to-kangai-mau
+ *   Kangai Mau, once started -> returning-back-to-kangai-mau
  *   GPDT employee, crate relabelled -> investigating-the-gpdt-depot-talking-to-gpdt-employee-after-using-the-address-label-on-the-crate
  *   Horacio -> getting-started-talking-to-horacio
  *   Wizard Cromperty -> investigating-the-gpdt-depot-talking-to-wizard-cromperty
  *
  * This plugin supplies the variant selector, the prose-condition answers, the
  * start hook, the totem hand-in (transcript action), the guide-book read and the
- * object chain: the GPDT address label, the relabelled crate, the locked mansion
- * front door, the KURT combination door, the trapped stairs and the upstairs
- * chest.
+ * object chain: the GPDT address label, the relabelled crate, the teleport
+ * block, the locked mansion front door, the KURT combination door, the trapped
+ * stairs and the upstairs chest. Walking through the two doors is in
+ * objects/Doors.plugin.js.
+ *
+ * Timing, effects, box texts and the reward scroll follow a whole live run
+ * (RSProx local capture 106061, revision 242). Not in that capture, so taken
+ * from the Wiki or inferred: the teleport to the depot before delivery (the
+ * landing tile is inferred), the wrong-code and trap-fall lines, the refusals
+ * and the repeat looks at the crates and the chest.
  */
 module.exports = function registerTribalTotemQuest(api) {
   const {
@@ -25,7 +32,7 @@ module.exports = function registerTribalTotemQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
   } = api.core;
-  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Tribal Totem";
   const VARP_TRIBAL_TOTEM = 200;
@@ -39,8 +46,12 @@ module.exports = function registerTribalTotemQuest(api) {
   const START_HOOK = "quest:tribal-totem:start";
   /** Transcript action that ends the "returning back to Kangai Mau" branch. */
   const COMPLETE_ACTION_ID = "WkVGYP";
+  /** Transcript message before it: "You hand over the Tribal Totem." */
+  const HAND_OVER_MESSAGE_ID = "HAt16t";
   /** Transcript action after Cromperty's teleport incantation. */
   const TELEPORT_ACTION_ID = "bCwZ9I";
+  const TELEPORT_LINE = "Dipsolum sententa sententi!";
+  const DELIVERY_AGREED_LINE = "Well... I guess we could do it now...";
 
   const KANGAI_MAU_NPC_ID = NpcIdentifiers.KANGAI_MAU;
   const GPDT_EMPLOYEE_NPC_ID = NpcIdentifiers.GPDT_EMPLOYEE;
@@ -78,8 +89,38 @@ module.exports = function registerTribalTotemQuest(api) {
   const MANSION_DOOR_TILE = { x: 2635, y: 3321, z: 0 };
   const COMBINATION_DOOR_TILE = { x: 2634, y: 3323, z: 0 };
   const TRAP_STAIRS_TILE = { x: 2631, y: 3322, z: 0 };
-  const TELEPORT_TILE = { x: 2638, y: 3322, z: 0 };
+  const MANSION_LANDING_TILE = { x: 2638, y: 3321, z: 0 };
+  // Beside Cromperty's crate, where the other block is until it is delivered.
+  const DEPOT_LANDING_TILE = { x: 2649, y: 3271, z: 0 };
+  const STAIRS_TOP_TILE = { x: 2632, y: 3321, z: 1 };
   const SEWER_FALL_TILE = { x: 2566, y: 9641, z: 0 };
+
+  // The block teleport: Cromperty's cast graphic, the projectile, the impact on
+  // the player, and the move four ticks later.
+  const CAST_GRAPHIC = 108;
+  const CAST_PROJECTILE = 109;
+  const IMPACT_GRAPHIC = 110;
+  const TELEPORT_TICKS = 4;
+
+  // The player's chest animations and the chest sounds.
+  const CHEST_OPEN_ANIMATION = 536;
+  const CHEST_OPEN_SOUND = 52;
+  const CHEST_SEARCH_ANIMATION = 535;
+  const CHEST_SEARCH_SOUND = 51;
+  /** The player's chat head for the line after relabelling the crate. */
+  const RELABELLED_HEAD_ANIMATION = 567;
+  const COMPLETION_JINGLE = 154;
+  /** toplevel_mainmodal_open: live resets the modal backdrop before the lock. */
+  const MODAL_BACKDROP_SCRIPT = 2524;
+
+  const LABEL_TAKEN_TEXT =
+    "There is a label on this crate. It says:<br>" +
+    "<col=0000ff>Lord Handelmort, Handelmort Mansion, Ardougne</col><br>You carefully peel it off and take it.";
+  const LABEL_PLACED_TEXT =
+    "You carefully place the delivery address label over the existing label,<br>covering it completely.";
+  const STAIRS_TRAP_TEXT =
+    "Your trained senses as a thief enable you to see that there is a trap<br>" +
+    "in these stairs. You make a note of its location for future reference<br>when using these stairs.";
 
   const THIEVING_REQUIREMENT = 21;
   const STAIRS_INVESTIGATED_ATTRIBUTE = "quest.tribal_totem.stairs_investigated";
@@ -96,6 +137,8 @@ module.exports = function registerTribalTotemQuest(api) {
   ]);
   const COMBINATION_ENTER_BUTTON = 0x0171003b;
   const combinationSessions = new WeakSet();
+  /** Players mid-teleport or mid-chest, so a second click does nothing. */
+  const busy = new WeakSet();
 
   const page = (variant) => ({ page: PAGE, variant });
   const hasInventory = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -123,6 +166,7 @@ module.exports = function registerTribalTotemQuest(api) {
     String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "").toLowerCase();
   const atTile = (location, tile) =>
     location && location.x === tile.x && location.y === tile.y && (tile.z === undefined || location.z === tile.z);
+  const tileLocation = (tile) => new Location(tile.x, tile.y, tile.z);
   const objectTile = (event) => {
     const location = event.object?.getLocation?.();
     return location
@@ -144,6 +188,19 @@ module.exports = function registerTribalTotemQuest(api) {
       true
     );
   };
+  const showDialogues = (player, ...dialogues) => {
+    const chain = new api.core.DialogueChainBuilder();
+    chain.add(...dialogues);
+    player.getDialogueManager().startDialogues(chain);
+  };
+  const showStatements = (player, ...texts) =>
+    showDialogues(player, ...texts.map((text, index) => new api.core.StatementDialogue(index, text)));
+  const later = (player, ticks, action) => {
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => {
+      if (player.isRegistered?.() !== false) action();
+    }));
+  };
+  const playSound = (player, soundId) => api.core.Sounds.sendSound(player, new api.core.Sound(soundId, 1, 0, 0));
 
   let quest;
 
@@ -186,22 +243,22 @@ module.exports = function registerTribalTotemQuest(api) {
     for (let i = 0; i < 4; i++) inventory.forceAdd(player, new Item(SWORDFISH_ITEM_ID, 1));
   }
 
-  function kangaiVariant(player, stage) {
+  function kangaiVariant(stage) {
     if (stage >= STAGE_COMPLETE) {
       // The post-quest lines live on the Kangai Mau page, not the quest transcript.
       return { page: "Kangai Mau", variant: "standard-dialogue-after-the-completion-of-the-quest" };
     }
-    if (stage >= STAGE_IN_MANSION || has(player, TRIBAL_TOTEM_ITEM_ID)) return page("returning-back-to-kangai-mau");
+    if (stage >= STAGE_STARTED) return page("returning-back-to-kangai-mau");
     return page("getting-started-talking-to-kangai-mau");
   }
 
   /** Which transcript variant the clicked NPC plays. */
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
-    if (npcId === KANGAI_MAU_NPC_ID) return kangaiVariant(player, stage);
+    if (npcId === KANGAI_MAU_NPC_ID) return kangaiVariant(stage);
     if (npcId === GPDT_EMPLOYEE_NPC_ID) {
       return page(
-        stage >= STAGE_CRATE_MARKED
+        stage === STAGE_CRATE_MARKED
           ? "investigating-the-gpdt-depot-talking-to-gpdt-employee-after-using-the-address-label-on-the-crate"
           : "investigating-the-gpdt-depot-talking-to-a-gpdt-employee"
       );
@@ -220,8 +277,8 @@ module.exports = function registerTribalTotemQuest(api) {
   /** Answer the page's prose conditions. */
   function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
-    if (value.includes("does not have the totem")) return !has(player, TRIBAL_TOTEM_ITEM_ID);
-    if (value.includes("has the totem")) return has(player, TRIBAL_TOTEM_ITEM_ID);
+    if (value.includes("does not have the totem")) return !hasInventory(player, TRIBAL_TOTEM_ITEM_ID);
+    if (value.includes("has the totem")) return hasInventory(player, TRIBAL_TOTEM_ITEM_ID);
     return null;
   }
 
@@ -229,43 +286,81 @@ module.exports = function registerTribalTotemQuest(api) {
     return player.getSkillManager().getMaxLevel(Skill.THIEVING) >= THIEVING_REQUIREMENT;
   }
 
-  function notifySkillRequirements(player) {
-    if (!meetsSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a Thieving level of at least ${THIEVING_REQUIREMENT} to start this quest.`
-      );
-    }
-  }
-
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== KANGAI_MAU_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      if (!meetsSkillRequirements(player)) {
-        notifySkillRequirements(player);
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    if (!meetsSkillRequirements(player)) {
+      player.sendMessage(`You need a Thieving level of at least ${THIEVING_REQUIREMENT} to start this quest.`);
+      return;
     }
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, "Tribal Totem"));
   }
 
-  /** The transcript's "Quest complete!" action consumes the totem and finishes. */
+  /**
+   * The incantation takes the player to the other block: at the depot until the
+   * crate is delivered, in Handelmort Mansion after.
+   */
+  function teleportToBlock(player, npc) {
+    if (busy.has(player)) return;
+    busy.add(player);
+    const delivered = quest.getStage(player) >= STAGE_DELIVERED;
+    const from = player.getLocation().clone();
+    npc?.forceChat?.(TELEPORT_LINE);
+    npc?.setPositionToFace?.(from);
+    if (npc) {
+      npc.performGraphic(new api.core.Graphic(CAST_GRAPHIC, 0, 92));
+      player.getPacketSender().sendProjectile(npc.getLocation(), from, 0, 100, CAST_PROJECTILE, 31, 31, player, 61, 16, 128);
+    }
+    player.performGraphic(new api.core.Graphic(IMPACT_GRAPHIC, 100, 124));
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    later(player, TELEPORT_TICKS, () => {
+      busy.delete(player);
+      // A death or another hold during the cast took the movement over: leave it and stay put.
+      if (queue.getBlockMovementGeneration() !== hold) return;
+      queue.setBlockMovement(false);
+      // So does running out of hitpoints, or having been moved elsewhere.
+      if (player.getHitpoints() <= 0 || !player.getLocation().equals(from)) return;
+      player.moveTo(tileLocation(delivered ? MANSION_LANDING_TILE : DEPOT_LANDING_TILE));
+      if (delivered && quest.getStage(player) === STAGE_DELIVERED) quest.setStage(player, STAGE_IN_MANSION);
+    });
+  }
+
+  /** The teleport, the hand-over box and the "Quest complete!" action. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === TELEPORT_ACTION_ID && WIZARD_CROMPERTY_NPC_IDS.has(npcId)) {
-      // The block only reaches the mansion after the employee agrees to deliver it.
-      if (quest.getStage(player) < STAGE_DELIVERED) return;
-      player.moveTo(new Location(TELEPORT_TILE.x, TELEPORT_TILE.y, TELEPORT_TILE.z));
-      if (quest.getStage(player) < STAGE_IN_MANSION) quest.setStage(player, STAGE_IN_MANSION);
-      player.sendMessage("You find yourself inside Handelmort Mansion.");
+      teleportToBlock(player, event.npc);
       event.handled = true;
+      event.end = true;
       return;
     }
-    if (npcId !== KANGAI_MAU_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
-    if (quest.isComplete(player)) return;
+    if (npcId !== KANGAI_MAU_NPC_ID) return;
+    if (stepId === HAND_OVER_MESSAGE_ID) {
+      event.box = { statement: true };
+      return;
+    }
+    if (stepId !== COMPLETE_ACTION_ID || quest.isComplete(player)) return;
     if (quest.getStage(player) < STAGE_IN_MANSION || !hasInventory(player, TRIBAL_TOTEM_ITEM_ID)) return;
     event.handled = true;
     take(player, TRIBAL_TOTEM_ITEM_ID);
     quest.complete(player);
+  }
+
+  /** The incantation is cast with the teleport; the delivery is agreed as the employee says so. */
+  function handleLine(event) {
+    const { player, npcId, text } = event;
+    if (text === TELEPORT_LINE && WIZARD_CROMPERTY_NPC_IDS.has(npcId)) {
+      event.skip = true;
+      return;
+    }
+    if (npcId !== GPDT_EMPLOYEE_NPC_ID || text !== DELIVERY_AGREED_LINE) return;
+    event.before = () => {
+      if (quest.getStage(player) === STAGE_CRATE_MARKED) quest.setStage(player, STAGE_DELIVERED);
+    };
   }
 
   /** The north-east GPDT crate holds Handelmort's address label. */
@@ -276,19 +371,18 @@ module.exports = function registerTribalTotemQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_STARTED) return;
       if (has(player, ADDRESS_LABEL_ITEM_ID) || quest.getStage(player) >= STAGE_CRATE_MARKED) {
-        player.sendMessage("You can see the gluey outline from where you peeled the address label off.");
+        showStatements(player, "You can see the gluey outline from where you peeled the address label off.");
         return;
       }
-      if (!giveItem(player, ADDRESS_LABEL_ITEM_ID)) return;
-      player.sendMessage("There is a label on this crate. It says: Lord Handelmort, Handelmort Mansion, Ardougne");
-      player.sendMessage("You carefully peel it off and take it.");
+      if (giveItem(player, ADDRESS_LABEL_ITEM_ID)) showStatements(player, LABEL_TAKEN_TEXT);
       return;
     }
     if (event.objectId === TELEPORT_CRATE_ID && atTile(event.location, TELEPORT_CRATE_TILE)) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_STARTED) return;
-      player.sendMessage("There is a label on this crate. It says;");
-      player.sendMessage(
+      showStatements(
+        player,
+        "There is a label on this crate. It says;",
         quest.getStage(player) >= STAGE_CRATE_MARKED
           ? "To Lord Handelmort, Handelmort Mansion, Ardougne."
           : "Senior Patents Clerk, Chamber of Invention, The Wizards' Tower, Misthalin. The crate is securely fastened shut and ready for delivery."
@@ -296,7 +390,7 @@ module.exports = function registerTribalTotemQuest(api) {
     }
   }
 
-  /** Using the address label on Cromperty's crate relabels it for delivery. */
+  /** Using the address label on Cromperty's crate relabels it once the box is continued. */
   function relabelCrate(event) {
     const { player } = event;
     if (event.itemId !== ADDRESS_LABEL_ITEM_ID || event.objectId !== TELEPORT_CRATE_ID) return;
@@ -304,32 +398,37 @@ module.exports = function registerTribalTotemQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED || !hasInventory(player, ADDRESS_LABEL_ITEM_ID)) return;
     event.handled = true;
     if (quest.getStage(player) >= STAGE_CRATE_MARKED) {
-      player.sendMessage("You have already replaced the delivery address label.");
+      showStatements(player, "You have already replaced the delivery address label.");
+      return;
+    }
+    showDialogues(
+      player,
+      new api.core.StatementDialogue(0, LABEL_PLACED_TEXT),
+      new api.core.ActionDialogue(1, { execute: () => finishRelabel(player) })
+    );
+  }
+
+  function finishRelabel(player) {
+    if (quest.getStage(player) !== STAGE_STARTED || !hasInventory(player, ADDRESS_LABEL_ITEM_ID)) {
+      player.getPacketSender().sendInterfaceRemoval();
       return;
     }
     take(player, ADDRESS_LABEL_ITEM_ID);
     quest.setStage(player, STAGE_CRATE_MARKED);
-    player.sendMessage("You carefully place the delivery address label over the existing label, covering it completely.");
-    player.sendMessage("Now I just need someone to deliver it for me.");
-  }
-
-  /** Talking to the employee makes the relabelled crate's delivery happen. */
-  function handleDeliveryChoice({ player, npcId, option }) {
-    if (npcId !== GPDT_EMPLOYEE_NPC_ID) return;
-    if (!String(option ?? "").toLowerCase().includes("deliver this crate")) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CRATE_MARKED || stage >= STAGE_DELIVERED) return;
-    quest.setStage(player, STAGE_DELIVERED);
+    showDialogues(
+      player,
+      new api.core.PlayerDialogue(0, "Now I just need someone to deliver it for me.", RELABELLED_HEAD_ANIMATION)
+    );
   }
 
   /**
-   * The front door is securely locked from the outside until Cromperty teleports
-   * the player in; the Doors plugin would otherwise swing it open for free.
+   * The front door, on the north edge of its tile, is securely locked to anyone
+   * on that tile or south of it. From inside, the Doors plugin walks the player out.
    */
   function lockMansionDoor(request) {
     if (request.objectId !== MANSION_DOOR_ID) return;
     if (!atTile(request.location, MANSION_DOOR_TILE)) return;
-    if (request.player.getLocation().getY() >= MANSION_DOOR_TILE.y) return;
+    if (request.player.getLocation().getY() > MANSION_DOOR_TILE.y) return;
     request.player.sendMessage("This door is securely locked.");
     request.handled = true;
   }
@@ -346,6 +445,7 @@ module.exports = function registerTribalTotemQuest(api) {
       const value = sender.getVarbit(varbit);
       if (value < 1 || value > 26) sender.sendVarbit(varbit, 1);
     });
+    sender.sendInterfaceScript(MODAL_BACKDROP_SCRIPT, [-1, -1]);
     sender.sendInterface(COMBINATION_INTERFACE);
   }
 
@@ -367,7 +467,7 @@ module.exports = function registerTribalTotemQuest(api) {
       (varbit, index) => sender.getVarbit(varbit) === COMBINATION_SOLUTION[index]
     );
     if (!correct) {
-      player.sendMessage("The combination is incorrect.");
+      player.sendMessage("This combination is incorrect.");
       return;
     }
     combinationSessions.delete(player);
@@ -386,10 +486,7 @@ module.exports = function registerTribalTotemQuest(api) {
       return;
     }
     event.player.setAttribute(STAIRS_INVESTIGATED_ATTRIBUTE, 1);
-    event.player.sendMessage(
-      "Your trained senses as a thief enable you to see that there is a trap in these stairs. " +
-        "You make a note of its location for future reference when using these stairs."
-    );
+    showStatements(event.player, STAIRS_TRAP_TEXT);
   }
 
   /** Claim the Climb-up of the trapped stairs before the generic ladder handler. */
@@ -397,44 +494,75 @@ module.exports = function registerTribalTotemQuest(api) {
     if (request.handled || request.objectId !== TRAP_STAIRS_ID) return;
     const location = request.object?.getLocation?.();
     if (!location || location.getX() !== TRAP_STAIRS_TILE.x || location.getY() !== TRAP_STAIRS_TILE.y) return;
+    request.handled = true;
     if (Number(request.player.getAttribute(STAIRS_INVESTIGATED_ATTRIBUTE)) === 1) {
-      // Stairs are walked, not climbed: take the generic route without the ladder animation.
-      request.handled = true;
-      api.emitCustomEvent("ladders:climbUp", { player: request.player, object: request.object, animate: false });
+      request.player.sendMessage("You climb up the stairs.");
+      // Stairs are walked, not climbed: no ladder animation.
+      api.emitCustomEvent("ladders:climbUp", {
+        player: request.player,
+        object: request.object,
+        destination: tileLocation(STAIRS_TOP_TILE),
+        animate: false,
+      });
       return;
     }
     request.player.sendMessage("As you climb the stairs you hear a click...");
     request.player.sendMessage("You have fallen through a trap!");
-    request.player.moveTo(new Location(SEWER_FALL_TILE.x, SEWER_FALL_TILE.y, SEWER_FALL_TILE.z));
-    request.handled = true;
+    request.player.moveTo(tileLocation(SEWER_FALL_TILE));
   }
 
-  /** Opening the chest swaps in the open chest; searching it yields the totem. */
-  function openMansionChest(event) {
-    const location = objectTile(event);
-    if (!atTile(location, MANSION_CHEST_TILE)) return;
+  /** "You open the chest.", the animation a tick later, the open chest a tick after that. */
+  function openChest(player, chest) {
+    busy.add(player);
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You open the chest.");
+    later(player, 1, () => {
+      player.performAnimation(new api.core.Animation(CHEST_OPEN_ANIMATION));
+      playSound(player, CHEST_OPEN_SOUND);
+      later(player, 1, () => {
+        busy.delete(player);
+        replaceObject(chest, MANSION_OPEN_CHEST_ID);
+      });
+    });
+  }
+
+  /** Searching takes the totem and shuts the chest again a tick later. */
+  function searchChest(player, chest) {
+    if (quest.isComplete(player) || has(player, TRIBAL_TOTEM_ITEM_ID)) {
+      showStatements(player, "The chest is empty.");
+      return;
+    }
+    if (!giveItem(player, TRIBAL_TOTEM_ITEM_ID)) return;
+    busy.add(player);
+    player.performAnimation(new api.core.Animation(CHEST_SEARCH_ANIMATION));
+    playSound(player, CHEST_SEARCH_SOUND);
+    later(player, 1, () => {
+      busy.delete(player);
+      replaceObject(chest, MANSION_CHEST_ID);
+      showDialogues(
+        player,
+        new api.core.ItemStatementDialogue(0, TRIBAL_TOTEM_ITEM_ID, "Inside the chest you find the tribal totem.")
+      );
+    });
+  }
+
+  function useMansionChest(event) {
+    if (!atTile(objectTile(event), MANSION_CHEST_TILE)) return;
     const player = event.player;
     const option = actionOf(event);
     if (event.objectId === MANSION_CHEST_ID && option.includes("open")) {
       event.handled = true;
-      replaceObject(event.object, MANSION_OPEN_CHEST_ID);
-      player.sendMessage("You open the chest.");
+      if (!busy.has(player)) openChest(player, event.object);
       return;
     }
-    if (event.objectId === MANSION_OPEN_CHEST_ID && option.includes("close")) {
+    if (event.objectId !== MANSION_OPEN_CHEST_ID) return;
+    if (option.includes("close")) {
       event.handled = true;
       replaceObject(event.object, MANSION_CHEST_ID);
       return;
     }
-    if (event.objectId !== MANSION_OPEN_CHEST_ID || !option.includes("search")) return;
-    if (quest.getStage(player) < STAGE_CRATE_MARKED) return;
+    if (!option.includes("search") || quest.getStage(player) < STAGE_CRATE_MARKED) return;
     event.handled = true;
-    if (quest.isComplete(player) || has(player, TRIBAL_TOTEM_ITEM_ID)) {
-      player.sendMessage("The chest is empty.");
-      return;
-    }
-    if (!giveItem(player, TRIBAL_TOTEM_ITEM_ID)) return;
-    player.sendMessage("Inside the chest you find the tribal totem.");
+    if (!busy.has(player)) searchChest(player, event.object);
   }
 
   function readGuideBook(event) {
@@ -451,6 +579,7 @@ module.exports = function registerTribalTotemQuest(api) {
 
   function handleLogout({ player }) {
     combinationSessions.delete(player);
+    busy.delete(player);
   }
 
   function handleInterfaceClosed({ player, interfaceId }) {
@@ -467,6 +596,9 @@ module.exports = function registerTribalTotemQuest(api) {
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 1775, label: "Thieving" }],
     rewardItemId: SWORDFISH_ITEM_ID,
     rewardItemLabel: "5 Swordfish",
+    scrollItemId: TRIBAL_TOTEM_ITEM_ID,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -477,7 +609,7 @@ module.exports = function registerTribalTotemQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleDeliveryChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("door:toggle", lockMansionDoor);
@@ -489,7 +621,7 @@ module.exports = function registerTribalTotemQuest(api) {
     ...COMBINATION_BUTTONS.keys(), COMBINATION_ENTER_BUTTON,
   ], handleCombinationButton);
   api.onObjectInteraction(investigateStairs);
-  api.onObjectInteraction(openMansionChest);
+  api.onObjectInteraction(useMansionChest);
   api.onItemOnObject(relabelCrate, { noted: false });
   api.onItemAction(readGuideBook);
   api.onPlayerLogin(handleLogin);

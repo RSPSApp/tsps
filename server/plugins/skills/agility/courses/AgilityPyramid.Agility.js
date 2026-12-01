@@ -246,7 +246,14 @@ function takePyramidTop({ player, core, api }) {
     player.sendMessage("You don't have enough inventory space to pick up this item.");
     return;
   }
+  // "agility:course-item" { player, course, itemId, amount }: content may raise the tops (a relic).
+  const find = { player, course: "agility-pyramid", itemId: ItemIds.PYRAMID_TOP, amount: 1 };
+  api.emitCustomEvent("agility:course-item", find);
   player.getInventory().addItem(new Item(ItemIds.PYRAMID_TOP, 1));
+  let carried = 1;
+  for (; carried < find.amount && !player.getInventory().isFull(); carried++) player.getInventory().addItem(new Item(ItemIds.PYRAMID_TOP, 1));
+  // The floor takes what the inventory can't.
+  if (find.amount > carried) core.ItemOnGroundManager.registerLocation(player, new Item(ItemIds.PYRAMID_TOP, find.amount - carried), player.getLocation().clone());
   player.setAttribute(PYRAMID_TOP_ATTRIBUTE, true);
   player.getPacketSender().sendVarbit(PYRAMID_TOP_VARBIT, 1);
   // In an item box, the top beside the line (rsprox 1757).

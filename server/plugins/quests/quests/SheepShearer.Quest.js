@@ -11,7 +11,8 @@
  *   complete           -> "Fred the Farmer" / "after-sheep-shearer"
  *
  * Wool collection follows the Wiki; fast-path handover and rewards follow rsprox 1718. The
- * shear/spin route, partial hand-ins and The Thing follow the 2026-11-06 rev 242 capture
+ * journal, shearing, the final hand-in and the completion scroll follow rsprox 105335 (a whole
+ * rev 240 run); partial hand-ins and The Thing follow the 2026-11-06 rev 242 capture
  * (docs/quests/sheep-shearer/README.md).
  */
 module.exports = function registerSheepShearerQuest(api) {
@@ -34,6 +35,8 @@ module.exports = function registerSheepShearerQuest(api) {
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
   /** obj crafting_icon_dummy: the Spinning Wheel map icon in Fred's object box (2026-11-06 capture). */
   const SPINNING_WHEEL_ICON_ITEM_ID = 7670;
+  /** Chat heads of the player's lines to Fred, kept here so they don't change other talks' heads. */
+  const PLAYER_CHATHEADS = require("../data/sheep-shearer-chatheads.json").player;
 
   const SHEAR_ANIMATION = new Animation(893);
   const THE_THING_SHEAR_ANIMATION = new Animation(3570);
@@ -46,6 +49,8 @@ module.exports = function registerSheepShearerQuest(api) {
   // sheep come two ticks after the animation; The Thing (1620, 1718) rears up a tick after it
   // and gets away on the third.
   const SHEAR_DELAY_TICKS = 2;
+  // The shorn sheep says "Baa!" the tick after it changes (rsprox 105335 and 105410).
+  const SHORN_BAA_TICKS = 1;
   const THE_THING_REAR_TICKS = 1;
   const THE_THING_ESCAPE_TICKS = 3;
   // Wool grows back after 50 ticks, 100 in Zanaris, where a quarter of attempts fail (Wiki).
@@ -84,7 +89,6 @@ module.exports = function registerSheepShearerQuest(api) {
   const ZANARIS_SHEARED_SHEEP_ID = NpcIdentifiers.SHEEP_27;
 
   const SAW_THING_ATTRIBUTE = "sheep-shearer:saw-thing";
-  const FINAL_DELIVERY_ATTRIBUTE = "sheep-shearer:final-delivery";
   const shornSheep = new WeakSet();
 
   /** Condition step ids and their prose substrings. */
@@ -131,6 +135,8 @@ module.exports = function registerSheepShearerQuest(api) {
   const pendingStart = new WeakSet();
   /** Players Fred handed shears to in this talk; the shears they now hold are not "already" theirs. */
   const shearsHandedOut = new WeakSet();
+  /** Players who started the quest in this talk, whose 20 carried balls Fred takes in one box. */
+  const startedThisTalk = new WeakSet();
 
   const deliveredWool = (stage) => (stage <= STAGE_STARTED ? 0 : stage >= STAGE_COMPLETE ? TOTAL_BALLS_OF_WOOL : stage - STAGE_STARTED);
   const remainingWool = (stage) => TOTAL_BALLS_OF_WOOL - deliveredWool(stage);
@@ -150,12 +156,18 @@ module.exports = function registerSheepShearerQuest(api) {
       ];
     }
     if (stage >= STAGE_STARTED) {
-      const remaining = remainingWool(stage);
+      // rsprox 105335 ticks 528 and 2566: the count also takes off the balls carried.
+      const needed = remainingWool(stage) - woolBalls(player);
       return [
-        "I have spoken to <col=800000>Fred the Farmer</col>.",
-        "",
-        `I need to collect ${remaining} more`,
-        `<col=800000>${remaining === 1 ? "ball" : "balls"} of wool</col>.`,
+        "<str>I asked Farmer Fred, near Lumbridge, for a quest. Fred said",
+        "<str>he'd pay me for shearing his sheep for him!",
+        "<col=000080>Fred gave me some shears to use, to get the job done.",
+        "<col=800000>Farmer Fred<col=000080> said there was a <col=800000>spinning wheel<col=000080> in <col=800000>Lumbridge",
+        "<col=800000>castle<col=000080> I could use to make the balls of wool.",
+        needed > 0
+          ? `<col=000080>I need to collect ${needed} more <col=800000>balls of wool.`
+          // No capture shows the journal with enough balls carried.
+          : "<col=000080>I have enough <col=800000>balls of wool<col=000080> to give to <col=800000>Farmer Fred<col=000080>.",
       ];
     }
     return [
@@ -208,6 +220,11 @@ module.exports = function registerSheepShearerQuest(api) {
     const baseId = npc.getDefinition().getId();
     const shearedId = zanaris ? ZANARIS_SHEARED_SHEEP_BY_ID.get(baseId) : SHEARED_SHEEP_BY_ID.get(baseId);
     npc.setNpcTransformationId(shearedId ?? -1);
+    if (!zanaris) {
+      TaskManager.submit(new CountdownTask(npc, SHORN_BAA_TICKS, () => {
+        if (npc.isRegistered()) npc.forceChat("Baa!");
+      }));
+    }
     TaskManager.submit(new CountdownTask(npc, zanaris ? ZANARIS_WOOL_REGROW_TICKS : WOOL_REGROW_TICKS, () => {
       shornSheep.delete(npc);
       if (npc.isRegistered()) npc.setNpcTransformationId(-1);
@@ -254,6 +271,16 @@ module.exports = function registerSheepShearerQuest(api) {
     return removed;
   }
 
+  /** Hand balls to Fred. Live raises varp 179 once per ball, all in one tick (rsprox 105335 tick 2877). */
+  function deliverWool(player, quantity) {
+    const stage = quest.getStage(player);
+    const removed = removeWoolBalls(player, quantity);
+    if (removed === 0) return 0;
+    for (let ball = 1; ball < removed; ball++) player.getPacketSender().sendConfig(VARP_SHEEP_SHEARER, stage + ball);
+    quest.setStage(player, stage + removed);
+    return removed;
+  }
+
   function reward(player) {
     giveReward(player, COINS_ITEM_ID, 60);
     player.getSkillManager().addExperiences(Skill.CRAFTING, 150);
@@ -263,12 +290,12 @@ module.exports = function registerSheepShearerQuest(api) {
   function selectVariant({ npcId, player }) {
     if (npcId !== FRED_THE_FARMER_NPC_ID) return null;
     shearsHandedOut.delete(player);
+    startedThisTalk.delete(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return { page: PAGE_FRED_THE_FARMER, variant: VARIANT_AFTER };
     if (stage >= STAGE_STARTED) {
       const remaining = remainingWool(stage);
       const carried = woolBalls(player);
-      if (player.getAttribute(FINAL_DELIVERY_ATTRIBUTE) === true) return { page: PAGE_SHEEP_SHEARER, variant: VARIANT_FINISHING_UP };
       if (carried >= remaining) return { page: PAGE_SHEEP_SHEARER, variant: VARIANT_FINISHING_UP };
       if (sawTheThing(player)) return { page: PAGE_SHEEP_SHEARER, variant: VARIANT_AFTER_THING };
       if (carried > 0) return { page: PAGE_SHEEP_SHEARER, variant: VARIANT_HANDING_IN };
@@ -312,6 +339,7 @@ module.exports = function registerSheepShearerQuest(api) {
           return;
         }
         quest.setStage(event.player, STAGE_STARTED);
+        startedThisTalk.add(event.player);
         event.player.sendMessage(questStartMessage(event.player, "Sheep Shearer"));
       };
     }
@@ -319,6 +347,12 @@ module.exports = function registerSheepShearerQuest(api) {
     event.text = event.text.replace("20 more balls of wool", `${remaining} more ${remaining === 1 ? "ball" : "balls"} of wool`)
       .replace("[1-19]", String(remaining))
       .replace("[#]", String(remaining));
+  }
+
+  function setPlayerChathead(event) {
+    if (event.npcId !== FRED_THE_FARMER_NPC_ID || typeof event.step?.player !== "string") return;
+    const animation = PLAYER_CHATHEADS[event.step.player.trim()];
+    if (animation !== undefined) event.expression = animation;
   }
 
   function handleDialogueAction(event) {
@@ -344,44 +378,38 @@ module.exports = function registerSheepShearerQuest(api) {
         event.box = { items: [SPINNING_WHEEL_ICON_ITEM_ID] };
         return;
       case "sheep-shearer:finish-handover": {
-        if (player.getAttribute(FINAL_DELIVERY_ATTRIBUTE) === true) { event.handled = true; return; }
         const remaining = remainingWool(quest.getStage(player));
         if (woolBalls(player) < remaining || quest.isComplete(player)) {
           event.handled = true;
           event.end = true;
           return;
         }
-        // Live takes the wool with the reward, on the last page (rsprox 1718), not at this box.
-        player.setAttribute(FINAL_DELIVERY_ATTRIBUTE, true);
-        // After earlier deliveries, live goes from "Give 'em here then." straight to "That's the
-        // last of them." with no box (2026-11-06 capture). The start-with-20 branch keeps it (1718).
-        if (quest.getStage(player) > STAGE_STARTED) {
-          event.handled = true;
+        // Started with all 20 carried: a box, and the wool goes with the reward (rsprox 1718).
+        if (startedThisTalk.has(player)) {
+          event.text = `You give Fred ${remaining} balls of wool.`;
+          event.box = { statement: true };
           return;
         }
-        event.text = remaining === 1 ? "You give Fred a ball of wool." : `You give Fred ${remaining} balls of wool.`;
-        event.box = { statement: true };
+        // Otherwise there's no box: all but the last ball go now, and the last with the reward
+        // (rsprox 105335 ticks 2877-2879).
+        deliverWool(player, remaining - 1);
+        event.handled = true;
         return;
       }
       case START_WITH_20_BALLS_STEP_ID:
-      case FINISHING_UP_STEP_ID:
-        if (player.getAttribute(FINAL_DELIVERY_ATTRIBUTE) === true) {
-          player.setAttribute(FINAL_DELIVERY_ATTRIBUTE, false);
-          const remaining = remainingWool(quest.getStage(player));
-          if (woolBalls(player) >= remaining) {
-            removeWoolBalls(player, remaining);
-            quest.complete(player);
-          }
+      case FINISHING_UP_STEP_ID: {
+        const remaining = remainingWool(quest.getStage(player));
+        if (!quest.isComplete(player) && woolBalls(player) >= remaining) {
+          removeWoolBalls(player, remaining);
+          quest.complete(player);
         }
         event.handled = true;
         event.end = true;
         return;
+      }
       case HANDING_IN_STEP_ID: // handing-in-any-balls-of-wool
       case AFTER_THING_STEP_ID: { // after-interacting-with-the-the-thing
-        const stage = quest.getStage(player);
-        const handIn = Math.min(woolBalls(player), remainingWool(stage));
-        const removed = removeWoolBalls(player, handIn);
-        if (removed > 0) quest.setStage(player, stage + removed);
+        const removed = deliverWool(player, remainingWool(quest.getStage(player)));
         event.text = removed === 1 ? "You give Fred a ball of wool." : `You give Fred ${removed} balls of wool.`;
         if (removed > 0) event.box = { statement: true };
         else event.handled = true;
@@ -485,18 +513,20 @@ module.exports = function registerSheepShearerQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 150, label: "Crafting" }],
     scrollItemId: SHEARS_ITEM_ID,
+    scrollItemPosition: [78, 128], // rsprox 105335 tick 2879 if_setposition
     completionJingleId: 154,
     rewardItemLabel: "60 Coins",
     buildJournal,
+    journalAsSent: true,
     onReward: reward,
   });
 
   api.persistAttribute(SAW_THING_ATTRIBUTE, false);
-  api.persistAttribute(FINAL_DELIVERY_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", updateDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", setPlayerChathead);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", routeShearingChoice);

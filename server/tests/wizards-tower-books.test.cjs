@@ -13,7 +13,7 @@ before(() => {
   core = PluginManager.getCoreApi();
   require('../plugins/areas/Misthalin.plugin').register({
     core, onObjectInteraction: (name, ops) => { if (name === 'Bookcase') search = ops.Search; },
-    persistAttribute: () => {}, onObjectRoute: () => {}, onItemOnObject: () => {}, onPlayerLogin: () => {},
+    persistAttribute: () => {}, onObjectRoute: () => {}, onItemOnObject: () => {}, onPlayerLogin: () => {}, onCustomEvent: () => {},
   });
 });
 

@@ -2,21 +2,35 @@
 
 Mudskipper Point's three Ominous Fishing Spots hold no Mogre of their own: one comes out when
 a fishing explosive is thrown at the spot. `server/plugins/npcs/Mogre.plugin.js` does this;
-`SkippyAndTheMogres.Quest.js` owns the miniquest (the Slayer task and kill credit come from it).
+`SkippyAndTheMogres.Quest.js` owns the miniquest (the Slayer task and kill credit come from it;
+[skippy.md](skippy.md)).
 
-## Captured (rsprox captures 464 and 3299, both revision 233-234)
+## Captured (rsprox captures 464, 3299, 101150, 101499 and 101663)
 
 Using a fishing explosive on an Ominous Fishing Spot (`ominous_fishing_spot_a`/`_b`):
 
 | tick (after the click) | what live sends |
 | ---: | --- |
-| 0 | player animation `human_stake2` (929), graphic `vial_launch` (50, height 96), synth sound 2708, "You hurl the shuddering vial into the water..." (spam), one explosive removed, projectile `vial_travel` (49; start height 163, end height 30, angle 15, progress 11, launch delay 41, end 61-91 by distance) |
+| 0 | player animation `human_stake2` (929, delay 1), graphic `vial_launch` (50, height 96), synth sound 2708, "You hurl the shuddering vial into the water..." (spam), one explosive removed, projectile `vial_travel` (49; start height 163, end height 30 in the packet (a quarter of that in server units), angle 15, progress 11, launch delay 41, end 61-91 by distance) |
 | 3 | synth sound 1487 (the blast) |
 | 5 (3 to 6) | "...and a Mogre appears!" (spam), the hint arrow reset onto the Mogre (`mudskipper_ogre`, npc 2592) |
 | 6-12 | the Mogre hits the thrower (21 of 28 throws in 3299 and 464 produced a Mogre) |
 
 While that Mogre is alive a second throw sends only "There is already one Mogre attacking you!"
 (game message) and keeps the explosive (3 of 28 attempts).
+
+The Mogre is added already shouting overhead, then walks to the thrower. Over 36 captured Mogres the
+seven lines came up 4 to 6 times each: "Da boom-boom kill all da fishies!", "Human hit me on the
+head!", "Human scare all da fishies!", "I get you!", "I smack you good!", "Smash stupid human!",
+"Tasty human!".
+
+Where it surfaces:
+
+| spot (loc tile) | Mogre | captures |
+| --- | --- | --- |
+| 2982,3113 | 2983,3113 | every one (3299, 101150, 464) |
+| 3005,3117 | 3004,3117 | one (464) |
+| 2996,3106 | 2996,3108 | 2996,3108, 2996,3109 and 2993,3107 once each |
 
 ## From the Wiki
 
@@ -45,8 +59,7 @@ message.
 
 ## Estimates (not captured)
 
-- The Mogre stands on the nearest free 2x2 of land to the spot (the spot tile itself is water it
-  cannot leave), the one nearest the player on a tie; the captures do not show where it appears.
+- The 2996,3106 spot always surfaces its Mogre at 2996,3108; live varied there.
 - Throws are made from where the player stands within 10 tiles of the spot; no walk-up was captured.
 - The vial's flight is 5 client cycles a tile (the three captured ends fit it).
 - Lure and Bait are reached the same way as a throw.

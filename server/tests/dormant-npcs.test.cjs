@@ -96,7 +96,7 @@ const runTicks = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process();
 
 test("the data: every crab pair as the cache names it", () => {
   const name = (id) => CacheDefinitions.getNpc(id).name;
-  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder" };
+  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder", "Frost Crab": "Ice block" };
   for (const [dormant, { family, awakeId }] of dormantIds) {
     if (family.trigger !== "approach") continue;
     assert.equal(name(dormant), disguises[family.name], `${dormant}`);
@@ -110,6 +110,14 @@ test("disguises don't wander: every crab and zygomite cap spawns with wanderRadi
   const still = new Set(["approach", "picked"]);
   const roaming = readSpawns().filter((spawn) => still.has(dormantIds.get(spawn.id)?.family.trigger) && spawn.wanderRadius !== 0);
   assert.deepEqual(roaming, []);
+});
+
+test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and 16 on the middle (issue 6972)", () => {
+  const spawns = readSpawns().filter((spawn) => spawn.id === 13790 || spawn.id === 13792);
+  const count = (id, level) => spawns.filter((spawn) => spawn.id === id && spawn.level === level).length;
+  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 9, 7]);
+  assert.deepEqual(spawns.filter((spawn) => spawn.name !== "Ice block"), []);
+  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 23);
 });
 
 test("zygomites: Zanaris spawns only the Fungi, five of each kind on the captured tiles (issue 6867)", () => {

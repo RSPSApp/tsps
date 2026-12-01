@@ -160,6 +160,7 @@ function initialize(api) {
 
 module.exports = {
   name: "FangOfTheHound",
+  description: "The Fang of the hound: its attack and inspect animations, and in Leagues VI its Flames of Cerberus casts.",
   members: true,
   register(api) {
     initialize(api);

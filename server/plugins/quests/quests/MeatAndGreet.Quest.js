@@ -35,6 +35,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     Graphic,
     ItemIdentifiers,
     Location,
+    MultiChatboxPrompt,
     NpcIdentifiers,
     PendingHit,
     PrayerHandler,
@@ -118,7 +119,12 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const DEN_EXIT_TILE = [1499, 3130, 0];
   const ALPHA_TILE = [1477, 9501, 1];
   const PACK_WOLF_TILE = [1485, 9500, 1];
+  // The instance Cave (54691) over the map's own (54690) at the den mouth, as captured: both
+  // Exit and Quick-exit during the fight, Exit alone once the alpha falls.
   const DEN_EXIT_LOC = { id: 54691, x: 1487, y: 9501, z: 1, type: 10, face: 0 }; // direwolf_cave_exit_instance
+  // Exit asks while the alpha lives (Wiki, Meat and Greet: "the Wolf Den requires confirmation").
+  const LEAVE_PROMPT = "Are you sure you want to leave?";
+  const CAVE_EXIT_TILE = [1487, 9501, 1];
   const CRAWL_ANIMATION = 11580;
   // ponytail: one capture call at ~66% health; add a second when a longer fight shows one.
   const PACK_CALL_FRACTION = 2 / 3;
@@ -718,7 +724,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     return npc;
   }
 
-  /** A loc only this scene shows; `opFlags` hides ops (the den exit until the alpha falls). */
+  /** A loc only this scene shows; `opFlags` hides ops (the den exit once the alpha falls). */
   function sceneLoc(scene, { id, x, y, z, type, face: rotation }, opFlags) {
     const loc = new GameObject(id, new Location(x, y, z), type, rotation, scene.area);
     if (opFlags !== undefined) {
@@ -771,7 +777,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       player.moveTo(new Location(...DEN_ENTRY_TILE));
       face(player, [DEN_ENTRY_TILE[0] - 1, DEN_ENTRY_TILE[1]]);
       scene.alpha = actor(player, scene, DIRE_WOLF_ALPHA_NPC_ID, ALPHA_TILE, [1483, 9501]);
-      scene.exit = sceneLoc(scene, DEN_EXIT_LOC, 0);
+      // No opFlags, as live: both Exit and Quick-exit are offered during the fight.
+      scene.exit = sceneLoc(scene, DEN_EXIT_LOC);
       later(scene, 2, () => scene.alpha?.forceChat("Grrr!"));
     });
     return true;
@@ -782,12 +789,30 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const scene = scenes.get(player);
     if (scene?.name !== "den") return false;
     event.handled = true;
-    if (sub(player, "meat") < 3) return true;
-    crawl(player, () => {
-      endScene(player, false);
-      player.moveTo(new Location(...DEN_EXIT_TILE));
-      face(player, [DEN_EXIT_TILE[0] + 1, DEN_EXIT_TILE[1]]);
-    });
+    // One exit at a time: the click during the crawl does nothing.
+    if (scene.leaving) return true;
+    const leave = () => {
+      if (scenes.get(player) !== scene || scene.leaving) return;
+      scene.leaving = true;
+      // An object click does not close the chatbox, so an exit that skips the question must
+      // close the one an earlier Exit left open.
+      if (MultiChatboxPrompt?.getPending?.(player)?.title === LEAVE_PROMPT) player.getPacketSender().sendInterfaceRemoval();
+      crawl(player, () => {
+        endScene(player, false);
+        player.moveTo(new Location(...DEN_EXIT_TILE));
+        face(player, [DEN_EXIT_TILE[0] + 1, DEN_EXIT_TILE[1]]);
+      });
+    };
+    // Live's Quick-exit leaves at once, and so does Exit after the kill; only Exit during the
+    // fight asks (the Wiki's warning is about being overwhelmed in it).
+    const action = String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? event.option ?? "").toLowerCase();
+    if (scene.alphaDown || action === "quick-exit") {
+      leave();
+      return true;
+    }
+    // One prompt at a time; if it was dismissed any other way, the next click asks again.
+    if (MultiChatboxPrompt?.getPending?.(player)?.title === LEAVE_PROMPT) return true;
+    api.sendMultiChatboxPrompt(player, LEAVE_PROMPT, "Yes.", leave, "No.", () => {});
     return true;
   }
 
@@ -956,20 +981,21 @@ module.exports = function registerMeatAndGreetQuest(api) {
     scene.pack?.getCombat().attack(player);
   }
 
-  /** The alpha falls: the meat is sorted, the exit opens and the pack wolf flees. */
+  /** The alpha falls: the meat is sorted, the exit's Quick-exit closes and the pack wolf flees. */
   function alphaDown(player, scene) {
     if (scene.alphaDown) return;
     scene.alphaDown = true;
     setSub(player, "meat", 3);
     if (scene.exit) {
       scene.exit.opFlags = 1;
+      scene.exit.getOpFlags = () => 1;
       player.getPacketSender().sendObject(scene.exit);
     }
     const wolf = scene.pack;
     if (!wolf || wolf.getHitpoints?.() <= 0) return;
     wolf.getCombat().reset?.();
     wolf.forceChat("Aarrooooo!");
-    wolf.getMovementQueue().addSteps(new Location(DEN_EXIT_LOC.x, DEN_EXIT_LOC.y, DEN_EXIT_LOC.z));
+    wolf.getMovementQueue().addSteps(new Location(...CAVE_EXIT_TILE));
     later(scene, 3, () => {
       api.removeNpc(wolf);
       scene.actors = scene.actors.filter((npc) => npc !== wolf);
@@ -1015,8 +1041,20 @@ module.exports = function registerMeatAndGreetQuest(api) {
     for (const name of Object.keys(VARS)) player.getPacketSender().sendVarbit(VARS[name][0], sub(player, name));
   }
 
+  /** Whether a tile is inside the den's map copy (the scene itself is not saved across logins). */
+  function insideDen(location) {
+    return location.getZ() === DEN_BOUNDS[4] && location.getX() >= DEN_BOUNDS[0] && location.getX() <= DEN_BOUNDS[1]
+      && location.getY() >= DEN_BOUNDS[2] && location.getY() <= DEN_BOUNDS[3];
+  }
+
   function handleLogin({ player }) {
     refreshQuestList(player);
+    // A login restores the saved tile but not the private scene; put anyone left in the den
+    // back at its mouth instead of stranding them on a map with no exit handler.
+    if (!scenes.has(player) && insideDen(player.getLocation())) {
+      player.moveTo(new Location(...DEN_EXIT_TILE));
+      face(player, [DEN_EXIT_TILE[0] + 1, DEN_EXIT_TILE[1]]);
+    }
   }
 
   function handleLogout({ player }) {

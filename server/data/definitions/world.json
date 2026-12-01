@@ -164,6 +164,7 @@
     {"_description": "Rellekka rock crab coast", "minX": 2650, "maxX": 2735, "minY": 3712, "maxY": 3727, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Rellekka rock crab coast", "minX": 2712, "maxX": 2735, "minY": 3728, "maxY": 3735, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Rellekka rock crab coast", "minX": 2650, "maxX": 2703, "minY": 3728, "maxY": 3736, "z": 0, "tags": ["multi-combat"]},
+    {"_description": "Stronghold of Security floor 1, the Vault of War (Wiki: Stronghold of Security, revision 15402845; Multicombat area, revision 15307059; rsprox 1723: multiway_indicator on throughout floor 1)", "minX": 1856, "maxX": 1919, "minY": 5184, "maxY": 5247, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Hosidius sand crab coast and Crabclaw Isle (the jetty at x 1726, y 3453-3457, is single-way: rsprox 235/03467.txt:452892, :454963)", "minX": 1695, "maxX": 1884, "minY": 3458, "maxY": 3467, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Hosidius sand crab coast and Crabclaw Isle, west of the jetty", "minX": 1695, "maxX": 1725, "minY": 3401, "maxY": 3457, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Hosidius sand crab coast and Crabclaw Isle, east of the jetty", "minX": 1727, "maxX": 1884, "minY": 3401, "maxY": 3457, "z": 0, "tags": ["multi-combat"]},

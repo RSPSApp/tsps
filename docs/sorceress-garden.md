@@ -3,6 +3,33 @@
 The minigame lives in `server/plugins/minigames/SorceresssGarden.plugin.js` with its units in
 `server/plugins/minigames/sorceressgarden/`.
 
+## Elementals
+
+`Maze.SorceresssGarden.js` and `Routes.SorceresssGarden.js`. Evidence: rsprox captures,
+recordings 1842, 1843 and 1863 (revision 227), which hold all 26 elementals.
+
+- Routes: each walks a fixed loop, one tile a tick. The loops are the corner lists in
+  `Routes.SorceresssGarden.js`; laps are 10 to 26 ticks. Elementals pass through each other.
+- Sight: a player straight ahead (the way the elemental last stepped), 1 to 3 tiles off with
+  line of sight, or on its tile. The Wiki gives the range ("two or fewer squares between them
+  and the player"). 13 of the 25 recorded casts are the straight line alone, with no recorded
+  tick where a player stood in it unseen.
+- One at a time: from seeing a player until their teleport an elemental sees nobody else, and
+  walks its loop on after the cast. Wiki, Sorceress's Garden, Trivia ("could only catch one
+  player at a time") and Mass worlds; no recording shows two players near one elemental.
+- Catch, by tick from the cast (the tick after the player is seen): the elemental stands,
+  plays animation 5803 facing the player, projectile 109, spot animation 110 on the player
+  and sound 187; +2 the message and fade to black (interface 174, script 948); +4 the teleport
+  outside the gate; +5 fade back and sound 2727; +7 the fade interface closes.
+- Not copied: the other 12 recorded casts follow a player running onto or behind summer's
+  1801 (10) or 1802 (2: recording 1842 ticks 2719-2721, recording 1843 ticks 508-510). The
+  elemental turns back to the player, then casts one or two ticks later; 1801 once walks off its
+  loop after them. Here a player on an elemental's tile is caught like any other, from where the
+  elemental stands and a tick sooner. Recording 1863 also has 5799 stand three ticks after a
+  cast, which other recorded casts do not; not copied.
+- Ours: the player is movement-locked from being seen to the teleport (recorded clicks in that
+  window did not move them). The patrols go back to their spawns when a garden empties.
+
 ## House shelves (beer glasses)
 
 `Shelves.SorceresssGarden.js`: the four shelves (loc 21794, "Shelves", Search) on each floor of

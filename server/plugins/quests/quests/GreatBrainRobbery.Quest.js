@@ -37,7 +37,9 @@
  * - the cache map has no placements for the quest statue (22352-22354), peephole
  *   (22097), broken/fixed stairs (22368/22369) or the crate hotspot (22457), nor
  *   for the tinderbox crate (29319); the plugin registers the first four at their
- *   wiki tiles on login (bring your own tinderbox, as the crate is not placed);
+ *   wiki tiles on login (bring your own tinderbox, as the crate is not placed),
+ *   the crate hotspot only from Rufus's crate parts on (crateObjectIdFor); the
+ *   cache's own brain_fenk_crate multiloc there (22489) is hidden at brain_crate 0;
  * - crate building consumes fixed materials (6 parts + 20 nails; false bottom
  *   4 planks + 8 nails) instead of the wiki's bend rolls;
  * - Sorebones drops are deterministic (clamp, tongs, 3 bell jars, 30 staples);
@@ -505,10 +507,15 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     return step ? [step] : steps;
   }
 
-  /** The crate transform the saved stage implies; null once the shipment has left. */
+  /**
+   * The crate transform the saved stage implies; null before Rufus hands over the crate parts and
+   * once the shipment has left. The Wiki has the hotspot built on returning from Rufus ("Return to
+   * Dr Fenkenstrain and build the crate on the crate hotspot"); Ours: no capture shows when the
+   * cache's brain_crate varbit (3390) first makes it visible, so it shows from that step on.
+   */
   function crateObjectIdFor(player) {
     const stage = quest?.getStage(player) ?? 0;
-    if (stage >= STAGE_DOCTOR_SENT) return null;
+    if (stage < STAGE_RUFUS || stage >= STAGE_DOCTOR_SENT) return null;
     if (stage >= STAGE_ORDER) return CRATE_CLOSED_OBJECT_ID;
     if (stage >= STAGE_CATS_FILLED) return CRATE_FILLED_OBJECT_ID;
     if (stage >= STAGE_BOTTOM_BUILT) return CRATE_EMPTY_OBJECT_ID;
@@ -555,13 +562,15 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     } else if (!stairs) {
       ObjectManager.register(new GameObject(wantedStairs, BROKEN_STAIRS_TILE, 10, 0, null).setOwner(player), true);
     }
-    if (player && quest) {
-      const wanted = crateObjectIdFor(player);
-      const crate = questObjectAt(player, CRATE_TILE, CRATE_OBJECT_IDS);
-      if ((crate?.getId() ?? null) !== wanted) replaceCrateObject(player, wanted);
-    } else {
-      replaceCrateObject(player, CRATE_HOTSPOT_OBJECT_ID);
-    }
+    ensureCrate(player);
+  }
+
+  /** The player's crate at the top of the castle's tower, as their stage has it (crateObjectIdFor). */
+  function ensureCrate(player) {
+    if (!player || !quest) return;
+    const wanted = crateObjectIdFor(player);
+    const crate = questObjectAt(player, CRATE_TILE, CRATE_OBJECT_IDS);
+    if ((crate?.getId() ?? null) !== wanted) replaceCrateObject(player, wanted);
   }
 
   function ensureMiGor(player) {
@@ -1603,6 +1612,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleStageChanged(event) {
     if (event?.key !== "great_brain_robbery" || !event.player) return;
+    ensureCrate(event.player);
     ensureHarmonyDoctor(event.player);
     ensureMiGor(event.player);
     ensureTranquility(event.player);

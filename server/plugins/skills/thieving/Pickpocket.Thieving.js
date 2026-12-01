@@ -288,7 +288,7 @@ function storedGems(player, id, amount) {
  * Returns the loot as given (amounts doubled), for its lines.
  */
 function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
-  // `single` (the Desert Phoenix: one feather owned at a time, Wiki) is never doubled.
+  // `single` loot is never doubled.
   const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
   const inventory = player.getInventory();
   const given = [];
@@ -460,7 +460,8 @@ function caughtTask(player, npc, target) { return new (class extends core.Task {
     }
     if (npc.isRegistered()) {
       npc.setPositionToFace(player.getLocation());
-      npc.performAnimation(new core.Animation(target.catchAnimation ?? npc.getAttackAnim()));
+      // `catchAnimation` -1: the NPC doesn't strike (the Tower of Life builders, Bandit-HaxUnit's local rsprox recording 1002189).
+      if (target.catchAnimation !== -1) npc.performAnimation(new core.Animation(target.catchAnimation ?? npc.getAttackAnim()));
     }
     caughtAt.delete(player);
     if (dodgyNecklaceProtects(player)) {
@@ -496,6 +497,15 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     if (!player.isRegistered() || !npc.isRegistered() || player.getHitpoints() <= 0) {
       this.stop();
       if (latestAttempt.get(player) === this) latestAttempt.delete(player);
+      return;
+    }
+    // `owned.box` (the Digsite student, rsprox 3228 tick 3024): a tick after the player arrives, a message box refuses,
+    // with no roll, animation or sound, and the player stops tracking the NPC.
+    if (this.succeeded === undefined && target.owned?.box && ownsAny(player, target.owned.ids)) {
+      this.stop();
+      if (latestAttempt.get(player) === this) latestAttempt.delete(player);
+      refusalBox(player, target.owned.line);
+      if (player.getInteractingMobile?.() === npc) player.setMobileInteraction(null);
       return;
     }
     // The workman capture establishes a delayed success, but does not establish failure timing.
@@ -535,8 +545,8 @@ function pickpocketAgain(event) {
   event.player.getMovementQueue().walkToEntity(event.npc, () => pickpocket({ ...event, repeat: true }));
 }
 
-/** Too low a level: a message box, with its text as a mesbox line in the chat history. */
-function levelRefusal(player, text) {
+/** A refusal in a message box, with its text as a mesbox line in the chat history: too low a level, or `owned.box`. */
+function refusalBox(player, text) {
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, text)));
 }
 
@@ -552,12 +562,12 @@ function pickpocket(event) {
 
   if (!event.repeat && !player.getClickDelay().elapsedTime(PICKPOCKET_COOLDOWN_MS)) return;
   const name = messageName(target, npcName, event.npcId);
-  if (target.owned && ownsAny(player, target.owned.ids)) {
+  if (target.owned && !target.owned.box && ownsAny(player, target.owned.ids)) {
     player.sendMessage(target.owned.line);
     return;
   }
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < target.level) {
-    levelRefusal(player, `You need level ${target.level} thieving to pick ${name}'s pocket.`);
+    refusalBox(player, `You need level ${target.level} thieving to pick ${name}'s pocket.`);
     return;
   }
   const missing = requirementMessage(player, target);
@@ -580,7 +590,9 @@ function pickpocket(event) {
     player.sendMessage("You need to empty your coin pouches before you can continue pickpocketing.");
     return;
   }
-  if (player.getInventory().isFull() && !(pouches > 0 && onlyPouchLoot(target)) && !(request.unconscious && player.getInventory().getAmount(core.ItemIdentifiers.COINS) > 0)) {
+  // An `owned.box` target refuses with its box on the outcome tick, full inventory or not.
+  const refusedLater = Boolean(target.owned?.box) && ownsAny(player, target.owned.ids);
+  if (player.getInventory().isFull() && !refusedLater && !(pouches > 0 && onlyPouchLoot(target)) && !(request.unconscious && player.getInventory().getAmount(core.ItemIdentifiers.COINS) > 0)) {
     player.getInventory().full();
     return;
   }
@@ -588,12 +600,13 @@ function pickpocket(event) {
   request.onAttempt?.();
   player.getMovementQueue().reset();
   player.setPositionToFace(npc.getLocation());
-  say(player, target, target.attemptLine ?? `You attempt to pick ${name}'s pocket.`);
+  // `attemptLine` false: the Digsite student's pickpocket has none (rsprox 3228 tick 2864).
+  if (target.attemptLine !== false) say(player, target, target.attemptLine ?? `You attempt to pick ${name}'s pocket.`);
   player.getClickDelay().reset();
   npc.getTimers().registers(core.TimerKey.ATTACK_IMMUNITY, 10);
   // `alwaysSucceeds` (a league relic) lands every attempt as an unconscious target does, coin pouches kept;
   // `chanceBonus` raises the success chance by that percent and `painless` stuns without the damage (a league fragment).
-  const tuned = request.chanceBonus > 0 || request.painless ? { ...target, chanceBonus: Math.max(0, request.chanceBonus | 0), painless: request.painless === true } : target;
+  const tuned = request.chanceBonus > 0 || request.painless ? { ...target, chanceBonus: Math.max(0, request.chanceBonus | 0), painless: request.painless === true || target.painless === true } : target;
   const rolled = request.unconscious ? { ...tuned, low: 256, high: 256, coinPouch: null } : request.alwaysSucceeds ? { ...tuned, low: 256, high: 256 } : tuned;
   const task = pickpocketTask(player, npc, rolled, name, event);
   latestAttempt.set(player, task);

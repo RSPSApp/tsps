@@ -10,7 +10,7 @@ export class MeleeCombatMethod extends CombatMethod {
         const animation = character.getAttackAnim(target);
         if (animation !== -1) {
             character.performAnimation(new Animation(animation));
-            Sounds.sendSound(character, character.getAttackSound());
+            Sounds.playAttackSound(character, target, character.getAttackSound());
         }
     }
 

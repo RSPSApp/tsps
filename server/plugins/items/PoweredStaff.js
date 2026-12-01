@@ -161,6 +161,12 @@ function definePoweredStaff(api, config) {
         super.start(character, target);
       }
 
+      // A staff's built-in cast is not heard like a spellbook spell: live keeps the wielder's synth
+      // even against a player (rsprox 101597, anim 1167 with synth 178).
+      sendCastSound(character, _target, sound) {
+        MagicCombatMethod.sendPrivateAndAreaCastSound(character, sound);
+      }
+
       /** While the staff is worn: an empty one is refused by canAttack, which says why. */
       canPursue(character) {
         return wields(character.getAsPlayer());

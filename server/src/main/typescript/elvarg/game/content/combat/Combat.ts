@@ -730,6 +730,14 @@ export class Combat {
         return Math.max(0, this.nextAttackCycle - World.getProcessCycle());
     }
 
+    /**
+     * Ticks since this character could next have attacked (its last attack plus its speed, or a flinch);
+     * negative while that still lies ahead. One that never attacked has been ready all along.
+     */
+    public ticksSinceAttackReady(): number {
+        return World.getProcessCycle() - this.nextAttackCycle;
+    }
+
     public willAttackBeReadyIn(ticks: number): boolean {
         return this.getAttackDelay() <= Math.max(0, ticks | 0);
     }
@@ -1211,7 +1219,9 @@ export class Combat {
         this.expectAttackAnimation();
         PluginManager.emitCustomEvent("combat:attack-started", { attacker: this.character, target, method });
         method.start(this.character, target);
-        if (this.character.isNpc() && target.isPlayer()) NpcCombatSounds.attack(this.character.getAsNpc(), target.getAsPlayer());
+        if (this.character.isNpc() && target.isPlayer() && method.playsOwnAttackSound?.() !== true) {
+            NpcCombatSounds.attack(this.character.getAsNpc(), target.getAsPlayer());
+        }
         this.measureAnimationCycle = -1;
         const hits = method.hits(this.character, target);
         if (hits == null) {

@@ -1113,6 +1113,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     for (let position = 0; position < queue.length; position++) {
       const step = queue[position];
       const rest = [...(step.steps || []), ...queue.slice(position + 1)];
+      // A "Note" line annotates the Wiki transcript ("Talking to Movario or Darve yields the following
+      // conversation:"); nobody in the game says it.
+      if (step.type === "line" && step.speaker === "Note") continue;
       if (step.type === "jump_to") {
         const after = queue.slice(position + 1);
         chain.add(new ActionDialogue(index++, { execute: () => {

@@ -172,7 +172,7 @@ test('a completed real death cancels the old flight before its arrival', () => {
   player.setUsername('eagle-death');
   player.setRegistered(true);
   player.moveTo(loc(2022, 4960, 3));
-  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flightTicks);
+  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flight.moveTicks);
   player.isDying = true;
   player.setHitpoints(0);
   const death = new PlayerDeathTask(player);
@@ -188,7 +188,7 @@ test('a completed real death cancels the old flight before its arrival', () => {
 
 test('death start cancels flight without unblocking death movement', () => {
   const player = fakePlayer();
-  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flightTicks);
+  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flight.moveTicks);
   player.dead = true;
   PluginManager.emitPlayerBeforeDeath({ player, preventDeath: false });
   assert.equal(Boolean(player.__eagleTravelling), false);
@@ -203,13 +203,13 @@ test('logout and disconnect invalidate old callbacks even after a new flight sta
     const player = fakePlayer();
     let closed = 0;
     player.getPacketSender = ((original) => () => ({ ...original(), closeSubInterface: () => { closed += 1; } }))(player.getPacketSender);
-    Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flightTicks);
+    Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flight.moveTicks);
     const oldArrival = tasks.shift();
     PluginManager[emit]({ player, username: 'eagle-logout' });
     assert.equal(Boolean(player.__eagleTravelling), false);
     assert.equal(player.blocked, false, 'disconnect releases the living traveller');
     assert.equal(closed, 1);
-    Common.travel(player, Common.data.eyries.desert.arrive, Common.data.flightTicks);
+    Common.travel(player, Common.data.eyries.desert.arrive, Common.data.flight.moveTicks);
     oldArrival.execute();
     assert.deepEqual(at(player), [2022, 4960, 3], 'a stale arrival cannot move or cancel the new trip');
     assert.equal(player.blocked, true);
@@ -530,7 +530,7 @@ test('a closed connection cannot arrive while real combat keeps the player regis
   player.moveTo(loc(2022, 4960, 3));
   connection.player = player;
   player.getCombat().setUnderAttack(new Player(null));
-  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flightTicks);
+  Common.travel(player, Common.data.eyries.jungle.arrive, Common.data.flight.moveTicks);
   try {
     channel.close();
     assert.equal(core.World.isPlayerSessionConnected(player), false);

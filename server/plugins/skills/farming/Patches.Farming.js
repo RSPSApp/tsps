@@ -10,6 +10,7 @@ const Guild = require("./Guild.Farming");
 const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
+const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
@@ -1599,6 +1600,7 @@ function attach(api) {
     api.onCustomEvent("player:interaction-cleared", cancelWork);
     api.onCustomEvent("npc-drops:generated", Hespori.hesporiLoot);
     Hespori.attachEcho(api);
+    Commands.attach(api);
     Gardeners.attach(api);
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);
     api.onCustomEvent("hespori:quest-challenge", Hespori.challengeHespori);

@@ -28,8 +28,9 @@ Newest first.
   not played.
 - **open** With the wall not reinforced and the longbows asked for, the parents only ask how it is
   going: the Wiki has no line for that case.
-- **fixed** After handing in the four longbows the conversation ended at "So you've got the bows.
-  What now?", so stage 16 was never reached by that talk.
+- **fixed** A player already carrying four willow longbows skipped Captain Ariadna's first
+  conversation and opened on "I have those bows you asked for!". Her first conversation now plays,
+  and its hand-in carries on past the dump's unresolved "below" jump.
 - **fixed** The wet fabric scrap's Destroy skipped the quest's lines: the shared destroy prompt
   claimed the click first. It now plays them and asks "You will not be able to reobtain it."
 - **fixed** Progress was recorded when a conversation was built rather than when its line showed,
@@ -41,7 +42,8 @@ Newest first.
 - **fixed** The Stalker Den is an instance copy on both quest visits, with the captured rockfalls,
   both boys and the captured music, and the real dungeon after completion. Before, anyone could
   enter the real dungeon at any stage.
-- **fixed** Interrupting the debrief at stage 22 left the quest unfinishable.
+- **fixed** The quest completed before Captain Ariadna's debrief was read. It now completes after
+  her last line, and an interrupted debrief resumes when she is spoken to.
 - **fixed** The boys upstairs and the town Antos were visible to everyone before their rescue.
 - **fixed** The plank's Inspect with a fishing rod carried now casts, as captured, with the
   five-tick cast; the item boxes and the wall's hammering follow the captures.

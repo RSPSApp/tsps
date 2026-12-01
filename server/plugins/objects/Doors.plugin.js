@@ -139,6 +139,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // doors send it as the opener's private synth (local 1001339 ticks 302/309, rsprox 3243).
   const arceuusSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0), areaRadius: 1 };
   const goblinOutpostSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
+  const fenkCastleSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
   // rsprox 3050 ticks 381/383 and 3053 ticks 481/483: these map-door families use
   // A_DOOR_OPEN/A_DOOR_CLOSE as private synths when operated.
   const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0) };
@@ -166,6 +167,10 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Hallowvale capture t2667, 3625,3252); it opens with door_open 62, the default. door1's (17600)
     // close is unrecorded.
     [O.DOOR_377, { close: new Sound(55, 1, 0, 0) }],
+    // Fenkenstrain's castle double doors open with nicedoor_open 81 (Creature of Fenkenstrain
+    // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
+    [O.DOOR_140, fenkCastleSounds], // fenk_door
+    [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens
@@ -1338,6 +1343,24 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // The castle's first-floor double door to the conductor's ladder (5186 west, 5183 east, south
+    // edge, face 3, at 3548-3549,3543,1): inviswall on both doorway tiles and the open leaves a tile
+    // south, the west one to face 0 and the east one to face 2, nicedoor_open (81); the player
+    // walks through and the door is back two ticks later, either way (ticks 1809-1811 south,
+    // 1841-1843 north). The ground floor's doors are ordinary double doors (namedMirrorDoubleDoors).
+    Object.freeze({
+      closed: [[O.DOOR_141, 3548, 3543, 1, 3], [O.DOOR_140, 3549, 3543, 1, 3]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3548, 3543, 1, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3549, 3543, 1, 3],
+        [O.DOOR_143, 3548, 3542, 1, 0],
+        [O.DOOR_142, 3549, 3542, 1, 2],
+      ],
+      crossY: 3543,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
     // Clock Tower's cellar (the user's revision 242 capture, local recording 1002024). The blue cog
     // cell's wall (secretdoor2 1597, east edge, face 2, at 2575,9631; the cell is west): Push puts
     // inviswall on the wall's tile and inactivesecretdoor2 on the tile east, turned a quarter, with
@@ -1663,6 +1686,13 @@ function buildDoorCatalog() {
   for (const left of sameModelPairs) {
     if (!SINGLE_DOOR_OPEN_IDS.has(left) && !SINGLE_DOOR_OPEN_IDS.has(left + 1)) addSameModelDoubleDoor(left, left + 1);
   }
+  for (const [left, right, leftOpen, rightOpen] of namedMirrorDoubleDoors()) {
+    closedToOpen.set(left, leftOpen);
+    closedToOpen.set(right, rightOpen);
+    openToClosed.set(leftOpen, left);
+    openToClosed.set(rightOpen, right);
+    addCatalogDoubleDoor(left, right, leftOpen, rightOpen);
+  }
   for (const [left, right, leftOpen, rightOpen] of ARCEUUS_DOUBLE_DOORS) {
     addCatalogDoubleDoor(left, right, leftOpen, rightOpen);
   }
@@ -1705,6 +1735,36 @@ function isSameModelLeafPair(a, b) {
   if (!openOnly(left) || !openOnly(right)) return false;
   const names = core.CacheDefinitions.getLocNames();
   return isMirroredLeafName(names.get(a), names.get(b)) && namedOpenLeaf(a) != null && namedOpenLeaf(b) != null;
+}
+
+// Double doors the cache names <door> and <door>_mirror (or _mirr), each opening into its own
+// Close-only loc, <door>_open and <door>_open_mirror or <door>_mirror_open, all of one model. Their
+// ids need not be neighbours (fenk_door 5183 / fenk_door_mirror 5186 -> 5187 / 5188), so the id
+// scan above pairs neither as a double door. Live opens Fenkenstrain's castle pair with the left
+// leaf turned to face 0 and the right to face 2 (Creature of Fenkenstrain capture, tick 1377).
+function namedMirrorDoubleDoors() {
+  const names = core.CacheDefinitions.getLocNames();
+  const models = (id) => JSON.stringify(core.CacheDefinitions.getObject(id)?.models ?? null);
+  const leaf = (id, open) => {
+    const def = core.CacheDefinitions.getObject(id);
+    return def != null && DOOR_NAMES.has(def.name) && hasAction(def.actions, open ? "close" : "open") &&
+      !hasAction(def.actions, open ? "open" : "close");
+  };
+  const pairs = [];
+  for (const [right, name] of names) {
+    const match = /^(.+)(_mirr(?:or)?)$/.exec(name);
+    if (!match) continue;
+    const [, base, suffix] = match;
+    const left = core.CacheDefinitions.getLocId(base);
+    const leftOpen = core.CacheDefinitions.getLocId(`${base}_open`);
+    const rightOpen = core.CacheDefinitions.getLocId(`${base}_open${suffix}`) ?? core.CacheDefinitions.getLocId(`${name}_open`);
+    const family = [left, right, leftOpen, rightOpen];
+    if (family.some((id) => id == null || DOUBLE_DOOR_FAMILY_IDS_BY_ID.has(id) || SINGLE_DOOR_OPEN_IDS.has(id))) continue;
+    if (!leaf(left, false) || !leaf(right, false) || !leaf(leftOpen, true) || !leaf(rightOpen, true)) continue;
+    if (new Set(family.map(models)).size !== 1 || models(left) === "null") continue;
+    pairs.push(family);
+  }
+  return pairs;
 }
 
 // The two gameval names differ only by the leaf's side: gatel/gater, _left/_right, door/doorl,

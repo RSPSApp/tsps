@@ -1,0 +1,89 @@
+{
+  "_source": "One entry per tile but the tutorial's (Grid.GridMaster completes it). Kinds: modes/leaguetasks/Actions and Triggers. Item and NPC names come from the ids in each tile's task row; docs/gridmaster.md lists what is looser than the tile.",
+  "_places": "gm-stick-your-ore-inn: the Wiki's map polygon. gm-wizards-tower: the tower around the Wiki's map point (3109, 3160). gm-south-east-varrock: loose bounds (the altar itself is found by `near`).",
+  "places": {
+    "gm-stick-your-ore-inn": {
+      "name": "Stick Your Ore Inn",
+      "rects": [
+        [
+          1387,
+          2852,
+          1394,
+          2862
+        ]
+      ]
+    },
+    "gm-wizards-tower": {
+      "name": "Wizards' Tower",
+      "rects": [
+        [
+          3094,
+          3146,
+          3125,
+          3175
+        ]
+      ]
+    },
+    "gm-south-east-varrock": {
+      "name": "South-eastern Varrock",
+      "rects": [
+        [
+          3220,
+          3370,
+          3300,
+          3440
+        ]
+      ]
+    }
+  },
+  "tiles": [
+    {"tile":0,"action":6808,"name":"Defeat the Doom of Mokhaiotl at depth 8 or deeper","trigger":{"kind":"deed","event":"doom:delve-defeated","count":1,"atLeast":{"level":8}}},
+    {"tile":1,"action":6826,"name":"Defeat Sol Heredit","trigger":{"kind":"kill","npcs":["Sol Heredit"],"count":1}},
+    {"tile":2,"action":6809,"name":"Fully Decorate a Magic Totem in the Auburn Valley","trigger":{"kind":"totem","woods":["magic"],"count":1}},
+    {"tile":3,"action":6802,"name":"Kill an Ogress","trigger":{"kind":"kill","npcs":["Ogress Warrior","Ogress Shaman"],"count":1}},
+    {"tile":4,"action":6805,"name":"Defeat Jal-Zek within the Inferno","trigger":{"kind":"kill","npcs":["Jal-Zek"],"count":1}},
+    {"tile":5,"action":6771,"name":"Obtain a rare drop from Yama","trigger":{"kind":"obtain","items":["Oathplate helm","Oathplate chest","Oathplate legs","Soulflame horn","Yami"],"count":1}},
+    {"tile":6,"action":6774,"name":"Obtain a rare drop from Chambers of Xeric","trigger":{"kind":"obtain","items":["Metamorphic dust","Twisted bow","Elder maul","Kodai insignia","Dragon claws","Ancestral hat","Ancestral robe top","Ancestral robe bottom","Dinh's bulwark","Dexterous prayer scroll","Arcane prayer scroll","Dragon hunter crossbow","Twisted buckler","Twisted ancestral colour kit","Olmlet"],"count":1}},
+    {"tile":7,"action":6787,"name":"Reach 2000 total level","trigger":{"kind":"total-level","level":2000}},
+    {"tile":8,"action":6800,"name":"Open the Lunar Chest","trigger":{"kind":"kill","npcs":["Moons of Peril"],"count":1,"credited":true}},
+    {"tile":9,"action":6772,"name":"Obtain a rare drop from The Hueycoatl","trigger":{"kind":"obtain","items":["Dragon hunter wand","Tome of Earth (empty)","Hueycoatl hide","Huberte"],"count":1}},
+    {"tile":10,"action":6785,"name":"Reach 500 total level","trigger":{"kind":"total-level","level":500}},
+    {"tile":11,"action":6789,"name":"Cook a shark while wearing a Chef's hat","trigger":{"kind":"produce","items":["Shark"],"count":1,"wearing":["Chef's hat"]}},
+    {"tile":12,"action":6828,"name":"Defeat Zulrah with a blowpipe","trigger":{"kind":"kill","npcs":["Zulrah"],"count":1,"weapons":[12926,30374]}},
+    {"tile":13,"action":6841,"name":"Complete the Inferno in 30 minutes or less","trigger":{"kind":"deed","event":"inferno:completed","count":1,"atMost":{"seconds":1859}}},
+    {"tile":14,"action":6817,"name":"Obtain some Valuables from a house in Varlamore","trigger":{"kind":"deed","event":"house-robbery:stole","count":1}},
+    {"tile":15,"action":6773,"name":"Obtain a rare Unique from the Barrows Chest, while wearing some rare Barrows Equipment","trigger":{"kind":"obtain","items":["Karil's coif","Ahrim's hood","Dharok's helm","Guthan's helm","Torag's helm","Verac's helm","Karil's leathertop","Ahrim's robetop","Dharok's platebody","Guthan's platebody","Torag's platebody","Verac's brassard","Karil's leatherskirt","Ahrim's robeskirt","Dharok's platelegs","Guthan's chainskirt","Torag's platelegs","Verac's plateskirt","Karil's crossbow","Ahrim's staff","Dharok's greataxe","Guthan's warspear","Torag's hammers","Verac's flail"],"count":1,"wearing":[4708,4709,4710,4711,4712,4713,4714,4715,4716,4717,4718,4719,4720,4721,4722,4723,4724,4725,4726,4727,4728,4729,4730,4731,4732,4733,4734,4735,4736,4737,4738,4739,4745,4746,4747,4748,4749,4750,4751,4752,4753,4754,4755,4756,4757,4758,4759,4760,4856,4857,4858,4859,4860,4861,4862,4863,4864,4865,4866,4867,4868,4869,4870,4871,4872,4873,4874,4875,4876,4877,4878,4879,4880,4881,4882,4883,4884,4885,4886,4887,4888,4889,4890,4891,4892,4893,4894,4895,4896,4897,4898,4899,4900,4901,4902,4903,4904,4905,4906,4907,4908,4909,4910,4911,4912,4913,4914,4915,4916,4917,4918,4919,4920,4921,4922,4923,4924,4925,4926,4927,4928,4929,4930,4931,4932,4933,4934,4935,4936,4937,4938,4939,4940,4941,4942,4943,4944,4945,4946,4947,4948,4949,4950,4951,4952,4953,4954,4955,4956,4957,4958,4959,4960,4961,4962,4963,4964,4965,4966,4967,4968,4969,4970,4971,4972,4973,4974,4975,4976,4977,4978,4979,4980,4981,4982,4983,4984,4985,4986,4987,4988,4989,4990,4991,4992,4993,4994,4995,4996,4997,4998,4999,15683,15684,15685,15686,15687,15688,15689,15690,15691,15692,15693,15694,15695,15696,15697,15698,15699,15700,15701,15702,15703,15704,15705,15706,15707,15708,15709,15710,15711,15712,15713,15714,15715,15716,15717,15718,15719,15720,15721,15722,15723,15724,15725,15726,15727,15728,15729,15730,20598,20599,23632,23633,23634,23635,23636,23637,23638,23639,23653,25515,25516,27189,27190,34609,34610]}},
+    {"tile":16,"action":6861,"name":"Drink a Steamforge brew within the Stick Your Ore Inn","trigger":{"kind":"drink","items":["Steamforge brew"],"count":1,"place":"gm-stick-your-ore-inn"}},
+    {"tile":17,"action":6791,"name":"Chop Maple Logs","trigger":{"kind":"produce","items":["Maple logs"],"count":1}},
+    {"tile":18,"action":6834,"name":"Defeat Scurrius","trigger":{"kind":"kill","npcs":["Scurrius"],"count":1}},
+    {"tile":19,"action":6811,"name":"Kill a Lizard Shaman in the Lizardman Temple","trigger":{"kind":"kill","npcs":["8565"],"count":1}},
+    {"tile":20,"action":6840,"name":"Complete the Corrupted Gauntlet","trigger":{"kind":"kill","npcs":["Corrupted Hunllef"],"count":1,"credited":true}},
+    {"tile":21,"action":6854,"name":"Gain over 30,000 coins from one Alchemy spell","trigger":{"kind":"alch","coins":30001,"count":1}},
+    {"tile":22,"action":6792,"name":"Steal from a Fruit Stall","trigger":{"kind":"steal","stalls":["Fruit stall"],"count":1}},
+    {"tile":23,"action":6855,"name":"Throw a gnomeball","trigger":{"kind":"deed","event":"gnomeball:thrown","count":1}},
+    {"tile":25,"action":6847,"name":"Equip any boots from the Stronghold of Security","trigger":{"kind":"equip","items":[9005,9006,28672]}},
+    {"tile":26,"action":6793,"name":"Complete the Vampyre Slayer quest","trigger":{"kind":"quest","name":"Vampyre Slayer"}},
+    {"tile":27,"action":6794,"name":"Clean Grimy Herbs","trigger":{"kind":"produce","items":["Guam leaf","Marrentill","Tarromin","Harralander","Ranarr weed","Toadflax","Irit leaf","Avantoe","Kwuarm","Huasca","Snapdragon","Cadantine","Lantadyme","Dwarf weed","Torstol"],"count":1}},
+    {"tile":28,"action":6777,"name":"Obtain a rare drop from Vorkath","trigger":{"kind":"obtain","items":["Vorkath's head","Jar of Decay","Dragonbone necklace","Skeletal visage","Draconic visage","Vorki"],"count":1,"source":"drop","from":["Vorkath"]}},
+    {"tile":29,"action":6795,"name":"Catch a Moth barehanded","any":[{"kind":"deed","event":"hunter:barehand-caught","count":1,"where":{"name":"moonlight moth"}},{"kind":"deed","event":"hunter:barehand-caught","count":1,"where":{"name":"sunlight moth"}}]},
+    {"tile":30,"action":6838,"name":"Subdue Tempoross","trigger":{"kind":"tempoross","count":1}},
+    {"tile":31,"action":6783,"name":"Mine Gold Ore","trigger":{"kind":"produce","items":["Gold ore"],"count":1}},
+    {"tile":32,"action":6807,"name":"Witness the gemstone Crab burrow away","trigger":{"kind":"deed","event":"gemstone-crab:burrowed","count":1}},
+    {"tile":33,"action":6788,"name":"Make a Zamorak Brew while wearing Zamorak Monk Robes at the Varrock Chaos Altar","trigger":{"kind":"produce","items":["Zamorak brew"],"count":1,"wearingAll":["Zamorak monk top","Zamorak monk bottom"],"place":"gm-south-east-varrock","near":{"objects":["Chaos altar"],"distance":6}}},
+    {"tile":34,"action":6839,"name":"Defeat TzTok-Jad","trigger":{"kind":"kill","npcs":["TzTok-Jad"],"count":1}},
+    {"tile":35,"action":6829,"name":"Defeat all 4 Awakened bosses","parts":[{"kind":"ca-complete","task":"Duke Sucellus Sleeper"},{"kind":"ca-complete","task":"Leviathan Sleeper"},{"kind":"ca-complete","task":"Vardorvis Sleeper"},{"kind":"ca-complete","task":"Whisperer Sleeper"}]},
+    {"tile":36,"action":6820,"name":"Defeat Kalphite Queen","trigger":{"kind":"kill","npcs":["Kalphite Queen"],"count":1}},
+    {"tile":37,"action":6850,"name":"Equip a unique item from the God Wars Dungeon","trigger":{"kind":"equip","items":[11826,11828,11830,11802,20368,11832,11834,11836,11804,20370,11838,11785,11806,20372,11787,12795,11789,12796,11824,11889,22978,11791,12902,12904,24144,22296,11808,20374,26235,26374,26382,26384,26386,26233,28254,28256,28258]}},
+    {"tile":38,"action":6836,"name":"Open Bryophyta's Chest","trigger":{"kind":"open-chest","chests":["Bryophyta's chest"],"count":1}},
+    {"tile":39,"action":6857,"name":"Check a grown Fruit Tree","trigger":{"kind":"check-health","types":["FRUIT_TREE"],"count":1}},
+    {"tile":40,"action":6848,"name":"Equip an Amulet of Fury","trigger":{"kind":"equip","items":[6585,12436,24780]}},
+    {"tile":41,"action":6816,"name":"Complete floor 5 of The Hallowed Sepulchre","trigger":{"kind":"sepulchre-floor","floor":5,"count":1}},
+    {"tile":42,"action":6775,"name":"Obtain a rare unique from Tombs of Amascut","trigger":{"kind":"obtain","items":["Thread of Elidinis","Breach of the Scarab","Eye of the Corruptor","Jewel of the Sun","Jewel of Amascut","Lightbearer","Osmumten's fang","Elidinis' ward","Tumeken's shadow (uncharged)","Masori mask","Masori body","Masori chaps","Tumeken's guardian"],"count":1}},
+    {"tile":43,"action":6815,"name":"Build a Demonic Throne in your Player Owned House","trigger":{"kind":"deed","event":"construction:furniture-built","count":1,"where":{"key":"DEMONIC_THRONE"}}},
+    {"tile":44,"action":6860,"name":"Deposit a Skillcape into your Player Owned House","trigger":{"kind":"deed","event":"construction:item-stored","count":1,"where":{"hotspot":"CAPE_RACK"},"items":["Attack cape","Attack cape(t)","Strength cape","Strength cape(t)","Defence cape","Defence cape(t)","Ranging cape","Ranging cape(t)","Prayer cape","Prayer cape(t)","Magic cape","Magic cape(t)","Runecraft cape","Runecraft cape(t)","Hitpoints cape","Hitpoints cape(t)","Agility cape","Agility cape(t)","Herblore cape","Herblore cape(t)","Thieving cape","Thieving cape(t)","Crafting cape","Crafting cape(t)","Fletching cape","Fletching cape(t)","Slayer cape","Slayer cape(t)","Hunter cape","Hunter cape(t)","Mining cape","Mining cape(t)","Smithing cape","Smithing cape(t)","Fishing cape","Fishing cape(t)","Cooking cape","Cooking cape(t)","Firemaking cape","Firemaking cape(t)","Woodcutting cape","Woodcut. cape(t)","Farming cape","Farming cape(t)","Construct. cape","Construct. cape(t)","Sailing cape","Sailing cape(t)"]}},
+    {"tile":45,"action":6803,"name":"Defeat the Lesser Demon in the Wizards' Tower","trigger":{"kind":"kill","npcs":["Lesser demon"],"count":1,"place":"gm-wizards-tower"}},
+    {"tile":46,"action":6786,"name":"Reach 1,500 total level","trigger":{"kind":"total-level","level":1500}},
+    {"tile":47,"action":6812,"name":"Obtain a rare drop from Araxxor","trigger":{"kind":"obtain","items":["Nid","Araxyte fang","Noxious point","Noxious blade","Noxious pommel"],"count":1}},
+    {"tile":48,"action":6776,"name":"Obtain a rare unique from Theatre of Blood","trigger":{"kind":"obtain","items":["Scythe of Vitur (uncharged)","Ghrazi rapier","Sanguinesti staff (uncharged)","Justiciar faceguard","Justiciar chestguard","Justiciar legguards","Avernic defender hilt","Sanguine dust","Holy ornament kit","Sanguine ornament kit","Lil' Zik"],"count":1}}
+  ]
+}

@@ -536,13 +536,24 @@ function interfaceClosed({ player, interfaceId }) {
   const stage = activeStage(player);
   const watched = interfaceId === data.screens.main || SECTIONS.some((section) => data.sections[section].interface === interfaceId);
   if (stage === null || !watched) return;
-  Common.later(player, 1, () => {
+  const restore = () => {
     const flow = flowOf(Common.leagueOf(player));
     const now = activeStage(player);
     if (now === null || now !== stage || player.getInterfaceId?.() > 0 || player.getPacketSender().isSubInterfaceOpen(data.screens.main)) return;
     Common.api.emitCustomEvent("screen-highlight:close", { player });
     sectionTarget.delete(player);
     present(player, resumeStage(flow, now));
+  };
+  Common.later(player, 1, () => {
+    // The central pact's buy closes the tree, which comes back on its own (pactUnlocked): the page
+    // returns only if it never does (237/01098: nothing in between).
+    if (interfaceId === data.sections.pacts.interface && awaitingPactsAfter.has(player)) {
+      Common.later(player, data.sections.pacts.reopenWaitTicks, () => {
+        if (awaitingPactsAfter.has(player)) restore();
+      });
+      return;
+    }
+    restore();
   });
 }
 

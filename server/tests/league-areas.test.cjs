@@ -404,10 +404,11 @@ test("a locked area refuses a walk, a teleport and a respawn; open ground and a 
 
 test("View Areas opens the interface as captured; an area's details show its state", () => {
   const league = character("viewer");
+  const sentAtLogin = league.sent.content.length;
   assert.equal(openAreas(league), true);
   assert.deepEqual(league.sent.subs.at(-1), ["main", AREAS], "opened as the main modal");
   assert.deepEqual(league.sent.flags.at(-1), [uid(AREAS, 7), 10, 18, 2], "if_setevents on league_menu_frame as captured");
-  assert.equal(league.sent.content.length, 2, "the league's content is sent again before the interface opens");
+  assert.equal(league.sent.content.length, sentAtLogin + 1, "the league's content is sent again before the interface opens");
 
   assert.equal(viewArea(league, MISTHALIN), true);
   assert.equal(league.sent.varbits.get(LAST_VIEWED), MISTHALIN);
@@ -1615,4 +1616,14 @@ test("the Echo boss tab's Locate (512:82) opens the world map on the viewed area
   const stranger = character("echostranger", "league");
   assert.equal(hooks[`button:${ECHO_BUTTON}`]({ player: stranger }), false);
   assert.equal(stranger.sent.mapToggles, 0);
+});
+
+test("a new character's world map does not shade its starting area", (t) => {
+  const before = worldLeague;
+  worldLeague = 6;
+  t.after(() => { worldLeague = before; });
+  const p = character("new-pacts-map");
+  const rects = p.sent.content.at(-1).find((entry) => entry.key === "leagueLockedAreas").rows;
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  assert.deepEqual(rects, Regions.lockedRects(6, p), "the last payload is the one with the defaults granted");
 });

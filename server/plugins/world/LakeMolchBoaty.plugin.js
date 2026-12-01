@@ -69,6 +69,7 @@ function travel(player, dock) {
         player.moveTo(new Location(...dock.landing));
         movement.setBlockMovement(false);
         fade(player, false);
+        api.emitCustomEvent("lake-molch:travelled", { player, dock: dock.name });
       }
       if (tick >= CLOSE_TICKS) {
         sender.sendInterfaceRemoval();

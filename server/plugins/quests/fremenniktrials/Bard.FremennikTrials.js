@@ -367,6 +367,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       ctx.give(player, I.BRANCH, 1);
       xp(player, Skill.WOODCUTTING, BRANCH_XP);
       player.sendMessage("You cut a branch from the strangely musical tree.");
+      api.emitCustomEvent("fremennik-trials:branch-cut", { player });
     });
     return true;
   }

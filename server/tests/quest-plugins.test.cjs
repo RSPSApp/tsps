@@ -23226,8 +23226,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   logs = 4; hammer = 1;
   const reinforced = click(56435);
   assert.equal(reinforced.handled, true);
-  assert.equal(attributes.get('quest.shadows_of_custodia.flags') & (1 << 4), 1 << 4, 'real 56435 Reinforce sets the wall flag');
-  assert.equal(logs, 0, 'four maple logs consumed');
+  // The logs and the flag go with the talk's second line (remaining-shadows-handover.test.cjs).
+  assert.equal(logs, 4, 'nothing is taken before the hammering');
   assert.ok(transcripts.some(entry => entry.variant === 'helping-around-town-reinforcing-the-wall'));
 });
 

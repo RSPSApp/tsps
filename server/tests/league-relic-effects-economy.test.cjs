@@ -798,6 +798,11 @@ test("Overgrown: a real Farming Guild contract completes without manual harvest 
   matureHerb(player);
   assert.equal(farm.contract.complete, true);
   assert.deepEqual(harvestEvents.get(player), {}, "no manual task events");
+  // Handing the finished contract in to Jane is what the league's contract tasks count.
+  const handedIn = [];
+  t.mock.method(core.PluginManager, "emitCustomEvent", (name, event) => { if (name === "farming:contract-completed") handedIn.push(event.completed); });
+  Guild.guildNpc({ player, npc, definition: { getName: () => "Guildmaster Jane" } });
+  assert.deepEqual(handedIn, [1], "the count of contracts handed in, once");
 });
 
 test("Overgrown: each harvest uses the current level before that pick's XP", (t) => {

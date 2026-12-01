@@ -141,6 +141,7 @@ function setup(options = {}) {
   const attributes = new Map();
   const items = new Map();
   const equipment = new Map();
+  const banked = new Map();
   const varbits = new Map();
   const messages = [];
   const xp = [];
@@ -221,7 +222,13 @@ function setup(options = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: (slot) => equipment.get(slot) ?? null, refreshItems() {} }),
+    getEquipment: () => ({
+      get: (slot) => equipment.get(slot) ?? null,
+      getAmount: (id) => [...equipment.values()].filter((item) => item?.getId?.() === id).length,
+      refreshItems() {},
+    }),
+    // Bank tab 0, for Bank.owns.
+    getBanks: () => [{ getAmount: (id) => banked.get(id) ?? 0 }],
     getMovementQueue() { return { reset() { return this; }, setBlockMovement() { return this; } }; },
     setUntargetable() {},
     // An instance scene's area bookkeeping (the creation's copy of the tower).
@@ -287,7 +294,7 @@ function setup(options = {}) {
 
   return {
     npcOption: (name, option, event = {}) => { const payload = { player, handled: false, ...event }; npcOptions.get(name)?.[option]?.(payload); return payload; },
-    quest, player, statements, animations, attributes, items, equipment, varbits, messages, xp, rawModels, positions, emitted, transcriptCalls, custom, itemOnNpc, conditions,
+    quest, player, statements, animations, attributes, items, banked, equipment, varbits, messages, xp, rawModels, positions, emitted, transcriptCalls, custom, itemOnNpc, conditions,
     persistedAttributes,
     interfaceButtons, subInterfaces, subInterfaceSends, customInterfaces, action, selectVariant, objectAction, npcInteraction, login, closeInterface, interfaceAction, flushTasks, queuedTicks,
     getInterfaceId: () => interfaceId,
@@ -584,16 +591,66 @@ test('the dungeon hand-in completes the quest and clears the puzzle varbits (tic
   assert.equal(h.varbits.get(3358), 0);
 });
 
-test('No fingers is pickpocketed for the boots: two messages a tick apart and 8 Thieving xp (ticks 691-692)', () => {
+// The pickpocket itself is the Thieving plugin's (tests/tower-of-life-boots.test.cjs plays it through the real engine);
+// the quest swaps in the boots while they are due, and the boots bring the flag and the beckon line (ticks 691-692).
+test("No fingers' boots: the quest swaps in the boots pickpocket while they are due, and the boots set the flag", () => {
+  const h = setup();
+  const builder = { key: 'builder', name: 'builder', always: [{ id: I.TRIANGLE_SANDWICH, name: 'Triangle sandwich', amount: 1 }] };
+  const swap = (npcId = N.NO_FINGERS) => {
+    const request = { player: h.player, npcId, target: builder };
+    PluginManager.emitCustomEvent('thieving:pickpocket-target', request);
+    return request.target;
+  };
+  const ASKED = 1 << 9;
+  at(h, 4);
+  assert.equal(swap(), builder, 'not yet refused');
+  h.attributes.set(FLAGS, ASKED);
+  const boots = swap();
+  assert.equal(boots.fixedChance, 1 / 4);
+  assert.equal(boots.successLine, "You pick the man's pocket...and find some boots!");
+  assert.deepEqual(boots.always.map((item) => item.id), [I.BUILDERS_BOOTS]);
+  assert.equal(boots.key, 'builder', 'the rest is the builder pickpocket');
+  assert.equal(swap(N.BLACK_EYE), builder, 'only No fingers');
+  for (const [where, own] of [['carried', () => h.items.set(I.BUILDERS_BOOTS, 1)], ['worn', () => h.equipment.set(core.Equipment.FEET_SLOT, { getId: () => I.BUILDERS_BOOTS })], ['banked', () => h.banked.set(I.BUILDERS_BOOTS, 1)]]) {
+    own();
+    assert.equal(swap(), builder, where);
+    h.items.delete(I.BUILDERS_BOOTS); h.equipment.clear(); h.banked.clear();
+  }
+  at(h, 18);
+  assert.equal(swap(), builder, 'after the quest');
+  at(h, 4);
+  PluginManager.emitCustomEvent('thieving:looted', { player: h.player, target: 'builder', loot: [{ id: I.BUILDERS_BOOTS, amount: 1 }] });
+  assert.ok((h.attributes.get(FLAGS) & (1 << 3)) !== 0, 'FLAG_BOOTS');
+  assert.deepEqual(h.messages, ["Try the beckon emote while wearing an item of builders' clothing!"]);
+  PluginManager.emitCustomEvent('thieving:looted', { player: h.player, target: 'builder', loot: [{ id: I.TRIANGLE_SANDWICH, amount: 1 }] });
+  assert.equal(h.messages.length, 1, 'a sandwich brings no line');
+});
+
+// ::quest reset leaves the flags behind: before the outfit stage the login clears tol_nofingers_asked too, so the
+// boots wait for his refusal again.
+test('before the outfit stage, the login clears tol_nofingers_asked', () => {
+  const h = setup();
+  at(h, 0);
+  h.attributes.set(FLAGS, 1 << 9);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & (1 << 9), 0);
+  assert.equal(h.varbits.get(3376), 0);
+});
+
+// Wiki (RuneScape:Varbit/3376): the boots need his refusal and the tower needs the boots, so past the outfit stage
+// the login sets it, also on a save that got the boots before the refusal was needed.
+test('past the outfit stage, the login sets tol_nofingers_asked', () => {
+  for (const stage of [6, 18]) {
+    const h = setup();
+    at(h, stage);
+    h.login();
+    assert.notEqual(h.attributes.get(FLAGS) & (1 << 9), 0, `stage ${stage}`);
+    assert.equal(h.varbits.get(3376), 1, `stage ${stage}`);
+  }
   const h = setup();
   at(h, 4);
-  assert.equal(h.npcOption("'No fingers'", 'Pickpocket', { npcId: N.NO_FINGERS }).handled, true);
-  assert.deepEqual(h.messages, ["You attempt to pick the man's pocket."]);
-  h.flushTasks();
-  assert.equal(h.items.get(I.BUILDERS_BOOTS), 1);
-  assert.deepEqual(h.messages.slice(1), ["You pick the man's pocket...and find some boots!", "Try the beckon emote while wearing an item of builders' clothing!"]);
-  assert.deepEqual(h.animations, [881]);
-  assert.equal(h.xp.at(-1)[1], 8);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & (1 << 9), 0, 'stage 4 waits for his refusal');
 });
 
 test('saves from before tol_prog stages move onto it once', () => {

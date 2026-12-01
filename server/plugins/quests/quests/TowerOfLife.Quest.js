@@ -31,7 +31,7 @@ const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
-    Animation, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
+    Animation, Bank, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
     ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -117,14 +117,13 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   // Animations, graphics and sounds (capture ticks in the README).
   const ANIM = Object.freeze({
-    RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, PICKPOCKET: 881, FIX_MACHINE: 5846, PICK_UP: 827,
+    RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, FIX_MACHINE: 5846, PICK_UP: 827,
   });
   const RUMMAGE_GFX = 1025; // tol_player_rummage02, delay 20, height 20 on the crate
-  const SOUND = Object.freeze({ PICK: 2581, FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
+  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
   const CRATE_TICKS = 8;
   const PLANT_TICKS = 5;
   const BUILD_TICKS = 4;
-  const PICKPOCKET_XP = 8;
   /** Ours: the capture found the trousers on the seventh plant searched; the Wiki gives no rate. */
   const TROUSERS_CHANCE = 4;
   const BECKON_MESSAGE = "Try the beckon emote while wearing an item of builders' clothing!";
@@ -812,24 +811,35 @@ module.exports = function registerTowerOfLifeQuest(api) {
     return true;
   }
 
-  function pickpocketNoFingers(event) {
-    const { player } = event;
+  /**
+   * Pickpocketing 'No fingers' for the boots is the Thieving plugin's builder pickpocket with the boots as its loot:
+   * its checks, timing and recorded failure. Wiki ('No fingers', Mod Ash): a flat 1 in 4, whatever the level or
+   * buffs. Wiki (RuneScape:Varbit/3376): only once he has said he won't give them (tol_nofingers_asked). The lines
+   * and the 8 xp are the capture's (ticks 691-692); a success gives the boots alone.
+   */
+  const BOOTS_PICKPOCKET = Object.freeze({
+    fixedChance: 1 / 4,
+    successLine: "You pick the man's pocket...and find some boots!",
+    always: [{ id: BOOTS_ITEM_ID, name: "Builder's boots", amount: 1 }],
+  });
+
+  /** Whether 'No fingers' gives the boots: in the quest, once he has refused them, while none are owned (Bank.owns). */
+  function bootsDue(player) {
     const stage = stageOf(player);
-    if (stage < STAGE.OUTFIT || stage >= STAGE.COMPLETE || hasOutfitPiece(player, BOOTS_ITEM_ID)) return false; // the ordinary pickpocket
-    event.handled = true;
-    if (busy.get(player)) return;
-    busy.set(player, true);
-    player.sendMessage("You attempt to pick the man's pocket.");
-    later(player, 1, () => {
-      busy.delete(player);
-      if (!giveItem(player, BOOTS_ITEM_ID)) return;
-      setFlag(player, FLAG_BOOTS);
-      player.sendMessage("You pick the man's pocket...and find some boots!");
-      player.sendMessage(BECKON_MESSAGE);
-      player.performAnimation(new Animation(ANIM.PICKPOCKET));
-      player.getPacketSender().sendSound(SOUND.PICK, 1, 0);
-      player.getSkillManager().addExperiences(Skill.THIEVING, PICKPOCKET_XP);
-    });
+    return stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && hasFlag(player, FLAG_NOFINGERS_ASKED) && !Bank.owns(player, BOOTS_ITEM_ID);
+  }
+
+  /** `thieving:pickpocket-target`: 'No fingers' pickpocketed while the boots are due. */
+  function bootsPickpocket(request) {
+    if (request.npcId !== NO_FINGERS_NPC_ID || !request.target || !bootsDue(request.player)) return;
+    request.target = { ...request.target, ...BOOTS_PICKPOCKET };
+  }
+
+  /** `thieving:looted`: the boots landed; the beckon line follows them (Transcript:Tower of Life). */
+  function bootsLooted({ player, loot }) {
+    if (!loot?.some((item) => item.id === BOOTS_ITEM_ID)) return;
+    setFlag(player, FLAG_BOOTS);
+    player.sendMessage(BECKON_MESSAGE);
   }
 
   /** "But there's no way I'm giving any to you." sets tol_nofingers_asked (capture tick 679). */
@@ -1115,13 +1125,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
       Puzzles.reset(player);
     }
     if (stage < STAGE.OUTFIT) {
-      for (const flag of [FLAG_HAT, FLAG_SHIRT, FLAG_TROUSERS, FLAG_BOOTS]) clearFlag(player, flag);
+      for (const flag of [FLAG_HAT, FLAG_SHIRT, FLAG_TROUSERS, FLAG_BOOTS, FLAG_NOFINGERS_ASKED]) clearFlag(player, flag);
     } else {
       // A builder's piece that is no longer held can be obtained again, so its flag follows the inventory.
       for (const [flag, itemId] of [[FLAG_HAT, HARD_HAT_ITEM_ID], [FLAG_SHIRT, SHIRT_ITEM_ID], [FLAG_TROUSERS, TROUSERS_ITEM_ID], [FLAG_BOOTS, BOOTS_ITEM_ID]]) {
         if (!hasOutfitPiece(player, itemId)) clearFlag(player, flag);
       }
     }
+    // Past the outfit stage he has refused the boots (Wiki: RuneScape:Varbit/3376; the tower needs them), also on a
+    // save that got them before the refusal was needed.
+    if (stage > STAGE.OUTFIT) setFlag(player, FLAG_NOFINGERS_ASKED);
     if (stage < STAGE.MIND || stage >= STAGE.COMPLETE) player.setAttribute(MIND_ALIGN_ATTRIBUTE, 0);
     if (stage < STAGE.SCARED) clearFlag(player, FLAG_TRAPDOOR);
   }
@@ -1197,7 +1210,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("interface:close", protectScene);
   api.onCustomEvent("player:world-input", protectScene);
   api.onCustomEvent("player:died", ({ player }) => Scenes.died(player));
-  api.onNpcInteraction("'No fingers'", { Pickpocket: pickpocketNoFingers });
+  api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
+  api.onCustomEvent("thieving:looted", bootsLooted);
   api.onObjectInteraction("Pressure machine", { Fix: handleMachineFix });
   api.onObjectInteraction("Pipe machine", { Fix: handleMachineFix });
   api.onObjectInteraction("Cage", { Fix: handleMachineFix });

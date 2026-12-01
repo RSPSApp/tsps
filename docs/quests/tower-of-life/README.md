@@ -50,6 +50,13 @@ Saves from before this scale (stages 2-16 with flags) are moved onto it once at 
 - No fingers: tol_nofingers_asked (3376) with "But there's no way I'm giving any to you." (679). Pickpocket:
   "You attempt to pick the man's pocket.", a tick later "You pick the man's pocket...and find some boots!",
   seq 881, sound 2581 and 8 Thieving xp (691-692). Boots used on him: "Nothing interesting happens." (706).
+- The boots are the Thieving plugin's builder pickpocket with the boots as its loot (`thieving:pickpocket-target`),
+  while they are due: in the quest, once 'No fingers' has refused them (Wiki: RuneScape:Varbit/3376), and while
+  none are owned. The Wiki ('No fingers') gives a flat 1 in 4, citing Mod Ash ("regardless of skill or other
+  buffs"); a failure plays as the builders' (Bandit-HaxUnit's local rsprox recording 1002189, revision 242, ticks
+  7423-7426). A success gives the boots alone (Transcript:Tower of Life), with a loot tracker
+  entry (script 7192: Bandit-HaxUnit's local rsprox recordings 1002285, tick 692, and 1002189). A login past the
+  outfit stage sets the refusal, as reaching the tower needs the boots and so the refusal.
 - Plants (tol_plant4, 21924): "You search the plant..." with seq 5216; five ticks later "Nope, nothing here."
   with seq 2113, or the message box "Aha! You find some trousers!" (731-815; found on the seventh search).
 - Bonafido's whistles: a held message box with the emote and an area sound (radius 10), moving on by itself:
@@ -110,8 +117,8 @@ fade out and a black screen, and the scare ended (tabs and camera back, tol_prog
 plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death
 mid-scene (ours: none captured) lets the scene go, with its timers, and the scene plays again.
 
-The scenes' timers follow rsprox.net recording 1002189, the public one: the hand-off fades a tick after "Wait! What
-about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
+The scenes' timers follow Bandit-HaxUnit's local rsprox recording 1002189 (revision 242): the hand-off fades a tick
+after "Wait! What about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
 the copy three on and moves tol_prog to 11 two after that (9290-9296); the scare fades on its continue's tick and ends
 three on (9672-9675). The user's TowerOfLife.bin has the same gaps after every fade but differs by a tick on two
 continues (recorded differences): Flee fades on its continue's tick (2867), the scare a tick after it (3384 -> 3385).
@@ -136,6 +143,9 @@ for my fellow alchemists and I!" (capture: "...and me!"), "What a keen eye this 
 eye you have!"), "6 rivets, 4 metal pipes and 5 metal rings." (capture: "pipes, and 5"), and lines the Wiki splits
 in two that the capture shows in one box.
 
+Bandit-HaxUnit's local rsprox recordings 1002189 and 1002285 (revision 242) have the boots on three of four
+attempts; the Wiki's flat 1 in 4 is kept.
+
 ## Not in the transcript data
 
 The capture has these talks, which the dialogue data does not; the plugin plays the nearest transcript variant:
@@ -149,6 +159,7 @@ belong in osrsreboxed-db's dialogue corrections.
 ## Ours
 
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
+- Banked boots count as owned.
 - Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.
 - A cage bar stops at size 4; a full pressure pipe ignores another raise.

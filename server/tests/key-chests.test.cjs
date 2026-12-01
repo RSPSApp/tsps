@@ -384,6 +384,9 @@ test("opening the moon key chest: sound 77 and the unlock line, then sound 76, t
   ticks(1, registered);
   assert.deepEqual(registered, [openLoc, closed]);
   assert.equal(player.attributes.get(Chests.OPENING_ATTRIBUTE), false);
+  // The league's two moon chest tasks read the chest's data key (its in-game name is just "Chest").
+  const opened = events.filter(([name]) => name === "chests:opened").map(([, payload]) => [payload.chest, payload.key]);
+  assert.deepEqual(opened.at(-1), ["Chest", "moon"]);
 });
 
 test("the moon key chest's splinters and huasca seeds don't count towards the collection log; its other loot does", () => {

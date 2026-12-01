@@ -491,7 +491,13 @@ function craftOurania(player) {
       objectId: OURANIA_ALTAR,
       essenceIds: [...essenceIds],
     });
+    reportDaeyalt(player, [...essenceIds]);
   }
+}
+
+/** "runecrafting:daeyalt-used" { player }: runes were just bound from daeyalt essence. */
+function reportDaeyalt(player, essenceIds) {
+  if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
 /**
@@ -634,6 +640,7 @@ function handleCraftRunes(event) {
       essenceIds: craftedEssenceIds,
       altarId: event.objectId,
     });
+    reportDaeyalt(player, craftedEssenceIds);
   }
 
   event.handled = true;

@@ -210,8 +210,16 @@ export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | undef
     return canvas;
 }
 
+/** The ground a league character may not enter yet, for the world map's shading. */
+let leagueLockedAreas: Array<[number, number, number, number]> = [];
+
+export function getLeagueLockedAreas(): ReadonlyArray<[number, number, number, number]> {
+    return leagueLockedAreas;
+}
+
 /** A new connection clears the old world's overlays, including legacy worlds without datasets. */
 export function clearWorldOverlays(): void {
+    leagueLockedAreas = [];
     mapWarpActions.clear();
     if (customModIcons.size > 0) {
         customModIcons.clear();
@@ -266,6 +274,10 @@ export function loadFromPayload(payload: {
                 replaceDefinitionArchives(dataset.rows);
                 break;
             }
+            case "leagueLockedAreas":
+                leagueLockedAreas = (dataset.rows as unknown[]).filter((row): row is [number, number, number, number] =>
+                    Array.isArray(row) && row.length === 4 && row.every(Number.isInteger));
+                break;
             case "leagueTasks":
                 tasksByStructId = new Map();
                 tasksByTaskId = new Map();

@@ -77,10 +77,19 @@ Real objects, NPCs and paths, driven from scripts; nothing below was skipped unl
 
 Cheats used in those runs: infinite health (so one player in Ba-Ba's pit with Mind the Gap lived, and was moved out with `::tele`), and `::toaskippuzzle`, `::toaskiptowarden`, `::toaskiptoreward` where a run only needed later rooms.
 
+### Played over the agent MCP (1 December 2026)
+
+Main `e6966ec8a`, played from scripts with real objects and interface clicks. The agent MCP's login reply carries no messages, so login lines were read from a temporary log in the built server.
+
+- **Rejoin (party of two):** a logout and a dropped connection in the Nexus rejoined with no death. A logout during the Apmeken challenge counted a death, and the player came back at the room's spawn as a ghost (the barrier refused: "A mysterious force prevents you from doing that."). "You rejoin your party in the Tombs of Amascut." was seen after a dropped connection.
+- **Escape crystal, Auto-afk:** armed at the default 30 seconds, it fired on a hit in the Apmeken challenge while the player stood idle, used up one crystal and moved them to the lobby.
+- **Escape crystal, ring of life:** worn, it fired at 8 of 99 Hitpoints, used up one of the worn stack and moved the player out. The hit was a Dwarven rock cake's Guzzle, not an enemy's.
+- **Login lines:** the crystal's line after logging out with one in the Apmeken room once the challenge had started (from outside the barrier), and the retrieval chest's line after a solo logout mid-challenge with Try Again on. The chest returned the stored item and then gave its empty line. No fee was charged for it, so paying a fee wasn't checked.
+
+RSProx's decoded game text has no rejoin or escape crystal line. It has the retrieval chest's lobby line (227/01753 tick 5089), which matches ours.
+
 ### Still unverified
 
-- The retrieval chest's line and the crystal's line at login: the player is moved and the items are handled correctly, but the agent MCP's login reply carries no messages at all, so neither line was seen.
-- The Auto-afk and ring-of-life modes of the escape crystal.
 - Full-length fights other than Zebak, and Normal or Expert with a real death invocation beyond Hardcore.
 
 **Still only from Near-Reality or OpenRune:**
@@ -134,13 +143,13 @@ Checked against OpenRune-Server #274, which was built against a live capture, wi
 
 **Enraged** (below 25%) he becomes `TOA_ZEBAK_ENRAGED` (11732), with the enraged attack animations (9622/9623 melee, 9626/9627 ranged) and the enraged rising projectiles (2177/2179). RuneLite names them for the enrage; OpenRune uses the enraged melee only.
 
-**Not done:** acid that ramps up the longer you stand in it (the Wiki describes it; neither source gives numbers), and the volley's split and impact sounds (RuneLite doesn't name sound ids).
+**Not done:** acid that ramps up the longer you stand in it (the Wiki describes it; neither source gives numbers).
 
 ## Simplifications
 
-- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762; rejoin not yet played).
+- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).
 - **Restart recovery:** logging in inside the tombs without an active raid returns you to the lobby. The raid exit also returns stranded players to the lobby.
-- **Scoreboard:** the burial chamber scoreboard (44942) isn't implemented; the lobby one shows only personal records.
+- **Lobby scoreboard** (46071, interface 775): personal records only; the world columns show "-" (no world-wide records).
 
 ## Checked against the Wiki and the cache
 
@@ -191,13 +200,12 @@ The first version was written without access to the Wiki or the cache, so it fol
   - How OSRS hands the item over isn't known, so the unique then joins the finder's loot in the reward interface (771). The opened sarcophagus's Search reopens it.
   - An unopened sarcophagus's unique is kept (persisted) and comes out of the lobby chest.
 - **The vault's chests:** each party slot has its own chest (`TOA_VAULT_CHEST_LOC0`–`7`, varbits 14356–14360 and 14370–14372). A player sees their own chest as theirs (2) or emptied (4), and the others as someone else's; another player's chest won't open for them.
-- **The burial chamber's scoreboard** (`toa_vault_scoreboard`, Read): rsprox 227/01852, 00581, 01753 and 01845 show it opening this raid's summary, `toa_raid_summary` (482), not the lobby's records board. It shows the nine room times (the Wardens' phases together), the challenge total (their sum) and overall total, the active invocations and the raid level. Script 6590 then adds one row per member, most damage dealt first (every recording orders them so; the reader also dealt the most in each, so reader-first can't be ruled out): name, damage dealt, damage taken, deaths, title struct, -1, rank, party size and whether it is the reader. The titles ("The Brawler", "The Leech": structs with param 1525) are left as -1, which the script draws as "-", because how a member earns each one isn't recorded.
+- **The burial chamber's scoreboard** (`toa_vault_scoreboard`, Read): rsprox 227/01852, 00581, 01753 and 01845 show it opening this raid's summary, `toa_raid_summary` (482), not the lobby's records board. It shows the nine room times (the Wardens' phases together), the challenge total (their sum) and overall total, the active invocations and the raid level. Script 6590 then adds one row per member, most damage dealt first (every recording orders them so; the reader also dealt the most in each, so reader-first can't be ruled out): name, damage dealt, damage taken, deaths, title struct, -1, rank, party size and whether it is the reader. The titles ("The Brawler", "The Leech": structs with param 1525) are awarded by the Wiki's table; which of several earned titles is shown is an estimate (`Summary.*`). A member with none gets -1, drawn as "-".
 - **Moving NPCs:** Zebak's waves and jugs, Akkha's unstable orbs, Ba-Ba's boulders and the moving Wardens move with collision off, as in Near-Reality. Before, the route finder couldn't move them over tiles the map blocks.
 
 **Still open:**
 - **Akkha's damage:** the Wiki's infobox gives a max hit of 55, and the plugin uses 22 for every style. 22 x 2.5 (the +150% damage cap) is exactly 55, so the 55 may be the capped value.
 - **Impact graphics:** a few use generic graphics where the cache has dedicated ToA ones. Zebak's are settled: OpenRune's capture-based volley also lands with `FIREBLAST_IMPACT` / `DARKBOW_SMOKE_ARROW_IMPACT`, and `ZEBAK_MAGE_SPLIT` / `ZEBAK_RANGED_SPLIT` are the bursts.
-- **Sound ids:** RuneLite has no names for them.
 - **Unnamed cache entries:** these keep their numeric constants: Warden charging orb 11769, hidden Warden 11765, departing spirit 11829, blade objects 45748/45749, platform 45606, siphon block 26209.
 
 ### Party panel

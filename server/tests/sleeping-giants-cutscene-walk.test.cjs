@@ -46,6 +46,8 @@ async function introWalk(t, inputs, ticks = 14, woahInputs = null) {
   });
   PM.emitCustomEvent("npc-dialogue:hook", { player: p, hook: "quest:sleeping-giants:start" });
   PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId: core.NpcIdentifiers.KOVAC, stepId: "Y4oYGg", kind: "dialogue" });
+  // The fade out; the cutscene starts two ticks after the last continue, and the walk's ticks count from there.
+  for (let tick = 0; tick < 2; tick++) { core.World.process(); session.flushPackets(); }
   const ys = [];
   for (let tick = 0; tick < ticks; tick++) {
     if (inputs[tick]) await c.dispatch(inputs[tick]);

@@ -660,18 +660,23 @@ export class SceneRaycaster {
                         const groundY = this.sampleHeightAt(centerX, centerZ, level | 0);
                         let entityX = (anchorWorldX << 7) + (sizeX << 6);
                         let entityZ = (anchorWorldY << 7) + (sizeY << 6);
-                        if ((packedTypeRot & 0x3f) === LocModelType.WALL_DECORATION_OUTSIDE) {
+                        const rawType = packedTypeRot & 0x3f;
+                        const diagonalOffset =
+                            rawType === LocModelType.WALL_DECORATION_DIAGONAL_OUTSIDE ||
+                            rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE;
+                        if (rawType === LocModelType.WALL_DECORATION_OUTSIDE || diagonalOffset) {
                             // Match SceneBuilder's wall decoration placement.
                             let displacement = 16;
                             const wallIndex = locTypeRots.findIndex((packed) => (packed & 0x3f) <= LocModelType.WALL_RECT_CORNER);
                             if (wallIndex >= 0) {
                                 displacement = this.osrsClient.locTypeLoader.load(locIds[wallIndex]).decorDisplacement;
                             }
-                            entityX += displacement * [1, 0, -1, 0][rawRotation];
-                            entityZ += displacement * [0, -1, 0, 1][rawRotation];
+                            if (diagonalOffset) displacement = (displacement / 2) | 0;
+                            entityX += displacement * (diagonalOffset ? [1, -1, -1, 1] : [1, 0, -1, 0])[rawRotation];
+                            entityZ += displacement * (diagonalOffset ? [-1, -1, 1, 1] : [0, -1, 0, 1])[rawRotation];
                         }
 
-                        const tHit = this.intersectLocModel(
+                        let tHit = this.intersectLocModel(
                             ray,
                             maxDistance,
                             locType,
@@ -689,6 +694,18 @@ export class SceneRaycaster {
                                 locType.id | 0,
                             ),
                         );
+                        if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
+                            // SceneBuilder draws a second, opposite-facing model for shape 8.
+                            const oppositeHit = this.intersectLocModel(
+                                ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
+                                entityX, entityZ, groundY,
+                                this.animatedLocAt(map, locId, level,
+                                    entityX - (baseX << 7), entityZ - (baseY << 7), locType.id | 0),
+                            );
+                            if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {
+                                tHit = oppositeHit;
+                            }
+                        }
                         if (tHit === undefined) continue;
 
                         hits.push({
@@ -1044,8 +1061,14 @@ export class SceneRaycaster {
             modelType = LocModelType.NORMAL;
             modelRotation = (rawRotation + 4) & 0x7;
         }
-        if (modelType === LocModelType.WALL_DECORATION_OUTSIDE) {
+        if (rawType >= LocModelType.WALL_DECORATION_OUTSIDE &&
+            rawType <= LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
             modelType = LocModelType.WALL_DECORATION_INSIDE;
+            if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_INSIDE) {
+                modelRotation = ((rawRotation + 2) & 3) + 4;
+            } else if (rawType !== LocModelType.WALL_DECORATION_OUTSIDE) {
+                modelRotation = rawRotation + 4;
+            }
         }
         return { modelType, rawRotation, modelRotation };
     }

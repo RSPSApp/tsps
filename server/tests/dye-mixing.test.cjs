@@ -73,6 +73,23 @@ test("a lower-slot dye used on a higher-slot one: the result takes the first fre
   assert.deepEqual([t.at(7), t.at(8)], [obj("orangedye"), -1]);
 });
 
+test("a cape takes another colour's dye: the new cape in the dye's slot, 2.5 XP, live's line (rsprox 1098 t30521)", () => {
+  const t = player({ 3: "purpledye", 8: "red_cape" });
+  const xp = () => t.p.getSkillManager().getExperience(core.Skill.CRAFTING);
+  const before = xp();
+  assert.equal(use(t.p, 3, 8), true);
+  assert.deepEqual([t.at(3), t.at(8)], [1029, -1]);
+  assert.ok(t.messages.some((line) => String(line).includes("You dye the red cape purple.")), JSON.stringify(t.messages));
+  assert.ok(xp() > before, "Crafting XP");
+});
+
+test("a cape used on the dye works too, and its own colour does nothing", () => {
+  const t = player({ 0: "red_cape", 1: "orangedye", 2: "reddye", 3: "red_cape" });
+  assert.equal(use(t.p, 3, 2), false);
+  assert.equal(use(t.p, 0, 1), true);
+  assert.deepEqual([t.at(0), t.at(1), t.at(2), t.at(3)], [-1, 1031, obj("reddye"), obj("red_cape")]);
+});
+
 test("two of the same dye, or a secondary dye, mix into nothing", () => {
   const t = player({ 0: "reddye", 1: "reddye", 2: "orangedye", 3: "bluedye" });
   assert.equal(use(t.p, 0, 1), false);

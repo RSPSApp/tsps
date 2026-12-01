@@ -1,92 +1,82 @@
 /**
  * Troubled Tortugans (members).
  *
- * The words come from the "Troubled Tortugans" transcript page (npc-dialogues.json),
- * plus object-interaction lines the wiki has no transcript for. Floopa's Injured
- * Tortugan (14990) exists in npc-spawns.json only at Elder Raley's home, so the
- * Remote Island one is owner-spawned; the two fight NPCs (cave Gryphon 15009 and
- * the Little Pearl Shellbane gryphon 15010) are owner-spawned too.
+ * The words come from the "Troubled Tortugans" transcript page (npc-dialogues.json). Message
+ * boxes, object messages, timings, tiles, journal and varbits follow RSProx capture 235/3456,
+ * a complete playthrough. The lair is in ../troubledtortugans/Cave, the Little Pearl in
+ * ../troubledtortugans/Pearl.
  *
- * Stages: the stage lives in varbit 18321 "tt" (varp 4961 bits 0-5) and follows
- * the decoded capture 3456 exactly: 2 started, 4 bandages made, 6 bandages used,
- * 7 Floopa introduced, 8 she boards, 10 docks, 12 disembarked, 13 Elder Korel,
- * 14 sent to Raley, 16 Elder Raley met, 18 repairs given, 20 repairs done, 22
- * tracking, 24 trail found, 26 unblock the cave, 28 cave cleared/Enter available,
- * 30 fighting the cave Gryphon, 32 cave Gryphon dead, 34 Little Pearl briefing,
- * 36 reached the Little Pearl, 38 Shellbane dead, 40 Korel talked, 42 leaving the
- * Pearl, 44 complete. The cache object transforms corroborate the tracking values: the
- * Monument only offers Inspect at 22-28 (base loc 58445 -> 58446), the tracking
- * plants and rockslides at 24-28 (58449..58470), and the cave flips from Unblock
- * to Enter at 27 (58439 -> 58440/58441).
+ * Stages (varbit 18321 "tt", varp 4961 bits 0-5): 2 started, 4 first talk done, 6 bandages
+ * used, 7 Floopa introduced, 8 she will board, 10 aboard, 12 docked, 13 Floopa sent to
+ * Raley, 14 allowed to stay, 16 Raley met, 18 repairs given, 20 repairs done, 22 tracking,
+ * 24 trail found, 26 lair found, 28 lair cleared, 30 inside, 32 Gryphon dead, 34 Little
+ * Pearl news, 36 arrival cutscene, 38 Shellbane fight, 40 Shellbane dead, 42 Korel told,
+ * 44 complete.
  *
- * Repairs use the sibling varbits of varp 4961: 18327-18332 (1 = Repair option
- * visible, 2 = repaired) and 18333 for the free shield. Tracking publishes
- * 18322-18326 as each trail step is found (capture 3456 sets 0 -> 1 in order
- * and clears them on completion). Their values are persisted in
- * "troubled-tortugans:*" attributes and re-sent on login and on
- * player:bootstrap-complete, because the runtime only re-sends the stage.
+ * Other varbits: 18322-18326 the five tracking finds, 18327-18332 the six repairs (1 Repair
+ * shown, 2 repaired), 18333 the free shield (1 offered, 2 given; Blunn then trades) and
+ * 18337 Floopa in Raley's house (1 injured, 2 recovered). The NPCs that come and go are cache
+ * multinpcs on these, spawned from npc-spawns.json.
  *
- * Rewards (OSRS Wiki): 1 Quest point, 10,000 Sailing XP and 8,000 Slayer XP
- * (the quest DB row 7106 stores 100000/80000, i.e. the usual x10), plus access
- * to the Great Conch and the ability to fight gryphons.
+ * Rewards (OSRS Wiki and the captured scroll): 1 Quest point, 10,000 Sailing XP, 8,000
+ * Slayer XP, the Great Conch.
  *
- * Gaps/approximations:
- * - Pandemonium completion is checked through the public quest:is-complete event;
- *   the six skill levels follow Quest Helper (Slayer/Construction/Sailing/Hunter
- *   unboosted, Woodcutting/Crafting boostable).
- * - The boat journey's at-sea Floopa variants and the boat-driven Little Pearl
- *   arrival/cutscene use the recorded timed moves and coordinate rotations.
- * - The shield's cape-slot equip gate and weight are not enforced; the Shellbane
- *   specials, shield block animation/hit reduction and the cutscene are implemented.
- * - Object repair/shake/chop lines and the monument "tracks" line are not in the
- *   wiki transcript, so they are short functional messages; all dialogue text is
- *   the wiki page's.
- * - Jatoba trees are chopped through the Woodcutting plugin's axe helper (no
- *   Woodcutting XP is given for them; the tree has no shared-tree entry).
- * - Repair materials (Seaweed, 6 Tortugan scutes, 6 Sea shells) are re-registered
- *   owner-only for quest players because ground-items.json predates Sailing; the
- *   exact OSRS spawn network is not reproduced.
+ * Gaps:
+ * - Pandemonium completion is checked through the public quest:is-complete event; the six
+ *   skill levels follow Quest Helper (Slayer/Construction/Sailing/Hunter unboosted,
+ *   Woodcutting/Crafting boostable).
+ * - The quest cave Gryphon has no knockback special (the Wiki's; not in the capture).
+ * - The Shellbane specials are the post-quest boss's, which the capture's whirlwinds match.
+ * - The at-sea Floopa lines were not recorded.
  */
-const CameraShake = require("../../interface/CameraShake.plugin");
-
 const Saws = require("../../items/Saws");
 
 module.exports = function registerTroubledTortugansQuest(api) {
   const {
+    ActionDialogue,
     Animation,
-    Equipment,
+    DialogueChainBuilder,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     Skill,
+    StatementDialogue,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const woodcutting = require("../../skills/Woodcutting.plugin.js");
+  const createTortugansLair = require("../troubledtortugans/Cave.TroubledTortugans");
+  const createTortugansPearl = require("../troubledtortugans/Pearl.TroubledTortugans");
+  const { journalLines } = require("../troubledtortugans/Journal.TroubledTortugans");
 
-  // NPCs (cache ids; NpcIdentifiers comments). The island spawn uses the base
-  // 14986, whose cache transform publishes 14990/14991/14992 by stage.
-  const ISLAND_TORTUGAN_RAW_NPC_ID = 14986; // tt_floopa_injured, multinpc 14990
-  const ELDER_KOREL_DOCKS_RAW_NPC_ID = 14995; // tt_korel_conch_docks, multinpc 14998
+  // NPCs (cache ids). Several are multinpcs: a click reports the transformed id, the entity
+  // keeps the spawned base id.
+  const ISLAND_TORTUGAN_RAW_NPC_ID = 14986; // tt_floopa_island, multinpc 14990-14992
+  const BOAT_FLOOPA_NPC_ID = 14987; // tt_floopa_boat, on the player's deck at sea
+  const DOCK_FLOOPA_NPC_ID = 14988; // tt_floopa_conch_docks, shown at stage 12
+  const HOUSE_FLOOPA_NPC_ID = 14989; // tt_floopa_conch_house, by varbit 18337
   const INJURED_TORTUGAN_NPC_IDS = new Set([
     ISLAND_TORTUGAN_RAW_NPC_ID,
-    NpcIdentifiers.INJURED_TORTUGAN, // 14990, island and Floopa at Elder Raley's
+    NpcIdentifiers.INJURED_TORTUGAN, // 14990
     NpcIdentifiers.INJURED_TORTUGAN_2, // 14991
   ]);
   const FLOOPA_NPC_IDS = new Set([
+    HOUSE_FLOOPA_NPC_ID,
     NpcIdentifiers.FLOOPA, // 14992
     NpcIdentifiers.FLOOPA_2, // 14993
     NpcIdentifiers.FLOOPA_3, // 14994
     NpcIdentifiers.FLOOPA_4, // 15012
   ]);
   const KOREL_NPC_IDS = new Set([
-    ELDER_KOREL_DOCKS_RAW_NPC_ID, // 14995, docks base spawn
-    NpcIdentifiers.ELDER_KOREL, // 14998, docks content id
-    NpcIdentifiers.ELDER_KOREL_2, // 14999, Little Pearl
-    NpcIdentifiers.ELDER_KOREL_3, // 15000
+    14995, 14996, 14997, // docks, Raley's house, Little Pearl multinpcs
+    NpcIdentifiers.ELDER_KOREL, // 14998
+    NpcIdentifiers.ELDER_KOREL_2, // 14999
+    NpcIdentifiers.ELDER_KOREL_3, // 15000, after the Shellbane
   ]);
   const RALEY_NPC_IDS = new Set([NpcIdentifiers.ELDER_RALEY]); // 15002
+  const HUBBER_NPC_IDS = new Set([15003, 15005]);
+  const ROOT_NPC_IDS = new Set([15006, 15008]);
   const BLUNN_NPC_IDS = new Set([
     NpcIdentifiers.ELDER_BLUNN, // 14837
     NpcIdentifiers.ELDER_BLUNN_2, // 14838, trade variant
@@ -96,15 +86,6 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const COCO_NPC_IDS = new Set([NpcIdentifiers.ELDER_COCO, NpcIdentifiers.ELDER_COCO_2]); // 14828/14829
   const MAG_NPC_IDS = new Set([NpcIdentifiers.MAG, NpcIdentifiers.MAG_2]); // 14840/14841
   const REGGLE_NPC_IDS = new Set([NpcIdentifiers.ELDER_REGGLE, NpcIdentifiers.ELDER_REGGLE_2]); // 14843/14844
-  const GRYPHON_NPC_ID = NpcIdentifiers.GRYPHON_3; // 15009, quest cave Gryphon
-  const SHELLBANE_NPC_ID = NpcIdentifiers.SHELLBANE_GRYPHON_2; // 15010, Little Pearl boss
-  const BOAT_FLOOPA_NPC_ID = 14987; // tt_floopa_boat, on the player's deck at sea
-  const DOCK_FLOOPA_NPC_ID = 14988; // tt_floopa_conch_docks, Great Conch arrival
-  const PEARL_SAILOR_NPC_ID = NpcIdentifiers.SAILOR_12; // 15001, captured cutscene sailor
-  const PEARL_KOREL_NPC_ID = NpcIdentifiers.ELDER_KOREL_2; // 14999
-  const PEARL_KOREL_DONE_NPC_ID = NpcIdentifiers.ELDER_KOREL_3; // 15000, Talk-to after Shellbane
-  const PEARL_HUBBER_NPC_ID = NpcIdentifiers.ELDER_HUBBER_2; // 15004
-  const PEARL_ROOT_NPC_ID = NpcIdentifiers.ELDER_ROOT_2; // 15007
 
   // Items (cache ids; ItemIdentifiers comments).
   const SEAWEED_ITEM_ID = ItemIdentifiers.SEAWEED; // 401
@@ -117,28 +98,34 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const JATOBA_LOGS_ITEM_ID = ItemIdentifiers.JATOBA_LOGS; // 32902
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
 
-  // Quest objects. The repaired walls/stalls/crates and the tracking scenery are
-  // cache multi-locs whose placed ids have no cache names (null), so the base
-  // placement ids are constants here: base -> resolved by the quest varbits.
-  const KRILL_STALL_OBJECT_ID = 58420; // varbit 18327 -> 58428/58429 (Repair)/57943
-  const COCO_STALL_OBJECT_ID = 58421; // varbit 18331 -> 58426/58427 (Repair)/57947
-  const STROM_CRATE_OBJECT_ID = 58422; // varbit 18330 -> 58430/58431 (Repair)/58432
-  const COCO_CRATE_OBJECT_ID = 58423; // varbit 18332 -> 58433/58434 (Repair)/58435
-  const KRILL_WALL_OBJECT_ID = 58424; // varbit 18328 -> 58436/58437 (Repair)/58438
-  const STROM_WALL_OBJECT_ID = 58425; // varbit 18329 -> 58436/58437 (Repair)/58438
-  const CAVE_ENTRANCE_OBJECT_ID = 58439; // varbit 18321 -> 58440 Unblock/58441 Enter
-  const CAVE_EXIT_OBJECT_ID = 58442; // "Cave exit", Exit
-  const MONUMENT_OBJECT_ID = 58445; // 58446 Inspect at stages 22-28
-  const TRACK_PLANT_OBJECT_IDS = new Set([58449, 58452, 58455, 58458, 58461, 58464]);
-  const TRACK_ROCKSLIDE_OBJECT_IDS = new Set([58467, 58470]);
-  const TRACK_OBJECT_IDS = new Set([...TRACK_PLANT_OBJECT_IDS, ...TRACK_ROCKSLIDE_OBJECT_IDS]);
-  const PALM_OBJECT_IDS = new Set([58415, 58416, 58417]); // islands palms, Shake
-  const JATOBA_TREE_OBJECT_IDS = new Set([58555]);
+  // Quest objects. The repaired walls/stalls/crates are cache multi-locs whose placed ids
+  // have no cache names, so the base placement ids are constants here.
+  const KRILL_STALL_OBJECT_ID = 58420; // varbit 18327
+  const COCO_STALL_OBJECT_ID = 58421; // varbit 18331
+  const STROM_CRATE_OBJECT_ID = 58422; // varbit 18330
+  const COCO_CRATE_OBJECT_ID = 58423; // varbit 18332
+  const KRILL_WALL_OBJECT_ID = 58424; // varbit 18328
+  const STROM_WALL_OBJECT_ID = 58425; // varbit 18329
+  const QUEST_GRYPHON_NPC_IDS = new Set([15009, 15010]); // the lair's and the Little Pearl's
+  const PALM_OBJECT_IDS = new Set([58415, 58416, 58417]); // island palms, Shake
+  const WEST_CAVE_OBJECT_ID = 57908; // the west gryphon caves, shut until the quest is done
+  // The five finds in order (capture 3456): other plants and rockslides show nothing.
+  const TRAIL = [
+    { objectId: 58445, x: 3167, y: 2410 }, // the monument in town
+    { objectId: 58455, x: 3128, y: 2423 },
+    { objectId: 58467, x: 3127, y: 2447 },
+    { objectId: 58461, x: 3137, y: 2468 },
+    { objectId: 58461, x: 3151, y: 2474 },
+  ];
+  const MONUMENT_OBJECT_ID = TRAIL[0].objectId;
+  const ROCKSLIDE_OBJECT_IDS = new Set([58467, 58470]);
+  // Every tracking plant and rockslide; other quests' plants of the same name are not ours.
+  const TERRAIN_OBJECT_IDS = new Set([58449, 58452, 58455, 58458, 58461, 58464, ...ROCKSLIDE_OBJECT_IDS]);
 
-  // Varbits ("tt" family, varp 4961).
+  // Varbits ("tt" family).
   const VARP_TROUBLED_TORTUGANS = 4961; // "tt" stage and repair bits
   const VARBIT_STAGE = 18321; // "tt", bits 0-5
-  const VARBIT_TRAIL = [18322, 18323, 18324, 18325, 18326]; // hunting trail 1-5, bits 6-15
+  const VARBIT_TRAIL = [18322, 18323, 18324, 18325, 18326]; // hunting trail 1-5
   const VARBIT_REPAIR_KRILL_STALL = 18327;
   const VARBIT_REPAIR_KRILL_WALL = 18328;
   const VARBIT_REPAIR_STROM_WALL = 18329;
@@ -146,8 +133,12 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const VARBIT_REPAIR_COCO_STALL = 18331;
   const VARBIT_REPAIR_COCO_CRATES = 18332;
   const VARBIT_FREE_SHIELD = 18333;
+  const VARBIT_FLOOPA_HOUSE = 18337; // floopa_conch_vis
+  const VARBIT_BOARDED_BOAT = 19136;
+  const SHIELD_OFFERED = 1;
+  const SHIELD_GIVEN = 2;
 
-  // RuneLite Quest Helper's pinned stage map for varbit 18321 (values 2..42).
+  // Varbit 18321 values, as the capture sets them.
   const STAGE_STARTED = 2;
   const STAGE_BANDAGES_MADE = 4;
   const STAGE_BANDAGES_USED = 6;
@@ -163,18 +154,13 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const STAGE_TRACKING = 22;
   const STAGE_TRAIL_FOUND = 24;
   const STAGE_UNBLOCK_CAVE = 26;
-  const STAGE_CAVE_OPEN = 28; // cave cleared, Enter available
-  const STAGE_GRYPHON_FIGHT = 30;
   const STAGE_GRYPHON_DEAD = 32;
   const STAGE_PEARL_BRIEFED = 34;
-  const STAGE_PEARL_ARRIVED = 36;
-  const STAGE_SHELLBANE_DEAD = 38;
-  const STAGE_KOREL_PEARL_TALKED = 40;
-  const STAGE_LEAVING_PEARL = 42;
-  const STAGE_COMPLETE = 44; // capture 3456: 42 -> 44 on the final line
+  const STAGE_SHELLBANE_DEAD = 40;
+  const STAGE_KOREL_PEARL_TALKED = 42;
+  const STAGE_COMPLETE = 44;
 
-  const TRAIL_STEPS = 5; // monument + 4 terrain finds
-  const REPAIR_XP = 80; // per repair, OSRS Wiki
+  const REPAIR_XP = 80; // per repair (captured, and the OSRS Wiki)
   const SAILING_REWARD_XP = 10000; // OSRS Wiki
   const SLAYER_REWARD_XP = 8000; // OSRS Wiki
 
@@ -194,6 +180,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const TRAIL_ATTRIBUTE = "troubled-tortugans:trail";
   const FREE_SHIELD_ATTRIBUTE = "troubled-tortugans:free-shield";
   const STAGE_VERSION_ATTRIBUTE = "troubled-tortugans:stage-v2";
+  const PEARL_STAGES_ATTRIBUTE = "troubled-tortugans:stage-v3";
 
   // Variant slugs (transcript page).
   const V_START = "part-1-talking-to-injured-tortugan";
@@ -204,18 +191,21 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const V_ARRIVAL_AGAIN = "part-1-arrival-at-the-great-conch-talking-to-korel-again";
   const V_RALEY_MEET = "part-2-talking-to-floopa-or-elder-raley";
   const V_RALEY_REPAIRS = "part-2-talking-to-floopa-or-elder-raley-talking-to-elder-raley-again";
+  const V_REPAIRS_DONE = "part-2-finishing-repairs";
   const V_RALEY_TRACK = "part-2-talking-to-floopa-or-elder-raley-2";
   const V_RALEY_TRACK_AGAIN = "part-2-talking-to-floopa-or-elder-raley-talking-to-elder-raley-again-2";
   const V_FLOOPA_AGAIN = "part-2-talking-to-floopa-or-elder-raley-talking-to-floopa-again";
   const V_FLOOPA_REST = "part-2-talking-to-floopa-or-elder-raley-talking-to-floopa-again-2";
   const V_KOREL_TOURIST = "part-2-talking-to-floopa-or-elder-raley-talking-to-elder-korel";
   const V_PEARL_BRIEF = "part-3-talking-to-elder-korel-elder-raley-or-floopa";
+  const V_PEARL_KOREL_HURRY = "part-3-talking-to-elder-korel-elder-raley-or-floopa-talking-to-elder-korel-again";
+  const V_PEARL_RALEY_HURRY = "part-3-talking-to-elder-korel-elder-raley-or-floopa-talking-to-elder-raley-again";
   const V_PEARL_HURRY_FLOOPA = "part-3-talking-to-elder-korel-elder-raley-or-floopa-talking-to-floopa-again";
   const V_KOREL_PEARL = "part-3-talking-to-elder-korel";
   const V_KOREL_PEARL_AGAIN = "part-3-talking-to-elder-korel-talking-to-elder-korel-again";
+  const V_HUBBER = "part-3-talking-to-elder-hubber";
+  const V_ROOT = "part-3-talking-to-elder-root";
   const V_FINAL = "part-3-talking-to-floopa-or-elder-raley";
-  const V_TERRAIN = "part-3-tracking-the-gryphon-inspecting-terrain";
-  const V_CAVE = "part-3-tracking-the-gryphon-entering-the-cave";
   const V_EAST_CAVE = "part-1-arrival-at-the-great-conch-attempting-to-enter-the-east-gryphon-caves";
   const V_BLUNN_SHIELD = "part-3-talking-to-elder-blunn";
   const V_BLUNN_RETRY = "part-3-talking-to-elder-blunn-talking-to-elder-blunn-after-failing-to-take-the-shield";
@@ -229,124 +219,71 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const V_COCO_BUSY = "part-1-arrival-at-the-great-conch-talking-to-elder-coco";
   const V_COCO_WELCOME = "part-2-talking-to-floopa-or-elder-raley-talking-to-elder-coco";
   const V_COCO_THANKS = "part-2-finishing-repairs-talking-to-elder-coco";
-  const V_PEARL_ARRIVE = "part-3-upon-arriving-at-the-little-pearl";
   const V_FLOOPA_AT_SEA = "part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-whilst-at-sea";
   const V_FLOOPA_CLOSE = "part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-when-close-to-the-island";
   const V_FLOOPA_GANGPLANK = "part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-near-the-gangplank";
 
-  // Condition step ids on the page (research pack).
+  // Condition step ids on the page.
   const COND_START_REQUIREMENTS = "I3ziiG";
   const COND_LIST_INVENTORY_FULL = "-XPhbk";
   const COND_HAS_LIST = "jh9OIt";
   const COND_NO_LIST = "O3HP_w";
-  const COND_PLANT_TRACKS = "2DTdAY";
-  const COND_ROCKSLIDE_TRACKS = "gC7t1D";
-  const COND_NO_TRACKS = "0keXDh";
-  const COND_HAS_AXE = "Qmm2Q9";
-  const COND_NO_AXE = "0nQvSc";
   const COND_SHIELD_ROOM = "nU5GwF";
   const COND_SHIELD_NO_ROOM = "5n9wu4";
 
-  // Action/message step ids whose side effects this plugin performs.
+  // Message step ids whose side effects and boxes this plugin performs.
+  const ACTION_BANDAGES_USED = "MmWC3M"; // "You use the bandages to patch up the injured tortugan."
   const ACTION_FLOOPA_HEADS_HOME = "bRB9K_"; // "Floopa heads over to Elder Raley's home."
   const ACTION_LIST_GIVEN = "8dFZ4e"; // "Elder Raley gives you the list of repairs..."
   const ACTION_LIST_REPLACED = "mhOS7H"; // "...gives you a list of repairs..."
+  const ACTION_LIST_NO_ROOM = "C6NYoC";
   const ACTION_SHIELD_GIVEN = "D0cMlA"; // "Elder Blunn gives you a tortugan shield."
   const ACTION_SHIELD_GIVEN_AGAIN = "CE8o3_"; // same, after a failed hand-out
-  const ACTION_CAVE_CLEARED = "_IAdC-"; // "You use your axe to clear a path..."
-  const ACTION_PEARL_CUTSCENE = "vF0eLx"; // "A cutscene begins..."
+  const ACTION_SHIELD_NO_ROOM = "R4-mny";
 
-  // Repair table: placement id, its varbit, its persisted bit, materials.
+  // The six repairs in the order the list of repairs gives them (capture 3456).
+  const WALL = "two tortugan scutes and two sets of jatoba logs";
+  const STALL = "a sea shell, a tortugan scute and two sets of jatoba logs";
+  const CRATE = "two sea shells and a set of jatoba logs";
+  const repair = (objectId, varbit, bit, name, noun, need, [scutes, shells, logs]) =>
+    ({ objectId, varbit, bit: 1 << bit, name, noun, need, scutes, shells, logs });
+  // `bit` is the saved repairs mask's, which older saves keep.
   const REPAIRS = [
-    { objectId: KRILL_STALL_OBJECT_ID, varbit: VARBIT_REPAIR_KRILL_STALL, bit: 1 << 0, label: "the fish stall", scutes: 1, shells: 1, logs: 2 },
-    { objectId: KRILL_WALL_OBJECT_ID, varbit: VARBIT_REPAIR_KRILL_WALL, bit: 1 << 1, label: "the wall", scutes: 2, shells: 0, logs: 2 },
-    { objectId: STROM_WALL_OBJECT_ID, varbit: VARBIT_REPAIR_STROM_WALL, bit: 1 << 2, label: "the wall", scutes: 2, shells: 0, logs: 2 },
-    { objectId: STROM_CRATE_OBJECT_ID, varbit: VARBIT_REPAIR_STROM_CRATES, bit: 1 << 3, label: "the crate", scutes: 0, shells: 2, logs: 1 },
-    { objectId: COCO_STALL_OBJECT_ID, varbit: VARBIT_REPAIR_COCO_STALL, bit: 1 << 4, label: "the stall", scutes: 1, shells: 1, logs: 2 },
-    { objectId: COCO_CRATE_OBJECT_ID, varbit: VARBIT_REPAIR_COCO_CRATES, bit: 1 << 5, label: "the crate", scutes: 0, shells: 2, logs: 1 },
+    repair(KRILL_STALL_OBJECT_ID, VARBIT_REPAIR_KRILL_STALL, 0, "Krill's stall", "stall", STALL, [1, 1, 2]),
+    repair(KRILL_WALL_OBJECT_ID, VARBIT_REPAIR_KRILL_WALL, 1, "Krill's wall", "wall", WALL, [2, 0, 2]),
+    repair(STROM_WALL_OBJECT_ID, VARBIT_REPAIR_STROM_WALL, 2, "Strom's wall", "wall", WALL, [2, 0, 2]),
+    repair(STROM_CRATE_OBJECT_ID, VARBIT_REPAIR_STROM_CRATES, 3, "Strom's crate", "crate", CRATE, [0, 2, 1]),
+    repair(COCO_STALL_OBJECT_ID, VARBIT_REPAIR_COCO_STALL, 4, "Coco's stall", "stall", STALL, [1, 1, 2]),
+    repair(COCO_CRATE_OBJECT_ID, VARBIT_REPAIR_COCO_CRATES, 5, "Coco's crate", "crate", CRATE, [0, 2, 1]),
   ];
-  const REPAIR_BY_OBJECT = new Map(REPAIRS.map((repair) => [repair.objectId, repair]));
+  const REPAIR_BY_OBJECT = new Map(REPAIRS.map((entry) => [entry.objectId, entry]));
+  const ALL_REPAIRED = REPAIRS.reduce((bits, entry) => bits | entry.bit, 0);
 
-  // Quest areas.
-  const ISLAND_ZONE = { minX: 2946, maxX: 2975, minY: 2588, maxY: 2625, levels: [0] };
-  const PEARL_ZONE = { minX: 3338, maxX: 3378, minY: 2183, maxY: 2223, levels: [0] };
-  // The repair and bandage materials are private floor spawns. The default ground
-  // despawn (300 ticks) removed the two scutes near the west beach before they were
-  // collected in the audit run; they only came back on relog. Keep them for an hour,
-  // re-created on login and zone entry as before.
-  const QUEST_FLOOR_DESPAWN_TICKS = 6000;
+  const REPAIR_ANIMATION = 3676; // human_poh_build
+  const REPAIR_SOUND = 938;
+  const PALM_ANIMATION = 810; // human_push
+  const PALM_SOUND = 2444;
+  const PALM_LEAF_DESPAWN_TICKS = 100;
+  const BANDAGE_ANIMATION = 10097; // human_grind
+  const BANDAGE_SOUND = 2608;
+  const SEARCH_ANIMATION = 5216; // hunting_searching_bushes
+  const SEARCH_TICKS = 2;
+  const FADE_HOLD_TICKS = 4;
 
-  const ISLAND_TORTUGAN_SPAWN = { x: 2962, y: 2605, z: 0 }; // capture 3456
   const CONCH_DOCKS = { x: 3185, y: 2371, z: 0 };
-  const LITTLE_PEARL_MOORING = { x: 3354, y: 2216, z: 0 };
-  const PEARL_APPROACH_DISTANCE = 20;
-  const DOCK_FLOOPA_SPAWN = { x: 3186, y: 2370, z: 0 }; // capture 3456
-  const PEARL_KOREL_SPAWN = { x: 3352, y: 2211, z: 0 };
-  const PEARL_HUBBER_SPAWN = { x: 3359, y: 2213, z: 0 };
-  const PEARL_ROOT_SPAWN = { x: 3361, y: 2208, z: 0 };
-  const CAVE_ENTRY_TILE = { x: 3168, y: 8874, z: 0 }; // capture 3456 landing inside
-  const CAVE_GRYPHON_SPAWN = { x: 3178, y: 8873, z: 0 }; // capture 3456
-  const CAVE_EXIT_TILE = { x: 3175, y: 2478, z: 0 }; // capture 3456 surface landing
-  const SHELLBANE_SPAWN = { x: 3356, y: 2208, z: 0 }; // capture 3456 island fallback
-
-  // Ground material spawns. The cache's ground-items list predates Sailing, so
-  // these are registered owner-only while the quest needs them. Capture 3456
-  // shows the island seaweed at (2962,2600) and these six scute/shell pickups.
-  const SEAWEED_SPAWNS = [{ itemId: SEAWEED_ITEM_ID, x: 2962, y: 2600, z: 0 }];
-  const MATERIAL_SPAWNS = [
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3110, y: 2430, z: 0 },
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3118, y: 2419, z: 0 },
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3119, y: 2443, z: 0 },
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3102, y: 2415, z: 0 },
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3115, y: 2407, z: 0 },
-    { itemId: TORTUGAN_SCUTE_ITEM_ID, x: 3131, y: 2398, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3161, y: 2389, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3168, y: 2388, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3179, y: 2384, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3190, y: 2379, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3191, y: 2383, z: 0 },
-    { itemId: SEA_SHELL_ITEM_ID, x: 3197, y: 2376, z: 0 },
-  ];
-
-  const Scenes = createQuestScenes(api);
-  const VARBIT_BOARDED_BOAT = 19136;
   const AT_SEA_NPC_DISTANCE = 60; // close-to-the-island
   const GANGPLANK_DISTANCE = 14; // near-the-gangplank
   const FINE_UNITS_PER_TILE = 128;
-  const SHELLBANE_SPECIAL_TICKS = 8;
-  const SHELLBANE_SPECIAL_DAMAGE = { whirlwind: 6, ranged: 6, spit: 4 };
-  const SHELLBANE_SHIELD_DAMAGE = { whirlwind: 2, ranged: 2, spit: 1 };
-  const SHELLBANE_ANIM = { whirlwind: 12555, ranged: 12554, spit: 12553 };
-  const SHIELD_BLOCK_ANIMATION = 1156;
-  const TORTUGAN_STAFF_ANIMATION = 12596;
+  const COMPASS = ["north", "north east", "east", "south east", "south", "south west", "west", "north west"];
+
+  const Scenes = createQuestScenes(api);
 
   let quest;
-  const trackingAnswer = new WeakMap(); // player -> "plant" | "rockslide" | "none"
-  const cavePrompt = new WeakMap(); // player -> the Unblock "Enter the cave?" menu is up
-  const islandTortuganByPlayer = new WeakMap();
-  const caveGryphonByPlayer = new WeakMap();
-  const shellbaneByPlayer = new WeakMap();
   const boatFloopaByPlayer = new WeakMap();
-  const dockFloopaByPlayer = new WeakMap();
-  const pearlActorsByPlayer = new WeakMap();
-  const pearlFightKeys = new WeakMap(); // player -> task key while Shellbane fights
-  const pearlCutscenes = new WeakSet();
-  const pearlCameraKeys = new WeakMap();
-  const pearlApproachKeys = new WeakMap();
+  const busy = new WeakSet(); // a timed action (shake, repair, search) is running
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const freeSlots = (player) => player.getInventory().getFreeSlots();
-
-  function inZone(zone, location) {
-    return Boolean(
-      location
-      && location.getX() >= zone.minX
-      && location.getX() <= zone.maxX
-      && location.getY() >= zone.minY
-      && location.getY() <= zone.maxY
-      && zone.levels.includes(location.getZ?.() ?? 0)
-    );
-  }
 
   /** True when the player is on their own boat (capture 3456 spawns Floopa on the deck). */
   function aboard(player) {
@@ -372,8 +309,8 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return Math.max(Math.abs(tile.x - target.x), Math.abs(tile.y - target.y));
   }
 
-  function nearConch(player) {
-    return distanceFrom(worldTile(player), CONCH_DOCKS) <= 40;
+  function nearConch(player, tile) {
+    return distanceFrom(tile ?? worldTile(player), CONCH_DOCKS) <= 40;
   }
 
   /** `sailing:left` carries the boat instance; its root tile survives deck disposal. */
@@ -386,34 +323,15 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return null;
   }
 
-  function later(key, ticks, callback) {
-    Scenes.later(key, ticks, callback);
+  function messageBox(player, text, then) {
+    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, text));
+    if (then) chain.add(new ActionDialogue(1, { execute: () => then() }));
+    player.getDialogueManager().startDialogues(chain);
   }
 
-  function camera(player, move, look, motion = Scenes.CAMERA_RATES) {
-    Scenes.camera(player, move, look, motion);
-  }
-
-  function endPearlCutscene(player) {
-    pearlCutscenes.delete(player);
-    const key = pearlCameraKeys.get(player);
-    if (key) api.core.TaskManager.cancelTasks?.(key);
-    pearlCameraKeys.delete(player);
-    Scenes.closeFade(player);
-    player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
-    Scenes.controls(player, false, true);
-  }
-
-  function hasTortuganShield(player) {
-    const equipment = player.getEquipment?.();
-    // Item 31398 is worn on the back/cape slot (cache wearPos 1).
-    return equipment?.get?.(Equipment.CAPE_SLOT)?.getId?.() === TORTUGAN_SHIELD_ITEM_ID;
-  }
-
-  function damagePlayer(player, amount) {
-    const hit = api.core.HitDamage && new api.core.HitDamage(amount, api.core.HitMask.RED);
-    const queue = player.getCombat?.().getHitQueue?.();
-    if (hit && queue?.addPendingDamage) queue.addPendingDamage([hit]);
+  function itemBox(player, itemId, text) {
+    player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
   }
 
   function hasQuestCompleted(player, key) {
@@ -429,10 +347,6 @@ module.exports = function registerTroubledTortugansQuest(api) {
       && hasQuestCompleted(player, "pandemonium");
   }
 
-  function hasAxe(player) {
-    return Boolean(woodcutting.findBestUsableAxe(player));
-  }
-
   function repairsDone(player) {
     return Number(player.getAttribute(REPAIRS_ATTRIBUTE)) || 0;
   }
@@ -441,74 +355,76 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return Number(player.getAttribute(TRAIL_ATTRIBUTE)) || 0;
   }
 
-  function freeShieldGiven(player) {
-    return player.getAttribute(FREE_SHIELD_ATTRIBUTE) === true;
+  /** 0 not offered, 1 offered, 2 given. Older saves stored `true` once given. */
+  function shieldState(player) {
+    const value = player.getAttribute(FREE_SHIELD_ATTRIBUTE);
+    return value === true ? SHIELD_GIVEN : Number(value) || 0;
   }
 
   // ==========================================================================
   // Variant selection
   // ==========================================================================
 
+  /** Floopa off the island: on the docks, then in Raley's house. */
   function conchFloopaVariant(player) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) return null;
-    if (stage < STAGE_FLOOPA_MET || stage === STAGE_ARRIVED) return null; // still on the island/seas
-    if (stage < STAGE_REPAIRS_GIVEN) return V_FLOOPA_AGAIN;
-    if (stage <= STAGE_CAVE_OPEN) return V_FLOOPA_REST;
+    if (quest.isComplete(player) || stage < STAGE_DISEMBARKED) return null;
+    if (stage < STAGE_KOREL_SENT) return V_ARRIVAL;
+    if (stage < STAGE_REPAIRS_GIVEN) return V_RALEY_MEET;
+    if (stage === STAGE_REPAIRS_GIVEN) return V_FLOOPA_AGAIN;
+    if (stage < STAGE_TRACKING) return V_RALEY_TRACK;
+    if (stage < STAGE_GRYPHON_DEAD) return V_FLOOPA_REST;
     if (stage === STAGE_GRYPHON_DEAD) return V_PEARL_BRIEF;
-    if (stage <= STAGE_SHELLBANE_DEAD) return V_PEARL_HURRY_FLOOPA;
+    if (stage < STAGE_KOREL_PEARL_TALKED) return V_PEARL_HURRY_FLOOPA;
     return V_FINAL;
   }
 
-  function islandTortuganVariant(player, npc) {
-    if (npc && typeof npc.getLocation === "function" && !inZone(ISLAND_ZONE, npc.getLocation())) {
-      return conchFloopaVariant(player);
-    }
+  function islandTortuganVariant(player) {
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) return null;
     if (stage === 0) return V_START;
-    if (stage < STAGE_FLOOPA_MET) return V_ISLAND_AGAIN;
-    return V_BOAT;
+    if (stage >= STAGE_SAILING) return V_BOAT;
+    // The bandage conversation again if it was closed before Floopa agreed to board.
+    if (stage >= STAGE_BANDAGES_USED || held(player, MAKESHIFT_BANDAGES_ITEM_ID)) return V_BANDAGES;
+    return V_ISLAND_AGAIN;
   }
 
   function raleyVariant(player) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) return null;
-    if (stage < STAGE_KOREL_TALKED) return null;
+    if (quest.isComplete(player) || stage < STAGE_KOREL_SENT) return null;
     if (stage < STAGE_REPAIRS_GIVEN) return V_RALEY_MEET;
     if (stage === STAGE_REPAIRS_GIVEN) return V_RALEY_REPAIRS;
     if (stage < STAGE_TRACKING) return V_RALEY_TRACK;
-    if (stage <= STAGE_CAVE_OPEN) return V_RALEY_TRACK_AGAIN;
+    if (stage < STAGE_GRYPHON_DEAD) return V_RALEY_TRACK_AGAIN;
     if (stage === STAGE_GRYPHON_DEAD) return V_PEARL_BRIEF;
-    if (stage < STAGE_KOREL_PEARL_TALKED) return V_PEARL_BRIEF;
-    if (stage < STAGE_COMPLETE) return V_FINAL;
-    return null;
+    if (stage < STAGE_KOREL_PEARL_TALKED) return V_PEARL_RALEY_HURRY;
+    return V_FINAL;
   }
 
   function korelVariant(player) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) return null;
-    if (stage === 0) return null;
-    if (stage <= STAGE_ARRIVED) return V_ARRIVAL;
+    if (quest.isComplete(player) || stage < STAGE_ARRIVED) return null;
+    if (stage <= STAGE_DISEMBARKED) return V_ARRIVAL;
     if (stage < STAGE_REPAIRS_GIVEN) return V_ARRIVAL_AGAIN;
-    if (stage < STAGE_PEARL_BRIEFED) return V_KOREL_TOURIST;
-    if (stage === STAGE_PEARL_BRIEFED) return V_PEARL_BRIEF;
+    if (stage < STAGE_GRYPHON_DEAD) return V_KOREL_TOURIST;
+    if (stage === STAGE_GRYPHON_DEAD) return V_PEARL_BRIEF;
+    if (stage < STAGE_SHELLBANE_DEAD) return V_PEARL_KOREL_HURRY;
     if (stage === STAGE_SHELLBANE_DEAD) return V_KOREL_PEARL;
-    if (stage === STAGE_KOREL_PEARL_TALKED) return V_KOREL_PEARL_AGAIN;
-    return null;
+    return V_KOREL_PEARL_AGAIN;
   }
 
   function blunnVariant(player) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player) || stage === 0) return null;
+    if (quest.isComplete(player) || stage < STAGE_DISEMBARKED) return null;
     if (stage < STAGE_PEARL_BRIEFED) return V_BLUNN_BUSY;
-    if (held(player, TORTUGAN_SHIELD_ITEM_ID)) return null;
-    return freeShieldGiven(player) ? V_BLUNN_RETRY : V_BLUNN_SHIELD;
+    const shield = shieldState(player);
+    if (shield === SHIELD_GIVEN) return null; // after the free one he trades
+    return shield === SHIELD_OFFERED ? V_BLUNN_RETRY : V_BLUNN_SHIELD;
   }
 
   function workerVariant(player, busyVariant, welcomeVariant, thanksVariant) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player) || stage < STAGE_KOREL_TALKED) return null;
+    if (quest.isComplete(player) || stage < STAGE_DISEMBARKED) return null;
     if (stage < STAGE_RALEY_MET) return busyVariant;
     if (stage < STAGE_REPAIRS_DONE) return welcomeVariant;
     return thanksVariant;
@@ -523,26 +439,30 @@ module.exports = function registerTroubledTortugansQuest(api) {
 
   function selectVariant({ npcId, npc, player }) {
     if (!player) return null;
-    if (npcId === BOAT_FLOOPA_NPC_ID) return { page: PAGE, variant: seaFloopaVariant(player) };
-    if (npcId === DOCK_FLOOPA_NPC_ID) {
-      if (quest.getStage(player) === STAGE_DISEMBARKED) return { page: PAGE, variant: V_ARRIVAL };
-      const variant = conchFloopaVariant(player);
-      return variant ? { page: PAGE, variant } : null;
+    const spawnedId = npc?.getId?.() ?? npcId;
+    if (npcId === BOAT_FLOOPA_NPC_ID || spawnedId === BOAT_FLOOPA_NPC_ID) {
+      return { page: PAGE, variant: seaFloopaVariant(player) };
     }
-    if (INJURED_TORTUGAN_NPC_IDS.has(npcId)) return islandTortuganVariant(player, npc);
-    if (FLOOPA_NPC_IDS.has(npcId)) return conchFloopaVariant(player);
+    // The island tortugan and the Floopas share transformed ids: the spawned id tells them apart.
+    if (spawnedId === ISLAND_TORTUGAN_RAW_NPC_ID) return islandTortuganVariant(player);
+    if (spawnedId === DOCK_FLOOPA_NPC_ID || FLOOPA_NPC_IDS.has(npcId)) return conchFloopaVariant(player);
+    if (INJURED_TORTUGAN_NPC_IDS.has(npcId)) return islandTortuganVariant(player);
     if (RALEY_NPC_IDS.has(npcId)) return raleyVariant(player);
     if (KOREL_NPC_IDS.has(npcId)) return korelVariant(player);
     if (BLUNN_NPC_IDS.has(npcId)) return blunnVariant(player);
     if (KRILL_NPC_IDS.has(npcId)) return workerVariant(player, V_KRILL_BUSY, V_KRILL_WELCOME, V_KRILL_THANKS);
     if (STROM_NPC_IDS.has(npcId)) return workerVariant(player, V_STROM_BUSY, V_STROM_WELCOME, V_STROM_THANKS);
     if (COCO_NPC_IDS.has(npcId)) return workerVariant(player, V_COCO_BUSY, V_COCO_WELCOME, V_COCO_THANKS);
+    const stage = quest.getStage(player);
     if (MAG_NPC_IDS.has(npcId) || REGGLE_NPC_IDS.has(npcId)) {
-      const stage = quest.getStage(player);
-      if (quest.isComplete(player) || stage < STAGE_KOREL_TALKED || stage >= STAGE_REPAIRS_DONE) return null;
+      if (quest.isComplete(player) || stage < STAGE_DISEMBARKED || stage >= STAGE_REPAIRS_DONE) return null;
       return MAG_NPC_IDS.has(npcId)
         ? "part-1-arrival-at-the-great-conch-talking-to-mag"
         : "part-1-arrival-at-the-great-conch-talking-to-elder-reggle";
+    }
+    if (HUBBER_NPC_IDS.has(npcId) || ROOT_NPC_IDS.has(npcId)) {
+      if (quest.isComplete(player) || stage < STAGE_SHELLBANE_DEAD) return null;
+      return HUBBER_NPC_IDS.has(npcId) ? V_HUBBER : V_ROOT;
     }
     return null;
   }
@@ -562,16 +482,6 @@ module.exports = function registerTroubledTortugansQuest(api) {
         return held(player, LIST_OF_REPAIRS_ITEM_ID);
       case COND_NO_LIST:
         return !held(player, LIST_OF_REPAIRS_ITEM_ID);
-      case COND_PLANT_TRACKS:
-        return trackingAnswer.get(player) === "plant";
-      case COND_ROCKSLIDE_TRACKS:
-        return trackingAnswer.get(player) === "rockslide";
-      case COND_NO_TRACKS:
-        return trackingAnswer.get(player) === "none";
-      case COND_HAS_AXE:
-        return hasAxe(player);
-      case COND_NO_AXE:
-        return !hasAxe(player);
       case COND_SHIELD_ROOM:
         return freeSlots(player) >= 1;
       case COND_SHIELD_NO_ROOM:
@@ -590,116 +500,119 @@ module.exports = function registerTroubledTortugansQuest(api) {
     if (quest.getStage(player) === 0) {
       quest.setStage(player, STAGE_STARTED);
       player.sendMessage(questStartMessage(player, "Troubled Tortugans"));
-      ensureMaterialSpawns(player);
     }
   }
 
+  /** Floopa leaves the docks behind a fade: stage 13 hides them (capture ticks 587-591). */
+  function sendFloopaHome(player) {
+    if (quest.getStage(player) !== STAGE_DISEMBARKED) return;
+    Scenes.fade(player, true);
+    Scenes.later(player, FADE_HOLD_TICKS - 1, () => {
+      if (quest.getStage(player) === STAGE_DISEMBARKED) quest.setStage(player, STAGE_KOREL_TALKED);
+    });
+    Scenes.later(player, FADE_HOLD_TICKS, () => Scenes.fade(player, false));
+  }
+
+  function giveList(player) {
+    if (!held(player, LIST_OF_REPAIRS_ITEM_ID) && freeSlots(player) >= 1) {
+      player.getInventory().adds(LIST_OF_REPAIRS_ITEM_ID, 1);
+    }
+    if (quest.getStage(player) < STAGE_REPAIRS_GIVEN) quest.setStage(player, STAGE_REPAIRS_GIVEN);
+    syncProgressVarbits(player);
+  }
+
+  function setShieldState(player, state) {
+    if (shieldState(player) >= state) return;
+    player.setAttribute(FREE_SHIELD_ATTRIBUTE, state);
+    syncProgressVarbits(player);
+  }
+
+  function giveShield(player) {
+    if (held(player, TORTUGAN_SHIELD_ITEM_ID) || freeSlots(player) < 1) return;
+    player.getInventory().adds(TORTUGAN_SHIELD_ITEM_ID, 1);
+    setShieldState(player, SHIELD_GIVEN);
+  }
+
+  function useBandages(player) {
+    if (!held(player, MAKESHIFT_BANDAGES_ITEM_ID) || quest.getStage(player) >= STAGE_BANDAGES_USED) return;
+    player.getInventory().deleteNumber(MAKESHIFT_BANDAGES_ITEM_ID, 1);
+    quest.setStage(player, STAGE_BANDAGES_USED);
+  }
+
+  /** The wiki's narration steps are live's message boxes and item boxes. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!stepId || !TRANSCRIPT_NPC_IDS.has(npcId)) return;
     switch (stepId) {
+      case ACTION_BANDAGES_USED:
+        useBandages(player);
+        event.box = { items: [MAKESHIFT_BANDAGES_ITEM_ID] };
+        return;
       case ACTION_FLOOPA_HEADS_HOME:
-        removeDockFloopa(player);
-        if (quest.getStage(player) === STAGE_DISEMBARKED) quest.setStage(player, STAGE_KOREL_TALKED);
+        event.box = { statement: true, holdTicks: FADE_HOLD_TICKS };
+        sendFloopaHome(player);
         return;
       case ACTION_LIST_GIVEN:
       case ACTION_LIST_REPLACED:
-        if (!held(player, LIST_OF_REPAIRS_ITEM_ID) && freeSlots(player) >= 1) {
-          player.getInventory().adds(LIST_OF_REPAIRS_ITEM_ID, 1);
-        }
-        if (quest.getStage(player) < STAGE_REPAIRS_GIVEN) quest.setStage(player, STAGE_REPAIRS_GIVEN);
-        enableRepairs(player);
-        ensureMaterialSpawns(player);
+        giveList(player);
+        event.box = { items: [LIST_OF_REPAIRS_ITEM_ID] };
         return;
       case ACTION_SHIELD_GIVEN:
       case ACTION_SHIELD_GIVEN_AGAIN:
         giveShield(player);
+        event.box = { items: [TORTUGAN_SHIELD_ITEM_ID] };
         return;
-      case ACTION_CAVE_CLEARED:
-        if (quest.getStage(player) < STAGE_CAVE_OPEN) quest.setStage(player, STAGE_CAVE_OPEN);
-        return;
-      case ACTION_PEARL_CUTSCENE:
-        beginPearlAssault(player);
+      case ACTION_LIST_NO_ROOM:
+      case ACTION_SHIELD_NO_ROOM:
+        event.box = { statement: true };
         return;
       default:
     }
   }
 
-  /** Raley's "I'd better get to it." and the cave's "Enter the cave?". */
-  function handleChoice(event) {
-    const { player, npcId, option } = event;
-    if (cavePrompt.get(player) && (option === "Yes." || option === "No.")) {
-      cavePrompt.delete(player);
-      if (option === "Yes.") {
-        spawnCaveGryphon(player);
-        player.moveTo(new Location(CAVE_ENTRY_TILE.x, CAVE_ENTRY_TILE.y, CAVE_ENTRY_TILE.z));
-      }
-      return;
-    }
+  function handleChoice({ player, npcId, option }) {
     if (option === "I'd better get to it." && RALEY_NPC_IDS.has(npcId)
       && quest.getStage(player) === STAGE_REPAIRS_DONE) {
       quest.setStage(player, STAGE_TRACKING);
     }
   }
 
-  /** Stage/flag transitions that ride on transcript lines. */
+  /** The way to the Great Conch's docks from the boat, for the transcript's blank. */
+  function headingToConch(player) {
+    const from = worldTile(player);
+    const angle = Math.atan2(CONCH_DOCKS.x - from.x, CONCH_DOCKS.y - from.y);
+    return COMPASS[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
+  }
+
+  /** Stage changes that ride on transcript lines, on the line the capture changes them. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
-    if (typeof text !== "string" || !TRANSCRIPT_NPC_IDS.has(npcId)) return;
-    // Meeting Raley moves the guide from Korel's arrival to the repairs intro.
-    if (RALEY_NPC_IDS.has(npcId)) {
-      const before = quest.getStage(player);
-      if (before >= STAGE_KOREL_SENT && before < STAGE_RALEY_MET) quest.setStage(player, STAGE_RALEY_MET);
-    }
-    let stage = quest.getStage(player);
-    // Capture 3456 sets 4 on the closing player line of the opening conversation,
-    // before any bandages exist; making them (below) keeps the same value.
-    if (stage === STAGE_STARTED && text.startsWith("Right, you take it easy.")) {
-      quest.setStage(player, STAGE_BANDAGES_MADE);
-      stage = STAGE_BANDAGES_MADE;
-    }
-    // The bandage conversation and the boat hand-off are two recorded steps.
-    if (stage === STAGE_BANDAGES_USED && text.startsWith("Don't mention it.")) {
-      quest.setStage(player, STAGE_FLOOPA_MET);
+    if (typeof text !== "string" || !TRANSCRIPT_NPC_IDS.has(npcId) || quest.isComplete(player)) return;
+    if (text.startsWith("You need to head [")) {
+      event.text = `You need to head ${headingToConch(player)}.`;
       return;
     }
-    if (stage === STAGE_FLOOPA_MET && text.startsWith("The Great Conch, to the south east.")) {
-      quest.setStage(player, STAGE_SAILING);
-      return;
-    }
-    if (KOREL_NPC_IDS.has(npcId) && stage === STAGE_DISEMBARKED) {
-      quest.setStage(player, STAGE_KOREL_TALKED);
-      stage = STAGE_KOREL_TALKED;
-    }
-    if ((KOREL_NPC_IDS.has(npcId) || npcId === DOCK_FLOOPA_NPC_ID) && stage === STAGE_KOREL_TALKED
-      && text.startsWith("Very well. I will see that it is done.")) {
+    const stage = quest.getStage(player);
+    const advance = (from, to, opening) => {
+      if (stage === from && text.startsWith(opening)) quest.setStage(player, to);
+    };
+    advance(STAGE_STARTED, STAGE_BANDAGES_MADE, "Right, you take it easy.");
+    advance(STAGE_BANDAGES_USED, STAGE_FLOOPA_MET, "Don't mention it.");
+    advance(STAGE_FLOOPA_MET, STAGE_SAILING, "The Great Conch, to the south east.");
+    if (stage === STAGE_KOREL_TALKED && (text.startsWith("Very well. I will see that it is done.")
+      || text.startsWith("Hello again, human. If you'd like to check in on Floopa"))) {
       quest.setStage(player, STAGE_KOREL_SENT);
-      return;
+      syncProgressVarbits(player);
     }
-    if (stage === STAGE_REPAIRS_DONE && text.startsWith("Will do. I'm sure I'll have it dealt with in no time!")) {
-      quest.setStage(player, STAGE_TRACKING);
-      return;
-    }
-    if (text.startsWith("Alright. I'll head back right away.") && stage === STAGE_KOREL_PEARL_TALKED) {
-      quest.setStage(player, STAGE_LEAVING_PEARL);
-      return;
-    }
-    if (stage === STAGE_GRYPHON_DEAD && text === "I will meet you there, human.") {
-      quest.setStage(player, STAGE_PEARL_BRIEFED);
-      return;
-    }
-    if (stage === STAGE_SHELLBANE_DEAD
-      && KOREL_NPC_IDS.has(npcId)
-      && text.startsWith("Very good work, human!")) {
-      quest.setStage(player, STAGE_KOREL_PEARL_TALKED);
-      return;
-    }
-    if (stage >= STAGE_LEAVING_PEARL
-      && !quest.isComplete(player)
-      && text.startsWith("No, no, no! Thank you")
-      && (RALEY_NPC_IDS.has(npcId) || INJURED_TORTUGAN_NPC_IDS.has(npcId) || FLOOPA_NPC_IDS.has(npcId))) {
+    advance(STAGE_KOREL_SENT, STAGE_RALEY_MET, "I wouldn't say no to a bit of extra help");
+    advance(STAGE_REPAIRS_DONE, STAGE_TRACKING, "Will do. I'm sure I'll have it dealt with in no time!");
+    advance(STAGE_GRYPHON_DEAD, STAGE_PEARL_BRIEFED, "I will meet you there, human.");
+    advance(STAGE_SHELLBANE_DEAD, STAGE_KOREL_PEARL_TALKED, "Alright. I'll head back right away.");
+    if (BLUNN_NPC_IDS.has(npcId) && text.startsWith("Do not lose it")) setShieldState(player, SHIELD_OFFERED);
+    if (stage >= STAGE_KOREL_PEARL_TALKED && text.startsWith("No, no, no! Thank you")
+      && (RALEY_NPC_IDS.has(npcId) || FLOOPA_NPC_IDS.has(npcId))) {
       quest.complete(player);
-      syncProgressVarbits(player); // the capture clears the trail flags on completion
+      syncProgressVarbits(player, true); // the capture clears the trail flags on completion
     }
   }
 
@@ -707,16 +620,29 @@ module.exports = function registerTroubledTortugansQuest(api) {
   // Items
   // ==========================================================================
 
-  function shakePalm(event) {
-    if (!PALM_OBJECT_IDS.has(event.objectId)) return false;
-    const { player } = event;
-    if (quest.isComplete(player)) return false;
-    if (held(player, PALM_LEAF_ITEM_ID)) {
-      player.sendMessage("You already have a palm leaf.");
-      return true;
-    }
-    player.getInventory().adds(PALM_LEAF_ITEM_ID, 1);
-    player.sendMessage("You shake the tree and a palm leaf falls into your hands.");
+  /** Runs `action` after `ticks`, ignoring further clicks until then. */
+  function timed(player, ticks, action) {
+    busy.add(player);
+    Scenes.later(player, ticks, () => {
+      busy.delete(player);
+      action();
+    });
+  }
+
+  function shakePalm({ player, object, objectId }) {
+    if (!PALM_OBJECT_IDS.has(objectId) || quest.isComplete(player)) return false;
+    if (busy.has(player)) return true;
+    player.performAnimation(new Animation(PALM_ANIMATION));
+    player.sendMessage("You give the palm tree a good shake...");
+    player.getPacketSender().sendSoundEffect(PALM_SOUND, 1, 0, 0);
+    const palm = object?.getLocation?.() ?? player.getLocation();
+    // The leaf falls beside the palm, as the capture's does (one tile east).
+    const landing = new Location(palm.getX() + 1, palm.getY(), palm.getZ());
+    timed(player, 1, () => {
+      api.getItemOnGroundManager().registerLocation(player, new Item(PALM_LEAF_ITEM_ID, 1), landing,
+        player.getPrivateArea?.(), { despawnDelay: PALM_LEAF_DESPAWN_TICKS });
+      player.sendMessage("A palm leaf falls to the ground.");
+    });
     return true;
   }
 
@@ -729,7 +655,10 @@ module.exports = function registerTroubledTortugansQuest(api) {
     player.getInventory().deleteNumber(SEAWEED_ITEM_ID, 1);
     player.getInventory().deleteNumber(PALM_LEAF_ITEM_ID, 1);
     player.getInventory().adds(MAKESHIFT_BANDAGES_ITEM_ID, 1);
-    player.sendMessage("You make some makeshift bandages.");
+    player.performAnimation(new Animation(BANDAGE_ANIMATION));
+    player.getPacketSender().sendSoundEffect(BANDAGE_SOUND, 1, 5, 0);
+    itemBox(player, MAKESHIFT_BANDAGES_ITEM_ID,
+      "You craft some makeshift bandages out of seaweed and a palm leaf.");
     if (stage < STAGE_BANDAGES_MADE) quest.setStage(player, STAGE_BANDAGES_MADE);
     return true;
   }
@@ -741,26 +670,15 @@ module.exports = function registerTroubledTortugansQuest(api) {
     if (stage < STAGE_STARTED || stage >= STAGE_BANDAGES_USED || quest.isComplete(player)) return;
     if (!held(player, MAKESHIFT_BANDAGES_ITEM_ID)) return;
     event.handled = true;
-    player.getInventory().deleteNumber(MAKESHIFT_BANDAGES_ITEM_ID, 1);
-    quest.setStage(player, STAGE_BANDAGES_USED);
     startTranscript(api, player, npcId, PAGE, V_BANDAGES);
   }
 
-  function chopJatoba(event) {
-    if (!JATOBA_TREE_OBJECT_IDS.has(event.objectId)) return false;
-    const { player } = event;
-    if (quest.isComplete(player)) return false;
-    const axe = woodcutting.findBestUsableAxe(player);
-    if (!axe) {
-      player.sendMessage("You need an axe to chop down this tree.");
-      return true;
-    }
-    player.performAnimation(new Animation(axe.animationId));
-    // Jatoba logs don't stack, so a full bag can't take another even when one is already held.
-    if (player.getInventory().isFull()) return true;
-    player.getInventory().adds(JATOBA_LOGS_ITEM_ID, 1);
-    player.sendMessage("You get some jatoba logs.");
-    return true;
+  /** The list of repairs, each finished job crossed out (capture 3456). */
+  function readRepairList({ player }) {
+    const done = repairsDone(player);
+    const lines = REPAIRS.map((entry) =>
+      `${(done & entry.bit) !== 0 ? "<str>" : ""}${entry.name} - ${entry.need}.`);
+    openLongScroll(player, "Repairs List", lines.flatMap((line, index) => (index ? ["", line] : [line])));
   }
 
   // ==========================================================================
@@ -771,207 +689,120 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return held(player, HAMMER_ITEM_ID) && Saws.holdsSaw(api.core, player);
   }
 
-  function hasMaterials(player, repair) {
-    return (!repair.scutes || held(player, TORTUGAN_SCUTE_ITEM_ID, repair.scutes))
-      && (!repair.shells || held(player, SEA_SHELL_ITEM_ID, repair.shells))
-      && (!repair.logs || held(player, JATOBA_LOGS_ITEM_ID, repair.logs));
+  function hasMaterials(player, job) {
+    return (!job.scutes || held(player, TORTUGAN_SCUTE_ITEM_ID, job.scutes))
+      && (!job.shells || held(player, SEA_SHELL_ITEM_ID, job.shells))
+      && (!job.logs || held(player, JATOBA_LOGS_ITEM_ID, job.logs));
   }
 
-  function consumeMaterials(player, repair) {
-    if (repair.scutes) player.getInventory().deleteNumber(TORTUGAN_SCUTE_ITEM_ID, repair.scutes);
-    if (repair.shells) player.getInventory().deleteNumber(SEA_SHELL_ITEM_ID, repair.shells);
-    if (repair.logs) player.getInventory().deleteNumber(JATOBA_LOGS_ITEM_ID, repair.logs);
+  function consumeMaterials(player, job) {
+    if (job.scutes) player.getInventory().deleteNumber(TORTUGAN_SCUTE_ITEM_ID, job.scutes);
+    if (job.shells) player.getInventory().deleteNumber(SEA_SHELL_ITEM_ID, job.shells);
+    if (job.logs) player.getInventory().deleteNumber(JATOBA_LOGS_ITEM_ID, job.logs);
+  }
+
+  function finishRepair(player, job) {
+    if (!hasMaterials(player, job) || (repairsDone(player) & job.bit) !== 0) return;
+    consumeMaterials(player, job);
+    player.setAttribute(REPAIRS_ATTRIBUTE, repairsDone(player) | job.bit);
+    player.getSkillManager().addExperiences(Skill.CONSTRUCTION, REPAIR_XP);
+    const last = repairsDone(player) === ALL_REPAIRED;
+    if (last) quest.setStage(player, STAGE_REPAIRS_DONE);
+    syncProgressVarbits(player);
+    messageBox(player, `You repair the ${job.noun}.`, last
+      ? () => startTranscript(api, player, NpcIdentifiers.ELDER_RALEY, PAGE, V_REPAIRS_DONE)
+      : undefined);
   }
 
   /** Repair option on a broken stall/crate/wall (the placement id picks the repair). */
-  function repairObject(event) {
-    const repair = REPAIR_BY_OBJECT.get(event.objectId);
-    if (!repair) return false;
-    const { player } = event;
+  function repairObject({ player, objectId }) {
+    const job = REPAIR_BY_OBJECT.get(objectId);
+    if (!job) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_REPAIRS_GIVEN || stage >= STAGE_REPAIRS_DONE || quest.isComplete(player)) {
       return false;
     }
-    if ((repairsDone(player) & repair.bit) !== 0) return true;
-    if (!hasTools(player)) {
-      player.sendMessage("You need a hammer and a saw to repair this.");
+    if ((repairsDone(player) & job.bit) !== 0 || busy.has(player)) return true;
+    if (!hasTools(player) || !hasMaterials(player, job)) {
+      messageBox(player, `You don't have all the items needed to repair the ${job.noun}. `
+        + `You need ${job.need}. You will also need a saw and a hammer.`);
       return true;
     }
-    if (!hasMaterials(player, repair)) {
-      player.sendMessage("You don't have the materials needed for this repair.");
-      return true;
-    }
-    consumeMaterials(player, repair);
-    player.setAttribute(REPAIRS_ATTRIBUTE, repairsDone(player) | repair.bit);
-    player.getPacketSender().sendVarbit(repair.varbit, 2);
-    player.getSkillManager().addExperiences(Skill.CONSTRUCTION, REPAIR_XP);
-    player.sendMessage(`You repair ${repair.label}.`);
-    if (REPAIRS.every((entry) => (repairsDone(player) & entry.bit) !== 0)) {
-      quest.setStage(player, STAGE_REPAIRS_DONE);
-    }
+    player.performAnimation(new Animation(REPAIR_ANIMATION));
+    player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 0, 0);
+    timed(player, 1, () => finishRepair(player, job));
     return true;
   }
 
-  function enableRepairs(player) {
-    const done = repairsDone(player);
-    for (const repair of REPAIRS) {
-      if ((done & repair.bit) !== 0) continue;
-      player.getPacketSender().sendVarbit(repair.varbit, 1);
-    }
+  // ==========================================================================
+  // Tracking
+  // ==========================================================================
+
+  function searched(player, action) {
+    player.performAnimation(new Animation(SEARCH_ANIMATION));
+    timed(player, SEARCH_TICKS, action);
   }
 
-  // ==========================================================================
-  // Tracking and the cave
-  // ==========================================================================
-
-  function inspectMonument(event) {
-    if (event.objectId !== MONUMENT_OBJECT_ID) return false;
-    const { player } = event;
+  function inspectMonument({ player, objectId }) {
+    if (objectId !== MONUMENT_OBJECT_ID) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_TRACKING || stage > STAGE_GRYPHON_DEAD || quest.isComplete(player)) return false;
-    if (trailProgress(player) === 0 && stage < STAGE_TRAIL_FOUND) {
+    if (busy.has(player)) return true;
+    searched(player, () => {
+      if (trailProgress(player) !== 0) {
+        player.sendMessage("Nothing seems out of place here.");
+        return;
+      }
       player.setAttribute(TRAIL_ATTRIBUTE, 1);
       quest.setStage(player, STAGE_TRAIL_FOUND);
       syncProgressVarbits(player);
-      player.sendMessage("You notice a set of tracks leading west from the monument.");
-      return true;
-    }
-    player.sendMessage("You can't see any more tracks here.");
+      messageBox(player, "You inspect the area around the monument and manage to pick up the gryphon's trail.");
+    });
     return true;
   }
 
-  function inspectTerrain(event) {
-    if (!TRACK_OBJECT_IDS.has(event.objectId)) return false;
-    const { player } = event;
+  /** A plant or rockslide: only the next one on the trail shows tracks. */
+  function inspectTerrain({ player, object, objectId }) {
+    if (!TERRAIN_OBJECT_IDS.has(objectId)) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_TRAIL_FOUND || stage > STAGE_GRYPHON_DEAD || quest.isComplete(player)) return false;
-    const kind = TRACK_PLANT_OBJECT_IDS.has(event.objectId) ? "plant" : "rockslide";
-    const trail = trailProgress(player);
-    if (trail >= 1 && trail < TRAIL_STEPS) {
-      player.setAttribute(TRAIL_ATTRIBUTE, trail + 1);
-      trackingAnswer.set(player, kind);
-      if (trail + 1 >= TRAIL_STEPS) quest.setStage(player, STAGE_UNBLOCK_CAVE);
+    const at = object?.getLocation?.();
+    if (!at) return false;
+    if (busy.has(player)) return true;
+    searched(player, () => {
+      const found = trailProgress(player);
+      const next = TRAIL[found];
+      if (!next || next.objectId !== objectId || next.x !== at.getX() || next.y !== at.getY()) {
+        player.sendMessage("Nothing seems out of place here.");
+        return;
+      }
+      player.setAttribute(TRAIL_ATTRIBUTE, found + 1);
+      if (found + 1 === TRAIL.length) quest.setStage(player, STAGE_UNBLOCK_CAVE);
       syncProgressVarbits(player);
-    } else {
-      trackingAnswer.set(player, "none");
-    }
-    startTranscript(api, player, NpcIdentifiers.ELDER_KOREL, PAGE, V_TERRAIN);
+      player.sendMessage(ROCKSLIDE_OBJECT_IDS.has(objectId)
+        ? "The ground around the rocks has been disturbed recently. Something came this way."
+        : "The plant has been disturbed recently. Something came this way.");
+    });
     return true;
   }
 
-  function unblockCave(event) {
-    if (event.objectId !== CAVE_ENTRANCE_OBJECT_ID) return false;
-    const { player } = event;
-    if (quest.isComplete(player)) return false;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_CAVE_OPEN) return false; // the object shows Enter now
-    if (stage < STAGE_TRAIL_FOUND || trailProgress(player) < TRAIL_STEPS) {
-      startTranscript(api, player, NpcIdentifiers.ELDER_KOREL, PAGE, V_EAST_CAVE);
-      return true;
-    }
-    if (!hasAxe(player)) {
-      player.sendMessage("You need an axe to clear the path.");
-      return true;
-    }
-    cavePrompt.set(player, true);
-    startTranscript(api, player, NpcIdentifiers.ELDER_KOREL, PAGE, V_CAVE);
-    return true;
-  }
-
-  function enterCave(event) {
-    if (event.objectId !== CAVE_ENTRANCE_OBJECT_ID) return false;
-    const { player } = event;
-    if (quest.getStage(player) < STAGE_CAVE_OPEN) return false;
-    // After the quest the cave is the Shellbane gryphon's (ShellbaneGryphon.plugin.js).
-    if (quest.isComplete(player)) return false;
-    spawnCaveGryphon(player);
-    player.moveTo(new Location(CAVE_ENTRY_TILE.x, CAVE_ENTRY_TILE.y, CAVE_ENTRY_TILE.z));
-    return true;
-  }
-
-  function exitCave(event) {
-    if (event.objectId !== CAVE_EXIT_OBJECT_ID) return false;
-    if (quest.isComplete(event.player)) return false;
-    event.player.moveTo(new Location(CAVE_EXIT_TILE.x, CAVE_EXIT_TILE.y, CAVE_EXIT_TILE.z));
-    return true;
+  /** The other gryphon caves are the quest's reward (Wiki: the ability to fight gryphons). */
+  function guardWestCaves(event) {
+    const { player, objectId, option } = event;
+    if (event.handled || objectId !== WEST_CAVE_OBJECT_ID || option?.toLowerCase() !== "enter"
+      || quest.isComplete(player)) return;
+    event.handled = true;
+    player.sendMessage("You approach the entry, but hear a loud screeching coming from within. You decide it's best not to enter.");
   }
 
   // ==========================================================================
-  // Spawns, zones and the Pearl
+  // The boat
   // ==========================================================================
-
-  function ensureIslandTortugan(player) {
-    if (quest.isComplete(player) || quest.getStage(player) >= STAGE_ARRIVED) return;
-    const existing = islandTortuganByPlayer.get(player);
-    if (existing?.isRegistered?.()) return;
-    const npc = api.spawnNpc({
-      id: ISLAND_TORTUGAN_RAW_NPC_ID,
-      x: ISLAND_TORTUGAN_SPAWN.x,
-      y: ISLAND_TORTUGAN_SPAWN.y,
-      z: ISLAND_TORTUGAN_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) islandTortuganByPlayer.set(player, npc);
-  }
-
-  function removeIslandTortugan(player) {
-    const npc = islandTortuganByPlayer.get(player);
-    if (npc) api.removeNpc(npc);
-    islandTortuganByPlayer.delete(player);
-  }
-
-  function spawnCaveGryphon(player) {
-    // Entering the cleared cave is Quest Helper's stage 30 (the fight).
-    if (quest.getStage(player) >= STAGE_CAVE_OPEN && quest.getStage(player) < STAGE_GRYPHON_FIGHT) {
-      quest.setStage(player, STAGE_GRYPHON_FIGHT);
-    }
-    const existing = caveGryphonByPlayer.get(player);
-    if (existing?.isRegistered?.()) return;
-    const npc = api.spawnNpc({
-      id: GRYPHON_NPC_ID,
-      x: CAVE_GRYPHON_SPAWN.x,
-      y: CAVE_GRYPHON_SPAWN.y,
-      z: CAVE_GRYPHON_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) caveGryphonByPlayer.set(player, npc);
-  }
-
-  function spawnShellbane(player, onboard = aboard(player)) {
-    const existing = shellbaneByPlayer.get(player);
-    if (existing?.isRegistered?.()) return existing;
-    // Capture 3456 fights the Shellbane from the moored boat's deck, not from
-    // the island tile, so it spawns next to the player aboard.
-    const location = player.getLocation();
-    const npc = api.spawnNpc({
-      id: SHELLBANE_NPC_ID,
-      x: onboard ? location.getX() + 1 : SHELLBANE_SPAWN.x,
-      y: onboard ? location.getY() : SHELLBANE_SPAWN.y,
-      z: onboard ? location.getZ() : SHELLBANE_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) {
-      // Owner NPCs on a boat deck only sync/attack when they join its private deck.
-      if (onboard) addToPlayerArea(player, npc);
-      shellbaneByPlayer.set(player, npc);
-    }
-    return npc;
-  }
 
   /** Owner NPCs spawned on a boat deck must join the deck private area to sync. */
   function addToPlayerArea(player, npc) {
     const area = player.getPrivateArea?.();
     if (npc && area?.add) area.add(npc);
-  }
-
-  function detachFromArea(npc) {
-    npc?.getPrivateArea?.()?.detach?.(npc);
   }
 
   function spawnBoatFloopa(player) {
@@ -991,431 +822,99 @@ module.exports = function registerTroubledTortugansQuest(api) {
 
   function removeBoatFloopa(player) {
     const npc = boatFloopaByPlayer.get(player);
-    if (npc) { detachFromArea(npc); api.removeNpc(npc); }
+    if (npc) {
+      npc.getPrivateArea?.()?.detach?.(npc);
+      api.removeNpc(npc);
+    }
     boatFloopaByPlayer.delete(player);
   }
 
-  function spawnDockFloopa(player) {
-    const existing = dockFloopaByPlayer.get(player);
-    if (existing?.isRegistered?.()) return;
-    const npc = api.spawnNpc({
-      id: DOCK_FLOOPA_NPC_ID,
-      x: DOCK_FLOOPA_SPAWN.x, y: DOCK_FLOOPA_SPAWN.y, z: DOCK_FLOOPA_SPAWN.z,
-      wanderRadius: 0, owner: player, ownerOnly: true,
-    });
-    if (npc) dockFloopaByPlayer.set(player, npc);
-  }
-
-  function removeDockFloopa(player) {
-    const npc = dockFloopaByPlayer.get(player);
-    if (npc) api.removeNpc(npc);
-    dockFloopaByPlayer.delete(player);
-  }
-
-  /** Phase 1's two recorded boat steps: board (8->10) and disembark at the Conch (10->12). */
+  /** The two recorded boat steps: board (8 to 10) and disembark at the Conch (10 to 12). */
   function handleBoarded({ player }) {
     if (quest.isComplete(player)) return;
     const stage = quest.getStage(player);
     if (stage >= STAGE_SAILING && stage < STAGE_DISEMBARKED) {
-      removeIslandTortugan(player);
       if (stage === STAGE_SAILING) quest.setStage(player, STAGE_ARRIVED);
       spawnBoatFloopa(player);
-      return;
     }
-    // Phase 3: the approach is watched from the actual boat until it moors at
-    // the Little Pearl, matching capture 3456 (no land-zone trigger).
-    if (stage === STAGE_PEARL_BRIEFED) startPearlApproachWatch(player);
   }
 
   function handleLeft({ player, boat, reason }) {
     if (!player || reason !== "disembark" || quest.isComplete(player)) return;
     removeBoatFloopa(player);
-    const stage = quest.getStage(player);
-    const tile = boatEventTile(boat) ?? worldTile(player);
-    if (stage === STAGE_ARRIVED && distanceFrom(tile, CONCH_DOCKS) <= 40) {
+    const boatTile = boatEventTile(boat);
+    if (quest.getStage(player) === STAGE_ARRIVED && nearConch(player, boatTile)) {
       quest.setStage(player, STAGE_DISEMBARKED);
-      spawnDockFloopa(player);
-      return;
     }
-    // Landing at the Little Pearl before the approach watcher fired still uses
-    // the real disembark event, then plays the same cutscene ashore.
-    if (stage === STAGE_PEARL_BRIEFED &&
-      distanceFrom(tile, LITTLE_PEARL_MOORING) <= PEARL_APPROACH_DISTANCE) {
-      stopPearlApproachWatch(player);
-      startPearlCutscene(player);
-      return;
-    }
-    // Leaving the deck mid-fight: keep the earned hitpoints and continue the
-    // same fight on the island instead of stranding the boss on the boat.
-    if (stage === STAGE_PEARL_ARRIVED &&
-      distanceFrom(tile, LITTLE_PEARL_MOORING) <= 40) {
-      const boss = shellbaneByPlayer.get(player);
-      const hitpoints = boss?.getHitpoints();
-      if (hitpoints > 0) {
-        detachFromArea(boss);
-        api.removeNpc(boss);
-        shellbaneByPlayer.delete(player);
-        // The leave event can arrive before the player's boarded varbit and coordinates change.
-        const moved = spawnShellbane(player, false);
-        if (moved) {
-          moved.setHitpoints(hitpoints);
-          // The carried damage counts as just taken.
-          moved.getCombat().getLastDamage().reset();
-        }
-        scheduleShellbaneSpecials(player);
-      }
-    }
+    Pearl.left(player, boatTile);
   }
 
-  /** Capture 3456: Korel turns into his Talk-to combat_done form after Shellbane. */
-  function transformPearlKorel(player) {
-    const korel = pearlActorsByPlayer.get(player)?.korel;
-    if (korel?.isRegistered?.()) korel.setNpcTransformationId?.(PEARL_KOREL_DONE_NPC_ID);
-  }
-
-  function spawnPearlActors(player) {
-    const existing = pearlActorsByPlayer.get(player) ?? {};
-    const place = (key, id, tile) => {
-      if (existing[key]?.isRegistered?.()) return existing[key];
-      return api.spawnNpc({ id, x: tile.x, y: tile.y, z: tile.z, wanderRadius: 0, owner: player, ownerOnly: true });
-    };
-    const actors = {
-      korel: place("korel", PEARL_KOREL_NPC_ID, PEARL_KOREL_SPAWN),
-      hubber: place("hubber", PEARL_HUBBER_NPC_ID, PEARL_HUBBER_SPAWN),
-      root: place("root", PEARL_ROOT_NPC_ID, PEARL_ROOT_SPAWN),
-    };
-    pearlActorsByPlayer.set(player, actors);
-    return actors;
-  }
-
-  function clearPearlActors(player) {
-    const actors = pearlActorsByPlayer.get(player);
-    if (!actors) return;
-    for (const npc of Object.values(actors)) {
-      if (!npc) continue;
-      detachFromArea(npc);
-      api.removeNpc(npc);
-    }
-    pearlActorsByPlayer.delete(player);
-  }
-
-  /** The boat's world tile at sea, so the check works while aboard the deck instance. */
-  function nearPearl(player) {
-    const tile = worldTile(player);
-    return Math.max(Math.abs(tile.x - LITTLE_PEARL_MOORING.x),
-      Math.abs(tile.y - LITTLE_PEARL_MOORING.y)) <= 40;
-  }
-
-  function nearPearlMooring(player) {
-    const tile = worldTile(player);
-    return Math.max(Math.abs(tile.x - LITTLE_PEARL_MOORING.x),
-      Math.abs(tile.y - LITTLE_PEARL_MOORING.y)) <= PEARL_APPROACH_DISTANCE;
-  }
-
-  function shellbaneFightActive(player, boss = shellbaneByPlayer.get(player)) {
-    return Boolean(boss?.isRegistered?.()) && quest.getStage(player) === STAGE_PEARL_ARRIVED
-      && !quest.isComplete(player) && nearPearl(player) && (player.getHitpoints?.() ?? 1) > 0;
-  }
-
-  function shieldDamage(kind, shielded) {
-    return shielded ? SHELLBANE_SHIELD_DAMAGE[kind] : SHELLBANE_SPECIAL_DAMAGE[kind];
-  }
-
-  function applyBossHit(player, kind, shielded) {
-    if (shielded) player.performAnimation(new Animation(SHIELD_BLOCK_ANIMATION));
-    damagePlayer(player, shieldDamage(kind, shielded));
-  }
-
-  function shellbaneSpecial(player, boss, kind) {
-    if (!shellbaneFightActive(player, boss)) return;
-    boss.performAnimation(new Animation(SHELLBANE_ANIM[kind]));
-    const shielded = hasTortuganShield(player);
-    const at = player.getLocation().clone();
-    if (kind === "whirlwind") player.sendMessage("The gryphon aggressively flaps its wings...");
-    const key = {};
-    later(key, kind === "spit" ? 3 : 2, () => {
-      if (!shellbaneFightActive(player, boss)) return;
-      if (kind === "spit") {
-        const now = player.getLocation();
-        if (now.getX() === at.getX() && now.getY() === at.getY()) applyBossHit(player, kind, shielded);
-        else player.sendMessage("You move clear of the gryphon's spit.");
-        return;
-      }
-      if (kind === "whirlwind") {
-        const bossTile = boss.getLocation();
-        const distance = Math.max(Math.abs(player.getLocation().getX() - bossTile.getX()),
-          Math.abs(player.getLocation().getY() - bossTile.getY()));
-        if (distance <= 2) applyBossHit(player, kind, shielded);
-        else player.sendMessage("You stand clear of the gryphon's whirlwind.");
-        return;
-      }
-      applyBossHit(player, kind, shielded);
-    });
-  }
-
-  function scheduleShellbaneSpecials(player) {
-    if (pearlFightKeys.has(player)) return;
-    const key = {};
-    pearlFightKeys.set(player, key);
-    const tick = () => {
-      if (pearlFightKeys.get(player) !== key) return;
-      const boss = shellbaneByPlayer.get(player);
-      if (!shellbaneFightActive(player, boss)) {
-        pearlFightKeys.delete(player);
-        return;
-      }
-      const actors = pearlActorsByPlayer.get(player) ?? {};
-      for (const npc of [actors.korel, actors.hubber, actors.root]) {
-        npc?.performAnimation?.(new Animation(TORTUGAN_STAFF_ANIMATION));
-      }
-      const kinds = ["whirlwind", "ranged", "spit"];
-      shellbaneSpecial(player, boss, kinds[Math.floor(Math.random() * kinds.length)]);
-      later(key, SHELLBANE_SPECIAL_TICKS, tick);
-    };
-    later(key, SHELLBANE_SPECIAL_TICKS, tick);
-  }
-
-  function stopPearlFight(player) {
-    const key = pearlFightKeys.get(player);
-    if (key) api.core.TaskManager.cancelTasks?.(key);
-    pearlFightKeys.delete(player);
-    endPearlCutscene(player);
-    clearPearlActors(player);
-  }
-
-  function beginPearlAssault(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_PEARL_BRIEFED || quest.isComplete(player)) return;
-    if (stage === STAGE_PEARL_BRIEFED) quest.setStage(player, STAGE_PEARL_ARRIVED);
-    spawnShellbane(player);
-    spawnPearlActors(player);
-    scheduleShellbaneSpecials(player);
-    if (!pearlCameraKeys.has(player)) {
-      const key = {};
-      pearlCameraKeys.set(player, key);
-      Scenes.fade(player, false);
-      playPearlCamera(player, key);
-    }
-  }
-
-  /**
-   * Capture 3456 ticks 2421-2451 (30 ticks): a two-leg flight from the first
-   * shot at (3336,2207), across the Pearl, to (3372,2223), then a reset.
-   * Raw 235/03456 camera tiles are build-local. The root rebuild's unrotated
-   * chunks map instance (12264,528) to source (3336,2224); resolving those
-   * tiles restores the intermediate snap and both straight-flight endpoints.
-   */
-  function playPearlCamera(player, key) {
-    const sender = player.getPacketSender();
-    camera(player, [3336, 2207, 1024], [3336, 2192, 1023], Scenes.CAMERA_RATES);
-    // Discord capture: five zeroed cam_shake packets open the scene.
-    for (let axis = 0; axis < 5; axis++) CameraShake.send(sender, "atmospheric", axis, 0, 0, 0);
-    later(key, 6, () => {
-      if (pearlCameraKeys.get(player) !== key) return;
-      camera(player, [3366, 2232, 1024], [3336, 2197, 1023], Scenes.CAMERA_RATES);
-      sender.sendCameraMoveTo(3369, 2225, 1024, { cycles: 300, easing: "ease_out_sine", ignoreTerrain: true });
-      sender.sendCameraRotateToCoordinate(3336, 2223, 1023, 300, "ease_out_sine");
-    });
-    later(key, 16, () => {
-      if (pearlCameraKeys.get(player) !== key) return;
-      camera(player, [3372, 2223, 1536], [3367, 2223, 1023], Scenes.CAMERA_RATES);
-    });
-    later(key, 21, () => {
-      if (pearlCameraKeys.get(player) !== key) return;
-      sender.sendCameraMoveTo(3377, 2228, 1536, { cycles: 150, easing: "ease_out_sine", ignoreTerrain: true });
-      sender.sendCameraRotateToCoordinate(3356, 2208, 1023, 150, "ease_out_sine");
-    });
-    later(key, 30, () => {
-      if (pearlCameraKeys.get(player) !== key) return;
-      pearlCameraKeys.delete(player);
-      endPearlCutscene(player);
-    });
-  }
-
-  function stopPearlApproachWatch(player) {
-    const key = pearlApproachKeys.get(player);
-    if (key) api.core.TaskManager.cancelTasks?.(key);
-    pearlApproachKeys.delete(player);
-  }
-
-  /** Polls the real boat position until it reaches the Little Pearl mooring. */
-  function startPearlApproachWatch(player) {
-    if (pearlApproachKeys.has(player) || quest.getStage(player) !== STAGE_PEARL_BRIEFED || !aboard(player)) return;
-    const key = {};
-    pearlApproachKeys.set(player, key);
-    const tick = () => {
-      if (pearlApproachKeys.get(player) !== key) return;
-      if (quest.getStage(player) !== STAGE_PEARL_BRIEFED || !aboard(player)) {
-        pearlApproachKeys.delete(player);
-        return;
-      }
-      if (nearPearlMooring(player)) {
-        stopPearlApproachWatch(player);
-        startPearlCutscene(player);
-        return;
-      }
-      later(key, 2, tick);
-    };
-    later(key, 2, tick);
-  }
-
-  /** Captured vF0eLx: fade, a cutscene sailor, then the Pearl assault. */
-  function startPearlCutscene(player) {
-    stopPearlApproachWatch(player);
-    if (pearlCutscenes.has(player)) return;
-    pearlCutscenes.add(player);
-    quest.setStage(player, STAGE_PEARL_ARRIVED);
-    Scenes.controls(player, true, true);
-    Scenes.fade(player, true);
-    const location = player.getLocation();
-    const sailor = api.spawnNpc({
-      id: PEARL_SAILOR_NPC_ID, x: location.getX(), y: location.getY(), z: location.getZ(),
-      wanderRadius: 0, owner: player, ownerOnly: true,
-    });
-    addToPlayerArea(player, sailor);
-    const actors = pearlActorsByPlayer.get(player) ?? {};
-    actors.sailor = sailor;
-    pearlActorsByPlayer.set(player, actors);
-    const key = {};
-    later(key, 3, () => {
-      if (!pearlCutscenes.has(player)) return;
-      startTranscript(api, player, PEARL_SAILOR_NPC_ID, PAGE, V_PEARL_ARRIVE);
-      // The transcript's vF0eLx action begins the assault; this is the recovery
-      // path if that action is not reached (closed chatbox, missing page).
-      later(key, 1, () => {
-        if (pearlCutscenes.has(player) && !shellbaneByPlayer.get(player)?.isRegistered?.()) {
-          beginPearlAssault(player);
-        }
-      });
-    });
-  }
-
-  function handlePearlZoneEnter({ player }) {
-    if (quest.isComplete(player)) return;
-    if (quest.getStage(player) === STAGE_SHELLBANE_DEAD && nearPearl(player)) {
-      spawnPearlActors(player);
-      transformPearlKorel(player);
-      return;
-    }
-    // Recovery only: the mandatory arrival is the boat approach. A player on
-    // the island after a relog can still resume the boss onto the land tiles.
-    if (quest.getStage(player) === STAGE_PEARL_ARRIVED && !aboard(player) && nearPearl(player)) {
-      if (!shellbaneByPlayer.get(player)?.isRegistered?.()) beginPearlAssault(player);
-      else scheduleShellbaneSpecials(player);
-    }
+  /** Neither quest gryphon drops anything (capture 3456; Wiki). */
+  function claimQuestDrops(claim) {
+    if (QUEST_GRYPHON_NPC_IDS.has(claim.npcId)) claim.handled = true;
   }
 
   function handleNpcDeath(event) {
-    const { killer, npc, npcId } = event;
-    if (!killer || !npc) return;
-    if (npcId === GRYPHON_NPC_ID && caveGryphonByPlayer.get(killer) === npc) {
-      caveGryphonByPlayer.delete(killer);
-      if (quest.getStage(killer) === STAGE_GRYPHON_FIGHT) quest.setStage(killer, STAGE_GRYPHON_DEAD);
-      return;
-    }
-    if (npcId === SHELLBANE_NPC_ID && shellbaneByPlayer.get(killer) === npc) {
-      stopPearlApproachWatch(killer);
-      detachFromArea(npc);
-      shellbaneByPlayer.delete(killer);
-      const key = pearlFightKeys.get(killer);
-      if (key) api.core.TaskManager.cancelTasks?.(key);
-      pearlFightKeys.delete(killer);
-      endPearlCutscene(killer);
-      if (quest.getStage(killer) === STAGE_PEARL_ARRIVED) quest.setStage(killer, STAGE_SHELLBANE_DEAD);
-      transformPearlKorel(killer);
-    }
+    if (!Lair.death(event)) Pearl.death(event);
   }
 
   // ==========================================================================
   // Progress varbits and login lifecycle
   // ==========================================================================
 
-  function giveShield(player) {
-    if (held(player, TORTUGAN_SHIELD_ITEM_ID) || freeSlots(player) < 1) return;
-    player.getInventory().adds(TORTUGAN_SHIELD_ITEM_ID, 1);
-    player.setAttribute(FREE_SHIELD_ATTRIBUTE, true);
-    syncProgressVarbits(player);
+  /** Floopa's varbit: shown in Raley's house while the quest needs them there. */
+  function floopaHouseValue(player, completing) {
+    const stage = quest.getStage(player);
+    if (quest.isComplete(player)) return completing ? 2 : 0; // gone the next time the player logs in
+    if (stage < STAGE_KOREL_SENT) return 0;
+    return stage < STAGE_REPAIRS_DONE ? 1 : 2;
   }
 
-  function syncProgressVarbits(player) {
+  function syncProgressVarbits(player, completing = false) {
     const stage = quest.getStage(player);
     const done = repairsDone(player);
     const repairsActive = stage >= STAGE_REPAIRS_GIVEN;
     const trail = quest.isComplete(player) ? 0 : trailProgress(player);
     const packet = player.getPacketSender();
-    for (const repair of REPAIRS) {
-      const value = (done & repair.bit) !== 0 ? 2 : repairsActive ? 1 : 0;
-      packet.sendVarbit(repair.varbit, value);
+    for (const job of REPAIRS) {
+      packet.sendVarbit(job.varbit, (done & job.bit) !== 0 ? 2 : repairsActive ? 1 : 0);
     }
     // The capture sets each trail varbit to 1 as its step is inspected and
     // clears them all when the quest completes.
     for (let step = 0; step < VARBIT_TRAIL.length; step++) {
       packet.sendVarbit(VARBIT_TRAIL[step], trail > step ? 1 : 0);
     }
-    packet.sendVarbit(VARBIT_FREE_SHIELD, freeShieldGiven(player) ? 1 : 0);
+    packet.sendVarbit(VARBIT_FREE_SHIELD, shieldState(player));
+    packet.sendVarbit(VARBIT_FLOOPA_HOUSE, floopaHouseValue(player, completing));
   }
 
-  function registerGroundSpawns(player, spawns) {
-    const manager = api.getItemOnGroundManager?.();
-    if (!manager?.registerLocation || !manager?.getGroundItem) return;
-    const privateArea = player.getPrivateArea?.();
-    for (const spawn of spawns) {
-      const location = new Location(spawn.x, spawn.y, spawn.z);
-      if (manager.getGroundItem(player.getUsername(), spawn.itemId, location, privateArea)) continue;
-      manager.registerLocation(player, new Item(spawn.itemId, 1), location, privateArea, {
-        despawnDelay: QUEST_FLOOR_DESPAWN_TICKS,
-      });
-    }
-  }
-
-  function ensureMaterialSpawns(player) {
-    if (quest.isComplete(player)) return;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_STARTED && stage < STAGE_FLOOPA_MET) {
-      registerGroundSpawns(player, SEAWEED_SPAWNS);
-    }
-    if (stage >= STAGE_REPAIRS_GIVEN && stage < STAGE_REPAIRS_DONE) {
-      registerGroundSpawns(player, MATERIAL_SPAWNS);
-    }
-  }
-
-  /** One-time move from the old 1-33 ladder to the captured 2-44 ladder. */
+  /** One-time moves of older saves onto the captured ladder. */
   function migrateStage(player) {
-    if (player.getAttribute(STAGE_VERSION_ATTRIBUTE) === true) return;
-    player.setAttribute(STAGE_VERSION_ATTRIBUTE, true);
-    const legacy = quest.getStage(player);
-    if (legacy === 0) return;
-    const mapped = new Map([[1, 2], [2, 4], [3, 6], [4, 12], [5, 13], [6, 16], [7, 18],
-      [8, 20], [22, 22], [24, 24], [27, 28], [28, 32], [29, 34], [30, 36], [31, 38],
-      [32, 40], [33, 44]]).get(legacy);
-    if (mapped !== undefined) quest.setStage(player, mapped); // no second reward on legacy completion
+    if (player.getAttribute(STAGE_VERSION_ATTRIBUTE) !== true) {
+      player.setAttribute(STAGE_VERSION_ATTRIBUTE, true);
+      const mapped = new Map([[1, 2], [2, 4], [3, 6], [4, 12], [5, 13], [6, 16], [7, 18],
+        [8, 20], [22, 22], [24, 24], [27, 28], [28, 32], [29, 34], [30, 36], [31, 38],
+        [32, 40], [33, 44]]).get(quest.getStage(player));
+      if (mapped !== undefined) quest.setStage(player, mapped); // no second reward on legacy completion
+    }
+    if (player.getAttribute(PEARL_STAGES_ATTRIBUTE) !== true) {
+      player.setAttribute(PEARL_STAGES_ATTRIBUTE, true);
+      // The Little Pearl steps were one value early: 36 was the fight, 38 the kill, 40 the talk.
+      const mapped = new Map([[36, 38], [38, 40], [40, 42]]).get(quest.getStage(player));
+      if (mapped !== undefined) quest.setStage(player, mapped);
+    }
   }
 
   function handleLogin({ player }) {
     migrateStage(player);
     refreshQuestList(player);
     syncProgressVarbits(player);
-    ensureIslandTortugan(player);
-    ensureMaterialSpawns(player);
-    player.getPacketSender().sendVarbit(542, 0);
-    const stage = quest.getStage(player);
-    if (stage === STAGE_ARRIVED) {
+    if (quest.getStage(player) === STAGE_ARRIVED) {
       if (aboard(player)) spawnBoatFloopa(player);
-      else if (nearConch(player)) {
-        quest.setStage(player, STAGE_DISEMBARKED);
-        spawnDockFloopa(player);
-      }
-    } else if (stage === STAGE_DISEMBARKED) {
-      spawnDockFloopa(player);
-    } else if (stage === STAGE_PEARL_ARRIVED && nearPearl(player)) {
-      beginPearlAssault(player);
-    } else if (stage === STAGE_SHELLBANE_DEAD && nearPearl(player)) {
-      spawnPearlActors(player);
-      transformPearlKorel(player);
-    } else if (stage === STAGE_PEARL_BRIEFED && aboard(player)) {
-      if (nearPearlMooring(player)) startPearlCutscene(player);
-      else startPearlApproachWatch(player);
+      else if (nearConch(player)) quest.setStage(player, STAGE_DISEMBARKED);
     }
+    Lair.login(player);
+    Pearl.login(player);
   }
 
   /** The login bootstrap re-sends shared varps after login; re-send ours too. */
@@ -1425,20 +924,11 @@ module.exports = function registerTroubledTortugansQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
-    removeIslandTortugan(player);
     removeBoatFloopa(player);
-    removeDockFloopa(player);
-    stopPearlApproachWatch(player);
-    const gryphon = caveGryphonByPlayer.get(player);
-    if (gryphon) api.removeNpc(gryphon);
-    caveGryphonByPlayer.delete(player);
-    const shellbane = shellbaneByPlayer.get(player);
-    if (shellbane) { detachFromArea(shellbane); api.removeNpc(shellbane); }
-    shellbaneByPlayer.delete(player);
-    stopPearlFight(player);
-    player.getPacketSender().sendVarbit(542, 0);
-    trackingAnswer.delete(player);
-    cavePrompt.delete(player);
+    Pearl.logout(player);
+    Scenes.end(player, true);
+    Lair.logout(player);
+    busy.delete(player);
   }
 
   // ==========================================================================
@@ -1446,142 +936,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   // ==========================================================================
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I helped Floopa get home and repaid the village's kindness by</str>",
-        "<str>repairing the gryphon damage and killing the gryphon in its lair.</str>",
-        "<str>I helped Elder Korel defend the Little Pearl and told him about</str>",
-        "<str>the strange ship with red sails.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_LEAVING_PEARL) {
-      return [
-        "<str>I killed the Shellbane gryphon and told Elder Korel about the</str>",
-        "<str>strange ship with red sails.</str>",
-        "",
-        "I should return to <col=800000>Elder Raley</col> and <col=800000>Floopa</col> on the Great Conch.",
-      ];
-    }
-    if (stage >= STAGE_SHELLBANE_DEAD) {
-      return [
-        "<str>I helped kill the gryphon on the Little Pearl.</str>",
-        "",
-        "I should talk to <col=800000>Elder Korel</col> about the strange ship.",
-      ];
-    }
-    if (stage >= STAGE_PEARL_ARRIVED) {
-      return [
-        "<str>I reached the Little Pearl and saw a strange ship with red sails</str>",
-        "<str>sailing away.</str>",
-        "",
-        "I should help deal with the <col=800000>gryphon</col>.",
-      ];
-    }
-    if (stage >= STAGE_PEARL_BRIEFED) {
-      return [
-        "<str>Another gryphon is attacking the Little Pearl, where the tortugans</str>",
-        "<str>lay their eggs.</str>",
-        "",
-        "I should get a <col=800000>shield</col> from <col=800000>Elder Blunn</col> in the market",
-        "and sail to the <col=800000>Little Pearl</col> south east of the Conch.",
-      ];
-    }
-    if (stage >= STAGE_GRYPHON_DEAD) {
-      return [
-        "<str>I dealt with the Gryphon in its lair.</str>",
-        "",
-        "I should return to <col=800000>Elder Raley</col> and let him know.",
-      ];
-    }
-    if (stage >= STAGE_CAVE_OPEN) {
-      return [
-        "<str>I cleared the growth blocking the cave entrance.</str>",
-        "",
-        "I should head inside and deal with the <col=800000>Gryphon</col>.",
-      ];
-    }
-    if (stage >= STAGE_UNBLOCK_CAVE) {
-      return [
-        "<str>I followed the gryphon's tracks to a blocked cave entrance.</str>",
-        "",
-        "I should clear the growth with an <col=800000>axe</col>.",
-      ];
-    }
-    if (stage >= STAGE_TRAIL_FOUND) {
-      return [
-        "<str>I found the gryphon's tracks in the middle of town.</str>",
-        "",
-        "I should follow the trail to its lair.",
-      ];
-    }
-    if (stage >= STAGE_TRACKING) {
-      return [
-        "<str>I offered to track down the gryphon.</str>",
-        "",
-        "I should pick up its trail somewhere in the middle of town.",
-      ];
-    }
-    if (stage >= STAGE_REPAIRS_DONE) {
-      return [
-        "<str>I helped Raley by repairing the damage around town.</str>",
-        "",
-        "I should see if <col=800000>Elder Raley</col> needs help with anything else.",
-      ];
-    }
-    if (stage >= STAGE_REPAIRS_GIVEN) {
-      return [
-        "<str>Raley gave me a list of repairs detailing the work to do.</str>",
-        "",
-        "I need <col=800000>jatoba logs</col>, <col=800000>sea shells</col> and",
-        "<col=800000>tortugan scutes</col> to repair the damaged spots around town.",
-      ];
-    }
-    if (stage >= STAGE_KOREL_TALKED) {
-      return [
-        "<str>I took Floopa to the Great Conch, where Elder Korel met us.</str>",
-        "<str>He sent her to Elder Raley and allowed me to stay as a tourist.</str>",
-        "",
-        "I should check on <col=800000>Floopa</col> at <col=800000>Elder Raley's</col> home in",
-        "the south east of the Summer Shore.",
-      ];
-    }
-    if (stage >= STAGE_FLOOPA_MET) {
-      return [
-        "<str>I patched up the injured tortugan, who introduced herself as</str>",
-        "<str>Floopa, and she agreed to let me take her home.</str>",
-        "",
-        "I should use my <col=800000>Boat</col> to take Floopa to the Great Conch,",
-        "south east of the Remote Island.",
-      ];
-    }
-    if (stage >= STAGE_BANDAGES_MADE) {
-      return [
-        "<str>I gathered seaweed and a palm leaf and made makeshift bandages.</str>",
-        "",
-        "I should see how the <col=800000>Injured Tortugan</col> is doing.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>I encountered an Injured Tortugan on a Remote Island in the</str>",
-        "<str>Unquiet Ocean.</str>",
-        "",
-        "Despite her reluctance, I convinced her to let me help. She asked",
-        "for <col=800000>bandages</col> made from <col=800000>seaweed</col> and a",
-        "<col=800000>palm leaf</col>.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to an <col=800000>Injured Tortugan</col> on a",
-      "<col=800000>Remote Island</col> in the Unquiet Ocean.",
-      "",
-      "I need completion of <col=800000>Pandemonium</col> and level 51 Slayer,",
-      "48 Construction, 45 Sailing, 45 Hunter, 40 Woodcutting and",
-      "34 Crafting.",
-    ];
+    return journalLines(questHandle.getStage(player), shieldState(player) === SHIELD_GIVEN);
   }
 
   function grantReward(player) {
@@ -1601,15 +956,17 @@ module.exports = function registerTroubledTortugansQuest(api) {
     ...COCO_NPC_IDS,
     ...MAG_NPC_IDS,
     ...REGGLE_NPC_IDS,
+    ...HUBBER_NPC_IDS,
+    ...ROOT_NPC_IDS,
     BOAT_FLOOPA_NPC_ID,
     DOCK_FLOOPA_NPC_ID,
-    PEARL_SAILOR_NPC_ID,
   ]);
 
   api.persistAttribute(REPAIRS_ATTRIBUTE);
   api.persistAttribute(TRAIL_ATTRIBUTE);
   api.persistAttribute(FREE_SHIELD_ATTRIBUTE);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, false);
+  api.persistAttribute(PEARL_STAGES_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     key: "troubled_tortugans",
@@ -1627,9 +984,21 @@ module.exports = function registerTroubledTortugansQuest(api) {
     ],
     otherRewards: ["Great Conch Access"],
     rewardOrder: ["other", "xp"], // rsprox 235/03456.txt (the completion scroll near :52850)
+    journalAsSent: true,
     buildJournal,
     onReward: grantReward,
   });
+
+  const Lair = createTortugansLair({
+    api,
+    Scenes,
+    getQuest: () => quest,
+    trailComplete: (player) => trailProgress(player) >= TRAIL.length,
+    playVariant: (player, variant) => startTranscript(api, player, NpcIdentifiers.ELDER_KOREL, PAGE, variant),
+    messageBox,
+    eastCaveVariant: V_EAST_CAVE,
+  });
+  const Pearl = createTortugansPearl({ api, Scenes, getQuest: () => quest });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -1639,8 +1008,8 @@ module.exports = function registerTroubledTortugansQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onItemOnItem("Seaweed", "Palm leaf", makeBandages, { noted: false });
   api.onItemOnNpc(handBandagesToTortugan, { noted: false });
+  api.onItemAction("List of repairs", { Read: readRepairList });
   api.onObjectInteraction("Palm", { Shake: shakePalm });
-  api.onObjectInteraction("Jatoba tree", { "Chop down": chopJatoba });
   api.onObjectInteraction("Broken fish stall", { Repair: repairObject });
   api.onObjectInteraction("Broken crafting stall", { Repair: repairObject });
   api.onObjectInteraction("Broken crate", { Repair: repairObject });
@@ -1649,10 +1018,13 @@ module.exports = function registerTroubledTortugansQuest(api) {
   api.onObjectInteraction("Monument", { Inspect: inspectMonument });
   api.onObjectInteraction("Plant", { Inspect: inspectTerrain });
   api.onObjectInteraction("Rockslide", { Inspect: inspectTerrain });
-  api.onObjectInteraction("Cave entrance", { Unblock: unblockCave, Enter: enterCave });
-  api.onObjectInteraction("Cave exit", { Exit: exitCave });
+  api.onObjectInteraction("Cave entrance", { Unblock: Lair.unblock, Enter: Lair.enter });
+  api.onObjectInteraction("Cave exit", { Exit: Lair.exit, "Quick-exit": Lair.exit });
+  api.onObjectInteraction("Mooring point", { Escape: Pearl.escape, "Quick-escape": Pearl.escape });
+  api.onBeforeObjectInteraction(Pearl.beforeMooring);
+  api.onBeforeObjectInteraction(guardWestCaves);
   api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(PEARL_ZONE, handlePearlZoneEnter);
+  api.onCustomEvent("npc-drops:claim", claimQuestDrops);
   api.onCustomEvent("sailing:boarded", handleBoarded);
   api.onCustomEvent("sailing:left", handleLeft);
   api.onPlayerLogin(handleLogin);

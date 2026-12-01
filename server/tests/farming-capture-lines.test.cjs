@@ -143,7 +143,11 @@ test('a persisted herb without the new XP flag gets its deferred planting XP at 
     delete f.state.plantExperiencePending;
     t.mock.method(f.player.getSkillManager(), 'addExperiences', (skill, amount) => xp.push([skill, amount]));
     t.mock.method(Math, 'random', () => 0.999999);
+    const picked = [];
+    t.mock.method(core.PluginManager, 'emitCustomEvent', (name, event) => { if (name === 'farming:harvested') picked.push(event); });
     assert.equal(Patches.harvest(f.player, f.patch), false, 'the last herb pick clears the crop');
+    // The league tasks for Weiss, the Troll Stronghold and Prifddinas read the patch's map square.
+    assert.deepEqual(picked.map((event) => [event.crop, event.region]), [['GUAM', ((f.patch.x >> 6) << 8) | (f.patch.y >> 6)]]);
     assert.deepEqual(xp.map(([, amount]) => amount), [crop.harvest, crop.plant]);
     assert.equal(f.state.plantExperiencePending, false);
 });

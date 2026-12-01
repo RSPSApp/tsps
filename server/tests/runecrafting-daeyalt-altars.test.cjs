@@ -51,8 +51,12 @@ test('the Fire Altar binds daeyalt essence first at 1.5 times the XP, then pure 
   const { ItemIdentifiers } = core;
   const player = crafter(14, [[ItemIdentifiers.DAEYALT_ESSENCE, 2], [ItemIdentifiers.PURE_ESSENCE, 3]]);
   const inventory = player.getInventory();
+  // The league's "Craft a Rune Using Daeyalt Essence" hears the daeyalt bind, not the pure one.
+  const used = [];
+  PluginManager.createApi('DaeyaltUsedTest').onCustomEvent('runecrafting:daeyalt-used', (event) => used.push(event.player));
 
   assert.equal(craft(player, core.ObjectIdentifiers.ALTAR_37), true);
+  assert.deepEqual(used, [player], 'one event for the daeyalt click');
   assert.equal(inventory.getAmount(ItemIdentifiers.DAEYALT_ESSENCE), 0);
   assert.equal(inventory.getAmount(ItemIdentifiers.PURE_ESSENCE), 3, 'the pure essence waits for a second click');
   assert.equal(inventory.getAmount(ItemIdentifiers.FIRE_RUNE), 2);
@@ -62,6 +66,7 @@ test('the Fire Altar binds daeyalt essence first at 1.5 times the XP, then pure 
   assert.equal(inventory.getAmount(ItemIdentifiers.PURE_ESSENCE), 0);
   assert.equal(inventory.getAmount(ItemIdentifiers.FIRE_RUNE), 5);
   assert.deepEqual(player.xp, [21, 21]);
+  assert.deepEqual(used, [player], 'the pure essence click sends none');
 });
 
 test('a pure-essence-only altar binds daeyalt essence held alone (Wiki: Daeyalt essence)', () => {

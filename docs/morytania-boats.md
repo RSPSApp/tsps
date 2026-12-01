@@ -1,8 +1,8 @@
 # Morytania boats
 
-Once Sins of the Father is complete, the boats at Burgh de Rott, Meiyerditch, the Icyene Graveyard
-and Slepe link all four docks. Before then each dock stays with its quest (Darkness of Hallowvale's
-boat to Meiyerditch, Sins of the Father's crossings).
+From Sins of the Father's stage 42 (the talk with Veliaf at the boathouse), the boats at Burgh de
+Rott, Meiyerditch, the Icyene Graveyard and Slepe (from stage 80) link the docks. Before then the
+Burgh de Rott boat is Darkness of Hallowvale's crossing to Meiyerditch.
 
 - **Code:** `server/plugins/world/ferries/Morytania.Ferries.js` (in the Ferries plugin).
 - **Data:** `server/plugins/world/data/ferries.json`: the `morytania` block (docks, menu, the
@@ -22,8 +22,11 @@ boat to Meiyerditch, Sins of the Father's crossings).
 
 From recording 231/392 (ticks 5337-8060, ten trips covering every dock) and 239/4266 (tick 786):
 
-- **Board:** the menu "Where would you like to go?" with the other three docks, always in the
-  order Burgh de Rott., Meiyerditch., Icyene Graveyard., Slepe.
+- **Board:** the menu "Where would you like to go?" with the other docks, always in the order
+  Burgh de Rott., Meiyerditch., Icyene Graveyard., Slepe. The Sins of the Father captures show
+  "Meiyerditch.|Icyene Graveyard." from Burgh de Rott at stage 42 to 78, and Slepe from stage 80.
+- **The first sail** to the Icyene Graveyard is the quest's (Graveyard.SinsOfTheFather.js): stage
+  44 three ticks in, a landing one tile north (3684,3177), then the walk to the greeting.
 - **The trip,** from the pick (tick 0):
   - tick 0: fade_overlay out, an empty message box (no text, no continue), song 147, jingle 137;
   - tick 1: minimap off, "You board the boat and sail to <dock>." (the Icyene one says "the
@@ -46,8 +49,7 @@ From recording 231/392 (ticks 5337-8060, ten trips covering every dock) and 239/
 
 - Ours: picking a destination while already standing on the Meiyerditch boat tile sails at once,
   without a jump. The capture only shows a pick from the rock.
-- The menus before Sins of the Father is complete (the Icyene boat appears at stage 44, Slepe's at
-  80) are not changed here: those clicks stay with the quest plugins. A rev 237 recording shows a
-  Burgh de Rott menu with only Meiyerditch and Icyene Graveyard, which this PR does not model.
+- Boarding at Sins of the Father's stages 38 and 40 is not captured: it stays Darkness of
+  Hallowvale's trip to Meiyerditch.
 - The rock's Climb-up (`sang_boat_wall_climb_up_rock`, 17959) is captured (231/393, 239/4266) but
   is outside this change.

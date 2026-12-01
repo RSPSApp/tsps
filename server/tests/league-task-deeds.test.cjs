@@ -248,6 +248,209 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player, ...payload });
+  // Another ring, the route sailed backwards, another dock and another creature earn nothing.
+  emit("fairy-rings:travelled", { code: "AIS" });
+  emit("charter-ships:arrived", { fromPort: "Civitas illa Fortis", toPort: "Sunset Coast" });
+  emit("lake-molch:travelled", { dock: "Molch" });
+  emit("hunter:success", { method: "tracking", creature: "COMMON_KEBBIT" });
+  const tasks = ["travel-to-aldarin-via-fairy-ring", "charter-a-ship-from-sunset-coast-to-civitas",
+    "charter-a-ship-from-prifddinas-to-port-tyras", "travel-to-molch-island", "catch-a-polar-kebbit", "catch-a-red-salamander"];
+  for (const id of tasks) assert.equal(done(f, id), false, id);
+  emit("fairy-rings:travelled", { code: "CKQ" });
+  emit("charter-ships:arrived", { fromPort: "Sunset Coast", toPort: "Civitas illa Fortis" });
+  emit("charter-ships:arrived", { fromPort: "Prifddinas", toPort: "Port Tyras" });
+  emit("lake-molch:travelled", { dock: "Molch Island" });
+  emit("hunter:success", { method: "tracking", creature: "POLAR_KEBBIT" });
+  emit("hunter:success", { method: "net", npcId: core.NpcIdentifiers.RED_SALAMANDER });
+  for (const id of tasks) assert.equal(done(f, id), true, id);
+});
+
+test("farming contracts: the guild's own count reaches 1, 10 and 50", (t) => {
+  const f = pactsCharacter(t);
+  const handedIn = (n) => PM.emitCustomEvent("farming:contract-completed", { player: f.player, completed: n });
+  const ids = ["complete-1-farming-contract", "complete-10-farming-contracts", "complete-50-farming-contracts"];
+  const reached = () => ids.map((id) => done(f, id));
+  handedIn(1);
+  assert.deepEqual(reached(), [true, false, false]);
+  handedIn(9);
+  assert.deepEqual(reached(), [true, false, false]);
+  handedIn(10);
+  assert.deepEqual(reached(), [true, true, false]);
+  handedIn(50);
+  assert.deepEqual(reached(), [true, true, true]);
+});
+
+test("crafting: Ancient essence adds up by amount, any Shayzien (1) piece smithed, the pouches stitched", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const mined = (itemId, amount) => PM.emitCustomEvent("mining:success", { player, itemId, amount });
+  mined(core.ItemIdentifiers.PURE_ESSENCE, 1000);
+  for (let i = 0; i < 249; i++) mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 4);
+  mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 3);
+  assert.equal(done(f, "mine-1000-ancient-essence"), false, "999 mined");
+  mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 1);
+  assert.equal(done(f, "mine-1000-ancient-essence"), true);
+  assert.equal(done(f, "smith-shayzien-1"), false);
+  // A higher tier is a different set (the item name's "(5)" must not read as a potion dose).
+  PM.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: item("Shayzien helm (5)"), amount: 1, kind: "smith" });
+  assert.equal(done(f, "smith-shayzien-1"), false, "tier 5 is not the task");
+  PM.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: item("Shayzien greaves (1)"), amount: 1, kind: "smith" });
+  assert.equal(done(f, "smith-shayzien-1"), true);
+  assert.equal(done(f, "create-the-colossal-rune-pouch"), false);
+  PM.emitCustomEvent("runecrafting:pouches-stitched", { player });
+  assert.equal(done(f, "create-the-colossal-rune-pouch"), true);
+});
+
+test("single deeds: silk sold, the swaying tree's branch, Brimstail's essence mine teleport", (t) => {
+  const f = pactsCharacter(t);
+  const cases = [["silk-merchant:sold", "sell-some-silk-to-a-silk-trader"], ["fremennik-trials:branch-cut", "cut-the-swaying-tree"],
+    ["runecrafting:brimstail-essence", "brimstail-rune-essence-mine-teleport"]];
+  for (const [event, id] of cases) {
+    assert.equal(done(f, id), false, id);
+    PM.emitCustomEvent(event, { player: f.player });
+    assert.equal(done(f, id), true, id);
+  }
+});
+
+test("silk sold into the Civitas silk stall's shop counts, as live (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const silk = core.ItemIdentifiers.SILK;
+  f.player.getInventory().add(new core.Item(silk, 1), true);
+  ShopManager.open(f.player, 1132); // Fortis Silk Stall
+  const slot = f.player.getInventory().getSlotForItemId(silk);
+  ShopManager.handleItemContainerAction(f.player, { kind: "buy_sell", containerId: ShopManager.INVENTORY_INTERFACE_ID, slot, itemId: silk, amount: 1 });
+  assert.equal(f.player.getInventory().getAmount(silk), 0, `the real shop buys it: ${f.messages}`);
+  assert.ok(done(f, "sell-some-silk-to-a-silk-trader"));
+});
+
+test("traps, the moon chest, a Rellekka cow bell and Sophanem pottery, only where the task says", (t) => {
+  const away = pactsCharacter(t);
+  const emit = (f, name, payload = {}) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit(away, "regicide:trap-passed", { trap: "pass" });
+  assert.equal(done(away, "cross-a-trap-in-isafdar"), true);
+  assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), false, "a stick trap is no tripwire");
+  emit(away, "regicide:trap-passed", { trap: "tripwire" });
+  assert.equal(done(away, "successfully-hop-over-the-tripwire-in-tirannwn"), true);
+  emit(away, "chests:opened", { chest: "Grubby Chest", key: "grubby" });
+  assert.equal(done(away, "open-the-varlamore-moon-chest"), false);
+  emit(away, "chests:opened", { chest: "Chest", key: "moon" });
+  assert.equal(done(away, "open-the-varlamore-moon-chest"), true);
+  assert.equal(done(away, "open-a-chest-with-the-moon-key"), true);
+  const bowl = { skill: core.Skill.CRAFTING, itemId: item("Unfired bowl"), amount: 1, kind: "pottery" };
+  emit(away, "skills:produced", bowl);
+  emit(away, "dairy-cow:cowbell-stolen");
+  assert.equal(done(away, "craft-some-pottery-in-sophanem"), false, "shaped elsewhere");
+  assert.equal(done(away, "steal-a-cow-bell-in-rellekka"), false, "stolen elsewhere");
+  const sophanem = pactsCharacter(t, [3297, 2783, 0], [6]);
+  emit(sophanem, "skills:produced", bowl);
+  assert.equal(done(sophanem, "craft-some-pottery-in-sophanem"), true);
+  const rellekka = pactsCharacter(t, [2678, 3698, 0], [8]);
+  emit(rellekka, "dairy-cow:cowbell-stolen");
+  assert.equal(done(rellekka, "steal-a-cow-bell-in-rellekka"), true);
+});
+
+test("the Elidinis statuette, daeyalt runes and three different snelms worn", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  for (const [event, id] of [["spirits-of-the-elid:statuette-prayed", "pray-at-the-elidinis-statuette"],
+    ["runecrafting:daeyalt-used", "craft-a-rune-using-daeyalt-essence"]]) {
+    assert.equal(done(f, id), false, id);
+    PM.emitCustomEvent(event, { player });
+    assert.equal(done(f, id), true, id);
+  }
+  const wear = (name) => {
+    player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(item(name), 1));
+    PM.emitCustomEvent("equipment:changed", { player });
+  };
+  for (const name of ["Myre snelm", "Pointed myre snelm", "Myre snelm"]) wear(name);
+  assert.equal(done(f, "wear-3-different-snelms"), false, "two different ones, one worn twice");
+  wear("Ochre snelm");
+  assert.equal(done(f, "wear-3-different-snelms"), true);
+});
+
+test("a cape dyed the task's colour (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  PM.emitCustomEvent("dyes:cape-dyed", { player: f.player, colour: "orange" });
+  assert.equal(done(f, "dye-a-cape-purple"), false);
+  PM.emitCustomEvent("dyes:cape-dyed", { player: f.player, colour: "purple" });
+  assert.equal(done(f, "dye-a-cape-purple"), true);
+});
+
+test("Pirate Jackie's snapdragon and full Mort'ton sanctity (rsprox 1102, 1846)", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const bought = (shop, name) => PM.emitCustomEvent("omnishop:bought", { player, shop, itemId: item(name), amount: 1 });
+  bought("another_shop", "Snapdragon");
+  bought("agilityarena_rewards_newshop", "Coins");
+  assert.equal(done(f, "buy-a-snapdragon-from-pirate-jackie-the-fruit"), false);
+  bought("agilityarena_rewards_newshop", "Snapdragon");
+  assert.equal(done(f, "buy-a-snapdragon-from-pirate-jackie-the-fruit"), true);
+  assert.equal(done(f, "achieve-100-shades-of-mort-ton-sanctity"), false);
+  PM.emitCustomEvent("shades-of-mortton:full-sanctity", { player });
+  assert.equal(done(f, "achieve-100-shades-of-mort-ton-sanctity"), true);
+});
+
+test("harvests at named patches: the first pick counts, by crop and map square (rsprox 1858)", (t) => {
+  const f = pactsCharacter(t);
+  const pick = (crop, region) => PM.emitCustomEvent("farming:harvested", { player: f.player, crop, region, itemId: 1, amount: 1 });
+  const ids = ["harvest-a-snapdragon-in-weiss", "harvest-any-herb-at-the-troll-stronghold", "harvest-some-snape-grass-in-prifddinas"];
+  pick("SNAPDRAGON", 12083); // Falador's herb patch
+  pick("SNAPE_GRASS", 12083);
+  pick("GUAM", 11325); // Weiss, but no snapdragon
+  assert.deepEqual(ids.map((id) => done(f, id)), [false, false, false]);
+  pick("SNAPDRAGON", 11325);
+  assert.deepEqual(ids.map((id) => done(f, id)), [true, false, false]);
+  pick("GUAM", 11321);
+  pick("SNAPE_GRASS", 13151);
+  assert.deepEqual(ids.map((id) => done(f, id)), [true, true, true]);
+});
+
+test("the green flame inspected (rsprox 1106)", (t) => {
+  const f = pactsCharacter(t);
+  assert.equal(done(f, "inspect-a-green-flame"), false);
+  PM.emitCustomEvent("green-flame:inspected", { player: f.player });
+  assert.equal(done(f, "inspect-a-green-flame"), true);
+});
+
+test("ashes scattered in Yama's lair, not elsewhere (rsprox 1098)", (t) => {
+  const f = pactsCharacter(t);
+  const scatter = (region) => PM.emitCustomEvent("prayer:scattered", { player: f.player, itemId: 25769, region });
+  scatter(12850);
+  assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), false);
+  scatter(5975);
+  assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), true);
+});
+
+test("two entrances count on arrival, not on the click: the Haunted Mine's stairs and the Hunter Guild's cave (rsprox 1149, 1107)", (t) => {
+  const f = pactsCharacter(t, [3452, 3243, 0], [5]);
+  const arrive = (who, objectId) => PM.emitCustomEvent("loc-teleports:arrived", { player: who.player, objectId });
+  PM.emitCustomEvent("object:operated", { player: f.player, objectId: 4919, option: "walk-down", object: { getId: () => 4919 } });
+  arrive(f, 4918); // another loc
+  assert.equal(done(f, "enter-the-haunted-mine"), false);
+  arrive(f, 4919);
+  assert.equal(done(f, "enter-the-haunted-mine"), true);
+  const guild = pactsCharacter(t, [1534, 3049, 0]);
+  PM.emitCustomEvent("object:operated", { player: guild.player, objectId: 51761, option: "enter", object: { getId: () => 51761 } });
+  assert.equal(done(guild, "enter-a-dark-cave-in-varlamore"), false);
+  arrive(guild, 51761);
+  assert.equal(done(guild, "enter-a-dark-cave-in-varlamore"), true);
+});
+
+test("bird-nest: a clue nest falling counts too (Obtain a Bird Nest)", async (t) => {
+  const f = pactsCharacter(t, [1666, 3136, 0]);
+  await chop(t, f, 1666, 3136); // no ordinary nest, but every clue nest roll succeeds
+  assert.ok(f.messages.some((message) => /bird's nest falls/.test(message)), `a clue nest fell: ${f.messages}`);
+  assert.ok(done(f, "obtain-a-bird-nest"));
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
@@ -617,6 +820,21 @@ test("deed: a special attack performed, by its weapon (the Dragon Axe's Lumber U
   assert.ok(done(gunner, "set-up-a-dwarf-cannon"));
 });
 
+test("deed: iron arrows fired, kept or not, counting to six; bronze ones not (Shoot 6 iron arrows)", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.SHORTBOW, 1));
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.BRONZE_ARROW, 100));
+  const at = f.player.getLocation().clone();
+  for (let shot = 0; shot < 6; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "bronze arrows are not iron arrows");
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.IRON_ARROW, 100));
+  for (let shot = 0; shot < 5; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "five are not six");
+  core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.ok(done(f, "shoot-6-iron-arrows"), "the sixth completes it");
+});
+
 test("deed: a weed raked from a flower patch (Rake a Flower Patch), not from an allotment", async (t) => {
   const { CACHE } = require("../plugins/skills/farming/Data.Farming");
   const rakeAt = async (type) => {
@@ -666,19 +884,20 @@ function npcBeside(t, f, name, option) {
   return { npc, clickType: npc.getCurrentDefinition(f.player).getActions().findIndex((action) => action?.toLowerCase() === option) + 1 };
 }
 
-test("npc-op: an NPC's option that something answered (Talk to a Gladiator); one nothing answers is none", async (t) => {
+test("npc-op: an NPC's option that something answered (Talk to a Gladiator); Renu's Pet is answered too", async (t) => {
   core.RegionManager.loadMapFiles(1666, 3136);
   const f = pactsCharacter(t);
   const gladiator = npcBeside(t, f, "Gladiator", "talk-to");
   await send(f, { type: "npc_option", index: gladiator.npc.getIndex(), clickType: gladiator.clickType }, 4);
   assert.ok(f.player.getDialogueManager().isActive(), `the real Talk-to starts the Wiki's dialogue: ${f.messages}`);
   assert.ok(done(f, "talk-to-a-gladiator"));
-  // Renu's Pet has no handler on this server yet: "Nothing interesting happens" is no pet.
+  // Renu's Pet is answered now (Renu.Quetzals.js): "Pet Renu" is its headpat's deed, not the npc-op
+  // (league-task-completions.test.cjs times it); the real click completes it once she pats.
   const other = pactsCharacter(t);
   const renu = npcBeside(t, other, "Renu", "pet");
   await send(other, { type: "npc_option", index: renu.npc.getIndex(), clickType: renu.clickType }, 4);
-  assert.ok(other.messages.includes("Nothing interesting happens."), `nothing answers: ${other.messages}`);
-  assert.ok(!done(other, "pet-renu"));
+  assert.ok(!other.messages.includes("Nothing interesting happens."), `Renu's Pet is answered: ${other.messages}`);
+  assert.ok(done(other, "pet-renu"));
 });
 
 test("deed: bones fed to a Varlamore dog, not meat (Feed a dog some bones; RSProx 237/1098 tick 10208)", async (t) => {

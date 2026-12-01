@@ -30,7 +30,10 @@ let nextIndex = 1;
 const noop = () => {};
 
 const transcripts = [];
-runtime.startTranscript = (_api, _player, npcId, page, variant) => {
+/** The step filter each recorded startTranscript was given, in the same order. */
+const selects = [];
+runtime.startTranscript = (_api, _player, npcId, page, variant, select) => {
+  selects.push(select);
   transcripts.push({ npcId, page, variant });
   return true;
 };
@@ -61,6 +64,7 @@ function setup() {
   const loginHooks = [];
   const tasks = [];
   const npcs = [];
+  const chains = [];
   let freeSlots = 28;
   let location = new core.Location(3362, 3146, 0);
 
@@ -154,7 +158,7 @@ function setup() {
     getInventory: () => inventory,
     getEquipment: () => ({ get: () => null, contains: () => false, refreshItems: noop }),
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ reset: noop, getCurrent: () => null, advance: noop, startDialogues: noop }),
+    getDialogueManager: () => ({ reset: noop, getCurrent: () => null, advance: noop, startDialogues: (chain) => chains.push(chain) }),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       getCurrentLevel: () => 99,
@@ -180,6 +184,7 @@ function setup() {
     return event;
   };
   const hook = (name) => emit('npc-dialogue:hook', { hook: name });
+  const crucible = (request) => emit('giants-foundry:crucible', request).refusal;
   const line = (text, npcId = core.NpcIdentifiers.KOVAC) => {
     const event = emit('npc-dialogue:line', { npcId, text });
     event.before?.();
@@ -213,7 +218,7 @@ function setup() {
   const tick = (count) => { while (count-- > 0) [...tasks].forEach((task) => task.tick()); };
 
   return {
-    quest, player, attributes, items, messages, varbits, xp, npcs, transcripts,
+    quest, player, attributes, items, messages, varbits, xp, npcs, transcripts, chains, crucible,
     hook, line, action, choice, step, variant, condition, npcClick, objectClick, tick,
     on(name, handler) {
       const handlers = events.get(name) ?? [];
@@ -435,7 +440,11 @@ test('the Smithing 15 setup gate and the pre-start cave message are source-backe
   h.player.getSkillManager = () => ({ getMaxLevel: () => 14, getCurrentLevel: () => 14, addExperiences: noop });
   h.npcClick(core.NpcIdentifiers.HILL_GIANT_12, 1);
   assert.equal(h.transcripts.length, 0, 'below 15 Smithing the Strike does not start a conversation');
-  assert.ok(h.messages.includes('You need a Smithing level of 15 to help Kovac.'));
+  // rsprox recording 105407 ticks 644-647: two message boxes.
+  assert.deepEqual([...h.chains.at(-1).getDialogues().values()].map((dialogue) => dialogue.getText?.()).filter(Boolean), [
+    "The giant doesn't take any interest in you.",
+    'You do not meet all of the requirements to start the Sleeping Giants quest.',
+  ]);
 
   const c = setup();
   const cave = c.objectClick(44635, 3366, 3150);
@@ -447,3 +456,42 @@ test('the Smithing 15 setup gate and the pre-start cave message are source-backe
   });
   assert.equal(c.quest.getStage(c.player), 0);
 });
+
+// rsprox recordings 105403 and 105407: the repair talk, what is left to repair, and the crucible's refusals.
+test('a talked-through tool goes straight to the offer, and Kovac names only what is left', () => {
+  const h = setup();
+  const I = core.ItemIdentifiers;
+  startQuest(h);
+  assert.ok(h.messages.some((message) => message.includes("You've started a new quest")));
+
+  h.objectClick(44775, 3362, 11484);
+  assert.equal(h.varbits.get(REPAIR_VARBITS[2]) ?? 0, 0, 'not offered yet');
+  h.line("Looks like it's lost its soft edge then.");
+  assert.equal(h.varbits.get(REPAIR_VARBITS[2]), 1, 'the offer marks the tool talked through');
+  h.choice('No.');
+  h.objectClick(44775, 3362, 11484);
+  const steps = [{ type: 'line', text: 'Hmm...' }, { type: 'choice' }];
+  assert.deepEqual(selects.at(-1)(steps), [{ type: 'choice' }], 'a second click starts at the offer');
+
+  h.items.set(I.OAK_LOGS, 2);
+  h.items.set(I.STEEL_NAILS, 5);
+  h.items.set(I.WOOL, 1);
+  h.items.set(I.HAMMER, 1);
+  h.choice('Yes.');
+  h.line('Not my finest work, but I think it will do.');
+  h.tick(20);
+  assert.equal(h.varbits.get(REPAIR_VARBITS[2]), 2);
+
+  assert.equal(h.npcClick(core.NpcIdentifiers.KOVAC).handled, true);
+  assert.equal(h.transcripts.at(-1).variant, 'what-is-this-a-workshop-for-giants-talking-to-kovac');
+  const left = selects.at(-1)([{ text: 'Trip hammer...' }, { text: 'Grindstone...' }, { text: 'Polishing wheel...' }]);
+  assert.deepEqual(left.map((step) => step.text), ['Trip hammer...', 'Grindstone...']);
+
+  h.objectClick(44775, 3362, 11484);
+  assert.equal(h.transcripts.at(-1).variant, 'what-is-this-a-workshop-for-giants-inspecting-the-repaired-polishing-wheel');
+
+  const refusal = (action) => h.crucible({ action, refusal: null });
+  assert.equal(refusal('fill'), 'Maybe I should talk with Kovac first before messing around with anything.');
+  assert.equal(refusal('empty'), "I don't think Kovac would want me to empty this right now.");
+});
+

@@ -2,28 +2,45 @@
 quest: Sheep Shearer
 key: sheep_shearer
 status: passed-with-issues
-tested: 2026-11-07
+tested: 2026-11-30
 tester: agent
-model: claude-opus-5-5
-commit: 756db7e10
-cache: osrs-241_2026-10-20
+model: claude-sonnet-5-5
+commit: d9269ba27
+cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
 ---
 
 # Sheep Shearer
 
-Two live captures back this quest. rsprox 1718 (rev 227) covers Fred's start conversation while
-already carrying 20 balls of wool, which starts and finishes the quest in one talk. A user capture
-from 2026-11-06 (rev 242, file `20261106T224400-5ab63b4.bin`, kept outside Git) covers the ordinary
-route: start with shears already held, shearing, The Thing escaping, "I've seen The Thing!", a talk
-with wool and no balls, a 19-ball hand-in and the final ball. Every page, option, stage change and
-reward on both routes now matches the captures.
+RSProx 105335 (rev 240) is a whole fresh run: start, journal, 20 shears, spinning, all 20 balls in
+one hand-in, completion. The 2026-11-30 playthrough matched its pages, stage changes, rewards and
+journal. Other evidence: 1718 (rev 227, starting with 20 balls), 105407 (rev 241, the unstarted
+overview), 105410 and 105335 (shearing, The Thing), 3176 (rev 232, post-quest Fred), and a user
+capture from 2026-11-06 (rev 242, file `20261106T224400-5ab63b4.bin`, kept outside Git) for The
+Thing, the wool-only talk and a 19-ball hand-in.
 
 ## Findings
 
 Newest first.
 
+- **fixed** The journal in progress showed our own two sentences. Live (105335, ticks 528 and 2566)
+  shows six lines, and its "I need to collect N more balls of wool." takes off the balls carried.
+- **fixed** The unstarted overview built its start sentence from our wording. Live (105407, tick
+  1013): "talking to Fred at his farm in northern Lumbridge."
+- **fixed** All 20 balls handed in after the start showed a "You give Fred 20 balls of wool." box.
+  Live (105335, ticks 2877-2879) shows none: 19 balls go before "That's the last of them." with
+  varp 179 raised one at a time to 20, and the last ball goes with the reward.
+- **fixed** Partial hand-ins set varp 179 once; it is now raised once per ball.
+- **fixed** A shorn sheep said nothing. Live it says "Baa!" the tick after it changes (105335,
+  105410).
+- **fixed** Chat-head animations for the has-shears start, the spinning questions, the in-progress
+  hand-in (105335) and post-quest Fred (3176).
+- **fixed** The completion scroll's shears had no position; live sends 78, 128.
+- **open** No capture shows the journal once enough balls are carried, or the completed journal.
+  Both are our own wording.
+- **open** `travel_to` from the sheep pen back to Fred once came back `blocked` at 3189, 3276,
+  beside door 13001. Repeating the call opened the door and arrived.
 - **fixed** Talk-to on The Thing (NPC 731) played Cold War's "I can't speak to the penguins when I'm
   not in my disguise." for every player. Live, with Cold War not started, the player says "That's a
   sheep...I think. I can't talk to sheep." (2026-11-06 capture, tick 333). Cold War now leaves the
@@ -35,9 +52,8 @@ Newest first.
 - **fixed** The final hand-in after earlier deliveries showed a "You give Fred N balls of wool."
   box. Live (2026-11-06, ticks 932–934) goes "Give 'em here then." → "That's the last of them." →
   "I guess I'd better pay you then." with no box; varp 179 goes 20 → 21 with the coins on the last
-  page. The start-with-20 branch keeps its box (1718). A 20-at-once final hand-in from stage 1 has
-  no capture and keeps the Wiki's box. (rsprox.net search hit 1686 for "That's the last of them",
-  but that is Marika's Halloween line, not Fred.)
+  page. The start-with-20 branch keeps its box (1718). (rsprox.net search hit 1686 for "That's the
+  last of them", but that is Marika's Halloween line, not Fred.)
 - **fixed** When Fred handed out shears, the has-shears lines ("Well, you're half way there
   already!…") played straight after, because that branch was checked once the new shears were
   held. The hand-out now continues to "Do you know how to spin wool?" as the Wiki's jump says. No
@@ -45,8 +61,6 @@ Newest first.
 - **fixed** "This icon denotes a Spinning Wheel on the world map." was a chat message; live shows it
   in an object box with obj 7670 `crafting_icon_dummy` (2026-11-06, tick 250). The same box in
   "Remind me how to spin wool." uses it too.
-- **open** (cosmetic) Live raises varp 179 once per ball handed in (19 updates in one tick for 19
-  balls); the server sets the final value once. The client ends in the same state.
 - **fixed** The "Fred! Fred! I've seen The Thing!" option showed in `finishing-up` and after the
   quest even if the player never met The Thing. Transcript:Sheep Shearer gives `finishing-up` the
   after-The-Thing menu ("Same as above"), the hand-in without The Thing has no menu, and
@@ -61,19 +75,36 @@ Newest first.
 - **fixed** The player says "a little **woolly**" (1718); the wiki has "wooly". Corrected in
   the dumper ([RSPSApp/osrsreboxed-db#35](https://github.com/RSPSApp/osrsreboxed-db/pull/35)) and regenerated.
 - **fixed** Added the captured Fred and player chat-head animations from 1718.
-- **open** The post-quest "Fred! Fred! I've seen The Thing!" option shows to players who never
-  met The Thing; the wiki gates it. No capture covers post-quest Fred.
-- **open** (all quests) The level-up message arrives before the completion message; in 1718 it
-  arrives after the scroll closes. The scroll's item is sent at zoom 1 without
-  `IfSetPosition` (live: 400 and a position), and the scroll opens a tick after completion.
-  Shared quest runtime.
-- **open** (all quests) Dialogue pages are not echoed to chat history (live sends type 114/115
-  game messages for every page and box). Shared dialogue runtime.
+- **open** (all quests) The scroll's item is sent at zoom 1 (live: 400), and the scroll opens a
+  tick after completion. Shared quest runtime.
+- **fixed** (all quests) The level-up message arrived before the completion message, and dialogue
+  pages were not echoed to chat history. Neither happened in the 2026-11-30 run.
 - **open** `travel_to` Climb-up on the Lumbridge castle staircase at 3204, 3207 used object
   56230, found by name. The live transport id is 16671. The hop still arrived. Climb-down
   on 16672 at the same tile had no note.
 
 ## Runs
+
+### 2026-11-30 — agent — Claude Sonnet 5.5
+
+- **Start:** fresh accounts (varp 179 = 0, empty inventory), each placed at Fred with `::tele` (the
+  only teleport). Declared setup with `::item`: shears (1735) for The Thing run, then 7 and 13 balls
+  of wool (1759) on it; 20 balls for the start-with-20 run. The first full run had none.
+- **Route, full run:** picked up the shears at 3192, 3272, opened the unstarted overview, started
+  with Fred, read the journal, `travel_to` into the pen, 20 Shear clicks (20 wool), `travel_to` to
+  the spinning wheel (14889, 3209, 3212, plane 1), spun 20, read the journal, `travel_to` back to
+  Fred. Pages matched 105335 in text and order. At "Give 'em here then." varp 179 went to 20 and one
+  ball was left; the last page set 21.
+- **Result:** varp 179 0 -> 21, quest points 0 -> 1, Crafting 0 -> 50 (spinning) -> 200 XP, level 3,
+  as in 105335; 60 coins; scroll "1 Quest Point", "150 Crafting XP", "60 Coins". Post-quest Fred
+  offered no Thing option; a relog kept stage, point, XP and items.
+- **The Thing and partial hand-in:** sheared The Thing; the Thing menu, then the empty-handed talk; 7
+  balls (box "You give Fred 7 balls of wool.", varp 8, journal "13 more"); 13 balls with no box;
+  post-quest "I've seen The Thing!" played as 3176. An earlier account for this run was dropped
+  after the `blocked` leg above.
+- **Start with 20:** the box "You give Fred 20 balls of wool.", varp 1 -> 21, 60 coins, 150 XP.
+- **Not checked:** anything on screen (chat heads, the scroll model's place, the overhead "Baa!",
+  which was read from the NPC's state), a full inventory, wool regrowth in game, Zanaris sheep.
 
 ### 2026-11-07 — agent — Claude Opus 5.5
 

@@ -17,6 +17,9 @@
       "rellekkaExit": "eaglepeak_ice_cave_entrance",
       "uzerEnter": "eaglepeak_cavein_desert",
       "uzerExit": "eaglepeak_desert_cave_exit",
+      "feldipDrop": "eaglepeak_jungle_cave_entrance_big",
+      "rellekkaDrop": "eaglepeak_ice_cave_entrance_big",
+      "uzerDrop": "eaglepeak_desert_cave_exit_big",
       "vine": "eaglepeak_vines_patch"
     },
     "objs": {
@@ -32,35 +35,50 @@
       "vine": "eaglepeak_jungle_vine",
       "unblockedDesert": "eaglepeak_unblocked_desert"
     },
-    "seqs": { "lasso": "elid_rope_lasso" }
+    "seqs": { "lasso": "swing_lasso", "push": "eaglepeak_desert_boulder_push", "dropChat": "chatcon2" }
   },
   "quest": "Eagles' Peak",
   "_farEagles": "The far eyries' own eagles (1491-1493) are multinpcs the cache shows at eaglepeak_quest 40, a value the Eagles' Peak plugin's stages never reach; a player who has done the quest gets their own Quick-travel eagle (the Peak's ids, which have the option) on each of their tiles instead.",
   "_peak": "The Eagles' Peak eyrie (plane 3, past the stone door): eagles in it fly out to the other three.",
-  "peak": { "box": [2008, 2034, 4950, 4976, 3], "arrive": [2022, 4960, 3] },
-  "_eyries": "Each eyrie: where a flight from the Peak lands, and its cave in and out. The Peak eagle's shown id picks the eyrie.",
+  "peak": { "box": [2008, 2034, 4950, 4976, 3], "arrive": [2026, 4959, 3] },
+  "_eyries": "Each eyrie: where a flight from the Peak lands, its cave in and out, and its big opening (drop), the eagles' way out. The Peak eagle's shown id picks the eyrie. The cave tiles are the Eagles' Peak capture's (t2866, t2890, t2983, t3184, t3198); Feldip's inside is the Wiki map's (no capture climbs the vine).",
   "eyries": {
-    "desert": { "peakEagle": "peakDesert", "eagle": "desert", "arrive": [3425, 9569, 0], "inside": [3420, 9562, 0], "outside": [3405, 3159, 0], "enter": "uzerEnter", "exit": "uzerExit", "box": [3412, 3434, 9556, 9574, 0], "eagles": [[3422, 9568], [3428, 9565]] },
-    "jungle": { "peakEagle": "peakJungle", "eagle": "jungle", "arrive": [2520, 9325, 0], "inside": [2525, 9324, 0], "outside": [2513, 2926, 0], "enter": "feldipEnter", "exit": "feldipExit", "box": [2508, 2532, 9310, 9330, 0], "eagles": [[2516, 9322], [2523, 9317]] },
-    "polar": { "peakEagle": "peakPolar", "eagle": "polar", "arrive": [2724, 10214, 0], "inside": [2708, 10206, 0], "outside": [2744, 3830, 1], "enter": "rellekkaEnter", "exit": "rellekkaExit", "box": [2698, 2740, 10196, 10224, 0], "eagles": [[2727, 10217], [2730, 10203]] }
+    "desert": { "peakEagle": "peakDesert", "eagle": "desert", "arrive": [3426, 9568, 0], "inside": [3420, 9562, 0], "outside": [3405, 3159, 0], "enter": "uzerEnter", "exit": "uzerExit", "drop": "uzerDrop", "box": [3412, 3434, 9556, 9574, 0], "eagles": [[3422, 9568], [3428, 9565]] },
+    "jungle": { "peakEagle": "peakJungle", "eagle": "jungle", "arrive": [2520, 9322, 0], "inside": [2525, 9324, 0], "outside": [2514, 2927, 0], "enter": "feldipEnter", "exit": "feldipExit", "drop": "feldipDrop", "box": [2508, 2532, 9310, 9330, 0], "eagles": [[2516, 9322], [2523, 9317]] },
+    "polar": { "peakEagle": "peakPolar", "eagle": "polar", "arrive": [2731, 10205, 0], "inside": [2707, 10205, 0], "outside": [2744, 3830, 1], "enter": "rellekkaEnter", "exit": "rellekkaExit", "drop": "rellekkaDrop", "box": [2698, 2740, 10196, 10224, 0], "eagles": [[2727, 10217], [2730, 10203]] }
   },
-  "_travelTicks": "Calibrated: the lasso, then a fade, then the move (no capture of the flight).",
-  "flightTicks": 4,
-  "caveTicks": 2,
-  "_boulder": "Wiki: 45 Strength (boosts count) to push the boulder by the desert eyrie's exit. It stands in the one-tile passage between the exit and the eagles; a push takes the player past it either way.",
-  "boulder": { "strength": 45, "south": [3420, 9563, 0], "north": [3420, 9567, 0], "tiles": [[3419, 9564], [3420, 9564], [3419, 9565], [3420, 9565]] },
+  "_flight": "Every flight in the Eagles' Peak capture: swing_lasso 5 cycles in with the lasoo sound (2629) and no line; the fade out three ticks on over 15 cycles; the move a tick later (M), the lasso stopping; then the fade back over 25 cycles and the overlay closing with the player let go a tick after it. When the fade back comes depends on where the flight lands: M+2 into the polar and jungle eyries (t2828-2835, t2965-2972), M+3 into the Peak (t2905-2913, t2955-2963), and M+1 into the desert eyrie (t2920-2926, its one recording). The arrival tiles are the capture's (t2832, t2909, t2924, t2959, t2969).",
+  "flight": { "moveTicks": 4, "lassoDelay": 5, "lassoSound": 2629, "fadeOut": { "after": 3, "cycles": 15 }, "fadeIn": { "after": 2, "cycles": 25 }, "endAfter": 3,
+    "arrivals": { "peak": { "fadeInAfter": 3, "endAfter": 4 }, "desert": { "fadeInAfter": 1, "endAfter": 2 } } },
+  "_caveTicks": "Into or out of an eyrie's cave: the line and the move a tick after reaching it, with no fade (the Eagles' Peak capture, t2863-2866, t3183-3184, t3195-3198). The vine's climb is not captured; it keeps a fade over two ticks (Ours).",
+  "caveTicks": 1,
+  "vineClimbTicks": 2,
+  "_boulder": "Wiki: it obstructs the exit when entering from the outside, and needs 45 Strength (boosts count) to push. The push is the Eagles' Peak capture's (t3186-3193): from the south, the player slides five tiles north (exactmove over cycles 25-185) with eaglepeak_desert_boulder_push 20 cycles in, the boulder moves a tile north a tick from the next tick, and eaglepeak_unblocked_desert is set as the push ends. From the north it is the wrongSide line and nothing moves (t2939-2942). Live pushes a copy of the eyrie made per visit; here the one boulder stays pushed, its tiles clipped where it stands, until nobody is left in the eyrie, then goes back (Ours).",
+  "boulder": {
+    "strength": 45,
+    "south": 9563,
+    "tiles": [[3419, 9564], [3420, 9564], [3419, 9565], [3420, 9565]],
+    "home": [3419, 9564, 0],
+    "landing": [3420, 9568, 0],
+    "slide": { "startCycle": 25, "endCycle": 185, "seqDelay": 20 },
+    "steps": 5,
+    "endTicks": 6,
+    "resetCheckTicks": 5
+  },
   "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Varbit eaglepeak_jungle_vine: 1 guided, 2 growing, 3 tall. The growing step is calibrated.",
   "vine": { "bankEveryTicks": 50, "growingTicks": 200, "tallTicks": 4000, "stages": { "guided": 1, "growing": 2, "tall": 3 } },
   "messages": {
     "questIncomplete": "You must have completed the Eagles' Peak quest before you can try to lasso a giant eagle.",
     "noRope": "You need a rope to lasso the eagle.",
-    "lasso": "You lasso the eagle and it carries you off.",
     "vineGuided": "You stick the {item} into the ground beside the young vine.",
     "vineGrown": "Those vines should be worth checking on now.",
     "vineNotReady": "The vine isn't strong enough to climb yet.",
     "vineAlready": "The vine is already being guided.",
     "boulderWeak": "You need a Strength level of 45 to push this boulder.",
-    "boulderPush": "You push the boulder aside and squeeze past.",
-    "_unverified": "questIncomplete is the transcript's; vineGrown is the Wiki's quote. The rest have no capture behind them."
+    "boulderWrongSide": "Pushing the boulder from this side will just make it harder to get out.",
+    "caveEnter": "You enter the cave.",
+    "caveExit": "You exit the cave.",
+    "drop": "That way just leads to a big drop, straight down the cliff. I think it's more suited to eagles.",
+    "_unverified": "questIncomplete is the transcript's; vineGrown is the Wiki's quote; boulderWrongSide, caveEnter, caveExit and drop are the Eagles' Peak capture's (t2942, t2890, t2866, t2855). The rest have no capture behind them."
   }
 }

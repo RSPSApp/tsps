@@ -127,7 +127,8 @@ test('the worn preform is held in the giant two-handed stance', () => {
   const names = require('../data/definitions/sequence-names.json');
   assert.deepEqual(
     [Preform.STANCE[0], Preform.STANCE[2], Preform.STANCE[6]].map((id) => names[id]),
-    ['HUMAN_WEAPON_GIANT01_READY', 'HUMAN_WEAPON_GIANT01_WALK', 'HUMAN_WEAPON_GIANT01_RUN'],
+    // Every capture wearing the preform sends 7518/7520/7519 (rsprox recordings 96, 101, 565, 105403).
+    ['HUMAN_ELDER_MAUL_READY', 'HUMAN_ELDER_MAUL_WALK', 'HUMAN_ELDER_MAUL_RUN'],
   );
   assert.equal(Preform.STANCE.length, 7);
 });

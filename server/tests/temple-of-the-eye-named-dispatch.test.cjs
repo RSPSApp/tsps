@@ -214,8 +214,7 @@ test('Felix the third tower apprentice keeps his named conversation and opens hi
 
     assert.equal(handled, true, 'the named Talk-to owns the interaction');
     assert.equal(event.handled, true);
-    assert.equal(quest.getStage(player), 80, 'Felix is the third riddle');
-    assert.equal(player.getAttribute(TOWER_SEEN_ATTRIBUTE) & 7, 7);
+    assert.equal(quest.getStage(player), 75, 'the riddle counts once Felix shows it, not on the talk');
 
     const first = player.manager.getCurrent();
     assert.ok(first, 'the named handler started a conversation');
@@ -230,6 +229,8 @@ test('Felix the third tower apprentice keeps his named conversation and opens hi
     assert.ok(lines.some(line => line.length > 0), 'dialogue had lines');
     assert.ok(player.log.some(([name, id]) => name === 'sendInterface' && id === 291),
       'Felix riddle interface 291 opened');
+    assert.equal(quest.getStage(player), 80, 'Felix is the third riddle');
+    assert.equal(player.getAttribute(TOWER_SEEN_ATTRIBUTE) & 7, 7);
   } finally {
     cleanup();
   }
@@ -348,24 +349,33 @@ test('the temple, vision and tutorial play in separate instances, and closing re
   assert.equal(spawnedNpcs().length, 4, 'all four actors walked in before the first speech');
   assert.ok(spawnedNpcs().every(npc => npc.getPrivateArea?.() === temple), 'temple cast belongs to the instance');
 
+  // A cutscene step holds the transcript (event.wait) and fades; run the scene it starts.
+  const play = (event, ticks = 6) => {
+    event.wait?.(() => {});
+    for (let i = 0; i < ticks; i++) core.TaskManager.process();
+    return event;
+  };
   quest.setStage(player, 105);
-  assert.equal(action('Wc3Ys0').handled, true);
-  assert.equal(quest.getStage(player), 110);
+  assert.equal(play(action('Wc3Ys0'), 2).handled, true);
+  assert.equal(quest.getStage(player), 105, 'live keeps tote 105 through the vision');
   const vision = player.getPrivateArea();
   assert.equal(vision?.getName?.(), 'Temple of the Eye (vision)', 'the vision has its own copy');
   assert.notEqual(vision, temple);
   assert.ok(vision.contains(player.getLocation()));
-  const returnLine = line('[player name]?');
+  const returnLine = line('Jas!');
   returnLine.before?.();
   const templeAgain = player.getPrivateArea();
   const visionReturn = player.getLocation();
   assert.equal(templeAgain?.getName?.(), 'Temple of the Eye');
-  assert.equal(visionReturn.getX(), templeAgain.getBaseX() + 56);
-  assert.equal(visionReturn.getY(), templeAgain.getBaseY() + 70);
+  assert.equal(visionReturn.getX(), templeAgain.getBaseX() + 55, 'back at the markings');
+  assert.equal(visionReturn.getY(), templeAgain.getBaseY() + 67);
 
-  action('9R5c1w', N.WIZARD_PERSTEN_3);
-  action('dUuNRU', N.WIZARD_PERSTEN_3);
-  assert.equal(action('2OgBfc', N.THE_GREAT_GUARDIAN_3).handled, true);
+  play(action('9R5c1w', N.WIZARD_PERSTEN_3));
+  assert.equal(quest.getStage(player), 110, 'tote 110 as the group regroups for the rift scene');
+  play(action('dUuNRU', N.WIZARD_PERSTEN_3), 8);
+  const keeps = () => { const event = { player, handled: false }; PluginManager.emitCustomEvent('interface:close', event); return event.handled; };
+  assert.equal(play(action('2OgBfc', N.THE_GREAT_GUARDIAN_3)).handled, true);
+  assert.equal(keeps(), false, 'the tutorial gives Escape back with the controls');
   const tutorial = player.getPrivateArea();
   assert.ok(tutorial?.contains?.(player.getLocation()), 'the tutorial is its own instance');
   assert.notEqual(tutorial, temple);
@@ -392,9 +402,9 @@ test('the temple, vision and tutorial play in separate instances, and closing re
   core.TaskManager.process();
   assert.deepEqual(hints.at(-1), {
     x: tutorial.getBaseX() + 52,
-    y: tutorial.getBaseY() + 47,
-    height: 64,
-  }, 'the arrow moved to the middle of the workbench');
+    y: tutorial.getBaseY() + 46,
+    height: 128,
+  }, 'the arrow moved to the workbench, at the captured tile and height');
 
   // The third power-up closes the rift back in the temple instance.
   player.setAttribute('temple-of-the-eye:tutorial', 70);
@@ -405,13 +415,13 @@ test('the temple, vision and tutorial play in separate instances, and closing re
     clickType: 1, handled: false,
   };
   assert.equal(PluginManager.emitNpcInteraction(power), true);
-  core.TaskManager.process();
-  core.TaskManager.process();
+  // The power-up lands a tick later, then the fade holds two before the temple.
+  for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.equal(quest.getStage(player), 120);
   assert.equal(player.getPrivateArea()?.getName?.(), 'Temple of the Eye');
   assert.notEqual(player.getPrivateArea(), tutorial);
 
-  assert.equal(action('wd6dSZ', N.THE_GREAT_GUARDIAN_3).handled, true);
+  assert.equal(play(action('wd6dSZ', N.THE_GREAT_GUARDIAN_3)).handled, true);
   assert.equal(quest.getStage(player), 125);
   assert.equal(player.getPrivateArea(), null);
   assert.ok(packets.length > 0, 'the native client received packets');
@@ -464,16 +474,21 @@ test('the vision walks the player to the Mysterious Stone before the voices star
 
   const manager = player.getDialogueManager();
   assert.equal(PluginManager.emitNpcInteraction(npcEvent(player, 'Wizard Persten', N.WIZARD_PERSTEN_4)), true);
-  for (let i = 0; i < 20 && quest.getStage(player) === 105; i++) {
+  const inVision = () => player.getPrivateArea()?.getName?.() === 'Temple of the Eye (vision)';
+  for (let i = 0; i < 24 && !inVision(); i++) {
     manager.advance();
-    if (quest.getStage(player) === 105) tick();
+    if (!inVision()) tick();
   }
-  assert.equal(quest.getStage(player), 110, 'the vision began');
+  assert.ok(inVision(), 'the vision began');
+  assert.equal(quest.getStage(player), 105, 'live keeps tote 105 through the vision');
   const vision = player.getPrivateArea();
   assert.equal(vision?.getName?.(), 'Temple of the Eye (vision)');
   const start = { x: player.getLocation().getX(), y: player.getLocation().getY() };
   assert.deepEqual(start, { x: vision.getBaseX() + 32, y: vision.getBaseY() + 42 }, 'the player arrives at 2400,5738');
   const voices = () => manager.getCurrent()?.getText?.() === 'Saradomin be with you.';
+  // Escape and a world click, as the client sends them: true when the scene keeps them.
+  const keeps = name => { const event = { player, handled: false }; PluginManager.emitCustomEvent(name, event); return event.handled; };
+  assert.ok(keeps('interface:close') && keeps('player:world-input'), 'Escape cannot strand the walk to the stone');
 
   const path = [], blocked = [];
   for (let i = 1; i <= 24 && !voices(); i++) {
@@ -497,6 +512,7 @@ test('the vision walks the player to the Mysterious Stone before the voices star
   assert.deepEqual(pan && [pan.x - vision.getBaseX(), pan.y - vision.getBaseY(), pan.height], [35, 32, 560],
     'the camera pans to the stone (2403,5728) as the walk starts');
 
+  assert.ok(keeps('interface:close') && keeps('player:world-input'), 'nor the voices that end the vision');
   manager.advance(); tick();
   assert.match(manager.getCurrent()?.getText?.() ?? '', /^And with you, Zachariah/, 'the transcript carries on');
 });
@@ -787,13 +803,15 @@ test('Mind and both Water returns restore exactly one tutorial cast, then the cl
     const event = { player, objectId: id, object: { getId: () => id }, definition: { getName: () => '', getInteractions: () => [option] }, clickType: 1, option, handled: false };
     assert.equal(PluginManager.emitObjectInteraction(event), true, `production object action ${id} ${option}`);
   };
-  const castIds = [11445,11448,11442,11456];
   const assertCast = () => {
+    // Live's Great Guardian has no Power-up (11455) until the first Mind altar trip is made.
+    const guardianId = player.getAttribute('temple-of-the-eye:tutorial') >= 35 ? 11456 : 11455;
+    const castIds = [11445,11448,11442,guardianId];
     for (const id of castIds) {
       const npcs = [...core.World.getNpcs()].filter(npc => npc.getOwner?.() === player && npc.getId() === id && npc.isRegistered());
       assert.equal(npcs.length, 1, `one owned actor ${id}`); assert.equal(npcs[0].getPrivateArea(), tutorial);
     }
-    const guardian = [...core.World.getNpcs()].find(npc => npc.getOwner?.() === player && npc.getId() === 11456);
+    const guardian = [...core.World.getNpcs()].find(npc => npc.getOwner?.() === player && npc.getId() === guardianId);
     assert.ok(f.faces.some(face => face.npc === guardian && face.x === tutorial.getBaseX()+55 && face.y === tutorial.getBaseY()+80), 'raw tutorial Guardian face coord was published');
     assert.equal(guardian.getFace().getDirection().getId(), 1, 'persistent north spawn facing');
   };
@@ -808,7 +826,7 @@ test('Mind and both Water returns restore exactly one tutorial cast, then the cl
     } else objectAction(progress === 30 ? 43822 : 43821, 'Enter');
     tick(3);
     assert.equal(player.getPrivateArea(), null, 'altar uses the ordinary map');
-    assert.ok(castIds.every(id => ![...core.World.getNpcs()].some(npc => npc.getOwner?.() === player && npc.getId() === id)), 'outbound cast is removed');
+    assert.ok([11445,11448,11442,11455,11456].every(id => ![...core.World.getNpcs()].some(npc => npc.getOwner?.() === player && npc.getId() === id)), 'outbound cast is removed');
     objectAction(progress === 30 ? 34761 : 34762, 'Craft-rune');
     assert.equal(player.getAttribute('temple-of-the-eye:tutorial'), progress + 5);
     objectAction(progress === 30 ? 34749 : 34750, 'Use'); tick(3);
@@ -820,7 +838,7 @@ test('Mind and both Water returns restore exactly one tutorial cast, then the cl
     assert.equal(quest.getStage(player),115); assert.equal(quest.isComplete(player),false);
   }
   player.setAttribute('temple-of-the-eye:tutorial',70);
-  PluginManager.emitNpcInteraction(npcEvent(player,'The Great Guardian',11456,'Power-up')); tick(5);
+  PluginManager.emitNpcInteraction(npcEvent(player,'The Great Guardian',11456,'Power-up')); tick(7);
   assert.equal(quest.getStage(player),120);
   const temple = player.getPrivateArea();
   const guardian = [...core.World.getNpcs()].find(npc => npc.getOwner?.() === player && npc.getId() === 11455);

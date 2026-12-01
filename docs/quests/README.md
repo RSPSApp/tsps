@@ -138,7 +138,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 5 |
 | [Scrambled!](scrambled/README.md) | untested |  |  |  |  |
 | [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
-| [Secrets of the North](secrets-of-the-north/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
+| [Secrets of the North](secrets-of-the-north/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 1 |
 | Shades of Mort'ton | untested |  |  |  |  |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [Shadows of Custodia](shadows-of-custodia/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |

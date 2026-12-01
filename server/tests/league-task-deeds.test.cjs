@@ -295,6 +295,9 @@ test("crafting: Ancient essence adds up by amount, any Shayzien (1) piece smithe
   mined(core.ItemIdentifiers.ANCIENT_ESSENCE, 1);
   assert.equal(done(f, "mine-1000-ancient-essence"), true);
   assert.equal(done(f, "smith-shayzien-1"), false);
+  // A higher tier is a different set (the item name's "(5)" must not read as a potion dose).
+  PM.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: item("Shayzien helm (5)"), amount: 1, kind: "smith" });
+  assert.equal(done(f, "smith-shayzien-1"), false, "tier 5 is not the task");
   PM.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: item("Shayzien greaves (1)"), amount: 1, kind: "smith" });
   assert.equal(done(f, "smith-shayzien-1"), true);
   assert.equal(done(f, "create-the-colossal-rune-pouch"), false);

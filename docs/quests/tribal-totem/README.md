@@ -5,7 +5,7 @@ status: passed
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: 3e057d38d
+commit: 7f81c1d63
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -21,6 +21,7 @@ lock, the trap, the chest and the hand-in. Not checked on a rendered client.
 
 Newest first.
 
+- **fixed** A death during the teleport cast moved the dying player into the mansion and released the death's movement hold. Found in review of [#7086](https://github.com/RSPSApp/tsps/pull/7086).
 - **fixed** The front door opened from outside: the lock let anyone on the door's own tile (2635,3321) through, though the wall is its north edge.
 - **fixed** The completion scroll showed a swordfish and played the default jingle; live shows the totem and plays jingle 154.
 - **fixed** Cromperty's block teleport was instant, with no cast, and did nothing before delivery; live casts for four ticks and lands at (2638,3321). Before delivery it now goes to the depot (Wiki; the tile is inferred).
@@ -39,6 +40,7 @@ Newest first.
 ### 2026-11-30 · agent · claude-sonnet-5-5
 
 - **Replay:** after merging main 648759f49, a second fresh account played the same route from a script, with every stage, position, reward and relog check passing.
+- **Replay after review:** with the teleport's death fix (7f81c1d63), a third fresh account passed the same script. The death itself is covered by a test, not played.
 - **Start:** fresh account, 21 Thieving and 5,000 coins as declared setup, placed in Brimhaven with `::tele`. One `::tele` to Cromperty after completion, to check the post-quest talk.
 - **Route:** `travel_to` between Brimhaven, East Ardougne and the sewers (Captain Barnaby's ships); doors, stairs, lock and chest clicked by hand.
 - **Result:** varp 200 went 0, 1, 2, 3, 4, 5; quest points +1, Thieving +1,775 XP (5,018 to 6,793), five swordfish.

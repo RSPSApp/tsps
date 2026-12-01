@@ -1133,14 +1133,23 @@ test("Defeat Nex Solo: a private fight without anyone's help credits the solo ta
   assert.ok(!completed(death).includes("defeat-nex-solo"));
 });
 
-test("a death another player damaged credits no one's task", () => {
+test("a death another player damaged credits no Ironman's task", (t) => {
   const [killer, other] = [demonicPacts("shared-kill-a"), demonicPacts("shared-kill-b")];
   const die = (damagers) => hooks.onNpcDeath({ killer, damagers, npc: npc("Nex"), npcId: core.NpcIdentifiers.NEX, location: { x: 0, y: 0, z: 0 } });
+  // The Ironman plugin's answer, off again after.
+  const answers = custom["ironman:mode"];
+  let mode = "ironman";
+  custom["ironman:mode"] = [(query) => { query.mode = mode; }];
+  t.after(() => { custom["ironman:mode"] = answers; });
   die([killer, other]);
   assert.ok(!completed(killer).includes("defeat-nex"), "the top damager had help");
   assert.ok(!completed(other).includes("defeat-nex"));
   die([killer]);
   assert.ok(completed(killer).includes("defeat-nex"), "alone it counts");
+  mode = "none";
+  const main = demonicPacts("shared-kill-not-iron");
+  hooks.onNpcDeath({ killer: main, damagers: [main, other], npc: npc("Nex"), npcId: core.NpcIdentifiers.NEX, location: { x: 0, y: 0, z: 0 } });
+  assert.ok(completed(main).includes("defeat-nex"), "not an Ironman: a shared kill still counts");
 });
 
 test("Create an Amulet of Blood Fury: the shard-on-fury creation completes it in every league (#6854)", () => {

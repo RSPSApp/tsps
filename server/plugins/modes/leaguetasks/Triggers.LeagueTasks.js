@@ -5,8 +5,8 @@
  * at login, so a character who already qualifies is not kept waiting for the next event; kills are
  * not (nothing was counted before). No task is named here: a new mapping is data.
  *
- * A kill is credited from two sources: an NPC's death (`onNpcDeath`, to its killer, and to no one
- * if another player damaged it: league characters are Ironmen) and the shared
+ * A kill is credited from two sources: an NPC's death (`onNpcDeath`, to its killer; not to an
+ * Ironman if another player damaged it) and the shared
  * credited-kill event `combat-achievements:kill` { player, monster, amount? } that scripted
  * encounters emit for each rewarded player when no NPC dies (the Nightmare's ending transforms
  * her instead) and that some bosses emit beside a death, under the main boss's name for a singles
@@ -589,6 +589,13 @@ function watchNoLeavePlaces(api) {
   }
 }
 
+/** The Ironman plugin's answer; "none" with the plugin off. */
+function isIron(player) {
+  const query = { player, mode: "none" };
+  Common.api.emitCustomEvent("ironman:mode", query);
+  return query.mode !== "none";
+}
+
 function npcDeath(event) {
   if (event?.npc?.getAttribute?.("echo-boss:encounter")) return;
   const player = event?.killer;
@@ -596,8 +603,8 @@ function npcDeath(event) {
   const type = Common.leagueOf(player);
   const at = event.location ? { x: Number(event.location.x ?? event.location.getX?.()), y: Number(event.location.y ?? event.location.getY?.()) } : tileOf(event.npc);
   if (type === null) return;
-  // Every league character is an Ironman: a kill anyone else damaged counts for no one.
-  if ((event.damagers ?? []).some((other) => other && other !== player)) return;
+  // An Ironman (every league character, by default) gets no credit for a kill anyone else damaged.
+  if ((event.damagers ?? []).some((other) => other && other !== player) && isIron(player)) return;
   const name = npcName(event.npc);
   credit(player, type, [name, event.npcId], "deaths", 1, at);
   creditConditional(player, type, name, event.npcId, at, event);

@@ -673,6 +673,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("combat-achievements:completed", achievementCompleted);
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("tasks:login", login);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

@@ -495,6 +495,8 @@ test('every rewarded miner gets a credited-kill report; one who did too little d
   const reports = events.filter(([name]) => name === 'combat-achievements:kill');
   assert.deepEqual(reports.map(([, e]) => [e.player === idle, e.monster]), [[false, 'Zalcano'], [false, 'Zalcano']]);
   assert.deepEqual(reports.map(([, e]) => e.player), [a, b]);
+  // Her own count rides along: Combat Achievements writes the same kill-count varp, and must not lower it.
+  assert.deepEqual(reports.map(([, e]) => e.count), [a, b].map((p) => p.getAttribute(Common.KILLS_ATTRIBUTE)));
 });
 
 test('the unique goes to one unique-eligible player; the pet goes through Pets', () => {

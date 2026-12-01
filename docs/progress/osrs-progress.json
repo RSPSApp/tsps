@@ -28598,13 +28598,18 @@
             "server/plugins/bosses/cerberus/Kills.Cerberus.js",
             "server/plugins/bosses/data/cerberus.json",
             "server/tests/cerberus.test.cjs",
-            "server/plugins/bosses/cerberus/FireWall.Cerberus.js"
+            "server/plugins/bosses/cerberus/FireWall.Cerberus.js",
+            "server/plugins/bosses/cerberus/Echo.Cerberus.js",
+            "server/plugins/bosses/cerberus/EchoFight.Cerberus.js",
+            "server/plugins/bosses/cerberus/Commands.Cerberus.js",
+            "docs/echo-cerberus.md"
           ],
           "devNotes": [
             "Implemented in PR #971 (05e06f217): the Taverley hellhound lair winches/arenas/exits, the hellhound-task access gate, Cerberus' melee/ranged/magic triple attack, souls/lava summoning special, kill credit/Slayer decrement and Hellpuppy pet roll.",
             "Loot stays in canonical npc-drops.json; death/logout clears summons and returns the player outside. Tests cover the lair, fight and kill paths.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4226 Settings: dialogues, messages and switches follow their All Settings rows.",
-            "2026-11-24, main 74609edfe: The fire wall between the entrance and Cerberus now works (https://github.com/RSPSApp/tsps/pull/5528), her soul, lava and bite Combat Achievements are judged (https://github.com/RSPSApp/tsps/pull/5599), and kills count for Konar's Taverley Dungeon hellhound task (https://github.com/RSPSApp/tsps/pull/5600). Verified by server/tests/cerberus.test.cjs and server/tests/cerberus-combat-achievements.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The fire wall between the entrance and Cerberus now works (https://github.com/RSPSApp/tsps/pull/5528), her soul, lava and bite Combat Achievements are judged (https://github.com/RSPSApp/tsps/pull/5599), and kills count for Konar's Taverley Dungeon hellhound task (https://github.com/RSPSApp/tsps/pull/5600). Verified by server/tests/cerberus.test.cjs and server/tests/cerberus-combat-achievements.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-30: the Leagues VI Echo replaces its normal-fight placeholder with the Echo encounter (Wiki Cerberus (Echo); Leagues V recordings for ids, timing and tiles): the winch passage, her wake behind the fire wall, eight-attack style cycles (magic, ranged, melee) with lava sprays on the fourth and eighth, the howl's three rows of souls, the half-health summon, her loot on her middle tile, and her return 20 ticks after she despawns to a player who stays. Verified by server/tests/echo-cerberus.test.cjs, echo-cerberus-core.test.cjs, echo-cerberus-drops.test.cjs, echo-boss-controllers.test.cjs and an agent MCP run from the winch to the kill, a death and an exit; see docs/echo-cerberus.md. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

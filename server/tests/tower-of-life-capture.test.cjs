@@ -30,9 +30,12 @@ before(async () => {
   new NpcDefinitionLoader().load();
 });
 const transcriptCalls = [];
+/** Called as a transcript starts, while its context (The Guns' drink) is set. */
+let onTranscript = null;
 const realStartTranscript = runtime.startTranscript;
 runtime.startTranscript = (_api, _player, npcId, page, variant) => {
   transcriptCalls.push({ npcId, page, variant });
+  onTranscript?.();
   return true;
 };
 
@@ -855,4 +858,37 @@ test("after the quest, Black-eye's page answers by where the hat is and the quiz
   assert.deepEqual(h.messages, []);
   h.action('DD5hXm');
   assert.equal(h.items.get(I.HARD_HAT), 1, 'one hat at a time');
+});
+
+// Wiki (Builder's shirt 15182925): "If you have destroyed or lost your builder's shirt, talk to 'The Guns'. He will
+// tell you he wants you to go to Yanille and buy him a cheap beer and then you can get your shirt back".
+test("after the quest, The Guns asks for a beer again while no shirt is owned, and a beer used on him starts it", () => {
+  const h = setup();
+  at(h, 18);
+  const shirtTalk = { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-builder-s-shirt' };
+  assert.deepEqual(h.selectVariant(N.THE_GUNS), shirtTalk, 'no shirt');
+  for (const [where, own] of [['carried', () => h.items.set(I.BUILDERS_SHIRT, 1)], ['worn', () => h.equipment.set(core.Equipment.BODY_SLOT, { getId: () => I.BUILDERS_SHIRT })], ['banked', () => h.banked.set(I.BUILDERS_SHIRT, 1)]]) {
+    own();
+    assert.equal(h.selectVariant(N.THE_GUNS), 'standard-dialogue-after-tower-of-life', where);
+    h.items.delete(I.BUILDERS_SHIRT); h.equipment.clear(); h.banked.clear();
+  }
+  const useBeer = () => {
+    const event = { player: h.player, npcId: N.THE_GUNS, itemId: I.BEER, item: { getDefinition: () => ({ isNoted: () => false }) }, handled: false };
+    for (const handler of h.itemOnNpc) handler(event);
+    return event;
+  };
+  h.items.set(I.BEER, 1);
+  assert.equal(useBeer().handled, true);
+  assert.deepEqual(h.transcriptCalls.at(-1), { npcId: N.THE_GUNS, ...shirtTalk });
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  let again = null;
+  onTranscript = () => { again = h.conditions.map((handler) => handler({ player: h.player, npcId: N.THE_GUNS, stepId: '8iScoh' })).find((v) => v !== null && v !== undefined); };
+  try { useBeer(); } finally { onTranscript = null; }
+  assert.equal(h.transcriptCalls.at(-1).variant, 'accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages');
+  assert.equal(again, true, 'a banked shirt: the "again" branch');
+  at(h, 2);
+  h.banked.clear();
+  assert.equal(h.selectVariant(N.THE_GUNS), 'standard-dialogue-before-tower-of-life', 'before the outfit stage');
+  useBeer();
+  assert.notDeepEqual(h.transcriptCalls.at(-1), { npcId: N.THE_GUNS, ...shirtTalk }, 'no shirt talk before the outfit stage');
 });

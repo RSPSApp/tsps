@@ -556,7 +556,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (npcId === BLACK_EYE_NPC_ID) return selectBlackEye(player);
     if (npcId === NO_FINGERS_NPC_ID) return selectNoFingers(player);
     if (npcId === GUMMY_NPC_ID) return selectBuilder(player, TROUSERS_ITEM_ID, "accessing-the-tower-obtaining-builder-s-trousers");
-    if (npcId === GUNS_NPC_ID) return selectBuilder(player, SHIRT_ITEM_ID, "accessing-the-tower-obtaining-builder-s-shirt");
+    if (npcId === GUNS_NPC_ID) return selectGuns(player);
     return null;
   }
 
@@ -564,8 +564,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function selectBuilder(player, itemId, questVariant) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
-    // A lost piece is handed out again until the quest is done (the door asks for the whole outfit).
+    // His quest talk plays again while the piece is lost, until the quest is done (the door asks for the whole outfit).
     if (stage < STAGE.COMPLETE && !hasOutfitPiece(player, itemId)) return { page: PAGE, variant: questVariant };
+    return "standard-dialogue-after-tower-of-life";
+  }
+
+  /**
+   * Wiki (Builder's shirt): a lost shirt comes from The Guns again, for a cheap beer. Owned (Bank.owns) is Ours.
+   */
+  function selectGuns(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
+    if (!Bank.owns(player, SHIRT_ITEM_ID)) return { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-shirt" };
     return "standard-dialogue-after-tower-of-life";
   }
 
@@ -883,7 +893,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     event.handled = true;
     const noted = event.item?.getDefinition?.()?.isNoted?.() === true;
     const stage = stageOf(player);
-    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && !hasOutfitPiece(player, SHIRT_ITEM_ID)) {
+    const shirtOwned = Bank.owns(player, SHIRT_ITEM_ID);
+    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && !shirtOwned) {
       clearFlag(player, FLAG_SHIRT);
       startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt");
       return;
@@ -892,7 +903,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       ? "noted"
       : BEER_TANKARD_ITEM_IDS.has(itemId)
         ? "tankard"
-        : hasOutfitPiece(player, SHIRT_ITEM_ID) && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
+        : shirtOwned && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
     gunsDrinkContext.set(player, context);
     startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages");
     gunsDrinkContext.delete(player);

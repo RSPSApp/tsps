@@ -81,6 +81,9 @@ each piece again". No capture shows it.
   inventory, his quiz and then the hat ("If you have destroyed or lost your hard hat, talk to 'Black-eye' and answer
   his questions", Wiki: Hard hat); with one banked, "Thank you - just as nice as the one in your bank!"; with one
   carried, "Yes - just as nice as the one you're carrying I'd say.". A worn hat counts as carried (Ours).
+- Shirt: The Guns' quest talk again while no shirt is owned, and a regular beer used on him starts it ("If you have
+  destroyed or lost your builder's shirt, talk to 'The Guns'. He will tell you he wants you to go to Yanille and buy
+  him a cheap beer", Wiki: Builder's shirt). Owned is carried, worn or banked (Ours), during the quest too.
 
 ## Machines
 

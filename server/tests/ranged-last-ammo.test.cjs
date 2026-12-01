@@ -31,3 +31,21 @@ test("the last arrow clears the ammo slot without a line", (t) => {
   assert.equal(p.getEquipment().get(Equipment.AMMUNITION_SLOT).getId(), -1, "the slot clears");
   assert.ok(!messages.includes("You have run out of ammunition!"), messages.join(" | "));
 });
+
+test("each shot of worn ammo is reported as ranged:ammo-fired { player, itemId, amount }, the last one included", (t) => {
+  const p = new Player(new BotPlayerSession());
+  p.setUsername("firedarrow");
+  t.mock.method(p, "sendMessage", () => {});
+  const fired = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, request) => {
+    if (name === "ranged:ammo-fired") fired.push([request.player, request.itemId, request.amount]);
+    return emit(name, request);
+  });
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new core.Item(I.SHORTBOW, 1));
+  p.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new core.Item(I.IRON_ARROW, 2));
+  CombatFactory.getMethod(p);
+  CombatFactory.decrementAmmo(p, null, 1);
+  CombatFactory.decrementAmmo(p, null, 1);
+  assert.deepEqual(fired, [[p, I.IRON_ARROW, 1], [p, I.IRON_ARROW, 1]]);
+});

@@ -29,6 +29,8 @@ function login({ player, league }) {
   if (!rules) return;
   if (Common.unlocked(player).length === 0) {
     player.setAttribute(Common.AREAS_ATTRIBUTE, [...rules.defaults]);
+    // The login payload went out before the defaults: its world map shades them.
+    resendContent({ player });
     // A new character begins where the league starts it (Demonic Pacts: Yama's Lair).
     if (rules.start) player.moveTo(new Common.core.Location(rules.start.x, rules.start.y, rules.start.z ?? 0));
   }

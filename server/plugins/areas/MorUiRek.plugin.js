@@ -8,6 +8,16 @@
  * Hot vent doors > Pass: the player steps through to the far side in one 2-tile step, as a walk
  * or run (rsprox 224/01437, 235/03870-03891, 236/03958: (2436,5121) -> (2436,5119) through the
  * door at (2436,5120)). The city's music follows from the area as usual.
+ *
+ * Teleports into the inner city (`teleport:destination-refusal`, the league relics' Evil Eye and
+ * Bank Heist) are refused, with the doors' own message, until the Fight Caves are completed (a
+ * TzTok-Jad kill on Combat Achievements' count, live's varp total_jad_kills), access was given, or a
+ * fire cape is carried or worn; a cape lost or sacrificed to the Inferno since does not shut the
+ * player out. Live strikes those destinations through for a character without a Jad kill
+ * (rsprox.net 1098: Evil Eye's Inferno and TzHaar-Ket-Rak; 3270, 3275, 3276: Bank Heist's Mor Ul
+ * Rek) and opens them straight after one (3276: total_jad_kills 0 -> 1, the cape carried and never
+ * shown to a guard). The inner city is the floor reachable from the vent doors' inner side without
+ * passing one, found once from the map.
  */
 const CAVE_EXIT_POSITION = { x: 2479, y: 5176, z: 0 };
 const VOLCANO_DUNGEON_LANDING = [2862, 9572, 0];
@@ -33,12 +43,22 @@ const GUARD_VARIANT = "standard-dialogue";
 const { startTranscript } = require("../quests/QuestRuntime");
 const Names = require("./moruirek/Names.MorUiRek");
 const SHOW_CAPE_MESSAGE = "You hold out your fire cape and show it to TzHaar-Ket.";
+const GATE_MESSAGE = "You need to show a fire cape to a TzHaar-Ket guard before entering the inner city.";
 
 // The side facing the outer city: north on the three horizontal crossings, west on the other two.
 const ENTRY_SIDE_BY_DOOR = new Map([
   ["2436,5120", 1], ["2457,5119", 1], ["2474,5137", 1],
   ["2494,5174", -1], ["2495,5157", -1],
 ]);
+
+/** The inner side of the vent door at 2436,5120: the inner city's floor is what can be walked to from it. */
+const INNER_CITY_SEED = { x: 2436, y: 5119, z: 0 };
+/** The TzHaar city's squares, which bound that walk. */
+const CITY_BOUNDS = { minX: 2368, maxX: 2623, minY: 5056, maxY: 5183 };
+/** Cardinal steps in RegionManager.canMoveIsBlocked's directions: north, west, east, south. */
+const STEPS = [[1, 0, 1], [3, -1, 0], [4, 1, 0], [6, 0, -1]];
+/** Combat Achievements' monster for a Fight Caves completion (its finish() counts the TzTok-Jad kill). */
+const FIGHT_CAVES_BOSS = "TzTok-Jad";
 
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const PASS_TICKS = 2;
@@ -48,6 +68,8 @@ const passes = new WeakMap();
 
 let core;
 let pluginApi;
+/** The inner city's tiles ("x,y", plane 0), walked once from INNER_CITY_SEED. */
+let innerCity = null;
 
 function hasAccess(player) {
   return player.getAttribute(ACCESS_ATTRIBUTE) === true;
@@ -85,6 +107,55 @@ function casteCondition({ player, text }) {
   const match = CASTE_CONDITION.exec(String(text).trim().toLowerCase());
   if (!match) return null;
   return Names.caste(player, core.Skill).toLowerCase() === match[1];
+}
+
+/** The inner city's floor: every tile walkable from its seed without passing a vent door (they are solid). */
+function innerCityTiles() {
+  if (innerCity) return innerCity;
+  const { RegionManager, Location } = core;
+  const { x, y, z } = INNER_CITY_SEED;
+  const tiles = new Set([`${x},${y}`]);
+  const queue = [[x, y]];
+  while (queue.length > 0) {
+    const [atX, atY] = queue.shift();
+    const at = new Location(atX, atY, z);
+    for (const [direction, dx, dy] of STEPS) {
+      const nextX = atX + dx;
+      const nextY = atY + dy;
+      const key = `${nextX},${nextY}`;
+      if (tiles.has(key) || nextX < CITY_BOUNDS.minX || nextX > CITY_BOUNDS.maxX || nextY < CITY_BOUNDS.minY || nextY > CITY_BOUNDS.maxY) continue;
+      if (!RegionManager.canMoveIsBlocked(at, direction, null)) continue;
+      tiles.add(key);
+      queue.push([nextX, nextY]);
+    }
+  }
+  innerCity = tiles;
+  return tiles;
+}
+
+function inInnerCity(x, y, z) {
+  return z === INNER_CITY_SEED.z && innerCityTiles().has(`${x},${y}`);
+}
+
+/** Whether the character has completed the Fight Caves: a TzTok-Jad kill on Combat Achievements' count. */
+function completedFightCaves(player) {
+  const request = { player, monster: FIGHT_CAVES_BOSS, total: null };
+  pluginApi.emitCustomEvent("combat-achievements:count", request);
+  return Number(request.total) > 0;
+}
+
+/**
+ * Whether a teleport may put the character inside: the Fight Caves completed (a cape since lost or
+ * sacrificed does not matter), access already given, or a fire cape to show the guard.
+ */
+function mayEnterInnerCity(player) {
+  return hasAccess(player) || completedFightCaves(player) || hasFireCape(player);
+}
+
+/** `teleport:destination-refusal`: the inner city, for a character the doors would turn back. */
+function refuseInnerCity(query) {
+  if (query.refusal || !inInnerCity(query.x, query.y, query.z ?? 0) || mayEnterInnerCity(query.player)) return;
+  query.refusal = GATE_MESSAGE;
 }
 
 function grantAccess({ player }) {
@@ -181,7 +252,7 @@ function passVentDoor({ player, object }) {
   const movement = player.getMovementQueue();
   movement.reset();
   if (side === entrySide && !hasAccess(player)) {
-    player.sendMessage("You need to show a fire cape to a TzHaar-Ket guard before entering the inner city.");
+    player.sendMessage(GATE_MESSAGE);
     return true;
   }
   const near = beside(side);
@@ -227,6 +298,8 @@ module.exports = {
   fillTzhaarTitle,
   fillTzhaarMenu,
   casteCondition,
+  inInnerCity,
+  refuseInnerCity,
   register(api) {
     core = api.core;
     pluginApi = api;
@@ -238,6 +311,7 @@ module.exports = {
     api.onItemOnNpc(useCapeOnGuard);
     api.onCustomEvent("npc-dialogue:action", showCapeInDialogue);
     api.onCustomEvent("mor-ul-rek:grant-access", grantAccess);
+    api.onCustomEvent("teleport:destination-refusal", refuseInnerCity);
     api.onObjectInteraction("Cave exit", { Enter: exitToVolcano });
     api.onObjectInteraction("Hot vent door", { Pass: passVentDoor });
   },

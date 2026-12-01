@@ -16,7 +16,7 @@
  * The same payload for the world's league is public at /api/league-content ({ league, datasets },
  * league null on a plain world). The official client can't take content data, so the RuneLite
  * gateway reads it there and serves the rows in its cache over JS5. The units' rows depend only
- * on the league, never on the player.
+ * on the league, never on the player, except `lockedAreas`: the character's own, empty on that API.
  */
 const Common = require("./Common.LeagueMode");
 

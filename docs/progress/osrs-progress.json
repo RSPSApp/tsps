@@ -20853,6 +20853,22 @@
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/SinsOfTheFather.Quest.js",
+            "server/plugins/quests/quests/Blisterwood.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Castle.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Darkmeyer.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Fires.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Graveyard.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Hideout.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Lab.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Manor.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Retrieval.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Scene.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Slepe.SinsOfTheFather.js",
+            "server/plugins/quests/quests/StageLines.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Stages.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Trek.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Vanstrom.SinsOfTheFather.js",
+            "server/plugins/quests/quests/Woods.SinsOfTheFather.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
           "devNotes": [
@@ -20865,7 +20881,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3724 XP tomes: a chapter is spent only when its XP lands. #3333 fix: Drakan's medallion worn options teleport, land where live OSRS does, Slepe needs a Slepey tablet. 4 merged PRs changed recorded implementation files for this entry.",
             "2026-11-19, branch parity/quests-damien-fires: Damien Leucurte's magical fires added (server/plugins/quests/quests/Fires.SinsOfTheFather.js): the cast, the fire two ticks later, Stamp-out, the reduced-effect message and the cleanup on his death, from rsprox captures 102 and 1637 and the Wiki; documented in docs/quests/sins-of-the-father/README.md and covered by server/tests/sins-damien-fires.test.cjs. This supersedes the earlier note that the fires belong to A Taste of Hope. Remaining: the size of the damage reduction is ours (no source gives it) and the big fire at the fireplace with its Escape options is not added.",
             "2026-11-24, main 74609edfe: The tome's lines play as captured (https://github.com/RSPSApp/tsps/pull/4469); post-quest Morytania boats serve Burgh de Rott, Meiyerditch, the Icyene Graveyard and Slepe (https://github.com/RSPSApp/tsps/pull/5274); Damien's fire resistance is calculated without floating-point loss (https://github.com/RSPSApp/tsps/pull/6393, follow-up to the recorded https://github.com/RSPSApp/tsps/pull/6286). (https://github.com/RSPSApp/tsps/pull/6286 already recorded above.) Verified by server/tests/remaining-morytania-parity.test.cjs, server/tests/ferries.test.cjs, server/tests/morytania-boats.test.cjs. Existing task statuses are unchanged.",
-            "2026-11-29, branch fix/6068-sins-of-the-father: Ivan's escort is the captured four-event Temple Trekking journey in instanced copies of the Trekking map (server/plugins/quests/quests/Trek.SinsOfTheFather.js), and the barrel and crypt cutscene cameras follow the dialogue (rsprox captures 102 and 1637 and local 101499; docs/quests/sins-of-the-father/README.md; server/tests/sins-ivan-trek.test.cjs). This supersedes the substituted travel for the escort. Remaining: the other cutscenes still run on fixed ticks, and Temple Trekking's random events and Ivan's part in the fights are not added."
+            "2026-11-29, branch fix/6068-sins-of-the-father: Ivan's escort is the captured four-event Temple Trekking journey in instanced copies of the Trekking map (server/plugins/quests/quests/Trek.SinsOfTheFather.js), and the barrel and crypt cutscene cameras follow the dialogue (rsprox captures 102 and 1637 and local 101499; docs/quests/sins-of-the-father/README.md; server/tests/sins-ivan-trek.test.cjs). This supersedes the substituted travel for the escort. Remaining: the other cutscenes still run on fixed ticks, and Temple Trekking's random events and Ivan's part in the fights are not added.",
+            "2026-11-30, branch fix/sins-of-the-father-capture-parity: the quest was rebuilt against rsprox captures 102 and 1637 and local 100913, 101499 and 1140. All live stages (varbit 7255, every even value 0-138) with a save migration; instanced cutscenes advanced by Continue; the Kroy, bloodveld, Damien and Vanstrom fights with Veliaf's item retrieval; the Arboretum, weapon crafting and hideout ending; the Morytania ferries replace quest-only boat teleports. Played start to finish with a web client (docs/quests/sins-of-the-father/README.md; server/tests/sins-*.test.cjs). This supersedes the earlier notes about substituted travel and puzzle, the finale not being instanced, missing Vanstrom mechanics, fixed-tick cutscenes and the missing big fire. Remaining: the big fire's Escape options, the bloodveld acid's effect, Vyrewatch attacking a disguised player, Temple Trekking's random events and Ivan's part in the trek fights; values no capture settles are listed under Ours in the quest page."
           ],
           "taskDetails": [
             {

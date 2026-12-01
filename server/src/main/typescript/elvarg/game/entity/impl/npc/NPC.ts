@@ -252,6 +252,11 @@ export class NPC extends Mobile {
      * turns to the player (live's drunk Skippy keeps wandering his beach mid-conversation).
      */
     public static readonly IGNORES_CONVERSATION_FLAG = "interaction:ignores-conversation";
+    /**
+     * An NPC held as soon as a talk with it opens, not only from its first line: a wandering quest
+     * NPC would walk off while the player speaks first.
+     */
+    public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
     public canWalkThroughNPCs(): boolean {
         if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
@@ -293,7 +298,8 @@ export class NPC extends Mobile {
      * An NPC talking to a player stands still while the conversation lasts (live, and LostCity's
      * chatnpc setting npc mode playerfaceclose): from its first line of the chat it takes no step,
      * pausing any walk it had queued, until the dialogue closes or the player is more than a tile
-     * away. The player's own opening line does not hold it, so it may finish a step first.
+     * away. The player's own opening line does not hold it, so it may finish a step first, unless
+     * it has HELD_WHEN_SPOKEN_TO_FLAG.
      */
     private updateDialogueHold(): boolean {
         const target = this.getInteractingMobile();
@@ -315,12 +321,14 @@ export class NPC extends Mobile {
             // a monster or pet that happens to face a player reading someone else's line.
             const current: any = dialogue.getCurrent();
             const speaker = typeof current?.getNpcId === "function" ? current.getNpcId() : null;
+            const addressed = player.getInteractingMobile?.() === this;
             const speaking = speaker !== null && (
-                player.getInteractingMobile?.() === this
+                addressed
                 || speaker === this.getId()
                 || speaker === this.getNpcTransformationId()
                 || speaker === this.getContentId(player));
-            this.heldByDialogue = speaking ? player : null;
+            const held = speaking || (addressed && this.hasFlag(NPC.HELD_WHEN_SPOKEN_TO_FLAG));
+            this.heldByDialogue = held ? player : null;
         }
         return this.heldByDialogue !== null;
     }

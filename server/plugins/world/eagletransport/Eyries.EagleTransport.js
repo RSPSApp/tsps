@@ -269,14 +269,14 @@ function findBoulder() {
 }
 
 /**
- * Logging in past the boulder, for a player who has pushed it: live's eyrie is the player's own copy, so it would
- * still be out of the way. Here the one boulder may have gone back meanwhile, which would shut them in, so it is
- * pushed again (Ours). The attribute is kept for good, so this also opens it for such a player who came by eagle
- * this time, as anyone's push would; a player who has never pushed it stays on the eagles' side, as live.
+ * Logging in past the boulder: live's eyrie is the player's own copy, so whoever got past it would still find it out
+ * of the way. Here the one boulder may have gone back while they were away, which would shut them in, so it is
+ * pushed again (Ours). That holds for anyone north of it, whether they pushed it, walked through someone else's push
+ * or came by eagle, as the shared boulder is already passable to anyone while pushed.
  */
 function boulderLogin({ player }) {
   const { data } = Common;
-  if (boulder.pushed || player.getAttribute(DESERT_ATTRIBUTE) !== true) return;
+  if (boulder.pushed) return;
   const at = player.getLocation();
   if (!Common.inBox(at, data.eyries.desert.box) || at.getY() <= data.boulder.south) return;
   const npc = findBoulder();

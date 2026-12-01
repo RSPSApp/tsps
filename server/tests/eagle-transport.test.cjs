@@ -468,10 +468,18 @@ test('logging in past the boulder after a push finds it out of the way again, no
   assert.equal(Eyries.boulder.pushed, true);
   assert.deepEqual([npc.tile.getX(), npc.tile.getY()], [3419, 9569]);
   assert.deepEqual(clipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles.map(([x, y]) => [x, y + 5]));
-  // Nobody else: a player who never pushed it, or one on the cave side, leaves it where it is.
+  // One who only walked through someone else's push, with no attribute of their own, is not shut in either.
   Eyries.resetBoulder();
-  Eyries.boulderLogin({ player: fakePlayer(3420, 9567, 0) });
+  const walker = fakePlayer(3420, 9567, 0);
+  assert.equal(walker.attributes[Eyries.DESERT_ATTRIBUTE], undefined);
+  Eyries.boulderLogin({ player: walker });
+  assert.equal(Eyries.boulder.pushed, true, 'pushed again for whoever is north of it');
+  Eyries.pushBoulder({ player: walker, npc });
+  assert.equal(walker.messages.at(-1), Common.message('boulderWrongSide'));
+  // On the cave side, or outside the eyrie, it stays where it is.
+  Eyries.resetBoulder();
   Eyries.boulderLogin({ player: Object.assign(fakePlayer(3420, 9562, 0), { attributes: { [Eyries.DESERT_ATTRIBUTE]: true } }) });
+  Eyries.boulderLogin({ player: Object.assign(fakePlayer(3405, 3159, 0), { attributes: { [Eyries.DESERT_ATTRIBUTE]: true } }) });
   assert.equal(Eyries.boulder.pushed, false);
 });
 

@@ -429,17 +429,26 @@ test("ashes scattered in Yama's lair, not elsewhere (rsprox 1098)", (t) => {
   assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), true);
 });
 
-test("two entrances answered by the game: the Haunted Mine's stairs and the Hunter Guild's cave (rsprox 1149, 1107)", (t) => {
+test("two entrances count on arrival, not on the click: the Haunted Mine's stairs and the Hunter Guild's cave (rsprox 1149, 1107)", (t) => {
   const f = pactsCharacter(t, [3452, 3243, 0], [5]);
-  const click = (objectId, option) => PM.emitCustomEvent("object:operated", { player: f.player, objectId, option, object: { getId: () => objectId } });
-  click(4918, "walk-down"); // another loc
-  click(4919, "climb");
+  const arrive = (who, objectId) => PM.emitCustomEvent("loc-teleports:arrived", { player: who.player, objectId });
+  PM.emitCustomEvent("object:operated", { player: f.player, objectId: 4919, option: "walk-down", object: { getId: () => 4919 } });
+  arrive(f, 4918); // another loc
   assert.equal(done(f, "enter-the-haunted-mine"), false);
-  click(4919, "walk-down");
+  arrive(f, 4919);
   assert.equal(done(f, "enter-the-haunted-mine"), true);
   const guild = pactsCharacter(t, [1534, 3049, 0]);
   PM.emitCustomEvent("object:operated", { player: guild.player, objectId: 51761, option: "enter", object: { getId: () => 51761 } });
+  assert.equal(done(guild, "enter-a-dark-cave-in-varlamore"), false);
+  arrive(guild, 51761);
   assert.equal(done(guild, "enter-a-dark-cave-in-varlamore"), true);
+});
+
+test("bird-nest: a clue nest falling counts too (Obtain a Bird Nest)", async (t) => {
+  const f = pactsCharacter(t, [1666, 3136, 0]);
+  await chop(t, f, 1666, 3136); // no ordinary nest, but every clue nest roll succeeds
+  assert.ok(f.messages.some((message) => /bird's nest falls/.test(message)), `a clue nest fell: ${f.messages}`);
+  assert.ok(done(f, "obtain-a-bird-nest"));
 });
 
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
@@ -811,6 +820,21 @@ test("deed: a special attack performed, by its weapon (the Dragon Axe's Lumber U
   assert.ok(done(gunner, "set-up-a-dwarf-cannon"));
 });
 
+test("deed: iron arrows fired, kept or not, counting to six; bronze ones not (Shoot 6 iron arrows)", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.SHORTBOW, 1));
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.BRONZE_ARROW, 100));
+  const at = f.player.getLocation().clone();
+  for (let shot = 0; shot < 6; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "bronze arrows are not iron arrows");
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.IRON_ARROW, 100));
+  for (let shot = 0; shot < 5; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "five are not six");
+  core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.ok(done(f, "shoot-6-iron-arrows"), "the sixth completes it");
+});
+
 test("deed: a weed raked from a flower patch (Rake a Flower Patch), not from an allotment", async (t) => {
   const { CACHE } = require("../plugins/skills/farming/Data.Farming");
   const rakeAt = async (type) => {
@@ -860,19 +884,20 @@ function npcBeside(t, f, name, option) {
   return { npc, clickType: npc.getCurrentDefinition(f.player).getActions().findIndex((action) => action?.toLowerCase() === option) + 1 };
 }
 
-test("npc-op: an NPC's option that something answered (Talk to a Gladiator); one nothing answers is none", async (t) => {
+test("npc-op: an NPC's option that something answered (Talk to a Gladiator); Renu's Pet is answered too", async (t) => {
   core.RegionManager.loadMapFiles(1666, 3136);
   const f = pactsCharacter(t);
   const gladiator = npcBeside(t, f, "Gladiator", "talk-to");
   await send(f, { type: "npc_option", index: gladiator.npc.getIndex(), clickType: gladiator.clickType }, 4);
   assert.ok(f.player.getDialogueManager().isActive(), `the real Talk-to starts the Wiki's dialogue: ${f.messages}`);
   assert.ok(done(f, "talk-to-a-gladiator"));
-  // Renu's Pet has no handler on this server yet: "Nothing interesting happens" is no pet.
+  // Renu's Pet is answered now (Renu.Quetzals.js): "Pet Renu" is its headpat's deed, not the npc-op
+  // (league-task-completions.test.cjs times it); the real click completes it once she pats.
   const other = pactsCharacter(t);
   const renu = npcBeside(t, other, "Renu", "pet");
   await send(other, { type: "npc_option", index: renu.npc.getIndex(), clickType: renu.clickType }, 4);
-  assert.ok(other.messages.includes("Nothing interesting happens."), `nothing answers: ${other.messages}`);
-  assert.ok(!done(other, "pet-renu"));
+  assert.ok(!other.messages.includes("Nothing interesting happens."), `Renu's Pet is answered: ${other.messages}`);
+  assert.ok(done(other, "pet-renu"));
 });
 
 test("deed: bones fed to a Varlamore dog, not meat (Feed a dog some bones; RSProx 237/1098 tick 10208)", async (t) => {

@@ -3121,11 +3121,13 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncHideoutIvan(event) {
     const player = event?.player;
-    if (!player || (event.key && event.key !== "the_blood_moon_rises")) return;
+    if (!player || (event.key && event.key !== "the_blood_moon_rises" && event.key !== "sins_of_the_father")) return;
     const value = stage(player);
     // Cache NPC 5049 is invisible at 0, becomes the ordinary blisterwood Ivan
     // at 1, and the trade/disguise variant at 2.
-    const variant = value === STAGE.STARTED ? 1 : value === STAGE.HIDEOUT ? 2 : 0;
+    // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
+    const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
+    const variant = value === STAGE.STARTED ? 1 : value === STAGE.HIDEOUT || afterSins ? 2 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
   }
 

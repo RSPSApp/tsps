@@ -215,11 +215,12 @@ function tileOf(player) {
  * then undoes what it holds, but only while it is still the player's timeline. `onEnd` runs
  * however it ends.
  */
-function timeline(player, steps, { onEnd, onCancel } = {}) {
+function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
   const { Task, TaskManager } = core;
   const last = Math.max(...Object.keys(steps).map(Number));
   const movement = player.getMovementQueue();
   let anchor = tileOf(player);
+  let expected = initialStep && [initialStep.getX(), initialStep.getY(), initialStep.getZ()];
   let tick = 0;
   const task = new (class extends Task {
     constructor() {
@@ -233,10 +234,15 @@ function timeline(player, steps, { onEnd, onCancel } = {}) {
         this.stop();
         return;
       }
-      if (player.isDyingReturn?.() === true || tileOf(player).some((value, index) => value !== anchor[index])) {
+      const current = tileOf(player);
+      const stepped = expected && current.every((value, index) => value === expected[index]);
+      const moved = current.some((value, index) => value !== anchor[index]);
+      // Player movement may process the scripted step after the first scheduled tick.
+      if (player.isDyingReturn?.() === true || (!stepped && (moved || (expected && tick >= 1)))) {
         this.cancel();
         return;
       }
+      if (stepped) expected = null;
       tick++;
       steps[tick]?.();
       anchor = tileOf(player);
@@ -253,6 +259,7 @@ function timeline(player, steps, { onEnd, onCancel } = {}) {
         this.ended = true;
         if (timelines.get(player) === this) {
           timelines.delete(player);
+          if (expected) movement.reset();
           movement.setBlockMovement(false);
           if (this.cancelled) onCancel?.();
         }
@@ -265,6 +272,7 @@ function timeline(player, steps, { onEnd, onCancel } = {}) {
   timelines.set(player, task);
   previous?.stop();
   movement.setBlockMovement(true).reset();
+  if (expected) movement.stepWhileHeld(expected[0] - anchor[0], expected[1] - anchor[1]);
   TaskManager.submit(task);
 }
 

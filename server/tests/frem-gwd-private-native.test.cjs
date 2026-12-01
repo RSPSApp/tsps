@@ -11,6 +11,8 @@ const {PluginManager: PM} = require('../dist/plugins/PluginManager');
 const {Player} = require('../dist/game/entity/impl/player/Player');
 const {PlayerSession} = require('../dist/net/PlayerSession');
 const {ClientConnection} = require('../dist/net/NetworkBuilder');
+const {DropItemPacketListener} = require('../dist/net/packet/impl/DropItemPacketListener');
+const {Inventory} = require('../dist/game/model/container/impl/Inventory');
 const {SkillManager} = require('../dist/game/content/skill/SkillManager');
 const {ObjectDefinition} = require('../dist/game/definition/ObjectDefinition');
 const {PathFinder} = require('../dist/game/model/movement/path/PathFinder');
@@ -199,6 +201,16 @@ test('real paid Bandos chamber completes an unfinished four-generals task',async
   const {area,general}=await enterBandos(f);assert.equal(general.getPrivateArea(),area);const event=await death(f,general,area);assert.equal(event.faction,'bandos');
   assert.deepEqual(new Set(f.player.getAttribute('fremennik-diary:gwd-generals')),new Set(['armadyl','bandos','saradomin','zamorak']));
   assert.ok(f.player.getAttribute('achievement-diaries:tasks')?.fremennik?.includes('kill-the-generals-of-armadyl-bandos-saradomin-an'));
+});
+
+test('a player drop in a private God Wars chamber lasts three hours',async t=>{
+  const f=actor(t),{area}=await enterBandos(f),itemId=core.ItemIdentifiers.COINS;
+  f.player.getInventory().adds(itemId,1);
+  const slot=f.player.getInventory().getSlotForItemId(itemId);
+  DropItemPacketListener.drop(f.player,itemId,Inventory.INTERFACE_ID,slot,true);
+  const dropped=ItemOnGroundManager.ownedBy(f.player.getUsername()).find(item=>item.getItem().getId()===itemId&&item.getPrivateArea()===area);
+  assert.ok(dropped,'the real drop handler places coins in the private chamber');
+  assert.equal(dropped.getDespawnDelay(),18_000);
 });
 
 test('an unrelated private area does not gain general credit',async t=>{

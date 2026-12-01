@@ -450,3 +450,54 @@ for (const [label, item] of [['banana', 'BANANA'], ['monkey nuts', 'MONKEY_NUTS'
     } finally { h.restoreTranscripts(); }
   });
 }
+
+// #6614 item 10: RFD registers before MM1, so it must yield the shared throne
+// until MM1 is complete, even when the RFD introduction has already finished.
+function talkToAwowogei(h, player) {
+  const event = { player, objectId: core.ObjectIdentifiers.AWOWOGEI, clickType: 1,
+    option: 'Talk-to', definition: { getActions: () => ['Talk-to'], getInteractions: () => ['Talk-to'] }, handled: false };
+  for (const [handler] of h.objectInteraction) {
+    if (event.handled) break;
+    if (typeof handler === 'function') handler(event);
+  }
+  return event;
+}
+
+for (const mmStage of [0, 7, 8]) test(`Awowogei does not open RFD before MM1 completion (MM1 stage ${mmStage})`, () => {
+  const h = harness(), p = makePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    const mm1 = runtime.getRegisteredQuests().findLast(q => q.key === 'monkey_madness_i');
+    mm1.setStage(p, mmStage);
+    p.equipment.set(core.Equipment.AMULET_SLOT, core.ItemIdentifiers.MSPEAK_AMULET);
+    talkToAwowogei(h, p);
+    assert.equal(h.transcripts.some(([page]) => page === 'Recipe for Disaster/Freeing King Awowogei'), false);
+    assert.equal(p.getAttribute('recipe-for-disaster:awowogei-state'), undefined, 'RFD state remains untouched');
+    if (mmStage === 8) assert.deepEqual(h.transcripts.at(-1), ['Monkey Madness I', 'chapter-3-talking-to-awowogei']);
+  } finally { h.restoreTranscripts(); }
+});
+
+test('Awowogei accepts the zoo monkey for MM1 despite the completed RFD introduction', () => {
+  const h = harness(), p = makePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    runtime.getRegisteredQuests().findLast(q => q.key === 'monkey_madness_i').setStage(p, 8);
+    p.setAttribute('quest.monkey_madness_i.awowogei-met', true);
+    p.items.set(core.ItemIdentifiers.MONKEY, 1);
+    talkToAwowogei(h, p);
+    assert.deepEqual(h.transcripts.at(-1), ['Monkey Madness I', 'chapter-3-bringing-awowogei-a-monkey']);
+    assert.equal(p.getAttribute('quest.monkey_madness_i.monkey-delivered'), true);
+    assert.equal(p.items.get(core.ItemIdentifiers.MONKEY), 0);
+  } finally { h.restoreTranscripts(); }
+});
+
+test('Awowogei still opens his RFD conversation after MM1 completion', () => {
+  const h = harness(), p = makePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    completeQuest(h, p, 'monkey_madness_i');
+    p.equipment.set(core.Equipment.AMULET_SLOT, core.ItemIdentifiers.MSPEAK_AMULET);
+    assert.equal(talkToAwowogei(h, p).handled, true);
+    assert.deepEqual(h.transcripts.at(-1), ['Recipe for Disaster/Freeing King Awowogei', 'ape-atoll-king-awowogei']);
+  } finally { h.restoreTranscripts(); }
+});

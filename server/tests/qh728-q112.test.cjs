@@ -1164,7 +1164,7 @@ test('Sins keeps the mandatory Vertida crafting conversation, and the reclaim on
   const player = makeSinsPlayer(second, { sinsStage: SINS.STAGE_FLAIL });
   const talk = second.talk(player, near(SINS.OLD_BASE.x, SINS.OLD_BASE.y));
   assert.equal(talk.transcript?.variant, 'the-final-preparations-talking-to-vertida-with-eight-blisterwood-logs-talking-to-vertida-with-a-blisterwood-flail');
-  assert.equal(second.sins.getStage(player), SINS.STAGE_SAFALAAN_WALK, 'the Sins handover still advances the quest');
+  assert.equal(second.sins.getStage(player), SINS.STAGE_FLAIL, '122 is set by Vanescula\'s talk, not Vertida\'s');
 });
 
 test('the completed Taste reclaim is reachable while Sins owns the old-base Vertida', () => {

@@ -291,6 +291,34 @@ test("the silver room: pedestal, two rocks, the opening's kebbit; a taunt drops 
   assert.equal(amount(f, ITEM.SILVER), 1);
 });
 
+test("the kebbit's jump leaves the player beside it on 1971,4880; the exactmove draws two tiles back from 1971,4885 (6943, t1253-1262)", async (t) => {
+  const f = eagles(t, { stage: 15, varbits: { [VARBIT.TRACKING]: 3 }, at: [1987, 4972, 3] });
+  const at = await intoRoom(f, 19903, [1986, 4972], [1947, 4868]);
+  const slides = [];
+  const setForceMovement = f.player.setForceMovement.bind(f.player);
+  f.player.setForceMovement = (move) => {
+    if (move) slides.push({ tick: f.tick, from: H.xy(move.getStart()), by: [move.getEnd().getX(), move.getEnd().getY()],
+      cycles: [move.getSpeed(), move.getReverseSpeed()], direction: move.getDirection() });
+    return setForceMovement(move);
+  };
+  const kebbit = () => [...H.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1494 && npc.getOwner?.() === f.player);
+  await H.objectOption(f, 19456, at(1971, 4886));
+  for (let i = 0; i < 20 && !slides.length; i++) H.tick(f);
+  assert.equal(slides.length, 1, "one stumble");
+  assert.deepEqual(slides[0].from, [...at(1971, 4885), 2], "drawn from the opening's tile");
+  assert.deepEqual([slides[0].by, slides[0].cycles, slides[0].direction], [[0, -2], [90, 120], 0], "two tiles back over cycles 90-120, facing north");
+  assert.deepEqual(H.xy(f.player.getLocation()), [...at(1971, 4880), 2], "on the landing tile that tick, beside the kebbit's 1971,4881");
+  assert.equal(kebbit(), undefined, "the kebbit is not there while its projectile flies");
+  H.ticks(f, 3);
+  assert.equal(kebbit(), undefined);
+  H.tick(f);
+  assert.ok(kebbit(), "it appears with the camera's reset, four ticks after the jump (t1261)");
+  assert.deepEqual(H.xy(kebbit().getLocation()), [...at(1971, 4881), 2]);
+  H.ticks(f, 2);
+  assert.equal(f.player.getForceMovement(), null, "the slide has played");
+  assert.deepEqual(H.xy(f.player.getLocation()), [...at(1971, 4880), 2]);
+});
+
 test("the gold room: the capture's levers and feeds bring the birds round and the golden feather off its pedestal (t1376-1903)", async (t) => {
   const f = eagles(t, { stage: 15, at: [2022, 4982, 3] });
   const at = await intoRoom(f, 19897, [2023, 4982], [1956, 4907]);
@@ -305,6 +333,12 @@ test("the gold room: the capture's levers and feeds bring the birds round and th
   const removals = [];
   const sendProjectile = sender.sendProjectile.bind(sender);
   sender.sendProjectile = (...args) => { launches.push({ tick: f.tick, delay: args[8] }); return sendProjectile(...args); };
+  const graphics = [];
+  const sendGraphic = sender.sendGraphic.bind(sender);
+  sender.sendGraphic = (graphic, tile, ...rest) => {
+    graphics.push({ tick: f.tick, spot: [graphic.id, graphic.delay, tile.getX(), tile.getY()] });
+    return sendGraphic(graphic, tile, ...rest);
+  };
   const deregister = H.core.ObjectManager.deregister;
   H.core.ObjectManager.deregister = (object, ...rest) => {
     if (object.getId() === 19935) removals.push(f.tick);
@@ -324,6 +358,10 @@ test("the gold room: the capture's levers and feeds bring the birds round and th
   await feed(19939, 1966, 4890);
   assert.equal(varbit(f, VARBIT.GOLD), 260, "bird5 (t1526)");
   assert.equal(removals[0] - launches[0].tick, 1, "the bird's loc goes the tick after its projectile is sent (t1526-1527)");
+  // The flight's two spotanims (t1526): the takeoff on the bird's tile 20 cycles in, which covers the loc going
+  // before the projectile sets off at 60, and the landing at the far end (6943: the bird vanished first).
+  const flight = graphics.filter((entry) => entry.tick === launches[0].tick).map((entry) => entry.spot);
+  assert.deepEqual(flight, [[959, 20, ...at(1971, 4891)], [959, 120, ...at(1967, 4891)]]);
   await feed(19938, 1962, 4894);
   assert.equal(varbit(f, VARBIT.GOLD), 388, "bird4 (t1542)");
   await lever(19949, 1978, 4891);

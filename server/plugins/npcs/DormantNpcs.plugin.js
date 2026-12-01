@@ -33,7 +33,7 @@ const dormantIds = new Map();
 const crabSquares = new Set();
 /** Players standing in a crab square. */
 const watched = new Set();
-/** Awake NPCs -> { family, idle, hiding (ticks left), rising (ticks left), target }. */
+/** Awake NPCs -> { family, awakeId, idle, hiding (ticks left), rising (ticks left), target, wokenBy }. */
 const awake = new Map();
 /** Picked caps, not yet risen -> { player, at (where they picked), wait (ticks to the pick), ticks (then to the rise) }. */
 const picking = new Map();
@@ -111,7 +111,9 @@ function wake(npc, player) {
   // It stays put while it rises: walking (to a side tile, say) would cut the rise short.
   npc.getMovementQueue().reset();
   npc.getMovementQueue().setBlockMovement(true);
-  awake.set(npc, { family, idle: 0, hiding: 0, rising: family.revealTicks, target: player });
+  awake.set(npc, {
+    family, awakeId, idle: 0, hiding: 0, rising: family.revealTicks, target: player, wokenBy: player,
+  });
 }
 
 /**
@@ -213,6 +215,10 @@ function restTick(npc, state) {
     if (--state.hiding === 0) sleep(npc);
     return;
   }
+  if (state.family.trigger === "approach" && hasNearbyAggressor(npc, state)) {
+    state.idle = 0;
+    return;
+  }
   if (core.CombatFactory.inCombat(npc)) {
     state.idle = 0;
     return;
@@ -230,6 +236,22 @@ function restTick(npc, state) {
   npc.setMobileInteraction?.(null);
   if (state.family.hideAnim != null) npc.performAnimation(new core.Animation(state.family.hideAnim));
   state.hiding = state.family.hideTicks;
+}
+
+/** Approach-triggered NPCs stay awake while someone nearby could still wake them. */
+function hasNearbyAggressor(npc, state) {
+  const at = npc.getLocation();
+  const candidates = new Set([
+    ...watched,
+    ...(npc.getPlayersWithinDistance?.(DATA.wakeRange) ?? []),
+    ...(state.wokenBy ? [state.wokenBy] : []),
+  ]);
+  return [...candidates].some((player) => {
+    if (!canBeWokenBy(player)) return false;
+    const playerAt = player.getLocation();
+    return playerAt.getZ() === at.getZ() && playerAt.getDistance(at) <= DATA.wakeRange
+      && aggressiveTo(player, npc, state.awakeId);
+  });
 }
 
 function tick() {

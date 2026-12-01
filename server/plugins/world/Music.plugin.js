@@ -172,8 +172,10 @@ function unlockQuestTracks(player, questName, { silent = false } = {}) {
   }
 }
 
-function onQuestCompleted({ player, quest }) {
-  if (player && quest?.name) unlockQuestTracks(player, quest.name);
+function onQuestCompleted({ player, quest, options }) {
+  // Only a mode's quiet batch (`autoCompleted`) unlocks without the line, and "music:sync" sends the varps after it;
+  // a played quest that announces later (`announce: false` alone) keeps its line and varp.
+  if (player && quest?.name) unlockQuestTracks(player, quest.name, { silent: options?.autoCompleted === true });
 }
 
 /** Saves from before quest unlocks existed: what their completed quests should have unlocked. */
@@ -737,6 +739,7 @@ module.exports = {
     api.onCustomEvent("audio:play-song", onTrackPlayed);
     api.onCustomEvent("music:unlock-track", unlockTrack);
     api.onCustomEvent("quest:completed", onQuestCompleted);
+    api.onCustomEvent("music:sync", ({ player }) => player && syncMusicVarps(player));
     api.onCustomEvent("music:air-guitar-unlocked", answerAirGuitarUnlock);
     api.onNpcDialogueCondition(answerOlafCondition);
     api.onCustomEvent("npc-dialogue:action", olafCapeAction);

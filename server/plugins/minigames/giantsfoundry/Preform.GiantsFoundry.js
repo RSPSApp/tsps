@@ -8,7 +8,9 @@
  * rsprox captures (recording 101): Store-preform and Take-preform play human_furnace, flip
  * preform_stored, and close or reopen the HUD with the combat tab's header. Picking the preform up
  * from the jig in ice gloves plays synth 1051 with "Your Ice gloves cool the preform as you reach
- * for it." on the spam channel (recordings 96, 100, 101, 565); the bucket line goes there too.
+ * for it." on the spam channel (recordings 96, 100, 101, 565). With a bucket of water instead, the
+ * same click throws it over the metal and takes the preform: "You throw the water over the
+ * preform.", sequence 2450, jig 3 then 0 on one tick (recordings 105403 tick 3941, 105410 tick 5013).
  */
 
 const Shared = require("./Shared.GiantsFoundry");
@@ -18,11 +20,13 @@ const Tools = require("./Tools.GiantsFoundry");
 const ANIM_STORAGE = 899; // human_furnace
 const HEADER_COMPONENT = 2; // combat_interface:header
 const SOUND_PICK_UP = 1051;
+/** Throwing the water over the poured metal. */
+const ANIM_THROW_WATER = 2450;
 /**
- * The preform is a giant's two-handed sword: human_weapon_giant01 ready, turn, walk and run
- * (cache sequences 9460, 823, 9461, 820-822, 9459), where the item's own default is a one-handed pose.
+ * The preform is a giant's two-handed sword, where the item's own default is a one-handed pose. Every capture that
+ * wears it sends these ready, turn, walk (all four directions) and run sequences (recordings 96, 101, 565, 105403).
  */
-const STANCE = [9460, 823, 9461, 820, 821, 822, 9459];
+const STANCE = [7518, 823, 7520, 7520, 7520, 7520, 7519];
 const POURED_AT = "pouredAt";
 const JIG = { EMPTY: 0, POURED: 2, COOLED: 3 };
 /** Molten metal cools about a degree a tick in the jig (rsprox: 980-998 at pickup). */
@@ -41,10 +45,7 @@ const MESSAGE = {
   NOTHING_STORED: "There is no preform in the storage.",
   NOTHING_TO_STORE: "You have no preform to store.",
   GLOVES_COOL: (gloves) => `Your ${gloves} cool the preform as you reach for it.`,
-  /** Not captured: every recorded pickup was made in ice gloves. */
-  BUCKET_COOLS: "You cool the preform with your bucket of water as you take it from the mould.",
-  /** Not captured either (no recorded pour used water); the quest says the metal must be cooled first. */
-  BUCKET_COOLED: "You pour the water over the hot preform, cooling it down.",
+  WATER_THROWN: "You throw the water over the preform.",
   TOO_HOT: "The preform is still molten! You need to cool it down.",
 };
 
@@ -169,11 +170,20 @@ function isMouldJig(player, objectId) {
   return Shared.OBJECT.MOULD_JIG.includes(name);
 }
 
+/** Throws the bucket of water over the poured metal: the bucket empties and the jig cools. */
+function throwWater(player) {
+  Shared.set(player, Shared.VARBIT.MOULD_STATE, JIG.COOLED);
+  player.getInventory().delete(Shared.ITEM.BUCKET_OF_WATER, 1);
+  player.getInventory().adds(Shared.ITEM.BUCKET, 1);
+  player.getInventory().refreshItems();
+  Shared.animate(player, ANIM_THROW_WATER);
+  spam(player, MESSAGE.WATER_THROWN);
+}
+
 /**
- * Pouring the bucket over the jig cools the poured metal so it can be taken out: the Wiki's
- * quest walkthrough says "use a bucket of water to cool the sword", and Kovac's next line is
- * "take the preform and put it in your hand". Every capture drank from the ice gloves instead,
- * so the text is the only part not recorded.
+ * Using the bucket on the jig cools the poured metal so it can be taken out: the Wiki's quest
+ * walkthrough says "use a bucket of water to cool the sword". The captures only used Pick-up with
+ * the bucket held, so using it on the jig takes the same line and animation without the pickup.
  */
 function coolMould(event) {
   const { player, itemId } = event;
@@ -181,11 +191,7 @@ function coolMould(event) {
   if (!Shared.questComplete(player)) return;
   if (Shared.get(player, Shared.VARBIT.MOULD_STATE) !== JIG.POURED) return;
   event.handled = true;
-  Shared.set(player, Shared.VARBIT.MOULD_STATE, JIG.COOLED);
-  player.getInventory().delete(Shared.ITEM.BUCKET_OF_WATER, 1);
-  player.getInventory().adds(Shared.ITEM.BUCKET, 1);
-  player.getInventory().refreshItems();
-  spam(player, MESSAGE.BUCKET_COOLED);
+  throwWater(player);
 }
 
 /** Takes the poured preform from the jig, working out its difficulty, quality and stages. */
@@ -201,10 +207,7 @@ function pickUp({ player }) {
     if (gloves !== null) {
       spam(player, MESSAGE.GLOVES_COOL(Shared.itemName(gloves)));
     } else if (player.getInventory().contains(Shared.ITEM.BUCKET_OF_WATER)) {
-      player.getInventory().delete(Shared.ITEM.BUCKET_OF_WATER, 1);
-      player.getInventory().adds(Shared.ITEM.BUCKET, 1);
-      player.getInventory().refreshItems();
-      spam(player, MESSAGE.BUCKET_COOLS);
+      throwWater(player);
     } else {
       Shared.statement(player, MESSAGE.TOO_HOT);
       return true;

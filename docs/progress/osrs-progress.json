@@ -14770,7 +14770,8 @@
             "The 'Tribal Totem' page in npc-dialogues.json carries 20 variants ('getting-started-talking-to-kangai-mau'); source ids/slugs from npc-dialogue-index.json.",
             "The mansion stairs are trapped: investigate (21 Thieving) before climbing or the player is teleported to the Ardougne Sewers.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4044 Tribal Totem: fix Cromperty teleport, KURT door close and stair animation.",
-            "2026-11-24, main 74609edfe: Wizard Cromperty's Talk-to offers the claim choice outside the quest (https://github.com/RSPSApp/tsps/pull/5553). Verified by server/tests/cromperty-essence.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Wizard Cromperty's Talk-to offers the claim choice outside the quest (https://github.com/RSPSApp/tsps/pull/5553). Verified by server/tests/cromperty-essence.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-30, branch fix/tribal-totem-capture-parity from main 648759f49: the quest follows a whole live run (RSProx 20261110T052324-57eba26, revision 242): block teleport cast and landing, walk-through mansion doors, front door locked from its own tile, message boxes, chest timing, reward scroll and chat-head animations. Verified by server/tests/qh728-q118.test.cjs and the headless playthrough in docs/quests/tribal-totem/README.md. Not checked on a rendered client. Open: the guide book and the journal are not from live; the Wiki says 21 Thieving is not needed to start. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -15181,7 +15182,8 @@
             "Dialogue comes from the 'Vampyre Slayer' page in npc-dialogues.json (10 variants, first 'starting-off'); verify id slugs against npc-dialogue-index.json.",
             "Keep this as the reference sibling for the greenfield quests; Count Draynor kill credit lives in server/plugins/bosses/CountDraynor.plugin.js.",
             "Main 8403b60db (4 November 2026): #2047 — Quests: align Sheep Shearer, Shield of Arrav and Vampyre Slayer with captures. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
-            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5643). Verified by server/tests/quest-start-link-colour-batch2.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5643). Verified by server/tests/quest-start-link-colour-batch2.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-30, branch fix/vampyre-slayer-capture-parity: parity with live captures recorded after the 30 June 2026 rewrite (vampire_secondary varbits, Dr Harlow's missing entrypoints and menus, journal lines, cupboard, coffin messages, garlic restoration, staked death timing, crypt candles). Verified by docs/quests/vampyre-slayer/README.md, docs/f2p-lumbridge-vampyre.md, server/tests/lumbridge-vampyre-parity.test.cjs and server/tests/qh-f2p-village-parity.test.cjs. Not covered: the Count's long timeout back to his coffin, and uncaptured optional branches. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

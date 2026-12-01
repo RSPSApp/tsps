@@ -82,9 +82,9 @@ Cheats used in those runs: infinite health (so one player in Ba-Ba's pit with Mi
 Main `e6966ec8a`, played from scripts with real objects and interface clicks. The agent MCP's login reply carries no messages, so login lines were read from a temporary log in the built server.
 
 - **Rejoin (party of two):** a logout and a dropped connection in the Nexus rejoined with no death. A logout during the Apmeken challenge counted a death, and the player came back at the room's spawn as a ghost (the barrier refused: "A mysterious force prevents you from doing that."). "You rejoin your party in the Tombs of Amascut." was seen after a dropped connection.
-- **Escape crystal, Auto-afk:** armed at the default 30 seconds, it fired on a baboon's hit while the player stood idle, used up one crystal and moved them to the lobby.
+- **Escape crystal, Auto-afk:** armed at the default 30 seconds, it fired on a hit in the Apmeken challenge while the player stood idle, used up one crystal and moved them to the lobby.
 - **Escape crystal, ring of life:** worn, it fired at 8 of 99 Hitpoints, used up one of the worn stack and moved the player out. The hit was a Dwarven rock cake's Guzzle, not an enemy's.
-- **Login lines:** the crystal's line after logging out mid-challenge with one, and the retrieval chest's line after a solo logout mid-challenge with Try Again on. The chest returned the stored item and then gave its empty line. No fee was charged for it, so paying a fee wasn't checked.
+- **Login lines:** the crystal's line after logging out with one in the Apmeken room once the challenge had started (from outside the barrier), and the retrieval chest's line after a solo logout mid-challenge with Try Again on. The chest returned the stored item and then gave its empty line. No fee was charged for it, so paying a fee wasn't checked.
 
 RSProx's decoded game text has no rejoin or escape crystal line. It has the retrieval chest's lobby line (227/01753 tick 5089), which matches ours.
 

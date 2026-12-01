@@ -156,7 +156,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |
 | Temple of Ikov | untested |  |  |  |  |
-| [Temple of the Eye](temple-of-the-eye/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Temple of the Eye](temple-of-the-eye/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
 | [The Corsair Curse](the-corsair-curse/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |

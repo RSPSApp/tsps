@@ -2,10 +2,10 @@
 quest: Temple of the Eye
 key: temple_of_the_eye
 status: passed-with-issues
-tested: 2026-11-30
+tested: 2026-12-01
 tester: agent
 model: claude-sonnet-5-5
-commit: efea3b557
+commit: dc84bb636
 cache: osrs-242_2026-11-03
 start: fresh account, Rune Mysteries and Enter the Abyss completed by command, master skills
 travel: travel_to
@@ -15,11 +15,16 @@ travel: travel_to
 
 Played start to finish on 30 November 2026 against RSProx 105707, 105815, 106125, 106181 (rev 242,
 five full playthroughs with 1693; the first four had not been audited before). Scene timing and
-looks were checked against the recordings, not against a live client side by side.
+looks were checked against the recordings, not against a live client side by side. 105707, 105815,
+106125 and 106181 are local recordings, not on rsprox.net.
 
 ## Findings
 
 Newest first.
+
+- **fixed** Escape or a world click during the vision left the player in its copy, locked, tinted
+  and with the side tabs closed; every cutscene now keeps them while its chat is up
+  ([#7107](https://github.com/RSPSApp/tsps/pull/7107) review).
 
 Fixed from the rev 242 recordings (30 November 2026):
 
@@ -151,6 +156,11 @@ the 30 November findings above. Still open from that list: no recording loses tu
 the recovery lines for lost altar items are ours.
 
 ## Runs
+
+- **2026-12-01, agent MCP, Escape check (#7107 review):** a new account set to tote 90 by command
+  plays the incantation, arrival, vision and rift, sending the client's close during each. The
+  line, the scene and its movement lock stay; control returns in the tutorial. The closing scene's
+  Escape is covered by the same guard and was not pressed live.
 
 - **2026-11-30, agent MCP, fresh account:** placed outside Persten with `::tele` (the only
   teleport command); `travel_to`, a Lumbridge Teleport out of the Abyss and the Al Kharid toll

@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 53 · untested: 75
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 32 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 52 · untested: 75
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -197,7 +197,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Romance](troll-romance/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
-| [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-03 | agent | deepseek-v4.1-flash | 1 |
+| [Troubled Tortugans](troubled-tortugans/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | Underground Pass | untested |  |  |  |  |
 | Vale Totems | untested |  |  |  |  |

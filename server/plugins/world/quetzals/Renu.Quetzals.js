@@ -11,6 +11,11 @@
  *   index as the sub. A site sets quetzal_last_destination to its id, closes the map, plays the
  *   flight sound and fades out; the minimap goes a tick later, the player lands four ticks after
  *   the click and the screen fades back in on the fifth (the overlay closed two ticks later).
+ * - Pet (RSProx 237/1098 ticks 9659-9666, the green Renu at Fortis): busy goes on as the player
+ *   arrives; two ticks later the player turns to her and plays human_quetzal_headpat while she
+ *   plays npc_quetzal_headpat, on the tick the league task "Pet Renu" completes; busy goes off
+ *   five ticks after that, and the player's next click waits for it (a Travel clicked at 9665
+ *   opened the map at 9668). No message, sound or dialogue.
  */
 const Common = require("./Common.Quetzals");
 
@@ -29,7 +34,12 @@ const FORTIS_SITE = 1;
 const FORTIS_FEED = 1;
 const FORTIS_TRAVEL = 2;
 
+const PET_SEQUENCES = { player: "human_quetzal_headpat", renu: "npc_quetzal_headpat" };
+const PET_ANIMATE_TICKS = 2;
+const PET_END_TICKS = 7;
+
 const flights = new WeakSet();
+const petting = new WeakSet();
 
 /** Regulus hands over the feed: the Fortis quetzal becomes Renu, waiting to be fed. */
 function introduce({ player }) {
@@ -138,6 +148,31 @@ function travelToLastDestination({ player }) {
   return true;
 }
 
+function animate(entity, sequence) {
+  const id = Common.core.CacheDefinitions.getSeqId(sequence);
+  if (Number.isInteger(id)) entity.performAnimation(new Common.core.Animation(id));
+}
+
+/** Petting Renu, as captured (see the head); `quetzals:renu-petted` { player, npc } on the headpat. */
+function pet({ player, npc }) {
+  if (petting.has(player) || flights.has(player)) return true;
+  petting.add(player);
+  Common.busy(player, true);
+  Common.timeline(player, {
+    [PET_ANIMATE_TICKS]: () => {
+      player.setPositionToFace(npc.getLocation());
+      animate(player, PET_SEQUENCES.player);
+      if (npc.isRegistered()) animate(npc, PET_SEQUENCES.renu);
+      Common.api.emitCustomEvent("quetzals:renu-petted", { player, npc });
+    },
+    [PET_END_TICKS]: () => Common.busy(player, false),
+  }, {
+    onCancel: () => Common.busy(player, false),
+    onEnd: () => petting.delete(player),
+  });
+  return true;
+}
+
 function mapClosed({ player, interfaceId }) {
   if (interfaceId !== Common.menu(MENU).group) return;
   player.setInterfaceId(-1);
@@ -146,7 +181,7 @@ function mapClosed({ player, interfaceId }) {
 
 function attach(api) {
   api.onPlayerLogin(unlockOnLogin);
-  api.onNpcInteraction("Renu", { Travel: travel, "Last-destination": travelToLastDestination });
+  api.onNpcInteraction("Renu", { Travel: travel, "Last-destination": travelToLastDestination, Pet: pet });
   api.onInterfaceActionClick(chooseSite);
   api.onCustomEvent("interface:closed", mapClosed);
   api.onCustomEvent("quetzal:introduce", introduce);
@@ -154,4 +189,4 @@ function attach(api) {
   api.onCustomEvent("quetzal:open", openMap);
 }
 
-module.exports = { attach, introduce, unlock, unlockOnLogin, openMap, chooseSite, fly, canFly, travelToLastDestination, flying: (player) => flights.has(player) };
+module.exports = { attach, introduce, unlock, unlockOnLogin, openMap, chooseSite, fly, canFly, travelToLastDestination, pet, flying: (player) => flights.has(player) };

@@ -666,19 +666,20 @@ function npcBeside(t, f, name, option) {
   return { npc, clickType: npc.getCurrentDefinition(f.player).getActions().findIndex((action) => action?.toLowerCase() === option) + 1 };
 }
 
-test("npc-op: an NPC's option that something answered (Talk to a Gladiator); one nothing answers is none", async (t) => {
+test("npc-op: an NPC's option that something answered (Talk to a Gladiator); Renu's Pet is answered too", async (t) => {
   core.RegionManager.loadMapFiles(1666, 3136);
   const f = pactsCharacter(t);
   const gladiator = npcBeside(t, f, "Gladiator", "talk-to");
   await send(f, { type: "npc_option", index: gladiator.npc.getIndex(), clickType: gladiator.clickType }, 4);
   assert.ok(f.player.getDialogueManager().isActive(), `the real Talk-to starts the Wiki's dialogue: ${f.messages}`);
   assert.ok(done(f, "talk-to-a-gladiator"));
-  // Renu's Pet has no handler on this server yet: "Nothing interesting happens" is no pet.
+  // Renu's Pet is answered now (Renu.Quetzals.js): "Pet Renu" is its headpat's deed, not the npc-op
+  // (league-task-completions.test.cjs times it); the real click completes it once she pats.
   const other = pactsCharacter(t);
   const renu = npcBeside(t, other, "Renu", "pet");
   await send(other, { type: "npc_option", index: renu.npc.getIndex(), clickType: renu.clickType }, 4);
-  assert.ok(other.messages.includes("Nothing interesting happens."), `nothing answers: ${other.messages}`);
-  assert.ok(!done(other, "pet-renu"));
+  assert.ok(!other.messages.includes("Nothing interesting happens."), `Renu's Pet is answered: ${other.messages}`);
+  assert.ok(done(other, "pet-renu"));
 });
 
 test("deed: bones fed to a Varlamore dog, not meat (Feed a dog some bones; RSProx 237/1098 tick 10208)", async (t) => {

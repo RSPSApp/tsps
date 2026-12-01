@@ -2110,6 +2110,12 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   some beautiful scenery" (`scenery:admired`), "Give Oli some Stew" (`oli:fed-stew`) and "Fill a
   Grape Barrel for the Foreman" (`vineyard:barrel-handed-in`); Raging Echoes shares the buffalo, Oli
   and the barrel.
+  Two more had no producer at all (2026-11-30): "Pet Renu" on the headpat (`quetzals:renu-petted`
+  { player, npc }; Renu.Quetzals.js now answers her Pet, which said "Nothing interesting happens.",
+  1098 tick 9661; Raging Echoes shares it) and "Shoot 6 iron arrows" (`ranged:ammo-fired`
+  { player, itemId, amount } from the core's payment for worn ammunition or a thrown weapon, saved
+  or not; plugin-owned ammunition, charged bows and a shot `combat:ammo-saving` spared outright are
+  not reported; `sum` of `amount`).
 - **Small content built for its task**: the Alpaca's Shear (`alpaca:sheared`, docs/varlamore-small-interactions.md)
   and Karamja's pineapple plants (`world:picked` of a Pineapple, docs/karamja-pineapple-plants.md).
 - **Wilderness and leftover deeds**, from their content's events:

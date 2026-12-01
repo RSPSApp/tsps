@@ -2,7 +2,8 @@
  * Icthlarin's Little Helper: the ceremony, from its supplies to the end (stages 15-26), as the capture plays it
  * (local 1002310; docs/quests/ictlharins-little-helper).
  *
- * - Supplies (Wiki, not captured: the account brought a bag of salt; its sap is items/BucketOfSap): a bucket filled at
+ * - Supplies (the salt from the Wiki, not captured: the account brought a bag of salt; the sap as rec 1002310
+ *   t192-t203 cuts it): a bucket filled at
  *   the salt lake (Water 6605, "Collect"), dried on the suntrap (6606, "Use"); sap from a knife on a sap
  *   tree with a bucket (items/BucketOfSap.plugin.js); linen from Raetul (Talk).
  * - The ceremony: its priests and High Priest stand in the eastern room from stage 16 (t2515). Opening its door

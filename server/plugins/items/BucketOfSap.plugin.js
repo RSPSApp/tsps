@@ -14,17 +14,22 @@
  *   Snowy trees                           "It's thick with snow."
  *
  * As rsprox captures play it (local 1002310, knife on tree 1278 at the Grand Exchange, t192-t203):
- *   arrival + 1 tick (t199)  seq human_collect_sap (2009) and synth_sound collect_sap (1159)
+ *   arrival + 1 tick (t199)  busy (12393) 1, seq human_collect_sap (2009, delay 15) and synth_sound
+ *                            collect_sap (1159)
  *   arrival + 2 ticks (t200) the bucket becomes the sap in its slot, and an item box (objectbox 193,
  *                            the sap) with "You cut the tree and allow some sap to drip into your
- *                            bucket.", which is also the chat's mesbox line; Continue closes it
- * The Wiki's Bucket of sap page agrees: 2 ticks, sound collect_sap.
- * Not modelled: the busy varbit (12393) live sets for the cut, which tsps doesn't send for actions.
+ *                            bucket.", which is also the chat's mesbox line
+ *   Continue (t203)          the box closes and busy goes back to 0
+ * The Wiki's Bucket of sap page agrees: 2 ticks, sound collect_sap. Ours: busy also clears when the
+ * box closes any other way, or when the bucket or knife is gone at the fill (not recorded).
  * Ours: a knife on a sap tree without a bucket falls through to the default response (not recorded).
  */
 const MESSAGE = "You cut the tree and allow some sap to drip into your bucket.";
 const COLLECT_SAP_SOUND = 1159; // collect_sap
 const COLLECT_SAP_ANIMATION = 2009; // human_collect_sap
+const COLLECT_SAP_ANIMATION_DELAY = 15; // client cycles (t199)
+const BUSY_VARBIT = 12393; // busy
+const ITEM_BOX_INTERFACE = 193; // objectbox
 const EVERGREEN = "Evergreen tree";
 
 const SAP_TREE_EXAMINES = new Set([
@@ -40,6 +45,8 @@ let BUCKET_ID, BUCKET_OF_SAP_ID, KNIFE_ID;
 let YOUNG_POINTY_TREE;
 let examines = null;
 const pending = new WeakSet();
+/** Players whose cut set busy, until their item box closes. */
+const busy = new WeakSet();
 
 function initialize(coreApi) {
   core = coreApi;
@@ -74,13 +81,20 @@ function after(player, fn) {
 const canCut = (player) => player.isRegistered?.() !== false
   && player.getInventory().contains(KNIFE_ID) && slotOf(player, BUCKET_ID) >= 0;
 
-/** The tick after arriving: the cut's animation and sound (t199). */
+function clearBusy(player) {
+  if (!busy.delete(player)) return;
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+}
+
+/** The tick after arriving: busy, the cut's animation and sound (t199). */
 function cut(player) {
   if (!canCut(player)) {
     pending.delete(player);
     return;
   }
-  player.performAnimation(new core.Animation(COLLECT_SAP_ANIMATION));
+  busy.add(player);
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  player.performAnimation(new core.Animation(COLLECT_SAP_ANIMATION, COLLECT_SAP_ANIMATION_DELAY));
   player.getPacketSender().sendSound(COLLECT_SAP_SOUND, 1, 0);
   after(player, fillBucket);
 }
@@ -88,7 +102,10 @@ function cut(player) {
 /** The tick after the cut: the first empty bucket filled where it lies, and the item box (t200). */
 function fillBucket(player) {
   pending.delete(player);
-  if (!canCut(player)) return;
+  if (!canCut(player)) {
+    clearBusy(player);
+    return;
+  }
   const inventory = player.getInventory();
   inventory.set(slotOf(player, BUCKET_ID), new core.Item(BUCKET_OF_SAP_ID, 1));
   inventory.refreshItems();
@@ -96,6 +113,11 @@ function fillBucket(player) {
   chain.add(new core.ItemStatementDialogue(0, BUCKET_OF_SAP_ID, MESSAGE));
   chain.add(new core.EndDialogue(1));
   player.getDialogueManager().startDialogues(chain);
+}
+
+/** The item box closed, by Continue or any other route (t203): busy back to 0. */
+function boxClosed({ player, interfaceId }) {
+  if (interfaceId === ITEM_BOX_INTERFACE) clearBusy(player);
 }
 
 function knifeOnTree(event) {
@@ -119,5 +141,6 @@ module.exports = {
     api.onServerStartup(initialize.bind(null, api.core));
     api.onItemOnObject("Knife", "Tree", knifeOnTree);
     api.onItemOnObject("Knife", EVERGREEN, knifeOnTree);
+    api.onCustomEvent("interface:closed", boxClosed);
   },
 };

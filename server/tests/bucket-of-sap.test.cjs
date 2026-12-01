@@ -19,6 +19,7 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const MESSAGE = 'You cut the tree and allow some sap to drip into your bucket.';
 const COLLECT_SAP_SOUND = 1159;
 const COLLECT_SAP_ANIMATION = 2009; // human_collect_sap
+const BUSY_VARBIT = 12393;
 // One placed loc of each kind (yarn dump:loc).
 const TREES = {
   commonPointy: { id: 1278, at: [3212, 3232, 0] }, // "A commonly found tree.", Lumbridge
@@ -53,15 +54,19 @@ function actor(t, tree, { bucket = true, knife = true } = {}) {
   const messages = [];
   const sounds = [];
   const animations = [];
+  const delays = [];
+  const busy = [];
   const animate = p.performAnimation.bind(p);
-  p.performAnimation = (a) => { animations.push(a?.getId?.()); return animate(a); };
+  p.performAnimation = (a) => { animations.push(a?.getId?.()); delays.push(a?.getDelay?.()); return animate(a); };
   const send = p.sendMessage.bind(p);
   p.sendMessage = (message, ...rest) => { messages.push(String(message)); return send(message, ...rest); };
   const sender = p.getPacketSender();
   const sound = sender.sendSound.bind(sender);
   sender.sendSound = (id, ...rest) => { sounds.push(id); return sound(id, ...rest); };
+  const varbit = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value, ...rest) => { if (id === BUSY_VARBIT) busy.push(value); return varbit(id, value, ...rest); };
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); core.TaskManager.cancelTasks(p); });
-  return { p, c, messages, sounds, animations };
+  return { p, c, messages, sounds, animations, delays, busy };
 }
 
 function step(f, n = 1) {
@@ -92,9 +97,11 @@ for (const [kind, tree] of Object.entries(TREES).filter(([kind]) => kind !== 'co
     const bucketSlot = f.p.getInventory().getSlotForItemId(I.BUCKET);
     await knifeOn(f, tree);
     step(f, 1); // arriving: the use itself
-    assert.deepEqual([f.animations, f.sounds, amount(f, I.BUCKET_OF_SAP)], [[], [], 0], 'nothing on arrival');
+    assert.deepEqual([f.animations, f.sounds, f.busy, amount(f, I.BUCKET_OF_SAP)], [[], [], [], 0], 'nothing on arrival');
     step(f, 1);
+    assert.deepEqual(f.busy, [1], 'busy: t199');
     assert.deepEqual(f.animations, [COLLECT_SAP_ANIMATION], 'the cut: t199');
+    assert.deepEqual(f.delays, [15], 'its delay: t199');
     assert.deepEqual(f.sounds, [COLLECT_SAP_SOUND], 'collect_sap: t199');
     assert.equal(amount(f, I.BUCKET_OF_SAP), 0, 'not before the second tick');
     assert.equal(box(f), null);
@@ -106,8 +113,10 @@ for (const [kind, tree] of Object.entries(TREES).filter(([kind]) => kind !== 'co
     assert.equal(amount(f, I.BUCKET), 1, 'one bucket per use');
     assert.equal(f.p.getInventory().getSlotForItemId(I.BUCKET_OF_SAP), bucketSlot, 'filled where the bucket was');
     assert.equal(amount(f, I.KNIFE), 1, 'the knife is kept');
+    assert.deepEqual(f.busy, [1], 'still busy while the box shows');
     await close(f);
     assert.equal(box(f), null, 'Continue closes it');
+    assert.deepEqual(f.busy, [1, 0], 'busy clears with it: t203');
   });
 }
 
@@ -116,7 +125,7 @@ test('the round common tree gives no sap', async (t) => {
   await knifeOn(f, TREES.commonRound);
   step(f, 4);
   assert.equal(amount(f, core.ItemIdentifiers.BUCKET_OF_SAP), 0);
-  assert.deepEqual([box(f), f.animations, f.sounds], [null, [], []]);
+  assert.deepEqual([box(f), f.animations, f.sounds, f.busy], [null, [], [], []]);
 });
 
 test('without an empty bucket the knife gives nothing', async (t) => {
@@ -124,7 +133,7 @@ test('without an empty bucket the knife gives nothing', async (t) => {
   await knifeOn(f, TREES.evergreen);
   step(f, 4);
   assert.equal(amount(f, core.ItemIdentifiers.BUCKET_OF_SAP), 0);
-  assert.deepEqual([box(f), f.animations, f.sounds], [null, [], []]);
+  assert.deepEqual([box(f), f.animations, f.sounds, f.busy], [null, [], [], []]);
 });
 
 test('a second use fills the second bucket; a double click during the wait fills only one', async (t) => {
@@ -163,4 +172,23 @@ test('scenery trees with the same examine give sap too; the double canopy and ot
   // "One of the most common trees in Gielinor." (double canopy; 9731 is Tutorial Island's pointy model), the round young tree
   for (const id of [1276, 9731, 58540, 1277]) assert.equal(isSapTree(id, 'Tree'), false, String(id));
   assert.equal(isSapTree(46509, 'Evergreen tree'), true);
+});
+
+test('busy clears when the box is closed another way, and when the bucket is gone at the fill', async (t) => {
+  const f = actor(t, TREES.commonPointy);
+  const I = core.ItemIdentifiers;
+  await knifeOn(f, TREES.commonPointy);
+  step(f, 3);
+  assert.deepEqual(box(f), [I.BUCKET_OF_SAP, MESSAGE]);
+  await f.c.dispatch([{ type: 'interface_close' }]);
+  step(f, 1);
+  assert.deepEqual([box(f), f.busy], [null, [1, 0]], 'Esc / IF_CLOSE');
+
+  const g = actor(t, TREES.commonPointy, { bucket: false });
+  g.p.getInventory().add(new core.Item(I.BUCKET, 1), true);
+  await knifeOn(g, TREES.commonPointy);
+  step(g, 2);
+  g.p.getInventory().deleteNumber(I.BUCKET, 1);
+  step(g, 1);
+  assert.deepEqual([amount(g, I.BUCKET_OF_SAP), box(g), g.busy], [0, null, [1, 0]], 'bucket dropped mid-cut');
 });

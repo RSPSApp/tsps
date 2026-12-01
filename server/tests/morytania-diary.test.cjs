@@ -49,7 +49,7 @@ function installApi() {
     },
     getTaskManager: () => ({ submit: (task) => { task.setRunning(true); } }),
   };
-  for (const hook of ["onPlayerLogin", "onPlayerLogout", "onPlayerMapSquareChange", "onNpcDeath"]) {
+  for (const hook of ["onPlayerLogin", "onPlayerLogout", "onPlayerMapSquareChange", "onNpcDeath", "onNpcDialogueVariant", "onNpcDialogueCondition", "onItemOnNpc"]) {
     api[hook] = (fn) => on(hook, fn);
   }
   api.onNpcsInteraction = (names, actions) => { for (const name of names) npcActions.set(name, actions); };

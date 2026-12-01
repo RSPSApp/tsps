@@ -15,7 +15,7 @@ travel: travel_to
 
 A fresh account played the quest from Alan to the completion scroll, the post-quest talks, the
 pet egg and a relog. All three cutscenes and the egg jigsaw were recorded through the headless
-client. Three notes below are open.
+client. Four notes below are open.
 
 ## Findings
 
@@ -24,6 +24,8 @@ Newest first.
 - **open** Asked directly (no citizen first), King lacks the recorded greeting, the "Nothing,
   thanks." reply and her recorded wording. The words are generated data: the correction is in
   the dialogue dumper and still has to be imported.
+- **open** The jaguar warning follows the Wiki transcript ("one of its eggs"); both recordings say
+  "one of the eggs". The Wiki wins until a maintainer accepts the recorded line.
 - **open** Not backed by a capture or the Wiki: what the pre-quest egg on the wall says, the
   workbench after its nails are taken, a second search of an egg pile, how far a guardian
   follows, and the "Empty" messages for damiana water and tea.
@@ -39,6 +41,10 @@ Newest first.
   their asked, agreed and done values, so the whetstone and cart offer "Repair" when live does.
 - **fixed** Repairs, damiana, hand-overs and egg guardians were instant or silent. They now take
   the recorded ticks, animations, sounds, boxes and fades; guardians point themselves out.
+- **fixed** A hand-over (axe, tea, egg, cart planks) saved its state a few ticks after taking the item,
+  so a logout or death in the blink lost the item. It is now saved with the item, shown when the
+  screen is back, and followed at login; Alan's bones are laid again at a relog after the ending.
+  Covered by tests only, not replayed in game, so the run below predates it.
 - **fixed** The egg now changes name, as live: per line (varbit 16771) and over its head.
 - **fixed** Alan's bones fall at 1247,3156, the pet egg is taken through its own talk, wields,
   chats, and waits on the wall again when dropped.

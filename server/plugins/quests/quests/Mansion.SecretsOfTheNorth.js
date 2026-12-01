@@ -214,7 +214,7 @@ module.exports = function createMansion(ctx) {
    */
   function reportMenuAgain(notice) {
     const given = FINDINGS.some((finding) => notice.chosen?.startsWith(finding.words));
-    if (notice.via !== "other" || !given || !notice.options?.some((option) => option.text === notice.chosen)) return;
+    if (notice.npcId !== GUARD_UPSTAIRS || notice.via !== "other" || !given || !notice.options?.some((option) => option.text === notice.chosen)) return;
     notice.options = notice.options.filter((option) => option.text !== notice.chosen);
   }
 

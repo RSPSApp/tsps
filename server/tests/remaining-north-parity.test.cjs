@@ -314,11 +314,12 @@ test("the report menu shown again leaves out the finding just given, as live's d
   const p = h.ready();
   const options = ["I think that's everything.", 'The window was broken from the outside.', 'Ceril was stabbed from behind.',
     'A hidden room above us was broken into.', 'I have to go.'].map((text) => ({ text }));
-  const menu = (via, chosen) => h.emit('npc-dialogue:menu', { player: p, via, chosen, options });
+  const menu = (via, chosen, npcId = 12045) => h.emit('npc-dialogue:menu', { player: p, npcId, via, chosen, options });
   assert.equal(menu('other', 'Ceril was stabbed from behind.').options.length, 4);
   assert.ok(!menu('other', 'Ceril was stabbed from behind.').options.some((option) => option.text.startsWith('Ceril')));
   assert.equal(menu(null, 'Ceril was stabbed from behind.').options.length, 5, 'only an "other" jump');
   assert.equal(menu('other', 'I have to go.').options.length, 5, 'only the three findings');
+  assert.equal(menu('other', 'Ceril was stabbed from behind.', 1199).options.length, 5, "only the guard's menu");
 });
 
 test('every condition in the transcript has an answer', () => {

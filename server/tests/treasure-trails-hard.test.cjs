@@ -503,3 +503,37 @@ test("a dig that gives the next hard clue plays human_dig with the dig sound and
   assert.equal(f.state().completed, 2);
   assert.deepEqual(boxes, ["You've found another clue!"]);
 });
+
+test("Ranging Guild haystack search accepts the clue tile inside the real 2x2 cache object", () => {
+  const f = fixture();
+  const step = steps().find(s => s.key === "cluehelper_cryptic_hard_haystack3");
+  assert.ok(step);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(2671,3415);
+  const object = (core.MapObjects.mapObjects.get(core.MapObjects.getHash(2671,3415,0)) ?? []).find(o => step.locIds.includes(o.getId()));
+  assert.ok(object,"actual cache haystack origin");
+  assert.deepEqual(step.location,{x:2672,y:3416,z:0});
+  assert.equal(object.getDefinition().getSizeX(),2);
+  assert.equal(object.getDefinition().getSizeY(),2);
+  const at = object.getLocation();
+  f.place(step,{completed:0});
+  const event = { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+    location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1,"one search solves exactly one step");
+});
+
+for (const [name,id,x,y,z] of [
+  ["nearby same-kind haystack",300,2673,3415,0],
+  ["other plane",300,2671,3415,1],
+  ["wrong object on target",299,2672,3416,0],
+]) test(`Ranging Guild clue rejects ${name}`, () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_cryptic_hard_haystack3");
+  f.place(step,{completed:0});
+  const object = new core.GameObject(id,new core.Location(x,y,z),10,0,null);
+  const event = {player:f.player,object,definition:object.getDefinition(),objectId:id,clickType:1,option:"Search",location:{x,y,z},handled:false};
+  Runtime.search(event);
+  assert.equal(event.handled,false);
+  assert.equal(f.state().completed,0);
+});

@@ -553,10 +553,17 @@ function locStates(objectId, clickType) {
   return request.states;
 }
 
+/** Cache clue targets can name an interior tile, not the loc's south-west origin.
+ * Use the clicked object's real footprint (including rotation), never a nearby radius. */
+function searchTargetAt(event, target) {
+  if (distance(event.location, target) === 0) return true;
+  return event.object?.footprintDistance?.(new core.Location(target.x, target.y, target.z)) === 0;
+}
+
 function search(event) {
   if (event.handled) return;
   const { player, objectId } = event;
-  const here = !event.location ? [] : startedTrails(player).filter(entry => ["loc", "key"].includes(entry.step.target) && distance(event.location, entry.step.location) === 0);
+  const here = !event.location ? [] : startedTrails(player).filter(entry => ["loc", "key"].includes(entry.step.target) && searchTargetAt(event, entry.step.location));
   if (!here.length) return;
   const states = locStates(objectId, event.clickType);
   const trail = here.find(entry => states.some(id => entry.step.locIds.includes(id)));

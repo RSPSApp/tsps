@@ -892,3 +892,32 @@ test("after the quest, The Guns asks for a beer again while no shirt is owned, a
   useBeer();
   assert.notDeepEqual(h.transcriptCalls.at(-1), { npcId: N.THE_GUNS, ...shirtTalk }, 'no shirt talk before the outfit stage');
 });
+
+// Wiki (Builder's trousers 15182926): "search the plants to the south-east of the tower"; the lines are the quest's
+// (ticks 731-815). Ours: the one-in-four rate, after the quest as during it.
+test("after the quest, the plants give the trousers again while none are owned", (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const search = (h) => {
+    h.messages.length = 0;
+    h.statements.length = 0;
+    const event = h.objectAction('Plant', 'Search', { objectId: O.PLANT_80 });
+    h.flushTasks();
+    return event;
+  };
+  const h = setup();
+  at(h, 18);
+  assert.equal(search(h).handled, true);
+  assert.equal(h.items.get(I.BUILDERS_TROUSERS), 1);
+  assert.deepEqual(h.messages, ['You search the plant...', "Try the beckon emote while wearing an item of builders' clothing!"]);
+  assert.deepEqual(h.statements, ['Aha! You find some trousers!']);
+  const owned = setup();
+  at(owned, 18);
+  owned.banked.set(I.BUILDERS_TROUSERS, 1);
+  search(owned);
+  assert.equal(owned.items.get(I.BUILDERS_TROUSERS) ?? 0, 0);
+  assert.deepEqual(owned.messages, ['You search the plant...', 'Nope, nothing here.'], 'banked trousers count as owned');
+  const early = setup();
+  at(early, 2);
+  search(early);
+  assert.equal(early.items.get(I.BUILDERS_TROUSERS) ?? 0, 0, 'before the outfit stage');
+});

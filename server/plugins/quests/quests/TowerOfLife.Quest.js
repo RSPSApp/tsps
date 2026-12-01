@@ -825,7 +825,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.sendMessage("You search the plant...");
     player.performAnimation(new Animation(ANIM.SEARCH_PLANT));
     const stage = stageOf(player);
-    const wanted = stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && !hasOutfitPiece(player, TROUSERS_ITEM_ID);
+    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
+    const wanted = stage >= STAGE.OUTFIT && !Bank.owns(player, TROUSERS_ITEM_ID);
     const found = wanted && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
     later(player, PLANT_TICKS, () => {
       busy.delete(player);

@@ -84,6 +84,9 @@ each piece again". No capture shows it.
 - Shirt: The Guns' quest talk again while no shirt is owned, and a regular beer used on him starts it ("If you have
   destroyed or lost your builder's shirt, talk to 'The Guns'. He will tell you he wants you to go to Yanille and buy
   him a cheap beer", Wiki: Builder's shirt). Owned is carried, worn or banked (Ours), during the quest too.
+- Trousers: the plants again while none are owned ("search the plants to the south-east of the tower", Wiki:
+  Builder's trousers), with the quest's lines and its one-in-four rate (Ours: the quest's own rate, as the Wiki gives
+  none).
 
 ## Machines
 

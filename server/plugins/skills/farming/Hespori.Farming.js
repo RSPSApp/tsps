@@ -5,6 +5,7 @@ const Data = require("./Data.Farming");
 const Patches = require("./Patches.Farming");
 const Services = require("./Services.Farming");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const EchoHespori = require("./EchoHespori.Farming");
 const ANIMATION = { SPAWN: 8221, SPECIAL: 8223, RANGED: 8224 };
 const PROJECTILE = { RANGE: 1639, MAGIC: 1640, VINES: 1642 };
 // 234/03282: first swing at rise +3 in 14 fights, then 107 gaps of six ticks.
@@ -169,8 +170,11 @@ function harvestHespori(player, patch) {
                 state.hesporiLoot.shift();
             }
             Patches.spam(player, "You have successfully cleared this patch for new crops.");
-            Patches.award(player, Data.CROPS.get("HESPORI").harvest);
-            Patches.awardPendingPlantExperience(player, patch, state);
+            // Wiki, Hespori (Echo): its harvest gives no Farming experience.
+            if (!state.hesporiEcho) {
+                Patches.award(player, Data.CROPS.get("HESPORI").harvest);
+                Patches.awardPendingPlantExperience(player, patch, state);
+            }
             Services.cropRewards(player, Data.CROPS.get("HESPORI"));
             Patches.clearPatch(player, patch);
         });
@@ -289,6 +293,7 @@ class HesporiCombat extends core.CombatMethod {
     start(npc, target) {
         const fight = NPC_FIGHTS.get(npc);
         if (!fight) return;
+        if (fight.echo) { fight.echo.start(this, npc, target); return; }
         fight.attacks++;
         this.special = !fight.threwVines && fight.attacks >= VINES_FIRST_ATTACK && Math.random() < VINES_CHANCE;
         this.style = Math.random() < 0.5 ? core.CombatType.RANGED : core.CombatType.MAGIC;
@@ -310,14 +315,14 @@ class HesporiCombat extends core.CombatMethod {
         }
     }
     hits(npc, target) {
+        const echo = NPC_FIGHTS.get(npc)?.echo;
+        if (echo) return echo.hits(this, npc, target);
         if (this.special) return [];
         const ranged = this.style === core.CombatType.RANGED;
         return Array.from({ length: ranged ? SPORE_SHOTS.length : 1 }, () => {
             const hit = new core.PendingHit(npc, target, this, ranged ? SPORE_HIT_TICKS : WAVE_HIT_TICKS);
             const prayer = target.getPrayerActive()[ranged ? core.PrayerHandler.PROTECT_FROM_MISSILES : core.PrayerHandler.PROTECT_FROM_MAGIC];
-            // Echo Wiki specifies magic 52; the normal ranged cap (8), prayer caps
-            // and double-spore attack remain explicit normal-mechanics placeholders.
-            const maximum = !ranged && NPC_FIGHTS.get(npc)?.echoToken ? npc.getCurrentDefinition().getMaxHit() : ranged ? 8 : 14;
+            const maximum = ranged ? 8 : 14;
             const damage = hit.isAccurate() ? Math.floor(Math.random() * (maximum + 1)) : 0;
             // Wiki: Protect from Missiles caps each spore at 2 (8+8 -> 2+2) and Protect from
             // Magic caps the wave at 3; it is a cap, not a quarter of the roll.
@@ -327,6 +332,8 @@ class HesporiCombat extends core.CombatMethod {
         });
     }
     handleAfterHitEffects(hit) {
+        const echo = NPC_FIGHTS.get(hit.getAttacker())?.echo;
+        if (echo) { echo.afterHit(this, hit); return; }
         if (hit.getTotalDamage() > 0 && Math.random() < POISON_CHANCE) {
             core.CombatFactory.poisonEntity(hit.getTarget(), POISON_SEVERITY);
         }
@@ -342,17 +349,40 @@ function hesporiHitRoll(event) {
     const fight = NPC_FIGHTS.get(event.attacker);
     if (fight?.boss === event.attacker) event.bypassProtectionPrayer = true;
     const defending = NPC_FIGHTS.get(event.target);
-    if (defending?.flowers.includes(event.target)) event.forceAccurate = true;
+    if (defending?.flowers.includes(event.target) || defending?.echo?.isAwake(event.target)) event.forceAccurate = true;
 }
 function hesporiCanAttack(event) {
     if (NPC_FIGHTS.get(event.attacker)?.flowers.includes(event.attacker)) { event.allow = false; return; }
     const fight = NPC_FIGHTS.get(event.target);
     if (!fight) return;
+    if (fight.echo) { echoCanAttack(fight, event); return; }
     if (fight.player !== event.attacker || VINE_TASKS.get(event.attacker)?.held || (event.target === fight.boss && fight.flowers.some(n => n.getHitpoints() > 0))) event.allow = false;
+}
+/** Only the player can fight it, and only awake flowers can be attacked. */
+function echoCanAttack(fight, event) {
+    const { echo } = fight;
+    if (fight.player !== event.attacker || (echo.isFlower(event.target) && !echo.isAwake(event.target))) event.allow = false;
+}
+/**
+ * A thrall's hit is an attack too, but it is queued straight to the Hespori: while a flower is awake
+ * it does nothing. Vengeance is reflected damage and gets through, as Retribution does on the normal
+ * Hespori (Wiki). Poison, venom and recoil never land on it at all.
+ */
+function echoDamageApply({ target, hit }) {
+    const fight = target && NPC_FIGHTS.get(target);
+    if (!fight?.echo || target !== fight.boss || fight.echo.awake.size === 0) return;
+    if (hit.getOrigin?.() === "thrall") hit.setDamage(0);
 }
 function hesporiHit(event) {
     const fight = NPC_FIGHTS.get(event.target);
     if (!fight) return;
+    if (fight.echo) {
+        // The hit's damage comes off with the tick's hitsplats, after this.
+        const fatal = event.hit.getTotalDamage() >= event.target.getHitpoints();
+        if (event.target === fight.boss) fight.echo.hitLanded(fight.boss, fatal);
+        else if (fatal && fight.echo.isAwake(event.target)) fight.echo.flowerFatal(event.target);
+        return;
+    }
     if (fight.flowers.includes(event.target) && !fight.quest) event.target.setHitpoints(0);
     else if (event.target === fight.boss && fight.phase < 3) {
         const remaining = fight.boss.getHitpoints() - fight.boss.getCombat().getHitQueue().getQueuedDamage();
@@ -361,7 +391,29 @@ function hesporiHit(event) {
 }
 function hesporiDamage(event) {
     const fight = NPC_FIGHTS.get(event.target);
+    if (fight?.echo) { echoDamage(fight, event); return; }
     if (fight?.flowers.includes(event.target) && !fight.quest) event.hit.setTotalDamage(event.target.getHitpoints());
+}
+/**
+ * Settled as the attack starts. While a flower is awake, an attack on the Hespori does nothing and the
+ * player is told so; one already on its way when they woke lands in full. An awake flower dies to one
+ * attack of a style it doesn't pray against; one it prays against takes 6 of its 10 hitpoints.
+ */
+function echoDamage(fight, event) {
+    const { echo } = fight;
+    const { hit, target } = event;
+    const { flowers } = EchoHespori.data;
+    if (target === fight.boss) {
+        if (echo.awake.size === 0) return;
+        hit.setTotalDamage(0);
+        fight.player.sendMessage(flowers.immuneMessage);
+        return;
+    }
+    if (!echo.isAwake(target)) return;
+    const left = Math.max(0, target.getHitpoints() - target.getCombat().getHitQueue().getQueuedDamage());
+    hit.setTotalDamage(echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left);
+    // The flower's prayer is settled here, so the engine's protection pass leaves it.
+    hit.markImpactProtectionApplied?.();
 }
 function hesporiInput(event) {
     cancelWarning(event);
@@ -412,11 +464,28 @@ function harvestItems(drops) {
         amount,
     }));
 }
-/** Adds to an Echo Hespori's saved harvest (separate from the crop and Arno's retrieval). */
-function addEchoHarvest(player, drops) {
-    player.setAttribute(ECHO_LOOT_ATTRIBUTE, [...(player.getAttribute(ECHO_LOOT_ATTRIBUTE) ?? []), ...harvestItems(drops)]);
+/**
+ * An Echo Hespori's harvest waits in the player's own Hespori patch, as a normal kill's does: the
+ * patch shows the defeated Hespori and clearing it hands the loot out. A kill takes the patch over
+ * (its Yes already reset it); otherwise the harvest joins loot already there or fills an empty
+ * patch, and answers false when a crop is growing.
+ */
+function addEchoHarvest(player, items, takeOver = true) {
+    const patch = hesporiPatch();
+    const state = Patches.stateFor(player, patch);
+    const holdsLoot = state.crop === "HESPORI" && state.status === "grown" && Array.isArray(state.hesporiLoot);
+    if (!holdsLoot || (takeOver && !state.hesporiEcho)) {
+        if (!takeOver && state.crop) return false;
+        Patches.clearPatch(player, patch);
+        Object.assign(Patches.stateFor(player, patch), { crop: "HESPORI", status: "grown", stage: 3,
+            nextAt: Number.MAX_SAFE_INTEGER, hesporiLoot: [], hesporiEcho: true, plantExperiencePending: false });
+    }
+    Patches.stateFor(player, patch).hesporiLoot.push(...items);
+    Patches.syncPatch(player, patch);
     core.GameConstants.PLAYER_PERSISTENCE.requestSave(player, "echo-hespori-harvest");
+    return true;
 }
+function hesporiPatch() { return Data.CACHE.patches.find(p => p.type === "HESPORI"); }
 function hesporiLoot(event) {
     const fight = NPC_FIGHTS.get(event.npc);
     if (!fight || fight.boss !== event.npc) return;
@@ -429,8 +498,8 @@ function hesporiLoot(event) {
     const anima = ["Attas seed", "Iasor seed", "Kronos seed"].map(Data.itemId);
     const loot = event.drops.filter((d) => !anima.includes(d.itemId) && d.itemId !== Data.itemId("Tangleroot"));
     loot.push({ itemId: anima[Math.floor(Math.random() * anima.length)], amount: 1 + Math.floor(Math.random() * 2) });
-    // An Echo Hespori's harvest is saved apart from the crop; the patch is never touched.
-    if (fight.echoToken) { addEchoHarvest(fight.player, loot); return; }
+    // An Echo Hespori's table roll counts only once the Echo service has accepted its completion.
+    if (fight.echoToken) { fight.tableLoot = harvestItems(loot); flushEchoHarvest(fight); return; }
     Patches.stateFor(fight.player, fight.patch).hesporiLoot = harvestItems(loot);
     Patches.stateFor(fight.player, fight.patch).hesporiFight = false;
     finishVines(fight);
@@ -491,22 +560,53 @@ function finishQuestHespori(fight) {
 }
 function questHesporiDeath({ npc }) {
     const fight = NPC_FIGHTS.get(npc);
-    if (fight?.echoToken && fight.boss === npc) {
-        if (fight.completed || fight.ended) return;
-        fight.completed = true;
-        finishVines(fight);
-        for (const flower of fight.flowers) core.World.getRemoveNPCQueue().push(flower);
-        fight.flowers = [];
-        api.emitCustomEvent("echo-boss:completed", { player: fight.player, boss: "hespori", token: fight.echoToken, npcs: [npc],
-            // The Echo equipment roll (EchoBosses), saved with the normal harvest hesporiLoot added.
-            deliver: drops => {
-                addEchoHarvest(fight.player, drops);
-                Patches.syncPatch(fight.player, fight.patch);
-                fight.player.sendMessage("The Echo Hespori is defeated. Clear the patch to harvest your rewards.");
-            } });
-        return;
-    }
     if (fight?.quest && fight.boss === npc) finishQuestHespori(fight);
+}
+/**
+ * The Echo Hespori is dead: the Echo service credits it (kill count, time and the Echo equipment
+ * roll), the dead Hespori stays where it stood, and a tick later the player is back in the cave,
+ * where the patch holds the harvest: the normal table's roll and any Echo equipment.
+ */
+function completeEcho(fight, npc) {
+    if (fight.completed || fight.ended) return;
+    fight.completed = true;
+    fight.echo?.killed(npc);
+    const completion = { player: fight.player, boss: "hespori", token: fight.echoToken, npcs: [npc],
+        // Live's time stops the tick before the kill count, counted from the Hespori's appearance.
+        endedAt: core.World.getProcessCycle() - 1,
+        deliver: drops => { fight.harvest.push(...harvestItems(drops)); } };
+    api.emitCustomEvent("echo-boss:completed", completion);
+    fight.accepted = completion.completed === true;
+    flushEchoHarvest(fight);
+    const outTicks = EchoHespori.data.kill.outTicks;
+    core.TaskManager.submit(new (class extends core.Task {
+        constructor() { super(outTicks, false); }
+        execute() { this.stop(); leaveEcho(fight); }
+    })());
+}
+/**
+ * An accepted Echo's harvest (the table's roll and the Echo equipment, whichever comes first) goes
+ * into the patch once the player is back in the cave; a refused one's is dropped.
+ */
+function flushEchoHarvest(fight) {
+    if (!fight.completed) return;
+    if (!fight.accepted) { fight.harvest = []; fight.tableLoot = null; return; }
+    if (fight.tableLoot) { fight.harvest.push(...fight.tableLoot); fight.tableLoot = null; }
+    if (fight.left && fight.harvest.length) addEchoHarvest(fight.player, fight.harvest.splice(0));
+}
+/** Back in the Hespori cave on the same tile, the harvest in the patch. */
+function leaveEcho(fight) {
+    if (fight.ended) return;
+    const { player } = fight;
+    const inside = player.getArea() === fight.area && player.isRegistered() && player.getHitpoints() > 0;
+    const at = player.getLocation().clone();
+    hesporiLogout({ player });
+    fight.left = true;
+    flushEchoHarvest(fight);
+    if (!inside) return;
+    player.getArea()?.leave(player, false);
+    new HesporiArea().enter(player);
+    player.moveTo(at);
 }
 function hesporiLogout({ player, logout = false }) {
     cancelWarning({ player });
@@ -518,7 +618,11 @@ function hesporiLogout({ player, logout = false }) {
     FIGHTS.delete(player);
     if (fight.echoToken) {
         if (logout) player.setLocation(EXIT.clone());
+        fight.echo?.stop();
         fight.ended = true;
+        // Credited and gone before the move back: the harvest still goes into the patch.
+        if (fight.completed) { fight.left = true; flushEchoHarvest(fight); }
+        player.getMovementQueue().setBlockMovement(false);
         ECHO_FIGHTS.delete(player);
         player.setAttribute(ECHO_INSIDE_ATTRIBUTE, null);
         player.getCombat().reset();
@@ -530,7 +634,7 @@ function hesporiLogout({ player, logout = false }) {
 }
 function hesporiDeathDrop(event) {
     const fight = FIGHTS.get(event.player);
-    if (!fight || fight.quest || fight.echoToken || !event.dropEligible) return;
+    if (!fight || fight.quest || !event.dropEligible) return;
     const farm = Patches.farmFor(event.player);
     if (!fight.deathCaptured) { farm.deathbank = []; farm.deathbankPaid = false; fight.deathCaptured = true; }
     farm.deathbank.push({ id: event.item.getId(), amount: event.item.getAmount(), meta: core.Item.cloneMeta(event.item.getMeta()) });
@@ -540,7 +644,6 @@ function hesporiDeathDrop(event) {
 function hesporiPlayerDeath(event) {
     VINE_TASKS.get(event.player)?.release();
     const fight = FIGHTS.get(event.player);
-    if (fight?.echoToken) { hesporiLogout(event); return; }
     // Item capture precedes this hook. An unsafe death without lost items still
     // destroys the previous retrieval; preserve only this death's newly stored items.
     if (!fight?.deathCaptured && (core.PluginManager.emitShouldDropItemsOnDeath(event.player, event.killer) ?? true)) {
@@ -548,6 +651,7 @@ function hesporiPlayerDeath(event) {
         farm.deathbank = [];
         farm.deathbankPaid = false;
     }
+    if (fight?.echoToken) hesporiLogout(event);
 }
 function hesporiNpc(event) {
     if (event.definition?.getName() !== "Arno" || event.definition.getActions()?.[event.clickType - 1]?.toLowerCase() !== "collect") return;
@@ -611,9 +715,10 @@ function enterCave(player) {
     player.moveTo(ENTRY.clone());
 }
 
-/** Echo placeholder: normal flowers, attacks, prayer caps and vines with Echo stats.
- * Echo-specific mechanics are not implemented. No seed, Farming XP, crop mutation or
- * Arno retrieval replacement occurs; earned harvest loot is saved independently.
+/**
+ * The orb's Yes: the player's Hespori patch is reset (any seed in it is lost), the screen fades,
+ * and a tick later the player is in their own copy of the cave with the Echo Hespori and its
+ * fourteen dormant flowers; the screen fades back in the tick after. The fight is EchoHespori.Farming.js.
  */
 function startEcho(request) {
     if (request.boss !== "hespori" || request.handled) return;
@@ -623,61 +728,75 @@ function startEcho(request) {
     const claim = { player, boss: "hespori", token: null };
     api.emitCustomEvent("echo-boss:claim", claim);
     if (!claim.token) return;
-    const patch = Data.CACHE.patches.find(p => p.type === "HESPORI");
+    const patch = hesporiPatch();
     const area = new HesporiArea();
     const fight = { player, patch, area, echoToken: claim.token, variant: "echo", boss: null,
-        flowers: [], phase: 0, attacks: 0 };
+        flowers: [], phase: 0, attacks: 0, harvest: [], yesAt: player.getLocation().clone() };
+    fight.echo = new EchoHespori.EchoHespori(fight, request.random ?? Math.random);
+    fight.echo.onKill = npc => completeEcho(fight, npc);
+    FIGHTS.set(player, fight);
+    ECHO_FIGHTS.set(player, fight);
+    // Held where they stand until the Echo appears.
+    player.getMovementQueue().setBlockMovement(true).reset();
+    fade(player, true);
+    const steps = [[1, () => spawnEcho(fight)], [2, () => fade(player, false)], [3, () => player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID)]];
+    for (const [ticks, step] of steps) {
+        core.TaskManager.submit(new (class extends core.Task {
+            constructor() { super(ticks, false); }
+            execute() { this.stop(); if (ECHO_FIGHTS.get(player) === fight && !fight.ended) step(); }
+        })());
+    }
+}
+/** The fade overlay, as other fades into a place send it: script 948 over 50 cycles. */
+const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
+function fade(player, out) {
+    const { overlay, script, cycles } = EchoHespori.data.entry.fade;
+    const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
+    player.getPacketSender().sendSubInterface?.(OVERLAY_ATMOSPHERE_UID, overlay, 1, { postScripts: [{ scriptId: script, args }] });
+}
+function spawnEcho(fight) {
+    const { player, patch, area, echoToken } = fight;
+    const { entry } = EchoHespori.data;
     try {
+        if (!player.isRegistered() || player.getHitpoints() <= 0) throw new Error("Echo Hespori: the player has gone");
+        // Held since the Yes, so only a teleport moves them: one cast during the fade leaves the Echo.
+        const at = player.getLocation();
+        if (at.getX() !== fight.yesAt.getX() || at.getY() !== fight.yesAt.getY() || at.getZ() !== fight.yesAt.getZ()) throw new Error("Echo Hespori: the player has left");
+        // Wiki, Hespori (Echo): fighting it resets the patch, discarding any seed planted there.
+        Patches.clearPatch(player, patch);
+        player.getMovementQueue().setBlockMovement(false);
+        player.getArea()?.leave(player, false);
         area.enter(player);
-        player.moveTo(HARVEST_TILE.clone());
-        FIGHTS.set(player, fight);
-        ECHO_FIGHTS.set(player, fight);
+        player.moveTo(new core.Location(entry.player[0], entry.player[1], 0));
         player.setAttribute(ECHO_INSIDE_ATTRIBUTE, true);
-        if (!(player.getAttribute(ECHO_LOOT_ATTRIBUTE) ?? []).length) {
-            fight.boss = spawn(fight, core.NpcIdentifiers.HESPORI, patch.x, patch.y);
-            const configure = { player, boss: "hespori", role: "boss", npc: fight.boss, token: claim.token, configured: false };
-            api.emitCustomEvent("echo-boss:configure", configure);
-            if (!configure.configured) throw new Error("Echo Hespori could not be configured");
-            fight.maxHitpoints = fight.boss.getMaxHitpoints();
-            fight.boss.setAttribute(core.CombatFactory.RECOIL_IMMUNE_ATTRIBUTE, true);
-            fight.boss.performAnimation(new core.Animation(ANIMATION.SPAWN));
-            flowers(fight);
-            beginBossAttacks(fight);
-        } else fight.completed = true;
+        fight.boss = spawn(fight, core.NpcIdentifiers.HESPORI, patch.x, patch.y);
+        // Live times the Echo from the Hespori's appearance.
+        const configure = { player, boss: "hespori", role: "boss", npc: fight.boss, token: echoToken, configured: false, timeFromNow: true };
+        api.emitCustomEvent("echo-boss:configure", configure);
+        if (!configure.configured) throw new Error("Echo Hespori could not be configured");
+        fight.maxHitpoints = fight.boss.getMaxHitpoints();
+        fight.boss.setAttribute(core.CombatFactory.RECOIL_IMMUNE_ATTRIBUTE, true);
+        fight.boss.performAnimation(new core.Animation(ANIMATION.SPAWN));
+        player.getPacketSender().sendSound(entry.spawnSound, 1, 0);
+        fight.echo.begin(spawn);
+        const combat = fight.boss.getCombat();
+        combat.setAttackDelay(entry.firstAttackTicks);
+        combat.attack(player);
         Patches.syncPatch(player, patch);
     } catch (error) {
+        const inside = player.getArea() === area;
         hesporiLogout({ player });
-        api.emitCustomEvent("echo-boss:release", { player, token: claim.token });
-        player.moveTo(EXIT.clone());
+        if (inside) { area.leave(player, false); player.moveTo(EXIT.clone()); }
+        fade(player, false);
         player.sendMessage("The Echo encounter could not be started.");
+        api.log?.(String(error));
     }
 }
 
-function echoPatchValue(player, patch) {
-    const fight = ECHO_FIGHTS.get(player);
-    return patch.type === "HESPORI" && fight ? (fight.completed ? 8 : 9) : null;
-}
-
-function echoPatchInteraction(event) {
-    const fight = ECHO_FIGHTS.get(event.player);
-    if (!fight || event.location.x !== fight.patch.x || event.location.y !== fight.patch.y) return;
-    event.handled = true;
-    if (!fight.completed) return;
-    const { player } = event;
-    if (!Patches.requireTool(player, "Spade", "You need a spade to clear a farming patch.")) return;
-    const pending = player.getAttribute(ECHO_LOOT_ATTRIBUTE) ?? [];
-    while (pending.length) {
-        const drop = pending[0];
-        if (!Patches.give(player, drop.itemId, drop.amount)) break;
-        pending.shift();
-    }
-    player.setAttribute(ECHO_LOOT_ATTRIBUTE, pending);
-    core.GameConstants.PLAYER_PERSISTENCE.requestSave(player, "echo-hespori-harvest");
-    if (pending.length) player.sendMessage("Make room in your inventory to harvest the remaining Echo rewards.");
-    else player.sendMessage("You harvest the Echo Hespori's rewards. Your ordinary crop is unchanged.");
-}
-
+/** A harvest saved before Echo harvests went to the patch moves to the patch once no crop grows there. */
 function echoLogin({ player }) {
+    const saved = player.getAttribute(ECHO_LOOT_ATTRIBUTE) ?? [];
+    if (saved.length && addEchoHarvest(player, saved, false)) player.setAttribute(ECHO_LOOT_ATTRIBUTE, []);
     if (!player.getAttribute(ECHO_INSIDE_ATTRIBUTE)) return;
     player.setAttribute(ECHO_INSIDE_ATTRIBUTE, null);
     player.moveTo(EXIT.clone());
@@ -692,6 +811,6 @@ function attachEcho(pluginApi) {
     api.onServerShutdown(echoShutdown);
 }
 
-Object.assign(module.exports, { attachEcho, echoPatchValue, echoPatchInteraction, startEcho });
+Object.assign(module.exports, { attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
 Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

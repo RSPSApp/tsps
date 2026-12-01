@@ -277,7 +277,7 @@ test('poison starts at a damaging hit with varp 16, and zero damage never poison
   assert.equal(f.player.getPacketSender().getVarp(102), 16);
 });
 
-test('quest and Echo Hespori attack with the shared packet shape and cadence', t => {
+test('the quest Hespori attacks with the shared packet shape and cadence', t => {
   const f = fixture(t);
   const area = new core.PrivateArea([new core.Boundary(1216, 1279, 10048, 10111, 0)]);
   area.enter(f.player);
@@ -290,18 +290,4 @@ test('quest and Echo Hespori attack with the shared packet shape and cadence', t
   Hespori.hesporiLogout({ player: f.player });
   area.leave(f.player, false);
   tick();
-
-  const emit = PM.emitCustomEvent.bind(PM);
-  t.mock.method(PM, 'emitCustomEvent', (name, event) => {
-    if (name === 'echo-boss:claim') event.token = 'hespori-test';
-    else if (name === 'echo-boss:configure') event.configured = true;
-    else emit(name, event);
-  });
-  f.projectiles.length = 0;
-  const echo = { player: f.player, boss: 'hespori', handled: false };
-  Hespori.startEcho(echo);
-  assert.equal(echo.handled, true);
-  const rise = f.now();
-  tick(9);
-  assert.deepEqual(f.projectiles, [rise + 3, rise + 9].flatMap(at => SPORES.map(shot => [at, shot])));
 });

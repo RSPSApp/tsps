@@ -21,7 +21,9 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const FILE = path.join(os.tmpdir(), "tsps-slayer-partners-assignment.json");
 
-let core, Data, State, Tasks, Choice, Storage, Partner, Store;
+let core, Data, State, Tasks, Choice, Storage, Partner, Store, Masters;
+/** Content's `slayer:task-available` answer for one player only (a league's locked areas), set per test. */
+let refuseFor = null;
 
 before(async () => {
   process.env.TSPS_SLAYER_PARTNERS_FILE = FILE;
@@ -36,11 +38,16 @@ before(async () => {
   Storage = require("../plugins/skills/slayer/Storage.Slayer");
   Partner = require("../plugins/skills/slayer/Partner.Slayer");
   Store = require("../plugins/skills/slayer/PartnerStore.Slayer");
+  Masters = require("../plugins/skills/slayer/Masters.Slayer");
+  PM.createApi("SlayerPartnerAvailability").onCustomEvent("slayer:task-available", (request) => {
+    if (refuseFor && request.player === refuseFor.player && refuseFor.refuse(request)) request.available = false;
+  });
 });
 after(() => PM.emitServerShutdown({}));
 
 const online = [];
 beforeEach(() => {
+  refuseFor = null;
   try { fs.unlinkSync(FILE); } catch {}
   Store.reset();
   while (online.length) World.getPlayers().remove(online.pop());
@@ -170,6 +177,71 @@ test("a boss task needs Like a Boss on both sides; the asker's other unlocks are
   assert.equal(hasBossRow(b), false, "a partner without it takes it out (changelog, 14 August 2024)");
   unlock(b);
   assert.equal(hasBossRow(b), true);
+});
+
+test("review 1: Turael's replacement under 15 shared tasks keeps the held task and the streak", () => {
+  const a = player("parepl1");
+  // A task of A's own (no partner yet), and a streak worth keeping.
+  assert.ok(Tasks.assign(a, master("Duradel"), seeded(11)).line);
+  State.setVarbit(a, "slayer_tasks_completed", 7);
+  const held = taskState(a);
+  const novice = player("parepl2", { level: 3, slayer: 1 });
+  pair(a, novice);
+  const turael = master("Turael");
+  assert.ok(Tasks.assignable(a, turael, novice).length < Tasks.MIN_PARTNER_TASKS);
+  // As the reviewer's probe calls it (the gate asked first), and with the gate asked inside.
+  assert.equal(Masters.replaceTask(a, turael, Tasks.partnerFor(a, turael)), Tasks.TOO_FEW_SHARED);
+  assert.equal(Masters.replaceTask(a, turael), Tasks.TOO_FEW_SHARED);
+  assert.deepEqual(taskState(a), held, "the held task is untouched");
+  assert.equal(State.varbit(a, "slayer_tasks_completed"), 7, "and so is the streak");
+  assert.equal(Tasks.current(novice), null);
+});
+
+test("review 2: content's slayer:task-available is asked for the partner too (tasks, bosses, Konar's areas)", () => {
+  const a = player("paavail1");
+  const b = player("paavail2");
+  pair(a, b);
+  // Every task is closed to B: nothing both can do, so no task for either (the reviewer's probe).
+  refuseFor = { player: b, refuse: () => true };
+  const vannaka = master("Vannaka");
+  assert.equal(Tasks.assignable(a, vannaka, b).length, 0);
+  assert.ok(Tasks.assign(a, vannaka, seeded(1)).refused);
+  assert.equal(Tasks.current(a), null);
+  assert.equal(Tasks.current(b), null);
+
+  // One task closed to B: never assigned to the pair, though A alone could get it.
+  const closed = Tasks.assignable(a, vannaka, null)[0].task.id;
+  refuseFor = { player: b, refuse: (request) => request.task?.id === closed };
+  assert.ok(!Tasks.assignable(a, vannaka, b).some((entry) => entry.task.id === closed));
+  assert.ok(Tasks.assignable(a, vannaka, null).some((entry) => entry.task.id === closed));
+
+  // Bosses closed to B: with Like a Boss on both, the boss row still goes (no boss both can have).
+  const duradel = master("Duradel");
+  const boss = [...Data.get().unlocks.values()].find((unlock) => unlock.name === "Like a Boss");
+  for (const p of [a, b]) State.setVarp(p, "slayer_rewards_unlocks", State.varp(p, "slayer_rewards_unlocks") | (1 << boss.bit));
+  refuseFor = { player: b, refuse: (request) => request.bossId != null && request.bossId > 0 };
+  const hasBossRow = () => Tasks.assignable(a, duradel, b).some((entry) => entry.task.id === Data.BOSS_TASK_ID);
+  assert.equal(hasBossRow(), false);
+  refuseFor = null;
+  assert.equal(hasBossRow(), true);
+
+  // Konar: B may have only one of each row's areas; every shared task is in an area open to B.
+  const konar = master("Konar quo Maten");
+  const allowedArea = new Map(konar.tasks.map((entry) => [entry.task.id, entry.areaRows[0]]));
+  refuseFor = { player: b, refuse: (request) => request.area != null && Data.get().areas.get(allowedArea.get(request.task?.id)) !== request.area };
+  let given = 0;
+  for (let seed = 1; seed <= 15; seed++) {
+    Tasks.clear(a);
+    Tasks.clear(b);
+    const result = Tasks.assign(a, konar, seeded(seed));
+    if (!result.line) continue;
+    given++;
+    const taskId = State.varp(b, "slayer_target");
+    const area = Data.get().areas.get(allowedArea.get(taskId));
+    assert.equal(State.varp(b, "slayer_area"), area.id, `task ${taskId}: the area open to B`);
+    assert.equal(State.varp(a, "slayer_area"), area.id);
+  }
+  assert.ok(given > 0, "Konar gave the pair tasks to check");
 });
 
 test("only the asking player's block list counts", () => {

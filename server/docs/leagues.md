@@ -2339,6 +2339,40 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   ("in Shayzien", "in the Stonecutter Outpost"), a Lunar or item teleport the server names no cast
   of, or content the server doesn't have (pineapples are not pickable). Trailblazer Reloaded and Raging
   Echoes take the same entries for the tasks they share.
+- **Travel and tracking deeds** (overlay): the Aldarin fairy ring is `fairy-rings:travelled` code
+  CKQ; the two named voyages are `charter-ships:arrived` by `fromPort` and `toPort`; Molch Island
+  is the Boaty's `lake-molch:travelled` { player, dock }; a polar kebbit is `hunter:success` by its
+  `creature` (tracking names no NPC); the red salamander is an ordinary `hunt`.
+- **Farming contracts** (overlay): `farming:contract-completed` { player, completed }, sent when
+  Guildmaster Jane takes a finished contract; the tasks ask `completed` to be at least 1, 10 or 50.
+- **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
+  not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
+  `runecrafting:pouches-stitched` { player }.
+- **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is
+  `regicide:trap-passed` { player, trap } (a snagged tripwire is no hop; rsprox 1103); the moon
+  chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is
+  `dairy-cow:cowbell-stolen` in the Fremennik area (rsprox 75); Sophanem pottery is a `produce`
+  of an unfired piece there (rsprox 1757).
+- **More recorded deeds** (overlay): `spirits-of-the-elid:statuette-prayed` (rsprox 1788),
+  Runecrafting's `runecrafting:daeyalt-used` (rsprox 1862), and three different snelms worn by
+  `equip-count` (rsprox 1149, which awards it on the third chiselled and worn).
+- **Shop and sanctity deeds** (overlay): Omnishop's `omnishop:bought` { player, shop, itemId,
+  amount } for Pirate Jackie's snapdragon (rsprox 1102), and
+  `shades-of-mortton:full-sanctity` when sanctity reaches 100% (rsprox 1846).
+- **Patch harvests** (overlay): `farming:harvested` now carries the patch's map square `region`;
+  Weiss (11325, rsprox 1858: the first pick counts), the Troll Stronghold herb patch (11321) and
+  the Prifddinas allotments (13151).
+- **The green flame** (overlay): `green-flame:inspected`, the campfire near the Salvager
+  Overlook (loc 55099, rsprox 1106).
+- **Ashes in Yama's lair** (overlay): `prayer:scattered` { player, itemId, region }, map square
+  5975 (rsprox 1098).
+- **Entrances the game answers** (overlay): `object-op` on `object:operated`, which only a click that
+  something handled sends: the Haunted Mine's stairs (loc 4919, Walk-down; rsprox 1149 t912) and the
+  Hunter Guild's cave (loc 51761, Enter; rsprox 1107 t1632). The Fishing Guild's door (rsprox 1149
+  t9188) is left out: a refused door would count too.
+- **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
+  (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
+  `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.
 - **Deeds** (`Actions.LeagueTasks.js`) listen to the events the skills already emit, counted per
   task in `league:task-progress` (task id -> count) until done (a trigger with an `area` counts
   only deeds done on its map there, where the player stands, `league:area-at`; a potion counts by

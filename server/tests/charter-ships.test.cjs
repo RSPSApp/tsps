@@ -34,7 +34,11 @@ class Task {
   }
 }
 
+/** The arrivals the league tasks hear: the ports by name, from the cache rows. */
+const arrivals = [];
+
 function emitCustomEvent(name, request) {
+  if (name === "charter-ships:arrived") arrivals.push([request.fromPort, request.toPort]);
   if (name === "quest:is-complete") request.complete = completeQuests.has(request.key);
   if (name === "npc-dialogue:start") {
     dialogueStarts.push(request);
@@ -305,6 +309,8 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   assert.equal(player.getLocation().getX(), 2792);
   assert.equal(player.getLocation().getY(), 3417);
   assert.equal(player.getLocation().getZ(), 1);
+  // The league's "Charter a Ship From <port> to <port>" tasks read these names (rsprox 1103, 1098); one per voyage, on landing.
+  assert.deepEqual(arrivals, [["Port Sarim", "Catherby"]]);
   tasks.length = 0;
 });
 

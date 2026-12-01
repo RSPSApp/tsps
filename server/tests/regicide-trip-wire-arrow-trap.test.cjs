@@ -23,7 +23,9 @@ before(async () => {
   PluginManager.emitServerStartup({});
 });
 
-function snag(t) {
+const crossings = [];
+
+function snag(t, roll = 0.99) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
@@ -44,7 +46,7 @@ function snag(t) {
   t.mock.method(core.Projectile.prototype, "sendProjectile", function () {
     arrows.push([this.start.getX(), this.start.getY(), this.projectileId, this.lockon === player, this.end.getX(), this.end.getY()]);
   });
-  t.mock.method(Math, "random", () => 0.99);
+  t.mock.method(Math, "random", () => roll);
   const object = core.MapObjects.get(core.ObjectIdentifiers.TRIPWIRE, new core.Location(WIRE.x, WIRE.y, 0), null);
   assert.ok(object, "the cache wire at 2251,3168");
   const event = { player, object, objectId: object.getId(), clickType: 1, location: { ...WIRE },
@@ -54,6 +56,16 @@ function snag(t) {
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2253, 3168], "a snag still steps over");
   return { player, messages, sounds, hits, anims, arrows };
 }
+
+test("only a clean step over the wire is a crossing for the league's tripwire task", (t) => {
+  PluginManager.createApi("TripwireCrossings").onCustomEvent("regicide:trap-passed", (event) => crossings.push(event.trap));
+  crossings.length = 0;
+  snag(t);
+  assert.deepEqual(crossings, [], "a snag still steps over, but is no hop");
+  t.mock.restoreAll();
+  snag(t, 0.01);
+  assert.deepEqual(crossings, ["tripwire"]);
+});
 
 test("a snag fires the wire's four arrow traps at the player", (t) => {
   const { messages, sounds, hits, anims, arrows } = snag(t);

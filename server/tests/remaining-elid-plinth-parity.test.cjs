@@ -90,7 +90,7 @@ function setup() {
     return event;
   };
   const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, stepId: 'G39MGw' });
-  return { core, quest, player, attrs, inventory, varbits, xp, registrations, login, itemOnObject, pray, complete };
+  return { hooks, core, quest, player, attrs, inventory, varbits, xp, registrations, login, itemOnObject, pray, complete };
 }
 
 test('Elidinis plinth is the native 10389 map object and completion keeps the native transform', () => {
@@ -120,7 +120,11 @@ test('Elidinis plinth is the native 10389 map object and completion keeps the na
   assert.equal(h.registrations.some((entry) => entry.id === 10438 || entry.id === 10439), false,
     'completion relies on the native transform, not a manual object');
 
+  // The league's "Pray at the Elidinis Statuette" hears this prayer (rsprox 1788 t5542), once a prayer.
+  const prayed = [];
+  h.hooks.custom.set('spirits-of-the-elid:statuette-prayed', [(event) => prayed.push(event.player)]);
   const prayers = h.pray(10389);
+  assert.deepEqual(prayed, [h.player], 'one event for the prayer');
   assert.equal(prayers.handled, true, 'the native parent remains prayable after completion');
   assert.equal(h.quest.getStage(h.player), 60, 'prayer never advances or repeats the quest');
 

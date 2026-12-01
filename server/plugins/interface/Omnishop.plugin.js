@@ -19,6 +19,7 @@
  * - "omnishop:can-buy" { player, shop, stock, itemId, cancel, unlock }: before each unit is
  *   paid for; `cancel` refuses it (the owner sends the message), `unlock` says it takes no
  *   inventory space.
+ * - "omnishop:bought" { player, shop, itemId, amount }: after a unit is paid for and given.
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
@@ -329,6 +330,8 @@ function buyOne(player, shop, entry) {
     inventory.refreshItems();
     pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: entry.itemId, amount: entry.amount });
   }
+  // "omnishop:bought" { player, shop, itemId, amount }: a unit paid for and given (or handled).
+  pluginApi.emitCustomEvent("omnishop:bought", { player, shop: shop.name, itemId: entry.itemId, amount: entry.amount });
   // A purchase handler may have closed the shop (a boat is delivered with a message box).
   if (openShopFor(player)) redraw(player, shop);
   return true;

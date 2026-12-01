@@ -12,8 +12,12 @@
  *   notes delivery       -> "Rune Mysteries" / "delivering-the-research-notes-talking-to-sedridor"
  *
  * The plugin supplies the variant selector, the condition answers, the start
- * hook, the item hand-ins/recoveries, the Rune Essence teleport and the quest
- * completion.
+ * hook, the item hand-ins/recoveries and the quest completion. The Rune Essence
+ * teleport is the Runecrafting plugin's.
+ *
+ * Behaviour follows rsprox captures 105488 and 105577 (whole rev 241 runs),
+ * 105338 (rev 240, the "not interested" branch and the post-quest menus) and
+ * 105335 (rev 240, the start).
  */
 const RUNECRAFT_EXPERIENCE = 500;
 
@@ -24,7 +28,9 @@ function grantRunecraftExperience(api, player, _quest, options = {}) {
 
 module.exports = function registerRuneMysteriesQuest(api) {
   const { Animation, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  /** Chat heads of the player's lines here, kept apart so they don't change other talks' heads. */
+  const PLAYER_CHATHEADS = require("../data/rune-mysteries-chatheads.json").player;
 
   // NpcIdentifiers has no generated member for these legacy cache ids.
   const SEDRIDOR_CACHE_NPC_ID = 5034;
@@ -61,13 +67,55 @@ module.exports = function registerRuneMysteriesQuest(api) {
   const TOTE_TOWER_STAGE = 60;
   const TOTE_COMPLETE_STAGE = 130;
 
-  const TALISMAN_VARBIT = 13720; // cache runemysteries_talisman
+  // Progress varbits on varp 3404, by cache name (runemysteries_*, tower_burning_sara_story).
+  const TALISMAN_VARBIT = 13720;
+  const TALISMAN_GIVE_VARBIT = 13721;
+  const BACKSTORY_VARBIT = 13722;
+  const PACKAGE_VARBIT = 13723;
+  const KNOW_NAME_VARBIT = 13724;
+  const NOTES_VARBIT = 13725;
+  const NOTES_GIVEN_VARBIT = 13726;
+  const KNOW_OTHERS_VARBIT = 13728;
+  const TOWER_STORY_VARBIT = 13735;
+
   const TALISMAN_ATTRIBUTE = "rune-mysteries:talisman-received";
   const DOUBTED_ATTRIBUTE = "rune-mysteries:doubted-sedridor";
   const PACKAGE_ATTRIBUTE = "rune-mysteries:package-issued";
   const NOTES_ATTRIBUTE = "rune-mysteries:notes-issued";
   const DELIVERED_ATTRIBUTE = "rune-mysteries:notes-delivered";
+  /** The varbits a spoken line sets, which no stage or item can give back at login. */
+  const HEARD_ATTRIBUTE = "rune-mysteries:heard";
+  const MET_WITHOUT_TALISMAN_ATTRIBUTE = "rune-mysteries:met-without-talisman";
   const pendingStart = new WeakSet();
+  /** Players whose completion scroll still has Sedridor's menu to follow, with who they spoke to. */
+  const menuAfterScroll = new WeakMap();
+  const lastLine = new WeakMap();
+
+  const QUEST_SCROLL_INTERFACE_ID = 153;
+  const TEA_ANIMATION = 829;
+  const TEA_SOUND = 2401;
+  const TEA_LINE = "Aaah, nothing like a nice cuppa tea!";
+  const PACKAGE_OPTION = "I've been sent here with a package for you.";
+  const TELEPORT_OPTION = "Can you teleport me to the Rune Essence Mine?";
+  const WHO_ELSE_OPTION = "Who else knows the teleport to the Rune Essence Mine?";
+  const TOWER_OPTION = "Could you tell me about the old Wizards' Tower?";
+  const thanksOption = {
+    text: "Thanks for the information.",
+    steps: [{ player: "Thanks for the information." }, { npc: "My pleasure." }],
+  };
+  /** Lines Transcript:Rune Mysteries writes twice over: before a condition and again inside it. */
+  const REPEATED_LINES = new Set([
+    "What did you want me to do again?",
+    "Welcome back, adventurer. Do you have that talisman now?",
+  ]);
+  /** Sedridor's lines that set a progress varbit as they show, by how they open. */
+  const HEARD_LINES = [
+    ["It would have been taken to the essence mine", TOWER_STORY_VARBIT],
+    ["Of course, one secret I am no longer looking for", TOWER_STORY_VARBIT],
+    ["Would you be willing to visit him for me?", BACKSTORY_VARBIT],
+    ["Really now? I am the Archmage", KNOW_NAME_VARBIT],
+    ["Apart from myself, there's also Aubury", KNOW_OTHERS_VARBIT],
+  ];
 
   /** Transcript step ids (npc-dialogues.json action slugs). */
   const STEP_REPLACE_TALISMAN = "iRfiOS";
@@ -118,6 +166,11 @@ module.exports = function registerRuneMysteriesQuest(api) {
   const CONDITION_HAS_NOTES = "has the notes";
   const CONDITION_WITHOUT_DOUBTING = "without doubting";
   const CONDITION_WHILE_DOUBTING = "while doubting";
+  // Sedridor's post-quest menu: later quests' options, hidden until they apply (rsprox 105338).
+  const CONDITION_PERSTEN_NEWS = "but not yet informed sedridor about persten";
+  const CONDITION_TEMPLE_COMPLETE = "has completed temple of the eye:";
+  const INFORMED_PERSTEN_ATTRIBUTE = "rune-mysteries:informed-persten";
+  const PERSTEN_INFORMED_LINE = "I'd better share this news with the others.";
 
   const dukeLines = [
     "<str>I spoke to Duke Horacio and he showed me a strange</str>",
@@ -207,11 +260,14 @@ module.exports = function registerRuneMysteriesQuest(api) {
       ];
     }
     if (stage >= STAGE_STARTED) {
+      // As live sends it (rsprox 105338 ticks 76 and 1056).
       return [
-        ...dukeLines,
-        "",
-        "I need to find <col=800000>Archmage Sedridor</col> in the cellar",
-        "of the <col=800000>Wizards' Tower</col> and give him the talisman.",
+        "<col=000080>I spoke to <col=800000>Duke Horacio<col=000080> in <col=800000>Lumbridge Castle<col=000080>. He told me that",
+        "<col=000080>he'd found a <col=800000>Strange Talisman<col=000080> in the <col=800000>Castle<col=000080> which might be of",
+        "<col=000080>use to the <col=800000>Order of Wizards<col=000080> at the <col=800000>Wizards' Tower<col=000080>. He asked",
+        "<col=000080>me to take it there and give it to a wizard called <col=800000>Sedridor<col=000080>. I can",
+        "<col=000080>find the <col=800000>Wizards' Tower<col=000080> south west of <col=800000>Lumbridge<col=000080>, across the",
+        "<col=000080>bridge from <col=800000>Draynor Village<col=000080>.",
       ];
     }
     return [
@@ -232,6 +288,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    if (isQuestNpc(npcId)) lastLine.delete(player);
 
     if (npcId === DUKE_HORACIO_NPC_ID) {
       // The Duke is shared with Dragon Slayer I and other quests. Rune Mysteries
@@ -256,10 +313,12 @@ module.exports = function registerRuneMysteriesQuest(api) {
         if (templeOfTheEyeUsesSedridor(player)) return null;
         return { page: PAGE_ARCHMAGE_SEDRIDOR, variant: VARIANT_SEDRIDOR_AFTER };
       }
+      // Both variants ask for the talisman themselves; "Welcome back" is for a player who
+      // already went through the first one without it.
       if (stage === STAGE_STARTED) {
-        return hasItem(player, AIR_TALISMAN_ITEM_ID)
-          ? { page: PAGE_RUNE_MYSTERIES, variant: VARIANT_TALISMAN_DELIVER }
-          : { page: PAGE_RUNE_MYSTERIES, variant: VARIANT_TALISMAN_RETURN };
+        return player.getAttribute(MET_WITHOUT_TALISMAN_ATTRIBUTE)
+          ? { page: PAGE_RUNE_MYSTERIES, variant: VARIANT_TALISMAN_RETURN }
+          : { page: PAGE_RUNE_MYSTERIES, variant: VARIANT_TALISMAN_DELIVER };
       }
       if (stage === STAGE_GIVEN_TALISMAN) {
         return { page: PAGE_RUNE_MYSTERIES, variant: "delivering-the-talisman-talking-to-archmage-sedridor-talking-to-sedridor-after-giving-him-the-talisman-but-before-agreeing-to-go-see-aubury" };
@@ -293,6 +352,12 @@ module.exports = function registerRuneMysteriesQuest(api) {
     return null;
   }
 
+  function questComplete(player, key) {
+    const request = { player, key };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
   function answerCondition({ npcId, player, text }) {
     if (!isQuestNpc(npcId)) return null;
     const stage = quest.getStage(player);
@@ -317,6 +382,11 @@ module.exports = function registerRuneMysteriesQuest(api) {
     if (value.includes(CONDITION_NO_NOTES)) return stage === STAGE_RECEIVED_NOTES && !notes;
     if (value.includes(CONDITION_HAS_NOTES)) return stage === STAGE_RECEIVED_NOTES && notes;
 
+    if (value.includes(CONDITION_PERSTEN_NEWS)) {
+      return questComplete(player, "desert_treasure_ii") && !player.getAttribute(INFORMED_PERSTEN_ATTRIBUTE);
+    }
+    if (value.includes(CONDITION_TEMPLE_COMPLETE)) return questComplete(player, "temple_of_the_eye");
+
     // Prefer the clean "end" branch over the dangling "call" continuation.
     if (value.includes(CONDITION_WITHOUT_DOUBTING)) return !player.getAttribute(DOUBTED_ATTRIBUTE);
     if (value.includes(CONDITION_WHILE_DOUBTING)) return Boolean(player.getAttribute(DOUBTED_ATTRIBUTE));
@@ -330,25 +400,94 @@ module.exports = function registerRuneMysteriesQuest(api) {
   }
 
   function handleChoice({ player, npcId, option }) {
-    if (SEDRIDOR_NPC_IDS.has(npcId) && String(option).startsWith("No,") && String(option).includes("Sedridor")) player.setAttribute(DOUBTED_ATTRIBUTE, 1);
+    if (!SEDRIDOR_NPC_IDS.has(npcId)) return;
+    if (String(option).startsWith("No,") && String(option).includes("Sedridor")) player.setAttribute(DOUBTED_ATTRIBUTE, 1);
+    if (option === "Okay, here you are." && quest.getStage(player) === STAGE_STARTED && hasItem(player, AIR_TALISMAN_ITEM_ID)) {
+      markHeard(player, TALISMAN_GIVE_VARBIT);
+    }
+  }
+
+  function markHeard(player, varbitId) {
+    const heard = player.getAttribute(HEARD_ATTRIBUTE) || [];
+    if (!heard.includes(varbitId)) player.setAttribute(HEARD_ATTRIBUTE, [...heard, varbitId]);
+    player.getPacketSender().sendVarbit(varbitId, 1);
+  }
+
+  /** "I'd love a cup of tea.": Aubury's tea fills the run energy (rsprox 105338 tick 1995; Wiki). */
+  function drinkTea(player) {
+    player.sendMessage("Aubury hands you a cup of tea.");
+    player.performAnimation(new Animation(TEA_ANIMATION));
+    player.forceChat(TEA_LINE);
+    player.getPacketSender().sendSoundEffect(TEA_SOUND, 1, 0);
+    player.setRunEnergy(100);
+    player.getPacketSender().sendRunEnergy();
   }
 
   function handleLine(event) {
-    const { player, npcId, text } = event;
-    if (npcId === DUKE_HORACIO_NPC_ID && text === "Sure, no problem." && pendingStart.has(player)) {
-      event.after = () => { pendingStart.delete(player); if (!quest.isStarted(player)) quest.setStage(player, STAGE_STARTED); };
+    const { player, npcId, text, step } = event;
+    if (!isQuestNpc(npcId)) return;
+    // drinkTea says it overhead on the same tick as the rest of the tea.
+    if ((AUBURY_NPC_IDS.has(npcId) && text === TEA_LINE) || (REPEATED_LINES.has(text) && lastLine.get(player) === text)) {
+      event.skip = true;
+      return;
     }
-    if (SEDRIDOR_NPC_IDS.has(npcId) && text === "Yes, certainly.") {
-      event.after = () => { if (quest.getStage(player) === STAGE_GIVEN_TALISMAN) quest.setStage(player, STAGE_RECEIVED_PACKAGE); };
+    lastLine.set(player, text);
+    if (typeof step?.player === "string" && PLAYER_CHATHEADS[text] !== undefined) event.expression = PLAYER_CHATHEADS[text];
+
+    if (npcId === DUKE_HORACIO_NPC_ID && text === "Sure, no problem." && pendingStart.has(player)) {
+      event.after = () => {
+        pendingStart.delete(player);
+        if (quest.isStarted(player)) return;
+        quest.setStage(player, STAGE_STARTED);
+        player.sendMessage(questStartMessage(player, "Rune Mysteries"));
+      };
+    }
+    if (SEDRIDOR_NPC_IDS.has(npcId)) {
+      if (text === "Yes, certainly.") {
+        event.after = () => { if (quest.getStage(player) === STAGE_GIVEN_TALISMAN) quest.setStage(player, STAGE_RECEIVED_PACKAGE); };
+      }
+      if (text === "I don't seem to have it with me." && quest.getStage(player) === STAGE_STARTED && !hasItem(player, AIR_TALISMAN_ITEM_ID)) {
+        event.before = () => player.setAttribute(MET_WITHOUT_TALISMAN_ATTRIBUTE, 1);
+      }
+      if (text.startsWith(PERSTEN_INFORMED_LINE)) event.before = () => player.setAttribute(INFORMED_PERSTEN_ATTRIBUTE, 1);
+      const heard = HEARD_LINES.find(([opening]) => text.startsWith(opening));
+      if (heard) event.before = () => markHeard(player, heard[1]);
     }
     if (AUBURY_NPC_IDS.has(npcId) && text.startsWith("Here, take these notes back to Sedridor.")) {
       event.before = () => { if (quest.getStage(player) === STAGE_GIVEN_PACKAGE) quest.setStage(player, STAGE_RECEIVED_NOTES); };
     }
-    if (AUBURY_NPC_IDS.has(npcId) && text === "I'd love a cup of tea.") event.after = () => {
-      player.sendMessage("Aubury hands you a cup of tea.");
-      player.performAnimation(new Animation(829));
-      player.getPacketSender().sendSoundEffect(2401, 1, 0);
-    };
+    if (AUBURY_NPC_IDS.has(npcId) && text === "I'd love a cup of tea.") event.after = () => drinkTea(player);
+  }
+
+  function handleMenu(notice) {
+    if (AUBURY_NPC_IDS.has(notice.npcId)) offerPackageFirst(notice);
+    if (SEDRIDOR_NPC_IDS.has(notice.npcId) && notice.chosen === TOWER_OPTION) offerAfterTowerStory(notice);
+  }
+
+  /** Live offers the package above the shop (rsprox 105338, 105488, 105577); the Wiki lists it second. */
+  function offerPackageFirst(notice) {
+    const parcel = notice.options?.find((option) => option.text === PACKAGE_OPTION);
+    if (parcel) notice.options = [parcel, ...notice.options.filter((option) => option !== parcel)];
+  }
+
+  /**
+   * After the tower story live offers the teleport, who else knows it and "Thanks for the
+   * information." (rsprox 105338 tick 3645). The Wiki only writes "other options" there, which
+   * would offer the story again.
+   */
+  function offerAfterTowerStory(notice) {
+    const shown = [...(notice.options ?? []), ...(notice.history ?? []).flatMap((menu) => menu.step?.options ?? [])];
+    const [teleport, whoElse] = [TELEPORT_OPTION, WHO_ELSE_OPTION].map((text) => shown.find((option) => option.text === text));
+    if (teleport && whoElse) notice.options = [teleport, whoElse, thanksOption];
+  }
+
+  /** Sedridor's teleport menu follows the completion scroll (rsprox 105488 tick 825, 105577 tick 1119). */
+  function showMenuAfterScroll({ player, interfaceId }) {
+    if (interfaceId !== QUEST_SCROLL_INTERFACE_ID || !menuAfterScroll.has(player)) return;
+    const { npc, npcId } = menuAfterScroll.get(player);
+    menuAfterScroll.delete(player);
+    startTranscript(api, player, npcId, PAGE_RUNE_MYSTERIES, VARIANT_NOTES_DELIVER,
+      (steps) => tailAfter(steps, STEP_TAKE_NOTES), npc);
   }
 
   // Resume the actual imported conversation after interrupted handovers.
@@ -381,6 +520,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
       if (player.getInventory().isFull()) { player.sendMessage("You need a free inventory space for the talisman."); event.end = true; return; }
       player.getInventory().adds(AIR_TALISMAN_ITEM_ID, 1);
       player.setAttribute(TALISMAN_ATTRIBUTE, 1);
+      player.setAttribute(MET_WITHOUT_TALISMAN_ATTRIBUTE, 0);
       player.getPacketSender().sendVarbit(TALISMAN_VARBIT, 1);
       event.box = { items: [AIR_TALISMAN_ITEM_ID] }; return;
     }
@@ -422,6 +562,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
         } else {
           player.getInventory().adds(RESEARCH_PACKAGE_ITEM_ID, 1);
           player.setAttribute(PACKAGE_ATTRIBUTE, 1);
+          player.getPacketSender().sendVarbit(PACKAGE_VARBIT, 1);
           if (stage < STAGE_RECEIVED_PACKAGE) quest.setStage(player, STAGE_RECEIVED_PACKAGE);
         }
       }
@@ -448,6 +589,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
         } else {
           player.getInventory().adds(RESEARCH_NOTES_ITEM_ID, 1);
           player.setAttribute(NOTES_ATTRIBUTE, 1);
+          player.getPacketSender().sendVarbit(NOTES_VARBIT, 1);
           if (stage < STAGE_RECEIVED_NOTES) quest.setStage(player, STAGE_RECEIVED_NOTES);
         }
       }
@@ -459,20 +601,41 @@ module.exports = function registerRuneMysteriesQuest(api) {
       if (stage === STAGE_RECEIVED_NOTES && hasItem(player, RESEARCH_NOTES_ITEM_ID) && !player.getAttribute(DELIVERED_ATTRIBUTE)) {
         player.getInventory().deleteNumber(RESEARCH_NOTES_ITEM_ID, 1);
         player.setAttribute(DELIVERED_ATTRIBUTE, 1);
+        player.getPacketSender().sendVarbit(NOTES_GIVEN_VARBIT, 1);
       }
       return;
     }
-    // Completion follows the entire explanation, after the notes handover.
-    // Leave the transcript open: the wiki continues into Sedridor's teleport menu.
+    // Completion follows the entire explanation, after the notes handover. The chatbox
+    // closes for the scroll; the teleport menu comes back when the scroll is closed.
     if (stepId === STEP_TAKE_NOTES) {
-      if (stage === STAGE_RECEIVED_NOTES && player.getAttribute(DELIVERED_ATTRIBUTE)) quest.complete(player);
       event.handled = true;
+      event.end = true;
+      if (stage === STAGE_RECEIVED_NOTES && player.getAttribute(DELIVERED_ATTRIBUTE)) {
+        menuAfterScroll.set(player, { npc: event.npc, npcId: event.npcId });
+        quest.complete(player);
+      }
       return;
     }
   }
 
-  function restoreTalismanFlag({ player }) {
-    player.getPacketSender().sendVarbit(TALISMAN_VARBIT, Number(Boolean(player.getAttribute(TALISMAN_ATTRIBUTE)) || quest.isStarted(player)));
+  function restoreProgressVarbits({ player }) {
+    const stage = quest.getStage(player);
+    const complete = stage >= STAGE_COMPLETE;
+    const heard = player.getAttribute(HEARD_ATTRIBUTE) || [];
+    const set = new Map([
+      [TALISMAN_VARBIT, quest.isStarted(player) || player.getAttribute(TALISMAN_ATTRIBUTE)],
+      [TALISMAN_GIVE_VARBIT, stage >= STAGE_GIVEN_TALISMAN],
+      [BACKSTORY_VARBIT, stage >= STAGE_RECEIVED_PACKAGE],
+      [PACKAGE_VARBIT, stage >= STAGE_GIVEN_PACKAGE || player.getAttribute(PACKAGE_ATTRIBUTE)],
+      [KNOW_NAME_VARBIT, false],
+      [NOTES_VARBIT, complete || player.getAttribute(NOTES_ATTRIBUTE)],
+      [NOTES_GIVEN_VARBIT, complete || player.getAttribute(DELIVERED_ATTRIBUTE)],
+      [KNOW_OTHERS_VARBIT, false],
+      [TOWER_STORY_VARBIT, false],
+    ]);
+    for (const [varbitId, value] of set) {
+      player.getPacketSender().sendVarbit(varbitId, Number(Boolean(value) || heard.includes(varbitId)));
+    }
   }
 
   quest = registerQuest(api, {
@@ -485,6 +648,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
     xpRewards: [{ amount: RUNECRAFT_EXPERIENCE, label: "Runecraft" }],
     onReward: grantRunecraftExperience.bind(null, api),
     completionJingleId: 154,
+    scrollItemPosition: [78, 128], // rsprox 105488 tick 814 if_setposition
     rewardItemId: AIR_TALISMAN_ITEM_ID,
     rewardItemLabel: "An Air Talisman",
     otherRewards: ["Rune Essence Mine Access"],
@@ -497,7 +661,12 @@ module.exports = function registerRuneMysteriesQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onPlayerLogin(restoreTalismanFlag);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
+  api.onCustomEvent("interface:closed", showMenuAfterScroll);
+  api.onPlayerLogin(restoreProgressVarbits);
+  api.persistAttribute(HEARD_ATTRIBUTE, []);
+  api.persistAttribute(INFORMED_PERSTEN_ATTRIBUTE, 0);
+  api.persistAttribute(MET_WITHOUT_TALISMAN_ATTRIBUTE, 0);
   api.persistAttribute(TALISMAN_ATTRIBUTE, 0);
   api.persistAttribute(DOUBTED_ATTRIBUTE, 0);
   api.persistAttribute(PACKAGE_ATTRIBUTE, 0);

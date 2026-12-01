@@ -146,7 +146,9 @@
     "chompyKills": 4
   },
   "_questNames": "A quest reward's name (cache) to the quest's name here, where they differ.",
-  "questNames": { "Desert Treasure II": "Desert Treasure II - The Fallen Empire" },
+  "questNames": { "Desert Treasure II": "Desert Treasure II - The Fallen Empire", "Recipe for Disaster - King Awowogei": "Freeing King Awowogei" },
+  "_questRequirements": "Requirements the cache's quest table leaves out, by its quest names (Wiki 'Monkey Madness II').",
+  "questRequirements": { "Monkey Madness II": ["Recipe for Disaster - King Awowogei"] },
   "lampItem": "Event lamp",
   "_perks": "Each perk's Wiki page. bottomlessBrew.consumed: its exception list, matched as a name's start.",
   "perks": {

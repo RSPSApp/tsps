@@ -24,7 +24,7 @@
  */
 const Common = require("./Common.GridMaster");
 const Data = require("./Data.GridMaster");
-const { triggerInts } = require("../../minigames/tfa/Shared.FracturedArchive");
+const { triggerInts } = require("../../interface/widgetGroup");
 
 /** { progress: { tile: count or bit set }, claimed: { slot: choice + 1 }, flash: a tile since the grid was opened } */
 const STATE_ATTRIBUTE = "gridmaster:state";
@@ -271,10 +271,12 @@ function claim(player, slot, choice) {
   // ponytail: handed over at once, where live waits for the message box, so a logout in between loses nothing.
   giveItems(player, reward);
   if (reward.quests.length) {
-    const name = Common.DATA.questNames[reward.name] ?? reward.name;
+    // With its prerequisites, as the warning says and live does (rsprox 3274).
+    const quests = Data.questTree(Common.core.CacheDefinitions, reward.name, Common.DATA.questRequirements)
+      .map((name) => Common.DATA.questNames[name] ?? name);
     // No experience and no item rewards: none of seven recorded quest claims gave either (rsprox
     // 3274-3276, 3279).
-    Common.api.emitCustomEvent("league:complete-quests", { player, quests: [name], items: false });
+    Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false });
   }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
   sync(player);

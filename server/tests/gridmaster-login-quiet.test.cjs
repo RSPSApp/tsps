@@ -49,3 +49,24 @@ test("the thirty start quests complete without a chat or music line each", () =>
   assert.deepEqual(loud, [], "no per-quest, music or reward lines");
   assert.ok(lines.includes("We've Auto-completed 30 quests for you! Check your quest log for details"));
 });
+
+test("a played quest that announces later keeps its music line and varp (review of #7038)", () => {
+  const player = new Player(null);
+  player.setUsername("gmplayed");
+  player.setLocation(new core.Location(3221, 3219, 0));
+  const lines = [], varps = [];
+  const sender = new Proxy({}, { get: (_, key) => (...args) => {
+    if (key === "getVarbit" || key === "getVarp") return 0;
+    if (key === "sendMessage") lines.push(args[0]);
+    if (key === "sendTypedMessage") lines.push(args[1]);
+    if (key === "sendConfig") varps.push(args[0]);
+    return sender;
+  } });
+  player.getPacketSender = () => sender;
+  player.sendMessage = (text) => lines.push(text);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("The General's Shadow");
+  // As the quest does: the completion line and scroll come later, the rest at once.
+  quest.complete(player, { scroll: false, announce: false });
+  assert.ok(lines.some((text) => /unlocked a new music track.*Dogfight/.test(String(text))), `the track line: ${lines.join(" | ")}`);
+  assert.ok(varps.includes(3418), "the track's varp is sent");
+});

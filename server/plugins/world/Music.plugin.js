@@ -173,8 +173,9 @@ function unlockQuestTracks(player, questName, { silent = false } = {}) {
 }
 
 function onQuestCompleted({ player, quest, options }) {
-  // A quiet completion (a mode's auto-completed quests) unlocks without the line; "music:sync" sends the varps.
-  if (player && quest?.name) unlockQuestTracks(player, quest.name, { silent: options?.announce === false });
+  // Only a mode's quiet batch (`autoCompleted`) unlocks without the line, and "music:sync" sends the varps after it;
+  // a played quest that announces later (`announce: false` alone) keeps its line and varp.
+  if (player && quest?.name) unlockQuestTracks(player, quest.name, { silent: options?.autoCompleted === true });
 }
 
 /** Saves from before quest unlocks existed: what their completed quests should have unlocked. */

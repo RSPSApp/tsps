@@ -2648,7 +2648,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function grantReward(player, _quest, options) {
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_ARCEUUS_SPELLBOOK_UNLOCKED, 1);
-    if (options?.announce === false) return;
+    if (options?.autoCompleted === true) return;
     player.sendMessage("You can now use the new Arceuus spells and fight Yama.");
     player.sendMessage("Speak to Commander Fullore for the Book of the Dead and your antique lamps.");
   }

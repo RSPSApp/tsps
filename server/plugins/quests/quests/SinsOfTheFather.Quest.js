@@ -197,6 +197,21 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const DESMODUS_IDS = new Set([NpcIdentifiers.DESMODUS_LASIURUS]); // 9588 (world)
   const MORDAN_IDS = new Set([NpcIdentifiers.MORDAN_NIKAZSI]); // 9589 (world)
 
+  // The cast's world spawns that wander in the captures, or that none shows. Many of their talks open
+  // with the player, so they are held from then. The ones that stand still have wanderRadius 0.
+  const HELD_CAST_SPAWNS = new Set([
+    5047, 8281, 8282, 8284, 8289, // graveyard: Ivan, Kael, Vertida, Radigad, Polmafi
+    1034, 5049, 8285, 8290, // Meiyerditch hideout: Veliaf, Ivan, Radigad, Polmafi
+    9515, 9805, // under Paterdomus: Veliaf, Drezel
+    8279, 6160, // Safalaan, in and below the laboratory
+    1033, // Veliaf at Crombwick Manor
+    8293, 8294, 9589, // Darkmeyer: Maria, Ron, Mordan
+  ]);
+
+  function holdCastWhenSpokenTo({ npc }) {
+    if (HELD_CAST_SPAWNS.has(npc.getId())) npc.setFlag(api.core.NPC.HELD_WHEN_SPOKEN_TO_FLAG);
+  }
+
   const SAFALAAN_ID = NpcIdentifiers.SAFALAAN_HALLOW_2; // 8216
   const VANESCULA_ID = 9574;
   const IVAN_ID = NpcIdentifiers.IVAN_STROM; // 4440
@@ -1755,8 +1770,6 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     const { player, npcId } = event;
     const choice = choose(player, event);
     if (!choice) return false;
-    // Some of the cast wander (npc-spawns.json), and many of these talks open with the player.
-    event.npc?.setFlag?.(api.core.NPC.HELD_WHEN_SPOKEN_TO_FLAG);
     if (choice.run) {
       choice.run(player);
     } else if (choice.say) {
@@ -2302,6 +2315,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     onReward: grantReward,
   });
 
+  api.onCustomEvent("npc:added", holdCastWhenSpokenTo);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);

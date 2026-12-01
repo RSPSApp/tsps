@@ -431,22 +431,22 @@ test("Mordan before Desmodus makes no small talk, and nothing moves on", async (
 
 test("the Arboretum door: the task at 92, Desmodus's question at 94, and 104 once he is satisfied", async (t) => {
   const f = actor(t, { stage: 92, at: [3613, 3362, 0] });
-  const door = () => {
-    const request = { player: f.player, objectId: 39251, handled: false };
-    h.PM.emitCustomEvent("door:toggle", request);
-    return request;
-  };
-  const first = await h.converse(f, async () => { assert.equal(door().handled, true); tick(f); });
+  const door = () => h.clickObject(f, 39251, [3614, 3362]);
+  const standing = () => core.MapObjects.get(39251, new core.Location(3614, 3362, 0), null);
+  const first = await h.converse(f, door);
   assert.match(first[0], /What are you doing\?/);
   assert.ok(first.some((entry) => entry.includes("Mordan Nikazsi is the juvinate")), JSON.stringify(first));
   assert.equal(h.stage(f), 94);
   shut(f);
-  const second = await h.converse(f, async () => { door(); tick(f); });
+  const second = await h.converse(f, door);
   assert.match(second[0], /Did you find Mordan Nikazsi\?/);
   h.quest().setStage(f.player, 102);
   shut(f);
-  assert.equal(door().handled, false, "the door opens");
+  assert.ok(standing(), "closed until now");
+  await door();
+  tick(f, 2);
   assert.equal(h.stage(f), 104);
+  assert.ok(!standing(), "the door opens");
 });
 
 test("the guard and Ron answer while the family is held", async (t) => {

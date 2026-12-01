@@ -205,11 +205,13 @@ test("the valve says its setting in a message box with its sound, and the tree w
   assert.ok(has(f, LOGS) >= 1, "Woodcutting gives the logs");
 });
 
-test("water poured on the tree does nothing", (t) => {
+test("water poured on the tree does nothing", async (t) => {
   const f = actor(t, { stage: 110, items: [BUCKET] });
-  const event = { player: f.player, itemId: BUCKET, objectId: 37989, handled: false,
-    object: new core.GameObject(37989, new core.Location(3633, 3359, 0), 10, 0) };
-  h.PM.emitItemOnObject(event);
+  place(f, [3632, 3359]);
+  tick(f, 1);
+  const slot = f.player.getInventory().getItems().findIndex((item) => item.getId() === BUCKET);
+  await h.dispatch(f, { type: "item_on_object", itemId: BUCKET, slot, widgetId: 149 << 16, objectId: 37989, x: 3633, y: 3359 });
+  tick(f, 3);
   assert.ok(messages(f).includes("You pour water onto the tree. It doesn't do anything though."));
 });
 
@@ -722,6 +724,11 @@ test("a death in the fight leaves the items with Veliaf for 50,000", async (t) =
   await h.continueLine(f);
   tick(f);
   assert.ok(f.player.getPacketSender().isSubInterfaceOpen(602), "the retrieval interface");
+  const items = core.CacheDefinitions.getComponentId("gravestone_retrieval:items");
+  const before = messages(f).length;
+  await f.connection.dispatch([{ type: "widget_action", widgetId: items, groupId: items >>> 16, childId: items & 0xffff, slot: 0, buttonNum: 10 }]);
+  tick(f);
+  assert.ok(messages(f).length > before, "Examine answers");
   give(f, COINS);
   f.player.getInventory().add(new core.Item(COINS, 99999), false);
   const button = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");

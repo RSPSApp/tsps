@@ -34,7 +34,7 @@ Vyrewatch, door and text findings below.
   `client/tests/scene-bridge-locs.test.ts`.
 - **fixed** (2026-11-30) The cast wandered: Veliaf and Ivan walked off during talks. The 18 cast
   spawns that never move in the recordings now have `wanderRadius` 0 in `npc-spawns.json`. The rest
-  of the cast moves in them or is never seen, so it keeps its radius and is held from the moment a
+  of the cast moves in them or is never seen, so it keeps its radius and is flagged at spawn to be held from the moment a
   quest talk opens, the player's own lines included (`NPC.HELD_WHEN_SPOKEN_TO_FLAG`). A facing NPC
   already starts no new wander; the flag also stops a walk under way as the talk opens. Covered by
   `server/tests/sins-foundations.test.cjs` and `server/tests/npc-dialogue-hold.test.cjs`.

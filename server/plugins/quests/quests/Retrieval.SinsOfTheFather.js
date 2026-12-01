@@ -8,7 +8,6 @@
  * Wiki's quick guide says; nothing here covers them.
  */
 const StorageDeaths = require("../../items/storage/Events.StorageItems");
-const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const HELD_ATTRIBUTE = "sins-of-the-father:veliaf-items";
 const OWNER = "veliaf";
@@ -170,7 +169,7 @@ module.exports = function createSinsRetrieval(api, { cutscenes, inCastle, play, 
     if (!entry) return false;
     const op = event.opId ?? event.action;
     if (op === EXAMINE_OP) {
-      examineItem(player, entry.id, entry.amount);
+      core.ExaminePrice.examineItem(player, entry.id, entry.amount);
       return;
     }
     if (op !== TAKE_OP) return;

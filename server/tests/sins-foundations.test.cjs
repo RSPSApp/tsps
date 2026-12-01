@@ -209,6 +209,7 @@ test("hidden forms stay hidden, and no owner copy stands on the world cast", (t)
 test("a wandering cast member stays put while the player speaks first", async (t) => {
   const f = actor(t, { stage: 96 });
   const maria = beside(f, 8293, [3618, 3377, 0]);
+  assert.ok(maria.hasFlag(core.NPC.HELD_WHEN_SPOKEN_TO_FLAG), "from its spawn, not from a talk");
   await h.talk(f, maria);
   assert.equal(typeof f.player.getDialogueManager().getCurrent().getNpcId, "undefined", "the player opens");
   const from = maria.getLocation().clone();
@@ -220,6 +221,14 @@ test("a wandering cast member stays put while the player speaks first", async (t
   shut(f);
   turns();
   assert.equal(maria.getLocation().getX(), from.getX() + 1, "the held step is walked once the talk ends");
+});
+
+test("a standing cast member is not flagged, and talking to it changes nothing", async (t) => {
+  const f = actor(t, { stage: 0 });
+  const veliaf = beside(f, 8278, [3729, 3318, 0]);
+  await h.talk(f, veliaf);
+  assert.ok(h.shown(f));
+  assert.ok(!veliaf.hasFlag(core.NPC.HELD_WHEN_SPOKEN_TO_FLAG));
 });
 
 test("after the quest the hideout Ivan is the cache's trading form", (t) => {

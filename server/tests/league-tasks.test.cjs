@@ -1154,3 +1154,14 @@ test("a credited solo trigger counts the encounter's report, not the death-blow 
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Royal Titans"], count: 1, credited: true, solo: true }), false);
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Callisto"], count: 1, solo: true }), true, "a death's solo stays a blow condition");
 });
+
+test("Demonic Pacts' first level 5 and 10 count Agility, which its characters start at 1", () => {
+  worldLeague = 6;
+  const pacts = character("pacts-agility");
+  worldLeague = 4;
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-5"), "the starting Runecraft 5 does not count");
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "nor Hitpoints 10");
+  levelUp(pacts, Skill.AGILITY, 30);
+  assert.ok(completed(pacts).includes("achieve-your-first-level-5"));
+  assert.ok(completed(pacts).includes("achieve-your-first-level-10"));
+});

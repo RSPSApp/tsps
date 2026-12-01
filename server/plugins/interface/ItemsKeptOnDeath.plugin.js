@@ -136,8 +136,10 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       makesGrave = itemGrave.makesGrave;
     }
     const tradeable = item.isPlayerTradeable();
+    // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
+    const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
     const lostOnDeath = !protectedItems.has(item)
-      && (tradeable || item.isLostOnDeath() || makesGrave || lostToPvpKiller(item, settings));
+      && (modeLoses || tradeable || item.isLostOnDeath() || makesGrave || lostToPvpKiller(item, settings));
     items.push({
       slot: items.length,
       itemId: item.getId(),

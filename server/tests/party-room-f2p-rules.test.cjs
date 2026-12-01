@@ -161,11 +161,14 @@ test('new free player can inspect the chest but cannot donate before account req
   const QuestRuntime = require('../plugins/quests/QuestRuntime');
   for (const quest of QuestRuntime.getRegisteredQuests()) {
     if ((Number(player.getAttribute('quest.points')) || 0) >= 10) break;
-    if (!(quest.questPoints > 0) || quest.onReward || quest.rewardItemId !== undefined ||
-        (quest.varpId === undefined && quest.varbitId === undefined)) continue;
+    // Rewards included: too few quests lack an onReward to reach 10 points without them.
+    if (!(quest.questPoints > 0) || (quest.varpId === undefined && quest.varbitId === undefined)) continue;
     quest.complete(player, { experience: false, scroll: false, announce: false });
   }
   assert.ok(Number(player.getAttribute('quest.points')) >= 10, 'real quest completion produces points');
+  inventory.resetItems().adds(995, 100); // drop what the rewards gave, back to the 100 coins on offer
+  player.getPacketSender().sendInterfaceRemoval(); // a reward may have closed or covered the chest
+  await openChest(player);
   assert.ok(player.getSkillManager().getTotalLevel() < 100, 'control starts below total level 100');
   await offerCoins(player);
   assert.equal(inventory.getAmount(995), 100, 'total level is still required');

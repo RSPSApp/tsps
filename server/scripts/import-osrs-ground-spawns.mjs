@@ -48,11 +48,6 @@ const OWNED_EXACT = new Map([
   ["532:1475:9498:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["532:1477:9499:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["532:1478:9497:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
-  ...[[3110,2430],[3118,2419],[3119,2443],[3102,2415],[3115,2407],[3131,2398]]
-    .map(([x,y]) => [String(31393)+":"+x+":"+y+":0", "TroubledTortugans.Quest.js stage-owned materials"]),
-  ...[[3161,2389],[3168,2388],[3179,2384],[3190,2379],[3191,2383],[3197,2376]]
-    .map(([x,y]) => [String(31395)+":"+x+":"+y+":0", "TroubledTortugans.Quest.js stage-owned materials"]),
-  ["401:2962:2600:0", "TroubledTortugans.Quest.js stage-owned seaweed"],
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],

@@ -895,6 +895,8 @@
     "14180": {"name": "Judge of Yama", "anims": {"attack": 69, "block": -1, "death": 9042}, "deathTicks": 5},
     "14707": {"name": "Doom of Mokhaiotl", "anims": {"attack": 12406, "block": -1, "death": 12422, "spawn": 12418}},
     "14708": {"name": "Doom of Mokhaiotl (Shielded)", "anims": {"attack": 12406, "block": -1, "death": 12422}},
+    "14420": {"name": "Earthen Nagua", "anims": {"attack": 12291, "block": -1, "death": 12295}, "deathTicks": 4, "$comment": "rsprox 3234 and 1162: hits play no animation. npc_djinn_earth01_reinforce01 (12293), seen on the hit that reinforces it, is not a block animation. deathTicks: the 4 recorded for this death animation on 14421, for a Weakened one"},
+    "14421": {"name": "Earthen Nagua", "anims": {"attack": 12292, "block": -1, "death": 12295}, "$comment": "rsprox 3234 and 1162: the Reinforced form's attack and death; hits play no animation"},
     "14709": {"name": "Doom of Mokhaiotl (Burrowed)", "anims": {"attack": 12406, "block": -1, "death": 12422}},
     "14710": {"name": "Demonic larva", "anims": {"block": -1, "death": 12459, "spawn": 12458}},
     "14711": {"name": "Demonic range larva", "anims": {"block": -1, "death": 12459, "spawn": 12458}},

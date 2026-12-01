@@ -77,7 +77,7 @@ function availableOnWorld(recipe) {
 /** Whether the player can make the recipe; says why not when it is members-only here or the level is too low. */
 function canMake(player, recipe) {
   if (!availableOnWorld(recipe)) {
-    player.sendMessage(FreeToPlay.ITEM_MESSAGE);
+    FreeToPlay.refuseItem(player);
     return false;
   }
   if (Common.level(player) >= recipe.level) return true;

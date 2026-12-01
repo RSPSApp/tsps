@@ -15110,7 +15110,7 @@
   {"level":0,"name":"Ima","x":3329,"y":3234,"id":3346},
   {"level":0,"name":"Jadid","x":3359,"y":3222,"id":3348},
   {"level":0,"name":"Sabeil","x":3360,"y":3242,"id":3347},
-  {"level":0,"name":"Jeed","x":3361,"y":3242,"id":3351},
+  {"level":0,"name":"Jeed","x":3367,"y":3219,"id":3351,"wanderRadius":5},
   {"level":0,"name":"Captain Daerkin","x":3362,"y":3222,"id":2570},
   {"level":0,"name":"Afrah","x":3385,"y":3204,"id":3350},
   {"level":1,"name":"Moss warrior","x":3665,"y":8990,"id":8014},

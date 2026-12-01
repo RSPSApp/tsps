@@ -254,7 +254,7 @@ test('the Peak eyrie\'s eagles fly out to their eyrie; the far ones only fly bac
   assert.equal(Flight.destination(npc(1487, 3200, 3200)), null, 'a Desert eagle elsewhere is not the Peak\'s');
 });
 
-test('a flight as live plays it, tick by tick (t2828-2835, t2905-2913, t2955-2963, t2965-2972)', () => {
+test('a flight as live plays it, tick by tick: Peak to polar (t2828-2835; jungle t2965-2972 the same)', () => {
   const player = fakePlayer();
   Flight.fly(player, npc(1489, 2026, 4963, 3));
   // The lasso, 5 cycles in, and its sound; no line.
@@ -276,6 +276,31 @@ test('a flight as live plays it, tick by tick (t2828-2835, t2905-2913, t2955-296
   advance(1);
   assert.deepEqual(player.closes, [7], 'the overlay closes a tick on');
   assert.equal(player.blocked, false, 'and the player is let go');
+});
+
+test('the fade back and release depend on where the flight lands: the Peak a tick later, the desert a tick sooner', () => {
+  // [eagle, move tick, fade back tick, release tick], counted from the lasso as the capture's flights are.
+  for (const [eagle, label, back, release] of [
+    [npc(1493, 2730, 10202), 'polar to Peak (t2905-2913)', 7, 8],
+    [npc(1491, 3422, 9570), 'desert to Peak (t2955-2963)', 7, 8],
+    [npc(1487, 2019, 4957, 3), 'Peak to desert (t2920-2926)', 5, 6],
+    [npc(1488, 2024, 4960, 3), 'Peak to jungle (t2965-2972)', 6, 7],
+  ]) {
+    now = 0;
+    const player = fakePlayer();
+    Flight.fly(player, eagle);
+    advance(4);
+    assert.equal(player.fades.length, 1, label + ': only the fade out by the move');
+    advance(back - 4);
+    assert.deepEqual(player.fades.at(-1), [back, [0, 0, 0, 255, 25]], label + ': fade back');
+    assert.equal(player.blocked, true, label);
+    advance(release - back - 1);
+    assert.deepEqual(player.closes, [], label + ': not let go yet');
+    advance(1);
+    assert.deepEqual(player.closes, [release], label + ': overlay closed');
+    assert.equal(player.blocked, false, label + ': let go');
+    tasks = [];
+  }
 });
 
 test('the quest must be complete, and a rope carried', () => {

@@ -33,6 +33,16 @@ function destinationEyrie(npc) {
   return outbound ? outbound[0] : null;
 }
 
+/** The flight's fades and release: the common schedule, with its landing eyrie's own timing where it differs. */
+function schedule(flight, eyrie) {
+  const landing = flight.arrivals?.[eyrie] ?? {};
+  return {
+    fadeOut: flight.fadeOut,
+    fadeIn: { ...flight.fadeIn, after: landing.fadeInAfter ?? flight.fadeIn.after },
+    endAfter: landing.endAfter ?? flight.endAfter,
+  };
+}
+
 function fly(player, npc) {
   const to = destination(npc);
   if (!to) return false;
@@ -57,7 +67,7 @@ function fly(player, npc) {
     player.performAnimation(new Animation(-1));
     Common.api.emitCustomEvent("eagle-transport:arrived", { player, eyrie, to });
     if (toDesert) Common.api.emitCustomEvent("diary:task", { player, diary: "desert", task: "travel-to-the-desert-via-eagle" });
-  }, { fadeOut: flight.fadeOut, fadeIn: flight.fadeIn, endAfter: flight.endAfter });
+  }, schedule(flight, eyrie));
   return true;
 }
 

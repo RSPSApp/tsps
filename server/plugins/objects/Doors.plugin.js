@@ -85,6 +85,7 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   SHIPYARD_GATE_LEFT_OPEN: 1566, // same non-mirrored gate model as 2438, with no options
   SHIPYARD_GATE_RIGHT_OPEN: 1565, // same mirrored gate model as 2439, with no options
   GRUM_DOOR_OPEN: 1542, // Grum's Gold Exchange; capture 465
+  HANDELMORT_DOOR_OPEN: 1542, // inactiveposhdoor: Handelmort Mansion's doors; Tribal Totem capture 106061
   PIP_MAUSOLEUM_GATE_OPEN: 3446, // inacpip_underground_door; Priest in Peril capture 2026-11-02
   // inactivetempledoorl/r: Paterdomus' large doors open onto them (Priest in Peril capture 2026-11-02
   // ticks 10845, 10980); inactive_pipprisondoor: Drezel's cell gate (capture 2026-10-17 ticks 1312, 1315).
@@ -1478,6 +1479,33 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       carry: true,
       closeTicks: 2,
       openSoundId: 2410,
+    }),
+    // Handelmort Mansion's front door and KURT combination door (Tribal Totem; rsprox local 106061 ticks
+    // 16226-16228 and 16463-16465): inviswall 38848 in the doorway, inactiveposhdoor (1542) on the tile
+    // beside it and door_open (62); the player walks over and the door is back two ticks later.
+    // TribalTotem.Quest locks the front door from outside and the other until its code is entered
+    // (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_101, 2635, 3321, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2635, 3321, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.HANDELMORT_DOOR_OPEN, 2635, 3322, 0, 2],
+      ],
+      crossY: 3322,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    Object.freeze({
+      closed: [[O.DOOR_100, 2634, 3323, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2634, 3323, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.HANDELMORT_DOOR_OPEN, 2633, 3323, 0, 1],
+      ],
+      crossX: 2634,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
     }),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a

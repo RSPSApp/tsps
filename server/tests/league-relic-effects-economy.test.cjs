@@ -707,7 +707,12 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   plant(player, patch, seed);
   assert.equal(state.status, "growing", "manual seed planting completed");
   const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
-  const xp = player.getSkillManager().getExperience(Skill.FARMING);
+  const skill = player.getSkillManager(), xp = skill.getExperience(Skill.FARMING), awardCalls = [], realAward = skill.addExperiences.bind(skill);
+  const crop = Data.CROPS.get("BELLADONNA");
+  const pickGate = PluginManager.emitCanGainExperience(player, Skill.FARMING, crop.harvest);
+  const plantGate = PluginManager.emitCanGainExperience(player, Skill.FARMING, crop.plant);
+  const applied = (base, gate) => Math.floor(base * GameConstants.EXPERIENCE_MULTIPLIER * gate.multiplier * 10 + 1e-6) / 10;
+  t.mock.method(skill, "addExperiences", (which, xpAmount) => { awardCalls.push([which, xpAmount]); return realAward(which, xpAmount); });
   const grown = { player, ms: 8 * 60 * 60 * 1000, handledBy: [] };
   Patches.advanceTime(grown);
   const next = farm.patches[Data.patchKey(patch)];
@@ -716,7 +721,9 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(next.status, "growing", "replanted");
   assert.equal(next.compost, 3, "with ultracompost");
   assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
-  assert.ok(player.getSkillManager().getExperience(Skill.FARMING) > xp, "harvest XP");
+  // One harvest award (not one per nightshade) and the pending planting XP, once each at native base rates.
+  assert.deepEqual(awardCalls, [[Skill.FARMING, crop.harvest], [Skill.FARMING, crop.plant]]);
+  assert.equal(Math.round((skill.getExperience(Skill.FARMING) - xp) * 10), Math.round((applied(crop.harvest, pickGate) + applied(crop.plant, plantGate)) * 10));
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 

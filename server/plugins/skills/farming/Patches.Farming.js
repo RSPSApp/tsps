@@ -1298,7 +1298,6 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         const level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
         const attas = Model.activeAnima(farm, Date.now()) === "ATTAS";
         const tab = player.getBank(core.Bank.getTabForItem(player, crop.produce));
-        // A flower is one pick of several; the others come one at a time until the patch's lives run out.
         // Wiki (Overgrown): "The Belladonna patch will be replanted, but not yield Nightshade."
         if (crop.type === "BELLADONNA") {
             credited = true;
@@ -1306,6 +1305,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
             state.lives = 0;
             break;
         }
+        // A flower is one pick of several; the others come one at a time until the patch's lives run out.
         const amount = crop.type === "FLOWER" ? flowerYield(player, crop, level, attas) : 1;
         const item = new core.Item(crop.produce, amount);
         if (tab.getAddableAmount(item) < amount) {

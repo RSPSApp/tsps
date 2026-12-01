@@ -97,7 +97,13 @@ function makePlayer() {
     handleResume: noop,
     reset: () => { boxes = []; },
   };
-  const movementQueue = { reset: noop, setBlockMovement: value => log.push(['blockMovement', value]) };
+  let held = false, holds = 0;
+  const movementQueue = {
+    reset: noop,
+    setBlockMovement: value => { held = value; holds++; log.push(['blockMovement', value]); },
+    getBlockMovementGeneration: () => holds,
+    isMovementBlocked: () => held,
+  };
   return {
     attrs, items, bankItems, messages, moves, log, drops, xp, varbits, chat,
     setFull(value) { full = value; },
@@ -121,6 +127,7 @@ function makePlayer() {
     getDialogueManager: () => dialogueManager,
     getLocation: () => location,
     getMovementQueue: () => movementQueue,
+    getHitpoints: () => 10,
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: animation => log.push(['animation', animation.getId()]),
     performGraphic: graphic => log.push(['graphic', graphic.getId()]),
@@ -322,6 +329,41 @@ test('the block teleport casts for four ticks: to the depot before delivery, int
   runTasks();
   assert.equal(interrupted.moves.length, 0, 'another teleport during the cast wins');
   assert.equal(h.quest.getStage(interrupted), 3);
+});
+
+test('a death during the cast keeps its movement hold and leaves the player where they are', () => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerDeathTask } = require('../dist/game/task/impl/PlayerDeath');
+  const h = harness();
+  const sender = new Proxy({}, { get: () => () => sender });
+  const cast = () => {
+    const p = new Player(null);
+    p.setIndex(7701);
+    p.getPacketSender = () => sender;
+    p.isRegistered = () => true;
+    p.setLocation(new core.Location(2682, 3326, 0));
+    h.quest.setStage(p, 3);
+    castTeleport(h, p);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), true);
+    return p;
+  };
+  const unmoved = p => {
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2682, 3326]);
+    assert.equal(h.quest.getStage(p), 3);
+  };
+
+  // The death task's first tick takes its own hold; the player is still on the cast tile.
+  const dying = cast();
+  new PlayerDeathTask(dying).execute();
+  runTasks();
+  unmoved(dying);
+  assert.equal(dying.getMovementQueue().isMovementBlocked(), true, 'the death still holds the player');
+
+  // Out of hitpoints before the death task has run: no move either.
+  const slain = cast();
+  slain.getHitpoints = () => 0;
+  runTasks();
+  unmoved(slain);
 });
 
 test('the locked front door and the KURT combination door use the cache ids and tiles', () => {

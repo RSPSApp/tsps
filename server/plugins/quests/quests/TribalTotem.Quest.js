@@ -313,13 +313,17 @@ module.exports = function registerTribalTotemQuest(api) {
       player.getPacketSender().sendProjectile(npc.getLocation(), from, 0, 100, CAST_PROJECTILE, 31, 31, player, 61, 16, 128);
     }
     player.performGraphic(new api.core.Graphic(IMPACT_GRAPHIC, 100, 124));
-    player.getMovementQueue().reset();
-    player.getMovementQueue().setBlockMovement(true);
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
     later(player, TELEPORT_TICKS, () => {
       busy.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
-      // Another teleport or a death during the cast wins.
-      if (!player.getLocation().equals(from)) return;
+      // A death or another hold during the cast took the movement over: leave it and stay put.
+      if (queue.getBlockMovementGeneration() !== hold) return;
+      queue.setBlockMovement(false);
+      // So does running out of hitpoints, or having been moved elsewhere.
+      if (player.getHitpoints() <= 0 || !player.getLocation().equals(from)) return;
       player.moveTo(tileLocation(delivered ? MANSION_LANDING_TILE : DEPOT_LANDING_TILE));
       if (delivered && quest.getStage(player) === STAGE_DELIVERED) quest.setStage(player, STAGE_IN_MANSION);
     });

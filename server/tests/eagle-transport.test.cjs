@@ -87,7 +87,7 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
   let tile = loc(x, y, z);
   const items = new Map(rope ? [[954, 1]] : []);
   const player = {
-    messages: [], spam: [], boxes: [], attributes: {}, varbits: {}, anims: [], animDelays: [], blocked: false, overlays: 0, forced: null,
+    messages: [], spam: [], boxes: [], attributes: {}, varbits: {}, anims: [], animDelays: [], blocked: false, overlays: 0, forced: null, fades: [], closes: [], sounds: [],
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
@@ -105,9 +105,10 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
     getDialogueManager: () => ({ startDialogues: (chain) => player.boxes.push(chain) }),
     getPacketSender: () => ({
       sendVarbit: (id, v) => { player.varbits[id] = v; },
-      sendSubInterface: () => { player.overlays++; },
+      sendSubInterface: (uid, id, type, opts) => { player.overlays++; player.fades.push([now, opts?.postScripts?.[0]?.args]); },
+      sendSoundEffect: (id, loops, delay) => player.sounds.push([id, loops, delay]),
       sendTypedMessage: (type, text) => player.spam.push([type, text]),
-      closeSubInterface: () => {},
+      closeSubInterface: () => { player.closes.push(now); },
     }),
     getInventory: () => ({
       contains: (id) => (items.get(id) ?? 0) > 0,
@@ -130,7 +131,7 @@ test('every id resolves from the cache', () => {
   assert.deepEqual([locs.feldipDrop, locs.rellekkaDrop, locs.uzerDrop], [19760, 19763, 19792], "the eyries' big (4x2) openings");
   assert.equal(objs.rope, 954);
   assert.equal(varbits.quest, 2780);
-  assert.equal(seqs.lasso, 2910);
+  assert.equal(seqs.lasso, 5210, 'swing_lasso, as every recorded flight');
   assert.deepEqual([seqs.push, seqs.dropChat], [5311, 576]);
   // The far eyries' own eagles show only at eaglepeak_quest 40, which the quest plugin never sends.
   for (const id of [1491, 1492, 1493]) {
@@ -155,7 +156,7 @@ test('a second click mid-flight does nothing; dying on the way is left to the de
   Flight.fly(player, npc(1488, 2023, 4961, 3));
   Flight.fly(player, npc(1488, 2023, 4961, 3));
   assert.equal(player.anims.length, 1, 'no second lasso');
-  assert.equal(player.messages.length, 1);
+  assert.equal(player.messages.length, 0, 'no line: live sends none');
   player.dead = true;
   flush();
   assert.deepEqual(at(player), [2022, 4960, 3], 'not moved');
@@ -232,24 +233,49 @@ test("the vine cannot consume an item or save growth before Eagles' Peak is comp
 
 test('the Peak eyrie\'s eagles fly out to their eyrie; the far ones only fly back to the Peak', () => {
   const cases = [
-    [npc(1487, 2019, 4957, 3), [3425, 9569, 0]],
-    [npc(1488, 2023, 4961, 3), [2520, 9325, 0]],
-    [npc(1489, 2026, 4963, 3), [2724, 10214, 0]],
-    [npc(1491, 3422, 9568), [2022, 4960, 3]],
-    [npc(1492, 2516, 9322), [2022, 4960, 3]],
-    [npc(1493, 2727, 10217), [2022, 4960, 3]],
+    // The capture's landings: t2924, t2969, t2832, then the Peak's t2959 and t2909.
+    [npc(1487, 2019, 4957, 3), [3426, 9568, 0]],
+    [npc(1488, 2023, 4961, 3), [2520, 9322, 0]],
+    [npc(1489, 2026, 4963, 3), [2731, 10205, 0]],
+    [npc(1491, 3422, 9568), [2026, 4959, 3]],
+    [npc(1492, 2516, 9322), [2026, 4959, 3]],
+    [npc(1493, 2727, 10217), [2026, 4959, 3]],
   ];
   for (const [eagle, to] of cases) {
     const player = fakePlayer();
     assert.equal(Flight.fly(player, eagle), true);
     assert.deepEqual(player.anims, [Common.ids.seqs.lasso]);
     assert.equal(player.blocked, true, 'no walking off mid-flight');
-    flush();
+    advance(8);
     assert.deepEqual(at(player), to);
     assert.equal(player.blocked, false);
     assert.equal(player.items.get(954), 1, 'the rope is kept');
   }
   assert.equal(Flight.destination(npc(1487, 3200, 3200)), null, 'a Desert eagle elsewhere is not the Peak\'s');
+});
+
+test('a flight as live plays it, tick by tick (t2828-2835, t2905-2913, t2955-2963, t2965-2972)', () => {
+  const player = fakePlayer();
+  Flight.fly(player, npc(1489, 2026, 4963, 3));
+  // The lasso, 5 cycles in, and its sound; no line.
+  assert.deepEqual([player.anims, player.animDelays, player.sounds, player.messages], [[5210], [5], [[2629, 1, 0]], []]);
+  assert.deepEqual(player.fades, [], 'no fade yet');
+  advance(3);
+  assert.deepEqual(player.fades, [[3, [0, 255, 0, 0, 15]]], 'the fade out three ticks on, over 15 cycles');
+  assert.deepEqual(at(player), [2022, 4960, 3]);
+  advance(1);
+  assert.deepEqual(at(player), [2731, 10205, 0], 'the move a tick later');
+  assert.equal(player.anims.at(-1), -1, 'the lasso stops with it');
+  assert.equal(player.blocked, true);
+  advance(1);
+  assert.equal(player.fades.length, 1);
+  advance(1);
+  assert.deepEqual(player.fades.at(-1), [6, [0, 0, 0, 255, 25]], 'back two ticks after the move, over 25 cycles');
+  assert.equal(player.blocked, true);
+  assert.deepEqual(player.closes, []);
+  advance(1);
+  assert.deepEqual(player.closes, [7], 'the overlay closes a tick on');
+  assert.equal(player.blocked, false, 'and the player is let go');
 });
 
 test('the quest must be complete, and a rope carried', () => {
@@ -533,7 +559,7 @@ test('eagle arrival preserves the shared event and credits Desert only after arr
     const player = fakePlayer();
     Flight.fly(player, eagle);
     assert.deepEqual(events, [], 'starting a flight awards nothing');
-    flush();
+    advance(8);
     assert.deepEqual(events.map((event) => event.name), desert ? ['eagle-transport:arrived', 'diary:task'] : ['eagle-transport:arrived']);
     assert.equal(events[0].payload.player, player);
     assert.deepEqual(events[0].payload.to, to);

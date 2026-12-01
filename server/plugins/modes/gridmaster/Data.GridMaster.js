@@ -103,7 +103,8 @@ function questTree(CacheDefinitions, name, missing = {}) {
   const rows = CacheDefinitions.getDbTableRows(CacheDefinitions.getDbTableId("quest"));
   const named = (wanted) => rows.find((row) => column(row, QUEST.displayname)[0] === wanted);
   const root = named(name);
-  if (!root) return [name];
+  // Not silently: a reward named differently from its quest would complete the quest alone.
+  if (!root) throw new Error(`Grid Master: the cache's quest table has no quest named ${name}`);
   const order = [];
   const seen = new Set();
   const visit = (row) => {

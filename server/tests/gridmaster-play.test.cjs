@@ -415,11 +415,27 @@ test("a claimed quest completes without item rewards, as live", () => {
   hooks.emitted.length = 0;
   assert.equal(Grid.claim(player, slot, 0), true);
   const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests").payload;
-  assert.deepEqual([quests.quests[0], quests.items], ["Monkey Madness II", false]);
+  assert.deepEqual([quests.quests[0], quests.items, quests.announce], ["Monkey Madness II", false, false]);
   // The list completes in reverse: a requirement comes after what needs it.
   const at = (name) => quests.quests.indexOf(name);
   assert.ok(at("Freeing King Awowogei") > 0 && at("Monkey Madness I") > at("Freeing King Awowogei"), `the rescue the cache leaves out: ${quests.quests}`);
   assert.ok(at("Monkey Madness I") > 0, `prerequisites too: ${quests.quests}`);
   assert.ok(at("The Grand Tree") > at("Monkey Madness I"), "a requirement's own requirement completes first");
   assert.equal(new Set(quests.quests).size, quests.quests.length);
+});
+
+test("every quest reward claims its quest's prerequisites too, the renamed Desert Treasure II among them", () => {
+  const player = makePlayer();
+  nearBank = true;
+  for (let id = 0; id < grid.tiles.length; id++) finish(player, id);
+  const claimed = [];
+  grid.slots.forEach((choices, slot) => choices?.forEach((reward, choice) => {
+    if (!reward.quests.length) return;
+    hooks.emitted.length = 0;
+    const [claim] = [Grid.claim(player, slot, choice)];
+    const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests")?.payload.quests;
+    claimed.push([reward.name, claim, quests?.length]);
+    if (reward.name === "Desert Treasure II") assert.ok(quests.includes("Desert Treasure I"), `${quests}`);
+  }));
+  assert.ok(claimed.length > 5, JSON.stringify(claimed));
 });

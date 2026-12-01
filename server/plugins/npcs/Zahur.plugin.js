@@ -86,6 +86,17 @@ function cleanAll(player, npcId) {
   if (cleaned > 0) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "have-the-nardah-herbalist-clean-a-herb-for-you" });
 }
 
+/** Talk-to offers herb cleaning as a choice as well as the right-click Clean option. */
+function onDialogueChoice(event) {
+  const { player, npcId, option } = event;
+  if (npcId !== core.NpcIdentifiers.ZAHUR || option !== "Please clean all my herbs.") return;
+  event.end = true;
+  if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < COST) {
+    say(player, npcId, `I'll want ${COST} coins to clean each herb.`, "chatneu1");
+    return;
+  }
+  cleanAll(player, npcId);
+}
 function cleanHerbs(event) {
   const { player, npcId } = event;
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < COST) {
@@ -190,5 +201,6 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     api.onNpcInteraction("Zahur", { "Make unfinished potion(s)": makeUnfinished, Clean: cleanHerbs });
+    api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
   },
 };

@@ -1651,8 +1651,10 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   Thorns and reflect, and Dinh's bulwark by its bulwark weapon interface, so the "Crate of
   shields" prop is not one; min-hit pacts act only on hits past accuracy (a miss stays 0, as
   237/01098 shows; a landed hit is at least the minimum even above the max hit, as it shows too: 3
-  at Strength 1); the fire burn bounce
-  uses Burning claws' burn; a Regenerate proc saves the whole cast's runes; the crossbow pact's
+  at Strength 1); the fire burn is
+  Burning claws' burn, and the fire spell's bounce (its projectile from the target to up to two
+  neighbours, 2 ticks: rsprox 4086 t4164-4167) rolls its own accuracy and damage and does not
+  bounce again; a Regenerate proc saves the whole cast's runes; the crossbow pact's
   echo chance is a roll of its own; the two-handed melee echo rolls only on an accurate, damaging
   hit (the text's "when hitting") and takes the crossbow echo pact's chance, as it counts as a
   bow, crossbow and thrown attack; chinchompas (category 7) count as thrown weapons; a pact

@@ -1133,6 +1133,40 @@ test("Defeat Nex Solo: a private fight without anyone's help credits the solo ta
   assert.ok(!completed(death).includes("defeat-nex-solo"));
 });
 
+test("a death another player damaged credits no Ironman's task", (t) => {
+  const [killer, other] = [demonicPacts("shared-kill-a"), demonicPacts("shared-kill-b")];
+  const die = (damagers) => hooks.onNpcDeath({ killer, damagers, npc: npc("Giant Mole"), npcId: 5779, location: { x: 0, y: 0, z: 0 } });
+  // The Ironman plugin's answer, off again after.
+  const answers = custom["ironman:mode"];
+  let mode = "ironman";
+  custom["ironman:mode"] = [(query) => { query.mode = mode; }];
+  t.after(() => { custom["ironman:mode"] = answers; });
+  die([killer, other]);
+  assert.ok(!completed(killer).includes("defeat-the-giant-mole"), "the top damager had help");
+  assert.ok(!completed(other).includes("defeat-the-giant-mole"));
+  die([killer]);
+  assert.ok(completed(killer).includes("defeat-the-giant-mole"), "alone it counts");
+  mode = "none";
+  const main = demonicPacts("shared-kill-not-iron");
+  hooks.onNpcDeath({ killer: main, damagers: [main, other], npc: npc("Giant Mole"), npcId: 5779, location: { x: 0, y: 0, z: 0 } });
+  assert.ok(completed(main).includes("defeat-the-giant-mole"), "not an Ironman: a shared kill still counts");
+});
+
+test("a shared group-boss kill still credits an Ironman (Wiki, Ironman Mode)", (t) => {
+  const answers = custom["ironman:mode"];
+  custom["ironman:mode"] = [(query) => { query.mode = "ironman"; }];
+  t.after(() => { custom["ironman:mode"] = answers; });
+  const other = demonicPacts("group-boss-helper");
+  for (const [boss, id] of [["Nex", "defeat-nex"], ["Yama", "defeat-yama-1-time"], ["Zalcano", "defeat-zalcano"],
+    ["The Nightmare", "defeat-the-nightmare"], ["Callisto", "defeat-callisto-150-times"]]) {
+    const killer = demonicPacts(`group-boss-${id}`);
+    assert.ok(catalog.leagues["6"].tasks.some((entry) => entry.id === id), id);
+    hooks.onNpcDeath({ killer, damagers: [killer, other], npc: npc(boss), npcId: -1, location: { x: 0, y: 0, z: 0 } });
+    const progress = killer.getAttribute("league:task-kills") ?? {};
+    assert.ok(completed(killer).includes(id) || progress[id] === 1, `${boss}: ${JSON.stringify(progress)}`);
+  }
+});
+
 test("Create an Amulet of Blood Fury: the shard-on-fury creation completes it in every league (#6854)", () => {
   for (const [league, make] of [["4", (name) => character(name)], ["6", demonicPacts]]) {
     assert.ok(catalog.leagues[league].tasks.some((entry) => entry.id === "create-an-amulet-of-blood-fury"), `league ${league} has the task`);

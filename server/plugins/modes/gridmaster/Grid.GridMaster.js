@@ -272,11 +272,12 @@ function claim(player, slot, choice) {
   giveItems(player, reward);
   if (reward.quests.length) {
     // With its prerequisites, as the warning says and live does (rsprox 3274).
-    const quests = Data.questTree(Common.core.CacheDefinitions, reward.name, Common.DATA.questRequirements)
+    const root = Common.DATA.questNames[reward.name] ?? reward.name;
+    const quests = Data.questTree(Common.core.CacheDefinitions, root, Common.DATA.questRequirements)
       .map((name) => Common.DATA.questNames[name] ?? name);
     // No experience and no item rewards: none of seven recorded quest claims gave either (rsprox
     // 3274-3276, 3279).
-    Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false });
+    Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false, announce: false });
   }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
   sync(player);

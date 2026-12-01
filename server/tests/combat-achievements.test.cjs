@@ -217,6 +217,7 @@ test("kill counts: the Nightmare, Phosani's Nightmare and the Hueycoatl count on
     ["Nightmare, The", "The Nightmare", "The Nightmare"],
     ["Phosani's Nightmare", "Phosani's Nightmare", "Phosani's Nightmare"],
     ["Hueycoatl, The", "The Hueycoatl", "Hueycoatl, The"],
+    ["Zalcano", "Zalcano", "Zalcano"],
   ]) {
     const player = createPlayer();
     const monster = Data.monsterNamed(monsterName);

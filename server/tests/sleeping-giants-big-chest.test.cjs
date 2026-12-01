@@ -55,7 +55,7 @@ function startIntro(t) {
   });
   PM.emitCustomEvent("npc-dialogue:hook", { player: p, hook: "quest:sleeping-giants:start" });
   PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId: core.NpcIdentifiers.KOVAC, stepId: "Y4oYGg", kind: "dialogue" });
-  core.World.process();
+  ticks(3); // the fade out, then the cutscene two ticks later
   return { p, strings };
 }
 
@@ -65,10 +65,16 @@ function chestFor(p) {
   return core.ObjectManager.objectsAt(at).find((o) => o.getPrivateArea() && o.getPrivateArea() === p.getPrivateArea() && o.getType() === 10);
 }
 
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.World.process();
+}
+
 function endIntro(p) {
   const line = { player: p, npcId: core.NpcIdentifiers.KOVAC, text: "We fix tools...", step: { type: "line", speaker: "Kovac", text: "We fix tools..." }, after: null };
   PM.emitCustomEvent("npc-dialogue:line", line);
+  line.before();
   line.after();
+  ticks(5); // fade out, the workshop back, fade in
 }
 
 function click(p, object, option) {
@@ -111,12 +117,14 @@ test("Big chest: Inspect plays the big-chest lines", (t) => {
   assert.ok(strings.includes("Kovac, where did you get this chest from?"), "the player asks first");
 });
 
-test("a relog mid-introduction gets the Big chest, not the optionless cutscene chest", (t) => {
+test("a relog mid-introduction plays the introduction again", (t) => {
   const { p } = startIntro(t);
   assert.equal(chestFor(p)?.getId(), CUTSCENE_CHEST, "the cutscene's chest while the scene plays");
   PM.emitPlayerLogout({ player: p, username: p.getUsername() });
   p.setLocation(new core.Location(3368, 11485, 0));
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
   assert.ok(p.getPrivateArea(), "back in the workshop");
-  assert.equal(chestFor(p)?.getId(), BIG_CHEST, "no scene runs after the relog");
+  assert.equal(chestFor(p)?.getId(), CUTSCENE_CHEST, "the cutscene runs again");
+  endIntro(p);
+  assert.equal(chestFor(p)?.getId(), BIG_CHEST);
 });

@@ -43,6 +43,13 @@ function interval(request) {
   if (withTool(request.player)) request.ticks -= effect.ticksFaster;
 }
 
+/** Tempoross loops use skills:action-interval instead of Fishing's regular interval event. */
+function temporossInterval(request) {
+  if (request.skill === core.Skill.FISHING && request.kind === "tempoross" && withTool(request.player)) {
+    request.ticks -= effect.ticksFaster;
+  }
+}
+
 /** The catch goes to the bank, cooked half the time when the harpoon says so. */
 function gather(request) {
   const { player, itemId, amount } = request;
@@ -112,6 +119,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("fishing:attempt", secondChance);
   api.onCustomEvent("fishing:tool", tool);
   api.onCustomEvent("fishing:interval", interval);
+  api.onCustomEvent("skills:action-interval", temporossInterval);
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
   api.onCustomEvent("cooking:burn", neverBurns);

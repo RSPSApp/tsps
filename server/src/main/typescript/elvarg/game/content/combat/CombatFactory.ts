@@ -2044,6 +2044,11 @@ export class CombatFactory {
         }
         const ammoItem = player.getEquipment().get(slot);
 
+        // `ranged:ammo-fired` { player, itemId, amount }: worn ammunition or a thrown weapon leaving the
+        // player, kept or not (a league's "Shoot 6 iron arrows"). Plugin-owned ammunition and charged bows
+        // returned above, as did a shot `combat:ammo-saving` spared outright.
+        PluginManager.emitCustomEvent("ranged:ammo-fired", { player, itemId: ammoItem.getId(), amount });
+
         // Per shot: 20% break, (80 - recovery)% land on the floor where the target stood,
         // the rest is recovered by a plugin (Ava's devices).
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of

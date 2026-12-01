@@ -27,7 +27,7 @@ const { createQuestScenes } = require("../QuestScenes");
  * nail beasts or juvinates still stand; the zombie hands over its bronze axe; no pet can be
  * dropped on the trek, and one picked up as it starts waits outside.
  */
-module.exports = function createIvanTrek(api, { stageIs, advance, play, give, held, hasKnife, spawnArrivalIvan, STAGE_ESCORT, STAGE_ESCORT_DONE }) {
+module.exports = function createIvanTrek(api, { stageIs, advance, play, give, held, hasKnife, STAGE_ESCORT, STAGE_ESCORT_DONE }) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, DoubleItemStatementDialogue, Equipment, ForceMovement,
     ForceMovementTask, ItemDefinition, ItemIdentifiers, Location, NpcDialogue, ObjectManager, StatementDialogue, TaskManager,
@@ -287,8 +287,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     scene.reachedBurgh = true;
     Scenes.end(player, false);
     player.moveTo(new Location(BURGH_ARRIVAL.x, BURGH_ARRIVAL.y, BURGH_ARRIVAL.z));
-    advance(player, STAGE_ESCORT_DONE);
-    spawnArrivalIvan(player);
+    advance(player, STAGE_ESCORT_DONE); // the world multinpc 3488 stands there from this stage
     Scenes.later(player, 1, () => swampFade(player, false));
     Scenes.later(player, 2, () => play(player, IVAN_ID, "an-unwelcome-surprise-escorting-ivan-again-finishing-temple-trekking"));
   }

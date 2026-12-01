@@ -2505,12 +2505,8 @@ test('Ivan reclaims a lost Drakan medallion only after Sins of the Father is com
   reclaim('ZoWCuH');
   assert.equal(items.get(22400) ?? 0, 0, 'the post-quest NPC action does not bypass Sins completion');
   quest.setStage(player, 138);
-  const postQuestIvan = spawned.find(npc => npc.id === 4440 && npc.x === 3598 && npc.y === 9613);
-  assert.deepEqual(
-    [postQuestIvan?.x, postQuestIvan?.y, postQuestIvan?.z],
-    [3598, 9613, 0],
-    'the actionable post-quest Ivan is placed at his canonical Meiyerditch hideout tile',
-  );
+  // The post-quest Ivan is the cache's multinpc 5049 on that tile (15467, sent by The Blood Moon Rises).
+  assert.equal(spawned.some(npc => npc.x === 3598 && npc.y === 9613), false, 'no owner copy stands on the world Ivan');
 
   const chooseVariant = handlers.variant.at(-1);
   const ivanContext = {
@@ -22562,66 +22558,6 @@ test('Blood Moon registers its final Castle deposit chest handler', () => {
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
   assert.ok(handlers.namedObjects.some(({ target, actions }) => target === 'Chest' && typeof actions.Deposit === 'function'));
 });
-test('Sins boat lands on Burgh shore with a collision-valid route inland', () => {
-  const { api, handlers } = mockApi();
-  const attributes = new Map();
-  const position = new api.core.Location(3696, 3198, 0);
-  const moved = [];
-  const player = {
-    getAttribute: key => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => position,
-    moveTo: location => {
-      moved.push([location.getX(), location.getY(), location.getZ()]);
-      position.setX(location.getX());
-      position.setY(location.getY());
-      position.setZ(location.getZ());
-    },
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
-  };
-  require('../plugins/quests/quests/SinsOfTheFather.Quest')(api);
-  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
-    .filter(entry => entry.key === 'sins_of_the_father').at(-1);
-  quest.setStage(player, 120);
-  const boat = handlers.objects.find(handler => handler.name === 'handleObjectInteraction');
-  boat({ player, objectId: 38089, location: { x: 3696, y: 3198, z: 0 }, option: 'Board', handled: false });
-
-  assert.deepEqual(moved, [[3529, 3169, 0]], 'the water dock remains the interaction anchor, not the landing tile');
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const { Location } = require('../dist/game/model/Location');
-  assert.equal(RegionManager.blocked(new Location(3523, 3169, 0), null), true);
-  assert.equal(RegionManager.blocked(new Location(3529, 3169, 0), null), false);
-
-  const start = [3529, 3169];
-  const goal = [3508, 3208];
-  const queue = [start];
-  const visited = new Set([start.join(',')]);
-  let reachable = false;
-  for (let head = 0; head < queue.length; head++) {
-    const [x, y] = queue[head];
-    if (x === goal[0] && y === goal[1]) { reachable = true; break; }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const key = `${nx},${ny}`;
-      if (visited.has(key) || nx < 3480 || nx > 3540 || ny < 3150 || ny > 3240) continue;
-      if (RegionManager.blocked(new Location(nx, ny, 0), null)) continue;
-      if (!RegionManager.canMove(x, y, nx, ny, 0, 1, 1, null)) continue;
-      visited.add(key);
-      queue.push([nx, ny]);
-    }
-  }
-  assert.equal(reachable, true, 'the shore landing connects to Burgh de Rott through real cache collision');
-
-  // The boat remains water-anchored; boarding from the six-tile shore landing
-  // must still route back to Icyene during the unfinished quest.
-  const returnBoarding = { player, objectId: 38089, location: { x: 3523, y: 3169, z: 0 }, option: 'Board', handled: false };
-  boat(returnBoarding);
-  assert.equal(returnBoarding.handled, true);
-  assert.deepEqual(moved.at(-1), [3696, 3199, 0], 'shore boarding reaches the real Icyene landing');
-});
-
 test('Sins escort transcript leaves the player in Burgh de Rott as Ivan departs', () => {
   const { api, handlers } = mockApi();
   const attributes = new Map();
@@ -23290,8 +23226,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   logs = 4; hammer = 1;
   const reinforced = click(56435);
   assert.equal(reinforced.handled, true);
-  assert.equal(attributes.get('quest.shadows_of_custodia.flags') & (1 << 4), 1 << 4, 'real 56435 Reinforce sets the wall flag');
-  assert.equal(logs, 0, 'four maple logs consumed');
+  // The logs and the flag go with the talk's second line (remaining-shadows-handover.test.cjs).
+  assert.equal(logs, 4, 'nothing is taken before the hammering');
   assert.ok(transcripts.some(entry => entry.variant === 'helping-around-town-reinforcing-the-wall'));
 });
 

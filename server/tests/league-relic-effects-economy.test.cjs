@@ -755,8 +755,8 @@ test("Overgrown: a vine patch with saltpetre is harvested into the bank and repl
   assert.ok(banked >= 1, "plain grapes banked");
   assert.equal(bankAmount(player, Data.itemId("Zamorak's grapes")), 0, "never Zamorak's");
   assert.equal(amount(player, saltpetre) + bankAmount(player, saltpetre), 0, "no saltpetre taken from the bank or the pack");
-  assert.deepEqual(awardCalls, [...Array(banked)].map(() => [Skill.FARMING, crop.harvest]).concat([[Skill.FARMING, crop.plant]]),
-    "one harvest award per grape banked, and the pending planting XP");
+  assert.deepEqual(awardCalls, [[Skill.FARMING, crop.check], ...[...Array(banked)].map(() => [Skill.FARMING, crop.harvest]), [Skill.FARMING, crop.plant]],
+    "the health check once, one harvest award per grape banked, and the pending planting XP");
 });
 
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {

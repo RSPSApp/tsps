@@ -1242,7 +1242,7 @@ const dueMinuteOf = new WeakMap();
 const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
-// The crops harvested and replanted automatically: those picked from the patch with no health check.
+// The crops harvested and replanted automatically: those picked from the patch, vines included.
 const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
@@ -1327,6 +1327,11 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
             return;
         }
         credited = true;
+        // A vine's health-check XP is part of harvesting it "yourself" (Wiki: Overgrown); no check task or pet roll.
+        if (crop.check && !state.checked) {
+            state.checked = true;
+            award(player, crop.check, patch);
+        }
         award(player, crop.harvest, patch);
         if (crop.type === "FLOWER") state.lives = 0;
         else if (Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;

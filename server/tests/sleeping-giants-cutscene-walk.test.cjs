@@ -46,6 +46,8 @@ async function introWalk(t, inputs, ticks = 14, woahInputs = null) {
   });
   PM.emitCustomEvent("npc-dialogue:hook", { player: p, hook: "quest:sleeping-giants:start" });
   PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId: core.NpcIdentifiers.KOVAC, stepId: "Y4oYGg", kind: "dialogue" });
+  // The fade out; the cutscene starts two ticks after the last continue, and the walk's ticks count from there.
+  for (let tick = 0; tick < 2; tick++) { core.World.process(); session.flushPackets(); }
   const ys = [];
   for (let tick = 0; tick < ticks; tick++) {
     if (inputs[tick]) await c.dispatch(inputs[tick]);
@@ -99,3 +101,52 @@ test("the walk back after \"Woah...\" ends on 3367,11485 whatever the player cli
   for (let tick = 0; tick < 4; tick++) clicks[tick] = STOP_AND_WALK;
   assert.deepEqual((await introWalk(t, {}, 14, clicks)).ys, baseline.ys);
 });
+
+// The cave and its exit (rsprox captures 105403 and 105406): with the last step on tick S, the fade out is on S+2,
+// the move on S+4 and the fade back in on S+5.
+for (const [name, from, loc, landed] of [
+  ["the exit", [3369, 11483], { id: 44636, x: 3364, y: 11482 }, (at) => at.getY() < 4000],
+  ["the cave", [3365, 3149], { id: 44635, x: 3359, y: 3150 }, (at) => at.getY() > 4000],
+]) {
+  test(`${name} fades two ticks after the last step, moves on the fourth and fades back on the fifth`, async (t) => {
+    const channel = { kind: "test", binaryTransport: true, remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const session = new PlayerSession(channel);
+    const p = new Player(session);
+    session.setPlayer(p);
+    p.setUsername("sgdoor" + next++); p.setAttribute("bot-skip-persistence", true);
+    // A completed quest: the cave and exit are everyone's, with no workshop in the way.
+    p.setAttribute("quest.sleeping_giants.stage", 13);
+    p.setLocation(new core.Location(from[0], from[1], 0)); p.setNeedsPlacement(false); p.setRunning(false);
+    t.mock.method(p, "onAdd", () => {}); t.mock.method(p, "onRemove", () => {});
+    const c = new ClientConnection(channel); c.player = p;
+    session.setTurnPacketProcessor(() => c.processTurnPackets());
+    assert.equal(core.World.getPlayers().add(p), true);
+    core.World.refreshActiveRegions();
+    t.after(() => {
+      PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+      core.TaskManager.cancelTasks(p);
+      core.World.getPlayers().remove(p); core.World.refreshActiveRegions();
+    });
+    let tick = 0;
+    const fades = [];
+    const sender = p.getPacketSender(), script = sender.sendClientScript.bind(sender);
+    t.mock.method(sender, "sendClientScript", (id, ...args) => {
+      if (id === 948) fades.push({ tick, out: JSON.stringify(args).includes("0,255,0,0,50") });
+      return script(id, ...args);
+    });
+    await c.dispatch([{ type: "object_option", ...loc, clickType: 1 }]);
+    let lastStep = null, moved = null, previous = `${from}`;
+    for (; tick < 16 && moved === null; tick++) {
+      core.World.process();
+      session.flushPackets();
+      const at = p.getLocation(), now = `${[at.getX(), at.getY()]}`;
+      if (landed(at)) moved = tick;
+      else if (now !== previous) lastStep = tick;
+      previous = now;
+    }
+    for (; tick < 16; tick++) { core.World.process(); session.flushPackets(); }
+    assert.ok(lastStep !== null && moved !== null, "walked to it and passed through");
+    assert.deepEqual(fades.map((f) => [f.out, f.tick - lastStep]), [[true, 2], [false, 5]]);
+    assert.equal(moved - lastStep, 4);
+  });
+}

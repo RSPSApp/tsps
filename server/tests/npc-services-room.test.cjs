@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/npc-services-room.test.cjs
 //
 // Zahur and Mawnis take payment and hand something back, so they must not take what they can't give.
-// Native fixture: registered NPCs through real npc_option, Mawnis's real transcript, answers through
+// Native fixture: registered NPCs through real npc_option, Zahur and Mawnis's real transcripts, answers through
 // ClientConnection.dispatch. The hard Desert Diary is the real saved task list, set directly because a
 // fixture can't play it; the quest stage is set the same way. No client ran.
 const assert = require("node:assert/strict");
@@ -380,6 +380,25 @@ test("Ectofuntus earned tokens stay owned or pending at stack capacity", async t
 const grimyNote = () => noted(I.GRIMY_GUAM_LEAF);
 const cleanNote = () => noted(I.GUAM_LEAF);
 
+async function talkToHerbCleaning(t, f) {
+  await npcOption(t, f, core.NpcIdentifiers.ZAHUR, "Talk-to");
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const menu = pending(f);
+    if (menu) {
+      const index = menu.options.indexOf("Please clean all my herbs.");
+      assert.ok(index >= 0, `Talk-to menu offers herb cleaning: ${menu.options.join(" / ")}`);
+      await answer(f, index + 1);
+      drain(f);
+      return;
+    }
+    if (!f.p.getDialogueManager().isActive()) break;
+    const group = f.p.getPacketSender().chatboxGroupId;
+    await send(f, { type: "dialogue_continue", widgetId: group << 16, childIndex: -1 });
+    drain(f);
+  }
+  assert.fail("Zahur Talk-to did not offer herb cleaning");
+}
+
 async function clean(t, f, { herbs, coins, free = null, held = 0 }) {
   f.inv.setItem(0, plain(grimyNote(), herbs));
   f.inv.setItem(1, plain(I.COINS, coins));
@@ -441,6 +460,33 @@ test("Zahur Clean: unnoted herbs on a full inventory still clean", async (t) => 
   await answer(f, YES);
   assert.equal(amount(f, I.GUAM_LEAF), 3);
   assert.equal(amount(f, I.COINS), COST * 7);
+});
+
+test("Zahur Talk-to: cleans herbs without a confirmation and credits the diary", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, plain(I.GRIMY_GUAM_LEAF, 3));
+  f.inv.setItem(1, plain(I.COINS, COST * 10));
+  await talkToHerbCleaning(t, f);
+
+  assert.equal(pending(f), null, "no Yes/No confirmation appears");
+  assert.equal(amount(f, I.GRIMY_GUAM_LEAF), 0);
+  assert.equal(amount(f, I.GUAM_LEAF), 3);
+  assert.equal(amount(f, I.COINS), COST * 7);
+  assert.equal(creditedForCleaning(f), true);
+  assert.equal(f.p.getDialogueManager().getCurrent()?.getText?.(), "There, all done.");
+});
+
+test("Zahur Talk-to: refuses when the player has no coins", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, plain(I.GRIMY_GUAM_LEAF, 3));
+  await talkToHerbCleaning(t, f);
+
+  assert.equal(pending(f), null, "no Yes/No confirmation appears");
+  assert.equal(amount(f, I.GRIMY_GUAM_LEAF), 3);
+  assert.equal(amount(f, I.GUAM_LEAF), 0);
+  assert.equal(amount(f, I.COINS), 0);
+  assert.equal(creditedForCleaning(f), false);
+  assert.equal(f.p.getDialogueManager().getCurrent()?.getText?.(), `I'll want ${COST} coins to clean each herb.`);
 });
 
 // Her Clean lines' recorded chatheads: "I'll want 200 coins..." chatneu1 (232/03159.txt:6112), "I didn't find

@@ -18,6 +18,10 @@
  * - Then either "The crucible is now full of molten metal, it is ready to be poured into the
  *   mould jig." (message box) or "You need to add 10 more metal bars worth of material to pour
  *   the crucible into the mould jig." (game message).
+ * - Check reports all six counts in a message box and the chat; an item that is no metal gets "You
+ *   cannot add this item to the crucible." even when the crucible is full, and metal for a full one
+ *   "The crucible is full. You can't add any more metal to it." (recording 105403 ticks 3620 and
+ *   3632, which also has Sleeping Giants' refusals).
  * - Pour (op1 when full) needs the jig set up; the player pushes (810, synth 5605) and the
  *   crucible plays giants_foundry_crucible_pour01. Next tick the alloy's score is set (13913);
  *   six ticks after the push the metal reaches the jig (mould_state 1 -> 2) and the crucible
@@ -71,6 +75,8 @@ const JIG = { EMPTY: 0, SET: 1, POURED: 2, COOLED: 3 };
 
 const MESSAGE = {
   FULL: "The crucible is now full of molten metal, it is ready to be poured into the mould jig.",
+  ALREADY_FULL: "The crucible is full. You can't add any more metal to it.",
+  NOT_METAL: "You cannot add this item to the crucible.",
   NEED_MORE: (bars) => `You need to add ${bars} more metal bars worth of material to pour the crucible into the mould jig.`,
   NONE_HELD: (bar) => `You have no ${bar}s to add to the crucible.`,
   OVERFLOW: (bars, metal) => `Adding this item will overflow the crucible. You will lose ${bars} bars worth of ${metal}. Are you sure you want to add it?`,
@@ -160,7 +166,7 @@ function melt(player, itemId, value, amount) {
     const barId = barItemId(value.metal);
     const chain = new DialogueChainBuilder();
     if (value.bar) {
-      chain.add(new ItemStatementDialogue(0, itemId, `You add ${taken} ${name}s to the crucible.`));
+      chain.add(new ItemStatementDialogue(0, itemId, `You add ${taken} ${taken > 1 ? `${name}s` : name} to the crucible.`));
     } else {
       const plural = taken > 1 ? `${name}s` : name;
       chain.add(new DoubleItemStatementDialogue(0, itemId, barId,
@@ -216,14 +222,29 @@ function addWithConfirm(player, itemId, value, amount) {
   ));
 }
 
-/** Common checks before anything goes in. False when it can't. */
-function canFill(player, value) {
+/** Asks whether anything (Sleeping Giants) refuses to let the player "fill" or "empty" the crucible just now. */
+function refused(player, action) {
+  const request = { player, action, refusal: null };
+  Shared.api().emitCustomEvent("giants-foundry:crucible", request);
+  if (!request.refusal) return false;
+  Shared.playerSays(player, request.refusal);
+  return true;
+}
+
+/** Whether the player may put anything in at all, said before what the item is matters. */
+function mayFill(player) {
   if (!Shared.questComplete(player)) {
     Shared.playerSays(player, "Maybe I should talk with Kovac first before messing around with anything.");
     return false;
   }
+  return !refused(player, "fill");
+}
+
+/** Common checks before metal goes in. False when it can't. */
+function canFill(player, value) {
+  if (!mayFill(player)) return false;
   if (total(player) >= CAPACITY) {
-    Shared.statement(player, MESSAGE.FULL);
+    Shared.statement(player, MESSAGE.ALREADY_FULL);
     return false;
   }
   if (value && !canSmelt(player, value.metal)) {
@@ -244,8 +265,11 @@ function useOnCrucible(event) {
   const { player, itemId, objectId } = event;
   if (event.handled || objectId !== Shared.OBJECT.CRUCIBLE_MULTI) return;
   const value = metalValue(itemId);
-  if (!value) return;
   event.handled = true;
+  if (!value) {
+    if (mayFill(player)) Shared.statement(player, MESSAGE.NOT_METAL);
+    return;
+  }
   if (!canFill(player, value)) return;
   const held = plainHeld(player, itemId);
   if (held <= 0) {
@@ -294,21 +318,24 @@ function fillWith(player, itemId, amount) {
   melt(player, itemId, value, Math.min(amount, CAPACITY - total(player)));
 }
 
-/** Check (no capture): says what is in the crucible. */
-function check({ player }) {
-  const amounts = counts(player);
-  const parts = amounts
-    .map((amount, metal) => (amount > 0 ? `${amount} ${DATA.metals[metal].bar.replace(/ bar$/, "").toLowerCase()}` : null))
-    .filter(Boolean);
-  if (!parts.length) {
-    player.sendMessage("The crucible is empty.");
-    return;
-  }
-  player.sendMessage(`The crucible holds ${parts.join(", ")}: ${total(player)} of ${CAPACITY} bars' worth.`);
+/** The six counts as live reports them (recording 105403 tick 3590). */
+function contents(player) {
+  const [bronze, iron, steel, mithril, adamant, rune] = counts(player);
+  return `The crucible currently contains ${total(player)} / ${CAPACITY} metals:<br>`
+    + `${bronze} x Bronze, ${iron} x Iron, ${steel} x Steel, <br>`
+    + `${mithril} x Mithril, ${adamant} x Adamant, ${rune} x Rune.`;
 }
 
-/** Empty (no capture): everything inside is lost (Wiki), so it asks first. */
+/** Check: says what is in the crucible, in a message box and the chat. */
+function check({ player }) {
+  const text = contents(player);
+  player.sendMessage(text);
+  Shared.statement(player, text);
+}
+
+/** Empty (no capture past the quest's refusal): everything inside is lost (Wiki), so it asks first. */
 function empty({ player }) {
+  if (refused(player, "empty")) return;
   if (total(player) <= 0) {
     player.sendMessage("The crucible is empty.");
     return;

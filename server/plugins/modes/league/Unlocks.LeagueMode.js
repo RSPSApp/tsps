@@ -169,13 +169,15 @@ function give(player, item) {
  * against an empty inventory, so many rewards in a row are never lost to a full one; then the
  * inventory comes back and the rewards go into it, or the bank where they don't fit.
  */
-function completeQuest(player, quest, { items = true } = {}) {
+function completeQuest(player, quest, { items = true, announce = true } = {}) {
   const inventory = player.getInventory();
   const carried = inventory.getCopiedItems();
   const banked = bankedExperienceItems(player);
   inventory.resetItems();
   try {
-    quest.complete(player, { experience: false, scroll: false });
+    // `autoCompleted`: a mode's quiet batch (no per-quest line, no music unlock lines); `announce: false` alone
+    // only defers the quest's own line, as the played quests do.
+    quest.complete(player, { experience: false, scroll: false, announce, autoCompleted: !announce });
   } catch (error) {
     console.warn(`[LeagueMode] ${quest.name} failed to complete for ${player.getUsername?.()}: ${error?.message ?? error}`);
   } finally {
@@ -214,7 +216,9 @@ function completeQuests(player, name) {
  * pack does (no experience, the final rewards kept; with `items: false` no item rewards either), in
  * reverse list order, so a list written as the
  * Wiki nests a quest's requirements under it completes the requirements first (Demonic Pacts'
- * areas). Recipe for Disaster's rescues complete too (completeName); other names this server
+ * areas). `announce: false` completes them without the quests' chat and music lines, as a login's
+ * auto-completed quests come (rsprox 3275); the music varps are then sent whole once.
+ * Recipe for Disaster's rescues complete too (completeName); other names this server
  * registers no quest for are left out.
  */
 function completeNamedQuests(request) {
@@ -222,7 +226,9 @@ function completeNamedQuests(request) {
   if (!player || !Array.isArray(request.quests)) return;
   completing.add(player);
   try {
-    for (const name of [...new Set(request.quests)].reverse()) completeName(player, name, { items: request.items !== false });
+    const announce = request.announce !== false;
+    for (const name of [...new Set(request.quests)].reverse()) completeName(player, name, { items: request.items !== false, announce });
+    if (!announce) Common.api.emitCustomEvent("music:sync", { player });
   } finally {
     completing.delete(player);
   }

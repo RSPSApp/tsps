@@ -1,0 +1,27 @@
+/**
+ * Grid Master (OSRS, 15 October - 12 November 2025; docs/gridmaster.md): a temporary mode played
+ * on a character of its own, with a 7x7 grid of tasks whose tiles, rows and columns each pay a
+ * reward. On a world whose plugin config says `"GridMaster:enabled": true`, every login is the
+ * account's Grid Master character. Units:
+ *  - Data: the grid and its rewards, from the cache
+ *  - Common: the mode's data file and who is playing it
+ *  - Account: login, a new character's start, Ironman, the experience rate
+ * A world without the config loads nothing of it.
+ */
+const Common = require("./gridmaster/Common.GridMaster");
+
+module.exports = {
+  name: "GridMaster",
+  description: "Grid Master: a world mode with its own Ironman character and the event's start.",
+  config: {
+    "GridMaster:enabled": {
+      type: "boolean", label: "Grid Master world", default: false,
+      help: "Runs this world as Grid Master: every login is the account's Grid Master character, kept apart from its other saves. Restart to change.",
+    },
+  },
+  members: true,
+  register(api) {
+    if (!Common.init(api)) return;
+    require("./gridmaster/Account.GridMaster")(api);
+  },
+};

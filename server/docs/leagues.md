@@ -374,7 +374,7 @@ Potions count and send them on every world, one per log or ore kept (stardust th
 ([potion drink lines](../../docs/potion-drink-lines.md#potions-sipped)), so there is one writer.
 Its `league:statistics` answer reads them back with `woodcutting:logs-chopped` /
 `mining:ores-mined` / `potions:sipped` (`{ player, count }`, data `skillCounters`). Stubbed at 0 for
-want of a source: echo bosses killed (none here), coins gained and lost, clues completed (no
+want of a source: coins gained and lost, clues completed (no
 completion event), special attacks used (the special flag is cleared before the hit resolves) and
 the highest value item worn.
 
@@ -805,8 +805,8 @@ tooltip is 655:53.
   stack and needs no slot, a new bank stack takes one slot of the player's bank space, which
   every tab shares, and a slot one item takes is not counted for the next), and each item
   goes where that check placed it: the inventory if it fits, else the bank tab holding it, else
-  its tab or any tab with room. Refusals are game messages of ours. Items no longer in this cache (Sage's greaves, the Trailblazer tools, the crystal of
-  memories, the guardian horn) are not granted; the data says so.
+  its tab or any tab with room. Refusals are game messages of ours. Items no longer in this cache (the Trailblazer tools, the crystal of
+  memories) are not granted; the data says so.
 - **Effects** are other plugins' business: they ask `league:has-relic { player, relic }`, true
   only when the character's league has that relic and chose it. The tier passives are
   LeagueMode's (`league:highest-tier`), under Tier passives below. The relics this
@@ -852,11 +852,10 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 
 ### Not in this cache
 
-No unit, and the data says so: the **Guardian** of both leagues (no guardian horn, and a thrall
-with its own combat would be a feature of its own), **Infernal Gathering** (no Trailblazer tools),
-the **Crystal of Memories** entry (no item), **Ruinous Powers** beyond the book it grants (the
-server has no Ruinous Powers prayer book), and the Sage's greaves of **Trickster** and **Corner
-Cutter** (the rest of those relics is another PR's).
+No unit, and the data says so: **Infernal Gathering** (no Trailblazer tools), the **Crystal of
+Memories** entry (no item) and **Ruinous Powers** beyond the book it grants (the server has no
+Ruinous Powers prayer book). The Guardian horn and the Sage's greaves are copies of cache items
+this cache has renamed (data/custom-items.json).
 
 ### Trailblazer Reloaded's combat relics
 
@@ -983,8 +982,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   double loot and XP (`hunter:rewards`) and look for prey every 2 ticks instead of 3
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
-  (`firemaking:logs-per-action`, one fire, XP for each). Not here: the Sage's greaves (not in
-  this cache) and the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
+  (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
   Hunter, Thieving and Firemaking plugins roll themselves: the Werewolf course, the Brimhaven
   arena, the Hallowed Sepulchre and the Chambers of Xeric tightrope roll on their own and still
   can fail.
@@ -1023,8 +1021,10 @@ Animal Wrangler's Hunter and cooking ones) do not.
 - **Corner Cutter** (tier 2): Agility rolls always succeed (`agility:roll`), a lap counts twice
   and its completion bonus pays 25% more (`agility:lap-reward`; the obstacles' own XP is not
   raised: ours), and a mark of grace spawns with 10,000 coins
-  (`agility:mark`). Not here: the Sage's greaves, and the doubled pyramid tops, hallowed marks,
-  Brimhaven vouchers and crystal shards (their plugins hand them out without a seam).
+  (`agility:mark`). Pyramid tops and crystal shards (`agility:course-item`), and Hallowed marks and
+  Brimhaven vouchers (`minigame:points`; not the arena's tickets) come doubled. It and Trickster
+  grant the Sage's greaves: while running in them, about every 10 ticks, Agility XP of 2/3 of the
+  level in Trailblazer Reloaded and 0.66 of it in Raging Echoes.
 - **Dodgy Deals** (tier 2): every pickpocket lands (`alwaysSucceeds` on
   `thieving:pickpocket-target`) and the pouch limit is tripled, the loot is noted and multiplied
   by the NPCs of the same name alive within 5 tiles of the player (the Wiki's 11x11; coins a pouch
@@ -1111,13 +1111,18 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (`farming:open-seed-vault`); crops never die (a diseased crop waits for a cure instead,
   `farming:plant-rules` `undying`); planting keeps the seed 75% of the time, with live's message
   ("Botanical allows you to keep your ...", Wiki trivia). These need only the relic (Wiki). Both
-  rules are kept on what is planted from then on. Online herb patches previously treated with
-  ultracompost can automatically harvest on reaching maturity if the matching seed is in the vault:
-  their herbs go to the bank, award normal Farming XP and complete matching Guild contracts without
-  manual harvest tasks or pet/Hespori rolls. The same seed is replanted using the existing planting
-  rules (applying the seed-saving roll here is our inference). Without the seed at maturity the
-  crop remains for manual harvesting; depositing a seed later does not restart it. Other crop types,
-  herbs without prior ultracompost and offline catch-up are not yet automated. Farming still uses the
+  rules are kept on what is planted from then on. While its owner is online, a herb, allotment,
+  hops or flower patch treated with ultracompost is harvested on reaching maturity if the vault
+  holds as many of its seed as a planting takes (herbs and flowers 1, allotments 3, hops 3 or 4):
+  the crop goes to the bank, awards normal Farming XP and completes a matching Guild contract
+  without manual harvest tasks or pet/Hespori rolls; a flower pays one pick for its whole yield, as
+  by hand. The patch is replanted with those seeds under the existing planting rules (applying the
+  seed-saving roll here is our inference). Without enough seed at maturity the crop remains for
+  manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
+  while logged in, so a crop that matured offline is picked by hand. Not yet: the crops whose
+  health is checked first (bushes, cacti, trees, spirit trees and the rest), belladonna, grapes and
+  other patches, and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,
   but a manual patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail
@@ -1128,9 +1133,13 @@ Animal Wrangler's Hunter and cooking ones) do not.
   enhancements (`miscellania:rules`); the workers cost half the coins for the same work, gather
   twice as much (every resource doubled; the easy clue stays as rolled: ours), and approval is held
   at its maximum (127, 100%). Managing it anywhere counts as a visit (`visiting`), so the subjects'
-  30 days without a visit run from the last login or use of the item. Not here:
-  the hourly cycle and its 37,500 coins an hour once the coffers hold 375,000; the kingdom keeps
-  its daily cycle.
+  30 days without a visit run from the last login or use of the item. The kingdom is paid and
+  works every hour (`periodMs`), hours spent offline included, each as much as a day at the full
+  wage; at half price the coffers give up the usual tenth, at most 37,500 an hour, from 375,000
+  held (Wiki "Pocket kingdom (item)"). Ours: the first hour counts from the first time the item's
+  kingdom is brought up to date (a day or so still owed by the daily rule when the relic is taken
+  is not paid), and like the daily cycle it is brought up to date when asked
+  (a login, the item, a visit), not on a timer.
 
 ### The clue and Slayer relics
 
@@ -1582,9 +1591,9 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   otherwise, even at 1). The tutorial's two points are two of these tasks, Open the Leagues Menu and
   Complete the Leagues Tutorial, as recorded. A reset task (data `resetTasks`) adds a reset after
   its point: `talent_resets_available`, then "Congratulations, you've earned a Full Pact reset! You
-  now have N Full Pact resets" (237/01158, Defeat 3 unique Echo Bosses). The Hueycoatl's first kill
+  now have N Full Pact resets" ("Full Pact reset" at 1). The Hueycoatl's first kill
   is one since 23 April 2026 (Wiki; it also sets `talent_huey_pact_reset`), and three come from
-  echo bosses (Wiki; ours: the 1, 2 and 3 unique-echo-boss tasks, 3 being the recorded one). Each
+  echo bosses (Wiki): the 1, 2 and 3 unique-echo-boss tasks (237/01140, 01144, 01158). Each
   pays once. Saved in `league:pacts` (node indices), `league:pact-points`, `league:pact-resets` and
   `league:pact-rewards`; every login resends the tree in the recorded order (237/01170, 238/01223):
   earned, the free-reset and Hueycoatl flags, the resets, spent, the unlock varps, the effects.
@@ -1627,8 +1636,7 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   counting an Ancient family as an element does so for every elemental effect (weaknesses, tomes,
   amulets, fragments) through `elemental-spells:element`, not only the pacts; a weapon's own
   spell is no family and keeps its own handling (the Fang of the hound's Flames of Cerberus keeps
-  its fire weakness, without an elemental amulet, fragment or tome); which three
-  unique-echo-boss tasks give a reset; PvP beyond
+  its fire weakness, without an elemental amulet, fragment or tome); PvP beyond
   what the Wiki names (it says stat boosts, attack speed and melee range apply and Thorns, Echoes
   and Blindbag never do).
 - **The core hooks** the pacts need, generic: `registerMeleeStrengthBonusModifier` (the prayer-bonus
@@ -1636,8 +1644,7 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   the hit modifiers after it scale it) and `registerRestingLevelModifier` (the Defence pact's
   permanent, visible boost: decay and restoration settle at base + boost, as 237/01170 and
   238/01219 show Defence 114 with 99 and 15). Both are in the generic hooks table under Events.
-- **Not here:** echo bosses (their reset tasks have no trigger yet; the orbs and the entrance
-  prompt are in Echo orbs above), live's second free reset given
+- **Not here:** live's second free reset given
   later to characters that already played ("Yama has taken kindly...", 238/01219) and its one-off
   points for tasks done before 23 April (`talent_extra_retro_*`, 237/01167): a character here
   earns those from the tasks. Regenerate reaches the abyssal tentacle (Wiki, 6 May 2026);
@@ -1649,7 +1656,7 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
 ### Echo equipment: Infernal tecpatl, Shadowflame quadrant, Devil's element, Lithic sceptre, Crystal blessing
 
 Wiki: [Demonic Pacts League/Echo bosses and echo equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment)
-and each item's page. How the items are obtained (the echo bosses' drops) is not here.
+and each item's page. How the echo bosses drop them: [Echo bosses](../../docs/echo-bosses.md), Loot.
 
 - **Infernal tecpatl** (`combat/MultiHitWeapons.plugin.js`, `combat/specials/InfernalTecpatl.SpecialAttack.js`):
   two independently rolled half-max hits, its cache swing and sound; 10% demonbane
@@ -1699,7 +1706,7 @@ charge is taken anyway).
 
 Five echo boss uniques (Wiki: Demonic_Pacts_League/Echo_bosses_and_echo_equipment and each item's
 page). Their effects are a Leagues VI character's only (`league:profile` 6); elsewhere each is the
-plain weapon or helm its cache stats make it. How the items drop is not here (no echo boss exists).
+plain weapon or helm its cache stats make it. How they drop: [Echo bosses](../../docs/echo-bosses.md), Loot.
 Only King's barrage shows in a Leagues VI recording, and only its shot (rev 237, another
 player's: the projectile, the impact spotanims and sound); the Drygore blowpipe was recorded on
 Raging Echoes (rev 227-235), the same item without the burn, and its loading, Check, attack
@@ -2652,8 +2659,7 @@ Most task triggers (see Tasks), the Echo bosses themselves (and so three of the 
 passives left out above (clue-step progress and farming ticks), the boosted sources their own
 plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
 on the progress tracker.
-Of the relics, the remaining Overgrown crop types and Pocket Kingdom's hourly cycle are their own
-items, as are the relics this cache cannot carry (Not in this cache, above).
+Of the relics, Overgrown's remaining crop types are their own item, as are the relics this cache cannot carry (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
 house's league hall, which this server doesn't build yet, so the scroll's options answer only where

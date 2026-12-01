@@ -1608,6 +1608,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     gOiPkU: (player) => !has(player, GUARDIAN_FRAGMENTS_ITEM_ID),
     ISndPO: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     ZaSvlD: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    // The Mage of Zamorak page's "About that incantation..." (offered after Enter the Abyss).
+    wTIyaP: (player) => stageOf(player) >= STAGE_COMPLETE,
   };
 
   function answerCondition({ player, stepId }) {

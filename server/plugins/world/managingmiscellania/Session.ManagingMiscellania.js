@@ -16,13 +16,16 @@ function onMapSquareChange({ player }) {
   if (player && Common.onIslands(player)) Common.catchUp(player);
 }
 
-/** agent:advance-time: the kingdom's last pay day and visit move back by the whole days skipped. */
+/** agent:advance-time: the kingdom's last pay day (and hour) and visit move back by the whole days (hours) skipped. */
 function advanceTime(event) {
   const days = Math.floor(event.ms / Common.DAY_MS);
   const player = event.player;
-  if (days <= 0 || !player || !Common.ruler(player)) return;
+  if (!player || !Common.ruler(player)) return;
   const kingdom = Common.kingdomOf(player);
-  Common.save(player, { ...kingdom, lastDay: kingdom.lastDay - days, lastVisitDay: kingdom.lastVisitDay - days });
+  const hours = Number.isInteger(kingdom.lastHour) ? Math.floor(event.ms / Common.HOUR_MS) : 0;
+  if (days <= 0 && hours <= 0) return;
+  Common.save(player, { ...kingdom, lastDay: kingdom.lastDay - days, lastVisitDay: kingdom.lastVisitDay - days,
+    ...(hours > 0 ? { lastHour: kingdom.lastHour - hours } : {}) });
   Common.catchUp(player);
   event.handledBy.push("ManagingMiscellania");
 }

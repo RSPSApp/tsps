@@ -36,5 +36,7 @@
       "1000000": "dragonic-katana/drop.dat",
       "1000001": "dragonic-katana/equip.dat"
     }
-  }
+  },
+  {"id": 50001, "baseItemId": 28769, "objType": {"name": "Guardian horn", "examine": "A horn to call your loyal guardian.", "inventoryActions": ["Summon", "Dismiss", "Toggle-modes", "Change-outfit", "Destroy"], "subops": [], "isTradable": false}, "itemDef": {"tradeable": false}},
+  {"id": 50002, "baseItemId": 28771, "objType": {"name": "Sage's greaves", "examine": "Greaves that give you blazing speed.", "isTradable": false}, "itemDef": {"tradeable": false}}
 ]

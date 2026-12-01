@@ -10,6 +10,7 @@ const Common = require("./escapecrystal/Common.EscapeCrystal");
 
 module.exports = {
   name: "EscapeCrystal",
+  description: "The escape crystal outside the Theatre of Blood and Tombs of Amascut: teleport, firing on a hit and where it works.",
   register(api) {
     Common.bind(api);
     require("./escapecrystal/Activation.EscapeCrystal")(api);

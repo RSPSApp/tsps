@@ -43,7 +43,7 @@ function login({ player, isNewAccount }) {
   if (!Common.isPlaying(player)) return;
   if (isNewAccount) start(player);
   ironman(player);
-  Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false });
+  Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false, announce: false });
 }
 
 function refuseModeChange(change) {

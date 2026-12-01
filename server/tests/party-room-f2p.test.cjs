@@ -275,6 +275,8 @@ test('free-world pie assembly keeps members-only recipes unavailable', async (t)
       });
       const messages = [];
       child.mock.method(p, 'sendMessage', (text) => { messages.push(text); });
+      // The members-item refusal is chat type 4 (FreeToPlay).
+      child.mock.method(p.getPacketSender(), 'sendTypedMessage', (type, text) => { if (type === 4) messages.push(text); return p.getPacketSender(); });
       let turns = 0;
       const turn = () => {
         assert.ok(++turns <= 6);
@@ -307,7 +309,7 @@ test('free-world pie assembly keeps members-only recipes unavailable', async (t)
         assert.equal(owned(product), 0, `free worlds must not make the members-only ${name} part`);
         assert.deepEqual([inv.getAmount(ingredient), inv.getAmount(SHELL)], [1, 1]);
         assert.deepEqual([owned(ingredient), owned(SHELL)], [1, 1]);
-        assert.deepEqual(messages, ["To use this item please login to a members' world."], 'the refusal says why');
+        assert.deepEqual(messages, ["To use this item please login to a members' server."], 'the refusal says why');
         for (const slot of slots) assert.equal(inv.getItems()[slot].getMeta(), null);
         assert.deepEqual(produced, []);
       }

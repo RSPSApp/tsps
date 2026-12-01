@@ -23,10 +23,12 @@ const {
 } = plugin._test;
 
 const collectionAwards = [];
+let voucherBoost = 1;
 init({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
+    if (event === "minigame:points" && award.minigame === "brimhaven-vouchers") award.points *= voucherBoost;
   },
 });
 ObstacleRunner.init({ core: PluginManager.getCoreApi(), getTaskManager: () => TaskManager });
@@ -56,6 +58,9 @@ function player({ agility = 50, coins = 0, hitpoints = 99, x = 2804, y = 9590, z
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     performAnimation: (animation) => p.animations.push(animation.getId()),
+    skillAnimation: 0,
+    getSkillAnimation: () => p.skillAnimation,
+    setSkillAnimation: (id) => { p.skillAnimation = id; return p; },
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       deleteNumber: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),
@@ -199,6 +204,20 @@ test("tagging the active dispenser pays a ticket, a voucher and scaled XP once p
     { player: p, itemId: ItemIds.AGILITY_ARENA_TICKET, amount: 1 },
     { player: p, itemId: VOUCHER, amount: 1 },
   ]);
+});
+
+test("content that raises the vouchers alone leaves the ticket as it was", () => {
+  advanceCycle();
+  setActive(tileOfId(3608));
+  const p = player({ agility: 50 });
+  voucherBoost = 2;
+  try {
+    tagDispenser({ player: p, objectId: 3608, location: { x: cycle.active.x, y: cycle.active.y, z: 3 } });
+  } finally {
+    voucherBoost = 1;
+  }
+  assert.deepEqual([p.inventory.get(TICKET), p.inventory.get(VOUCHER)], [1, 2]);
+  assert.ok(p.messages.includes("You have received 1 Agility Arena Tickets and 2 Brimhaven Vouchers!"));
 });
 
 test("a miss on an inactive dispenser awards nothing and says so", () => {

@@ -31,6 +31,10 @@ const WIKI_CHART = {
     // chart citing Mod Ash ("LOW: 35 HIGH: 160", "LOW: 33 HIGH: 140"), which the Wiki doesn't show.
     paladin: [40, 170], gnome: [43, 175], hero: [39, 160], vyre: [8, 128],
     elf_lletya: [6, 100], elf_prifddinas: [6, 100], tzhaar_hur: [-200, 200],
+    // The builders' pages ('Black-eye' and the others): 180/240.
+    builder: [180, 240],
+    // Student: the female student's chart (labelled "Katarina pickpocket chance").
+    student: [100, 240],
 };
 /** The Wiki has no chart for these: each uses the one its `estimatedFrom` names. */
 const ESTIMATED_CHART = {
@@ -288,7 +292,8 @@ test('the data file: every target is complete, its rates add up, and no NPC is c
     const { rateOf } = Pickpocket._test;
     const claimed = new Set();
     for (const t of DATA.targets) {
-        assert.ok(t.level >= 1 && t.xp > 0 && t.low <= t.high && t.high <= 256, t.key);
+        // Wiki (Student): the female student gives no xp; rsprox 3228 sends no Thieving stat.
+        assert.ok(t.level >= 1 && (t.xp > 0 || (t.key === 'student' && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
         assert.ok(t.petBase > 0, `${t.key} pet rate`);
         for (const farming of [1, 99]) {
             const rate = (e) => (e.farmingRate ? e.farmingRate.base + e.farmingRate.perLevel * Math.min(85, farming) : rateOf(e.rate));
@@ -729,6 +734,32 @@ test('Varlamore citizens, tourists and salvagers: pickpocketed as a man, named t
         const { ticks } = attempt(t, { name: npcName, npcId: id(gameval) });
         assert.deepEqual(ticks[0], ['anim 881', "spam: You pick the " + (gameval.includes('_f_') ? 'woman' : 'man') + "'s pocket.",
             'add Coin pouch x1', 'xp 8', 'thieving:success'], npcName);
+    }
+});
+
+// Wiki (Hengel 15406018, Anja 15406020, Drunken man 15374714, Cuffs 15374713, Narf 15374718, Rusty 15374724, Jeff
+// 15374717): level 1, 8 xp, 3 coins each. No capture names them; the cache files Anja in the
+// Woman NPC category (492) and the others in the Man category (266), so the lines say "the woman" and "the man" (Ours).
+test('Hengel, Anja, the Drunken man, Cuffs, Narf, Rusty and Jeff: pickpocketed as a man, named the man or the woman', async (t) => {
+    const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+    await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+    const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+    const { NpcDefinition } = require('../dist/game/definition/NpcDefinition');
+    const named = [
+        ['rimmington_hengel', 'Hengel', 'man'], ['rimmington_anja', 'Anja', 'woman'], ['falador_man1', 'Drunken man', 'man'],
+        ['falador_doric_area_man1', 'Cuffs', 'man'], ['falador_doric_area_man2', 'Narf', 'man'],
+        ['falador_doric_area_man3', 'Rusty', 'man'], ['falador_doric_area_man4', 'Jeff', 'man'],
+    ];
+    for (const [gameval, npcName, who] of named) {
+        const npcId = CacheDefinitions.getNpcId(gameval);
+        const definition = NpcDefinition.forId(npcId);
+        assert.equal(definition.getName(), npcName, gameval);
+        assert.ok(definition.getActions().includes('Pickpocket'), `${npcName} has Pickpocket in the cache`);
+        assert.ok(interactions.some(([n, o]) => n === npcName && o === 'Pickpocket'), `${npcName} is registered`);
+        assert.equal(Pickpocket._test.targetFor(npcName, npcId).key, 'man', npcName);
+        const { click, ticks } = attempt(t, { name: npcName, npcId });
+        assert.equal(click.at(-1), `spam: You attempt to pick the ${who}'s pocket.`, npcName);
+        assert.deepEqual(ticks[0], ['anim 881', `spam: You pick the ${who}'s pocket.`, 'add Coin pouch x1', 'xp 8', 'thieving:success'], npcName);
     }
 });
 

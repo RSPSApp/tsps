@@ -78,6 +78,8 @@ function completed(event) {
     return;
   }
   session.state = "completed";
+  // Accepted: a controller that rolls loot of its own (the Guardians' table) does so only now.
+  event.completed = true;
   // `endedAt`: the cycle the fight ended on, for a boss whose completion waits on its death.
   const endedAt = Number.isSafeInteger(event.endedAt) ? event.endedAt : api.core.World.getProcessCycle();
   api.emitCustomEvent("echo-boss:credited", { player: event.player, boss: event.boss, token: event.token, killCount: result.killCount,

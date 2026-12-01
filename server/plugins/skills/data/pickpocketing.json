@@ -1,12 +1,13 @@
 {
-  "$comment": "Pickpocket targets, transcribed from the OSRS Wiki (each target's page: skilling success chart, Thieving info, loot; Thieving#Pickpocketing; Coin pouch). low/high: success out of 256 at level 1 and 99. Loot: 'always' items, then 'first' rolls in order (a hit replaces the table), then one weighted 'table' roll. 'estimatedFrom': the Wiki has no success chart for the target, so the named target's is used. Lines (rsprox captures): 'messageName'/'messageNames' (by NPC name or id) name the NPC, 'messageNamesByGameval' names it by a part of its cache gameval (a Varlamore citizen_..._f_1 is 'the woman'), 'channel' 'game' keeps them out of spam, 'attemptLine'/'successLine' replace the defaults, 'catchLine' (or 'catchLines', by NPC id) is what a target shouts when it catches the player; a loot entry's 'steal' is its line (one item, or [one, several]), and 'lootLines' 'count' announces every item as 'You steal N name(s).' with an entry's 'stealName'. Desert Phoenix (rsprox recs 3168, 1001607): 'failLine' replaces the failure line, 'catchSound'/'catchAnimation' play with the catch, 'stunTogether' lands the stun message and damage with the strike, 'lootTracker' false sends no loot tracker entry, 'single' is never doubled, and 'owned' refuses with its line while one of its ids is carried, worn or banked. 'dropSource' is the target's row in modes/data/league-boosted-drops.json: its 'first' rolls ask 'drops:chance' with that source (a league's boosted drops).",
+  "$comment": "Pickpocket targets, transcribed from the OSRS Wiki (each target's page: skilling success chart, Thieving info, loot; Thieving#Pickpocketing; Coin pouch). low/high: success out of 256 at level 1 and 99. Loot: 'always' items, then 'first' rolls in order (a hit replaces the table), then one weighted 'table' roll. 'estimatedFrom': the Wiki has no success chart for the target, so the named target's is used. Lines: 'messageName'/'messageNames' (by NPC name or id) name the NPC, 'messageNamesByGameval' names it by a part of its cache gameval (a Varlamore citizen_..._f_1 is 'the woman'), 'channel' 'game' keeps them out of spam, 'attemptLine'/'successLine' replace the defaults, 'catchLine' (or 'catchLines', by NPC id) is what a target shouts when it catches the player; a loot entry's 'steal' is its line (one item, or [one, several]), and 'lootLines' 'count' announces every item as 'You steal N name(s).' with an entry's 'stealName'. Desert Phoenix (rsprox recs 3168, 1001607): 'failLine' replaces the failure line, 'catchSound'/'catchAnimation' play with the catch, 'stunTogether' lands the stun message and damage with the strike, 'lootTracker' false sends no loot tracker entry, 'single' is never doubled, 'catchAnimation' -1 plays no strike and 'painless' stuns without damage (the Tower of Life builders, Bandit-HaxUnit's local rsprox recording 1002189), and 'owned' refuses with its line while one of its ids is carried, worn or banked. The Digsite student (rsprox 3228): 'attemptLine' false sends no attempt line, and 'owned' with 'box' refuses in a message box a tick after the player arrives. 'dropSource' is the target's row in modes/data/league-boosted-drops.json: its 'first' rolls ask 'drops:chance' with that source (a league's boosted drops).",
   "source": "https://oldschool.runescape.wiki/w/Thieving#Pickpocketing",
   "targets": [
     {
       "key": "man",
       "name": "man",
       "wiki": "https://oldschool.runescape.wiki/w/Man",
-      "npcs": ["Man", "Woman", "Citizen", "Tourist", "Salvager"],
+      "npcs": ["Man", "Woman", "Citizen", "Tourist", "Salvager", "Hengel", "Anja", "Drunken man", "Cuffs", "Narf", "Rusty", "Jeff"],
+      "messageNames": {"Hengel": "the man", "Anja": "the woman", "Drunken man": "the man", "Cuffs": "the man", "Narf": "the man", "Rusty": "the man", "Jeff": "the man"},
       "messageNamesByGameval": {"_m_": "the man", "_f_": "the woman"},
       "level": 1,
       "xp": 8,
@@ -17,6 +18,27 @@
       "petBase": 257211,
       "always": [
         {"id": 995, "name": "Coins", "amount": 3}
+      ]
+    },
+    {
+      "key": "builder",
+      "name": "builder",
+      "wiki": "https://oldschool.runescape.wiki/w/'Black-eye'",
+      "npcs": ["'Black-eye'", "'Gummy'", "'No fingers'", "'The Guns'"],
+      "messageName": "man",
+      "channel": "game",
+      "catchLine": "Oi, mate, easy with them itchy fingers!",
+      "catchAnimation": -1,
+      "stunTogether": true,
+      "painless": true,
+      "level": 1,
+      "xp": 8,
+      "low": 180,
+      "high": 240,
+      "petBase": 257211,
+      "single": true,
+      "always": [
+        {"id": 6962, "name": "Triangle sandwich", "amount": 1}
       ]
     },
     {
@@ -124,6 +146,28 @@
         {"id": 671, "name": "Animal skull", "amount": 1, "rate": "3/11", "rateAfterQuest": "0"}
       ],
       "petBaseFrom": "warrior"
+    },
+    {
+      "key": "student",
+      "name": "student",
+      "wiki": "https://oldschool.runescape.wiki/w/Student",
+      "npcs": ["Student"],
+      "ids": [3634],
+      "quest": {"key": "the_dig_site", "name": "The Dig Site"},
+      "attemptLine": false,
+      "successLine": "You pick the student's pocket...",
+      "lootTracker": false,
+      "single": true,
+      "owned": {"ids": [673], "line": "You already have one of those.", "box": true},
+      "level": 25,
+      "xp": 0,
+      "stunDamage": 1,
+      "low": 100,
+      "high": 240,
+      "petBase": 257211,
+      "always": [
+        {"id": 673, "name": "Teddy", "amount": 1}
+      ]
     },
     {
       "key": "desert_phoenix",

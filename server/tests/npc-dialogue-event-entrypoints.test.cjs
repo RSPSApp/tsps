@@ -10,6 +10,7 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+const { PendingHit } = require('../dist/game/content/combat/hit/PendingHit');
 let core, cookId, nextIndex = 2500;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -673,8 +674,8 @@ test('What Lies Below excavates and enters the actual cached statue through nati
     'the visible statue resolves to the original multiloc');
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(entry => entry.key === 'what_lies_below');
   player.setLocation(new core.Location(3282, 3468));
-  const clickStatue = async () => {
-    await f.connection.dispatch([{ type: 'object_option', id: statueId, x: tile.getX(), y: tile.getY(), clickType: 1 }]);
+  const clickStatue = async (id = statueId) => {
+    await f.connection.dispatch([{ type: 'object_option', id, x: tile.getX(), y: tile.getY(), clickType: 1 }]);
     f.connection.processTurnPackets();
     for (let tick = 0; tick < 4; tick++) {
       core.TaskManager.processWalkTo(player.getIndex());
@@ -686,16 +687,199 @@ test('What Lies Below excavates and enters the actual cached statue through nati
   assert.ok(player.getDialogueManager().getCurrent(), 'the native parent reaches Anna\'s existing refusal');
   assert.notEqual(player.getAttribute('what-lies-below:tunnel'), 1);
   player.closeInterruptibleInterfaces();
-  quest.setStage(player, 30);
+  quest.setStage(player, 50);
   player.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_PICKAXE));
   await clickStatue();
+  // The dig takes 17 ticks (capture 105917) before the tunnel opens and Anna speaks.
+  for (let tick = 0; tick < 20; tick++) core.TaskManager.process();
   for (let line = 0; line < 20 && player.getDialogueManager().getCurrent(); line++) await nextLine(f);
-  assert.equal(player.getAttribute('what-lies-below:tunnel'), 1, 'the existing excavation transcript opens the tunnel');
-  assert.equal(quest.getStage(player), 30, 'the optional shortcut does not advance the main quest');
+  assert.equal(player.getAttribute('what-lies-below:tunnel'), 1, 'the excavation opens the tunnel');
+  assert.equal(quest.getStage(player), 50, 'the optional shortcut does not advance the main quest');
   player.closeInterruptibleInterfaces();
-  await clickStatue();
-  assert.ok(player.getLocation().equals(new core.Location(3179, 5190)), 'the opened shortcut is still enterable');
+  await clickStatue(core.CacheDefinitions.getLocId('surok_statuebase2'));
+  assert.ok(player.getLocation().equals(new core.Location(3179, 5191)), 'the opened statue (Enter) leads into the tunnel');
 });
+let nextFighter = 0;
+/** A player in the world, in What Lies Below's King Roald fight, ticked by the real World.process(). */
+function kingFight(t, { prepare } = {}) {
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  const username = `wlbfight${++nextFighter}`;
+  player.setUsername(username);
+  player.setLongUsername(core.Misc.stringToLongBigInt(username));
+  player.setAttribute(require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE, true);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3210, 3495);
+  player.setLocation(new core.Location(3210, 3495));
+  t.mock.method(player, 'onAdd', () => {});
+  core.World.getPlayers().add(player);
+  for (const skill of core.Skill.values()) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
+  player.setAutoRetaliate(false);
+  player.setHitpoints(99);
+  const messages = [];
+  const sendMessage = player.sendMessage.bind(player);
+  t.mock.method(player, 'sendMessage', message => { messages.push(message); return sendMessage(message); });
+  const tick = (count = 1) => { for (let i = 0; i < count; i++) core.World.process(); };
+  const logout = () => {
+    player.requestLogout();
+    // A player just hit stays in the world until the combat hold runs out.
+    for (let i = 0; i <= Player.LOGOUT_HOLD_TICKS && player.isRegistered(); i++) {
+      player.setHitpoints(99);
+      tick();
+    }
+    assert.equal(player.isRegistered(), false, 'the logout completed');
+  };
+  t.after(() => { if (player.isRegistered()) logout(); core.TaskManager.cancelTasks(player); });
+
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(entry => entry.key === 'what_lies_below');
+  prepare?.(player);
+  quest.setStage(player, 110);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.BEACON_RING));
+  // Surok's last line before the fight starts it.
+  const text = "I am a Dagon'hai! I run from nothing.";
+  const line = { player, npcId: core.NpcIdentifiers.SUROK_MAGIS_2, text, step: { speaker: 'Surok Magis', text } };
+  PM.emitCustomEvent('npc-dialogue:line', line);
+  line.before();
+  line.after();
+  tick(5);
+  const start = player.getLocation().clone(); // inside the copied library, at (3210,3495)
+  tick(20);
+  const king = [...core.World.getNpcs()].find(npc => npc?.__questSceneOwner === player
+    && npc.getId() === core.NpcIdentifiers.KING_ROALD_2);
+  assert.ok(king, 'the King is in the fight');
+  assert.equal(quest.getStage(player), 120);
+
+  const f = { player, connection, quest, king, start, messages, tick, logout };
+  f.hit = damage => {
+    core.CombatFactory.addPendingHit(new PendingHit(player, king, core.CombatFactory.MELEE_COMBAT,
+      { delay: 1, damage, rollAccuracy: false }));
+    tick(3);
+  };
+  f.operateRing = async () => {
+    await connection.dispatch([{ type: 'inventory_action', widgetId: 149 << 16, option: 'Operate',
+      itemId: core.ItemIdentifiers.BEACON_RING,
+      slot: player.getInventory().getSlotForItemId(core.ItemIdentifiers.BEACON_RING) }]);
+    connection.processTurnPackets();
+  };
+  /** Continues each chatbox line as it shows until `done`, one world tick at a time. */
+  f.playUntil = async (done, ticks = 150) => {
+    for (let i = 0; i < ticks && !done(); i++) {
+      if (player.getDialogueManager().getCurrent()?.getText?.()) await nextLine(f);
+      if (!done()) tick();
+    }
+    assert.ok(done(), 'the scene got there');
+  };
+  f.summonHints = () => messages.filter(message => message === 'Now would be a good time to summon Zaff!').length;
+  f.at = () => [player.getLocation().getX(), player.getLocation().getY()];
+  return f;
+}
+
+test('What Lies Below: at 5 hitpoints there is no hint and the ring is too soon', async t => {
+  const f = kingFight(t), { player, quest, king } = f;
+  king.setHitpoints(8);
+  f.hit(3);
+  assert.equal(king.getHitpoints(), 5);
+  assert.equal(f.summonHints(), 0);
+  await f.operateRing();
+  await f.playUntil(() => !(player.getArea() instanceof core.TemplatedInstanceArea));
+  assert.equal(quest.getStage(player), 110, 'back to the arrest');
+  assert.equal(player.getAttribute('what-lies-below:failed'), 1);
+  assert.deepEqual(f.at(), [3204, 3434], "outside Zaff's shop");
+  assert.equal(king.isRegistered(), false, 'the King went with the copy');
+  const variant = PM.emitNpcDialogueVariant({ player, npcId: core.NpcIdentifiers.ZAFF });
+  assert.match(JSON.stringify(variant), /operates-the-ring-too-soon/, 'Zaff speaks of the failed attempt');
+});
+
+test('What Lies Below: at 4 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
+  const f = kingFight(t), { player, quest, king } = f;
+  king.setHitpoints(7);
+  f.hit(3);
+  assert.equal(king.getHitpoints(), 4);
+  assert.equal(f.summonHints(), 1);
+  await f.operateRing();
+  // Zaff's last line starts the way out; the logout comes during that fade.
+  const farewell = () => /^Thank you for your help/.test(player.getDialogueManager().getCurrent()?.getText?.() ?? '');
+  await f.playUntil(farewell);
+  assert.equal(quest.getStage(player), 140);
+  await nextLine(f);
+  f.tick();
+  assert.ok(player.getArea() instanceof core.TemplatedInstanceArea, 'still inside the copy');
+  f.logout();
+  assert.equal(quest.getStage(player), 140, 'the seal survives');
+  assert.deepEqual(f.at(), [3210, 3496], 'saved at the library exit');
+});
+
+test('What Lies Below: the King cannot die', t => {
+  const f = kingFight(t), { king } = f;
+  f.hit(200);
+  assert.equal(king.getHitpoints(), 1);
+  assert.equal(king.isRegistered(), true);
+  assert.notEqual(king.isDying, true, 'no death task was started');
+  f.hit(200);
+  assert.equal(king.getHitpoints(), 1);
+  assert.equal(f.summonHints(), 1, 'one hint for the whole fight');
+});
+
+test('What Lies Below: a logout mid-fight goes back to the arrest', t => {
+  const f = kingFight(t);
+  f.logout();
+  assert.equal(f.quest.getStage(f.player), 110);
+  assert.deepEqual(f.at(), [3210, 3496]);
+  assert.equal(f.king.isRegistered(), false);
+});
+
+test('What Lies Below: a death mid-fight goes back to the arrest', t => {
+  const f = kingFight(t), { player, quest, king } = f;
+  const { PlayerDeathTask } = require('../dist/game/task/impl/PlayerDeath');
+  player.setHitpoints(0);
+  core.TaskManager.submit(new PlayerDeathTask(player));
+  f.tick(15);
+  assert.equal(quest.getStage(player), 110);
+  assert.ok(!(player.getArea() instanceof core.TemplatedInstanceArea));
+  assert.equal(king.isRegistered(), false);
+});
+
+test("What Lies Below: the fight's door leads out and goes back to the arrest", async t => {
+  const f = kingFight(t), { player, quest, connection, start } = f;
+  await connection.dispatch([{ type: 'object_option', id: core.CacheDefinitions.getLocId('surok_newdoor'),
+    x: start.getX(), y: start.getY() - 5, clickType: 1 }]);
+  connection.processTurnPackets();
+  f.tick(12);
+  assert.equal(quest.getStage(player), 110);
+  assert.deepEqual(f.at(), [3222, 3380], 'south of Varrock');
+});
+
+test("What Lies Below: the King only shouts about quests the player has done", t => {
+  const quests = require('../plugins/quests/QuestRuntime').getRegisteredQuests();
+  const complete = (player, ...keys) => {
+    for (const key of keys) {
+      const done = quests.find(entry => entry.key === key);
+      done.setStage(player, done.completionValue);
+    }
+  };
+  // The highest roll picks the last line the player is allowed to hear.
+  const lastShout = keys => {
+    const f = kingFight(t, { prepare: player => complete(player, ...keys) });
+    const said = [];
+    t.mock.method(f.king, 'forceChat', text => said.push(text));
+    const random = t.mock.method(Math, 'random', () => 0.999);
+    f.tick(30);
+    const heard = said.at(-1);
+    random.mock.restore();
+    f.logout();
+    return heard;
+  };
+  assert.equal(lastShout([]), 'Take that, knave!');
+  assert.equal(lastShout(['shield_of_arrav']), "Your gang isn't here now!");
+  assert.equal(lastShout(['garden_of_tranquillity']), 'I hate gardens!');
+  assert.equal(lastShout(['darkness_of_hallowvale']), "You're with the Vampyres!");
+});
+
 function journalLifecycle(kind, player) {
   const hook = PM[`${kind}Hooks`].find(hook => hook.pluginName === 'SideJournalDefaults');
   assert.ok(hook, `real journal ${kind} lifecycle`);

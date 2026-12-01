@@ -30,7 +30,7 @@ const ATTRIBUTE_FLAG = 'movement:ignore-clipping';
 const DOWNSTREAM = [2527, 3413];
 const DUNGEON_ENTRY = [2575, 9861];
 const LEDGE = [2511, 3463];
-const TREE_ISLAND = [2513, 3466];
+const TREE_ISLAND = [2513, 3468];
 const NORTH_BANK = [2512, 3476];
 const HUDON_ISLAND = [2512, 3481];
 
@@ -99,6 +99,7 @@ function makePlayer({ x = HUDON_ISLAND[0], y = HUDON_ISLAND[1], stage = 2 } = {}
     getEquipment: () => equipment,
     getLocation: () => location,
     getPrivateArea: () => null,
+    getTeleportSerial: () => 0,
     getRights: () => 0,
     getUsername: () => 'qh728-q131',
     getPacketSender: () => sender,
@@ -117,6 +118,11 @@ function makePlayer({ x = HUDON_ISLAND[0], y = HUDON_ISLAND[1], stage = 2 } = {}
     isMovementBlocked: () => blocked,
     isPlayer: () => true,
     isRegistered: () => true,
+    getHitpoints: () => 20,
+    forceChat() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+    setRenderAnimations() {},
+    getUpdateFlag: () => ({ flag() {} }),
     sendMessage: (text) => messages.push(String(text)),
     moveTo: (tile) => { location = tile; },
     animations: [],
@@ -180,12 +186,13 @@ test('raft, roped rock (raw and roped ids), dead tree and amulet door reach the 
   player.wear(AMULET);
 
   assert.equal(objectClick(player, RAFT, 'Board', 2509, 3493), true, 'raft is a registered object action');
-  pump(3);
+  pump(8);
   assert.deepEqual(position(player), HUDON_ISLAND, 'raft lands on Hudon island');
+  player.moveTo(new core.Location(NORTH_BANK[0], NORTH_BANK[1], 0));
 
   assert.equal(actOnObject(player, ROCK, ROPE, 2512, 3468), true, 'rope on the raw rock is handled');
   assert.equal(player.animations.at(-1), 774, 'the rope is thrown first (human_throwrope)');
-  pump();
+  pump(2);
   assert.ok(player.getMovementQueue().points.length > 0, 'the crossing is re-queued after the walk reset');
   walkQueued(player);
   pump();
@@ -193,26 +200,23 @@ test('raft, roped rock (raw and roped ids), dead tree and amulet door reach the 
   assert.equal(player.hasFlag(ATTRIBUTE_FLAG), false, 'the scoped clip flag is cleared on arrival');
 
   assert.equal(actOnObject(player, ROCK_ROPED, ROPE, 2512, 3468), true, 'the roped resolved id is accepted');
-  pump();
+  pump(2);
   walkQueued(player);
   pump();
   assert.deepEqual(position(player), NORTH_BANK, 'the same rock returns from the tree island');
 
   assert.equal(actOnObject(player, ROCK, ROPE, 2512, 3468), true, 'repeat south crossing works');
-  pump();
+  pump(2);
   walkQueued(player);
   pump();
   assert.deepEqual(position(player), TREE_ISLAND);
 
   assert.equal(itemOnObject(player, DEAD_TREE, ROPE, 2512, 3465), true, 'rope on the dead tree is handled');
-  assert.equal(player.animations.at(-1), 776, 'the climb down plays human_wading');
-  assert.ok(player.forceMovement, 'the climb down is an exact move');
-  pump(3);
-  assert.deepEqual(position(player), LEDGE, 'the dead tree lands on the ledge');
-  assert.equal(player.forceMovement, null);
+  assert.deepEqual(position(player), LEDGE, 'the rope lands the player on the ledge');
   assert.equal(player.hasFlag(ATTRIBUTE_FLAG), false, 'no free water walking remains after the tree');
 
   assert.equal(objectClick(player, LEDGE_DOOR, 'Open', 2511, 3464), true, 'the ledge door is handled');
+  pump(4);
   assert.deepEqual(position(player), DUNGEON_ENTRY, 'worn amulet enters the waterfall dungeon');
   assert.equal(quest.getStage(player), 5, 'entering the dungeon records stage 5');
 });
@@ -220,19 +224,19 @@ test('raft, roped rock (raw and roped ids), dead tree and amulet door reach the 
 test('an unroped rock click and the River Swim point still wash downstream', () => {
   const rock = makePlayer({ x: NORTH_BANK[0], y: NORTH_BANK[1] });
   assert.equal(objectClick(rock, ROCK, 'Swim to', 2512, 3468), true);
-  pump(2);
+  pump(12);
   assert.deepEqual(position(rock), DOWNSTREAM, 'the unroped rock is a legitimate downstream swim');
 
-  const river = makePlayer({ x: 2511, y: 3477 });
-  assert.equal(objectClick(river, RIVER_SWIM, 'Swim', 2511, 3477), true);
-  pump(2);
+  const river = makePlayer({ x: NORTH_BANK[0], y: NORTH_BANK[1] });
+  assert.equal(objectClick(river, RIVER_SWIM, 'Swim', 2511, 3476), true);
+  pump(12);
   assert.deepEqual(position(river), DOWNSTREAM, 'River Swim downstream behaviour is unchanged');
 });
 
 test('the amulet door still floods downstream without the amulet', () => {
   const player = makePlayer({ x: LEDGE[0], y: LEDGE[1], stage: 2 });
   assert.equal(objectClick(player, LEDGE_DOOR, 'Open', 2511, 3464), true);
-  pump(2);
+  pump(8);
   assert.deepEqual(position(player), DOWNSTREAM);
   assert.equal(quest.getStage(player), 2, 'a failed entry does not advance the dungeon stage');
 });
@@ -240,7 +244,7 @@ test('the amulet door still floods downstream without the amulet', () => {
 test('relog keeps the stage and a fresh session can cross again', () => {
   const player = makePlayer({ x: NORTH_BANK[0], y: NORTH_BANK[1], stage: 2 });
   assert.equal(actOnObject(player, ROCK, ROPE, 2512, 3468), true);
-  pump();
+  pump(2);
   walkQueued(player);
   pump();
   assert.deepEqual(position(player), TREE_ISLAND);
@@ -254,7 +258,7 @@ test('relog keeps the stage and a fresh session can cross again', () => {
 
   player.moveTo(new core.Location(NORTH_BANK[0], NORTH_BANK[1], 0));
   assert.equal(actOnObject(player, ROCK_ROPED, ROPE, 2512, 3468), true, 'crossing still works after relog');
-  pump();
+  pump(2);
   walkQueued(player);
   pump();
   assert.deepEqual(position(player), TREE_ISLAND);

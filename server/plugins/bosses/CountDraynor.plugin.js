@@ -1,10 +1,30 @@
-// OSRS rsprox 3275: the coffin raises the Count; the stairs alone never start combat.
+// OSRS rsprox 105381 and 105341 (the current game), 3275 and 1710: the coffin raises the Count;
+// the stairs alone never start combat.
+const PlayerHitSounds = require("../combat/PlayerHitSounds.plugin");
 let pluginApi;
 const encounters = new WeakMap();
 const countStates = new WeakMap();
+/** The tick from which a player's feet can burn again. */
+const nextBurns = new WeakMap();
 const ATTR_PENDING_INSTANCE = "count_draynor:pending_instance";
-const REGEN_TICKS = 5;
-const GARLIC_TICKS = 50;
+// Mod Ash (Count Draynor wiki page): Hitpoints and drained levels return a point every 5 ticks.
+const RESTORE_TICKS = 5;
+// The same source: garlic takes 10 Attack, 10 Strength, 40 Defence and 10 Hitpoints, each one
+// again as soon as it is full, while the player is attacking. Indices of the NPC's stats.
+const GARLIC_DRAINS = [{ stat: 0, levels: 10 }, { stat: 1, levels: 10 }, { stat: 2, levels: 40 }];
+const GARLIC_HITPOINTS = 10;
+const GARLIC_MESSAGE = "The vampyre seems to be weakened by the garlic you're carrying.";
+const SEALED_MESSAGE = "The coffin is sealed shut.";
+const OCCUPIED_MESSAGE = "You should probably deal with the vampyre!";
+/** The invisible loc standing in for the coffin while the rising Count's model holds it. */
+const RISING_COFFIN_LOC = 26209;
+// rsprox 105381, 105341, 105337: stepping on candles burns two ticks later, and at most once in
+// eight, so standing on them burns every eight ticks. No damage.
+const BURN_DELAY = 2;
+const BURN_INTERVAL = 8;
+const BURN_MESSAGE = "The candles on the floor burn your feet!";
+const BURN_YELPS = ["Eeek!", "Gah!", "Ow!", "Oooch!"];
+const CRYPT = { minX: 3072, maxX: 3084, minY: 9766, maxY: 9779, z: 0 };
 // rsprox 3275, 1710: the lid opens 2 ticks after the player reaches the coffin. The coffin
 // handler here runs the tick after arrival (measured over the agent MCP), so 1 tick lands on 2.
 const OPEN_DELAY = 1;
@@ -20,9 +40,12 @@ function climbManorStairs(request) {
   if (request.objectId !== O.STAIRS_11 && request.objectId !== O.STAIRS_12) return;
   const entering = request.objectId === O.STAIRS_11;
   if (entering) request.player.setAttribute(ATTR_PENDING_INSTANCE, true);
+  // rsprox 105381, 105341, 1710: the two-wide stairs keep the column climbed from, and put
+  // the player down clear of the candles.
+  const column = Math.min(1, Math.max(0, request.player.getLocation().getX() - (entering ? 3115 : 3077)));
   pluginApi.emitCustomEvent(entering ? "ladders:climbDown" : "ladders:climbUp", {
     player: request.player,
-    destination: entering ? new Location(3077, 9772, 0) : new Location(3116, 3356, 0),
+    destination: entering ? new Location(3077 + column, 9771, 0) : new Location(3115 + column, 3356, 0),
   });
   request.handled = true;
 }
@@ -32,27 +55,92 @@ function arriving({ player }) {
   player.setAttribute(ATTR_PENDING_INSTANCE, true);
 }
 
+function cryptBoundary() {
+  return new pluginApi.core.Boundary(CRYPT.minX, CRYPT.maxX, CRYPT.minY, CRYPT.maxY, CRYPT.z);
+}
+
+function onCandles(tile) {
+  const { MapObjects, ObjectIdentifiers: O } = pluginApi.core;
+  return Boolean(MapObjects.get(O.CANDLES_9, tile, null) || MapObjects.get(O.CANDLES_10, tile, null));
+}
+
+function burn(player) {
+  if (player.isRegistered?.() === false || !cryptBoundary().inside(player.getLocation())) return;
+  player.sendMessage(BURN_MESSAGE);
+  player.forceChat(BURN_YELPS[pluginApi.core.Misc.getRandom(BURN_YELPS.length - 1)]);
+  PlayerHitSounds.playOwnHurtSound(player);
+}
+
+function burnFeet(player) {
+  const tick = pluginApi.core.World.getProcessCycle();
+  if (tick < (nextBurns.get(player) ?? 0) || !onCandles(player.getLocation())) return;
+  nextBurns.set(player, tick + BURN_INTERVAL);
+  later(null, BURN_DELAY, () => burn(player));
+}
+
+/** The basement while no fight holds the player: only the candles. */
+function createCrypt() {
+  const { Area } = pluginApi.core;
+  return new (class DraynorCrypt extends Area {
+    process(mobile) {
+      if (mobile.isPlayer()) burnFeet(mobile);
+    }
+  })([cryptBoundary()]);
+}
+
+function applyDrains(npc, state) {
+  const stats = state.baseStats.map((level, stat) => level - (state.drained[stat] ?? 0));
+  npc.setCombatOverride(state.drained.some(Boolean) ? { stats } : null);
+}
+
+function weakenWithGarlic(player, npc, state) {
+  const { ItemIdentifiers: I } = pluginApi.core;
+  if (player.getInventory().getAmount(I.GARLIC) <= 0) return;
+  // The same source: magic counts only when autocast.
+  const combat = player.getCombat();
+  const cast = combat.getCastSpell?.();
+  if (cast && cast !== combat.getAutocastSpell?.()) return;
+  let lowered = false;
+  for (const { stat, levels } of GARLIC_DRAINS) {
+    if (state.drained[stat]) continue;
+    state.drained[stat] = Math.min(levels, state.baseStats[stat]);
+    if (stat === 0) player.sendMessage(GARLIC_MESSAGE);
+    lowered = true;
+  }
+  if (lowered) applyDrains(npc, state);
+  // Silent: no capture shows a hitsplat for it.
+  if (npc.getHitpoints() === npc.getMaxHitpoints()) npc.setHitpoints(Math.max(1, npc.getHitpoints() - GARLIC_HITPOINTS));
+}
+
+function restore(npc, state) {
+  npc.heal(1);
+  if (!state.drained.some(Boolean)) return;
+  state.drained = state.drained.map((levels) => Math.max(0, (levels ?? 0) - 1));
+  applyDrains(npc, state);
+}
+
+function processCount(player, npc) {
+  const state = countStates.get(npc);
+  if (!state || npc.getHitpoints() <= 0) return;
+  const tick = pluginApi.core.World.getProcessCycle();
+  if (tick >= state.nextRestore) {
+    restore(npc, state);
+    state.nextRestore = tick + RESTORE_TICKS;
+  }
+  if (player.getCombat().getTarget() === npc) weakenWithGarlic(player, npc, state);
+}
+
 function createEncounter(player) {
-  const { PrivateArea, Boundary } = pluginApi.core;
+  const { PrivateArea } = pluginApi.core;
   return new (class CountDraynorArea extends PrivateArea {
     constructor() {
-      super([new Boundary(3072, 3084, 9766, 9779, 0)]);
+      super([cryptBoundary()]);
       this.owner = player;
       this.npc = null;
     }
     process(mobile) {
-      if (mobile !== this.npc || mobile.getHitpoints() <= 0) return;
-      const state = countStates.get(mobile);
-      if (!state) return;
-      const tick = pluginApi.core.World.getProcessCycle();
-      if (tick >= state.nextRegen) {
-        mobile.heal(1);
-        state.nextRegen = tick + REGEN_TICKS;
-      }
-      if (state.weakUntil && tick >= state.weakUntil) {
-        mobile.setCombatOverride(null);
-        state.weakUntil = 0;
-      }
+      if (mobile === this.owner) burnFeet(mobile);
+      else if (mobile === this.npc) processCount(this.owner, mobile);
     }
     canAttack(attacker, target) {
       return (attacker === this.owner && target === this.npc) ||
@@ -77,14 +165,24 @@ function coffinObject(source, id) {
   return new pluginApi.core.GameObject(id, source.getLocation().clone(), source.getType(), source.getFace(), null);
 }
 
+/** rsprox 105381, 105337: a message box, not a game message. */
+function sealedBox(player) {
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new StatementDialogue(0, SEALED_MESSAGE)).add(new EndDialogue(1)));
+}
+
 function openCoffin({ player, object }) {
-  if (encounters.has(player)) return true;
   const complete = { player, key: "vampyre_slayer", complete: null };
   const started = { player, key: "vampyre_slayer", started: null };
   pluginApi.emitCustomEvent("quest:is-complete", complete);
   pluginApi.emitCustomEvent("quest:is-started", started);
   if (complete.complete || !started.started) {
-    player.sendMessage("The coffin is empty.");
+    sealedBox(player);
+    return true;
+  }
+  if (encounters.has(player)) {
+    player.sendMessage(OCCUPIED_MESSAGE);
     return true;
   }
   const { ObjectIdentifiers: O, NpcIdentifiers: N, Animation } = pluginApi.core;
@@ -96,13 +194,12 @@ function openCoffin({ player, object }) {
   later(area, OPEN_DELAY, () => { if (!area.isDestroyed()) display(O.COFFIN_9); });
   later(area, OPEN_DELAY + 4, () => {
     if (area.isDestroyed()) return;
-    // rsprox 1710, 3275: the rising Count's model holds the coffin and its lid, so the loc goes.
-    player.getPacketSender().sendObjectRemoval(coffinObject(object, O.COFFIN_9));
+    // rsprox 105381, 105341: the rising Count's model holds the coffin and its lid.
+    display(RISING_COFFIN_LOC);
     area.npc = pluginApi.spawnNpc({ id: N.COUNT_DRAYNOR_2, x: 3077, y: 9775, z: 0, owner: player, ownerOnly: true });
     area.add(area.npc);
     area.npc.performAnimation(new Animation(3114));
   });
-  later(area, OPEN_DELAY + 8, () => { if (!area.isDestroyed()) display(O.COFFIN_46); });
   later(area, OPEN_DELAY + 9, () => {
     if (area.isDestroyed()) return;
     if (area.npc) pluginApi.removeNpc(area.npc);
@@ -110,33 +207,19 @@ function openCoffin({ player, object }) {
     area.add(area.npc);
     area.npc.performAnimation(new Animation(3115));
     area.npc.setCombatXpMultiplier(0.025);
-    countStates.set(area.npc, { weakUntil: 0, nextRegen: pluginApi.core.World.getProcessCycle() + REGEN_TICKS });
-    display(O.COFFIN_6);
+    countStates.set(area.npc, {
+      baseStats: [...area.npc.getCurrentDefinition().getStats()],
+      drained: [0, 0, 0],
+      nextRestore: pluginApi.core.World.getProcessCycle() + RESTORE_TICKS,
+    });
+    // The coffin is closed again as he stands clear of it.
+    display(O.COFFIN_46);
   });
   // The risen Count holds 3115 for its spawn tick and first swings on the next one.
   later(area, OPEN_DELAY + 10, () => {
     if (!area.isDestroyed() && area.npc?.isRegistered?.() !== false) area.npc?.getCombat().attack(player);
   });
-  later(area, OPEN_DELAY + 13, () => { if (!area.isDestroyed()) display(O.COFFIN_46); });
   return true;
-}
-
-function garlicWeakness({ attacker, target, combatType }) {
-  const state = countStates.get(target);
-  if (!state || state.weakUntil || target.getHitpoints() !== target.getMaxHitpoints()) return;
-  const { ItemIdentifiers: I, CombatType } = pluginApi.core;
-  if (!attacker?.getInventory || attacker.getInventory().getAmount(I.GARLIC) <= 0) return;
-  if (combatType === CombatType.MAGIC && !attacker.getCombat().getAutocastSpell()) return;
-  const stats = [...target.getCurrentDefinition().getStats()];
-  stats[0] = Math.max(0, stats[0] - 10);
-  stats[1] = Math.max(0, stats[1] - 10);
-  stats[2] = Math.max(0, stats[2] - 40);
-  target.setCombatOverride({ stats });
-  // Mod Ash (Count Draynor wiki page): garlic drains 10 Hitpoints silently. Captures 3275 and
-  // 1710 show no hitsplat for it, and the Count still hits 3s while weakened.
-  target.setHitpoints(Math.max(1, target.getHitpoints() - 10));
-  state.weakUntil = pluginApi.core.World.getProcessCycle() + GARLIC_TICKS;
-  attacker.sendMessage("The vampyre seems to weaken.");
 }
 
 function garlicDamage(player, damage) {
@@ -158,14 +241,14 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "CountDraynor",
-  description: "Count Draynor's coffin fight: the coffin raises him, with regeneration, garlic weakness and his hit modifiers.",
+  description: "Count Draynor's coffin fight: the coffin raises him, with regeneration, garlic weakness and his hit modifiers, and the candles of his crypt.",
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi = api;
     api.onCustomEvent("ladders:climb", climbManorStairs);
     api.onCustomEvent("count-draynor:arriving", arriving);
     api.onObjectFirstClick(api.core.ObjectIdentifiers.COFFIN_46, openCoffin);
-    api.onCombatHitRoll(garlicWeakness);
+    api.registerArea(createCrypt());
     api.registerMeleeHitModifier(garlicDamage);
     api.registerRangedHitModifier(garlicDamage);
     api.registerMagicHitModifier(garlicDamage);

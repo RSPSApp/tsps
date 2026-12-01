@@ -17,6 +17,8 @@
  *   1971,4885 with 3099 = 5 (t1273-1299); "Try something else." ends the talk;
  * - the opening after: the tunnel is too thin, or, without the feather, it is found again (Transcript).
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
+
 module.exports = function attachEaglesPeakSilver(api, ep) {
   const { state, TEXT, Scenes } = ep;
   const { STAGE, VARBIT, TRACK, ITEM, NPC } = state;
@@ -153,7 +155,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     Scenes.later(scene, 2, () => player.sendMessage(TEXT.PEER_DOWN));
     Scenes.later(scene, 3, () => {
       state.set(player, VARBIT.TRACKING, TRACK.KEBBIT_OUT);
-      player.getPacketSender().sendCameraShake(3, 1, 0, 0);
+      CameraShake.send(player.getPacketSender(), "atmospheric", 3, 1, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
     Scenes.later(scene, 4, () => {
@@ -171,7 +173,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       ep.sound(player, SOUND.FALL_LAND);
     });
     Scenes.later(scene, 7, () => {
-      player.getPacketSender().sendCameraShake(3, 0, 0, 0);
+      CameraShake.send(player.getPacketSender(), "atmospheric", 3, 0, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
     Scenes.later(scene, 8, () => {

@@ -31,7 +31,7 @@ const api = new Proxy({
 }, { get: (target, key) => target[key] ?? (() => {}) });
 Wilderness.register(api);
 const altars = new Map();
-Altars.register({ core, emitCustomEvent: api.emitCustomEvent, onObjectInteraction: (name, actions) => altars.set(name, actions) });
+Altars.register({ core, emitCustomEvent: api.emitCustomEvent, onCanLogout() {}, onPlayerLogout() {}, onObjectInteraction: (name, actions) => altars.set(name, actions) });
 
 const tasks = () => events.filter((event) => event.name === 'diary:task').map((event) => `${event.diary}:${event.task}`);
 const player = () => ({ isPlayer: () => true });

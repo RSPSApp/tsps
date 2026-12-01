@@ -2682,7 +2682,8 @@ test("Hotfoot: Prifddinas's portal shard comes tenfold (agility:course-item), wi
   assert.equal(who.relic.sent.messages.at(-1), portal.message);
   for (const player of others(who)) {
     giveCourseItem(player, { key: "prifddinas" }, portal);
-    assert.equal(player.getInventory().getAmount(I.CRYSTAL_SHARD), 1, player.getUsername());
+    // "other" holds Raging Echoes' Corner Cutter in the same slot, which doubles the shards (Wiki).
+    assert.equal(player.getInventory().getAmount(I.CRYSTAL_SHARD), player === who.other ? 2 : 1, player.getUsername());
   }
   giveCourseItem(who.relic, { key: "seers" }, portal);
   assert.equal(who.relic.getInventory().getAmount(I.CRYSTAL_SHARD), 11, "another course's find is its own");

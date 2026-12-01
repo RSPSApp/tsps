@@ -365,6 +365,8 @@
     "travel-to-molch-island": {"kind": "deed", "event": "lake-molch:travelled", "where": {"dock": "Molch Island"}, "count": 1},
     "catch-a-polar-kebbit": {"kind": "deed", "event": "hunter:success", "where": {"creature": "POLAR_KEBBIT"}, "count": 1},
     "catch-a-red-salamander": {"kind": "hunt", "npcs": ["Red salamander"], "count": 1},
+    "enter-the-haunted-mine": {"kind": "object-op", "objectIds": [4919], "option": "walk-down", "count": 1},
+    "enter-a-dark-cave-in-varlamore": {"kind": "object-op", "objectIds": [51761], "option": "enter", "count": 1},
     "craft-a-toxic-blowpipe": {"kind": "produce", "items": ["Toxic blowpipe (empty)"], "count": 1},
     "create-an-amulet-of-blood-fury": {"kind": "deed", "event": "blood-fury:created", "items": ["Amulet of blood fury"], "count": 1},
     "pick-a-pineapple-on-karamja": {"kind": "deed", "event": "world:picked", "items": ["Pineapple"], "count": 1},

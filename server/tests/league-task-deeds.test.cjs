@@ -429,6 +429,19 @@ test("ashes scattered in Yama's lair, not elsewhere (rsprox 1098)", (t) => {
   assert.equal(done(f, "scatter-some-ashes-in-yama-s-lair"), true);
 });
 
+test("two entrances answered by the game: the Haunted Mine's stairs and the Hunter Guild's cave (rsprox 1149, 1107)", (t) => {
+  const f = pactsCharacter(t, [3452, 3243, 0], [5]);
+  const click = (objectId, option) => PM.emitCustomEvent("object:operated", { player: f.player, objectId, option, object: { getId: () => objectId } });
+  click(4918, "walk-down"); // another loc
+  click(4919, "climb");
+  assert.equal(done(f, "enter-the-haunted-mine"), false);
+  click(4919, "walk-down");
+  assert.equal(done(f, "enter-the-haunted-mine"), true);
+  const guild = pactsCharacter(t, [1534, 3049, 0]);
+  PM.emitCustomEvent("object:operated", { player: guild.player, objectId: 51761, option: "enter", object: { getId: () => 51761 } });
+  assert.equal(done(guild, "enter-a-dark-cave-in-varlamore"), true);
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

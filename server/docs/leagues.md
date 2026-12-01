@@ -2337,6 +2337,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   Overlook (loc 55099, rsprox 1106).
 - **Ashes in Yama's lair** (overlay): `prayer:scattered` { player, itemId, region }, map square
   5975 (rsprox 1098).
+- **Entrances the game answers** (overlay): `object-op` on `object:operated`, which only a click that
+  something handled sends: the Haunted Mine's stairs (loc 4919, Walk-down; rsprox 1149 t912) and the
+  Hunter Guild's cave (loc 51761, Enter; rsprox 1107 t1632). The Fishing Guild's door (rsprox 1149
+  t9188) is left out: a refused door would count too.
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

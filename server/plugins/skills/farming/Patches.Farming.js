@@ -10,6 +10,7 @@ const Guild = require("./Guild.Farming");
 const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
+const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
@@ -219,7 +220,7 @@ function awardPendingPlantExperience(player, patch, state = stateFor(player, pat
 }
 function syncPatch(player, patch) {
     const state = stateFor(player, patch);
-    const value = Hespori.echoPatchValue(player, patch) ?? (patch.type.includes("COMPOST") ? Services.binValue(patch, state) : Model.patchValue(patch, state));
+    const value = patch.type.includes("COMPOST") ? Services.binValue(patch, state) : Model.patchValue(patch, state);
     if (value === undefined) return;
     const sender = player.getPacketSender();
     let rendered = RENDERED.get(player);
@@ -991,7 +992,6 @@ function objectInteraction(event) {
     const { player, object, location } = event;
     WORK.delete(player);
     Hespori.hesporiCave(event);
-    if (!event.handled) Hespori.echoPatchInteraction(event);
     if (!event.handled) Tithe.titheObject(event);
     if (!event.handled) Guild.guildObject(event);
     if (event.handled) return;
@@ -1616,6 +1616,7 @@ function attach(api) {
     api.onCustomEvent("player:interaction-cleared", cancelWork);
     api.onCustomEvent("npc-drops:generated", Hespori.hesporiLoot);
     Hespori.attachEcho(api);
+    Commands.attach(api);
     Gardeners.attach(api);
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);
     api.onCustomEvent("hespori:quest-challenge", Hespori.challengeHespori);
@@ -1629,6 +1630,7 @@ function attach(api) {
     api.onCustomEvent("combat:npc-poison", Hespori.hesporiNpcPoison);
     api.onCombatHitResolved(Hespori.hesporiHit);
     api.onPlayerDealtDamage(Hespori.hesporiDamage);
+    api.onCustomEvent("combat:damage-apply", Hespori.echoDamageApply);
     api.onPlayerDeathItemDrop(Hespori.hesporiDeathDrop);
     api.onPlayerDeath(Hespori.hesporiPlayerDeath);
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI, Hespori.HesporiCombat, { singleton: false });

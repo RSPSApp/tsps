@@ -149,6 +149,7 @@ Checked against OpenRune-Server #274, which was built against a live capture, wi
 
 - **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).
 - **Restart recovery:** logging in inside the tombs without an active raid returns you to the lobby. The raid exit also returns stranded players to the lobby.
+- **Lobby scoreboard** (46071, interface 775): personal records only; the world columns show "-" (no world-wide records).
 
 ## Checked against the Wiki and the cache
 

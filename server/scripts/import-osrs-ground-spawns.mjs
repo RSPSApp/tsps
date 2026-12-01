@@ -51,7 +51,7 @@ const OWNED_EXACT = new Map([
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
-  ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js per-player rod spawn"],
+  ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
   ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
   ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
   ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],

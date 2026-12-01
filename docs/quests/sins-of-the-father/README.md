@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: c7064cb0c
+commit: dc990f914
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -35,7 +35,8 @@ Vyrewatch, door and text findings below.
 - **fixed** (2026-11-30) The cast wandered: Veliaf and Ivan walked off during talks. The 18 cast
   spawns that never move in the recordings now have `wanderRadius` 0 in `npc-spawns.json`. The rest
   of the cast moves in them or is never seen, so it keeps its radius and is held from the moment a
-  quest talk opens, the player's own lines included (`NPC.HELD_WHEN_SPOKEN_TO_FLAG`). Covered by
+  quest talk opens, the player's own lines included (`NPC.HELD_WHEN_SPOKEN_TO_FLAG`). A facing NPC
+  already starts no new wander; the flag also stops a walk under way as the talk opens. Covered by
   `server/tests/sins-foundations.test.cjs` and `server/tests/npc-dialogue-hold.test.cjs`.
 - **fixed** (2026-11-30) Carl was invisible in the barrel cutscene: he is 16 tiles from the held
   player, past the 15-tile NPC view. Cutscenes now see 32 tiles.
@@ -209,14 +210,25 @@ rsprox captures: the user's local 1140 and 101499 (a death in the fight), 102, 1
 
 ## Runs
 
+### 2026-11-30 · agent · claude-sonnet-5-5 (cast wandering recheck)
+
+- **Setup:** commit dc990f914, fresh test player, stages seeded with commands, server and agent MCP
+  only (no web client).
+- **Seen:** Slepe's Veliaf (stages 0 and 20) and Ivan (28 and 34) stayed on their spawn tiles for
+  about 60 ticks. Maria and Ron (96) did not move for 24 ticks with the player's opening line up, and
+  Kael (54) stayed put through a 16-line talk; all three had been wandering before.
+- **Existing behaviour:** closing the talk does not set them walking while the player stays beside
+  them; they wander again once the player moves away.
+- **Not isolated in game:** stopping a walk already under way (covered by
+  `server/tests/sins-foundations.test.cjs`).
+
 ### 2026-11-30 · agent · claude-sonnet-5-5 (fires recheck)
 
 - **Setup:** second test account seeded to stage 84, after the `SceneLocs.ts` fix.
 - **Seen:** the small fires and the big fire are drawn in the manor copy, each with one menu entry per
   option; a Stamp-out by mouse removed its fire. The real manor upper floor and the Lumbridge bridge
   look unchanged.
-- **Not checked:** the big fire's Escape and Quick-escape. The wandering change came after both runs
-  and is covered by tests only.
+- **Not checked:** the big fire's Escape and Quick-escape.
 
 ### 2026-11-30 · agent · claude-sonnet-5-5
 

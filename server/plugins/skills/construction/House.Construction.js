@@ -74,6 +74,10 @@ const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the gard
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
 const COINS_ID = ItemIdentifiers.COINS;
 const { HOUSE_ATTRIBUTE } = Data;
+// ::creativehouse (developer, kept across logins): builds in the player's house skip levels, tools,
+// materials, nails, water and room coins, and give no experience. The house's layout rules still apply.
+const CREATIVE_ATTRIBUTE = "construction:creative";
+const CREATIVE_LEVEL = 99;
 const FURNITURE_BUILD_INTERFACE = Ids.iface("poh_furniture_creation");
 const FURNITURE_BUILD_LIST_UID = (FURNITURE_BUILD_INTERFACE << 16) | 2;
 // poh_furniture_creation's scripts: one furniture entry, then the list (no gamevals for scripts).
@@ -744,7 +748,22 @@ function handleAdvertisementInterface(event) {
 }
 
 function constructionLevel(player) {
+  if (isCreative(player)) return CREATIVE_LEVEL;
   return player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION);
+}
+
+function isCreative(player) {
+  return player.getAttribute(CREATIVE_ATTRIBUTE) === true;
+}
+
+/** ::creativehouse - toggles free building (CREATIVE_ATTRIBUTE). */
+function toggleCreative({ player }) {
+  const on = !isCreative(player);
+  player.setAttribute(CREATIVE_ATTRIBUTE, on);
+  player.sendMessage(on
+    ? "Creative building is on: house builds need no levels, tools, materials or coins, and give no experience."
+    : "Creative building is off.");
+  return true;
 }
 
 /**
@@ -824,7 +843,7 @@ function selectRoomFromInterface(event) {
   const copy = pending.house.getOnlyCopy(room);
   // Too few coins is a chat line, and the room list stays open.
   if (!copy && !pending.house.canPlaceRoom(room, pending.target, constructionLevel(event.player))
-    && event.player.getInventory().getAmount(COINS_ID) < room.cost) {
+    && !isCreative(event.player) && event.player.getInventory().getAmount(COINS_ID) < room.cost) {
     event.player.sendMessage(CANT_AFFORD_ROOM);
     sendRoomList(event.player);
     return true;
@@ -871,7 +890,7 @@ function roomMenu(player, house, target, room, rotation, moving = null) {
 /** rsprox captures (poh_add_room:list): the coins are checked when the room is picked, in the chat. */
 function roomProblem(player, house, target, room) {
   return house.canPlaceRoom(room, target, constructionLevel(player))
-    ?? (player.getInventory().getAmount(COINS_ID) < room.cost ? CANT_AFFORD_ROOM : null);
+    ?? (!isCreative(player) && player.getInventory().getAmount(COINS_ID) < room.cost ? CANT_AFFORD_ROOM : null);
 }
 
 /**
@@ -947,7 +966,7 @@ function buildRoom(player, viewer, reopenViewer = true) {
   } else {
     const problem = roomProblem(player, house, target, room);
     if (problem) return Menu.refuse(player, problem);
-    player.getInventory().delete(COINS_ID, room.cost);
+    if (!isCreative(player)) player.getInventory().delete(COINS_ID, room.cost);
     house.placeRoom(target, room, rotation);
     // `construction:room-built` { player, room }: a new room paid for (a league's "Build a room"), not a move.
     api.emitCustomEvent("construction:room-built", { player, room: room.key ?? room.name ?? null });
@@ -1410,8 +1429,10 @@ function formatBuildable(buildable) {
  */
 function getBuildMaterials(player, house, target, buildable) {
   if (buildable.invalidLevels) return "This build has an unsupported skill requirement.";
+  // Creative building covers builds on a hotspot; flatpacks (no target) still cost their materials.
+  const creative = target != null && isCreative(player);
   if (furnitureLevel(player, buildable) < buildable.level) return `You need Construction level ${buildable.level} to build that.`;
-  for (const requirement of buildable.secondaryLevels ?? []) {
+  for (const requirement of creative ? [] : buildable.secondaryLevels ?? []) {
     const skill = Skill.values().find(candidate => candidate.getClientId() === requirement.statId);
     if (!skill || !Number.isInteger(requirement.level) || requirement.level < 1) return "This build has an unsupported skill requirement.";
     // The cache's second skills: Farming (spirit trees), Cooking (the kitchen barrels), Smithing (the armour displays)
@@ -1422,7 +1443,7 @@ function getBuildMaterials(player, house, target, buildable) {
       return `You need ${skill === Skill.RUNECRAFTING ? "Runecraft" : skill.getName()} level ${requirement.level} to build that.`;
   }
   // Natural teleports use a filled watering can instead (Wiki: Teleport space).
-  if (buildable.tool !== "watering-can" && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
+  if (!creative && buildable.tool !== "watering-can" && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
   // A flatpack is made away from any hotspot: no furniture there to upgrade.
   const existing = target ? house.getFurnitureAtTarget(target)?.buildableKey : undefined;
   const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;
@@ -1434,6 +1455,7 @@ function getBuildMaterials(player, house, target, buildable) {
     return "That can only be built if the hotspot is empty.";
   }
   if (target && previous && existing !== previous) return "That can only be built by upgrading the previous piece of furniture.";
+  if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;
   const requiredItems = new Map();
@@ -1524,7 +1546,7 @@ function buildFurniture(player, house, target, buildable) {
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
   if (!GardenPlants.animate(player, buildable)) hammer(player, buildable.buildAnimationId, buildable.buildSound !== false);
-  if (nailsOf(buildable) === 0) return completeFurniture(player, house, target, buildable, materials);
+  if (nailsOf(buildable) === 0 || isCreative(player)) return completeFurniture(player, house, target, buildable, materials);
   hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
@@ -1574,6 +1596,7 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
 }
 
 function completeFurniture(player, house, target, buildable, materials) {
+  if (target && isCreative(player)) return placeFurniture(player, house, target, buildable);
   useMaterials(player, buildable, materials);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, buildable.experience));
   // Wiki (Spirit tree (Construction), Spirit tree & fairy ring): a planted spirit tree gives Farming experience too.
@@ -1586,6 +1609,11 @@ function completeFurniture(player, house, target, buildable, materials) {
     }
   }
   GardenPlants.complete(player, buildable);
+  placeFurniture(player, house, target, buildable);
+}
+
+/** The piece goes in and the house redraws (what a build does once its costs are paid). */
+function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
@@ -2124,6 +2152,8 @@ function attach(api) {
   api.registerCommand("deletehouse", Commands.deleteHouse, PlayerRights.DEVELOPER, "Delete your house, so you have to buy a new one");
   api.registerCommand("maxhouse", MaxHouse.maxHouse, PlayerRights.DEVELOPER, "Replace your house with one of every room, fully furnished (::restorehouse undoes it)");
   api.registerCommand("restorehouse", MaxHouse.restoreHouse, PlayerRights.DEVELOPER, "Bring back the house ::maxhouse replaced");
+  api.registerCommand("creativehouse", toggleCreative, PlayerRights.DEVELOPER, "Toggle building in your house without levels, tools, materials or coins (no experience)");
+  api.persistAttribute(CREATIVE_ATTRIBUTE, false);
   api.onCustomEvent("construction:random-house", MaxHouse.randomHouse);
   api.persistAttribute(MaxHouse.BACKUP_ATTRIBUTE, null);
   api.onObjectFirstClick(ROOM_DOOR_HOTSPOT_IDS, openRoomDoor);
@@ -2159,4 +2189,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });

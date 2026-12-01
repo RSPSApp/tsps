@@ -97,6 +97,16 @@ async function main(): Promise<void> {
     assert.equal(manager.getState(pluginB), "enabled");
     assert.deepEqual(pluginChanges, [false, true], "PluginChanged posts on toggles");
 
+    // Imported settings change the stored keys; reconcile the running plugins.
+    configManager.setConfiguration("runelite", "testplugina", "true");
+    configManager.setConfiguration("runelite", "testpluginb", "false");
+    await manager.applyEnabledFromConfig();
+    assert.equal(manager.isEnabled(TestPluginA), true, "the imported file turned Test A back on");
+    assert.equal(manager.isEnabled(TestPluginB), false, "the imported file turned Test B off");
+    assert.deepEqual(events, ["a:start", "a:stop", "a:start"], "only the changed plugin restarts");
+    assert.equal(configManager.getConfiguration("runelite", "testplugina"), "true", "reconciling does not rewrite the imported value");
+    assert.equal(configManager.getConfiguration("runelite", "testpluginb"), "false");
+
     assert.equal(manager.getState(FailingPlugin), "failed");
     assert.equal(manager.getFailure(FailingPlugin), "nope");
 

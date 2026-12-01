@@ -247,3 +247,68 @@ button.rl-plugin-item-name {
     min-height: 0;
     padding: 4px 10px 10px;
 }
+
+/* Settings transfer: the manual file/clipboard alternative to an account-wide sync. */
+.rl-settings-transfer-open {
+    align-self: flex-start;
+    margin: -3px 0 0 24px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--rl-light-gray);
+    font-family: var(--rl-font-small);
+    cursor: pointer;
+}
+
+.rl-settings-transfer-open:hover {
+    color: var(--rl-orange);
+}
+
+.rl-settings-transfer-open:focus-visible {
+    outline: 1px solid var(--rl-orange);
+    outline-offset: 2px;
+}
+
+.rl-settings-transfer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 4px;
+}
+
+.rl-settings-transfer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.rl-settings-transfer-text {
+    width: 100%;
+    min-height: 170px;
+    box-sizing: border-box;
+    padding: 6px;
+    border: 1px solid var(--rl-darker-gray);
+    background: var(--rl-darker-gray);
+    color: var(--rl-text);
+    font-family: monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    resize: vertical;
+}
+
+.rl-settings-transfer-text:focus {
+    outline: 1px solid var(--rl-orange);
+    outline-offset: -1px;
+}
+
+.rl-settings-transfer-status {
+    margin: 0;
+    color: var(--rl-orange);
+    font-family: var(--rl-font-small);
+    word-break: break-word;
+}
+
+.rl-settings-transfer-actions button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

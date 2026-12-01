@@ -537,3 +537,46 @@ for (const [name,id,x,y,z] of [
   assert.equal(event.handled,false);
   assert.equal(f.state().completed,0);
 });
+
+function observatoryCrateEvent(f, object) {
+  const at = object.getLocation();
+  return { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+    location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
+}
+
+test("Observatory map clue accepts the real cache crate variant at its exact target", () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_3");
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(step.location.x,step.location.y);
+  const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
+  const object = objects.find(o=>o.getDefinition().getName() === "Crate");
+  assert.ok(object,"crate placed by the actual cache at the clue tile");
+  assert.equal(step.locIds.includes(object.getId()),false,"reproduces stale helper loc id");
+  f.place(step,{completed:0});
+  const event = observatoryCrateEvent(f,object);
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1);
+});
+
+for(const [name,id,x,y,z,option,family] of [
+  ["nearby crate",18506,2458,3182,0,"Search","map"],
+  ["crate on another plane",18506,2457,3182,1,"Search","map"],
+  ["unrelated object",299,2457,3182,0,"Search","map"],
+  ["non-search action",18506,2457,3182,0,"Examine","map"],
+  ["cryptic with a different required id",18506,2457,3182,0,"Search","cryptic"],
+]) test(`Observatory map fallback rejects ${name}`,()=>{
+  const f=fixture(),step={...steps().find(s=>s.key === "cluehelper_map_hard_3"),family};
+  // place retains the selected cache row; mutate the fixture's resolved step for this negative case.
+  f.place(step,{completed:0});
+  const trail=Runtime.trails(f.player)[0];
+  const originalFamily=trail.step.family;
+  trail.step.family=family;
+  try {
+    const event=observatoryCrateEvent(f,new core.GameObject(id,new core.Location(x,y,z),10,0,null));
+    event.option=option;
+    Runtime.search(event);
+    assert.equal(event.handled,false);
+    assert.equal(f.state().completed,0);
+  } finally {trail.step.family=originalFamily;}
+});

@@ -517,7 +517,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChaosElemental` | ChaosElemental | bosses | yes | The Chaos Elemental's special attacks: discord, disarm and teleport. (members only) |
 | `ChaosFanatic` | ChaosFanatic | bosses | yes | The Chaos Fanatic's attack mix of explosions, a disarming projectile and standard magic. (members only) |
 | `CorporealBeast` | CorporealBeast | bosses | yes | The Corporeal Beast's lair under the Wilderness, the Beast, its dark energy core and the spirit shields made from its drops. |
-| `CountDraynor` | CountDraynor | bosses | yes | Count Draynor's coffin fight: the coffin raises him, with regeneration, garlic weakness and his hit modifiers. |
+| `CountDraynor` | CountDraynor | bosses | yes | Count Draynor's coffin fight: the coffin raises him, with regeneration, garlic weakness and his hit modifiers, and the candles of his crypt. |
 | `CrazyArchaeologist` | CrazyArchaeologist | bosses | yes | The Crazy archaeologist's ranged and exploding-book attacks, with his shouted quotes and death lines. (members only) |
 | `DagannothKings` | DagannothKings | bosses | yes | The Dagannoth Kings of Waterbirth Island Dungeon: the public and Slayer-task lairs, Prime's magic, Supreme's ranged, Rex's melee and the spinolyps. (members only) |
 | `DerangedArchaeologist` | DerangedArchaeologist | bosses | yes | The Deranged archaeologist on Fossil Island: melee up close, ranged books at distance, and the 'Learn to Read!' exploding-book special. (members only) |

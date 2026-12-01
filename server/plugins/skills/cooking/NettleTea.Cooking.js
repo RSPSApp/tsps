@@ -48,7 +48,7 @@ function pour(event) {
   if (!found) return;
   event.handled = true;
   if (!Common.core.WorldDefinition.isMembersWorld()) {
-    player.sendMessage(FreeToPlay.ITEM_MESSAGE);
+    FreeToPlay.refuseItem(player);
     return;
   }
   const [poured, into] = found;

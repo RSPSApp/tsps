@@ -23,7 +23,7 @@ const QuestEquipment = require("../plugins/quests/data/quest-equipment.json");
 
 const HOME = [3222, 3218];
 const SETS = 451;
-const MAIN_ITEMS_CHILD = 3;
+const MAIN_ITEMS_CHILD = 2; // itemsets:itemlist (d5d3e0faa); 3 is its scrollbar
 const RECIPE_LIST = 1033;
 const PRESET_TEXT = "Preset items cannot be used for this.";
 const WORN_SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 13];

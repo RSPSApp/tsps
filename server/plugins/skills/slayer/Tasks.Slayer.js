@@ -279,6 +279,10 @@ const MIN_PARTNER_TASKS = 15;
  * storing the task drops it (Wiki: "stored tasks will no longer count as partner tasks when unstored").
  */
 const PARTNER_TASK_ATTRIBUTE = "slayer:partner-task";
+/** How much of the current task the player killed themself (the count their own kills took off it). */
+const OWN_KILLS_ATTRIBUTE = "slayer:task-own-kills";
+/** Ours: the Wiki gives the rule (under 20% of the task: no points, no streak) and no line for it. */
+const NOT_ENOUGH_SHARE = "<col=ef1020>You didn't kill enough of this task yourself to earn Slayer points or add to your task streak.</col>";
 /** Ours: the Wiki says no task is assigned below 15 shared tasks, and gives no line for it. */
 const TOO_FEW_SHARED = "I don't have enough tasks that both you and your Slayer partner can do. Try another Slayer master, or unlock more tasks.";
 
@@ -473,6 +477,7 @@ function setTask(player, master, entry, bossId, area, chosenModifier, random, ch
   }
   // A new task is the player's own until a partner share marks it (sharePartnerTask's event).
   setPartnerTask(player, null);
+  player.setAttribute(OWN_KILLS_ATTRIBUTE, 0);
   api.emitCustomEvent("slayer:task-assigned", { player, master: master.id, task: task.name, taskId: entry.task.id });
   return { task, amount, base };
 }
@@ -514,6 +519,7 @@ function stillHunting(player, task) {
 function clear(player) {
   player.setAttribute(TASK_XP_ATTRIBUTE, null);
   setPartnerTask(player, null);
+  player.setAttribute(OWN_KILLS_ATTRIBUTE, 0);
   State.update(player,
     { slayer_target_bossid: 0, slayer_modifier_id: 0, slayer_modifier_value: 0, slayer_modifier_negative: 0 },
     { slayer_count: 0, slayer_target: 0, slayer_count_original: 0, slayer_area: 0 });
@@ -638,12 +644,58 @@ function npcKilled({ killer, npc, npcId }) {
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
   player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + (kill.taskXp ?? kill.xp) * boost);
   if (task.modifier) killModifiers.set(npc, { player, modifier: task.modifier });
-  if (SlaughterBracelet.preventsDecrement(player, npc)) return;
+  const prevented = SlaughterBracelet.preventsDecrement(player, npc);
   // An unlock (Double Trouble) or an expeditious bracelet credits more kills; a task cannot go below zero.
-  const remaining = Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
-  State.setVarp(player, "slayer_count", remaining);
-  if (remaining > 0) return;
+  const remaining = prevented ? task.count
+    : Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
+  if (!prevented) {
+    State.setVarp(player, "slayer_count", remaining);
+    addOwnKills(player, task.count - remaining);
+  }
+  // The kill counts for a Slayer partner's task too (Partner.Slayer.js), before this one can complete
+  // and drop its partner mark. A slaughter bracelet keeps only its wearer's count where it was.
+  api.emitCustomEvent("slayer:partner-kill", { player, npc, killed, task });
+  if (prevented || remaining > 0) return;
   complete(player, task);
+}
+
+/**
+ * A Slayer partner's kill counted for this player's task (Partner.Slayer.js decides when): one off
+ * the count, none of the killer's unlocks or bracelets, no XP (the kill is theirs), and the task
+ * completes here when it reaches zero. Returns whether it counted.
+ */
+function creditPartnerKill(player, npc, killed) {
+  const task = current(player);
+  if (!task || !countsFor(task, npc, player, killed)) return false;
+  const remaining = task.count - 1;
+  State.setVarp(player, "slayer_count", remaining);
+  if (remaining <= 0) complete(player, task);
+  return true;
+}
+
+/** The kills of the current task this player made themself, as the count they took off it. */
+function ownKills(player) {
+  return Math.max(0, Number(player.getAttribute(OWN_KILLS_ATTRIBUTE)) || 0);
+}
+
+function addOwnKills(player, kills) {
+  if (kills > 0) player.setAttribute(OWN_KILLS_ATTRIBUTE, ownKills(player) + kills);
+}
+
+/**
+ * A partner task's points: the master's points in proportion to the player's own share of the task,
+ * a half rounded up (Wiki: 60% of 15 is 9, exactly 50% is 8, 100 of 150 is 10). Never more than the
+ * whole.
+ */
+function partnerShare(points, own, total) {
+  if (!(total > 0)) return points;
+  const kills = Math.min(own, total);
+  return Math.floor((2 * points * kills + total) / (2 * total));
+}
+
+/** At least a fifth of the task killed themself, or a partner task pays nothing and keeps no streak. */
+function contributed(own, total) {
+  return total > 0 && own * 5 >= total;
 }
 
 /** How many kills a counted kill of this NPC is worth: an unlock's (slayer-masters.json `unlockKills`), else 1. */
@@ -671,12 +723,21 @@ function offTaskKill(player, npc, killed = killedAs(npc)) {
 function complete(player, task) {
   const master = Data.get().masters.get(task.masterId);
   const xp = Math.floor(Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0);
-  player.sendMessage(fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
+  const amount = killedAmount(task);
+  // A partner task is paid by the player's own share (Wiki, Slayer § Reward points); read before clear().
+  const share = partnerTask(player) ? { own: ownKills(player), total: amount } : null;
+  player.sendMessage(fill(COMPLETE, { amount, name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
   clear(player);
+  // Under a fifth killed themself: no points, no streak, and not a completed task (update post: it "will
+  // only count as completed for both players if each of them has killed at least 20%").
+  if (share && !contributed(share.own, share.total)) {
+    player.sendMessage(NOT_ENOUGH_SHARE);
+    return;
+  }
   // "slayer:task-completed" { player, master }: a task done (a league's "Complete 1 Slayer task").
   api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId });
   if (task.masterId === MORTIMER) {
-    completeMortimer(player, task.modifier);
+    completeMortimer(player, task.modifier, share);
     return;
   }
   const streakVarbit = task.masterId === KRYSTILIA ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
@@ -693,7 +754,12 @@ function complete(player, task) {
     return;
   }
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
-  const points = Math.floor(base * multiplier(streak) * reward.multiplier);
+  // A partner task pays the share, and a streak milestone's bonus beyond the task's own points whole
+  // (Wiki: Duradel's 10th task is 60 points of streak bonus "and up to 15 points from the shared task").
+  const earned = share
+    ? partnerShare(base, share.own, share.total) + base * (multiplier(streak) - 1)
+    : base * multiplier(streak);
+  const points = Math.floor(earned * reward.multiplier);
   grantPoints(player, points);
   player.sendMessage(fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
@@ -719,15 +785,20 @@ function killedAmount(task) {
   return Math.max(1, task.original + (quantity.negative ? -quantity.value : quantity.value));
 }
 
-/** Mortimer's own streak; his tasks give only their points modifier (Wiki), no multiplier. */
-function completeMortimer(player, taskModifier) {
+/**
+ * Mortimer's own streak; his tasks give only their points modifier (Wiki), no multiplier. A partner
+ * task's modifier points are split by share like any task's points (derived: no source speaks of
+ * Mortimer's points with a partner).
+ */
+function completeMortimer(player, taskModifier, share = null) {
   const streak = State.varp(player, "slayer_mortimer_tasks_completed") + 1;
   State.setVarp(player, "slayer_mortimer_tasks_completed", streak);
   if (taskModifier?.id !== MODIFIER.POINTS) {
     player.sendMessage(fill(MORTIMER_NO_POINTS, { streak }));
     return;
   }
-  const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
+  const value = share ? partnerShare(taskModifier.value, share.own, share.total) : taskModifier.value;
+  const points = Math.floor(value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
   player.sendMessage(fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
@@ -813,6 +884,7 @@ function attach(pluginApi) {
   pluginApi.persistAttribute(TASK_XP_ATTRIBUTE);
   pluginApi.persistAttribute(PREVIOUS_TASK_ATTRIBUTE, 0);
   pluginApi.persistAttribute(PARTNER_TASK_ATTRIBUTE, null);
+  pluginApi.persistAttribute(OWN_KILLS_ATTRIBUTE, 0);
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onCustomEvent("slayer:on-task", onTaskEvent);
   pluginApi.onCustomEvent("slayer:grant-points", grantPointsEvent);
@@ -833,6 +905,12 @@ module.exports = {
   assignable,
   setPartnerTask,
   partnerTask,
+  OWN_KILLS_ATTRIBUTE,
+  NOT_ENOUGH_SHARE,
+  creditPartnerKill,
+  ownKills,
+  partnerShare,
+  contributed,
   TOGGLES,
   unlockActive,
   init,

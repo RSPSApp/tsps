@@ -617,6 +617,21 @@ test("deed: a special attack performed, by its weapon (the Dragon Axe's Lumber U
   assert.ok(done(gunner, "set-up-a-dwarf-cannon"));
 });
 
+test("deed: iron arrows fired, kept or not, counting to six; bronze ones not (Shoot 6 iron arrows)", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.SHORTBOW, 1));
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.BRONZE_ARROW, 100));
+  const at = f.player.getLocation().clone();
+  for (let shot = 0; shot < 6; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "bronze arrows are not iron arrows");
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.IRON_ARROW, 100));
+  for (let shot = 0; shot < 5; shot++) core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.equal(done(f, "shoot-6-iron-arrows"), false, "five are not six");
+  core.CombatFactory.decrementAmmo(f.player, at, 1);
+  assert.ok(done(f, "shoot-6-iron-arrows"), "the sixth completes it");
+});
+
 test("deed: a weed raked from a flower patch (Rake a Flower Patch), not from an allotment", async (t) => {
   const { CACHE } = require("../plugins/skills/farming/Data.Farming");
   const rakeAt = async (type) => {

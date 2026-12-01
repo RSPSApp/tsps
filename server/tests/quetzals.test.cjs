@@ -249,6 +249,33 @@ test("Renu's map opens as captured, takes clicks on 874:12, and flies only once 
   tasks.length = 0;
 });
 
+test("Pet: busy as the player arrives, the headpat two ticks later, busy off at seven (RSProx 237/1098 ticks 9659-9666)", () => {
+  const player = createPlayer({ at: new Location(1697, 3140, 0) });
+  player.setPositionToFace = (target) => { player.facing = target; };
+  const renuAnims = [];
+  const renu = { getLocation: () => new Location(1696, 3141, 0), isRegistered: () => true, performAnimation: (animation) => renuAnims.push(animation.id) };
+  quetzalEvents.length = 0;
+  const petted = () => quetzalEvents.filter(([name]) => name === "quetzals:renu-petted");
+  assert.equal(Renu.pet({ player, npc: renu }), true);
+  assert.equal(player.varbit("busy"), 1, "busy on the arrival");
+  tick();
+  assert.equal(petted().length, 0, "nothing a tick later");
+  assert.equal(player.blocked, true);
+  tick();
+  assert.deepEqual(player.sent.anims, [CacheDefinitions.getSeqId("human_quetzal_headpat")]);
+  assert.deepEqual(renuAnims, [CacheDefinitions.getSeqId("npc_quetzal_headpat")]);
+  assert.equal(player.facing.getX(), 1696, "the player turns to her");
+  assert.equal(petted().length, 1, "the headpat's event, on which the league task completes");
+  assert.equal(petted()[0][1].npc, renu);
+  assert.deepEqual(player.sent.messages, [], "no message");
+  tick(4);
+  assert.equal(player.varbit("busy"), 1);
+  tick();
+  assert.equal(player.varbit("busy"), 0, "busy off seven ticks after the arrival");
+  assert.equal(player.blocked, false);
+  tasks.length = 0;
+});
+
 test("Build needs Twilight's Promise and the materials, then marks the site built after six ticks", () => {
   completeQuests = new Set();
   const build = hooks.objects.find((hook) => hook.name === "Unbuilt Landing Site").actions.Build;

@@ -31,6 +31,7 @@ neither captured nor in the Wiki it is marked **estimate**.
 | `Corruption.PhantomMuspah.js` | The corruption status its magic attack and shockwave inflict. |
 | `Hits.PhantomMuspah.js` | Styled hits through prayer, typeless damage, map animations, projectiles. |
 | `Loot.PhantomMuspah.js` | Kill count, fight duration, Charged ice, the Venator shard rule, the frozen cache. |
+| `StrangeCreature.PhantomMuspah.js` | Secrets of the North's Strange Creature: this fight with the creature's numbers. |
 | `Commands.PhantomMuspah.js` | Developer commands for testing. |
 
 ## The way in and out
@@ -218,6 +219,15 @@ formats follow the Araxxor board's recording ("1,234", "0:52.80", "-" with none)
 
 The board is a straight wall decoration (shape 4, rotation 0) on rock, so the shared wall-decoration
 reach finds no tile to stand on; the route goes to the open tile west of it.
+
+## The Strange Creature (Secrets of the North)
+
+The quest's creature is this fight in the quest's own copy of the lair. The quest asks for it with
+`phantom-muspah:strange-creature` (`{ player, area, onDefeated }`); `strangeCreature` in the data
+file replaces the Muspah's values: ids 12073-12076, 550 hitpoints, a melee start, specials at 412
+and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot and never dies: the
+killing blow hands over to the quest. Source: capture 1694 (ticks 7956-8260) and the Wiki
+(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**.
 
 ## Checked in game
 

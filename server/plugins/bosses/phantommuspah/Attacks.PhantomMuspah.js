@@ -14,6 +14,9 @@ const Hits = require("./Hits.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
 const Shield = require("./Shield.PhantomMuspah");
 
+/** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
+const dataOf = (fight) => fight?.data ?? Common.data;
+
 /** Whether the Muspah can hit the player from where it stands with `style`. */
 function inReach(fight, style) {
   const { muspah, player } = fight;
@@ -24,7 +27,7 @@ function inReach(fight, style) {
   const dx = p.getX() < at.getX() ? at.getX() - p.getX() : Math.max(0, p.getX() - (at.getX() + size - 1));
   const dy = p.getY() < at.getY() ? at.getY() - p.getY() : Math.max(0, p.getY() - (at.getY() + size - 1));
   if (style === "melee") return dx + dy === 1;
-  if (Math.max(dx, dy) === 0 || Math.max(dx, dy) > Common.data.boss.range) return false;
+  if (Math.max(dx, dy) === 0 || Math.max(dx, dy) > dataOf(fight).boss.range) return false;
   const { RegionManager } = Common.core;
   return RegionManager.canProjectileAttackTarget(muspah, player);
 }
@@ -32,7 +35,7 @@ function inReach(fight, style) {
 /** The style this form attacks with now. */
 function chooseStyle(fight) {
   if (fight.form === "melee") return "melee";
-  return Math.random() < Common.data.magicChance ? "magic" : "ranged";
+  return Math.random() < dataOf(fight).magicChance ? "magic" : "ranged";
 }
 
 /** One attack, if the player is in reach. Returns whether it attacked. */
@@ -49,8 +52,8 @@ function attack(fight) {
 
 function ranged(fight) {
   const { muspah, player } = fight;
-  const spec = Common.data.attacks.ranged;
-  const max = Common.data.forms[fight.form].rangedMax;
+  const spec = dataOf(fight).attacks.ranged;
+  const max = dataOf(fight).forms[fight.form].rangedMax;
   Common.animate(muspah, spec.anim);
   Common.sounds(player, spec.sounds);
   Hits.projectile(fight.session.area, muspah, player, spec.projectile);
@@ -62,8 +65,8 @@ function ranged(fight) {
 
 function magic(fight) {
   const { muspah, player } = fight;
-  const spec = Common.data.attacks.magic;
-  const max = Common.data.forms[fight.form].magicMax;
+  const spec = dataOf(fight).attacks.magic;
+  const max = dataOf(fight).forms[fight.form].magicMax;
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
   Common.sounds(player, spec.sounds);
@@ -76,15 +79,15 @@ function magic(fight) {
     player.performGraphic(Common.graphic(spec.impact.spot, { height: spec.impact.height }));
     const blocked = Hits.protectedFrom(player, "magic");
     land(fight, "magic", max);
-    if (!blocked && Common.alive(player)) Corruption.corrupt(player, Common.data.corruption.magicBase);
+    if (!blocked && Common.alive(player)) Corruption.corrupt(player, dataOf(fight).corruption.magicBase, dataOf(fight));
   });
 }
 
 function melee(fight) {
   const { muspah, player } = fight;
-  const spec = Common.data.attacks.melee;
+  const spec = dataOf(fight).attacks.melee;
   const still = fight.stillTicks;
-  const max = Common.data.forms.melee.meleeMax + Math.min(spec.stillMaxBonusCap, still * spec.stillMaxBonus);
+  const max = dataOf(fight).forms.melee.meleeMax + Math.min(spec.stillMaxBonusCap, still * spec.stillMaxBonus);
   const throughPrayer = Math.min(spec.stillThroughPrayerCap, still * spec.stillThroughPrayer);
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
@@ -101,7 +104,7 @@ function land(fight, style, max, onHit, throughPrayer = 0) {
   if (dealt > 0) onHit?.();
   if (fight.form === "shielded") {
     Shield.soulSplit(fight, dealt);
-    Shield.drain(fight, Common.data.shield.drainPerAttack);
+    Shield.drain(fight, dataOf(fight).shield.drainPerAttack);
   }
 }
 

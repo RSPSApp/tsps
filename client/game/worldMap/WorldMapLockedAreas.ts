@@ -16,14 +16,34 @@ export type LockedAreaContext = {
     worldToScreen(x: number, y: number, plane: number): Point | undefined;
 };
 
-/** Draws each rect, cut to the map's window. A rect with a corner outside the shown map is skipped. */
+/**
+ * The furthest value along one axis, from `from` towards `to`, that still has a place on the map:
+ * a locked square can run past the drawable map (the server sends whole squares), so the part
+ * that is on it is found by halving. `at(v)` is the map position of that value, or undefined.
+ */
+function lastOnMap(from: number, to: number, at: (v: number) => Point | undefined): number | undefined {
+    if (!at(from)) return undefined;
+    if (at(to)) return to;
+    let near = from, far = to;
+    for (let i = 0; i < 16; i++) {
+        const mid = (near + far) / 2;
+        if (at(mid)) near = mid;
+        else far = mid;
+    }
+    return near;
+}
+
+/** Draws each rect, cut to the map's window and to the part of it that is on the map. */
 export function drawLockedAreas(context: LockedAreaContext, rects: readonly LockedAreaRect[]): void {
     const { bounds, renderer } = context;
     for (const [minX, minY, maxX, maxY] of rects) {
-        // The far tiles are included: their far edge is one tile on, taken a hair inside so a
-        // rect on the shown map's edge still projects.
+        // The far tiles are included: their far edge is one tile on.
+        const farX = lastOnMap(minX, maxX + 1, (v) => context.worldToScreen(v, minY, 0));
+        if (farX === undefined) continue;
+        const farY = lastOnMap(minY, maxY + 1, (v) => context.worldToScreen(minX, v, 0));
+        if (farY === undefined) continue;
         const a = context.worldToScreen(minX, minY, 0);
-        const b = context.worldToScreen(maxX + 0.999, maxY + 0.999, 0);
+        const b = context.worldToScreen(farX, farY, 0);
         if (!a || !b) continue;
         const left = Math.max(Math.min(a.x, b.x), bounds.x);
         const right = Math.min(Math.max(a.x, b.x), bounds.x + bounds.w);

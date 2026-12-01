@@ -72,6 +72,16 @@ seq 855 and the item (1297-2397; 35 searches, none empty). tol_crate01 and tol_c
 03 pipe rings, 04 rivets, 05 valve wheels, 06 metal sheets, 07 coloured balls, 08 binding fluid, 09 a triangle
 sandwich. Once the machines work: "You have no need to search the crates." (3047).
 
+## After the quest
+
+The Wiki (Builder's costume) has every costume piece come again after the quest, by "doing the tasks necessary for
+each piece again". No capture shows it.
+
+- Hard hat: Black-eye's own page after the quest (Transcript:'Black-eye'). With no hard hat in the bank or
+  inventory, his quiz and then the hat ("If you have destroyed or lost your hard hat, talk to 'Black-eye' and answer
+  his questions", Wiki: Hard hat); with one banked, "Thank you - just as nice as the one in your bank!"; with one
+  carried, "Yes - just as nice as the one you're carrying I'd say.". A worn hat counts as carried (Ours).
+
 ## Machines
 
 - Fix: tol_examined_*_mach (3373-3375) the first time; the page's two message boxes, then "Construct it?"
@@ -162,6 +172,8 @@ belong in osrsreboxed-db's dialogue corrections.
 ## Ours
 
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
+- After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,
+  and the Wiki (Hard hat) hands out another only once it is destroyed or lost.
 - Banked boots count as owned.
 - Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.

@@ -829,3 +829,30 @@ test('"Flee for your lives!" fades a tick after its continue, leaves the copy at
   const at2 = h.player.getLocation();
   assert.deepEqual([at2.getX(), at2.getY(), at2.getZ()], [2648, 3221, 2]);
 });
+
+// Wiki (Transcript:'Black-eye' 15255818, "After Tower of Life"; Hard hat 15226468: "If you have destroyed or lost your
+// hard hat, talk to 'Black-eye' and answer his questions"): the quiz while no hat is in the bank or inventory, then the
+// hat (no beckon line on this page); his line for a banked or a carried hat otherwise. Ours: a worn hat counts as
+// carried.
+test("after the quest, Black-eye's page answers by where the hat is and the quiz hands out the hat again", () => {
+  const h = setup();
+  at(h, 18);
+  assert.equal(h.selectVariant(N.BLACK_EYE), 'standard-dialogue-after-tower-of-life');
+  const ask = (stepId) => h.conditions.map((handler) => handler({ player: h.player, npcId: N.BLACK_EYE, stepId })).find((v) => v !== null && v !== undefined);
+  const answers = () => ['NJ3jFE', 'TCVmSy', 'ZztDpv'].map(ask);
+  assert.deepEqual(answers(), [true, false, false], 'no hat');
+  h.equipment.set(core.Equipment.HEAD_SLOT, { getId: () => I.HARD_HAT });
+  assert.deepEqual(answers(), [false, false, true], 'worn only: counts as carried');
+  h.equipment.clear();
+  h.banked.set(I.HARD_HAT, 1);
+  assert.deepEqual(answers(), [false, true, false], 'banked');
+  h.banked.clear();
+  h.items.set(I.HARD_HAT, 1);
+  assert.deepEqual(answers(), [false, false, true], 'carried');
+  h.items.delete(I.HARD_HAT);
+  assert.equal(h.action('DD5hXm').handled, true);
+  assert.equal(h.items.get(I.HARD_HAT), 1);
+  assert.deepEqual(h.messages, []);
+  h.action('DD5hXm');
+  assert.equal(h.items.get(I.HARD_HAT), 1, 'one hat at a time');
+});

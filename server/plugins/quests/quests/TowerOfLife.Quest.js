@@ -137,11 +137,17 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const GUNS_TANKARD_CONDITION_ID = "jst0Is";
   const GUNS_NOTED_CONDITION_ID = "wn0foC";
   const BONAFIDO_OUTFIT_CONDITION_ID = "dkneOx";
+  // Black-eye's page after the quest: "Player does not have a Hard hat in bank or inventory", "... in bank", "... in
+  // inventory".
+  const BLACK_EYE_NO_HAT_CONDITION_ID = "NJ3jFE";
+  const BLACK_EYE_BANKED_HAT_CONDITION_ID = "TCVmSy";
+  const BLACK_EYE_CARRIED_HAT_CONDITION_ID = "ZztDpv";
   const MISSING_CONDITION_IDS = new Set(["KdbhRY", "se_YYh", "xyWpju"]);
   const ALWAYS_FALSE_CONDITION_IDS = new Set(["cyNoPv", "uQEvOW", "of5CSL", "Pnl7gq", "MEOTsm", "f0n0HT"]);
 
   // Action and message step ids.
   const RECEIVE_HARD_HAT_ACTION_ID = "g0D-tI";
+  const RECEIVE_HARD_HAT_AFTER_ACTION_ID = "DD5hXm"; // Black-eye's page after the quest
   const RECEIVE_SHIRT_ACTION_ID = "d8nl3j";
   const BUILD_ACTIONS = new Map([["GYrrRh", "pressure"], ["7-wU8Y", "pipe"], ["Dl3PuF", "cage"]]);
   const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], ["ZkpaiW", "pipe"], ["p7AQxw", "cage"]]);
@@ -246,7 +252,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const building = new WeakMap();
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  /** In the inventory or worn. */
+  const carried = (player, itemId) => held(player, itemId) || player.getEquipment().getAmount(itemId) > 0;
   const holdsAny = (player, itemIds) => itemIds.some((itemId) => held(player, itemId));
+  /** In a bank tab (the search tab repeats them). */
+  const banked = (player, itemId) => player.getBanks().some((bank, tab) =>
+    tab < Bank.TOTAL_BANK_TABS && tab !== Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount?.(itemId) ?? 0) > 0);
   const readInt = (player, key) => {
     const value = Number(player.getAttribute(key));
     return Number.isFinite(value) ? value | 0 : 0;
@@ -668,6 +679,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
       case GUNS_TANKARD_CONDITION_ID: return gunsDrinkContext.get(player) === "tankard";
       case GUNS_NOTED_CONDITION_ID: return gunsDrinkContext.get(player) === "noted";
       case BONAFIDO_OUTFIT_CONDITION_ID: return !wearingBuilderOutfit(player);
+      // Ours: a worn hat counts as carried. The page names only the bank and the inventory, and the Wiki (Hard hat)
+      // hands out another only once it is destroyed or lost.
+      case BLACK_EYE_NO_HAT_CONDITION_ID: return !carried(player, HARD_HAT_ITEM_ID) && !banked(player, HARD_HAT_ITEM_ID);
+      case BLACK_EYE_BANKED_HAT_CONDITION_ID: return banked(player, HARD_HAT_ITEM_ID);
+      case BLACK_EYE_CARRIED_HAT_CONDITION_ID: return carried(player, HARD_HAT_ITEM_ID);
       default: break;
     }
     const index = MIND_QUESTION_INDEX.get(stepId);
@@ -735,6 +751,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stepId === RECEIVE_HARD_HAT_ACTION_ID) {
       event.handled = true;
       if (!held(player, HARD_HAT_ITEM_ID) && giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      return;
+    }
+    if (stepId === RECEIVE_HARD_HAT_AFTER_ACTION_ID) {
+      event.handled = true;
+      if (!held(player, HARD_HAT_ITEM_ID)) giveItem(player, HARD_HAT_ITEM_ID);
       return;
     }
     if (stepId === RECEIVE_SHIRT_ACTION_ID) {

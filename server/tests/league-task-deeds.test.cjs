@@ -248,6 +248,13 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("bird-nest: a clue nest falling counts too (Obtain a Bird Nest)", async (t) => {
+  const f = pactsCharacter(t, [1666, 3136, 0]);
+  await chop(t, f, 1666, 3136); // no ordinary nest, but every clue nest roll succeeds
+  assert.ok(f.messages.some((message) => /bird's nest falls/.test(message)), `a clue nest fell: ${f.messages}`);
+  assert.ok(done(f, "obtain-a-bird-nest"));
+});
+
 test("buy: an item bought from the shop named (Purchase an Onyx in Mor Ul Rek)", (t) => {
   const f = pactsCharacter(t);
   const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");

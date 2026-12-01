@@ -107,6 +107,8 @@ test('Ribbiting follows recorded stages22→24→26→28→30→32; chest needs 
   p.manager.advance(); h.tick(2);
   h.clicks.get(52979)({ player: p }); assert.equal(h.quest.getStage(p), 24); h.tick(1);
   assert.equal(h.quest.getStage(p), 26); assert.equal(p.items.get(I.PLUSHY), 0);
+  assert.equal(h.npcs.find(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD), undefined, 'he appears when the plushy box is continued');
+  p.manager.advance();
   const cuthbert = h.npcs.find(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD); assert.ok(cuthbert);
   h.hooks.onNpcDeath[0]({ npcId: N.CUTHBERT_LORD_OF_DREAD, npc: cuthbert, killer: p }); assert.equal(h.quest.getStage(p), 28);
   h.talk(p, N.MARCELLUS); assert.equal(h.quest.getStage(p), 28);

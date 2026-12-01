@@ -450,10 +450,12 @@ function action(request) {
   if (step?.type === "missing" && player.getAttribute(REPLACE_ATTRIBUTE) === master.id) {
     player.setAttribute(REPLACE_ATTRIBUTE, null);
     request.handled = true;
-    // Asked before the held task goes, so a partner refusal (or the warning) leaves it in place.
+    // Asked before the held task goes, so a partner refusal (or the warning), or too few tasks both
+    // partners can do, leaves it and the streak in place (review of PR #7111, finding 1).
     const gate = Tasks.partnerFor(player, master);
-    if (gate.refused) {
-      request.steps = [{ npc: gate.refused }];
+    const refused = gate.refused ?? (gate.partner ? Tasks.partnerShortfall(player, master, gate.partner) : null);
+    if (refused) {
+      request.steps = [{ npc: refused }];
       return;
     }
     const line = replaceTask(player, master, gate);
@@ -545,7 +547,11 @@ function findOption(steps, text) {
  * Turael/Aya replace a task from another master's list; the held task's streak resets (Wiki, Slayer
  * reward point: changing a Krystilia task "will only reset your Wilderness Slayer task streak").
  */
-function replaceTask(player, master, gate = undefined) {
+function replaceTask(player, master, gate = Tasks.partnerFor(player, master)) {
+  // A partner refusal or too few shared tasks: said before anything is cleared, so the held task and
+  // streak stay (review of PR #7111, finding 1).
+  const refused = gate.refused ?? (gate.partner ? Tasks.partnerShortfall(player, master, gate.partner) : null);
+  if (refused) return refused;
   const held = Tasks.current(player);
   const wilderness = held != null && Data.get().masters.get(held.masterId)?.wilderness === true;
   Tasks.clear(player);

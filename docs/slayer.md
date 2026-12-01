@@ -403,13 +403,16 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     shared kills will read. The partner, who wasn't at the master, gets a game message naming it.
   - **Which tasks:** rows the asker could get (their levels, quests, block list and unlocks, and
     content's `slayer:task-available`) that the partner can also do with their own Slayer, combat
-    (their own combat-check setting) and stat levels and quests. The partner's block list and
+    (their own combat-check setting) and stat levels and quests, with `slayer:task-available` asked
+    for the partner too (a league's unlocked areas: the task, a boss, and for Konar an area open to
+    both, which is the one picked). The partner's block list and
     unlocks don't count, except Like a Boss: a boss task needs it on both sides (changelog, 14 August
     2024), and a boss both can fight. At least 15 such rows (`MIN_PARTNER_TASKS`), or no task is
     given to either.
   - **Both without a task:** while the partner holds a task or an unpicked Mortimer roll, the asker
     is refused ("both you and your partner must cancel to receive another one"). Turael's
-    replacement asks before taking the held task away, so that refusal leaves it in place.
+    replacement asks the partner gate and counts the shared tasks before taking the held task
+    away, so either refusal leaves the task and the streak in place.
   - **Group Ironmen** are checked again at each assignment: a pair no longer in the same group is
     unpaired and both are told.
   - **Mortimer:** his pick is shared, modifier included, with a partner who has unlocked him

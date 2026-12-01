@@ -19,8 +19,9 @@
  *   mould jig." (message box) or "You need to add 10 more metal bars worth of material to pour
  *   the crucible into the mould jig." (game message).
  * - Check reports all six counts in a message box and the chat; an item that is no metal gets "You
- *   cannot add this item to the crucible.", and metal for a full one "The crucible is full. You
- *   can't add any more metal to it." (recording 105403, which also has Sleeping Giants' refusals).
+ *   cannot add this item to the crucible." even when the crucible is full, and metal for a full one
+ *   "The crucible is full. You can't add any more metal to it." (recording 105403 ticks 3620 and
+ *   3632, which also has Sleeping Giants' refusals).
  * - Pour (op1 when full) needs the jig set up; the player pushes (810, synth 5605) and the
  *   crucible plays giants_foundry_crucible_pour01. Next tick the alloy's score is set (13913);
  *   six ticks after the push the metal reaches the jig (mould_state 1 -> 2) and the crucible
@@ -230,13 +231,18 @@ function refused(player, action) {
   return true;
 }
 
-/** Common checks before anything goes in. False when it can't. */
-function canFill(player, value) {
+/** Whether the player may put anything in at all, said before what the item is matters. */
+function mayFill(player) {
   if (!Shared.questComplete(player)) {
     Shared.playerSays(player, "Maybe I should talk with Kovac first before messing around with anything.");
     return false;
   }
-  if (refused(player, "fill")) return false;
+  return !refused(player, "fill");
+}
+
+/** Common checks before metal goes in. False when it can't. */
+function canFill(player, value) {
+  if (!mayFill(player)) return false;
   if (total(player) >= CAPACITY) {
     Shared.statement(player, MESSAGE.ALREADY_FULL);
     return false;
@@ -260,11 +266,11 @@ function useOnCrucible(event) {
   if (event.handled || objectId !== Shared.OBJECT.CRUCIBLE_MULTI) return;
   const value = metalValue(itemId);
   event.handled = true;
-  if (!canFill(player, value)) return;
   if (!value) {
-    Shared.statement(player, MESSAGE.NOT_METAL);
+    if (mayFill(player)) Shared.statement(player, MESSAGE.NOT_METAL);
     return;
   }
+  if (!canFill(player, value)) return;
   const held = plainHeld(player, itemId);
   if (held <= 0) {
     Shared.statement(player, PRESET_TEXT);

@@ -41,7 +41,7 @@ What they settle:
 - **Leaving for the foundry:** the screen fades as "then we can start." shows and the player stays on their tile.
 - **Talks resumed mid-way:** "Okay little one... ready to make sword now?", "What was I suppose to be doing again?", "What do I need to do again?", and the sword hand-in resumes after the sword has been passed over.
 - **Preform:** Kovac's talk shows each tool's icon box; the preform uses stance sequences 7518/7520/7519.
-- **Cave and exit:** both fade, and leaving lands at (3361, 3148).
+- **Cave and exit:** with the last step on tick S, the fade out is on S+2, the move on S+4 and the fade back in on S+5 (105403 and 105406); leaving lands at (3361, 3148).
 - **Journal and scroll:** the journal text, the preform model, the two reward lines and jingle 154.
 
 The lines the Wiki transcript lacks come from the dumper's reviewed correction for "Sleeping Giants". Until its export is imported into `npc-dialogues.json`, those talks fall back to the fuller transcript variants.

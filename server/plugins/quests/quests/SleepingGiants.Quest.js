@@ -735,20 +735,23 @@ module.exports = function registerSleepingGiantsQuest(api) {
     later(player, 3, () => { player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval?.(); fade(player, false); });
   }
 
-  /** The cave and its exit fade out two ticks after the click arrives, move two ticks on and fade back in. */
+  /**
+   * The cave and its exit (captures 105403 and 105406): with the last step on tick S the fade out is on S+2, the move on
+   * S+4 and the fade back in on S+5. This runs the tick after that step, so each delay is one shorter.
+   */
   function passThrough(player, move) {
     if (transitions.has(player)) return;
     transitions.add(player);
     player.getMovementQueue().setBlockMovement(true);
     const from = player.getLocation().clone();
-    later(player, 2, () => fade(player, true));
-    later(player, 4, () => {
+    later(player, 1, () => fade(player, true));
+    later(player, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
       // Logged out, or moved by something else meanwhile (a teleport): don't pull them through.
       if (player.isRegistered?.() === false || !player.getLocation().equals(from)) return;
       move();
     });
-    later(player, 5, () => { transitions.delete(player); fade(player, false); });
+    later(player, 4, () => { transitions.delete(player); fade(player, false); });
   }
 
   /** Which tool a dialogue-line repair is waiting for. */

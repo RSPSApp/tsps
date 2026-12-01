@@ -141,7 +141,7 @@ The client draws everything from varbits; the server keeps them right.
   - the metal count and crucible state change;
   - an item box says "You add 6 Iron bars to the crucible." or, for equipment, "You add 7 Bronze platelegss to the crucible,<br>worth 14 Bronze bars.". Live adds an "s" to the item name even when it already ends in one.
 - Check (recording 105403, revision 241) reports all six counts in a message box and the chat: "The crucible currently contains 26 / 28 metals: 14 x Bronze, 12 x Iron, 0 x Steel, 0 x Mithril, 0 x Adamant, 0 x Rune.".
-- An item that is no metal gets "You cannot add this item to the crucible.", and metal for a full crucible "The crucible is full. You can't add any more metal to it." (recording 105403).
+- An item that is no metal gets "You cannot add this item to the crucible.", even when the crucible is full, and metal for a full crucible "The crucible is full. You can't add any more metal to it." (recording 105403, ticks 3620 and 3632).
 - One bar reads "You add 1 Bronze bar to the crucible." (recording 105403).
 - When the metal would overflow, it asks first ("No./Yes."): "Adding this item will overflow the crucible. You will lose 12 bars worth of Steel. Are you sure you want to add it?".
 - After the box:

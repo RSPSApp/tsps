@@ -391,3 +391,17 @@ test('Sleeping Giants Kovac follows up once the water has been poured on the mou
   Foundry.set(p,13914,3);
   assert.equal(q.resolve('onNpcDialogueVariant',{npcId:11468,player:p}),'make-a-sword-talk-to-kovac-after-using-a-bucket-of-water');
 });
+
+// rsprox capture 105403: on the full crucible an iron bar gets "full" (tick 3620), iron ore "cannot add" (tick 3632).
+test('a full crucible refuses ore as no metal and a bar as one too many', () => {
+  const q = foundryQuest(), p = player(); q.quest.setStage(p,13);
+  for (const [id,value] of [[13931,16],[13932,12],[13937,2]]) Foundry.set(p,id,value);
+  for (const [itemId,line] of [
+    [core.ItemIdentifiers.IRON_BAR, "The crucible is full. You can't add any more metal to it."],
+    [core.ItemIdentifiers.IRON_ORE, 'You cannot add this item to the crucible.'],
+  ]) {
+    p.items.set(itemId,1);
+    q.call('onItemOnObject',{player:p,itemId,objectId:44776,handled:false});
+    assert.equal([...p.getDialogueManager().getCurrent().getDialogues().values()][0].getText(), line);
+  }
+});

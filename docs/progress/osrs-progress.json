@@ -7517,7 +7517,8 @@
             "2026-12-01: after Tower of Life, 'No fingers' gives the builder's boots again while none are owned, with no refusal needed (Wiki: Builder's boots, 'No fingers'). Verified by server/tests/tower-of-life-boots.test.cjs and server/tests/thieving-tower-of-life-builders.test.cjs.",
             "2026-12-01: after Tower of Life, Black-eye's page answers its conditions as the Wiki words them (no hard hat in the bank or inventory, one banked, one carried) and its quiz hands out the hard hat again (Wiki: Hard hat, Transcript:'Black-eye'). Verified by server/tests/tower-of-life-capture.test.cjs and docs/quests/tower-of-life/README.md.",
             "2026-12-01: The Guns asks for a beer for the builder's shirt again while none is owned, after Tower of Life too (Wiki: Builder's shirt); a banked shirt counts as owned (Ours). Verified by server/tests/tower-of-life-capture.test.cjs and docs/quests/tower-of-life/README.md.",
-            "2026-12-01: the plants give the builder's trousers again while none are owned, after Tower of Life too (Wiki: Builder's trousers); banked trousers count as owned (Ours). Verified by server/tests/tower-of-life-capture.test.cjs and docs/quests/tower-of-life/README.md."
+            "2026-12-01: the plants give the builder's trousers again while none are owned, after Tower of Life too (Wiki: Builder's trousers); banked trousers count as owned (Ours). Verified by server/tests/tower-of-life-capture.test.cjs and docs/quests/tower-of-life/README.md.",
+            "2026-12-01: after Tower of Life, the ground-floor crates give back missing builder's costume pieces (Wiki: Builder's costume, Tower of Life (building)); one a search, hat first, and the \"no need\" line once none is missing are Ours. Verified by server/tests/tower-of-life-capture.test.cjs and docs/quests/tower-of-life/README.md."
           ],
           "taskDetails": [
             {

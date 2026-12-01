@@ -921,3 +921,39 @@ test("after the quest, the plants give the trousers again while none are owned",
   search(early);
   assert.equal(early.items.get(I.BUILDERS_TROUSERS) ?? 0, 0, 'before the outfit stage');
 });
+
+// Wiki (Builder's costume 15226467: "After the quest, players may re-obtain the costume pieces by searching any crates
+// on the ground floor of the Tower of Life"; Tower of Life (building) 15360136). The search plays as during the quest
+// (ticks 1297-2397). Ours: one missing piece a search, in the costume enum's order (hat, shirt, trousers, boots), and
+// "You have no need to search the crates." (tick 3047) once none is missing.
+test("after the quest, a crate gives one missing costume piece a search, hat first, until none is missing", () => {
+  const h = setup();
+  at(h, 18);
+  const search = () => {
+    h.messages.length = 0;
+    h.animations.length = 0;
+    h.objectAction('Crate', 'Search', { objectId: O.CRATE_189, object: { getLocation: () => new core.Location(2651, 3213, 0) } });
+    const queued = h.queuedTicks();
+    h.flushTasks();
+    return queued;
+  };
+  assert.deepEqual(search(), [8]);
+  assert.deepEqual(h.animations, [5819, 855]);
+  assert.deepEqual(h.messages, ['You found something!']);
+  assert.equal(h.items.get(I.HARD_HAT), 1, 'the hat first, not the crate\'s binding fluid');
+  assert.equal(h.items.get(I.BINDING_FLUID) ?? 0, 0);
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  search();
+  assert.equal(h.items.get(I.BUILDERS_TROUSERS), 1, 'a banked shirt is owned: the trousers next');
+  h.equipment.set(core.Equipment.FEET_SLOT, { getId: () => I.BUILDERS_BOOTS });
+  assert.deepEqual(search(), []);
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'none missing');
+  at(h, 12);
+  h.items.clear(); h.banked.clear(); h.equipment.clear();
+  h.attributes.set('quest.tower_of_life.pressure', 0);
+  search();
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'in the quest past the machines, as before');
+  at(h, 17);
+  search();
+  assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'stage 17, nothing owned');
+});

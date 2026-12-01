@@ -87,6 +87,11 @@ each piece again". No capture shows it.
 - Trousers: the plants again while none are owned ("search the plants to the south-east of the tower", Wiki:
   Builder's trousers), with the quest's lines and its one-in-four rate (Ours: the quest's own rate, as the Wiki gives
   none).
+- Boots: 'No fingers' (see "Getting in").
+- Crates: "After the quest, players may re-obtain the costume pieces by searching any crates on the ground floor of
+  the Tower of Life" (Wiki: Builder's costume; Tower of Life (building)). A search plays as during the quest and
+  gives one missing piece, in the cache's costume enum order: hat, shirt, trousers, boots (Ours). With none missing:
+  "You have no need to search the crates." (Ours here; the quest's line once the machines work).
 
 ## Machines
 
@@ -181,6 +186,9 @@ belong in osrsreboxed-db's dialogue corrections.
 - After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,
   and the Wiki (Hard hat) hands out another only once it is destroyed or lost.
 - Banked boots count as owned.
+- After the quest, a crate gives one missing costume piece, hat first, and says it has no need once none is missing.
+  A search gives one item, as during the quest; the order is the cache's costume enum's, and the line is the quest's
+  own for crates with nothing left to give.
 - Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.
 - A cage bar stops at size 4; a full pressure pipe ignores another raise.

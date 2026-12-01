@@ -914,12 +914,20 @@ module.exports = function registerTowerOfLifeQuest(api) {
   // The tower
   // ---------------------------------------------------------------------------
 
+  /**
+   * The costume pieces a crate hands out after the quest, in the order of the cache's costume enum (Ours: the Wiki
+   * (Builder's costume, Tower of Life (building)) only says the crates can still be searched for them).
+   */
+  const COSTUME_ITEM_IDS = [HARD_HAT_ITEM_ID, SHIRT_ITEM_ID, TROUSERS_ITEM_ID, BOOTS_ITEM_ID];
+  const missingPiece = (player) => COSTUME_ITEM_IDS.find((itemId) => !Bank.owns(player, itemId));
+
   function searchCrate(event) {
-    const itemId = CRATE_ITEMS.get(event.objectId);
-    if (itemId === undefined) return false;
+    const crateItemId = CRATE_ITEMS.get(event.objectId);
+    if (crateItemId === undefined) return false;
     event.handled = true;
     const { player } = event;
-    if (allMachinesWorking(player) || stageOf(player) >= STAGE.UP_TOP) {
+    const afterQuest = stageOf(player) >= STAGE.COMPLETE;
+    if (afterQuest ? missingPiece(player) === undefined : allMachinesWorking(player) || stageOf(player) >= STAGE.UP_TOP) {
       player.sendMessage("You have no need to search the crates.");
       return true;
     }
@@ -927,10 +935,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
     busy.set(player, true);
     player.performAnimation(new Animation(ANIM.RUMMAGE));
     player.getPacketSender().sendGraphic(new Graphic(RUMMAGE_GFX, 20, 20), event.object?.getLocation?.() ?? event.location);
-    // Ours: the Wiki says a search can come up empty; all 35 of the capture's found something.
+    // Ours: the Wiki says a search can come up empty; all 35 of the capture's found something. After the quest the
+    // search plays the same and finds one missing costume piece.
     later(player, CRATE_TICKS, () => {
       busy.delete(player);
-      if (!giveItem(player, itemId)) return;
+      const itemId = afterQuest ? missingPiece(player) : crateItemId;
+      if (itemId === undefined || !giveItem(player, itemId)) return;
       player.sendMessage("You found something!");
       player.performAnimation(new Animation(ANIM.YES));
     });

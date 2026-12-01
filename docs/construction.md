@@ -820,6 +820,11 @@ Developer commands:
   cape, the trophy displays show Vorkath's head and a swift marlin, and the prize chest holds
   100,000 coins. Levels, room counts and house size are ignored. `::restorehouse` brings back the
   house it replaced.
+- `::creativehouse` toggles free building, kept across logins. While it is on, furniture built on
+  a hotspot and rooms (from a door, the house viewer or stairs) need no Construction or second
+  skill level, tools, materials, nails, water or coins, go in at once, and give no experience.
+  Room counts and house size follow level 99; the layout rules (doorways, supports, ground-only
+  rooms) and upgrade chains still apply. Workbench flatpacks still cost their materials.
 
 `::hotspots` (developer) lists the build hotspots of the room you stand in, with their tiles, so
 furniture can be built with the agent MCP: `object_option` Build on the hotspot, then

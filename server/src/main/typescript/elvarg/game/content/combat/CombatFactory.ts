@@ -1745,6 +1745,13 @@ export class CombatFactory {
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;
+                // Aggression may have selected a player since this NPC retaliation was queued.
+                // Opt-in player-priority hunters must not be pulled back into the NPC fight.
+                const liveTarget = target.getCombat().getTarget();
+                if (target.isNpc() && target.hasFlag("combat:prefer-players") && attacker.isNpc()
+                    && liveTarget?.isPlayer() && liveTarget.isRegistered() && liveTarget.getHitpoints() > 0) {
+                    return;
+                }
                 if (target.isPlayer() &&
                     (!target.getAsPlayer().autoRetaliateReturn() || playerIsBusy()
                         || target.hasFlag?.("combat:no-retaliate") === true)) {
@@ -2036,6 +2043,11 @@ export class CombatFactory {
             slot = Equipment.WEAPON_SLOT;
         }
         const ammoItem = player.getEquipment().get(slot);
+
+        // `ranged:ammo-fired` { player, itemId, amount }: worn ammunition or a thrown weapon leaving the
+        // player, kept or not (a league's "Shoot 6 iron arrows"). Plugin-owned ammunition and charged bows
+        // returned above, as did a shot `combat:ammo-saving` spared outright.
+        PluginManager.emitCustomEvent("ranged:ammo-fired", { player, itemId: ammoItem.getId(), amount });
 
         // Per shot: 20% break, (80 - recovery)% land on the floor where the target stood,
         // the rest is recovered by a plugin (Ava's devices).

@@ -168,14 +168,22 @@ test('Witch\'s Potion maps every held ingredient combination to the real partial
   assert.equal(variant(), 'acquiring-the-items-talking-to-hetty-with-none-of-the-items');
 });
 
-test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', () => {
+test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', (t) => {
   const q = register('VampyreSlayer', 'vampyre_slayer'), p = player();
   const O = core.ObjectIdentifiers;
   assert.equal(O.CUPBOARD_18, 2612);
   assert.equal(O.CUPBOARD_19, 2613);
   const tile = new core.Location(3096, 3269, 1);
   const shut = new core.GameObject(O.CUPBOARD_18, tile, 10, 0);
+  const tasks = [];
+  t.mock.method(core.TaskManager, 'submit', (task) => tasks.push(task));
+  p.performAnimation = () => {};
+  const boxes = [];
+  p.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(chain.getDialogues().get(0)) });
   q.call('onObjectInteraction', { player: p, objectId: shut.getId(), object: shut, clickType: 1 });
+  assert.equal(p.messages.at(-1), 'You open the cupboard.');
+  assert.deepEqual(tasks.map((task) => task.getDelay()), [1, 2], 'rsprox 105381: the animation, then the door');
+  tasks.forEach((task) => task.execute());
   assert.equal(q.objects.at(-1)?.getId(), O.CUPBOARD_19);
 
   const open = new core.GameObject(O.CUPBOARD_19, tile, 10, 0);
@@ -183,7 +191,7 @@ test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', () 
   assert.ok(search > 0, 'the open cupboard still offers Search');
   q.call('onObjectInteraction', { player: p, objectId: open.getId(), object: open, clickType: search });
   assert.equal(p.items.get(core.ItemIdentifiers.GARLIC), 1);
-  assert.match(p.messages.at(-1), /cupboard contains garlic/);
+  assert.match(boxes.at(-1).getText(), /cupboard contains garlic/);
 });
 
 test('Romeo & Juliet lets Juliet replace a lost message without advancing the stage', () => {
@@ -430,6 +438,88 @@ test('Vampyre Slayer Harlow resolves stage 2 with real null bank tabs and runs b
   }
 });
 
+
+test('Vampyre Slayer Harlow plays the captured beer menu, re-entry, beer use and follow-up menus', () => {
+  const { quest, cleanup } = registerHarlowDispatch();
+  const restoreDialogues = registerRealDialoguesScoped();
+  try {
+    const I = core.ItemIdentifiers;
+    const talk = (player) => PluginManager.emitNpcInteraction(harlowEvent(player));
+    const asked = (player) => {
+      quest.setStage(player, 1);
+      talk(player);
+      advanceToPrompt(player);
+      choosePrompt(player, 'I need your help dealing with a vampyre.');
+    };
+    const spoken = (player) => {
+      const said = [];
+      for (let step = 0; step < 60 && !player.prompt && player.manager.getCurrent(); step++) {
+        said.push(currentText(player));
+        player.manager.advance();
+      }
+      return said.join(' ').replace(/\s+/g, ' ');
+    };
+
+    // rsprox 105341, 105579: a beer already held is offered as soon as he asks.
+    const holder = realPlayer();
+    holder.items.set(I.BEER, 1);
+    asked(holder);
+    assert.deepEqual(advanceToPrompt(holder).options, ["Alright, here you go.", "No. I think you've had enough."]);
+    assert.equal(quest.getStage(holder), 2);
+    holder.prompt = null;
+    holder.manager.reset();
+
+    // rsprox 105381: the beer is handed over, the chat is left, and he is asked again.
+    const leaver = realPlayer();
+    asked(leaver);
+    finishDialogue(leaver);
+    leaver.items.set(I.BEER, 1);
+    talk(leaver);
+    advanceToPrompt(leaver);
+    choosePrompt(leaver, 'Yes, here you go.');
+    for (let step = 0; step < 6 && (leaver.items.get(I.BEER) ?? 0) > 0; step++) leaver.manager.advance();
+    assert.equal(leaver.items.get(I.BEER), 0);
+    leaver.manager.reset();
+    talk(leaver);
+    assert.match(currentText(leaver), /So, about Count Draynor/);
+    assert.match(spoken(leaver), /Yesh, Count Draynor!.*Here, You can havesh thish one\./);
+    assert.equal(leaver.items.get(I.STAKE), 1);
+
+    // After the stake, each topic leads back to the other two (rsprox 105381).
+    leaver.prompt = null;
+    leaver.manager.reset();
+    talk(leaver);
+    assert.deepEqual(advanceToPrompt(leaver).options,
+      ["What do I need to do again?", "You said no one's ever seen Count Draynor?", "So you were once a proper vampyre hunter?", "Not yet. I'd best get going."]);
+    choosePrompt(leaver, 'What do I need to do again?');
+    assert.deepEqual(advanceToPrompt(leaver).options,
+      ["You said no one's ever seen Count Draynor?", "So you were once a proper vampyre hunter?", "I'd best get going."]);
+    choosePrompt(leaver, 'So you were once a proper vampyre hunter?');
+    assert.deepEqual(advanceToPrompt(leaver).options,
+      ["What do I need to do again?", "You said no one's ever seen Count Draynor?", "I'd best get going."]);
+    leaver.prompt = null;
+    leaver.manager.reset();
+
+    // rsprox 105341: using the beer on him skips the menu line.
+    const user = realPlayer();
+    asked(user);
+    finishDialogue(user);
+    user.items.set(I.BEER, 1);
+    // npc-dialogue:start presents inside the sender's owned chatbox.
+    user.getPacketSender().withChatboxOwner = (owner, present) => present();
+    const event = harlowEvent(user);
+    PluginManager.emitCustomEvent('npc-dialogue:start', {
+      player: user, npc: event.npc, npcId: event.npcId,
+      variant: { page: 'Vampyre Slayer', variant: 'dr-harlow-using-a-beer-on-him' }, exact: true,
+    });
+    assert.match(spoken(user), /You give a beer to Dr Harlow\..*Cheersh, matey\.\.\..*Now, about Count Draynor\.\.\./);
+    assert.equal(user.items.get(I.BEER), 0);
+    assert.equal(user.items.get(I.STAKE), 1);
+  } finally {
+    restoreDialogues();
+    cleanup();
+  }
+});
 
 function registerQuestForDispatch(name, pluginName) {
   const before = {

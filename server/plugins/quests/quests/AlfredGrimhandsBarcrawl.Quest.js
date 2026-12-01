@@ -42,6 +42,7 @@
  * Not from OSRS (server/AGENTS.md rule 10) and Ours: docs/barcrawl-drinks.md; the comments below name Lost City or
  * Ours where they apply.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const {
     ItemIdentifiers,
@@ -410,7 +411,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     const { drinking: steps } = drink.bar;
     if (steps.some((step) => step.shake === true && step.tick <= drink.played)
       && steps.some((step) => step.shake === false && step.tick > drink.played)) {
-      player.getPacketSender().sendCameraShake(...SHAKE_STOP);
+      CameraShake.send(player.getPacketSender(), "ungated", ...SHAKE_STOP);
     }
   }
 
@@ -450,7 +451,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     if (text && step.filtered) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
     else if (text) player.sendMessage(text);
     if (step.drain) drain(player, bar);
-    if (step.shake !== undefined) player.getPacketSender().sendCameraShake(...(step.shake ? SHAKE : SHAKE_STOP));
+    if (step.shake !== undefined) CameraShake.send(player.getPacketSender(), "ungated", ...(step.shake ? SHAKE : SHAKE_STOP));
     if (step.damage) {
       const damage = damageOf(player, bar);
       const hit = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE);

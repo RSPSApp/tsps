@@ -2,10 +2,10 @@
 quest: Waterfall Quest
 key: waterfall_quest
 status: passed-with-issues
-tested: 2026-10-29
+tested: 2026-11-30
 tester: agent
-model: grok-4.7
-commit: 62d662706242
+model: claude-sonnet-5-5
+commit: 1d9216324213
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,19 +13,49 @@ travel: travel_to
 
 # Waterfall Quest
 
-A fresh account finished the quest on the normal route, including the chalice reward, Almera's repeat talk, and a relog. Leaving the raised room and the dungeon needed quest fixes. `travel_to` still cannot cross the Tree Gnome Village dungeon or the raised-room door by itself.
+The route was compared with live captures and a fresh account finished it on this server, including
+the floods, the tomb, both dungeon doors, the raised room, the chalice reward, the repeat talk and a
+relog. A few things no capture shows are still inferred.
 
 ## Findings
 
+- **fixed** The pebble stays in the inventory and is used on the tombstone on every visit; the tombstone's Read shows its inscription. Carrying restricted items says nothing happens.
+- **fixed** The dead tree's Climb always slips into the river, rope held or not. Using the rope on the tree goes straight to the ledge, with no climb animation.
+- **fixed** Fades, message boxes, sounds and timings follow the captures for the raft, tomb entry, waterfall door, ledge flood, slip, swim, barrel, statue and dungeon exit. A fall does 8 damage with "Ouch!", and the chalice's flood sweeps through the flooded room first.
+- **fixed** The rope crossing and the swim use the captured water stances and end on the captured tiles. On the tree island the rock says "You don't see that being any help."
+- **fixed** Stage 6 is set by the second dungeon door, not the first. With the statue's floor raised, that door leads into the raised room.
+- **fixed** The raised room's pillars take no runes. A rune on a lower pillar shows the item box, the puff and its sound.
+- **fixed** The urn needs five free slots on the chalice, and the emptied urn takes the full one's place.
+- **fixed** The tomb chest opens, then searches a tick later, and can be shut. A full pack gets the captured "not enough room" words for the chest, coffin and dungeon crate.
+- **fixed** Gerald speaks when the player first washes ashore after meeting Hudon. The raft's two messages no longer repeat at the start of Hudon's conversation.
+- **fixed** The Book on Baxtorian has all four spreads, the journal follows the captured text at each stage, the reward scroll lists the captured lines, and the quest's chat heads use the captured animations.
+- **fixed** Logging out while swimming or crossing no longer saves the player on the river, and teleporting out of the water ends the swim or crossing where it lands. A save that skipped the logout hook (shutdown, tick error) is cleaned up at the next login.
+- **open** Not in any capture, so inferred: the rope crossing back north; the statue before the runes are placed (it reuses the chalice's flood); the raised room's way out; how long the tomb chest stays open; the full-pack words for the bookcase and Golrie's crate; that the fall cannot kill.
+- **open** "Hello, are you okay?" keeps another quest's chat head animation (567; Waterfall's capture has 588), as animations are keyed by speaker and words.
 - **fixed** Dismissing the raft or downstream arrival message left movement blocked until logout. Closing the chatbox now ends the travel beat.
 - **fixed** Raised-room doors 2002 at 2606,9892 and 2604,9900 swung into a disconnected pocket. Open returns to 2566,9900, on the exit side of the lower door.
 - **fixed** Inside dungeon door 2000 at 2575,9861 swung in place. Open returns to the ledge at 2511,3463.
 - **fixed** ([#1699](https://github.com/RSPSApp/tsps/issues/1699)) Crossings played no animations. Rope on the rock now plays the captured `map_anim` `rope_piece` (67, delay 3) at 2512,3474. The roped rock and rope pieces appear a tick later, and one piece goes per tick behind the player. The rock reverts with the last piece (rsprox 1533, rev 224, another player crossing south). These parts are **unverified** because no capture shows them: the throw `human_throwrope` (774), the northward throw tile 2512,3470, the swim `human_swim` (772), the barrel `barrel_fall_play` (4188), and the dead tree to the ledge as a 3-tick exact move with `human_wading` (776).
-- **open** `travel_to` reports no route through the Tree Gnome Village dungeon from the ladder landing 2533,9556 to Golrie's crate, while a plain walk exists.
+- **fixed** `travel_to` now walks from the ladder landing 2533,9556 to Golrie's crate and back (2026-11-30 run).
 - **open** `travel_to` aims the raised-room exit at 2604,9901, where Open did nothing. The live doors are 2002 at 2604,9900 and 2606,9892.
 - **open** Upstairs bookcase 1989 on the natural route gave Book on Baxtorian, and Read advanced varp 65 from 2 to 3. Full-bag refusal and lost-book recovery stay on the earlier run. https://github.com/RSPSApp/tsps/issues/1262
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 (after review)
+
+Only the changed parts were replayed over the agent MCP, with a fresh account placed with `::quest` and `::tele`: the rope crossing and swim run to the end; logging out mid-swim relogs at 2527,3413 and mid-crossing at 2512,3476; a teleport mid-swim or mid-crossing stays put; the emptied urn keeps the full urn's slot with an earlier slot free. The fall's cap was checked by test only. A save rewritten to mid-river logs in at 2512,3476 with walls blocking again, and one rewritten to the flooded room logs in at 2527,3413.
+
+### 2026-11-30 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account placed at 2523,3498,0 with `::tele`. Declared setup: `::master`, a rope, six air, water and earth runes and sharks. Baseline: varp 65 = 0, quest points 0, Attack and Strength 13,034,431 XP.
+- **Aids used mid-run:** `::master` and `::infhp` to survive the tomb and dungeon monsters, `::item` for a replacement amulet after the chalice flood and for filler sharks to test the five-slot rule. No `::tele` after the start.
+- **Route:** Almera, raft, Hudon, rope crossing, a slip off the dead tree (Gerald), Hadley's bookcase and the book, Golrie, the tombstone (refused with runes, then entered), chest and coffin, a flooded ledge without the amulet, the waterfall door, crate key, both doors, 18 runes, the statue, a flood from the chalice, back in through the second door to the raised room, the urn (refused with a full pack, then accepted), both exits, the barrel, Almera again, relog.
+- **Result:** stages 1, 2, 3, 4, 5, 6, 8, 10 as the captures have them; 1 quest point; Attack and Strength +13,750 XP each; two diamonds, two gold bars, 40 mithril seeds and the empty urn. Journal read at stages 3, 8 and 10. Varbits 9108 and 9110 set and kept through the relog.
+- **Seen on screen (browser client, separate test accounts placed with `::tele` and `::quest`):** the tombstone inscription, a book spread and the rope crossing.
+- **Checked separately:** the chest's Shut and the river's Swim.
+- **Not checked:** Hadley's and Hudon's later dialogue, a full pack at the tomb or crate in game, the statue before the runes are placed in game, camera shake and fades on screen.
+- **Compared with:** RSProx local captures 20261018T224057-df49f48 (whole quest), 20261019T194153-d0ad0dc, 20261019T200150-d0ad0dc and 20261107T090955-adf0031 (parts), and 20260209T144425-d4a325d and 20261018T230312-df49f48 (after the quest).
 
 ### 2026-10-29 · agent · grok-4.7
 

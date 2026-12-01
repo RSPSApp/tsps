@@ -67,6 +67,8 @@ const MESSAGE = {
   OVERWORK: "<col=ff3045>Your attempt to overwork the preform causes you to miss the action altogether.",
   FINISHED: "Looks like the sword is finished. I should take it to Kovac.",
   RUINED: "<col=ff3045>This sword is too damaged to keep working. You should give it to Kovac and try again.",
+  /** Message box (recordings 105405, 105410 tick 5001). */
+  NEED_PREFORM: "You need a giant sword preform equipped to use this tool.",
 };
 
 // ============================================================================
@@ -239,7 +241,11 @@ function stop(player) {
 }
 
 function useTool(player, tool) {
-  if (!Shared.questComplete(player) || !Shared.wornPreform(player)) return false;
+  if (!Shared.questComplete(player)) return false;
+  if (!Shared.wornPreform(player)) {
+    Shared.statement(player, MESSAGE.NEED_PREFORM);
+    return true;
+  }
   if (finished(player)) {
     Shared.playerSays(player, MESSAGE.FINISHED);
     return true;

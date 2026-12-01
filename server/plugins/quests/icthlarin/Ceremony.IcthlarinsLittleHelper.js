@@ -2,9 +2,10 @@
  * Icthlarin's Little Helper: the ceremony, from its supplies to the end (stages 15-26), as the capture plays it
  * (local 1002310; docs/quests/ictlharins-little-helper).
  *
- * - Supplies (Wiki, not captured: the account brought a bag of salt and a bucket of sap): a bucket filled at
- *   the salt lake (Water 6605, "Collect"), dried on the suntrap (6606, "Use"); sap from a knife on an
- *   evergreen tree with a bucket; linen from Raetul (Talk).
+ * - Supplies (the salt from the Wiki, not captured: the account brought a bag of salt; the sap as rec 1002310
+ *   t192-t203 cuts it): a bucket filled at
+ *   the salt lake (Water 6605, "Collect"), dried on the suntrap (6606, "Use"); sap from a knife on a sap
+ *   tree with a bucket (items/BucketOfSap.plugin.js); linen from Raetul (Talk).
  * - The ceremony: its priests and High Priest stand in the eastern room from stage 16 (t2515). Opening its door
  *   at stage 19 (t3111) is the cutscene: the Wanderer teleports in, turns into Amascut and possesses a priest
  *   (stage 22, t3148). Killing him (stage 23, t3219) leaves the jar's potion (Wiki). The High Priest's
@@ -38,7 +39,6 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
   const LAST_FLASHBACK_AT = [3282, 9171, 0]; // t3307
   const WATER = 6605; // icthalarins_waters_edge
   const SUNTRAP = 6606; // icthalarins_suntrap_centre
-  const EVERGREEN = "Evergreen tree";
 
   const roles = new WeakMap();
   const stage = (player) => state.stage(player);
@@ -80,27 +80,6 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
     common.replaceInSlot(player, common.ITEM.BUCKET_OF_SALTWATER, common.ITEM.BUCKET);
     player.getInventory().adds(common.ITEM.PILE_OF_SALT, 1);
     state.set(player, VARBIT.SALT_FROM_SUNTRAP, 1);
-  }
-
-  /** Wiki (Bucket of sap): evergreen trees, and the pointy common trees ("A commonly found tree."). */
-  let examines = null;
-  function sapTree(objectId, name) {
-    if (name === EVERGREEN) return true;
-    examines ??= require("../../../data/definitions/object-examines.json");
-    return examines[String(objectId)] === "A commonly found tree.";
-  }
-
-  /** Wiki (Bucket of sap): a knife on an evergreen tree with a bucket (2 ticks), the transcript's message. */
-  function knifeOnTree(event) {
-    const { player } = event;
-    if (!sapTree(event.objectId, event.definition?.getName?.() ?? EVERGREEN)) return false;
-    if (event.itemId !== common.ITEM.KNIFE || stage(player) !== STAGE.PREPARATIONS || state.get(player, VARBIT.GOT_SAP)) return false;
-    if (!common.held(player, common.ITEM.BUCKET)) return false;
-    common.later(player, 2, () => {
-      if (!common.replaceInSlot(player, common.ITEM.BUCKET, common.ITEM.BUCKET_OF_SAP)) return;
-      common.play(player, NpcIdentifiers.EMBALMER, "ceremony-preparations-aiding-the-embalmer-collecting-tree-sap");
-    });
-    return true;
   }
 
   /** Empty on the quest's buckets: the bucket back (items' cache option). */
@@ -344,8 +323,8 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
   }
 
   return {
-    collectWater, bucketOnWater, useSuntrap, saltwaterOnSuntrap, knifeOnTree, sceneLeft, emptyBucket, ceremonySetup, eastDoor, sceneLine,
-    priestDied, priestDrops, protectScene, finish, clearQuestItems, handleAction, WATER, SUNTRAP, EVERGREEN, NPC,
+    collectWater, bucketOnWater, useSuntrap, saltwaterOnSuntrap, sceneLeft, emptyBucket, ceremonySetup, eastDoor, sceneLine,
+    priestDied, priestDrops, protectScene, finish, clearQuestItems, handleAction, WATER, SUNTRAP, NPC,
   };
 }
 

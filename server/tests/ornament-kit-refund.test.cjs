@@ -70,7 +70,9 @@ const CHARGED_THEATRE_ITEMS = [
   [25731, "Holy sanguinesti staff"],
   [25739, "Sanguine Scythe of Vitur"],
 ];
-const TRAILBLAZER_GRACEFUL_HOOD = 25069; // the Wiki does not say whether its kit comes back
+const TRAILBLAZER_GRACEFUL_HOOD = 25069;
+const GRACEFUL_HOOD = 11850;
+const TRAILBLAZER_GRACEFUL_KIT = 25099;
 const DRAGON_FULL_HELM_G = 12417;
 const DRAGON_FULL_HELM = 11335;
 const DRAGON_FULL_HELM_KIT = 12538;
@@ -208,11 +210,11 @@ test("with a preset and a real ornamented item, the real one is the one taken ap
   assert.equal(left.find((item) => item.getId() === DRAGON_FULL_HELM).isPresetItem(), false);
 });
 
-test("a kit the Wiki does not say is returned stays unreturned (Trailblazer graceful hood)", (t) => {
+test("the Trailblazer graceful kit comes back with the plain hood (Wiki: Trailblazer graceful ornament kit)", (t) => {
   const { player } = actor(t);
   give(player, real(TRAILBLAZER_GRACEFUL_HOOD));
   dismantle(player, real(TRAILBLAZER_GRACEFUL_HOOD));
-  assert.equal(held(player).length, 1, "just the plain hood, no kit");
+  assert.deepEqual(ids(player), sortedIds([GRACEFUL_HOOD, TRAILBLAZER_GRACEFUL_KIT]), "the plain hood and the kit");
 });
 
 test("the infinity colour kits apply with their own kit, not the Occult ornament kit", (t) => {

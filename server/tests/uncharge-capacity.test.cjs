@@ -128,7 +128,7 @@ const SINGLE = () => [
   { name: "Dizana's quiver", id: Quiver._test.idFor("charged", false), key: Quiver.CHARGE_META, refund: I.SUNFIRE_SPLINTERS, owed: 100 },
   // An activated sceptre carries its paid 1,000-ether deposit (AccursedSceptre's deposit record), refunded with the charges.
   { name: "Accursed sceptre", id: I.ACCURSED_SCEPTRE_A_, key: "accursed-sceptre-charges", refund: I.REVENANT_ETHER, owed: 1100,
-    meta: { "accursed-sceptre-deposit": true } },
+    meta: { "accursed-sceptre-deposit": true }, asks: true },
   { name: "Venator bow", id: I.VENATOR_BOW, key: "venator-bow:charges", refund: I.ANCIENT_ESSENCE, owed: 100 },
   { name: "Bone staff", id: I.BONE_STAFF, key: "bone-staff-charges", refund: I.CHAOS_RUNE, owed: 100, preset: true },
 ];
@@ -140,6 +140,8 @@ test("Uncharge onto a stack: paid when it fits exactly, refused one past it", as
       put(f, item(c.refund, held), 0);
       const staff = put(f, charged(c.id, c.key, 100, c.meta), 1);
       await heldOp(f, 1, "Uncharge");
+      // Revenant weapons confirm first on the destroy prompt (b2246fdee); its Yes is child 1 of 584.
+      if (c.asks) await send(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: YES });
       return [f.inv.getAmount(c.refund), chargesOf(staff, c.key)];
     };
     assert.deepEqual(await run(1000), [1000 + c.owed, 0], `${c.name}: control, room to spare`);

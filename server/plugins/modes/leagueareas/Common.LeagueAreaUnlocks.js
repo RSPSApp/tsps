@@ -159,6 +159,16 @@ function sendVarlamoreVisited(player) {
   if (id != null) player.getPacketSender().sendVarbit(id, 1);
 }
 
+/**
+ * Construction's `construction:starter-house` { player, location }: a league whose data names a `house`
+ * (Demonic Pacts' Aldarin) has its characters' bought starter house there; other leagues leave the town alone.
+ */
+function starterHouse(query) {
+  const type = leagueOf(query.player);
+  const house = type === null ? null : league(type).house;
+  if (house) query.location = house;
+}
+
 /** Completed tasks (LeaguePoints answers `league:points`). */
 function tasks(player) {
   const query = { player, points: 0, tasks: 0 };
@@ -203,7 +213,7 @@ function uid(group, child) {
 }
 
 module.exports = {
-  init, leagueOf, league, leagueInfo, area, areaByName, spotanim, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited,
+  init, leagueOf, league, leagueInfo, area, areaByName, spotanim, unlocked, startsInVarlamore, leagueLogin, sendVarlamoreVisited, starterHouse,
   tasks, thresholdFor, nextSlot, available,
   colourHex, message, uid, unpackCoord, AREAS_ATTRIBUTE, VISITED_ATTRIBUTE,
   get areas() { return areas; },

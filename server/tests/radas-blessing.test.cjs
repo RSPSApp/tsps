@@ -153,7 +153,7 @@ test("a saved worn Rada's blessing gives nothing on a free world", async () => {
       core,
       onCanEquip: (handler) => equipHooks.push(handler),
     }, { get: (target, name) => target[name] ?? (() => {}) }));
-    const equip = { player: { sendMessage() {} }, item: new Item(I.RADAS_BLESSING_4, 1), allow: true };
+    const equip = { player: { getPacketSender: () => ({ sendTypedMessage() {} }) }, item: new Item(I.RADAS_BLESSING_4, 1), allow: true };
     equipHooks.forEach((hook) => hook(equip));
     assert.equal(equip.allow, false, "FreeToPlay treats the blessing as a members item");
 

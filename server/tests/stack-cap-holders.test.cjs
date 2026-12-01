@@ -114,16 +114,20 @@ function holderCases(name, attribute, collect, extra = {}) {
   });
 }
 
-/** Collect from the priestess, then her retrieval interface's button, as the client sends both. */
-async function zulrahCollect(t, f) {
-  await npcOption(t, f, ZulrahShared.NPC.PRIESTESS, "Collect");
+/** Collect from a holder, then the retrieval interface's button, as the client sends both. */
+async function retrievalCollect(t, f, npcId) {
+  await npcOption(t, f, npcId, "Collect");
   const button = core.CacheDefinitions.getComponentId("gravestone_retrieval:button");
   assert.ok(f.p.getPacketSender().isSubInterfaceOpen(button >>> 16), "the retrieval interface opens");
   await send(f, { type: "widget_action", widgetId: button, groupId: button >>> 16, childId: button & 0xffff, slot: -1, buttonNum: 1 });
 }
 
+const zulrahCollect = (t, f) => retrievalCollect(t, f, ZulrahShared.NPC.PRIESTESS);
+// Shura's Collect opens the same Item Retrieval Service (rsprox 1148 5366-5370, f7570a714).
+const shuraCollect = (t, f) => retrievalCollect(t, f, SHURA);
+
 holderCases("Zulrah's priestess", ZULRAH_HELD, zulrahCollect);
-holderCases("Nightmare's Shura", NIGHTMARE_HELD, (t, f) => npcOption(t, f, SHURA, "Collect"), { holder: "shura" });
+holderCases("Nightmare's Shura", NIGHTMARE_HELD, shuraCollect, { holder: "shura" });
 holderCases("the Voice of Yama", YAMA_HELD, (t, f) => npcOption(t, f, YamaCommon.data.npcs.voiceVariants[0], "Talk-to"));
 
 /** The same with a held stack that carries meta (charges), going onto a stack with the same meta. */
@@ -147,7 +151,7 @@ function metaCases(name, attribute, collect, extra = {}) {
   });
 }
 
-metaCases("Nightmare's Shura", NIGHTMARE_HELD, (t, f) => npcOption(t, f, SHURA, "Collect"), { holder: "shura" });
+metaCases("Nightmare's Shura", NIGHTMARE_HELD, shuraCollect, { holder: "shura" });
 metaCases("the Voice of Yama", YAMA_HELD, (t, f) => npcOption(t, f, YamaCommon.data.npcs.voiceVariants[0], "Talk-to"));
 
 test("Soul Wars rewards: a stack that can't take the batch costs no tokens", (t) => {

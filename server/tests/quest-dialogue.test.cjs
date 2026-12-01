@@ -47,6 +47,23 @@ for (const [npcId, entries] of Object.entries(index)) {
   if (pages.length) npcPages.set(Number(npcId), pages);
 }
 
+// Quests whose selector reads the NPC entity's spawned id (a multinpc), not the transcript's id: the spawned cache name
+// and the transcript speaker (model) id its pages are indexed under. Fenkenstrain's castle people are spawned per player.
+const SPAWNED_NPCS = {
+  CreatureOfFenkenstrain: { fenk_fenkenstrain: 1269, fenk_fenkenstrain_in_tower: 1269, fenk_creature: 1270,
+    fenk_creature_released: 1271, fenk_gardener_multi_2: 1272, fenk_gardener_multi: 1272 },
+};
+/** [npcId, pages, entity] to select variants for: every indexed npc id, or the quest's spawned NPCs with an entity. */
+function npcEntries(name) {
+  const spawned = SPAWNED_NPCS[name];
+  if (!spawned) return [...npcPages].map(([npcId, pages]) => [npcId, pages, null]);
+  const ids = PluginManager.getCoreApi().CacheDefinitions;
+  return Object.entries(spawned).map(([cacheName, model]) => {
+    const id = ids.getNpcId(cacheName);
+    return [model, npcPages.get(model), { getId: () => id, getRealId: () => id }];
+  });
+}
+
 function fakePlayer(stage, attributes = {}) {
   const amount = () => 0;
   const equipmentItem = { getId: () => -1, getName: () => '' };
@@ -57,6 +74,7 @@ function fakePlayer(stage, attributes = {}) {
       String(key) === 'quest.shield_of_arrav.stage' ? 0 : String(key).endsWith('.stage') ? stage : attributes[key],
     setAttribute: () => {},
     getInventory: () => ({
+      getItems: () => [],
       getAmount: amount,
       getFreeSlots: () => 28,
       isFull: () => false,
@@ -171,7 +189,7 @@ for (const name of questFiles()) {
       ? { 'dragon-slayer-ii:dream-progress': 2 } : {});
     let selections = 0;
 
-    for (const [npcId, pages] of npcPages) {
+    for (const [npcId, pages, entity] of npcEntries(name)) {
       for (const stage of STAGES) {
         player.__stage = stage;
         const stagePlayer = new Proxy(player, {
@@ -190,7 +208,7 @@ for (const name of questFiles()) {
           page,
           variants: Object.keys(data[page]?.variants || {}),
         }));
-        const choice = quest.selectVariant({ npcId, player: stagePlayer, npc: null, definition: null, pages: availablePages });
+        const choice = quest.selectVariant({ npcId, player: stagePlayer, npc: entity, definition: null, pages: availablePages });
         if (choice === null || choice === undefined) continue;
         const variant = typeof choice === 'string' ? choice : choice.variant;
         const page = typeof choice === 'string' ? null : choice.page;

@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Skill, Item, ItemOnGroundManager, ItemDefinition, ItemIdentifiers: Items, DialogueChainBuilder, NpcDialogue, StatementDialogue, ItemStatementDialogue, ActionDialogue, EndDialogue } = require("./Core.Construction");
+const { api, Skill, TeleportHandler, Item, ItemOnGroundManager, ItemDefinition, ItemIdentifiers: Items, DialogueChainBuilder, NpcDialogue, StatementDialogue, ItemStatementDialogue, ActionDialogue, EndDialogue } = require("./Core.Construction");
 const Data = require("./Data.Construction");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
@@ -24,6 +24,8 @@ const EXIT_PORTAL_LINE = "If you'd like, you can build a new exit portal with th
 const NIGEL_NPC = Ids.npc("deadman_nigel");
 const NIGEL_UNLOCK_CONDITION = "If the Wilderness house theme has been unlocked:";
 const NIGEL_THANKS = "Thank you, Nigel.";
+/** Where a bought starter house is, unless a mode answers `construction:starter-house` (Transcript:Estate agent). */
+const STARTER_LOCATION = "Rimmington";
 
 function say(event, text, next) {
   event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -66,20 +68,34 @@ function giveGuide(event) {
   }
 }
 
+/**
+ * The town a bought starter house is in: Rimmington, unless a mode answers `construction:starter-house`
+ * { player, location } with another town's name. A Demonic Pacts league character's is Aldarin, as
+ * recorded (rsprox 237/01098: "I can sell you a starting house in Aldarin for 1000 coins.", then on
+ * Yes poh_house_location 0 -> 13 and "Go through the Aldarin house portal ...").
+ */
+function starterLocation(player) {
+  const query = { player, location: STARTER_LOCATION };
+  api.emitCustomEvent("construction:starter-house", query);
+  const named = (name) => Estate.HOUSE_LOCATIONS.find(location => location.name === name);
+  return named(query.location) ?? named(STARTER_LOCATION);
+}
+
 function buyHouse(event) {
   const saved = House.houseStateFor(event.player);
+  const town = starterLocation(event.player);
   if (saved.owned !== false || !pay(event, 1000)) return;
   saved.owned = true;
-  saved.location = 1;
+  saved.location = town.id;
   saved.style = 0;
   saveHouse(event.player);
   // `construction:house-bought` { player } (a league's "Purchase a Player Owned House").
   api.emitCustomEvent("construction:house-bought", { player: event.player });
-  say(event, "Thank you. Go through the Rimmington house portal and you will find your house ready for you to start building in it.", () => giveGuide(event));
+  say(event, `Thank you. Go through the ${town.name} house portal and you will find your house ready for you to start building in it.`, () => giveGuide(event));
 }
 
 function offerHouse(event) {
-  say(event, "I can sell you a starting house in Rimmington for 1000 coins. As your Construction level increases, you can have it moved to other areas and redecorated in other styles.", () =>
+  say(event, `I can sell you a starting house in ${starterLocation(event.player).name} for 1000 coins. As your Construction level increases, you can have it moved to other areas and redecorated in other styles.`, () =>
     api.sendMultiChatboxPrompt(event.player, "Do you want to buy a starter house?",
       "Yes please!", () => buyHouse(event), "No thanks", () => {}));
 }
@@ -195,6 +211,10 @@ function changeHouse(event, kind, index) {
     if (destination.id === 9 && player.getPacketSender().getVarbit(SONG_OF_THE_ELVES_VARBIT) < 200) {
       say(event, "Prifddinas? I've never heard of it. Are you sure it's a real place?"); return;
     }
+    // Only to a town the player may go to (Wiki Demonic_Pacts_League/Guide/Construction: "Your POH can only be moved
+    // to regions that have been unlocked"): a league area still locked refuses with the league's own line (ours: no
+    // recording has the refusal), before the coins go, as the charter ships do.
+    if (!TeleportHandler.destinationAllowed(player, Estate.houseExit({ location: destination.id }))) return;
     if (!pay(event, choice.cost, noCoins)) return;
     House.releaseHouse(player, false);
     saved.location = destination.id;

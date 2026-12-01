@@ -140,6 +140,9 @@ The client draws everything from varbits; the server keeps them right.
 - Then the player pulls the lever (4909, synth 2725). Three ticks later:
   - the metal count and crucible state change;
   - an item box says "You add 6 Iron bars to the crucible." or, for equipment, "You add 7 Bronze platelegss to the crucible,<br>worth 14 Bronze bars.". Live adds an "s" to the item name even when it already ends in one.
+- Check (recording 105403, revision 241) reports all six counts in a message box and the chat: "The crucible currently contains 26 / 28 metals: 14 x Bronze, 12 x Iron, 0 x Steel, 0 x Mithril, 0 x Adamant, 0 x Rune.".
+- An item that is no metal gets "You cannot add this item to the crucible.", even when the crucible is full, and metal for a full crucible "The crucible is full. You can't add any more metal to it." (recording 105403, ticks 3620 and 3632).
+- One bar reads "You add 1 Bronze bar to the crucible." (recording 105403).
 - When the metal would overflow, it asks first ("No./Yes."): "Adding this item will overflow the crucible. You will lose 12 bars worth of Steel. Are you sure you want to add it?".
 - After the box:
   - if the crucible is full, a message box says "The crucible is now full of molten metal, it is ready to be poured into the mould jig.";
@@ -156,7 +159,9 @@ The client draws everything from varbits; the server keeps them right.
 
 **Picking up the preform** (recording 565)
 - The jig goes 1→2 on pouring and 2→3 two ticks later.
-- Without ice gloves the poured metal is still molten: Pick-up says "The preform is still molten! You need to cool it down." (quest transcript). Using a bucket of water on the jig empties the bucket and cools it (3), and Pick-up then takes the preform. Having a bucket of water in the inventory is enough for Pick-up too (Wiki).
+- Without ice gloves the poured metal is still molten: Pick-up says "The preform is still molten! You need to cool it down." (quest transcript).
+- With a bucket of water in the inventory, Pick-up throws it over the metal and takes the preform on the same click: "You throw the water over the preform.", sequence 2450, jig 3 then 0 on one tick (recordings 105403 tick 3941 and 105410 tick 5013). Using the bucket on the jig cools it too, and Pick-up then takes the preform.
+- The worn preform stands, turns, walks and runs with sequences 7518, 823, 7520 and 7519 (recordings 96, 101, 565, 105403).
 - On pickup:
   - "Your Ice gloves cool the preform as you reach for it." on the spam channel (recordings 96, 100, 101, 565);
   - preform difficulty, quality and start quality are set;
@@ -166,6 +171,8 @@ The client draws everything from varbits; the server keeps them right.
   - HUD 754 opens in the overlay slot.
 
 **Working the preform** (all four recordings)
+
+- Using a machine without a preform worn shows "You need a giant sword preform equipped to use this tool." (recordings 105405 and 105410).
 
 | Machine | Every | Completion | Temperature | Sound | Animation |
 | --- | --- | --- | --- | --- | --- |
@@ -257,10 +264,11 @@ The client draws everything from varbits; the server keeps them right.
 - The reward shop when the inventory is full, and the double ammo mould without Dwarf Cannon (the Wiki says it needs the quest): placeholder messages.
 - The grog's Ironman line when used on Kovac is not played.
 
-- The crucible's Check and Empty: Check reports its contents, and Empty asks before destroying them (Wiki: emptying loses the metal).
+- The crucible's Empty past Sleeping Giants' refusal: it asks before destroying the metal (Wiki: emptying loses it).
 - Pouring while a preform is still to be handed in (the Wiki says it can't be done): a placeholder message.
 - The level check for adding a metal (the Wiki says it needs the smelting level, boostable): a placeholder message.
-- Picking the preform up with a bucket of water, and pouring the bucket over the poured mould (every capture used ice gloves): the bucket is emptied, with a placeholder message. Pouring cools the jig first; Pick-up then takes the preform without another bucket.
+- Using a bucket of water on the poured mould (the captures only used Pick-up with it held): it cools the jig with the same line and animation, without taking the preform.
+- The lava pool and waterfall without a preform, outside Sleeping Giants: nothing is said.
 - Heat-preform and Cool-preform (every capture went straight to the fast options): steps a third of the fast ones.
 - The temperature at pickup is 1000 minus a degree per tick since the pour (captured: 980-998).
 

@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 30 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 54 · untested: 75
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 31 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 53 · untested: 75
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -148,7 +148,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Sins of the Father](sins-of-the-father/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Skippy and the Mogres](skippy-and-the-mogres/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
-| [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-08 | agent | claude-sonnet-5-5 |  |
+| [Sleeping Giants](sleeping-giants/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
 | [Spirits of the Elid](spirits-of-the-elid/README.md) | untested |  |  |  |  |
 | Swan Song | untested |  |  |  |  |

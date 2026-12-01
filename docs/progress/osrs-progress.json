@@ -21490,12 +21490,14 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/WhileGuthixSleeps.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
-            "server/docs/quests-196-playthrough.md"
+            "server/docs/quests-196-playthrough.md",
+            "server/tests/movario-darve.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "PR #558 implements the remaining finales with earned-route/component playthrough evidence; see server/docs/quests-196-playthrough.md. The recorded checks include disclosed fixtures and checkpoints, not seven fresh-account end-to-end runs.",
-            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01: Movario and Darve appear in Dorgesh-Kaan once Temple of Ikov is complete and leave on Thaerisk's Fight Arena line; at the Chasm of Tears rim the rope shows from \"I can work with that. I'll head over there right away.\" until \"Is the Stone.\". The plugin sends wgs_movario_vis (varbit 10809) as rsprox 1441, 1694, 1696, 1698 and 1843 record it (docs/quests/while-guthix-sleeps/README.md). Verified by server/tests/movario-darve.test.cjs."
           ],
           "taskDetails": [
             {

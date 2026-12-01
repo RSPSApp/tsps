@@ -83,9 +83,28 @@ module.exports = function registerWhileGuthixSleeps(api) {
     play(player,npcId,held(player,UNCONSCIOUS_BROAV)?'monitoring-movario-talking-to-the-hunting-expert-with-a-broav':'monitoring-movario-talking-to-the-hunting-expert');return true;
   }
   function start({player,hook}) {if(hook==='quest:while-guthix-sleeps:start'&&!stage(player)&&requirement(player))advance(player,10);}
+  // wgs_movario_vis (varbit 10809) shows Movario and Darve: 1 in Dorgesh-Kaan, 2 at the Chasm of Tears rim. rsprox: 1 at
+  // login once Temple of Ikov is complete (1441, 1694, 1698, 1843); 0 on Thaerisk's Fight Arena line (1698 tick 998); 2 on
+  // "I can work with that. I'll head over there right away." (1698 tick 6602); 0 after "Is the Stone." (1696: the line at
+  // tick 1801, the varbit at 1804), here once the player continues past it. At login the value comes from TSPS's stages
+  // 40, 700 and 850, which follow those lines (Ours: 700 and 850 are set a line or a scene later than live's values, as
+  // TSPS's stages are its own).
+  const MOVARIO_VISIBLE = 10809;
+  function movarioVisible(p){
+    const s=stage(p);
+    if(s>=850)return 0;
+    if(s>=700)return 2;
+    if(s>=40)return 0;
+    const request={player:p,key:'temple_of_ikov',complete:false};api.emitCustomEvent('quest:is-complete',request);
+    return request.complete?1:0;
+  }
+  const showMovario=(p,value=movarioVisible(p))=>p.getPacketSender().sendVarbit(MOVARIO_VISIBLE,value);
+  function questChanged({player,key}){if(key==='while_guthix_sleeps'||key==='temple_of_ikov')showMovario(player);}
   function line(e) {
     const {player,text,npcId}=e;
-    if(npcId===THAERISK&&stage(player)===30&&text==='According to our spies, Movario has hired a member of the Khazard Army called Darve to act as his bodyguard. As such, I\'d recommend you begin at the Fight Arena.')e.after=()=>advance(player,40);
+    if(npcId===THAERISK&&stage(player)===30&&text==='According to our spies, Movario has hired a member of the Khazard Army called Darve to act as his bodyguard. As such, I\'d recommend you begin at the Fight Arena.'){showMovario(player,0);e.after=()=>advance(player,40);}
+    if(stage(player)>=650&&stage(player)<700&&text==='I can work with that. I\'ll head over there right away.')showMovario(player,2);
+    if(stage(player)>=800&&stage(player)<850&&text==='Is the Stone.'){const after=e.after;e.after=()=>{after?.();showMovario(player,0);};}
     if(npcId===THAERISK&&stage(player)>=100&&stage(player)<200&&text.startsWith('Head for the hidden entrance to the temple at McGrubor'))e.after=()=>advance(player,200);
   }
   function action({player,stepId,npcId}) {
@@ -175,7 +194,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(objectId===OPEN_TABLE){player.getInventory().deleteNumber(DIRTY_SHIRT,1);advance(player,100);api.emitCustomEvent('wgs:enter-movario',{player});}
     return true;
   }
-  function login({player}){player.getPacketSender().sendVarbit(10840,val(player,TRAIL_ATTRIBUTE));}
+  function login({player}){player.getPacketSender().sendVarbit(10840,val(player,TRAIL_ATTRIBUTE));showMovario(player);}
   const context={api,quest,stage,advance,held,give,val,play,replace,hit,ATTRIBUTES};
   require('../wgs/Movario.WhileGuthixSleeps')(context);
   require('../wgs/Fellowship.WhileGuthixSleeps')(context);
@@ -202,4 +221,6 @@ module.exports = function registerWhileGuthixSleeps(api) {
   api.onCustomEvent('npc-dialogue:line',line);
   api.onCustomEvent('npc-dialogue:action',action);
   api.onPlayerLogin(login);
+  api.onCustomEvent('player:bootstrap-complete',({player})=>showMovario(player));
+  api.onCustomEvent('quest:stage-changed',questChanged);
 };

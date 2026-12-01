@@ -1950,8 +1950,15 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   the master (ours).
 - **The tutorial's first unlock** is the Tutorial's areas section (above: Raging Echoes waits on
   stage 8 for the pick, `areasNeedUnlock`).
-- **Not covered**: the world map's greying of locked areas, which the client draws itself (the
-  recorded world map opens with no league packet, 227/00070 tick 258). Transports that ask
+- **The world map's greying of locked areas** (`league:content` dataset `leagueLockedAreas`, the
+  client's `game/worldMap/WorldMapLockedAreas.ts`): the live client draws it itself from state this
+  server never sent (the recorded world map opens with no league packet, 227/00070 tick 258), so
+  here the server sends the ground the character may not enter: whole locked map squares, and
+  8 x 8 blocks of the mixed squares (judged at each block's centre tile), surface only, adjacent
+  rects joined (about 100 for a new character, about 2 KB). It is sent with the league's content
+  at login and again at each unlock. The client shades them dark grey (ours: no recording shows
+  the colour), cut to the part of each rect that is on the map. Seen working in a browser:
+  Misthalin shaded, Varlamore and Tutorial Island not. Transports that ask
   `TeleportHandler.checkReqs` or `destinationAllowed` on their landing (the ferries, charter ships,
   magic carpets, fairy rings, and since #5677 gnome gliders and spirit trees) refuse a locked
   destination with the league's line before they leave; the others are sent back on arrival by

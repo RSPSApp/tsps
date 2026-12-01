@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-01
 tester: agent
 model: claude-sonnet-5-5
-commit: b86797b6a
+commit: 422e53aa7
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -63,6 +63,14 @@ All three are on https://rsprox.net/database or local imports, and agree on the 
 - **3127** (revision 232): the same route and rewards.
 
 ## Runs
+
+### 2026-12-01 · agent · claude-sonnet-5-5 (bounded recheck)
+
+- **Scope:** only the bartender's repeat, after the change to how an unresolved dialogue jump is
+  told from a resolved one. The full playthrough below ran on b86797b6a and was not repeated.
+- **Result:** on the committed dialogue the repeat still gives the pub's own page; on a temporary
+  copy of the corrected dump it offers the drink menu and "No thanks." is answered "As you wish.".
+  Stage set with `::quest`, placed with `::tele`.
 
 ### 2026-12-01 · agent · claude-sonnet-5-5
 

@@ -2,25 +2,53 @@
 quest: Troubled Tortugans
 key: troubled_tortugans
 status: passed-with-issues
-tested: 2026-11-03
+tested: 2026-11-30
 tester: agent
-model: deepseek-v4.1-flash
-commit: 48e008a41
-cache: osrs-241_2026-10-20
+model: claude-sonnet-5-5
+commit: 53b48f87a
+cache: osrs-242_2026-11-03
 start: fresh
-travel: travel_to (declared raft and one boat reposition)
+travel: travel_to (declared raft and three boat repositions)
 ---
 
 # Troubled Tortugans
 
-A full fresh run from the Injured Tortugan to the quest scroll, with the real repair,
-tracking, cave, gryphon and Little Pearl fights. Stage 44, 1 quest point, 10,000 Sailing and
-8,000 Slayer XP, repeat talk and a relog all checked. The boat legs used a declared raft and
-`::bt tp` to reposition it; no live sailing was played.
+The quest was compared tick by tick with rsprox capture 3456 (a complete playthrough) and
+corrected to match, then played start to finish: stage 44, 1 quest point, 10,000 Sailing and
+8,000 Slayer XP, repeat talk and a relog. Live sailing was not played.
 
 ## Findings
 
 Newest first.
+
+- **fixed** The Little Pearl steps were one stage value early. The capture sets 36 at the
+  cutscene, 38 when the fight starts, 40 when the Shellbane dies and 42 after Korel; older
+  saves are moved on once.
+- **fixed** The Pearl started from sailing near it and fought on the boat deck. Live starts the
+  cutscene on disembarking at the mooring and fights on the island, in the player's own copy,
+  with the mooring offering Escape. The red-sailed ship (a world entity) was missing.
+- **fixed** The Shellbane specials were three invented hits. The quest fight now uses the boss's
+  whirlwinds, corrosive spit and knockback, and the three elders damage it down to 20 hitpoints.
+- **fixed** Floopa in Raley's house never changed: varbit 18337 was not set and a static 14990
+  stood in. Korel was missing from the house at stages 32-34, Strom was not spawned, and Blunn
+  could never be traded with (the free-shield varbit stopped at 1, not 2).
+- **fixed** Closing the chat after the bandages (stage 6) or after "Don't mention it" (stage 7)
+  left no way forward.
+- **fixed** Any plant or rockslide advanced the trail. Only the five captured spots do, in order.
+- **fixed** Palm, bandage, repair, monument and tracking messages were our own wording and
+  instant; they now use the captured words, boxes, animations and delays. The list of repairs
+  could not be read.
+- **fixed** The quest's own jatoba handler gave no Woodcutting XP; the Woodcutting skill now
+  handles the trees. The repair materials and seaweed were private spawns; they are world spawns.
+- **fixed** The quest journal was our own text; it now uses the captured pages.
+- **fixed** Both quest gryphons rolled drop tables. Neither drops anything.
+- **fixed** The west gryphon cave could be entered before the quest was done.
+- **open** The lair gryphon has no knockback special (OSRS Wiki). The capture shows none.
+- **open** No journal page was captured for stages 40 and 42, so those lines are ours.
+- **open** The cutscene's crewmate line ("Er... Problem over here, Captain!") is not played; the
+  capture, with no crewmate aboard, has none.
+- **unchecked** Sailing the legs by hand; a death during either fight; Escape from the Pearl
+  fight; a full bag at the shield or list hand-out.
 
 - **fixed** The opening conversation left the saved stage at 2 until bandages were crafted, so
   the journal and Quest Helper showed the start step again after the player had already been
@@ -68,6 +96,21 @@ Newest first.
   `{varbit 18321, varp 4961, bits 0-5}` and `agrees: true`.
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account, placed by the Remote Island tortugan with `::tele`. Setup declared
+  before the start: `::master`, Pandemonium completed, a hammer, saw, bronze axe and food, a
+  raft (`::raft`), and later `::infhp` for the Shellbane fight (unarmed). One shell, one scute
+  and two jatoba logs were gathered; the other repair materials were given by command.
+- **Route:** the boat was moved with `::pandemonium` and `::bt tp` to the Remote Island, the
+  Summer Shore, the Little Pearl and back; boarding, docking and disembarking used the real
+  gangplank, buoy and mooring clicks. Foot travel used `travel_to`.
+- **Result:** stage 0 to 44 with the stage checked after each step; quest points 1 to 2,
+  Sailing +10,000, Slayer +8,000, completion scroll rows as captured. Relog inside the lair
+  restored it; relog after completion kept stage and XP and hid Floopa; Raley then offered
+  The Red Reef. The cutscene and fight were also recorded with the headless client.
+- **Not checked:** see the open and unchecked findings above.
 
 ### 2026-11-03 · agent · deepseek-v4.1-flash
 

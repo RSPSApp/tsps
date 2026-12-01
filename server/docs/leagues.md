@@ -2080,7 +2080,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   excluding }`, `total-level` and `base-level` (both leave Sailing out: no league had it) and
   `combat-level { level }` on `onPlayerLevelUp` and at login; `level-up` on any level gained;
   `quest { name }` on `quest:completed` and at login (`quest:is-complete`). A kill is credited
-  from an NPC's death (`onNpcDeath`, to its killer) and from the shared credited-kill event
+  from an NPC's death (`onNpcDeath`, to its killer; not to an Ironman, as every league character
+  is by default, if another player damaged it, unless it is one of the Wiki's group bosses: `ironman:mode`) and from the shared credited-kill event
   `combat-achievements:kill { player, monster, amount? }` that scripted encounters emit for each
   rewarded player when no NPC dies (the Nightmare's ending transforms her) and some bosses emit
   beside the death, a singles boss under its main boss's name (Artio as Callisto); within one

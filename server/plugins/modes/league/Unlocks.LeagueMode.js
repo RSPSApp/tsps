@@ -175,7 +175,9 @@ function completeQuest(player, quest, { items = true, announce = true } = {}) {
   const banked = bankedExperienceItems(player);
   inventory.resetItems();
   try {
-    quest.complete(player, { experience: false, scroll: false, announce });
+    // `autoCompleted`: a mode's quiet batch (no per-quest line, no music unlock lines); `announce: false` alone
+    // only defers the quest's own line, as the played quests do.
+    quest.complete(player, { experience: false, scroll: false, announce, autoCompleted: !announce });
   } catch (error) {
     console.warn(`[LeagueMode] ${quest.name} failed to complete for ${player.getUsername?.()}: ${error?.message ?? error}`);
   } finally {

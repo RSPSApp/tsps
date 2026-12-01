@@ -229,6 +229,11 @@ and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot 
 killing blow hands over to the quest. Source: capture 1694 (ticks 7956-8260) and the Wiki
 (`Secrets_of_the_North`); the form-switch thresholds are an **estimate**.
 
+Where the two differ the Wiki's numbers are used: the Quest infobox gives the shielded and
+post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while the capture
+shows attacks every 5 ticks (8176-8216 shielded, 8224-8249 post-shield). The shielded form's magic
+max is not listed there; 33, as in its other forms, is an **estimate**.
+
 ## Checked in game
 
 With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):

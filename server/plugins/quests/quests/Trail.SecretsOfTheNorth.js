@@ -134,6 +134,8 @@ module.exports = function createTrail(ctx) {
         { instance: { sourceChunk: SOURCE_CHUNK }, at: SCENE_ARRIVAL, exit: AFTER_FIGHT });
       const scene = scenes.get(player);
       const evelot = scenes.actor(scene, EVELOT_FIGHT, EVELOT_START, [2647, 3202]);
+      // "Ancient Magicks will not freeze her." (Wiki, Evelot)
+      evelot?.setFlag?.("combat:unfreezable");
       fights.set(player, { npc: evelot, attacks: 0, engaged: false, won: false });
       scenes.controls(player, true, false);
       ctx.cutsceneWalk(player, [2640, 3202, 0]);

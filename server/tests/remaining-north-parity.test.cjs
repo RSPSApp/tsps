@@ -85,6 +85,7 @@ function fakeNpc(id, location) {
     isRegistered: () => npc.removed !== true,
     getHitpoints: () => hitpoints,
     setHitpoints: (value) => { hitpoints = value; },
+    setFlag: (flag) => { npc.flags = [...(npc.flags ?? []), flag]; },
     setMaxHitpoints: noop, setUntargetable: noop, setPositionToFace: noop, performAnimation: noop,
     performGraphic: noop, forceChat: noop, setMobileInteraction: noop,
     setNpcTransformationId: (value) => { form = value; },
@@ -308,6 +309,18 @@ const stageOf = (h, p) => h.quest.getStage(p);
 // ------------------------------------------------------------------ the transcript and the cache
 
 // An unanswered condition plays whatever the runtime falls back to: the chest's "no room" branch.
+test("the report menu shown again leaves out the finding just given, as live's does", () => {
+  const h = harness();
+  const p = h.ready();
+  const options = ["I think that's everything.", 'The window was broken from the outside.', 'Ceril was stabbed from behind.',
+    'A hidden room above us was broken into.', 'I have to go.'].map((text) => ({ text }));
+  const menu = (via, chosen) => h.emit('npc-dialogue:menu', { player: p, via, chosen, options });
+  assert.equal(menu('other', 'Ceril was stabbed from behind.').options.length, 4);
+  assert.ok(!menu('other', 'Ceril was stabbed from behind.').options.some((option) => option.text.startsWith('Ceril')));
+  assert.equal(menu(null, 'Ceril was stabbed from behind.').options.length, 5, 'only an "other" jump');
+  assert.equal(menu('other', 'I have to go.').options.length, 5, 'only the three findings');
+});
+
 test('every condition in the transcript has an answer', () => {
   const h = harness();
   const p = h.ready();
@@ -593,6 +606,7 @@ test('the trail starts at the barrels and ends after all six, then the rowboat s
   const evelot = h.sceneOf(p).actors.find((npc) => npc.getId() === 12047);
   h.action(p, 'ijqT1z');
   assert.equal(evelot.attacked, p);
+  assert.deepEqual(evelot.flags, ['combat:unfreezable'], 'Ancient Magicks will not freeze her');
   // She yields on the killing blow and is found again on the shore.
   const death = { npc: evelot, preventDeath: false };
   h.hooks.onNpcBeforeDeath.forEach((handler) => handler(death));
@@ -836,6 +850,9 @@ test('the Strange Creature is the Muspah fight with its own numbers, and it neve
   assert.equal(data.shockwave.hitpoints, 110);
   assert.equal(data.attacks.ranged.projectile.id, Common.data.attacks.ranged.projectile.id);
   assert.equal(Common.data.boss.hitpoints, 850, 'the Muspah keeps its own');
+  // The Wiki's Quest infobox: attack speed 6 after the first forms, 33 magic after the shield.
+  assert.deepEqual([data.forms.shielded.speed, data.forms.final.speed], [6, 6]);
+  assert.equal(data.forms.final.magicMax, 33);
 
   let fallen = null;
   const player = fakePlayer();

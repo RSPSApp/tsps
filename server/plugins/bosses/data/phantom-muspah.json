@@ -685,14 +685,16 @@
         "meleeMax": 24
       },
       "shielded": {
-        "speed": 5,
+        "$comment": "wiki (Phantom Muspah, Quest infobox): attack speed 6, ranged 38; the capture shows 5 ticks (ticks 8176-8216); magic max is not listed, so 33 as in its other forms: estimate",
+        "speed": 6,
         "rangedMax": 38,
-        "magicMax": 38
+        "magicMax": 33
       },
       "final": {
-        "speed": 5,
+        "$comment": "wiki (Phantom Muspah, Quest infobox): attack speed 6, ranged 38, magic 33; the capture shows 5 ticks (ticks 8224-8249)",
+        "speed": 6,
         "rangedMax": 38,
-        "magicMax": 38
+        "magicMax": 33
       }
     },
     "switch": {

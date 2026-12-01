@@ -80,6 +80,7 @@ const PICK_ANIM = 536;
 const SCROLL_INTERFACE = 815;
 
 const REPORT = "a-death-in-the-family-talking-to-the-carnillean-guard-after-inspecting-the-crime-scene";
+const ASKED_AGAIN = "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family";
 /** The three findings, by the words their options start with, and the step this plugin ends each with. */
 const FINDINGS = [
   { words: "The window", action: "secrets-of-the-north:reported-window" },
@@ -89,13 +90,14 @@ const FINDINGS = [
 
 /**
  * The report's menu as live offers it (capture ticks 6097-6125): the three findings but the one just
- * given, "I have to go.", and "I think that's everything." first once all three are told. The export
- * merges the wiki's repeated menu into one with duplicate "same as above" entries, so the menu is
- * put together here from its answered options.
+ * given, "I have to go.", and "I think that's everything." first once all three are told.
+ * osrsreboxed-db#180 exports it as one menu, which the runtime plays as it is. Until that export is
+ * imported, the older one has the wiki's repeated menu merged into one with duplicate "same as above"
+ * entries, and the menu is put together here from its answered options.
  */
 function reportMenu(steps, { allTold, last = null, lead = false }) {
   const at = steps.findIndex((step) => step.type === "choice");
-  if (at < 0) return steps;
+  if (at < 0 || !steps[at].options.some((option) => option.steps?.[0]?.type === "jump")) return steps;
   const answered = steps[at].options.filter((option) => option.steps?.[0]?.type !== "jump");
   const answer = (words) => answered.find((option) => option.text.startsWith(words));
   const plain = (option, extra = []) => ({
@@ -189,9 +191,11 @@ module.exports = function createMansion(ctx) {
       return true;
     }
     if (variant === null) {
-      // Capture tick 6699: asked again before Claus has said anything (not in the wiki's transcript).
-      ctx.npcLine(player, npcId, "Hello there. If you wish to ask some questions, you'll find Lady Carnillean and "
-        + "Philipe just inside. There's also Claus, who's down in the kitchen.");
+      // Capture tick 6699: asked again before Claus has said anything. The export has it from #180 on.
+      if (!ctx.play(player, npcId, ASKED_AGAIN)) {
+        ctx.npcLine(player, npcId, "Hello there. If you wish to ask some questions, you'll find Lady Carnillean and "
+          + "Philipe just inside. There's also Claus, who's down in the kitchen.");
+      }
       return true;
     }
     ctx.play(player, npcId, variant);
@@ -202,6 +206,16 @@ module.exports = function createMansion(ctx) {
 
   function report(player, npcId, options) {
     ctx.play(player, npcId, REPORT, (steps) => reportMenu(steps, { allTold: allTold(player), ...options }));
+  }
+
+  /**
+   * The exported menu, shown again after a finding: live offers the other findings and "I have to go.",
+   * not the one just given (capture ticks 6097-6125), where the export's "other" would offer it too.
+   */
+  function reportMenuAgain(notice) {
+    const given = FINDINGS.some((finding) => notice.chosen?.startsWith(finding.words));
+    if (notice.via !== "other" || !given || !notice.options?.some((option) => option.text === notice.chosen)) return;
+    notice.options = notice.options.filter((option) => option.text !== notice.chosen);
   }
 
   /** After a finding is given, the menu again without it. */
@@ -557,6 +571,7 @@ module.exports = function createMansion(ctx) {
     object,
     itemActions: { [ITEM.DUSTY_SCROLL]: inspectScroll },
     attach() {
+      api.onCustomEvent("npc-dialogue:menu", reportMenuAgain);
       api.onCustomEvent("ladders:climb", claimClimb);
       api.onObjectRoute(routeLadder);
       api.onCustomEvent("interface:closed", scrollClosed);

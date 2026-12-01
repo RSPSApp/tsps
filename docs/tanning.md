@@ -19,6 +19,7 @@ falling to 8, 6, 4 and 2 times with each Kourend & Kebos Diary tier
   transcripts' with-hides variants (Ellis, Tanner, Sbott) and answers their hide conditions
   ("If one hide in the inventory:", "If player has hides:", the Leatherworker's option
   condition) from the raw hides in `tanning.json` the player carries.
+- Chouani requires completion of Children of the Sun for both Trade and Talk-to tanning.
 - **Using items on Ellis** (Transcript:Ellis): a raw hide opens the interface, leather gets
   "Er... I have no use for that, I make the stuff!" and anything else "Er... Thanks, but no thanks!".
 
@@ -54,6 +55,5 @@ inventory, so prices come from the Wiki:
 - Coin shortfalls (partial tans, the "not enough coins" text) have no main-game capture.
 - Whether a free world refuses members hides at Ellis is not documented; dragonhides and snake
   hides are tanned as on a members world.
-- Chouani's Children of the Sun requirement is not enforced.
 - Sbott's price list line comes from the generated transcript without its line breaks
   ("2 gp per hideHard leather"); that is an osrsreboxed export issue, not fixed here.

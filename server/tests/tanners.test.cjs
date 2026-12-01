@@ -76,8 +76,25 @@ async function choose(f, text) {
   await talkToMenu(f);
 }
 
+function completeChildrenOfTheSun(player) {
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Children of the Sun");
+  quest.setStage(player, quest.completionValue);
+}
+
+test("Chouani requires Children of the Sun through Trade and Talk-to", async t => {
+  const f = fixture(t, core.NpcIdentifiers.CHOUANI, 1371, 3358), I = core.ItemIdentifiers;
+  f.player.getInventory().adds(I.COWHIDE, 1);
+  option(f, "Trade");
+  assert.notEqual(f.player.getInterfaceId(), TANNING);
+  option(f, "Talk-to");
+  await choose(f, "Yes please.");
+  assert.notEqual(f.player.getInterfaceId(), TANNING);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+});
+
 test("Chouani's Trade opens the tanning interface at Sbott's prices", async t => {
   const f = fixture(t, core.NpcIdentifiers.CHOUANI, 1371, 3358), I = core.ItemIdentifiers;
+  completeChildrenOfTheSun(f.player);
   f.player.getInventory().adds(I.COINS, 100).adds(I.GREEN_DRAGONHIDE, 1).adds(I.GREEN_DRAGONHIDE, 1);
   option(f, "Trade");
   assert.equal(f.player.getInterfaceId(), TANNING);
@@ -109,6 +126,7 @@ test("Ellis's Talk-to without hides keeps the standard conversation", async t =>
 
 test("Chouani's Talk-to follows the player's hides", async t => {
   const f = fixture(t, core.NpcIdentifiers.CHOUANI, 1371, 3358), I = core.ItemIdentifiers;
+  completeChildrenOfTheSun(f.player);
   option(f, "Talk-to");
   const lines = [];
   assert.equal(await talkToMenu(f, lines), null, "no hides: no offer");

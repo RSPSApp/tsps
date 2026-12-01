@@ -77,9 +77,16 @@ function pricesFor(name, player) {
   return name === "Eodan" ? eodanPrices(player) : data.prices?.[name];
 }
 
+function canTanWith(player, name) {
+  if (name !== "Chouani") return true;
+  const request = { player, key: "children_of_the_sun", complete: false };
+  api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function tradeWithTanner(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  openTanning({ player: event.player, npc: event.npc, prices: pricesFor(name, event.player) });
+  if (canTanWith(event.player, name)) openTanning({ player: event.player, npc: event.npc, prices: pricesFor(name, event.player) });
 }
 
 function hidesHeld(player) {
@@ -107,7 +114,7 @@ function openFromDialogue(action) {
   // No current dialogue tells transcript playback to stop here.
   action.player.getDialogueManager().reset();
   action.player.getPacketSender().sendInterfaceRemoval();
-  openTanning({ player: action.player, npc: action.npc, prices: pricesFor(name, action.player) });
+  if (canTanWith(action.player, name)) openTanning({ player: action.player, npc: action.npc, prices: pricesFor(name, action.player) });
 }
 
 /** Transcript:Ellis "Using items on Ellis": an untanned hide opens the interface; leather and anything else get a line. */

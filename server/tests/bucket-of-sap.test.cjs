@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/bucket-of-sap.test.cjs
 // Bucket of sap (issue #7085). The Wiki's Bucket of sap page: a knife used on a sap tree with an
-// empty bucket in the inventory, 2 ticks, from evergreens, the pointy common trees, Tirannwn
+// empty bucket in the inventory, 2 ticks (rsprox captures, local 1002310 t198-t203: the animation and
+// sound the tick after arriving, the sap and its item box the tick after that), from evergreens, the pointy common trees, Tirannwn
 // trees, both Prifddinas trees, the pointy young tree in the Ardougne Zoo unicorn pen and snowy
 // trees; the round "One of the most common trees in Gielinor." gives none. No quest stage is
 // needed. Every plugin loaded, a real Player and native item-on-loc packets.
@@ -17,6 +18,7 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 
 const MESSAGE = 'You cut the tree and allow some sap to drip into your bucket.';
 const COLLECT_SAP_SOUND = 1159;
+const COLLECT_SAP_ANIMATION = 2009; // human_collect_sap
 // One placed loc of each kind (yarn dump:loc).
 const TREES = {
   commonPointy: { id: 1278, at: [3212, 3232, 0] }, // "A commonly found tree.", Lumbridge
@@ -50,13 +52,16 @@ function actor(t, tree, { bucket = true, knife = true } = {}) {
   if (bucket) p.getInventory().add(new core.Item(I.BUCKET, 2), true);
   const messages = [];
   const sounds = [];
+  const animations = [];
+  const animate = p.performAnimation.bind(p);
+  p.performAnimation = (a) => { animations.push(a?.getId?.()); return animate(a); };
   const send = p.sendMessage.bind(p);
   p.sendMessage = (message, ...rest) => { messages.push(String(message)); return send(message, ...rest); };
   const sender = p.getPacketSender();
   const sound = sender.sendSound.bind(sender);
   sender.sendSound = (id, ...rest) => { sounds.push(id); return sound(id, ...rest); };
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); core.TaskManager.cancelTasks(p); });
-  return { p, c, messages, sounds };
+  return { p, c, messages, sounds, animations };
 }
 
 function step(f, n = 1) {
@@ -71,6 +76,14 @@ async function knifeOn(f, tree) {
 }
 
 const amount = (f, id) => f.p.getInventory().getAmount(id);
+const box = (f) => {
+  const entry = f.p.getDialogueManager().getCurrent();
+  return entry instanceof core.ItemStatementDialogue ? [entry.getItemId(), entry.getText()] : entry ? ['other'] : null;
+};
+const close = async (f) => {
+  await f.c.dispatch([{ type: 'dialogue_continue', widgetId: (193 << 16), childIndex: -1 }]);
+  step(f, 1);
+};
 
 for (const [kind, tree] of Object.entries(TREES).filter(([kind]) => kind !== 'commonRound')) {
   test(`a knife on a ${kind} tree fills one bucket with sap after 2 ticks, with no quest started`, async (t) => {
@@ -78,16 +91,23 @@ for (const [kind, tree] of Object.entries(TREES).filter(([kind]) => kind !== 'co
     const I = core.ItemIdentifiers;
     const bucketSlot = f.p.getInventory().getSlotForItemId(I.BUCKET);
     await knifeOn(f, tree);
-    step(f, 1); // the use itself
+    step(f, 1); // arriving: the use itself
+    assert.deepEqual([f.animations, f.sounds, amount(f, I.BUCKET_OF_SAP)], [[], [], 0], 'nothing on arrival');
     step(f, 1);
+    assert.deepEqual(f.animations, [COLLECT_SAP_ANIMATION], 'the cut: t199');
+    assert.deepEqual(f.sounds, [COLLECT_SAP_SOUND], 'collect_sap: t199');
     assert.equal(amount(f, I.BUCKET_OF_SAP), 0, 'not before the second tick');
+    assert.equal(box(f), null);
     step(f, 1);
-    assert.equal(amount(f, I.BUCKET_OF_SAP), 1, `on the second tick: ${JSON.stringify(f.messages)}`);
+    assert.equal(amount(f, I.BUCKET_OF_SAP), 1, 'the sap: t200');
+    assert.deepEqual(box(f), [I.BUCKET_OF_SAP, MESSAGE], 'its item box: t200');
+    step(f, 2);
+    assert.deepEqual([f.animations.length, f.sounds.length], [1, 1], 'once');
     assert.equal(amount(f, I.BUCKET), 1, 'one bucket per use');
     assert.equal(f.p.getInventory().getSlotForItemId(I.BUCKET_OF_SAP), bucketSlot, 'filled where the bucket was');
     assert.equal(amount(f, I.KNIFE), 1, 'the knife is kept');
-    assert.deepEqual(f.messages.filter((m) => m === MESSAGE), [MESSAGE]);
-    assert.ok(f.sounds.includes(COLLECT_SAP_SOUND), 'collect_sap');
+    await close(f);
+    assert.equal(box(f), null, 'Continue closes it');
   });
 }
 
@@ -96,7 +116,7 @@ test('the round common tree gives no sap', async (t) => {
   await knifeOn(f, TREES.commonRound);
   step(f, 4);
   assert.equal(amount(f, core.ItemIdentifiers.BUCKET_OF_SAP), 0);
-  assert.ok(!f.messages.includes(MESSAGE));
+  assert.deepEqual([box(f), f.animations, f.sounds], [null, [], []]);
 });
 
 test('without an empty bucket the knife gives nothing', async (t) => {
@@ -104,7 +124,7 @@ test('without an empty bucket the knife gives nothing', async (t) => {
   await knifeOn(f, TREES.evergreen);
   step(f, 4);
   assert.equal(amount(f, core.ItemIdentifiers.BUCKET_OF_SAP), 0);
-  assert.ok(!f.messages.includes(MESSAGE));
+  assert.deepEqual([box(f), f.animations, f.sounds], [null, [], []]);
 });
 
 test('a second use fills the second bucket; a double click during the wait fills only one', async (t) => {
@@ -114,6 +134,8 @@ test('a second use fills the second bucket; a double click during the wait fills
   await knifeOn(f, TREES.commonPointy);
   step(f, 4);
   assert.equal(amount(f, I.BUCKET_OF_SAP), 1);
+  assert.deepEqual(f.animations, [COLLECT_SAP_ANIMATION]);
+  await close(f);
   await knifeOn(f, TREES.commonPointy);
   step(f, 4);
   assert.equal(amount(f, I.BUCKET_OF_SAP), 2);
@@ -128,6 +150,7 @@ test('another plugin cancelling the player\'s tasks mid-wait does not stop later
   core.TaskManager.cancelTasks(f.p); // e.g. a quest's rowboat, or the bot state machine
   step(f, 2);
   assert.equal(amount(f, I.BUCKET_OF_SAP), 1, 'its own task key: not cancelled');
+  await close(f);
   await knifeOn(f, TREES.commonPointy);
   step(f, 4);
   assert.equal(amount(f, I.BUCKET_OF_SAP), 2);

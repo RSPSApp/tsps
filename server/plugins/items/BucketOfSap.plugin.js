@@ -13,14 +13,18 @@
  *     unicorn pen
  *   Snowy trees                           "It's thick with snow."
  *
- * Message: the Wiki transcript's "You cut the tree and allow some sap to drip into your bucket."
- * Sound: collect_sap (1159), per the Wiki's item page. No recording of the action exists, so:
- * Ours: no animation is played (none is listed), and the knife on a sap tree without a bucket falls
- * through to the default response.
+ * As rsprox captures play it (local 1002310, knife on tree 1278 at the Grand Exchange, t192-t203):
+ *   arrival + 1 tick (t199)  seq human_collect_sap (2009) and synth_sound collect_sap (1159)
+ *   arrival + 2 ticks (t200) the bucket becomes the sap in its slot, and an item box (objectbox 193,
+ *                            the sap) with "You cut the tree and allow some sap to drip into your
+ *                            bucket.", which is also the chat's mesbox line; Continue closes it
+ * The Wiki's Bucket of sap page agrees: 2 ticks, sound collect_sap.
+ * Not modelled: the busy varbit (12393) live sets for the cut, which tsps doesn't send for actions.
+ * Ours: a knife on a sap tree without a bucket falls through to the default response (not recorded).
  */
 const MESSAGE = "You cut the tree and allow some sap to drip into your bucket.";
 const COLLECT_SAP_SOUND = 1159; // collect_sap
-const COLLECT_TICKS = 2;
+const COLLECT_SAP_ANIMATION = 2009; // human_collect_sap
 const EVERGREEN = "Evergreen tree";
 
 const SAP_TREE_EXAMINES = new Set([
@@ -62,18 +66,36 @@ function slotOf(player, itemId) {
   return -1;
 }
 
-/** Fills the first empty bucket, where it lies in the inventory. */
+/** Its own task key: a cancelTasks(player) elsewhere must not drop the callback and leave `pending` set. */
+function after(player, fn) {
+  core.TaskManager.submit(new core.CountdownTask({ player, unit: "bucket-of-sap" }, 1, () => fn(player)));
+}
+
+const canCut = (player) => player.isRegistered?.() !== false
+  && player.getInventory().contains(KNIFE_ID) && slotOf(player, BUCKET_ID) >= 0;
+
+/** The tick after arriving: the cut's animation and sound (t199). */
+function cut(player) {
+  if (!canCut(player)) {
+    pending.delete(player);
+    return;
+  }
+  player.performAnimation(new core.Animation(COLLECT_SAP_ANIMATION));
+  player.getPacketSender().sendSound(COLLECT_SAP_SOUND, 1, 0);
+  after(player, fillBucket);
+}
+
+/** The tick after the cut: the first empty bucket filled where it lies, and the item box (t200). */
 function fillBucket(player) {
   pending.delete(player);
-  if (player.isRegistered?.() === false) return;
-  if (!player.getInventory().contains(KNIFE_ID)) return;
-  const slot = slotOf(player, BUCKET_ID);
-  if (slot < 0) return;
+  if (!canCut(player)) return;
   const inventory = player.getInventory();
-  inventory.set(slot, new core.Item(BUCKET_OF_SAP_ID, 1));
+  inventory.set(slotOf(player, BUCKET_ID), new core.Item(BUCKET_OF_SAP_ID, 1));
   inventory.refreshItems();
-  player.getPacketSender().sendSound(COLLECT_SAP_SOUND, 1, 0);
-  player.sendMessage(MESSAGE);
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.ItemStatementDialogue(0, BUCKET_OF_SAP_ID, MESSAGE));
+  chain.add(new core.EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function knifeOnTree(event) {
@@ -84,8 +106,7 @@ function knifeOnTree(event) {
   if (!player.getInventory().contains(BUCKET_ID)) return false;
   if (pending.has(player)) return true;
   pending.add(player);
-  // Its own key: a cancelTasks(player) elsewhere must not drop the callback and leave `pending` set.
-  core.TaskManager.submit(new core.CountdownTask({ player, unit: "bucket-of-sap" }, COLLECT_TICKS, () => fillBucket(player)));
+  after(player, cut);
   return true;
 }
 

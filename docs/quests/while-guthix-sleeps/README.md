@@ -33,6 +33,9 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
   as they show, the third once the player continues past it. Ours: at login the value comes from those stages, as TSPS's
   stages are its own; 700 and 850 come a line and a scene after live's changes.
   Wiki (Movario): he appears after Temple of Ikov and is gone after While Guthix Sleeps.
+- **fixed** (2026-12-01) Movario's and Darve's Talk-to offered "Hey, I'm one of you guys! See this pendant?" and its
+  "(Charm)" option to everyone. The plugin answers their conditions (Transcript:Movario, Transcript:Darve): the pendant
+  of Lucien worn, and the Ring of Charos(a) worn.
 
 ## Runs
 

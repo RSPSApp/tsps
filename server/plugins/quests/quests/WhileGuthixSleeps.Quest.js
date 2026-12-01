@@ -121,6 +121,11 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(text?.includes('sided with Lucien'))return false;
     if(text?.includes('sided with the Guardians of Armadyl'))return true;
   }
+  // Movario's and Darve's Talk-to (Transcript:Movario, Transcript:Darve): "If the player is wearing the pendant of Lucien:"
+  // and "If the player is wearing the Ring of Charos(a):" guard two of their options.
+  const PENDANT_OF_LUCIEN = 86;
+  const DORGESH_CONDITIONS = {w5yVxO:PENDANT_OF_LUCIEN,D75ZYy:PENDANT_OF_LUCIEN,ie1Eqy:CHAROS,'_34s-5':CHAROS};
+  function dorgeshCondition({player,stepId}){if(stepId in DORGESH_CONDITIONS)return equipped(player,DORGESH_CONDITIONS[stepId]);}
   class AssassinArea extends PrivateArea {
     constructor(p){super([new Boundary(2907,2920,3445,3458,1)]);this.player=p;this.ticks=0;this.special=0;this.assassins=[];}
     isMulti(){return true;}
@@ -217,6 +222,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   api.onItemOnNpc(track,{noted:false});
   api.onNpcDeath(killed);
   api.onNpcDialogueCondition(condition);
+  api.onNpcDialogueCondition(dorgeshCondition);
   api.onCustomEvent('npc-dialogue:hook',start);
   api.onCustomEvent('npc-dialogue:line',line);
   api.onCustomEvent('npc-dialogue:action',action);

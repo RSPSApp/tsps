@@ -7311,7 +7311,8 @@
             "Main 82657e165: #1533 a watched playthrough recorded.",
             "Main 8403b60db (4 November 2026): #2047 — Quests: align Sheep Shearer, Shield of Arrav and Vampyre Slayer with captures. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3076 Quests: completion rewards that do not fit land under the player instead of vanishing (20 quests). #3000 Sheep Shearer: The Thing's Talk-to uses its own line before Cold War. #2992 Sheep Shearer: match the live shear/spin route after The Thing.",
-            "2026-11-24, main 74609edfe: The Thing option shows only to players who met it (https://github.com/RSPSApp/tsps/pull/5143) and the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by docs/quests/sheep-shearer/README.md, server/tests/qh-f2p-basics-parity.test.cjs, server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The Thing option shows only to players who met it (https://github.com/RSPSApp/tsps/pull/5143) and the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5648). Verified by docs/quests/sheep-shearer/README.md, server/tests/qh-f2p-basics-parity.test.cjs, server/tests/quest-start-link-colour-batch4.test.cjs. Existing task statuses are unchanged.",
+            "2026-11-30: the in-progress journal, unstarted overview sentence, 20-ball hand-in without a box, per-ball varp updates, the shorn sheep's Baa! and chat heads now follow public RSProx captures 105335 and 105407. Verified by a playthrough in docs/quests/sheep-shearer/README.md and server/tests/qh-f2p-basics-parity.test.cjs. The journal with enough wool carried and the completed journal have no capture. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

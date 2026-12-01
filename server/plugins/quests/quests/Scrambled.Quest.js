@@ -1005,6 +1005,14 @@ module.exports = function registerScrambledQuest(api) {
     return true;
   }
 
+  function takeNails(player, amount) {
+    for (let left = amount; left > 0; left--) {
+      const id = NAIL_ITEM_IDS.find((nail) => held(player, nail));
+      if (id === undefined) return;
+      player.getInventory().deleteNumber(id, 1);
+    }
+  }
+
   /** One nail a tick, the hammer ringing on every other one. */
   function hammerCart(player) {
     working.add(player);
@@ -1012,18 +1020,15 @@ module.exports = function registerScrambledQuest(api) {
       animate(player, BUILD_ANIMATION);
       if (tick % 2 === 0) sound(player, CART_SOUND);
     };
-    const useNail = () => {
-      const id = NAIL_ITEM_IDS.find((nail) => held(player, nail));
-      if (id === undefined) return;
-      player.getInventory().deleteNumber(id, 1);
-      spam(player, "You use a nail.");
-    };
+    const useNail = () => spam(player, "You use a nail.");
     if (!hasAllCartItems(player)) {
       working.delete(player);
       return;
     }
-    // The planks go and the repair is saved now; the cart itself mends when the hammering is done.
+    // The planks and nails go and the repair is saved now, so a logout or death mid-hammer can neither keep
+    // them nor lose the repair; the cart itself mends, and the nails are counted off, as the hammering goes.
     take(player, PLANK_ITEM_ID, CART_PLANKS);
+    takeNails(player, CART_NAILS);
     recordMan(player, MAN_KAUAYOTL, TASKED);
     later(player, 1, () => hit(0));
     for (let tick = 1; tick <= CART_NAILS; tick++) {
@@ -1334,6 +1339,9 @@ module.exports = function registerScrambledQuest(api) {
     scenes.cancel(player);
     working.delete(player);
     dismissGuardian(player);
+    // The dropped blink's apply would have shown what was saved; show it now.
+    sendStateVarbits(player);
+    reconcileProgress(player);
   }
 
   function ensureTools(player) {

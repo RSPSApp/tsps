@@ -43,7 +43,7 @@ Newest first.
   the recorded ticks, animations, sounds, boxes and fades; guardians point themselves out.
 - **fixed** A hand-over (axe, tea, egg, cart planks) saved its state a few ticks after taking the item,
   so a logout or death in the blink lost the item. It is now saved with the item, shown when the
-  screen is back, and followed at login; Alan's bones are laid again at a relog after the ending.
+  screen is back (or at once on a death), and followed at login; the cart's nails go with its planks; Alan's bones are laid again at a relog after the ending.
   Covered by tests only, not replayed in game, so the run below predates it.
 - **fixed** The egg now changes name, as live: per line (varbit 16771) and over its head.
 - **fixed** Alan's bones fall at 1247,3156, the pet egg is taken through its own talk, wields,

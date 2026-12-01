@@ -226,11 +226,11 @@ test('Scrambled hand-overs survive a logout or a death inside the blink', () => 
   p.attrs.set('scrambled:man-nezketi', 2);
   p.items.set(I.CUP_OF_TEA_22, 1);
   h.emit('npc-dialogue:action', { player: p, npcId: N.NEZKETI, stepId: 'mLipel', kind: 'message', handled: false });
-  h.tick(2); h.death(p); h.tick(10); h.login(p);
+  p.attrs.set('scrambled:man-kauayotl', 7);
+  h.tick(2); h.death(p); h.tick(10);
   assert.equal(p.items.get(I.CUP_OF_TEA_22), 0);
   assert.equal(p.attrs.get('scrambled:man-nezketi'), 7);
-  p.attrs.set('scrambled:man-kauayotl', 7);
-  h.login(p);
+  assert.equal(p.varbits.get(16759), 7, 'a death shows what was saved without a relog');
   assert.equal(h.quest.getStage(p), 16, 'the stage follows the men once all three are gone');
 
   h.quest.setStage(p, 18);
@@ -542,12 +542,29 @@ test('Scrambled whetstone and cart repairs use the real locs, take their time an
   h.continueToMenu(p); h.choose(p, 'Yes.');
   assert.equal(p.items.get(I.PLANK), 0, 'the planks go with the saved repair, so dropping them later changes nothing');
   assert.equal(p.attrs.get('scrambled:man-kauayotl'), 3);
+  assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 0, 'nails of any kind go with the planks');
   h.tick(4);
-  assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 6 - 3, 'one nail a tick');
   assert.notEqual(p.varbits.get(16764), 3, 'the cart mends when the hammering is done');
   h.tick(4);
   assert.equal(p.varbits.get(16764), 3);
-  assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 0, 'nails of any kind');
+});
+
+test('Scrambled cart: a logout or death mid-hammer keeps neither the nails nor loses the repair', () => {
+  for (const leave of ['logout', 'death']) {
+    const h = harness('Scrambled'), p = player();
+    h.quest.setStage(p, 14);
+    p.attrs.set('scrambled:version', 2);
+    p.attrs.set('scrambled:man-kauayotl', 2);
+    p.items.set(I.PLANK, 2); p.items.set(I.IRON_NAILS, 6); p.items.set(I.SAW, 1); p.items.set(I.HAMMER, 1);
+    h.namedObjects.get('Cart').Repair({ player: p, objectId: 56941, handled: false });
+    h.continueToMenu(p); h.choose(p, 'Yes.');
+    h.tick(2);
+    if (leave === 'logout') { h.logout(p); h.tick(20); h.login(p); } else { h.death(p); h.tick(20); }
+    assert.equal(p.items.get(I.IRON_NAILS), 0, leave);
+    assert.equal(p.items.get(I.PLANK), 0, leave);
+    assert.equal(p.attrs.get('scrambled:man-kauayotl'), 3, leave);
+    assert.equal(p.varbits.get(16764), 3, leave);
+  }
 });
 
 test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables protection prayers', () => {

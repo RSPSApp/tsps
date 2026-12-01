@@ -705,3 +705,44 @@ test("runner trap repairs accept carried and equipped Imcando hammers", async (t
     }
   }
 });
+
+test("content's minigame:points reaches the Queen's kill count and her honour bonus", () => {
+  Points.attach({ ...api, onCustomEvent() {}, emitCustomEvent: (name, request) => { if (name === "minigame:points") request.points *= 4; } });
+  try {
+    const { players: [player] } = createMatch([data.ROLE.HEALER]);
+    const kills = Points.queenKills(player);
+    const honour = Points.honourOf(player);
+    Points.recordQueenKill(player, { awardPoints: false });
+    assert.equal(Points.queenKills(player) - kills, 4);
+    Points.awardQueen(player, data.ROLE.HEALER);
+    assert.equal(Points.honourOf(player) - honour, 380, "four times 80 and three 5s");
+    const unpaid = Points.honourOf(player);
+    Points.recordQueenKill(player);
+    assert.equal(Points.honourOf(player) - unpaid, 320, "a kill outside a match pays four times its 80 too");
+  } finally {
+    Points.attach(api);
+  }
+});
+
+test("the wave's closing line names the boosted Honour Points", () => {
+  const boosting = { ...api, emitCustomEvent: (name, request) => { if (name === "minigame:points") request.points *= 4; } };
+  Points.attach({ ...boosting, onCustomEvent() {} });
+  try {
+    for (const wave of [1, 10]) {
+      const { match, players: [player] } = createMatch([data.ROLE.HEALER]);
+      const lines = [];
+      player.sendMessage = (line) => lines.push(line);
+      match.api = boosting;
+      match.wave = wave;
+      match.scoreWave = () => new Map([[player, wave === 10 ? 80 : 20]]);
+      try {
+        match.completeWave(true);
+        assert.ok(lines.includes(`Wave ${wave} complete. You receive ${wave === 10 ? 320 : 80} Honour Points in the Healer role.`), lines.join(" | "));
+      } finally {
+        match.finish(false);
+      }
+    }
+  } finally {
+    Points.attach(api);
+  }
+});

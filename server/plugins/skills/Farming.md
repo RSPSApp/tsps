@@ -58,7 +58,8 @@ five-minute first stage, after which it rejoins the 40-minute tree grid. A
 diseased crop pauses for the next slower growth cycle (for example, a herb
 stops for 40 minutes), not twice its normal cycle.
 
-`pluginConfig` `"Farming:growthMultiplier"` (default 1, OSRS's speed) divides
+`pluginConfig` `"Farming:growthMultiplier"` (default 1, OSRS's speed; a Grid
+Master world asks its mode for 5 through `farming:growth-rate`) divides
 every crop cycle, regrowth (bushes, fruit trees, cacti..., a willow's branches),
 the anima's lifetime and a watered seedling's wait by that number, on the same
 grid and offset. Weeds, compost bins and Tithe Farm keep their speed. A farm

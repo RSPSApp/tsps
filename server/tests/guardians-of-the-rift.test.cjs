@@ -641,6 +641,23 @@ test('a pearl roll puts the pearls in the inventory', () => {
   assert.ok(player.messages.includes('You found some loot: 16 x Abyssal pearls'));
 });
 
+test("content's minigame:points raises the pearls a search finds", () => {
+  const player = fakePlayer();
+  Records.setPoints(player, 1, 1);
+  const boost = (request) => { if (request.minigame === 'guardians-of-the-rift-pearls') request.points *= 4; };
+  (hooks.custom['minigame:points'] ??= []).push(boost);
+  const random = Math.random;
+  Math.random = () => 0.85;
+  try {
+    rift(player, 'Search');
+    ticks(4);
+  } finally {
+    Math.random = random;
+    hooks.custom['minigame:points'].splice(hooks.custom['minigame:points'].indexOf(boost), 1);
+  }
+  assert.equal(player.inventory.getAmount(Shared.obj(Shared.ITEM.PEARL)), 64);
+});
+
 test('the loot line goes out before the inventory update that adds the reward (RuneLite loot tracker)', () => {
   const player = fakePlayer();
   Records.setPoints(player, 1, 1);

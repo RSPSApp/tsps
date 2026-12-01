@@ -107,11 +107,18 @@ function setQueenKilled(player, value) {
   player?.setAttribute?.(QUEEN_KILLED_ATTRIBUTE, value === true);
 }
 
+/** `value` after content's say ("minigame:points": a game mode's boost). */
+function boosted(player, minigame, value) {
+  const request = { player, minigame, points: value };
+  api?.emitCustomEvent?.("minigame:points", request);
+  return request.points;
+}
+
 function recordQueenKill(player, { awardPoints = true } = {}) {
   if (!player) return false;
   setQueenKilled(player, true);
-  player.setAttribute(data.ATTRIBUTE.QUEEN_KILLS, queenKills(player) + 1);
-  if (awardPoints) addLegacyHonour({ player, points: QUEEN_KILL_HONOUR });
+  player.setAttribute(data.ATTRIBUTE.QUEEN_KILLS, queenKills(player) + boosted(player, "barbarian-assault-queen-kills", 1));
+  if (awardPoints) addLegacyHonour({ player, points: boosted(player, "barbarian-assault", QUEEN_KILL_HONOUR) });
   sync(player);
   return true;
 }
@@ -127,7 +134,7 @@ function award(player, role, amount) {
 function awardQueen(player, role) {
   const gains = {};
   for (const other of data.ROLES) {
-    const amount = other === role ? 80 : 5;
+    const amount = boosted(player, "barbarian-assault", other === role ? 80 : 5);
     gains[other] = award(player, other, amount);
   }
   player.setAttribute(LAST_ROLE_ATTRIBUTE, role);

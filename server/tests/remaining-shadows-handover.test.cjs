@@ -285,10 +285,12 @@ test('Antos is taken home, and Ariadna finishes the quest on her last line', () 
   h.quest.setStage(p, 20);
   p.setAttribute(FLAGS, STALKERS | CREATURES_SLAIN);
   assert.equal(h.interactions.Antos['Talk-to']({ player: p, npcId: N.ANTOS }), true);
-  const stages = [];
-  (h.events['npc-dialogue:line'] ??= []).push((event) => stages.push(event.text));
+  const atLastLine = [];
+  (h.events['npc-dialogue:line'] ??= []).push((event) => {
+    if (event.text === 'Thank you. All the best, traveller.') atLastLine.push(h.quest.getStage(p));
+  });
   h.drain(p);
-  assert.ok(stages.includes('Thank you. All the best, traveller.'));
+  assert.deepEqual(atLastLine, [22], 'not complete until the last line is continued past');
   assert.equal(h.quest.getStage(p), 24);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1369, 3344]);
 });

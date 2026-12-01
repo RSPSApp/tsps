@@ -30,7 +30,7 @@ function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook
     getInventory:()=>({contains:id=>book==='inventory'&&id===25818,getAmount:id=>runes.get(id)??0,deletes:item=>runes.set(item.getId(),runes.get(item.getId())-item.getAmount())}),
     getSkillManager:()=>({getCurrentLevel:s=>s===Skill.PRAYER?p.prayer:p.magic,
       decreaseCurrentLevel:(_s,n)=>{p.prayer-=n;},addExperiences(){}}),
-    getCombat:()=>({getTarget:()=>target,getAttacker:()=>null,reset(){},setCastSpell(){}})};
+    getCombat:()=>({getTarget:()=>target,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}})};
   const target={hp,registered:true,getId:()=>id,getDefinition:()=>({getName:()=>name}),isNpc:()=>true,isPlayer:()=>false,isRegistered:()=>target.registered,isUntargetable:()=>false,
     getHitpoints:()=>target.hp,getSize:()=>1,getLocation:()=>new Location(3203,3200,0),
     // Match Mobile's pre-healing applied-damage bookkeeping.
@@ -216,7 +216,7 @@ test('a resurrection cast during the cooldown is refused with live\'s message',t
 // the grave line when the thrall runs out; ef0083 opaque, ff289d transparent (227/01756.txt, 232/03153.txt).
 test('a thrall announces itself five ticks after the cast and its return to the grave when it runs out',t=>{
   for(const [spell,name] of [['greater ghost','greater ghostly'],['superior skeleton','superior skeletal'],['lesser zombie','lesser zombified']]){
-    const f=fixture(t);f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){}});World.processCycle=100;t.mock.method(Date,'now',()=>100000);
+    const f=fixture(t);f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}});World.processCycle=100;t.mock.method(Date,'now',()=>100000);
     ArceuusSpells.handleSpell(f.p,`Resurrect ${spell}`);
     f.step(4);assert.deepEqual(f.p.messages,[],spell);
     f.step();assert.deepEqual(f.p.messages,[`<col=ef0083>You resurrect a ${name} thrall.</col>`],spell);
@@ -235,7 +235,7 @@ test('a thrall announces itself five ticks after the cast and its return to the 
 // returned to the grave in the cast tick.
 test('a recast over a live thrall sends its grave line at once; a logout sends none',t=>{
   const f=fixture(t,{magic:20});
-  f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){}});
+  f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}});
   ArceuusThralls.summon(f.p,10880,6,3,6,{rise:1,impact:1,kind:'ghostly'});
   f.step(10);f.p.messages.length=0;
   ArceuusThralls.summon(f.p,10883,4,3,6,{rise:1,impact:1,kind:'skeletal'});
@@ -253,7 +253,7 @@ test('a recast over a live thrall sends its grave line at once; a logout sends n
 // and no grave line follows for the rest of the recording.
 test('a death dismisses the thrall at once and no grave line follows, then or at its old expiry',t=>{
   const f=fixture(t,{magic:20});
-  f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){}});
+  f.p.getCombat=()=>({getTarget:()=>null,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}});
   ArceuusThralls.summon(f.p,10880,6,3,6,{rise:1,impact:1,kind:'ghostly'});
   f.step(10);
   const removals=()=>World.getRemoveNPCQueue().filter(npc=>npc===f.actors[0]).length;

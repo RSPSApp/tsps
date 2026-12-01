@@ -200,7 +200,7 @@ function follow(minion, player) {
 }
 
 /** Into reach of the target as a thrall goes (core ArceuusThralls); true once it may attack. */
-function approach(minion, target) {
+function approach(minion, target, reach = minion.style === "melee" ? MELEE_REACH : RANGED_REACH) {
   const { CombatRange, PathFinder } = core;
   const npc = minion.npc;
   if (npc.getInteractingMobile() !== target) npc.setMobileInteraction(target);
@@ -210,7 +210,6 @@ function approach(minion, target) {
     npc.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(npc, target));
     return false;
   }
-  const reach = minion.style === "melee" ? MELEE_REACH : RANGED_REACH;
   if (npc.calculateDistance(target) > reach) {
     npc.setFollowing(null);
     const destination = CombatRange.rangedDestination(npc, target, reach);
@@ -391,5 +390,5 @@ module.exports = function attach(pluginApi) {
 
 Object.assign(module.exports, {
   ITEMS_ATTRIBUTE, AOE_DISABLED_ATTRIBUTE, FOLLOW_DISABLED_ATTRIBUTE, ITEMS_DISABLED_ATTRIBUTE, NOTED_DISABLED_ATTRIBUTE, PICKUP_VALUE_ATTRIBUTE,
-  minions, tick, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn,
+  minions, tick, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn, defenceRoll, targetOf, follow, approach,
 });

@@ -1,0 +1,51 @@
+{
+  "$comment": "Guardian (the Trailblazer Reloaded and Raging Echoes relic; leaguerelics/Guardian.LeagueRelics.js). Numbers: Wiki 'Guardian thrall' and the cache's reward text for the same relic (db table 122, row 6965) (30 minutes; hits 5-13; every 4 ticks; accuracy 45,000; the style the target is weakest to; area attacks in multi-combat on a target weak to ranged or magic). Looks, sounds and lines: Grid Master recordings (rsprox 801, 806, 821, 3286, 3299, 3365); the summon line's colour, the toggles' lines, Dismiss with none out and the '(Disabled)' colour are a Leagues V recording's (rev 227, quoted in review of this relic; the end of the area-off line, cut in the quote, is taken from the area-on line); the refusal also in rsprox 787. Live draws the cache's league_guardian in body models picked afresh at each summon, which the server can't send, so each stance is the cache's events_guardian_* NPC: its ready animation is that stance's recorded one (808, 813, 9161). The area attack's reach is measured: the shots of one volley land within a 3x3 of the target (up to 8 at once). Ours: the ranged and magic reach, the 9 target cap, and the despawn's two ticks on Dismiss and expiry (no recording of either with a guardian out).",
+  "horn": "Guardian horn",
+  "hornId": 50001,
+  "durationTicks": 3000,
+  "attackTicks": 4,
+  "minHit": 5,
+  "maxHit": 13,
+  "attackRoll": 45000,
+  "resummonTicks": 2,
+  "areaRadius": 1,
+  "areaTargets": 9,
+  "summoned": "<col=147194>You call your guardian to fight by your side.</col>",
+  "noGuardian": "You don't appear to have a guardian active.",
+  "areaVarbit": "league_guardian_aoe_disabled",
+  "activeVarbit": "league_guardian_active",
+  "activeDelayTicks": 2,
+  "summoner": { "animation": "trailblazer_summon_guardian_player_01", "graphic": "league5_summon_guardian_player_01_spotanim_01" },
+  "modeLines": {
+    "areaOn": "Your Guardian will now attempt area of effect attacks in multi- combat areas with monsters weak to Ranged or Magic.",
+    "areaOff": "Your Guardian will <col=e00a19>no longer</col> attempt area of effect attacks in multi- combat areas with monsters weak to Ranged or Magic.",
+    "autoOn": "Your Guardian will now automatically appear by your side if you are in combat, holding the Guardian horn and your Guardian is not nearby. Normal guardian area restrictions apply. Dismissing your guardian manually will stop this effect until you re-summon.",
+    "autoOff": "Your Guardian will no longer be summoned if you are in combat and your guardian is not nearby."
+  },
+  "tooSoon": "You must wait a moment before summoning your guardian again.",
+  "refused": "You can't summon your guardian here.",
+  "spawn": { "animation": "trailblazer_spawn_guardian_03", "graphic": "league5_spawn_spotanim", "sound": 5058 },
+  "despawn": { "animation": "trailblazer_spawn_guardian_01", "graphic": "league5_spawn_spotanim", "ticks": 2 },
+  "styles": {
+    "melee": { "npc": "events_guardian_melee", "attacks": ["human_sword_stab", "human_sword_slash"], "reach": 1, "hitDelayTicks": 1 },
+    "ranged": {
+      "npc": "events_guardian_range", "attacks": ["human_xbows_league03_attack"], "reach": 7, "hitDelayTicks": 2, "castSound": 3577,
+      "projectile": { "id": "league5_guardian_01_attack_ranged_01_projanim_01", "startHeight": 38.75, "endHeight": 31 }
+    },
+    "magic": {
+      "npc": "events_guardian_mage", "attacks": ["human_spear_spike"], "reach": 7, "hitDelayTicks": 2, "castSound": 9878, "impactSound": 9876,
+      "graphic": "league05_guardian_attack_magic_spotanim_01",
+      "impact": "league05_guardian_attack_magic_impactanim_01", "impactHeight": 124,
+      "projectile": { "id": "league05_guardian_attack_magic_projanim_01", "startHeight": 27.5, "endHeight": 31 }
+    }
+  },
+  "_projectile": "map_projanim: starttime 30, endtime 30 plus 5 a tile, angle 255, progress 115; heights /4 as the server sends them.",
+  "projectileShape": { "delay": 30, "perTile": 5, "angle": 255, "progress": 115 },
+  "toggles": {
+    "title": "What do you want to toggle?",
+    "area": "Magic/Ranged Area of effect: {state}",
+    "auto": "Automatic summon: {state}",
+    "enabled": "<col=229628>(Enabled)",
+    "disabled": "<col=e00a19>(Disabled)"
+  }
+}

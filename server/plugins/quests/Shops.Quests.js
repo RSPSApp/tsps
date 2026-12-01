@@ -6,7 +6,8 @@
  *
  * - A gated shop refuses with the Wiki's own lines (the trader's speech, a box or a game
  *   message) and stays shut.
- * - Gated stock is hidden from the player ("shop:stock-visible"), so it takes no slot.
+ * - Gated stock is hidden from the player ("shop:stock-visible"), so it takes no slot. A stock
+ *   entry with `stage` opens at that quest stage rather than at completion.
  * - Shop versions whose names don't say which quest they follow ("Battle Runes
  *   (Post-miniquest)") are picked here for "npc-dialogue:shop".
  *
@@ -38,7 +39,7 @@ function build() {
   stockByShop = new Map();
   for (const entry of DATA.stock) {
     const list = stockByShop.get(entry.shop) ?? [];
-    list.push({ quest: entry.quest, items: new Set(entry.items.map(item)) });
+    list.push({ quest: entry.quest, stage: entry.stage ?? null, items: new Set(entry.items.map(item)) });
     stockByShop.set(entry.shop, list);
   }
 }
@@ -48,6 +49,13 @@ function questDone(player, quest, started = false) {
   const request = { player, name: quest, complete: null, started: null };
   pluginApi.emitCustomEvent(started ? "quest:is-started" : "quest:is-complete", request);
   return (started ? request.started : request.complete) !== false;
+}
+
+/** True when the quest has reached `stage`, or when this server has no such quest. */
+function questAtStage(player, quest, stage) {
+  const request = { player, name: quest, stage: null };
+  pluginApi.emitCustomEvent("quest:get-stage", request);
+  return request.stage === null || request.stage >= stage;
 }
 
 function carries(player, itemId) {
@@ -95,7 +103,10 @@ function stockVisible(event) {
   build();
   const gates = stockByShop.get(event.shopName);
   if (!gates || event.player?.isPlayerBot?.()) return;
-  if (gates.some((gate) => gate.items.has(event.itemId) && !questDone(event.player, gate.quest))) event.visible = false;
+  const closed = (gate) => gate.stage === null
+    ? !questDone(event.player, gate.quest)
+    : !questAtStage(event.player, gate.quest, gate.stage);
+  if (gates.some((gate) => gate.items.has(event.itemId) && closed(gate))) event.visible = false;
 }
 
 /**

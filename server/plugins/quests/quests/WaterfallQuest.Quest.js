@@ -1,42 +1,33 @@
 /**
  * Waterfall Quest (members).
  *
- * Route and ids cross-checked against RuneLite Quest Helper
- * (Zoinkwiz/quest-helper @ 06da90f, WaterfallQuest.java) and the OSRS Wiki,
- * with the transcript words from the "Waterfall Quest" page. The cache supplies
- * the object/item ids; the varp is 65 "waterfall_quest".
+ * The words come from the Wiki's "Waterfall Quest" transcript, the ids from the
+ * cache, and the timings from local RSProx captures: 105429
+ * (a whole playthrough, rev 241, 18 October 2026), with 105438, 105439 and 105906
+ * for the start, Golrie, the tomb and the dungeon exit, and 105026/105430 for the
+ * dungeon after the quest. The varp is 65 "waterfall_quest".
  *
  * Stages (varp 65):
  *   0 not started, 1 started (Almera), 2 finished talking to Hudon, 3 read the
- *   Book on Baxtorian, 4 used the pebble and entered Glarial's tomb, 5 entered
- *   the waterfall dungeon, 6 unlocked the Baxtorian door, 8 placed Glarial's
- *   amulet on the statue (floor raised), 10 complete. The captured varp moves
- *   1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 8 -> 10 (WaterfallQuest.bin).
+ *   Book on Baxtorian, 4 entered Glarial's tomb, 5 entered the waterfall dungeon,
+ *   6 went through the second dungeon door, 8 placed Glarial's amulet on the
+ *   statue (floor raised), 10 complete.
  *
- * The whole mandatory route is modelled: the log raft to Hudon, swimming or the
- * roped rock/dead tree/barrel back downstream, the Hadley bookcase and reading
- * the book, the Tree Gnome Village key/gate/Golrie, Glarial's tombstone and its
- * restricted-items rule, the tomb chest and coffin, the waterfall ledge door
- * (amulet equipped), the dungeon crate key and locked doors, the six pillars,
- * the statue, and Glarial's urn on the Chalice of Eternity.
- *
- * The decoded WaterfallQuest.bin capture confirms the varp transitions above,
- * the exact landings (tomb -2555,9844; waterfall dungeon -2575,9861; the raised
- * statue floor teleports to -2603,9914), the kept dungeon key, the empty urn,
- * the reward items/XP and completion jingle 154. Remaining evidence gap: the
- * captured route only shows one flood failure and does not prove every alternate
- * branch (e.g. a second failed statue use), which use the transcript text.
- *
- * Travel beats use the captured fade overlay 174/script 948 and messagebox 229
- * through QuestScenes (audit-4 finding 6). The capture has no camera tracks, so
- * this file deliberately adds no camera moves or shakes.
+ * Not in any capture, so inferred: the northward rope crossing, the statue before
+ * the runes are placed (the chalice's captured flood is reused), the raised room's
+ * way out and how long the tomb chest stays open. The full-bag words for the
+ * bookcase and Golrie's crate are not captured either.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 module.exports = function registerWaterfallQuest(api) {
   const {
-    ActionDialogue, Animation, DialogueChainBuilder, Equipment, ForceMovement, Graphic, Item, ItemDefinition,
-    ItemIdentifiers, ItemStatementDialogue, Location, NpcIdentifiers, Skill, StatementDialogue,
+    ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
+    ItemDefinition, ItemIdentifiers, ItemStatementDialogue, Location, NpcIdentifiers, ObjectManager, Skill,
+    StatementDialogue, TaskManager, TimedObjectReplacementTask,
   } = api.core;
-  const { getRegisteredQuests, openBook, registerQuest, questStartMessage } = require("../QuestRuntime");
+  const {
+    bookPagesFromSpreads, getRegisteredQuests, openBook, registerQuest, questStartMessage,
+  } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
 
@@ -80,6 +71,8 @@ module.exports = function registerWaterfallQuest(api) {
   const GLARIALS_TOMBSTONE_ID = 1992; // glarials_tombstone_waterfall_quest
   const GLARIALS_TOMB_ID = 1993; // glarials_tomb_waterfall_quest
   const GLARIALS_CHEST_ID = 1994; // glarials_chest_closed_waterfall_quest
+  const GLARIALS_CHEST_OPEN_ID = 1995; // glarials_chest_open_waterfall_quest
+  const GLARIALS_GRAVE_INTERFACE = 221;
   const CROSSING_ROCK_ID = 1996; // crossing_rock_waterfall_quest
   const CROSSING_ROCK_ROPED_ID = 1997; // crossing_rock_roped_waterfall_quest
   const CROSSING_ROCK_IDS = new Set([CROSSING_ROCK_ID, CROSSING_ROCK_ROPED_ID]);
@@ -100,107 +93,125 @@ module.exports = function registerWaterfallQuest(api) {
   const HADLEY_CHAT_VARBIT = 9109; // waterfall_hadley_chat
   const GOLRIE_CHAT_VARBIT = 9110; // waterfall_golrie_chat
 
-  // Arrival points from the cache map placements.
+  // Arrival points and routes, as captured.
   const HUDON_ISLAND = new Location(2512, 3481, 0);
   const ROCK_ROUTE_TILE = new Location(2512, 3476, 0);
-  const SWIM_ROUTE_TILE = new Location(2511, 3477, 0);
-  // Captured/Song of the Elves route: the tree is used from this diagonal tile,
-  // not 2512,3466 (the rock blocks the straight approach).
-  const DEAD_TREE_ROUTE_TILE = new Location(2513, 3466, 0);
+  const SWIM_ROUTE_TILE = new Location(2512, 3476, 0);
+  const DEAD_TREE_ROUTE_TILE = new Location(2512, 3466, 0);
+  // The tree-island end of the rope crossing.
+  const ISLAND_LANDING = new Location(2513, 3468, 0);
   const CROSSING_ROPE_TILES = [3469, 3470, 3471, 3472, 3473, 3474, 3475];
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
   const CROSSING_PATH_SOUTH = [
     [2512, 3476], [2512, 3475], [2512, 3474], [2512, 3473], [2512, 3472],
-    [2512, 3471], [2512, 3470], [2512, 3469], [2513, 3468], [2513, 3467], [2513, 3466],
+    [2512, 3471], [2512, 3470], [2512, 3469], [2513, 3468],
   ];
+  // Uncaptured: the southward crossing walked back.
   const CROSSING_PATH_NORTH = [
-    [2513, 3467], [2513, 3468], [2512, 3469], [2512, 3470], [2512, 3471],
+    [2513, 3468], [2512, 3469], [2512, 3470], [2512, 3471],
     [2512, 3472], [2512, 3473], [2512, 3474], [2512, 3475], [2512, 3476],
   ];
+  const SWIM_PATH = [[2512, 3476], [2512, 3475], [2512, 3474], [2512, 3473], [2512, 3472]];
   const WATERFALL_LEDGE = new Location(2511, 3463, 0);
-  // rsprox 1533 (rev 224, another player crossing south): tick 0 map_anim rope_piece at 2512,3474
-  // (delay 3); +1 the roped rock and the seven rope pieces; then one piece goes per tick behind the
-  // crossing player, 3475 first, and the rock reverts to 1996 with the last (3469).
-  const ROPE_PIECE_SPOTANIM = 67; // rope_piece
-  const ROPE_PIECE_DELAY = 3;
-  const ROPE_THROW_TILE_SOUTH = [2512, 3474];
-  // Unverified: the northward throw mirrors the captured southward one.
-  const ROPE_THROW_TILE_NORTH = [2512, 3470];
-  // Unverified animations (cache names; no capture shows the crossing player): the throw before the
-  // rope crossing, the swim out from the rock, the climb down from the dead tree, the barrel.
-  const THROW_ROPE_ANIM = 774; // human_throwrope
-  const SWIM_ANIM = 772; // human_swim
-  const WADING_ANIM = 776; // human_wading
-  const BARREL_ANIM = 4188; // barrel_fall_play
-  /** The dead tree to the ledge as one exact_move (unverified timing), as DragonSlayer's wall. */
-  const TREE_CLIMB_TICKS = 3;
-  const TREE_CLIMB_START_CYCLE = 30;
-  const TREE_CLIMB_END_CYCLE = 90;
-  const FACE_SOUTH = 2;
   const DOWNSTREAM_SHORE = new Location(2527, 3413, 0);
   const TOMB_LANDING = new Location(2555, 9844, 0);
   const WATERFALL_DUNGEON_LANDING = new Location(2575, 9861, 0);
+  // The chalice's flood washes through the flooded copy of the pillar room.
+  const FLOODED_ROOM = new Location(2540, 9911, 2);
+  const RAISED_ROOM_FROM_STATUE = new Location(2603, 9914, 0);
+  // After the statue, the second dungeon door leads into the raised room instead.
+  const SECOND_DOOR = { x: 2566, y: 9901 };
+  const RAISED_ROOM_FROM_DOOR = new Location(2604, 9901, 0);
   // The raised chalice room is a separate copy of the pillar room. Its doors
   // do not connect to the lower passage, so Open returns to the entrance side
-  // of the lower door at 2566,9901. The inside ledge door likewise returns outside.
+  // of the lower door (uncaptured). The inside ledge door likewise returns outside.
   const CHALICE_EXIT_DOORS = new Set(["2606,9892", "2604,9900"]);
   const CHALICE_ROOM_EXIT = new Location(2566, 9900, 0);
   const DUNGEON_EXIT_TILE = { x: 2575, y: 9861 };
+
+  // Player stances (ready, turn, walk, back, left, right, run) while in the water.
+  const CROSSING_STANCE = [777, 823, 776, 820, 821, 822, -1];
+  const SWIMMING_STANCE = [773, 772, 772, 772, 772, 772, -1];
+  const DROWNING_STANCE = [765, 765, 765, 765, 765, 765, -1];
+  const FLOODED_STANCE = [528, 528, 528, 528, 528, 528, -1];
+
+  const THROW_ROPE_ANIM = 774; // human_throwrope
+  const CHEST_OPEN_ANIM = 536;
+  const ROPE_PIECE_SPOTANIM = 67; // rope_piece
+  const SWIM_SPLASH_SPOTANIM = 68;
+  const PILLAR_PUFF_SPOTANIM = 86;
+  const PILLAR_PUFF_HEIGHT = 160;
+  const SOUND = {
+    raftCrash: { id: 1384, delay: 10 }, splash: { id: 2496 }, ouch: { id: 519, delay: 20 },
+    doorFlood: { id: 44 }, waterfallArrive: { id: 43 }, dungeonDoor: { id: 62 },
+    statue: { id: 1678 }, runePuff: { id: 1930 }, chestOpen: { id: 52 },
+  };
+  const WASH_DAMAGE = 8;
+  const STATUE_SHAKE_AXES = [0, 1, 2];
+  const STATUE_SHAKE_AMPLITUDE = 6;
+  /** The arrival message closes itself after this long. */
+  const ARRIVAL_BOX_TICKS = 3;
+  // How long the chest stays open: open at least 110 ticks in 105429; the exact time is a guess.
+  const CHEST_OPEN_TICKS = 200;
 
   // Six pillars, each needing one air, water and earth rune.
   const RUNE_TYPES = [AIR_RUNE_ITEM_ID, WATER_RUNE_ITEM_ID, EARTH_RUNE_ITEM_ID];
   const PILLARS = 6;
   const ALL_PILLARS_MASK = (1 << (PILLARS * RUNE_TYPES.length)) - 1;
-  const PILLAR_PLACEMENTS = [
-    { minX: 2562, maxX: 2569, minY: 9910 },
-    { minX: 2600, maxX: 2607, minY: 9909 },
-    { minX: 2536, maxX: 2543, minY: 9909 },
-  ];
+  // Only the lower room's pillars take runes; the raised room's say "Nothing interesting happens."
+  const PILLAR_ROOM = { minX: 2562, maxX: 2569, minY: 9910 };
 
   // Rewards (OSRS Wiki/Quest Helper).
   const ATTACK_XP = 13750;
   const STRENGTH_XP = 13750;
+  const REWARD_SLOTS = 5;
 
-  /** Book on Baxtorian spread, transcribed from WaterfallQuest.bin. */
-  const BOOK_PAGES = [{
-    ...Object.fromEntries([
-      "<u>The Missing Relics</u>",
-      "",
-      "Many artefacts of elven",
-      "history were lost after the",
-      "Fourth Age, following the",
-      "departure of the elves from",
-      "these lands. The greatest loss",
-      "to our collections of elf",
-      "history were the hidden",
-      "treasures of Baxtorian.",
-      "",
-      "Some believe these treasures",
-      "are still unclaimed, but it is",
-      "more commonly believed that",
-      "dwarf miners recovered them",
-    ].map((line, index) => [44 + index, line])),
-    ...Object.fromEntries([
-      "early in the Fifth Age.",
-      "",
-      "Another great loss was",
-      "Glarial's pebble, a key which",
-      "allowed her family to visit her",
-      "tomb. The pebble was taken",
-      "by a gnome family over a",
-      "century ago. It is hoped that",
-      "descendants of that gnome",
-      "may still have the pebble",
-      "hidden in their cave under",
-      "the Tree Gnome Village.",
-      "", "", "",
-    ].map((line, index) => [60 + index, line])),
-  }];
+  /** The Book on Baxtorian's four spreads (105429 ticks 342-346). */
+  const BOOK_PAGES = bookPagesFromSpreads([
+    [
+      ["<u>The Missing Relics</u>", "", "Many artefacts of elven", "history were lost after the",
+        "Fourth Age, following the", "departure of the elves from", "these lands. The greatest loss",
+        "to our collections of elf", "history were the hidden", "treasures of Baxtorian.", "",
+        "Some believe these treasures", "are still unclaimed, but it is", "more commonly believed that",
+        "dwarf miners recovered them"],
+      ["early in the Fifth Age.", "", "Another great loss was", "Glarial's pebble, a key which",
+        "allowed her family to visit her", "tomb. The pebble was taken", "by a gnome family over a",
+        "century ago. It is hoped that", "descendants of that gnome", "may still have the pebble",
+        "hidden in their cave under", "the Tree Gnome Village."],
+    ],
+    [
+      ["<u>The Sonnet of Baxtorian</u>", "", "The love between Baxtorian", "and Glarial was said to have",
+        "lasted over a century. They", "lived a peaceful life learning", "and teaching the laws of", "nature.", "",
+        "When trouble hit their home", "in the west, Baxtorian left on", "a great campaign. He",
+        "returned to find his people", "slaughtered and his wife", "taken by the enemy."],
+      ["After years of searching for", "his love, he finally gave up", "and returned to the home he",
+        "had made for Glarial under", "the Baxtorian Falls. Once he", "entered, he never returned.", "",
+        "Only he and Glarial had the", "power to enter the waterfall.", "Since Baxtorian entered, no",
+        "one else has been able to get", "in. It's as if the powers of", "nature still work to protect", "him."],
+    ],
+    [
+      ["<u>The Power of Nature</u>", "", "Glarial and Baxtorian were", "masters of nature. Trees",
+        "would grow, hills form and", "rivers flood on their", "command.", "", "Baxtorian in particular had",
+        "perfected rune lore. It was", "said that he could use the", "stones to control water, earth", "and air."],
+      ["<u>Ode to Eternity</u>", "", "A short piece written by", "Baxtorian himself.", "",
+        "What care I for this mortal", "coil,", "where treasures are yet so", "frail,", "for it is you that is my life",
+        "blood,", "the wine to my holy grail,", "and if I see the judgement", "day,", "when gods fill the air with"],
+    ],
+    [
+      ["dust,", "I'll happily choke on your", "memory,", "as my kingdom turns to", "rust."],
+      [],
+    ],
+  ]);
+
+  const GRAVE_INSCRIPTION = [
+    "Here lies Glarial, wife of Baxtorian, true",
+    "friend of nature in life and death. May she",
+    "now rest knowing only visitors with peaceful",
+    "intent can enter.",
+  ];
 
   const PILLARS_ATTRIBUTE = "waterfall-quest:pillars";
   const GOLRIE_GATE_ATTRIBUTE = "waterfall-quest:golrie-gate";
-  const TOMBSTONE_OPEN_ATTRIBUTE = "waterfall-quest:tombstone-open";
-  const ROPE_ON_TREE_ATTRIBUTE = "waterfall-quest:rope-on-tree";
   const GOT_PEBBLE_ATTRIBUTE = "waterfall-quest:got-pebble";
   const GERALD_MET_ATTRIBUTE = "waterfall-quest:gerald-met";
   const HADLEY_MET_ATTRIBUTE = "waterfall-quest:hadley-met";
@@ -254,13 +265,10 @@ module.exports = function registerWaterfallQuest(api) {
 
   function pillarIndex(location) {
     if (!location) return -1;
-    for (const room of PILLAR_PLACEMENTS) {
-      if (location.y < room.minY || location.y > room.minY + 4) continue;
-      if (location.x !== room.minX && location.x !== room.maxX) continue;
-      const column = location.x === room.maxX ? 3 : 0;
-      return column + Math.floor((location.y - room.minY) / 2);
-    }
-    return -1;
+    const { minX, maxX, minY } = PILLAR_ROOM;
+    if (location.y < minY || location.y > minY + 4) return -1;
+    if (location.x !== minX && location.x !== maxX) return -1;
+    return (location.x === maxX ? 3 : 0) + Math.floor((location.y - minY) / 2);
   }
 
   function runeBit(location, runeId) {
@@ -291,9 +299,8 @@ module.exports = function registerWaterfallQuest(api) {
       // route by leaving them at the book-read stage with both items held.
       quest.setStage(player, STAGE_READ_BOOK);
     } else if (stage === STAGE_PLACED_AMULET && !hasUrn(player)) {
-      // The old plugin consumed the amulet and urn at the statue; reopen the tomb
-      // so the player can fetch a replacement pair instead of being stranded.
-      setFlag(player, TOMBSTONE_OPEN_ATTRIBUTE);
+      // The old plugin consumed the amulet and urn at the statue; go back to the
+      // book stage so Golrie and the tomb can replace them.
       quest.setStage(player, STAGE_READ_BOOK);
     }
   }
@@ -308,23 +315,46 @@ module.exports = function registerWaterfallQuest(api) {
     sender.sendVarbit(GOLRIE_CHAT_VARBIT, flag(player, GOT_PEBBLE_ATTRIBUTE) ? 1 : 0);
   }
 
-  // Journal text transcribed from WaterfallQuest.bin. Completed sections are
-  // struck through, the current section is blue, as the client shows them.
+  // Journal text as 105429 shows it at each stage. {{x}} is the dark red the current section
+  // highlights names in; struck sections drop it.
   const JOURNAL = {
-    almeraStart: [
-      "I spoke to Almera in her home next to Baxtorian Falls. She",
-      "asked me to check on her son, Hudon, who has been searching",
-      "for treasure near Baxtorian Falls. I can use the raft behind",
-      "Almera's house to get down the river.",
+    started: [
+      "I spoke to {{Almera}} in her home next to {{Baxtorian Falls}}. She",
+      "asked me to check on her son, {{Hudon}}, who has been searching",
+      "for treasure near {{Baxtorian Falls}}. I can use the raft behind",
+      "{{Almera's}} house to get down the river.",
     ],
     almeraDone: [
       "I spoke to Almera in her home next to Baxtorian Falls. She",
       "asked me to check on her son, Hudon, who has been searching",
       "for treasure near Baxtorian Falls.",
     ],
+    hudon: [
+      "I found {{Hudon}} down the river from {{Almera's}} house. He seems",
+      "to be convinced that there's treasure nearby. Maybe there's",
+      "somewhere I can learn more about this supposed treasure.",
+    ],
     hudonDone: [
       "I found Hudon down the river from Almera's house. He was",
       "convinced that there was some treasure hidden nearby.",
+    ],
+    book: [
+      "I found a book in the nearby {{Tourist Office}}. The book detailed",
+      "the sad story of {{Baxtorian}} and {{Glarial}}, two elves that once",
+      "ruled the area around {{Baxtorian Falls}}. According to the book,",
+      "{{Baxtorian}} and {{Glarial}} were the only ones able to enter the",
+      "waterfall but {{Baxtorian}} sealed himself inside after {{Glarial's}}",
+      "apparent death. The book also mentioned that {{Glarial}} herself",
+    ],
+    bookNoPebble: [
+      "is buried near the waterfall. Apparently, {{Glarial's Pebble}}, the",
+      "key to her tomb, was taken by gnomes and hidden beneath",
+      "{{Tree Gnome Village}}.",
+    ],
+    bookWithPebble: [
+      "is buried near the waterfall. I recovered {{Glarial's Pebble}}, the",
+      "key to her tomb, from beneath {{Tree Gnome Village}}. I should be",
+      "able to use it to enter her tomb.",
     ],
     bookDone: [
       "I found a book in the nearby tourist office. The book detailed",
@@ -337,22 +367,32 @@ module.exports = function registerWaterfallQuest(api) {
       "Glarial's Pebble, was taken by gnomes and hidden beneath",
       "Tree Gnome Village.",
     ],
-    pebbleDone: [
+    tomb: [
+      "I recovered {{Glarial's Pebble}} from beneath {{Tree Gnome Village}}",
+      "and used it to enter her tomb. I should see if there's anything",
+      "in the tomb that can help me.",
+    ],
+    tombDone: [
       "I recovered Glarial's Pebble from beneath Tree Gnome Village",
       "and used it to enter her tomb.",
+    ],
+    amulet: [
+      "I found {{Glarial's Amulet}} within her tomb and used it to enter",
+      "{{Baxtorian Falls}}. I should look around and see if I can find the",
+      "treasure.",
     ],
     amuletDone: [
       "I found Glarial's Amulet within her tomb and used it to enter",
       "Baxtorian Falls.",
     ],
     chaliceFloat: [
-      "I found a Chalice within Baxtorian Falls which looks like it",
-      "contains Baxtorian's Treasure. However, it is floating out of",
+      "I found a {{Chalice}} within {{Baxtorian Falls}} which looks like it",
+      "contains {{Baxtorian's Treasure}}. However, it is floating out of",
       "reach. I'll need to work out how to get to it.",
     ],
     chaliceRaised: [
-      "I found a Chalice within Baxtorian Falls which looks like it",
-      "contains Baxtorian's Treasure. The Chalice was floating out of",
+      "I found a {{Chalice}} within {{Baxtorian Falls}} which looks like it",
+      "contains {{Baxtorian's Treasure}}. The {{Chalice}} was floating out of",
       "reach but I worked out how to raise the floor to get to it. Now I",
       "just need to retrieve the treasure from it.",
     ],
@@ -364,52 +404,42 @@ module.exports = function registerWaterfallQuest(api) {
       "Ashes.",
     ],
   };
-  const currentSection = (lines) => lines.map((line) => `<col=000080>${line}`);
-  const completedSection = (lines) => lines.map((line) => `<str>${line}`);
+  const currentSection = (lines) => lines.map((line) => `<col=000080>${line
+    .replace(/\{\{(.*?)\}\}/g, "<col=800000>$1<col=000080>")}`);
+  const completedSection = (lines) => lines.map((line) => `<str>${line.replace(/\{\{|\}\}/g, "")}`);
+
+  /** The stages after the start, each with the section it shows as current and as done. */
+  const JOURNAL_STAGES = [
+    [STAGE_STARTED, null, JOURNAL.almeraDone],
+    [STAGE_SPOKEN_HUDON, JOURNAL.hudon, JOURNAL.hudonDone],
+    [STAGE_READ_BOOK, null, JOURNAL.bookDone],
+    [STAGE_ENTERED_TOMB, JOURNAL.tomb, JOURNAL.tombDone],
+    [STAGE_ENTERED_DUNGEON, JOURNAL.amulet, JOURNAL.amuletDone],
+    [STAGE_OPENED_BAXTORIAN_DOOR, JOURNAL.chaliceFloat, []],
+    [STAGE_PLACED_AMULET, JOURNAL.chaliceRaised, []],
+  ];
 
   function buildJournal(player) {
     const stage = stageOf(player);
+    if (stage < STAGE_STARTED) return ["I can start this quest by speaking to", "<col=800000>Almera</col> beside Baxtorian Falls."];
+    if (stage < STAGE_SPOKEN_HUDON) return currentSection(JOURNAL.started);
+    const complete = stage >= STAGE_COMPLETE;
     const lines = [];
-    if (stage >= STAGE_COMPLETE) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...completedSection(JOURNAL.bookDone), ...completedSection(JOURNAL.pebbleDone),
-        ...completedSection(JOURNAL.amuletDone), ...completedSection(JOURNAL.treasure), "", "<col=ff0000>QUEST COMPLETE!</col>");
-      return lines;
+    for (const [at, current, done] of JOURNAL_STAGES) {
+      if (complete || stage > at) {
+        lines.push(...completedSection(done));
+        continue;
+      }
+      if (at === STAGE_READ_BOOK) {
+        lines.push(...currentSection([...JOURNAL.book,
+          ...(hasPebble(player) ? JOURNAL.bookWithPebble : JOURNAL.bookNoPebble)]));
+      } else {
+        lines.push(...currentSection(current));
+      }
+      break;
     }
-    if (stage >= STAGE_PLACED_AMULET) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...completedSection(JOURNAL.bookDone), ...completedSection(JOURNAL.pebbleDone),
-        ...completedSection(JOURNAL.amuletDone), ...currentSection(JOURNAL.chaliceRaised));
-      return lines;
-    }
-    if (stage >= STAGE_OPENED_BAXTORIAN_DOOR) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...completedSection(JOURNAL.bookDone), ...completedSection(JOURNAL.pebbleDone),
-        ...completedSection(JOURNAL.amuletDone), ...currentSection(JOURNAL.chaliceFloat));
-      return lines;
-    }
-    if (stage >= STAGE_ENTERED_DUNGEON) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...completedSection(JOURNAL.bookDone), ...completedSection(JOURNAL.pebbleDone),
-        ...currentSection(JOURNAL.amuletDone));
-      return lines;
-    }
-    if (stage >= STAGE_ENTERED_TOMB) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...completedSection(JOURNAL.bookDone), ...currentSection(JOURNAL.pebbleDone));
-      return lines;
-    }
-    if (stage >= STAGE_READ_BOOK) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...completedSection(JOURNAL.hudonDone),
-        ...currentSection(JOURNAL.bookDone));
-      return lines;
-    }
-    if (stage >= STAGE_SPOKEN_HUDON) {
-      lines.push(...completedSection(JOURNAL.almeraDone), ...currentSection(JOURNAL.hudonDone));
-      return lines;
-    }
-    if (stage >= STAGE_STARTED) return currentSection(JOURNAL.almeraStart);
-    return ["I can start this quest by speaking to", "<col=800000>Almera</col> beside Baxtorian Falls."];
+    if (complete) lines.push(...completedSection(JOURNAL.treasure), "", "<col=ff0000>QUEST COMPLETE!</col>");
+    return lines;
   }
 
   /** Reward extras use the engine's drop-at-reward-tile overflow, never a pending bag. */
@@ -430,12 +460,6 @@ module.exports = function registerWaterfallQuest(api) {
     giveReward(inventory, player, MITHRIL_SEEDS_ITEM_ID, 40);
   }
 
-  function floodDownstream(player, lines) {
-    const last = lines[lines.length - 1];
-    for (const line of lines.slice(0, -1)) player.sendMessage(line);
-    travel(player, last, last, DOWNSTREAM_SHORE);
-  }
-
   function showItemMessage(player, itemId, text) {
     player.getDialogueManager().startDialogues(
       new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text))
@@ -454,52 +478,163 @@ module.exports = function registerWaterfallQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
-  /**
-   * Captured travel beat: fade out (overlay 174/script 948), a first messagebox
-   * with no continue, then the teleport, fade in and the same/last messagebox
-   * with a continue. No camera moves are invented.
-   */
-  function finishTravel(player, token) {
-    if (travelLocks.get(player) !== token) return;
+  function playSound(player, sound) {
+    if (sound) player.getPacketSender().sendSoundEffect(sound.id, 1, sound.delay ?? 0, 0);
+  }
+
+  function setStance(player, stance) {
+    player.setRenderAnimations?.(stance);
+    player.getUpdateFlag?.().flag(Flag.APPEARANCE);
+  }
+
+  // One scripted sequence per player (a fade and its messages). Movement stays locked until it ends.
+  const travelLocks = new WeakMap();
+
+  function startScene(player) {
+    const token = {};
+    travelLocks.set(player, token);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    return token;
+  }
+
+  /** Runs `run` after `ticks`, unless the sequence has ended or another has replaced it. */
+  function sceneStep(player, token, ticks, run) {
+    Scenes.later(player, ticks, () => {
+      if (travelLocks.get(player) === token) run();
+    });
+  }
+
+  function endScene(player, token) {
+    if (travelLocks.get(player) !== token) return false;
     travelLocks.delete(player);
     player.getMovementQueue().setBlockMovement(false);
+    return true;
+  }
+
+  function finishTravel(player, token) {
+    if (!endScene(player, token)) return;
     Scenes.closeFade(player);
+    if (player.getDialogueManager().isActive()) {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    }
     token.onArrive?.();
   }
 
-  /** While the arrival message is up, a dismissed chatbox still ends the beat. */
+  /** While the arrival message is up, a dismissed chatbox still ends the sequence. */
   function watchTravel(player, token) {
-    Scenes.later(player, 1, () => {
-      if (travelLocks.get(player) !== token) return;
+    sceneStep(player, token, 1, () => {
       if (!player.getDialogueManager().isActive()) finishTravel(player, token);
       else watchTravel(player, token);
     });
   }
 
-  function travel(player, first, second, destination, onArrive, animation) {
-    const token = { onArrive };
-    travelLocks.set(player, token);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    if (animation !== undefined) player.performAnimation(new Animation(animation));
-    Scenes.fade(player, true);
+  /**
+   * Captured travel beat: the first message with no continue and the screen fading out
+   * (overlay 174/script 948), the teleport `ticks` later, then the fade back in and the second
+   * message a tick after that. It closes itself three ticks later if not continued.
+   */
+  function travel(player, beat) {
+    const { first, second = first, to, ticks = 2, token = startScene(player) } = beat;
+    token.onArrive = beat.onArrive;
     StatementDialogue.send(player, first, false);
-    Scenes.later(player, 2, () => {
-      if (travelLocks.get(player) !== token) return;
-      player.moveTo(destination);
+    Scenes.fade(player, true);
+    playSound(player, beat.sound);
+    sceneStep(player, token, ticks, () => {
+      player.moveTo(to);
+      playSound(player, beat.moveSound);
+      beat.onMove?.();
+      sceneStep(player, token, 1, () => {
+        Scenes.fade(player, false);
+        playSound(player, beat.arriveSound);
+        showStatement(player, second, () => finishTravel(player, token));
+        // A mock that runs the continue action immediately has already finished.
+        if (travelLocks.get(player) !== token) return;
+        token.arrived = true;
+        watchTravel(player, token);
+        sceneStep(player, token, ARRIVAL_BOX_TICKS, () => finishTravel(player, token));
+      });
+    });
+  }
+
+  /** Washed ashore, Gerald speaks up the first time, once Hudon has been met. */
+  function greetGerald(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_SPOKEN_HUDON || stage >= STAGE_COMPLETE || flag(player, GERALD_MET_ATTRIBUTE)) return;
+    api.emitCustomEvent("npc-dialogue:start", {
+      player,
+      npcId: GERALD_NPC_ID,
+      variant: "starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon",
+    });
+  }
+
+  // The fall's queued hits, so the cap below can tell them from any other damage.
+  const fallHits = new WeakSet();
+
+  /** The fall hurts (captured: 8), but is kept from killing. */
+  function hurt(player) {
+    const damage = Math.min(WASH_DAMAGE, Math.max(0, player.getHitpoints() - 1));
+    if (damage > 0) {
+      const hit = new HitDamage(damage, HitMask.RED);
+      fallHits.add(hit);
+      player.getCombat?.().getHitQueue().addPendingDamage([hit]);
+    }
+    player.forceChat?.("Ouch!");
+    playSound(player, SOUND.ouch);
+  }
+
+  /** Capped again as it lands: poison or another hit may have landed since it was queued. */
+  function capFallDamage({ target, hit }) {
+    if (fallHits.has(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
+  }
+
+  /** Slipping from the tree or off the flooded ledge: two messages, then "Ouch!" downstream. */
+  function washAway(player, first, second, sound) {
+    const token = startScene(player);
+    StatementDialogue.send(player, first, false);
+    Scenes.fade(player, true);
+    playSound(player, sound);
+    sceneStep(player, token, 3, () => {
+      StatementDialogue.send(player, second, false);
+      player.moveTo(DOWNSTREAM_SHORE);
+      playSound(player, SOUND.splash);
+      sceneStep(player, token, 3, () => {
+        endScene(player, token);
+        player.getPacketSender().sendInterfaceRemoval();
+        Scenes.fade(player, false);
+        hurt(player);
+        greetGerald(player);
+      });
+    });
+  }
+
+  /** The chalice's flood: swept through the flooded room, then out and down the river. */
+  function floodChamber(player, first) {
+    const token = startScene(player);
+    token.floodedRoom = true;
+    StatementDialogue.send(player, first, false);
+    Scenes.fade(player, true);
+    sceneStep(player, token, 2, () => {
+      player.moveTo(FLOODED_ROOM);
+      setStance(player, FLOODED_STANCE);
       Scenes.fade(player, false);
-      showStatement(player, second, () => finishTravel(player, token));
-      // A mock that runs the continue action immediately has already finished.
-      if (travelLocks.get(player) === token) watchTravel(player, token);
+      sceneStep(player, token, 9, () => travel(player, {
+        token,
+        first: "...you are washed out of the cave and down the river.",
+        to: DOWNSTREAM_SHORE,
+        onMove: () => {
+          token.floodedRoom = false;
+          setStance(player, null);
+        },
+        onArrive: () => greetGerald(player),
+      }));
     });
   }
 
   const crossingRopes = new WeakMap();
-  /** A thrown rope whose crossing starts next tick. */
+  /** A thrown rope whose crossing has not started yet. */
   const ropeThrows = new WeakMap();
   const crossingMoves = new WeakMap();
-  // One in-progress travel beat per player. Closing the message any other way than
-  // Continue (escape, a walk click) must still release the movement lock.
-  const travelLocks = new WeakMap();
 
   /** Restore any existing ignore-clipping state; never leave free water walking. */
   function finishCrossingMove(player) {
@@ -508,6 +643,12 @@ module.exports = function registerWaterfallQuest(api) {
     crossingMoves.delete(player);
     if (state.previous) player.setFlag(IGNORE_CLIPPING_FLAG, true);
     else player.removeFlag(IGNORE_CLIPPING_FLAG);
+    if (state.stance) setStance(player, null);
+  }
+
+  /** The strip the swim and the rope crossing walk over: nothing walks out of it unaided. */
+  function isInRiver(tile) {
+    return tile.getZ() === 0 && tile.getX() === 2512 && CROSSING_ROPE_TILES.includes(tile.getY());
   }
 
   /**
@@ -526,48 +667,68 @@ module.exports = function registerWaterfallQuest(api) {
     }
   }
 
-  /** Ends the scoped flag as soon as the queued crossing has no steps left. */
+  /** Ends the scoped flag a tick after the queued crossing arrives. */
   function pollCrossingMove(player, token, ticks) {
     const state = crossingMoves.get(player);
     if (state?.token !== token) return;
+    // A teleport mid-water ends the crossing where it landed.
+    if (player.getTeleportSerial() !== state.teleports) {
+      finishCrossingMove(player);
+      return;
+    }
     const queue = player.getMovementQueue();
     const here = player.getLocation();
     const [endX, endY] = state.path[state.path.length - 1];
     const arrived = here.getX() === endX && here.getY() === endY;
-    if (queue.points?.length === 0 && !arrived && ticks > 0) {
-      queueCrossingPath(player, state.path);
-    }
-    if (queue.points?.length === 0 || ticks <= 0) {
+    if (arrived || ticks <= 0) {
       finishCrossingMove(player);
+      state.onArrive?.();
       return;
     }
+    // A click mid-water empties or replaces the queue: the scripted steps go back.
+    if (queue.points?.length === 0) queueCrossingPath(player, state.path);
     Scenes.later(player, 1, () => pollCrossingMove(player, token, ticks - 1));
   }
 
-  /** Cache 241 floors block the crossing; this flag is scoped to these steps only. */
-  function walkCrossing(player, path) {
+  /** Cache 241 floors block the water; this flag is scoped to these steps only. */
+  function walkCrossing(player, path, stance, onArrive) {
     finishCrossingMove(player);
     const previous = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
     const token = {};
-    crossingMoves.set(player, { previous, token, path });
+    crossingMoves.set(player, { previous, token, path, stance, onArrive, teleports: player.getTeleportSerial() });
     player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    if (stance) setStance(player, stance);
+    player.getMovementQueue().reset();
     queueCrossingPath(player, path);
     // Clear on true path completion, with a bounded fallback and interaction cleanup.
-    pollCrossingMove(player, token, path.length + 6);
+    Scenes.later(player, 1, () => pollCrossingMove(player, token, path.length + 6));
   }
 
   /**
-   * The player chose something else: drop a thrown rope whose crossing hasn't started yet, and end
-   * a crossing in progress.
+   * True while the water, a fade or a crossing has the player, so a click does nothing. A click
+   * on the arrival message ends it first and goes ahead.
    */
-  function cancelCrossing(player) {
-    ropeThrows.delete(player);
-    finishCrossingMove(player);
+  function scripted(player) {
+    const token = travelLocks.get(player);
+    if (token?.arrived) {
+      finishTravel(player, token);
+      return false;
+    }
+    return Boolean(token) || crossingMoves.has(player);
   }
 
-  /** Any ordinary walk request cancels the scoped crossing movement, or the one about to start. */
-  function cancelCrossingWalk(event) {
-    cancelCrossing(event.player);
+  /** The player chose something else: drop a thrown rope whose crossing hasn't started yet. */
+  function cancelThrow(player) {
+    ropeThrows.delete(player);
+  }
+
+  /** A walk click cancels a rope not yet crossed; once in the water it is ignored. */
+  function handleWalk(event) {
+    if (crossingMoves.has(event.player)) {
+      event.handled = true;
+      return;
+    }
+    cancelThrow(event.player);
   }
 
   /** Remove this player's owned crossing scenery; the global map rock 1996 stays. */
@@ -580,7 +741,6 @@ module.exports = function registerWaterfallQuest(api) {
     const state = crossingRopes.get(player);
     if (!state) return;
     crossingRopes.delete(player);
-    const { ObjectManager } = api.core;
     ObjectManager.deregister(state.ropedRock, true);
     for (const rope of state.ropes) ObjectManager.deregister(rope, true);
   }
@@ -592,7 +752,6 @@ module.exports = function registerWaterfallQuest(api) {
   function retractCrossingRope(player, state, southward) {
     if (crossingRopes.get(player) !== state) return;
     const y = player.getLocation().getY();
-    const { ObjectManager } = api.core;
     state.ropes = state.ropes.filter((rope) => {
       const ropeY = rope.getLocation().getY();
       if (southward ? ropeY <= y : ropeY >= y) return true;
@@ -616,7 +775,6 @@ module.exports = function registerWaterfallQuest(api) {
    */
   function showCrossingRope(player, southward) {
     if (crossingRopes.has(player)) return;
-    const { GameObject, ObjectManager, Location } = api.core;
     const rockLocation = new Location(2512, 3468, 0);
     const ropedRock = new GameObject(CROSSING_ROCK_ROPED_ID, rockLocation, 10, 2, null).setOwner(player);
     ObjectManager.register(ropedRock, true);
@@ -709,19 +867,41 @@ module.exports = function registerWaterfallQuest(api) {
 
   function widenHudonTalkRange(request) {
     if (request.clickType === 0) return;
-    cancelCrossing(request.player);
+    cancelThrow(request.player);
     if (request.npcId === HUDON_NPC_ID && stageOf(request.player) === STAGE_STARTED) request.range = 4;
   }
 
-  /** A logout during a scripted travel must not leave the player movement-locked. */
+  /** A logout must not leave the player locked, in a water stance, in the river or in the flooded room. */
   function handleLogout({ player }) {
     Scenes.cancel(player);
+    const token = travelLocks.get(player);
+    const crossing = crossingMoves.get(player);
     travelLocks.delete(player);
-    treeClimbs.delete(player);
     ropeThrows.delete(player);
     clearCrossingRope(player);
+    const inRiver = isInRiver(player.getLocation());
+    // A swim ends where it would have; an unfinished crossing goes back to the bank it left.
+    if (token?.floodedRoom || (inRiver && token?.swimming)) player.moveTo(DOWNSTREAM_SHORE);
+    else if (inRiver && crossing) player.moveTo(new Location(...crossing.path[0], 0));
+    if (token) setStance(player, null);
     player.getMovementQueue().setBlockMovement(false);
     Scenes.closeFade(player);
+  }
+
+  /**
+   * A shutdown or tick-error save skips the logout hook, so a player can be saved mid-water.
+   * Nothing is crossing at login: the river strip and both ends of it lose the clipping flag.
+   */
+  function leaveWaterOnLogin({ player }) {
+    const here = player.getLocation();
+    if (here.equals(FLOODED_ROOM)) {
+      player.moveTo(DOWNSTREAM_SHORE);
+      return;
+    }
+    const inRiver = isInRiver(here);
+    if (!inRiver && !here.equals(ROCK_ROUTE_TILE) && !here.equals(ISLAND_LANDING)) return;
+    player.removeFlag(IGNORE_CLIPPING_FLAG);
+    if (inRiver) player.moveTo(ROCK_ROUTE_TILE);
   }
 
   function handleStartHook({ player, npcId, hook }) {
@@ -742,7 +922,10 @@ module.exports = function registerWaterfallQuest(api) {
       return;
     }
     if (npcId === GERALD_NPC_ID) {
-      setFlag(player, GERALD_MET_ATTRIBUTE);
+      if (!flag(player, GERALD_MET_ATTRIBUTE)) {
+        setFlag(player, GERALD_MET_ATTRIBUTE);
+        sendWaterfallVarbits(player);
+      }
       return;
     }
     if (npcId === HADLEY_NPC_ID) {
@@ -758,6 +941,10 @@ module.exports = function registerWaterfallQuest(api) {
     const { player } = event;
     const stage = stageOf(player);
     switch (event.stepId) {
+      case "_Hd8fi": // "You board the small raft...": the raft's own fade has shown both.
+      case "eYvCk_": // "...you crash into a small island."
+        event.handled = true;
+        break;
       case "2-d8NO": // Golrie's junk pile: first pebble
       case "rXLNXI": { // Golrie again: reclaim
         if (stage >= STAGE_READ_BOOK && !hasPebble(player)) {
@@ -812,56 +999,74 @@ module.exports = function registerWaterfallQuest(api) {
       return;
     }
     const firstTrip = stageOf(player) === STAGE_STARTED;
-    travel(player, "You board the small raft and push off down stream...", "...you crash into a small island.", HUDON_ISLAND, firstTrip
-      ? () => api.emitCustomEvent("npc-dialogue:start", {
+    travel(player, {
+      first: "You board the small raft and push off down stream...",
+      second: "...you crash into a small island.",
+      to: HUDON_ISLAND,
+      ticks: 3,
+      moveSound: SOUND.raftCrash,
+      onArrive: firstTrip
+        ? () => api.emitCustomEvent("npc-dialogue:start", {
           player,
           npcId: HUDON_NPC_ID,
           variant: "starting-out-using-the-raft",
         })
-      : undefined);
-  }
-
-  function swimFromRock({ player }) {
-    travel(player, "You swim out into the water...", "...but the current is too strong, washing you downstream.", DOWNSTREAM_SHORE,
-      undefined, SWIM_ANIM);
-  }
-
-  const treeClimbs = new WeakMap();
-
-  /** From the tree island down the rope to the ledge: an exact_move with the wading animation (unverified). */
-  function climbToLedge(player) {
-    if (treeClimbs.has(player) || travelLocks.has(player)) return;
-    const token = {};
-    treeClimbs.set(player, token);
-    const start = player.getLocation();
-    player.getMovementQueue().reset().setBlockMovement(true);
-    const offset = new Location(WATERFALL_LEDGE.getX() - start.getX(), WATERFALL_LEDGE.getY() - start.getY());
-    player.setForceMovement(new ForceMovement(start, offset, TREE_CLIMB_START_CYCLE, TREE_CLIMB_END_CYCLE, FACE_SOUTH, WADING_ANIM));
-    player.performAnimation(new Animation(WADING_ANIM, TREE_CLIMB_START_CYCLE));
-    Scenes.later(player, TREE_CLIMB_TICKS, () => {
-      if (treeClimbs.get(player) !== token) return;
-      treeClimbs.delete(player);
-      player.setForceMovement(null);
-      player.moveTo(WATERFALL_LEDGE);
-      player.getMovementQueue().setBlockMovement(false);
-      showStatement(player, "You tie the rope to the tree and climb down to the ledge below.");
+        : undefined,
     });
   }
 
-  function climbDeadTree({ player }) {
-    if (hasItem(player, ROPE_ITEM_ID) || flag(player, ROPE_ON_TREE_ATTRIBUTE)) {
-      climbToLedge(player);
+  /** The River's "Swim", and the rock's "Swim to" from the north bank. */
+  function swim({ player }) {
+    const token = startScene(player);
+    token.swimming = true;
+    const teleports = player.getTeleportSerial();
+    StatementDialogue.send(player, "You swim out into the water...", false);
+    // The steps are queued, so the movement lock comes back once they are walked.
+    player.getMovementQueue().setBlockMovement(false);
+    player.getPacketSender().sendGraphic(Graphic.delayed(SWIM_SPLASH_SPOTANIM, 3), new Location(2512, 3475, 0));
+    playSound(player, SOUND.splash);
+    setStance(player, SWIMMING_STANCE);
+    walkCrossing(player, SWIM_PATH);
+    sceneStep(player, token, 4, () => {
+      finishCrossingMove(player);
+      // The walk is unlocked, so the player may have teleported out of it.
+      if (player.getTeleportSerial() !== teleports) {
+        setStance(player, null);
+        finishTravel(player, token);
+        return;
+      }
+      player.getMovementQueue().reset().setBlockMovement(true);
+      setStance(player, DROWNING_STANCE);
+      sceneStep(player, token, 1, () => travel(player, {
+        token,
+        first: "...but the current is too strong, washing you downstream.",
+        to: DOWNSTREAM_SHORE,
+        onMove: () => setStance(player, null),
+        onArrive: () => greetGerald(player),
+      }));
+    });
+  }
+
+  function swimFromRock(event) {
+    // On the tree island there is nowhere to swim to.
+    if (event.player.getLocation().getY() <= 3471) {
+      event.player.sendMessage("You don't see that being any help.");
       return;
     }
-    floodDownstream(player, [
-      "You try to use the tree to climb down...",
-      "...but you slip and fall into the water.",
-    ]);
+    swim(event);
+  }
+
+  /** Climbing without using the rope on the tree always ends in the river, rope held or not. */
+  function climbDeadTree({ player }) {
+    washAway(player, "You try to use the tree to climb down...", "...but you slip and fall into the water.");
   }
 
   function getInBarrel({ player }) {
-    const message = "You climb into the barrel and push off the edge. You are carried down the river.";
-    travel(player, message, message, DOWNSTREAM_SHORE, undefined, BARREL_ANIM);
+    travel(player, {
+      first: "You climb into the barrel and push off the edge. You are carried down the river.",
+      to: DOWNSTREAM_SHORE,
+      onArrive: () => greetGerald(player),
+    });
   }
 
   /** Wiki Key (Tree Gnome Village Dungeon): once Roving Elves starts the crate no longer has it; Golrie does. */
@@ -883,8 +1088,7 @@ module.exports = function registerWaterfallQuest(api) {
       player.sendMessage("You need a free inventory space to take the key.");
       return;
     }
-    player.getInventory().adds(GOLRIE_KEY_ITEM_ID, 1);
-    showItemMessage(player, GOLRIE_KEY_ITEM_ID, "You find a key in the crate.");
+    findItem(player, GOLRIE_KEY_ITEM_ID, "You find a key in the crate");
   }
 
   /** Golrie's jail, north of the gate (the side the old crossing landed inside). */
@@ -923,44 +1127,83 @@ module.exports = function registerWaterfallQuest(api) {
     }
   }
 
+  /** Gives a found item, or says it won't fit, in the item box as live does. */
+  function findItem(player, itemId, found) {
+    if (player.getInventory().isFull()) {
+      showItemMessage(player, itemId, `${found} but you don't have enough room to take it.`);
+      return;
+    }
+    player.getInventory().adds(itemId, 1);
+    showItemMessage(player, itemId, `${found}.`);
+  }
+
+  /** The pebble stays in the inventory; the tomb takes it again on every visit. */
   function usePebbleOnTombstone(event) {
     if (event.objectId !== GLARIALS_TOMBSTONE_ID || event.itemId !== GLARIALS_PEBBLE_ITEM_ID) return false;
     const { player } = event;
     if (hasDisallowedTombItem(player)) {
-      player.sendMessage("You place the pebble in the gravestone's small indent but nothing happens.");
+      showStatement(player, "You place the pebble in the gravestone's small indent but nothing happens.");
       return true;
     }
-    if (hasPebble(player)) player.getInventory().deleteNumber(GLARIALS_PEBBLE_ITEM_ID, 1);
-    setFlag(player, TOMBSTONE_OPEN_ATTRIBUTE);
     setFlag(player, GOT_PEBBLE_ATTRIBUTE);
-    if (stageOf(player) < STAGE_ENTERED_TOMB) quest.setStage(player, STAGE_ENTERED_TOMB);
-    const message = "You place the pebble in the gravestone's small indent. The stone slab slides back revealing a ladder. You climb down it.";
-    travel(player, message, message, TOMB_LANDING);
+    travel(player, {
+      first: "You place the pebble in the gravestone's small indent. The stone slab slides back revealing a ladder. You climb down it.",
+      to: TOMB_LANDING,
+      onMove: () => {
+        if (stageOf(player) < STAGE_ENTERED_TOMB) quest.setStage(player, STAGE_ENTERED_TOMB);
+      },
+    });
     return true;
   }
 
-  function enterTombstone({ player }) {
-    if (!flag(player, TOMBSTONE_OPEN_ATTRIBUTE)) return;
-    // The open slab does not bypass the tomb's item restriction on re-entry.
-    if (hasDisallowedTombItem(player)) {
-      player.sendMessage("The tomb refuses you while you carry restricted items.");
-      return;
+  /** The tombstone's "Read". */
+  function readTombstone({ player }) {
+    const sender = player.getPacketSender();
+    for (let child = 2; child <= 13; child++) {
+      sender.sendString(GRAVE_INSCRIPTION[child - 6] ?? "", (GLARIALS_GRAVE_INTERFACE << 16) | child);
     }
-    player.sendMessage("You climb down the open tombstone.");
-    player.moveTo(TOMB_LANDING);
+    sender.sendInterface(GLARIALS_GRAVE_INTERFACE);
   }
 
   function searchGlarialChest({ player }) {
-    if (hasAmulet(player)) {
+    if (hasAmulet(player) || wearingAmulet(player)) {
       player.sendMessage("You search the chest but find nothing.");
       return;
     }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory space.");
-      return;
-    }
-    player.getInventory().adds(GLARIALS_AMULET_ITEM_ID, 1);
-    showItemMessage(player, GLARIALS_AMULET_ITEM_ID, "You find a small amulet in the chest.");
+    findItem(player, GLARIALS_AMULET_ITEM_ID, "You find a small amulet in the chest");
+  }
+
+  // The open chest standing now (it is one shared loc), until it is shut.
+  let openChest = null;
+
+  function shutGlarialChest() {
+    if (!openChest) return;
+    openChest.task.stop();
+    ObjectManager.replaceInPlace(openChest.open, openChest.closed);
+    openChest = null;
+  }
+
+  /** Opening the chest searches it a tick later; it shuts again by itself. */
+  function openGlarialChest(event) {
+    const { player, object } = event;
+    player.performAnimation(new Animation(CHEST_OPEN_ANIM));
+    playSound(player, SOUND.chestOpen);
+    Scenes.later(player, 1, () => {
+      if (object && ObjectManager.objectsAt(object.getLocation()).every((o) => o.getId() !== GLARIALS_CHEST_OPEN_ID)) {
+        const open = new GameObject(GLARIALS_CHEST_OPEN_ID, object.getLocation(), object.getType(), object.getFace(),
+          object.getPrivateArea?.() ?? null);
+        const task = new TimedObjectReplacementTask(object, open, CHEST_OPEN_TICKS, true);
+        openChest = { task, open, closed: object };
+        TaskManager.submit(task);
+      }
+      searchGlarialChest(event);
+    });
+  }
+
+  /** The open chest: "Search", or "Shut". */
+  function useOpenChest(event) {
+    if (event.definition?.getInteractions?.()?.[event.clickType - 1] === "Shut") shutGlarialChest();
+    else searchGlarialChest(event);
   }
 
   function searchGlarialTomb({ player }) {
@@ -968,12 +1211,7 @@ module.exports = function registerWaterfallQuest(api) {
       player.sendMessage("You search the tomb but find nothing.");
       return;
     }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory space.");
-      return;
-    }
-    player.getInventory().adds(GLARIALS_URN_ITEM_ID, 1);
-    showItemMessage(player, GLARIALS_URN_ITEM_ID, "You find an urn full of ashes in the tomb.");
+    findItem(player, GLARIALS_URN_ITEM_ID, "You find an urn full of ashes in the tomb");
   }
 
   function searchBookcase({ player }) {
@@ -989,8 +1227,7 @@ module.exports = function registerWaterfallQuest(api) {
       player.sendMessage("You need a free inventory space.");
       return;
     }
-    player.getInventory().adds(BOOK_ON_BAXTORIAN_ITEM_ID, 1);
-    showItemMessage(player, BOOK_ON_BAXTORIAN_ITEM_ID, "You find a book named 'Book on Baxtorian' on the bookcase.");
+    findItem(player, BOOK_ON_BAXTORIAN_ITEM_ID, "You find a book named 'Book on Baxtorian' on the bookcase");
   }
 
   function searchBaxtorianCrate({ player }) {
@@ -998,27 +1235,48 @@ module.exports = function registerWaterfallQuest(api) {
       player.sendMessage("You search the crate but find nothing of interest.");
       return;
     }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need a free inventory space to take the key.");
-      return;
-    }
-    player.getInventory().adds(BAXTORIAN_KEY_ITEM_ID, 1);
-    showItemMessage(player, BAXTORIAN_KEY_ITEM_ID, "You find a key in the crate.");
+    findItem(player, BAXTORIAN_KEY_ITEM_ID, "You find a key in the crate");
   }
 
   function openWaterfallDoor({ player }) {
     if (stageOf(player) >= STAGE_COMPLETE || wearingAmulet(player)) {
-      player.moveTo(WATERFALL_DUNGEON_LANDING);
-      if (stageOf(player) < STAGE_ENTERED_DUNGEON) quest.setStage(player, STAGE_ENTERED_DUNGEON);
-      Scenes.fade(player, false);
-      showStatement(player, "You enter the waterfall.", () => Scenes.closeFade(player));
+      travel(player, {
+        first: "You enter the waterfall.",
+        to: WATERFALL_DUNGEON_LANDING,
+        sound: SOUND.doorFlood,
+        arriveSound: SOUND.waterfallArrive,
+        onMove: () => {
+          if (stageOf(player) < STAGE_ENTERED_DUNGEON) quest.setStage(player, STAGE_ENTERED_DUNGEON);
+        },
+      });
       return;
     }
-    floodDownstream(player, [
-      "You try to open the door, but the ledge is suddenly flooded with water...",
-      "...you are pushed over the waterfall and into the river.",
-      "Ouch!",
-    ]);
+    washAway(player, "You try to open the door, but the ledge is suddenly flooded with water...",
+      "...you are pushed over the waterfall and into the river.", SOUND.doorFlood);
+  }
+
+  function leaveDungeon(player) {
+    travel(player, {
+      first: "You exit the dungeon.",
+      to: WATERFALL_LEDGE,
+      sound: SOUND.doorFlood,
+      moveSound: SOUND.dungeonDoor,
+      arriveSound: SOUND.waterfallArrive,
+    });
+  }
+
+  /** With the statue's floor raised, the second door leads into the raised room: no message, just the fade. */
+  function enterRaisedRoom(player, object) {
+    const token = startScene(player);
+    Scenes.fade(player, true);
+    sceneStep(player, token, 1, () => {
+      if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
+      sceneStep(player, token, 2, () => {
+        player.moveTo(RAISED_ROOM_FROM_DOOR);
+        Scenes.fade(player, false);
+        endScene(player, token);
+      });
+    });
   }
 
   function doorXY(location) {
@@ -1031,6 +1289,11 @@ module.exports = function registerWaterfallQuest(api) {
   function isChaliceExitDoor(location) {
     const { x, y } = doorXY(location);
     return CHALICE_EXIT_DOORS.has(`${x},${y}`);
+  }
+
+  function isSecondDoor(location) {
+    const { x, y } = doorXY(location);
+    return x === SECOND_DOOR.x && y === SECOND_DOOR.y;
   }
 
   function isDungeonExitDoor(objectId, location) {
@@ -1052,7 +1315,7 @@ module.exports = function registerWaterfallQuest(api) {
     }
     if (isDungeonExitDoor(request.objectId, request.location)) {
       request.handled = true;
-      request.player.moveTo(WATERFALL_LEDGE);
+      if (!travelLocks.has(request.player)) leaveDungeon(request.player);
       return;
     }
     if (request.objectId !== BAXTORIAN_DOOR_ID) return;
@@ -1064,15 +1327,24 @@ module.exports = function registerWaterfallQuest(api) {
     request.handled = openBaxtorianDoor(request);
   }
 
-  function openBaxtorianDoor({ player }) {
+  /** True when the door must not swing. Only the first door speaks; the second moves the quest on. */
+  function openBaxtorianDoor({ player, location, object }) {
     if (!hasItem(player, BAXTORIAN_KEY_ITEM_ID)) {
       player.sendMessage("The door is locked.");
       return true;
     }
-    if (stageOf(player) >= STAGE_ENTERED_DUNGEON && stageOf(player) < STAGE_OPENED_BAXTORIAN_DOOR) {
+    if (!isSecondDoor(location)) {
+      player.sendMessage("You use the key to unlock the door.");
+      return false;
+    }
+    const stage = stageOf(player);
+    if (stage >= STAGE_PLACED_AMULET && player.getLocation().getY() <= SECOND_DOOR.y) {
+      if (!travelLocks.has(player)) enterRaisedRoom(player, object);
+      return true;
+    }
+    if (stage >= STAGE_ENTERED_DUNGEON && stage < STAGE_OPENED_BAXTORIAN_DOOR) {
       quest.setStage(player, STAGE_OPENED_BAXTORIAN_DOOR);
     }
-    player.sendMessage("You use the key to unlock the door.");
     return false;
   }
 
@@ -1084,24 +1356,29 @@ module.exports = function registerWaterfallQuest(api) {
     removeCrossingRope(player);
     // Rope-on-rock from the north bank; from the island the same click returns.
     const southward = player.getLocation().getY() > 3475;
-    const [x, y] = southward ? ROPE_THROW_TILE_SOUTH : ROPE_THROW_TILE_NORTH;
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(THROW_ROPE_ANIM));
-    player.getPacketSender().sendGraphic(Graphic.delayed(ROPE_PIECE_SPOTANIM, ROPE_PIECE_DELAY), new Location(x, y, 0));
-    // As captured, the rope and the crossing start a tick after the throw.
+    // Captured: the throw, the rope's map_anim a tick later, the rope and the walk a tick after that.
     Scenes.later(player, 1, () => {
       if (ropeThrows.get(player) !== token) return;
-      ropeThrows.delete(player);
-      showCrossingRope(player, southward);
-      walkCrossing(player, southward ? CROSSING_PATH_SOUTH : CROSSING_PATH_NORTH);
+      player.getPacketSender().sendGraphic(Graphic.delayed(ROPE_PIECE_SPOTANIM, 3),
+        new Location(2512, southward ? 3474 : 3470, 0));
+      Scenes.later(player, 1, () => {
+        if (ropeThrows.get(player) !== token) return;
+        ropeThrows.delete(player);
+        showCrossingRope(player, southward);
+        walkCrossing(player, southward ? CROSSING_PATH_SOUTH : CROSSING_PATH_NORTH, CROSSING_STANCE);
+      });
     });
     return true;
   }
 
+  /** The rope tied to the dead tree takes the player straight down to the ledge. */
   function useRopeOnTree(event) {
     if (event.objectId !== DEAD_TREE_ID || event.itemId !== ROPE_ITEM_ID) return false;
-    setFlag(event.player, ROPE_ON_TREE_ATTRIBUTE);
-    climbToLedge(event.player);
+    const { player } = event;
+    player.moveTo(WATERFALL_LEDGE);
+    showStatement(player, "You tie the rope to the tree and climb down to the ledge below.");
     return true;
   }
 
@@ -1117,16 +1394,15 @@ module.exports = function registerWaterfallQuest(api) {
     if (!hasItem(player, event.itemId)) return true;
     player.getInventory().deleteNumber(event.itemId, 1);
     player.setAttribute(PILLARS_ATTRIBUTE, pillarMask(player) | bit);
-    player.sendMessage("You place the rune on the pillar. It disappears in a puff of smoke.");
+    player.getPacketSender().sendGraphic(Graphic.atHeight(PILLAR_PUFF_SPOTANIM, PILLAR_PUFF_HEIGHT),
+      new Location(location.x, location.y, location.z ?? 0));
+    playSound(player, SOUND.runePuff);
+    showItemMessage(player, event.itemId, "You place the rune on the pillar. It disappears in a puff of smoke.");
     return true;
   }
 
-  /**
-   * The captured statue use (2565,9915) teleports the player to the raised
-   * chalice room at (2603,9914,0).
-   */
-  function statueRoom() {
-    return { landing: new Location(2603, 9914, 0) };
+  function shakeCamera(player) {
+    for (const axis of STATUE_SHAKE_AXES) CameraShake.send(player.getPacketSender(), "atmospheric", axis, STATUE_SHAKE_AMPLITUDE);
   }
 
   function useAmuletOnStatue(event) {
@@ -1138,26 +1414,34 @@ module.exports = function registerWaterfallQuest(api) {
     }
     if (stageOf(player) < STAGE_ENTERED_DUNGEON) return false;
     if (!allRunesPlaced(player)) {
-      floodDownstream(player, [
-        "You go to place the amulet around the neck of the statue. However, water floods into the room as you do...",
-        "...you are washed out of the cave and down the river.",
-      ]);
+      floodChamber(player, "You go to place the amulet around the neck of the statue. However, water floods into the room as you do...");
       return true;
     }
-    player.getInventory().deleteNumber(GLARIALS_AMULET_ITEM_ID, 1);
-    if (stageOf(player) < STAGE_PLACED_AMULET) quest.setStage(player, STAGE_PLACED_AMULET);
-    const message = "You place the amulet around the neck of the statue. You hear a loud rumble from beneath as the floor rises.";
-    travel(player, message, message, statueRoom().landing);
+    shakeCamera(player);
+    travel(player, {
+      first: "You place the amulet around the neck of the statue. You hear a loud rumble from beneath as the floor rises.",
+      to: RAISED_ROOM_FROM_STATUE,
+      sound: SOUND.statue,
+      onMove: () => {
+        player.getPacketSender().sendCameraReset();
+        player.getInventory().deleteNumber(GLARIALS_AMULET_ITEM_ID, 1);
+        if (stageOf(player) < STAGE_PLACED_AMULET) quest.setStage(player, STAGE_PLACED_AMULET);
+      },
+    });
     return true;
   }
 
   function completeAfterMessage(player, text) {
-    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder();
     chain.add(new StatementDialogue(0, text));
     chain.add(new ActionDialogue(1, { execute: () => {
       player.getDialogueManager().reset();
       player.getPacketSender().sendInterfaceRemoval();
+      if (stageOf(player) >= STAGE_COMPLETE || !hasUrn(player)) return;
+      // The emptied urn takes the full one's slot, as captured.
+      const inventory = player.getInventory();
+      inventory.setItem(inventory.getSlotForItemId(GLARIALS_URN_ITEM_ID), new Item(GLARIALS_URN_EMPTY_ITEM_ID, 1));
+      inventory.refreshItems();
       quest.complete(player);
     } }));
     player.getDialogueManager().startDialogues(chain);
@@ -1171,8 +1455,11 @@ module.exports = function registerWaterfallQuest(api) {
       return true;
     }
     if (stageOf(player) < STAGE_PLACED_AMULET) return false;
-    player.getInventory().deleteNumber(GLARIALS_URN_ITEM_ID, 1);
-    if (!player.getInventory().isFull()) player.getInventory().adds(GLARIALS_URN_EMPTY_ITEM_ID, 1);
+    // The rewards need five slots beside the urn's own.
+    if (player.getInventory().getFreeSlots() < REWARD_SLOTS) {
+      showStatement(player, "You do not have enough space to do that. You will need five free slots.");
+      return true;
+    }
     completeAfterMessage(player, "You carefully pour the ashes into the chalice and remove Baxtorian's treasure...");
     return true;
   }
@@ -1182,19 +1469,14 @@ module.exports = function registerWaterfallQuest(api) {
       player.sendMessage("The chalice only contains some old ashes.");
       return;
     }
-    floodDownstream(player, [
-      "You go to take the treasure from the chalice. However, water floods into the room as you do...",
-      "...you are washed out of the cave and down the river.",
-    ]);
+    floodChamber(player, "You go to take the treasure from the chalice. However, water floods into the room as you do...");
   }
 
   /** The rock/rope and swim point are used from the north bank, not their own tile. */
   function routeWaterfallCrossing(event) {
     if (CROSSING_ROCK_IDS.has(event.objectId)) {
-      const south = event.sourceLocation.y <= 3475;
-      event.destination = south
-        ? { x: DEAD_TREE_ROUTE_TILE.getX(), y: DEAD_TREE_ROUTE_TILE.getY(), z: event.sourceLocation.z }
-        : { x: ROCK_ROUTE_TILE.getX(), y: ROCK_ROUTE_TILE.getY(), z: event.sourceLocation.z };
+      const tile = event.sourceLocation.y <= 3471 ? ISLAND_LANDING : ROCK_ROUTE_TILE;
+      event.destination = { x: tile.getX(), y: tile.getY(), z: event.sourceLocation.z };
     } else if (event.objectId === WATERFALL_SWIM_POINT_ID) {
       event.destination = { x: SWIM_ROUTE_TILE.getX(), y: SWIM_ROUTE_TILE.getY(), z: event.sourceLocation.z };
     } else if (event.objectId === DEAD_TREE_ID) {
@@ -1202,8 +1484,19 @@ module.exports = function registerWaterfallQuest(api) {
     }
   }
 
+  const QUEST_OBJECT_IDS = new Set([
+    LOG_RAFT_ID, BOOKCASE_ID, GOLRIE_CRATE_ID, GOLRIE_GATE_ID, GLARIALS_TOMBSTONE_ID, GLARIALS_TOMB_ID,
+    GLARIALS_CHEST_ID, GLARIALS_CHEST_OPEN_ID, CROSSING_ROCK_ID, WATERFALL_SWIM_POINT_ID, BAXTORIAN_CRATE_ID,
+    BAXTORIAN_DOOR_ID, WATERFALL_DOOR_ID, DEAD_TREE_ID, BARREL_ID, CHALICE_ID,
+  ]);
+
   function handleObjectInteraction(event) {
-    cancelCrossing(event.player);
+    cancelThrow(event.player);
+    if (scripted(event.player)) {
+      // A second click while the water or a fade has the player does nothing.
+      if (QUEST_OBJECT_IDS.has(event.objectId)) event.handled = true;
+      return;
+    }
     switch (event.objectId) {
       case LOG_RAFT_ID:
         boardRaft(event);
@@ -1218,19 +1511,22 @@ module.exports = function registerWaterfallQuest(api) {
         openGolrieGate(event);
         break;
       case GLARIALS_TOMBSTONE_ID:
-        enterTombstone(event);
+        readTombstone(event);
         break;
       case GLARIALS_TOMB_ID:
         searchGlarialTomb(event);
         break;
       case GLARIALS_CHEST_ID:
-        searchGlarialChest(event);
+        openGlarialChest(event);
+        break;
+      case GLARIALS_CHEST_OPEN_ID:
+        useOpenChest(event);
         break;
       case CROSSING_ROCK_ID:
         swimFromRock(event);
         break;
       case WATERFALL_SWIM_POINT_ID:
-        swimFromRock(event);
+        swim(event);
         break;
       case BAXTORIAN_CRATE_ID:
         searchBaxtorianCrate(event);
@@ -1269,7 +1565,11 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function handleItemOnObject(event) {
-    cancelCrossing(event.player);
+    cancelThrow(event.player);
+    if (scripted(event.player)) {
+      if (QUEST_OBJECT_IDS.has(event.objectId)) event.handled = true;
+      return event.handled === true;
+    }
     const handled = useKeyOnDoor(event)
       || usePebbleOnTombstone(event)
       || useRopeOnRock(event)
@@ -1283,9 +1583,7 @@ module.exports = function registerWaterfallQuest(api) {
 
   api.persistAttribute(PILLARS_ATTRIBUTE, 0);
   api.persistAttribute(GOLRIE_GATE_ATTRIBUTE, 0);
-  api.persistAttribute(TOMBSTONE_OPEN_ATTRIBUTE, 0);
   api.persistAttribute(VERSION_ATTRIBUTE, 0);
-  api.persistAttribute(ROPE_ON_TREE_ATTRIBUTE, 0);
   api.persistAttribute(GOT_PEBBLE_ATTRIBUTE, 0);
   api.persistAttribute(GERALD_MET_ATTRIBUTE, 0);
   api.persistAttribute(HADLEY_MET_ATTRIBUTE, 0);
@@ -1298,12 +1596,14 @@ module.exports = function registerWaterfallQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     completionJingleId: 154,
+    scrollTitle: "You have completed the Waterfall Quest!",
     xpRewards: [
-      { skillId: Skill.ATTACK.getIndex(), amount: ATTACK_XP, label: "Attack" },
       { skillId: Skill.STRENGTH.getIndex(), amount: STRENGTH_XP, label: "Strength" },
+      { skillId: Skill.ATTACK.getIndex(), amount: ATTACK_XP, label: "Attack" },
     ],
     scrollItemId: GLARIALS_URN_ITEM_ID,
-    otherRewards: ["2 Diamonds", "2 Gold bars", "40 Mithril seeds", "Access to the Waterfall Dungeon"],
+    scrollItemPosition: [78, 128],
+    otherRewards: ["2 Diamonds", "2 Gold Bars", "40 Mithril Seeds"],
     buildJournal,
     onReward: grantReward,
   });
@@ -1312,6 +1612,7 @@ module.exports = function registerWaterfallQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("door:toggle", handleQuestDoorToggle);
+  api.onCustomEvent("combat:damage-apply", capFallDamage);
   api.onNpcRoute(widenHudonTalkRange);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(({ player }) => clearCrossingRope(player));
@@ -1321,6 +1622,7 @@ module.exports = function registerWaterfallQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectRoute(routeWaterfallCrossing);
-  api.onWalkRoute(cancelCrossingWalk);
+  api.onWalkRoute(handleWalk);
   api.onPlayerLogin(sendWaterfallVarbits);
+  api.onPlayerLogin(leaveWaterOnLogin);
 };

@@ -2089,6 +2089,7 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
   player.performAnimation = (animation) => played.push(["player", animation.getId()]);
   player.getEquipment = () => ({ get: () => (icon ? { getId: () => core.ItemIdentifiers.WITCHWOOD_ICON } : null) });
   const npc = {
+    isPlayer: () => false,
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),

@@ -544,6 +544,8 @@ for (const [rowIndex,row] of [
       assert.equal(unlock.unlock(player,0,2,{bankOpen:true}),true,'actual tier-one relic producer grants Barbarian Gathering');
       const tools={player,axes:require('../plugins/skills/Woodcutting.plugin').AXES,axe:null};
       PM.emitCustomEvent('woodcutting:tool',tools); assert.equal(tools.axe?.id,null,'actual relic produces bare hands');
+      // A league profile is given the Knapsack, which takes gathered logs; this row checks them in the inventory.
+      inventory.deleteNumber(core.ItemIdentifiers.KNAPSACK,inventory.getAmount(core.ItemIdentifiers.KNAPSACK));
     } else inventory.add(new core.Item(axeId),true);
     if(row.rations) inventory.add(new core.Item(I.FORESTERS_RATION,row.rations),true);
     let kit=null;

@@ -37,6 +37,7 @@ function gained({ player, skill, multiplied, rate, experience }) {
 
 module.exports = {
   name: "Hitpoints XP Rate",
+  description: "Tells the client the player's Hitpoints XP rate, so XP drops predict hits correctly.",
   register(api) {
     core = api.core;
     api.onPlayerLogin(login);

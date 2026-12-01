@@ -38,6 +38,8 @@ const WEST_ROPE_ATTRIBUTE = "dig-site:west-winch-rope";
 const EAST_ROPE_ATTRIBUTE = "dig-site:east-winch-rope";
 const BRICKS_SEARCHED_ATTRIBUTE = "dig-site:bricks-searched";
 const BARREL_OPEN_ATTRIBUTE = "dig-site:barrel-open";
+/** The student's pickpocket gave the teddy (rsprox 3228 tick 2865 sets itdigsiteteddy). */
+const STUDENT_TEDDY_ATTRIBUTE = "dig-site:student-teddy";
 
 /** The highest exam level whose answer each student has given, by the item they lost. */
 const LEARNT_ATTRIBUTES = Object.freeze({
@@ -64,6 +66,7 @@ const VARBITS = Object.freeze([
   [2550, (player) => player.getAttribute(EXPERT_LETTER_ATTRIBUTE) === true], // itexpertletter
   [2551, (player) => stageOf(player) >= STAGE.EXAM_1], // itexaminerletter
   [2552, (player) => player.getAttribute(STAMPED_ATTRIBUTE) === true], // itcuratorletter
+  [2559, (player) => player.getAttribute(STUDENT_TEDDY_ATTRIBUTE) === true], // itdigsiteteddy
 ]);
 
 const shared = { api: null, core: null, quest: null };
@@ -155,7 +158,7 @@ module.exports = {
   STAGE, PAGE, NPC, shared,
   STAMPED_ATTRIBUTE, DELIVERED_ATTRIBUTE, VERSION_ATTRIBUTE, PANNING_PERMISSION_ATTRIBUTE,
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
-  BRICKS_SEARCHED_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, LEARNT_ATTRIBUTES,
+  BRICKS_SEARCHED_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   STATE_VERSION,
   init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne,
   dialogue, playerSays, npcSays, itemBox, later, laterIfStill,

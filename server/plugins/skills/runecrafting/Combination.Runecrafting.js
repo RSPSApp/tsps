@@ -112,7 +112,6 @@ function useNecklace(player) {
 }
 
 /** FreeToPlay's line for a members item. */
-const MEMBERS_MESSAGE = "To use this item please login to a members' world.";
 
 /**
  * The recipe for the item used on the altar: the elemental rune, or its talisman. Wiki (Combination
@@ -132,7 +131,7 @@ function combine(event) {
   // Combination runes are members-only; the four altars stand in free land, and the elemental rune used on them is
   // the only item the free-world item check sees (FreeToPlay), so the pure essence and the product went unchecked.
   if (!core.WorldDefinition.isMembersWorld()) {
-    player.sendMessage(MEMBERS_MESSAGE);
+    require("../../modes/FreeToPlay.plugin").refuseItem(player);
     return;
   }
   const I = core.ItemIdentifiers, inventory = player.getInventory();

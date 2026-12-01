@@ -414,6 +414,10 @@
       "league": 6, "key": "butler-s-bell",
       "_data": "plugins/modes/data/league-butlers-bell.json: the jobs' weighted tables and the transcript's lines (leaguerelics/ButlersBell.LeagueRelics.js)."
     },
+    "guardian": {
+      "league": [4, 5], "key": "guardian",
+      "_data": "plugins/modes/data/league-guardian.json: the Wiki's numbers and the looks recorded on Grid Master worlds (leaguerelics/Guardian.LeagueRelics.js). The horn is custom item 50001."
+    },
     "minion": {
       "league": 6, "key": "minion",
       "_data": "plugins/modes/data/league-minion.json: the Wiki's numbers and Zamorak items, each style's recorded looks (leaguerelics/Minion.LeagueRelics.js)."
@@ -512,7 +516,7 @@
           "relics": [
             { "key": "executioner", "name": "Executioner", "icon": 19, "description": "- Grants Sage's axe, a thrown weapon that executes targets below 20% of their hitpoints.", "grants": ["SAGES_AXE"], "requiresBank": true },
             { "key": "undying-retribution", "name": "Undying Retribution", "icon": 18, "description": "- Upon death your hitpoints and prayer are fully restored, and every enemy within three tiles takes up to 200% of your Prayer level in damage (50% for other players).<br><br>- Works wherever Retribution does, once every three minutes.", "grants": [] },
-            { "key": "guardian", "name": "Guardian", "icon": 20, "description": "- Grants the guardian horn, which summons a guardian thrall for 30 minutes that attacks with the style its target is weakest to.", "grants": [], "_missing": "The guardian horn is not in this cache." }
+            { "key": "guardian", "name": "Guardian", "icon": 20, "description": "- Grants the guardian horn, which summons a guardian thrall for 30 minutes that attacks with the style its target is weakest to.", "grants": [50001] }
           ]
         }
       ]
@@ -599,7 +603,7 @@
           "passive": "There are no passive unlocks for this tier.",
           "relics": [
             { "key": "specialist", "name": "Specialist", "icon": 20, "description": "- Special attacks cost 20% and have double accuracy.<br><br>- A missed special returns 10% energy, and killing an NPC restores 15%.", "grants": [] },
-            { "key": "guardian", "name": "Guardian", "icon": 21, "description": "- Grants the guardian horn, which summons a guardian thrall for 30 minutes that attacks with the style its target is weakest to.", "grants": [], "_missing": "The guardian horn is not in this cache." },
+            { "key": "guardian", "name": "Guardian", "icon": 21, "description": "- Grants the guardian horn, which summons a guardian thrall for 30 minutes that attacks with the style its target is weakest to.", "grants": [50001] },
             { "key": "last-stand", "name": "Last Stand", "icon": 22, "description": "- Damage that would reduce you to 0 hitpoints leaves you at 1 instead, boosts your combat stats to 255 and shields you for 16 ticks, once every three minutes or death.", "grants": [] }
           ]
         }

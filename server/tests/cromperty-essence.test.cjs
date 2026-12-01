@@ -173,7 +173,7 @@ test("Talk-to offers the transcript's claim choice, which hands out the day's es
   const { player } = actor(t);
   claimUpTo(player, "hard");
   const { greeting, options, pick } = talk(player);
-  assert.equal(greeting, "Hello there. My name is Cromperty. I am a Wizard, and an inventor.");
+  assert.equal(greeting, "Hello there. My name is Cromperty. I am a wizard, and an inventor.");
   assert.equal(options?.[0], "Claim free pure essence.", JSON.stringify(options));
   pick("Claim free pure essence.");
   assert.equal(spoken(player), "There you go, 150 free pure essence. Return tomorrow for some more.");

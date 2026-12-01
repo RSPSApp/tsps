@@ -345,6 +345,7 @@ function clawsAttacker(special) {
     getHitpoints: () => 99,
     isSpecialActivated: () => true,
     getCombatSpecial: () => special,
+    getCombat: () => ({ noteRecordedIn: () => {} }),
   };
   attacker.getAsPlayer = () => attacker;
   return attacker;

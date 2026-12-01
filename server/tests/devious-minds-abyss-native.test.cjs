@@ -61,7 +61,7 @@ function talk(f, id, x, y) {
 }
 async function nextLine(f) {
   const group = f.player.getPacketSender().getChatboxGroupId();
-  const child = ({ 231: 5, 217: 5, 229: 4 })[group];
+  const child = ({ 231: 5, 217: 5, 229: 4, 193: 0, 11: 4 })[group];
   assert.notEqual(child, undefined, `known owned dialogue group ${group}`);
   assert.equal(f.player.getPacketSender().isChatboxInterface(group), true);
   await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | child, childIndex: -1 }]);
@@ -146,6 +146,10 @@ test('actual Mage hand-in completes Abyss and permits the real Monk start', asyn
   const gate = PM.emitCanGainExperience(f.player, core.Skill.RUNECRAFTING, 1000);
   assert.notEqual(gate.allow, false); assert.equal(gate.multiplier, 1);
   assert.equal(talk(f, core.NpcIdentifiers.MAGE_OF_ZAMORAK_3, 3260, 3383), true);
+  // The rewards end on his topics menu.
+  const topics = await finish(f);
+  assert.ok(topics.options.some((text) => text === "I'd better be off."), JSON.stringify(topics.options));
+  await choose(f, topics.options.indexOf("I'd better be off.") + 1);
   assert.equal(await finish(f), null);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.SCRYING_ORB), 0);
   assert.equal(quest('enter_the_abyss').getStage(f.player), 4);

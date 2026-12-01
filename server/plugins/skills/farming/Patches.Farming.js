@@ -1243,7 +1243,10 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch with no health check.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES"]);
+// What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
+// Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
+const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);
 // Partially banked automatic harvests belong to this online session only.
 const AUTO_PENDING = new WeakMap();
 const AUTO_RUNNING = new WeakSet();
@@ -1281,7 +1284,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     if (!AUTO_TYPES.has(crop?.type) || WORK.get(player)?.patch === patch
         || !tracked.has(player) || AUTO_DISCONNECTED.has(player) || !autoEnabled(player)
         || farmFor(player) !== farm || farm.patches[key] !== state || state.status !== "grown" || state.lives !== expectedLives
-        || state.compost !== 3 || crop.produce <= 0
+        || state.compost !== autoTreatment(crop) || crop.produce <= 0
         || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < crop.seedCount) {
         cancelAuto(player, patch);
         return;
@@ -1290,7 +1293,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     while (state.lives > 0) {
         if (!tracked.has(player) || AUTO_DISCONNECTED.has(player) || !autoEnabled(player)
             || farmFor(player) !== farm || farm.patches[key] !== state || state.status !== "grown"
-            || state.crop !== crop.key || state.compost !== 3 || !Vault.eligible(crop.seed)
+            || state.crop !== crop.key || state.compost !== autoTreatment(crop) || !Vault.eligible(crop.seed)
             || Vault.held(farm, crop.seed) < crop.seedCount) {
             cancelAuto(player, patch);
             return;
@@ -1330,7 +1333,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     }
     cancelAuto(player, patch);
     const exhausted = () => farmFor(player) === farm && farm.patches[key] === state && state.crop === crop.key
-        && state.status === "grown" && state.lives === 0 && state.compost === 3;
+        && state.status === "grown" && state.lives === 0 && state.compost === autoTreatment(crop);
     const readyToReplant = () => {
         if (!exhausted() || !tracked.has(player) || AUTO_DISCONNECTED.has(player)
             || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < crop.seedCount) return false;
@@ -1354,7 +1357,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     const usedSeed = rules.keepSeed !== true;
     if (usedSeed) farm.vault[crop.seed] -= crop.seedCount;
     const plantedAt = Date.now();
-    farm.patches[key] = { ...Model.emptyPatch(plantedAt, farm), crop: crop.key, compost: 3,
+    farm.patches[key] = { ...Model.emptyPatch(plantedAt, farm), crop: crop.key, compost: autoTreatment(crop),
         plantedAt, plantedTick: Model.tickIndex(plantedAt, farm.offset),
         nextAt: Model.nextGrowth(plantedAt, Data.stageMinutes(crop, 0), farm.offset),
         diseaseFree: rules.diseaseFree === true, undying: rules.undying === true,

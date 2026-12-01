@@ -727,6 +727,38 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
+test("Overgrown: a vine patch with saltpetre is harvested into the bank and replanted with saltpetre, banked or not", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "GRAPES");
+  assert.ok(patch, "a vine patch");
+  const { player, state } = onlineFarmer(t, "autograpes", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Grape seed"), grapes = Data.itemId("Grapes"), saltpetre = Data.itemId("Saltpetre");
+  depositSeeds(player, seed, 3);
+  for (const id of [saltpetre, Data.itemId("Gardening trowel")]) player.getInventory().add(new Item(id), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: saltpetre, itemSlot: player.getInventory().getSlotForItemId(saltpetre) });
+  assert.equal(state.compost, 1, "the real saltpetre action");
+  plant(player, patch, seed);
+  assert.equal(state.status, "growing", "manual seed planting completed");
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
+  const skill = player.getSkillManager(), awardCalls = [], realAward = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, xpAmount) => { awardCalls.push([which, xpAmount]); return realAward(which, xpAmount); });
+  const crop = Data.CROPS.get("GRAPE");
+  Patches.advanceTime({ player, ms: 5 * 24 * 60 * 60 * 1000, handledBy: [] });
+  const next = farm.patches[Data.patchKey(patch)];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "GRAPE");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 1, "saltpetre again, from no banked stock");
+  const banked = bankAmount(player, grapes);
+  assert.ok(banked >= 1, "plain grapes banked");
+  assert.equal(bankAmount(player, Data.itemId("Zamorak's grapes")), 0, "never Zamorak's");
+  assert.equal(amount(player, saltpetre) + bankAmount(player, saltpetre), 0, "no saltpetre taken from the bank or the pack");
+  assert.deepEqual(awardCalls, [...Array(banked)].map(() => [Skill.FARMING, crop.harvest]).concat([[Skill.FARMING, crop.plant]]),
+    "one harvest award per grape banked, and the pending planting XP");
+});
+
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {
   mockScenery(t);
   farmingRandom();

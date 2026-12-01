@@ -658,8 +658,10 @@ export class SceneRaycaster {
                         const centerX = anchorWorldX + sizeX * 0.5;
                         const centerZ = anchorWorldY + sizeY * 0.5;
                         const groundY = this.sampleHeightAt(centerX, centerZ, level | 0);
-                        let entityX = (anchorWorldX << 7) + (sizeX << 6);
-                        let entityZ = (anchorWorldY << 7) + (sizeY << 6);
+                        const tileCenterX = (anchorWorldX << 7) + (sizeX << 6);
+                        const tileCenterZ = (anchorWorldY << 7) + (sizeY << 6);
+                        let entityX = tileCenterX;
+                        let entityZ = tileCenterZ;
                         const rawType = packedTypeRot & 0x3f;
                         const diagonalOffset =
                             rawType === LocModelType.WALL_DECORATION_DIAGONAL_OUTSIDE ||
@@ -695,12 +697,12 @@ export class SceneRaycaster {
                             ),
                         );
                         if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
-                            // SceneBuilder draws a second, opposite-facing model for shape 8.
+                            // SceneLocs draws shape 8's opposite face without the decoration offset.
                             const oppositeHit = this.intersectLocModel(
                                 ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
-                                entityX, entityZ, groundY,
+                                tileCenterX, tileCenterZ, groundY,
                                 this.animatedLocAt(map, locId, level,
-                                    entityX - (baseX << 7), entityZ - (baseY << 7), locType.id | 0),
+                                    tileCenterX - (baseX << 7), tileCenterZ - (baseY << 7), locType.id | 0),
                             );
                             if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {
                                 tHit = oppositeHit;

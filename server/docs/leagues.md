@@ -399,6 +399,9 @@ finished value, 12 (every Raging Echoes capture's login) or Leagues VI's 14 (243
   with the quest list mounted on Get Started (this client mounts journal tabs on their click).
   As captured, a login while it runs leaves the orbs (160) closed, and the end opens them again
   (`settings:restore-data-orbs`, which keeps them closed for a player who hid them).
+- **The central pact's buy:** the tree closes and comes back five ticks later with the last steps,
+  nothing in between (237/01098). The client reports that close, so the closed-screen check waits
+  `reopenWaitTicks` for the tree; the Demonic Pacts page returns only if it never reopens (ours).
 - **Stages** (Raging Echoes; Demonic Pacts adds 11-13 and finishes at 14): 0 the welcome page, Get
   Started (677:9) sets `league_3_has_seen_cutscene` and jumps to 3; 3 flashes the journal stone
   (`flashside` 3, OP1 armed on stone2 of every gameframe layout: 161:61, 164:54, 548:66) until it is

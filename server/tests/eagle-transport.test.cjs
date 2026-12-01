@@ -433,16 +433,23 @@ test('the pushed boulder goes back across the passage once nobody is left in the
   assert.deepEqual([npc.tile.getX(), npc.tile.getY()], [3419, 9564]);
   assert.deepEqual(clipped.map(([x, y]) => [x, y]), Common.data.boulder.tiles, 'its tiles block the passage again');
   assert.equal(unclipped.length, 4);
-  // A logout mid-push lets go of them, and the push sets nothing for them.
+  // A logout mid-push lets go of them and sends no varbit, but they are saved as past the boulder: once it has gone
+  // back, their relog on the eagles' side finds it pushed again rather than shutting them in.
   const quitter = fakePlayer(3420, 9563, 0);
+  const second = boulderNpc();
   Eyries.resetBoulder();
-  Eyries.pushBoulder({ player: quitter, npc: boulderNpc() });
+  Eyries.pushBoulder({ player: quitter, npc: second });
   assert.equal(quitter.blocked, true);
+  assert.equal(quitter.attributes[Eyries.DESERT_ATTRIBUTE], true, 'saved with the move');
   Common.cancelTravel({ player: quitter });
   assert.equal(quitter.blocked, false);
-  advance(6);
+  online = [];
+  advance(Common.data.boulder.endTicks + Common.data.boulder.resetCheckTicks + 1);
   assert.equal(quitter.varbits[3088], undefined);
   assert.equal(quitter.forced, null);
+  assert.equal(Eyries.boulder.pushed, false, 'gone back');
+  Eyries.boulderLogin({ player: quitter });
+  assert.equal(Eyries.boulder.pushed, true);
 });
 
 test('logging in past the boulder after a push finds it out of the way again, not shut in (relog)', () => {

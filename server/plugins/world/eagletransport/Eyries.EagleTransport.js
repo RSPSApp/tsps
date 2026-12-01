@@ -221,6 +221,9 @@ function slidePast(player) {
   movement.setBlockMovement?.(true);
   movement.reset?.();
   player.moveTo(to);
+  // Saved with the move, so a logout mid-push still counts as past the boulder (boulderLogin); the varbit is live's,
+  // sent as the push ends.
+  player.setAttribute(DESERT_ATTRIBUTE, true);
   const move = new core.ForceMovement(from, new core.Location(to.getX() - from.getX(), to.getY() - from.getY()),
     slide.startCycle, slide.endCycle, 0, -1);
   player.setForceMovement?.(move);
@@ -231,7 +234,6 @@ function slidePast(player) {
     player.__eagleTravelling = null;
     movement.setBlockMovement?.(false);
     player.performAnimation(new core.Animation(-1));
-    player.setAttribute(DESERT_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(ids.varbits.unblockedDesert, 1);
   });
 }
@@ -267,9 +269,10 @@ function findBoulder() {
 }
 
 /**
- * Logging in past the boulder after pushing it: live's eyrie is the player's own copy, so it would still be out of
- * the way. Here the one boulder may have gone back meanwhile, which would shut them in, so it is pushed again
- * (Ours). A player who came by eagle and never pushed it has the rope they came with.
+ * Logging in past the boulder, for a player who has pushed it: live's eyrie is the player's own copy, so it would
+ * still be out of the way. Here the one boulder may have gone back meanwhile, which would shut them in, so it is
+ * pushed again (Ours). The attribute is kept for good, so this also opens it for such a player who came by eagle
+ * this time, as anyone's push would; a player who has never pushed it stays on the eagles' side, as live.
  */
 function boulderLogin({ player }) {
   const { data } = Common;

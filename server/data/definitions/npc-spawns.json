@@ -30872,5 +30872,6 @@
   {"level":1,"name":"Ice block","x":1723,"y":9612,"id":13790,"wanderRadius":0,"source":"wiki"},
   {"level":1,"name":"Ice block","x":1720,"y":9611,"id":13790,"wanderRadius":0,"source":"wiki"},
   {"level":1,"name":"Ice block","x":1719,"y":9611,"id":13790,"wanderRadius":0,"source":"wiki"},
-  {"level":1,"name":"Ice block","x":1718,"y":9617,"id":13790,"wanderRadius":0,"source":"wiki"}
+  {"level":1,"name":"Ice block","x":1718,"y":9617,"id":13790,"wanderRadius":0,"source":"wiki"},
+  {"level":0,"name":"Antonia","x":1442,"y":2977,"id":13985,"source":"wiki"}
 ]

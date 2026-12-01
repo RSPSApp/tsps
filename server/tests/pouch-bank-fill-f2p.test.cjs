@@ -70,8 +70,10 @@ test("a free world refuses the bank screen's Fill on an essence pouch", (t) => {
   // hooks stay registered, so this test runs last.
   require("../plugins/modes/FreeToPlay.plugin.js").register(PM.createApi("FreeToPlayTest"));
   const f = crafter(t);
+  const typed = [];
+  t.mock.method(f.p.getPacketSender(), "sendTypedMessage", (type, text) => { typed.push([type, text]); return f.p.getPacketSender(); });
   const event = bankFill(f);
   assert.equal(event.handled, true);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PURE_ESSENCE), 5, "no essence goes in");
-  assert.ok(f.messages.includes("To use this item please login to a members' world."), f.messages.join(" | "));
+  assert.deepEqual(typed.filter(([type]) => type === 4), [[4, "To use this item please login to a members' server."]], f.messages.join(" | "));
 });

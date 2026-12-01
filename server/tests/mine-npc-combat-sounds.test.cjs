@@ -82,13 +82,13 @@ test("another player's hits and kills count for no NPC: their sounds go to that 
 
 test('a sound the server already sends is left out, a number in a comment or string beside "sound" is not', () => {
   // 4198: plugins/npcs/data/basilisk-knights.json lists it under a "sounds" key.
-  // 500: only "1,500 coins" in The Writings on the Wall's dialogue (and 451 in a capture note in
-  // Wilderness.Agility.js) sit near the word "sound".
+  // 500: only "1,500 coins" in The Writings on the Wall's dialogue (and 449 in a capture note in
+  // Wilderness.Agility.js; its neighbour 451 is a real send, Mage Arena's death sound) sit near the word "sound".
   const lines = fight().map((line) => line.replace('dark_beast_hit (391)', '4198').replace('dark_beast_attack (389)', '500')
-    .replace('[synth_sound] id=390, delay=0', '[synth_sound] id=451'));
+    .replace('[synth_sound] id=390, delay=0', '[synth_sound] id=449'));
   const { status, stderr, npcs } = mine(lines);
   assert.equal(status, 0, stderr);
-  assert.deepEqual(npcs['4005'], { attack: [[500, 0]], death: [[451, 0]] });
+  assert.deepEqual(npcs['4005'], { attack: [[500, 0]], death: [[449, 0]] });
 });
 
 test('a sound only quest scenes play, or a boss plugin plays for one NPC, stays for the NPCs that make it', () => {

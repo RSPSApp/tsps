@@ -1491431,7 +1491431,7 @@
                 },
                 {
                   "type": "choice",
-                  "prompt": "Start The Tribal Totem quest?",
+                  "prompt": "Start the Tribal Totem quest?",
                   "options": [
                     {
                       "text": "Yes.",
@@ -1491510,7 +1491510,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-be4c55c932714f8d"
+                      "branch": "jump-97568d044148d273"
                     }
                   ]
                 }
@@ -1491539,7 +1491539,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-bd61f81f0ab8e8bb"
+                      "branch": "jump-5c233c503a4321d3"
                     }
                   ]
                 }
@@ -1491711,7 +1491711,7 @@
         {
           "type": "line",
           "speaker": "Wizard Cromperty",
-          "text": "Hello there. My name is Cromperty. I am a Wizard, and an inventor.",
+          "text": "Hello there. My name is Cromperty. I am a wizard, and an inventor.",
           "speaker_ids": [
             8480,
             8481
@@ -1491968,10 +1491968,10 @@
               ]
             },
             {
-              "text": "Can you teleport me to the Rune Essence?",
+              "text": "Can you teleport me to the Rune Essence Mine?",
               "steps": [
                 {
-                  "player": "Can you teleport me to the Rune Essence?"
+                  "player": "Can you teleport me to the Rune Essence Mine?"
                 },
                 {
                   "presentation": "overhead",
@@ -1492208,7 +1492208,7 @@
       ]
     },
     "branches": {
-      "jump-be4c55c932714f8d": [
+      "jump-97568d044148d273": [
         {
           "type": "line",
           "speaker": "Kangai Mau",
@@ -1492230,7 +1492230,7 @@
         },
         {
           "type": "choice",
-          "prompt": "Start The Tribal Totem quest?",
+          "prompt": "Start the Tribal Totem quest?",
           "options": [
             {
               "text": "Yes.",
@@ -1492286,7 +1492286,7 @@
           ]
         }
       ],
-      "jump-bd61f81f0ab8e8bb": [
+      "jump-5c233c503a4321d3": [
         {
           "type": "line",
           "speaker": "Kangai Mau",
@@ -1492327,7 +1492327,7 @@
         },
         {
           "type": "choice",
-          "prompt": "Start The Tribal Totem quest?",
+          "prompt": "Start the Tribal Totem quest?",
           "options": [
             {
               "text": "Yes.",
@@ -1522624,6 +1522624,62 @@
                   "speaker_ids": [
                     3480
                   ]
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has a beer:",
+                  "id": "vampyre-slayer:beer-in-hand",
+                  "steps": [
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Alright, here you go.",
+                          "steps": [
+                            {
+                              "player": "Alright, here you go."
+                            },
+                            {
+                              "type": "message",
+                              "text": "You give a beer to Dr Harlow.",
+                              "id": "BokFvm"
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Dr Harlow",
+                              "text": "Cheersh, matey...",
+                              "speaker_ids": [
+                                3480
+                              ]
+                            },
+                            {
+                              "player": "Now, about Count Draynor..."
+                            },
+                            {
+                              "type": "call",
+                              "branch": "harlow-stake"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "No. I think you've had enough.",
+                          "steps": [
+                            {
+                              "player": "No. I think you've had enough."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Dr Harlow",
+                              "text": "No help for yoush then.",
+                              "speaker_ids": [
+                                3480
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             },
@@ -1522692,264 +1522748,8 @@
                   "player": "Now, about Count Draynor..."
                 },
                 {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Yesh, Count Draynor! The evil nashty vampyre that no one's ever sheen! Every nowsh and then, some adventurer... theysh go and try to kill him, but none of 'em ever comesh back.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "You want to havesh a go? Then don't be likesh them! Be prepared! Vampyres... Theysh hard to kill. Some... maybe imposhible.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "player": "So how do I make sure I'm prepared?"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Most vampyres regenerate. Yoush need to stop them. I knowsh a few ways, but the easiest ish a stake. Here, You can havesh thish one.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "type": "message",
-                  "text": "Dr Harlow hands you a stake.",
-                  "id": "jJK9QV"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Takesh that to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive the stake in! Mosht general stores have them.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "player": "Garlic? Hmm... I'll see if Morgan knows where I can get some."
-                },
-                {
-                  "type": "choice",
-                  "options": [
-                    {
-                      "text": "You said no one's ever seen Count Draynor?",
-                      "steps": [
-                        {
-                          "player": "You said no one's ever seen Count Draynor?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "No, butsh every now and then someonesh tried to kill him.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "But they've never come back? Meaning someone or something killed them most likely. Presumably Count Draynor?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Yesh, I'd say so.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "So why does he never leave his manor?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Who knowsh. Most likely he's grown too weak to do ssho.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "Weak? So he shouldn't be too hard to kill then?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Even a weak vampyre ish very dangerous. Just go ashk those other adventurers thatsh never came back.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "type": "choice",
-                          "options": [
-                            {
-                              "text": "What do I need to do again?",
-                              "steps": [
-                                {
-                                  "player": "What do I need to do again?"
-                                },
-                                {
-                                  "type": "line",
-                                  "speaker": "Dr Harlow",
-                                  "text": "Go to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive that stake I gave you in! Mosht general stores have them.",
-                                  "speaker_ids": [
-                                    3480
-                                  ]
-                                },
-                                {
-                                  "type": "line",
-                                  "speaker": "Dr Harlow",
-                                  "text": "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic.",
-                                  "speaker_ids": [
-                                    3480
-                                  ]
-                                },
-                                {
-                                  "player": "Garlic? Hmm... I'll see if Morgan knows where I can get some."
-                                },
-                                {
-                                  "type": "jump",
-                                  "reference": "other",
-                                  "id": "97n8f_"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "So you were once a proper vampyre hunter?",
-                              "steps": [
-                                {
-                                  "type": "jump",
-                                  "id": "XZpCok",
-                                  "steps": [
-                                    {
-                                      "type": "call",
-                                      "branch": "jump-a9dda60e951d81d5"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "text": "I'd best get going.",
-                              "steps": [
-                                {
-                                  "type": "jump",
-                                  "id": "aZFS0Y",
-                                  "steps": [
-                                    {
-                                      "type": "call",
-                                      "branch": "jump-566892e7ad89097f"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "text": "So you were once a proper vampyre hunter?",
-                      "steps": [
-                        {
-                          "player": "So you were once a proper vampyre hunter?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Yesh! I travelled their homeland to the easht. Morytania! I killed lotsh of vampyres over there!",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "What was the most dangerous vampyre you killed?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Dangerous? Oh, well... Ish never killed one of the really dangerous ones.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "Why not?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Can't. Theysh too strong. Nothing cansh hurt them.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "Oh... But what if Count Draynor's like that?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Yoush don't get many vampyres around here. Pretty much none, actshually. There's speshial magic that stops them coming over here. Any that are here... theysh weak... and trapped.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "So how come you've never tried to kill him yourself?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Why bother? Hesh not killed anyone in a long time, so no one really caresh about him that much, apart from the odd adventurer thatsh looking to prove themshelves.",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        },
-                        {
-                          "player": "I see. Fair enough."
-                        },
-                        {
-                          "type": "choice",
-                          "options": []
-                        },
-                        {
-                          "type": "jump",
-                          "reference": "other",
-                          "id": "eu9wZz"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "I'd best get going.",
-                      "steps": [
-                        {
-                          "player": "I'd best get going."
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Dr Harlow",
-                          "text": "Good luck, matey...",
-                          "speaker_ids": [
-                            3480
-                          ]
-                        }
-                      ]
-                    }
-                  ]
+                  "type": "call",
+                  "branch": "harlow-stake"
                 }
               ],
               "id": "tv8Coj"
@@ -1523206,6 +1523006,37 @@
           "text": "Congratulations! Quest complete!",
           "id": "iMe5Cd"
         }
+      ],
+      "dr-harlow-after-giving-the-beer": [
+        {
+          "player": "So, about Count Draynor..."
+        },
+        {
+          "type": "call",
+          "branch": "harlow-stake"
+        }
+      ],
+      "dr-harlow-using-a-beer-on-him": [
+        {
+          "type": "message",
+          "text": "You give a beer to Dr Harlow.",
+          "id": "BokFvm"
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "Cheersh, matey...",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "player": "Now, about Count Draynor..."
+        },
+        {
+          "type": "call",
+          "branch": "harlow-stake"
+        }
       ]
     },
     "branches": {
@@ -1523288,12 +1523119,35 @@
         },
         {
           "type": "choice",
-          "options": []
-        },
-        {
-          "type": "jump",
-          "reference": "other",
-          "id": "eu9wZz"
+          "options": [
+            {
+              "text": "What do I need to do again?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-9016d2a06deabfb0"
+                }
+              ]
+            },
+            {
+              "text": "You said no one's ever seen Count Draynor?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-2fdc12bcf4bee37c"
+                }
+              ]
+            },
+            {
+              "text": "I'd best get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-566892e7ad89097f"
+                }
+              ]
+            }
+          ]
         }
       ],
       "jump-566892e7ad89097f": [
@@ -1523336,9 +1523190,36 @@
           "player": "Garlic? Hmm... I'll see if Morgan knows where I can get some."
         },
         {
-          "type": "jump",
-          "reference": "other",
-          "id": "97n8f_"
+          "type": "choice",
+          "options": [
+            {
+              "text": "You said no one's ever seen Count Draynor?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-2fdc12bcf4bee37c"
+                }
+              ]
+            },
+            {
+              "text": "So you were once a proper vampyre hunter?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-a9dda60e951d81d5"
+                }
+              ]
+            },
+            {
+              "text": "I'd best get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-566892e7ad89097f"
+                }
+              ]
+            }
+          ]
         }
       ],
       "jump-2fdc12bcf4bee37c": [
@@ -1523393,31 +1523274,8 @@
               "text": "What do I need to do again?",
               "steps": [
                 {
-                  "player": "What do I need to do again?"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Go to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive that stake I gave you in! Mosht general stores have them.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "type": "line",
-                  "speaker": "Dr Harlow",
-                  "text": "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic.",
-                  "speaker_ids": [
-                    3480
-                  ]
-                },
-                {
-                  "player": "Garlic? Hmm... I'll see if Morgan knows where I can get some."
-                },
-                {
-                  "type": "jump",
-                  "reference": "other",
-                  "id": "97n8f_"
+                  "type": "call",
+                  "branch": "jump-9016d2a06deabfb0"
                 }
               ]
             },
@@ -1523448,6 +1523306,91 @@
                       "branch": "jump-566892e7ad89097f"
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "harlow-stake": [
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "Yesh, Count Draynor! The evil nashty vampyre that no one's ever sheen! Every nowsh and then, some adventurer... theysh go and try to kill him, but none of 'em ever comesh back.",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "You want to havesh a go? Then don't be likesh them! Be prepared! Vampyres... Theysh hard to kill. Some... maybe imposhible.",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "player": "So how do I make sure I'm prepared?"
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "Most vampyres regenerate. Yoush need to stop them. I knowsh a few ways, but the easiest ish a stake. Here, You can havesh thish one.",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "type": "message",
+          "text": "Dr Harlow hands you a stake.",
+          "id": "jJK9QV"
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "Takesh that to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive the stake in! Mosht general stores have them.",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Dr Harlow",
+          "text": "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic.",
+          "speaker_ids": [
+            3480
+          ]
+        },
+        {
+          "player": "Garlic? Hmm... I'll see if Morgan knows where I can get some."
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "You said no one's ever seen Count Draynor?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-2fdc12bcf4bee37c"
+                }
+              ]
+            },
+            {
+              "text": "So you were once a proper vampyre hunter?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-a9dda60e951d81d5"
+                }
+              ]
+            },
+            {
+              "text": "I'd best get going.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "jump-566892e7ad89097f"
                 }
               ]
             }
@@ -1592818,7 +1592761,7 @@
     "variants": {
       "standard-dialogue": [
         {
-          "npc": "Hello there. My name is Cromperty. I am a Wizard, and an inventor."
+          "npc": "Hello there. My name is Cromperty. I am a wizard, and an inventor."
         },
         {
           "type": "choice",

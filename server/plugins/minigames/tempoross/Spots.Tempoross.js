@@ -15,8 +15,10 @@
  * minigame are not destroyed when cooked"; the extra jumping fish gets its own roll.
  * Wiki (Crystal harpoon): a charge is used for every fish caught and, at Tempoross, "when
  * harpooning the Spirit Pool"; an empty one turns inactive and works as a dragon harpoon.
- * Captures 552, 1858 and 3275 show pool damage rolls of 8-12, including at Fishing 40-42, and
- * scatter messages every two ticks with Animal Wrangler's one-tick faster fishing pace.
+ * Captures 552, 1858 and 3275 show pool damage rolls of 8-12, including at Fishing 40-42. Normal-
+ * world captures 1001559 and 1001832 show four-tick pool scatters. League captures show two ticks;
+ * Animal Wrangler's one-tick reduction yields three from that base, so the extra reduction is
+ * unexplained.
  */
 
 const Shared = require("./Shared.Tempoross");

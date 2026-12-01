@@ -213,9 +213,10 @@ here; this is an approximation, not the exact OSRS formula.
 The captured fights ran the Raging Echoes relic that makes fishing attempts 1 tick faster and
 cooks half the catch, so their fishing is quicker than on a normal world:
 - **Harpooning harpoonfish:** a roll every 3 ticks (captured every 2, one faster).
-- **Spirit pool:** the captures show a scatter every 2 ticks with Animal Wrangler's Echo harpoon.
-  Its one-tick fishing speedup implies a 3-tick base pace; the Wiki's run-energy text says
-  "3% every four ticks," so the base action interval is inferred from the recorded relic pace.
+- **Spirit pool:** normal-world captures 1001559 and 1001832 show a scatter every 4 ticks, matching
+  the Wiki's "3% every four ticks" run-energy timing. League captures 552, 1858 and 3275 show a
+  scatter every 2 ticks. Animal Wrangler's one-tick speedup predicts a 3-tick interval from the
+  4-tick base, leaving the League's additional reduction to 2 ticks unexplained and unmodeled.
 - **Cooking at the shrine:** every 3 ticks (capture and the Wiki's 3-tick harpoonfish).
 - **Filling a crate:** a fish every 2 ticks (capture; no relic touches it).
 

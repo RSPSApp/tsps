@@ -50,18 +50,22 @@ function player(boss) {
     isPlayer:()=>true,isNpc:()=>false,getAsPlayer:()=>p,getLocation:()=>p.at,getPrivateArea:()=>p.area,
     getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),moveTo:at=>p.at=at,setLocation:at=>p.at=at,
     getHitpoints:()=>99,isRegistered:()=>true,sendMessage:text=>p.messages.push(text),getPacketSender:()=>({sendConfig(){}}),
-    slayer:99,getSkillManager:()=>({getMaxLevel:()=>p.slayer})};
+    slayer:99,getSkillManager:()=>({getMaxLevel:()=>p.slayer}),boxes:0,getDialogueManager:()=>({startDialogues(){p.boxes++}})};
   return p;
 }
 function emit(name, event) {
   events.push({name,event});
   if(name==='echo-boss:claim') { if(!denied) event.token=`token-${++token}`; return; }
+  if(name==='echo-boss:validate') { event.valid=!denied; return; }
   // Stands in for EchoBosses dressing the normal boss: per-instance HP, speed and max hit.
   // As Sessions does, only the first dressing sets the hitpoints; a form change keeps the damage.
   if(name==='echo-boss:configure') { configured.push({boss:event.boss,role:event.role,id:event.npc.getId()});
     const fresh=!event.npc.dressed;event.npc.dressed=true;event.npc.profile={hp:event.boss==='dagannoth-kings'?1800:900,speed:7,max:61};if(fresh)event.npc.hp=event.npc.profile.hp;
     event.maxHits=[{label:'melee',maxHit:38},{label:'ranged',maxHit:35},{label:'magic',maxHit:49}];event.configured=true;return; }
   for(const fn of hooks.get(name)??[])fn(event);
+  // Echo Cerberus lets the player in after the winch's passage, shows the box again, and brings her in
+  // the tick after the player's first input closes it (this player's box closes at once): run each step now.
+  if(name==='echo-boss:start'&&event.boss==='cerberus') for(let step=0;step<6&&tasks.length;step++){for(const task of tasks.splice(0))task.execute();event.player.area?.process?.(event.player);}
 }
 const attach = (name,fn) => hooks.set(name,[...(hooks.get(name)??[]),fn]);
 const core={...base,PrivateArea:Area,TaskManager:{submit:task=>tasks.push(task)},
@@ -90,17 +94,21 @@ for(const boss of Object.keys(controllers))test(`${boss}: spawns the normal boss
   for(const npc of bosses) {assert.equal(npc.area,p.area);assert.equal(npc.__skipDefaultRespawn,true);assert.equal(npc.hp,boss==='dagannoth-kings'?1800:900);
     const Method=normal[boss].method(npc);assert.ok(Method);assert.equal(new Method().attackSpeed(npc),7,'the per-instance Echo attack speed');}
   if(boss==='cerberus') {
-    const fight=session.arena.fight;assert.equal(fight.nextSpecial(()=>.99),'triple','the normal first attack is retained');
-    fight.summonSouls(p);assert.equal(spawned.length,4);assert.ok(spawned.every(npc=>npc.area===session.area),'summoned souls stay private');
-    assert.ok(objects.every(object=>object.getPrivateArea()===session.area),'firewall belongs to the instance');
+    const fight=session.fight;assert.ok(fight,'the Echo fight runs on its own tick task');assert.equal(session.arena.fight,null,'not the normal fight');
+    assert.deepEqual(new (normal[boss].method(bosses[0]))().hits(bosses[0],p),[],'none of the normal Cerberus hits');
+    fight.howl();assert.equal(spawned.length,4);assert.ok(spawned.every(npc=>npc.area===session.area),'summoned souls stay private');
+    assert.ok(objects.length>0&&objects.every(object=>object.getPrivateArea()===session.area),'firewall belongs to the instance');
   }
 });
 for(const boss of Object.keys(controllers))test(`${boss}: rejection/spawn failure releases safely without completion`,()=>{
   const p=player(boss);denied=true;emit('echo-boss:start',{player:p,boss});assert.equal(spawned.length,0);assert.equal(p.area,null);
   denied=false;spawnFailure=true;emit('echo-boss:start',{player:p,boss});
-  assert.equal(controllers[boss]._test.sessions.size,0);assert.equal(p.area,null);
+  // Cerberus spawns after the player is inside: her failure puts them out and destroys the instance.
+  assert.equal(controllers[boss]._test.sessions.size,0);assert.ok(p.area===null||p.area.isDestroyed());
   assert.equal(events.filter(row=>row.name==='echo-boss:release').length,1);
   assert.equal(events.some(row=>row.name==='echo-boss:completed'),false);
+  // Cerberus: the winch's box and the one after the move; she failed to appear after that.
+  if(boss==='cerberus')assert.equal(p.boxes,2,'the two entry boxes, none after the failed appearance');
 });
 test('Echo Cerberus needs 91 Slayer (the cache\'s leagues_echo_cerberus row) but no task',()=>{
   const p=player('cerberus');p.slayer=90;emit('echo-boss:start',{player:p,boss:'cerberus'});

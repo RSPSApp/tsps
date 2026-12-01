@@ -177,7 +177,7 @@ test("deeds the content announces: gnomeball, the gemstone crab, the throne, a m
   emit("hunter:barehand-caught", { player, name: "ruby harvest" });
   assert.deepEqual(done(player), [23, 32]);
   emit("construction:furniture-built", { player, key: "DEMONIC_THRONE" });
-  emit("construction:item-stored", { player, hotspot: "CAPE_RACK", itemId: 9747 });
+  emit("construction:item-stored", { player, hotspot: "CAPE_RACK", itemId: 9808 }); // the trimmed Woodcutting cape, "Woodcut. cape(t)"
   emit("hunter:barehand-caught", { player, name: "moonlight moth" });
   assert.deepEqual(done(player), [23, 29, 32, 43, 44]);
 });
@@ -194,6 +194,12 @@ test("each awakened boss sets its own part of the four", () => {
   assert.deepEqual(Common.completedIds(player), ["grid-35-2"]);
   for (const task of tasks) Complete.complete(player, task.id);
   assert.deepEqual(done(player), [35]);
+});
+
+test("the Zulrah tile takes the loaded blowpipes, the Drygore one too", () => {
+  const { weapons } = FILE.tiles.find((entry) => entry.tile === 12).trigger;
+  const names = weapons.map((id) => CacheDefinitions.getItem(id).name);
+  assert.deepEqual(names, ["Toxic blowpipe", "Drygore blowpipe"]);
 });
 
 test("a tile's kill completes it by name, or by the cache's NPC id", () => {

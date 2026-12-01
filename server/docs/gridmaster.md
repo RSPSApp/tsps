@@ -37,7 +37,7 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
   the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
-  column rewards, the tile banner, and the claim flow (bank for items, a warning for quests).
+  column rewards, the tile banner, and the claim flow (bank for items, a warning for quests, which complete with their prerequisites from the cache's quest table).
 - **Tiles**: 48 complete from game events through the league task engine
   (`data/tile-triggers.json`); the 49th is the tutorial.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
@@ -74,5 +74,7 @@ https://rsprox.net/database). They carry account details: record facts only (age
   live reads whole minutes, or something as lenient; one recording.
 - A rare drop tile completes when the item is obtained; only Vorkath's also asks where from.
 - The Barrows tile accepts any Barrows piece worn.
+- Stricter than the Wiki's guide: the blowpipe tile wants the blowpipe on Zulrah's final blow, where the
+  guide only wants it equipped before the loot appears.
 - The four Awakened bosses count through their combat achievements.
 - The chaos altar and Wizards' Tower areas are this server's bounds around the Wiki's points.

@@ -196,15 +196,16 @@ function inHouse(player, house, furniture) {
     && house.save.rooms.flat(2).some(room => Object.values(room?.furnitureByLocation ?? {}).includes(furniture));
 }
 
-/**
- * Stores the item in `slot`: "stored", or why not ("wrong" item, the furniture's "limit", or
- * "refused" for anything else, an Ultimate's duplicate among them).
- */
 /** `construction:item-stored` { player, hotspot, itemId }: an item put into a piece of storage. */
 function announceStored(player, furniture, itemId) {
   api?.emitCustomEvent?.("construction:item-stored", { player, hotspot: furniture.hotspotKey, itemId });
   return "stored";
 }
+
+/**
+ * Stores the item in `slot`: "stored", or why not ("wrong" item, the furniture's "limit", or
+ * "refused" for anything else, an Ultimate's duplicate among them).
+ */
 function depositSlot(player, house, furniture, slot) {
   if (!inHouse(player, house, furniture)) return "refused";
   const inventory = player.getInventory();

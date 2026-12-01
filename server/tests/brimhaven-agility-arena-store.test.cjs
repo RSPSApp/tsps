@@ -172,8 +172,16 @@ test("without a ticket the XP row refuses and pays nothing", async (t) => {
 test("vouchers buy the herbs noted at the Wiki's prices", async (t) => {
   const f = shopper(t, [[Items.BRIMHAVEN_VOUCHER, 13]]);
   f.trade();
+  const bought = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => {
+    if (name === "omnishop:bought") bought.push([payload.shop, payload.itemId]);
+    return emit(name, payload);
+  });
   await f.buy(ENTRY.TOADFLAX);
   await f.buy(ENTRY.SNAPDRAGON);
+  // Pirate Jackie's snapdragon is what the league's "Buy a Snapdragon From Pirate Jackie the Fruit" reads (rsprox 1102).
+  assert.deepEqual(bought.map(([shop]) => shop), ["agilityarena_rewards_newshop", "agilityarena_rewards_newshop"]);
   assert.equal(f.amount(Items.BRIMHAVEN_VOUCHER), 0, "3 + 10 vouchers");
   assert.equal(f.amount(core.ItemDefinition.forId(obj("toadflax")).getNoteId()), 1);
   assert.equal(f.amount(core.ItemDefinition.forId(obj("snapdragon")).getNoteId()), 1);

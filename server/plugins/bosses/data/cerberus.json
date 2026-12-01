@@ -78,6 +78,7 @@
     "maxHit": 23,
     "attackSpeed": 6,
     "attackDistance": 10,
+    "echoReach": 64,
     "tripleEvery": 10,
     "tripleSpacing": 2,
     "souls": {
@@ -106,6 +107,94 @@
       "_lasts": "unsourced: the Wiki says only that the pools dissipate after a few seconds"
     },
     "skipChance": 0.1
+  },
+  "echo": {
+    "_": "Echo Cerberus (Leagues VI): the Wiki's Cerberus (Echo) page for every value it states, the Leagues V recordings for ids, ticks, tiles and projectiles (docs/echo-cerberus.md), Leagues VI graphics.",
+    "slayerLevel": 91,
+    "names": {
+      "seqs": {
+        "wake": "cerberus_idle_to_stand",
+        "ranged": "cerberus_attack_range",
+        "melee": "cerberus_bite",
+        "spray": "cerberus_special_attack_spray",
+        "howl": "cerberus_howl",
+        "winch": "human_turn_iron_winch",
+        "soulRanged": "spectre_ghost_range_attack",
+        "soulMagic": "spectre_ghost_mage_attack"
+      },
+      "spotanims": {
+        "magic": "leagues_6_hh_hellfire_burst",
+        "magicHit": "leagues_6_hh_hellfire_hit",
+        "ranged": "leagues_6_hh_bone_ball_spin",
+        "rangedHit": "leagues_6_hh_bone_ball_burst",
+        "flame": "leagues_6_cerberus_special_attack_flame",
+        "pool": "leagues_6_fire_liquid",
+        "soulRanged": "black_dart_travel",
+        "soulMagic": "firestrike_travel",
+        "soulMagicHit": "firestrike_impact",
+        "soulMelee": "leagues_6_spectre_melee_proj",
+        "soulGone": "smokepuff"
+      }
+    },
+    "entry": { "message": "You enter the Firey Dungeon.", "moveTicks": 2, "appearAfterClose": 1 },
+    "_entry": "Recorded, 7 of 7 entries: the player is moved 2 ticks after Yes; a tick later the box shows again as the screen fades in. Both stay until the player's first input (a click elsewhere closes them that tick, Continue the tick after), and she and the fire wall appear the tick after they close.",
+    "respawn": { "afterDespawn": 20 },
+    "_respawn": "Recorded, 3 of 3 kills: a new sitting Cerberus, dressed, and the fire wall 20 ticks after she despawns, to a player still in the arena.",
+    "spawnFromEntry": [-2, 22],
+    "wake": { "firstCheck": 12, "every": 4, "standTicks": 3, "firstAttack": 1 },
+    "attackTicks": 6,
+    "afterSprayTicks": 8,
+    "afterHowlTicks": 12,
+    "styles": ["magic", "ranged", "melee"],
+    "cycleAttacks": 8,
+    "sprayAt": [4, 8],
+    "halfHealthSummon": 0.5,
+    "launch": { "ring": [[0, 0], [2, 0], [4, 0], [4, 2], [4, 4], [2, 4], [0, 4], [0, 2]], "magic": 1, "ranged": -1, "flames": [1, -1] },
+    "_launch": "The tiles her heads shoot from: `ring` is her south-west, south, south-east, east, north-east, north, north-west and west edge tiles (from her south-west). She faces the player's tile in one of the eight directions from her middle; each head is that ring tile moved `magic`/`ranged`/`flames` steps round the ring. Recorded fits: magic 41 of 42, flames 56 of 58, ranged 26 of 35.",
+    "projectiles": {
+      "magic": { "delay": 60, "perTile": 30, "angle": 16, "progress": 32, "startHeight": 64, "endHeight": 31 },
+      "ranged": { "delay": 30, "perTile": 30, "angle": 16, "progress": 32, "startHeight": 64, "endHeight": 31, "hitHeight": 5 }
+    },
+    "spray": {
+      "say": "Grrrrrrrrr",
+      "sound": 3714,
+      "soundRange": 8,
+      "reach": 5,
+      "firstOrder": ["N", "E", "W", "S"],
+      "flight": { "delay": 20, "end": 60, "angle": 100, "progress": 0, "startHeight": 32, "endHeight": 0 },
+      "flameTicks": 2,
+      "flameStep": 10,
+      "poolDelays": [[2, 0, 30], [3, 1, 10], [3, 2, 20], [4, 3, 0], [4, 4, 10], [4, 5, 20]],
+      "hitTicks": 4,
+      "hitDamage": 50,
+      "standDamage": 13,
+      "lasts": 200
+    },
+    "howl": {
+      "say": "Aaarrrooooooo",
+      "sound": 1736,
+      "soundRange": 12,
+      "howls": 3,
+      "every": 2,
+      "spawn": [[1, 17], [2, 17], [3, 17]],
+      "stops": [6, 7, 8],
+      "firstAttack": 14,
+      "soulEvery": 2,
+      "waveEvery": 8,
+      "backAfter": 3,
+      "goneAfter": 41,
+      "chatFirst": 11,
+      "chatEvery": [5, 7],
+      "chat": ["I obey.", "Join us.", "Steal your soul."],
+      "damage": 30,
+      "goneSound": 274,
+      "goneSoundRange": 6,
+      "flight": {
+        "ranged": { "delay": 30, "perTile": 10, "angle": 40, "progress": 0, "startHeight": 30, "endHeight": 25 },
+        "magic": { "delay": 30, "perTile": 10, "angle": 40, "progress": 0, "startHeight": 30, "endHeight": 25, "hitHeight": 100 },
+        "melee": { "delay": 0, "perTile": 15, "angle": 50, "progress": 50, "startHeight": 25, "endHeight": 25 }
+      }
+    }
   },
   "kill": {
     "killCountVarp": 1525,

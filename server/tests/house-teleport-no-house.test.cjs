@@ -2,6 +2,9 @@
 // Teleport to House with no house went to Rimmington and spent its runes. It is now refused first with the house
 // tablet's line, spending nothing; with a house it still casts. Its "Outside" option (op2) took the player inside
 // (issue 3870); it now lands at the house portal in the house's town, whatever the house's teleport setting.
+// Cast went by way of the spell's fixed Rimmington, so a Demonic Pacts character (Rimmington's Asgarnia locked) was
+// refused "You haven't unlocked that area yet." wherever the house was; it now goes by the house's own portal, as the
+// tablet and Outside do.
 // Real engine: every plugin loaded, a real Player, the spell cast by a native widget_action packet.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -121,4 +124,27 @@ test("Inside the house Home Sweet Home plays and unlocks, whatever played outsid
   assert.equal(core.Music.trackNames()[Instance().HOME_SWEET_HOME_TRACK], "Home Sweet Home");
   assert.ok(f.messages.some((message) => message.includes("You have unlocked a new music track:") && message.includes("Home Sweet Home")), f.messages.join(" | "));
   assert.deepEqual(await songs(), [], "and keeps playing");
+});
+
+test("A Demonic Pacts character's Cast goes by the house's own town, not the spell's Rimmington", async (t) => {
+  const ALDARIN = 13, RIMMINGTON = 1;
+  const league = (location) => {
+    const f = actor(t, true);
+    f.p.setProfile("league");
+    f.p.setAttribute("league:type", 6);
+    f.p.setAttribute("league:areas", [21]); // Varlamore only: Asgarnia (Rimmington) locked
+    const saved = f.p.getAttribute("construction:house");
+    saved.location = location;
+    saved.teleportOutside = false;
+    return f;
+  };
+  const aldarin = league(ALDARIN);
+  await cast(aldarin, 1);
+  assert.equal(aldarin.messages.includes("You haven't unlocked that area yet."), false, aldarin.messages.join(" | "));
+  assert.equal(Instance().PlayerHouseInstance.isAllocationLocation(aldarin.p.getLocation()), true, "taken inside");
+
+  const rimmington = league(RIMMINGTON);
+  await cast(rimmington, 1);
+  assert.ok(rimmington.messages.includes("You haven't unlocked that area yet."), rimmington.messages.join(" | "));
+  assert.equal(rimmington.p.getInventory().getAmount(563), 1, "a house in a locked area is refused, no rune spent");
 });

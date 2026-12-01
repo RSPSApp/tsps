@@ -690,6 +690,8 @@ module.exports = function registerRegicideQuest(api) {
     ));
     // The arrows aim at the far side, where the step lands.
     if (snagged) fireArrowTrap(player, location);
+    // A snag still crosses, but is no successful hop.
+    else api.emitCustomEvent("regicide:trap-passed", { player, trap: "tripwire" });
   }
 
   function leafTrapBounds(event) {
@@ -766,6 +768,7 @@ module.exports = function registerRegicideQuest(api) {
       return;
     }
     player.moveTo(new Location(x, y, pz));
+    api.emitCustomEvent("regicide:trap-passed", { player, trap: label.toLowerCase() });
   }
 
   function jumpLeaves(event) {

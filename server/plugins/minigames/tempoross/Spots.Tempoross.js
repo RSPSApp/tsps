@@ -15,6 +15,10 @@
  * minigame are not destroyed when cooked"; the extra jumping fish gets its own roll.
  * Wiki (Crystal harpoon): a charge is used for every fish caught and, at Tempoross, "when
  * harpooning the Spirit Pool"; an empty one turns inactive and works as a dragon harpoon.
+ * Captures 552, 1858 and 3275 show pool damage rolls of 8-12, including at Fishing 40-42. Normal-
+ * world captures 1001559 and 1001832 show four-tick pool scatters. League captures show two ticks;
+ * Animal Wrangler's one-tick reduction yields three from that base, so the extra reduction is
+ * unexplained.
  */
 
 const Shared = require("./Shared.Tempoross");
@@ -291,12 +295,13 @@ function harpoonPool(event) {
   const harpoon = canHarpoon(player);
   if (!harpoon) return true;
   const fight = cove.fight;
+  const poolTicks = SkillActions.actionInterval(Shared.api(), player, Shared.core().Skill.FISHING, "tempoross", DATA.ticks.pool);
   player.setPositionToFace(npc.getLocation());
   spam(player, "You start harpooning fish.");
   Shared.animate(player, harpoonAnim(harpoon, true));
   Shared.startAction(player, "pool", (ticks) => {
     if (fight.phase !== "submerged" || npc.getContentId() !== NPC.POOL) return false;
-    if (ticks % DATA.ticks.pool !== 0) return true;
+    if (ticks % poolTicks !== 0) return true;
     Shared.animate(player, harpoonAnim(harpoonOf(player) ?? harpoon, false));
     scatter(player, fight, npc);
     return fight.phase === "submerged";
@@ -304,16 +309,25 @@ function harpoonPool(event) {
   return true;
 }
 
-/** One scatter: up to 12 essence (Wiki: the most anyone can deal), points, XP and run energy. */
+/** One scatter: 8-12 essence in the recordings, points, XP and run energy. */
 function scatter(player, fight, npc) {
-  spam(player, "The glowing fish scatter, shedding their magical scales.");
-  const here = npc.getLocation();
-  player.getPacketSender().sendAreaSound(SOUND.POOL, here.getX(), here.getY(), here.getZ(), 1, 0, 11);
-  Shared.addXp(player, "FISHING", (Shared.xpBase(player) * 11) / 100);
-  fight.addPoints(player, DATA.points.scatter);
-  player.setRunEnergy(player.getRunEnergy() + 3);
-  player.getPacketSender().sendRunEnergy();
-  fight.damageEssence(Shared.randomInt(1, DATA.damage.poolMax / 10) * 10);
+  const damage = Shared.randomInt(DATA.damage.poolMin / 10, DATA.damage.poolMax / 10);
+  const success = damage > 0 && fight.phase === "submerged";
+  if (success) {
+    spam(player, "The glowing fish scatter, shedding their magical scales.");
+    const here = npc.getLocation();
+    player.getPacketSender().sendAreaSound(SOUND.POOL, here.getX(), here.getY(), here.getZ(), 1, 0, 11);
+    Shared.addXp(player, "FISHING", (Shared.xpBase(player) * 11) / 100);
+    fight.addPoints(player, DATA.points.scatter);
+    player.setRunEnergy(player.getRunEnergy() + 3);
+    player.getPacketSender().sendRunEnergy();
+    fight.damageEssence(damage * 10);
+  }
+  fight.boss?.showHitsplat(success ? damage : 0, null, {
+    current: fight.essence,
+    max: fight.maxEssence,
+    bar: { id: 19, width: 100 },
+  }, player, DATA.damage.poolMax / 10);
   useCharge(player, harpoonOf(player));
 }
 

@@ -125,6 +125,14 @@ test("a picked or blank row asks again, Start Again forgets, and a scroll binds 
   choose(player, "Start Again");
   assert.equal(player.menus.at(-1).title, "What's the first skill you'd like to link?");
   assert.equal(player.held.size, 3);
+  // A closed menu stops claiming clicks: interface 187 is shared with other plugins' menus.
+  const other = character();
+  open(other, "Combatant scroll");
+  Scrolls.closed({ player: other, interfaceId: 187 });
+  const stale = { player: other, buttonId: Scrolls.MENU_ROWS, slot: 0, handled: false };
+  Scrolls.select(stale);
+  assert.equal(stale.handled, false, "a click on another 187 menu is not ours");
+  assert.equal(other.held.size, 3);
   // A row click with no menu open binds nothing.
   assert.equal(Scrolls.select({ player: character(), buttonId: Scrolls.MENU_ROWS, slot: 0 }), undefined);
   assert.equal(Scrolls.bind(player, "Combatant scroll", ["ATTACK", "MAGIC", "PRAYER"]), true);

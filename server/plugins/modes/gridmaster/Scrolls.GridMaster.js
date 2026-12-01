@@ -110,6 +110,14 @@ function select(event) {
   bind(player, scroll, next);
 }
 
+/**
+ * `interface:closed`: the menu is the client's shared list menu (187: the relic teleports, rings and
+ * obelisks use it too), so a closed one must not keep claiming clicks.
+ */
+function closed({ player, interfaceId }) {
+  if (interfaceId === MENU_GROUP) menus.delete(player);
+}
+
 /** Read: the scroll's box, then the first of three list menus. */
 function read({ player }, scroll) {
   if (!Common.isPlaying(player)) return false;
@@ -135,7 +143,8 @@ module.exports = function attach(api) {
   api.persistAttribute(BONDS_ATTRIBUTE, {});
   api.onCustomEvent("skills:experience-gained", gained);
   api.onInterfaceActionClick(select);
+  api.onCustomEvent("interface:closed", closed);
   for (const scroll of Object.keys(scrolls.items)) api.onItemAction(scroll, { Read: (event) => read(event, scroll) });
 };
 
-Object.assign(module.exports, { gained, select, bind, read, rows, BONDS_ATTRIBUTE, MENU_ROWS });
+Object.assign(module.exports, { gained, select, closed, bind, read, rows, BONDS_ATTRIBUTE, MENU_ROWS });

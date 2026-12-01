@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: dc990f914
+commit: 37012329a
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -34,9 +34,10 @@ Vyrewatch, door and text findings below.
   `client/tests/scene-bridge-locs.test.ts`.
 - **fixed** (2026-11-30) The cast wandered: Veliaf and Ivan walked off during talks. The 18 cast
   spawns that never move in the recordings now have `wanderRadius` 0 in `npc-spawns.json`. The rest
-  of the cast moves in them or is never seen, so it keeps its radius and is flagged at spawn to be held from the moment a
-  quest talk opens, the player's own lines included (`NPC.HELD_WHEN_SPOKEN_TO_FLAG`). A facing NPC
-  already starts no new wander; the flag also stops a walk under way as the talk opens. Covered by
+  of the cast moves in them or is never seen, so it keeps its radius and is flagged at spawn
+  (`NPC.HELD_WHEN_SPOKEN_TO_FLAG`): it is held from the moment a talk with it opens, the player's own
+  lines included. A facing NPC already starts no new wander; the flag also stops a walk under way as
+  the talk opens. Covered by
   `server/tests/sins-foundations.test.cjs` and `server/tests/npc-dialogue-hold.test.cjs`.
 - **fixed** (2026-11-30) Carl was invisible in the barrel cutscene: he is 16 tiles from the held
   player, past the 15-tile NPC view. Cutscenes now see 32 tiles.
@@ -209,6 +210,14 @@ rsprox captures: the user's local 1140 and 101499 (a death in the fight), 102, 1
 - **Not done:** the bloodveld's acid has no effect beyond its message.
 
 ## Runs
+
+### 2026-12-01 · agent · claude-sonnet-5-5 (review changes)
+
+- **Setup:** commit 37012329a, seeded test players, server and agent MCP only (no web client).
+- **Seen:** the server boots without errors; Maria and Ron (stage 96) and the hideout Polmafi (60)
+  stayed put during their talks; Examine on Veliaf's retrieval screen answers with the examine and
+  price lines; the Arboretum door stays shut at 92 while Desmodus speaks and opens at 102 (stage 104).
+- **Not isolated in game:** stopping a walk already under way (covered by tests).
 
 ### 2026-11-30 · agent · claude-sonnet-5-5 (cast wandering recheck)
 

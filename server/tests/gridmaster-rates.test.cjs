@@ -29,6 +29,10 @@ before(() => {
   attach(api);
 });
 
+test("Farming's growth rate is the data's 5x, asked by event", () => {
+  assert.equal(ask("farming:growth-rate", { rate: 1 }).rate, 5);
+});
+
 test("5x Slayer task points", () => {
   assert.equal(ask("slayer:task-reward", { player: grid, multiplier: 1 }).multiplier, 5);
   assert.equal(ask("slayer:task-reward", { player: main, multiplier: 1 }).multiplier, 1);

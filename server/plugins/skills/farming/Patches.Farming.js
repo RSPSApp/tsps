@@ -1539,9 +1539,11 @@ function pauseWork(event) {
 /** world.json's crop growth speed, read before the Farming task starts. */
 function readGrowthMultiplier() {
     const configured = core.PluginManager.getPluginConfig(GROWTH_MULTIPLIER_CONFIG);
-    // A Grid Master world grows crops 5x as fast unless the world sets its own rate.
-    const eventRate = () => (core.PluginManager.getPluginConfig("GridMaster:enabled", false) === true ? 5 : 1);
-    Model.setGrowthMultiplier(Number(configured ?? eventRate()));
+    // A world mode with its own growth rate answers "farming:growth-rate" (Grid Master: 5x); the
+    // world's own setting wins.
+    const mode = { rate: 1 };
+    core.PluginManager.emitCustomEvent("farming:growth-rate", mode);
+    Model.setGrowthMultiplier(Number(configured ?? mode.rate));
 }
 
 function attach(api) {

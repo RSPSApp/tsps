@@ -1,16 +1,19 @@
 /**
- * Also its shop rule, unlimited stock (`shop:keep-stock`), and no experience bought with Pest
- * Control or Soul Wars points (`minigame:xp-reward`).
- *
  * The mode's rates besides experience (Wiki; data `rates`): 5x Slayer task points, boosted
  * minigame points and 8x drop rates on eligible drops. Each is asked where the game decides it
  * (`slayer:task-reward`, `minigame:points`, `minigame:chance`, the chompy kill credit,
- * BoostedDrops' `drops:boost-profile`). Farming's 5x
- * growth is the farming plugin's world rate, which defaults to it on a Grid Master world.
+ * BoostedDrops' `drops:boost-profile`, Farming's `farming:growth-rate`). Also its shop rule,
+ * unlimited stock (`shop:keep-stock`), and no experience bought with Pest Control or Soul Wars
+ * points (`minigame:xp-reward`).
  */
 const Common = require("./Common.GridMaster");
 
 const { rates } = Common.DATA;
+
+/** `farming:growth-rate`: asked once at startup, for the world (a world's own setting still wins). */
+function growthRate(request) {
+  request.rate = rates.farmingGrowth;
+}
 
 function slayerTaskReward(request) {
   if (Common.isPlaying(request?.player)) request.multiplier *= rates.slayerPoints;
@@ -49,6 +52,7 @@ function refuseXpReward(claim) {
 module.exports = function attach(api) {
   api.onCustomEvent("shop:keep-stock", keepStock);
   api.onCustomEvent("minigame:xp-reward", refuseXpReward);
+  api.onCustomEvent("farming:growth-rate", growthRate);
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);

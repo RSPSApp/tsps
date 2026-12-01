@@ -1,5 +1,7 @@
 /**
- * Native tanner324. The tanners' own option opens it (Ellis, Tanner, Sbott, Eodan); other content
+ * Native tanner324. The tanners' own option opens it (Ellis, Tanner, Sbott, Chouani, Eodan), as do
+ * their Talk-to transcripts' "(Tanning interface opens.)" once the player carries hides (and the
+ * Leatherworker's, who has no Trade option), and a hide used on Ellis. Other content
  * requests it through tanning:open after checking access. tanning.json "prices" lists tanners who
  * charge more than the default, per hide row. Ellis and the Crafting Guild tanner are
  * free-to-play (https://oldschool.runescape.wiki/w/Tanning), so the plugin is not members-only;
@@ -11,6 +13,29 @@ const GROUP = 324;
 const CLOSE = (GROUP << 16) | 90; // IF1 close button; 91 is its hover layer.
 const BUTTONS = Array.from({ length:32 }, (_, index) => (GROUP << 16) | (124 + index));
 const opened = new WeakMap();
+/** NPC names whose own transcripts open the tanning interface (Transcript:Ellis, Tanner (Crafting Guild), ...). */
+const TANNERS = new Set(['Ellis', 'Tanner', 'Sbott', 'Chouani', 'Eodan', 'Leatherworker']);
+/** The transcripts' open_interface targets: "(Tanning interface opens.)" or "(Tanner interface opens.)". */
+const TANNING_TARGETS = new Set(['Tanning', 'Tanner']);
+/** Talk-to variants for a player carrying hides; the transcripts' defaults are the no-hides ones. */
+const HIDES_VARIANTS = {
+  Ellis: 'with-one-or-more-hides-in-the-inventory',
+  Tanner: 'with-one-or-more-hides-in-the-inventory',
+  Sbott: 'standard-dialogue-with-hides-in-inventory',
+};
+/** The transcripts' hide conditions, by how many tannable hides the player carries. */
+const HIDE_CONDITIONS = new Map([
+  ['If one hide in the inventory:', count => count === 1],
+  ['If more than one hide in the inventory:', count => count > 1],
+  ['If player has hides:', count => count > 0],
+  ['If player has no hides:', count => count === 0],
+  ['if the player has tannable hides in their inventory', count => count > 0],
+]);
+/** Ellis's "Using items on Ellis" variants: an untanned hide opens the interface, the rest are lines. */
+const ELLIS_LEATHER_VARIANT = 'using-items-on-ellis-using-any-tanned-leather';
+const ELLIS_OTHER_ITEM_VARIANT = 'using-items-on-ellis-using-any-other-item';
+const RAW_HIDES = new Set(data.hides.map(hide => hide.raw));
+const LEATHERS = new Set(data.hides.map(hide => hide.product));
 let api = null;
 
 function openTanning(event) {
@@ -48,10 +73,57 @@ function eodanPrices(player) {
   return data.hides.map((hide) => hide.price * multiplier);
 }
 
+function pricesFor(name, player) {
+  return name === "Eodan" ? eodanPrices(player) : data.prices?.[name];
+}
+
+function canTanWith(player, name) {
+  if (name !== "Chouani") return true;
+  const request = { player, key: "children_of_the_sun", complete: false };
+  api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function tradeWithTanner(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  const prices = name === "Eodan" ? eodanPrices(event.player) : data.prices?.[name];
-  openTanning({ player: event.player, npc: event.npc, prices });
+  if (canTanWith(event.player, name)) openTanning({ player: event.player, npc: event.npc, prices: pricesFor(name, event.player) });
+}
+
+function hidesHeld(player) {
+  let count = 0;
+  for (const item of player.getInventory().getItems()) if (item && RAW_HIDES.has(item.getId())) count += item.getAmount();
+  return count;
+}
+
+function hidesVariant(event) {
+  const variant = HIDES_VARIANTS[event.definition?.getName?.()];
+  return variant && hidesHeld(event.player) > 0 ? variant : null;
+}
+
+function hideCondition(event) {
+  const holds = HIDE_CONDITIONS.get(event.text);
+  if (!holds || !TANNERS.has(event.definition?.getName?.())) return null;
+  return holds(hidesHeld(event.player));
+}
+
+/** A tanner transcript's "(Tanning interface opens.)" ends the conversation in the interface. */
+function openFromDialogue(action) {
+  const name = action.definition?.getName?.();
+  if (action.handled || action.action !== "open_interface" || !TANNING_TARGETS.has(action.target) || !TANNERS.has(name)) return;
+  action.handled = true;
+  // No current dialogue tells transcript playback to stop here.
+  action.player.getDialogueManager().reset();
+  action.player.getPacketSender().sendInterfaceRemoval();
+  if (canTanWith(action.player, name)) openTanning({ player: action.player, npc: action.npc, prices: pricesFor(name, action.player) });
+}
+
+/** Transcript:Ellis "Using items on Ellis": an untanned hide opens the interface; leather and anything else get a line. */
+function useItemOnEllis(event) {
+  if (event.handled || event.definition?.getName?.() !== "Ellis") return;
+  event.handled = true;
+  if (RAW_HIDES.has(event.itemId)) return openTanning({ player: event.player, npc: event.target });
+  const variant = LEATHERS.has(event.itemId) ? ELLIS_LEATHER_VARIANT : ELLIS_OTHER_ITEM_VARIANT;
+  api.emitCustomEvent("npc-dialogue:start", { player: event.player, npc: event.target, npcId: event.npcId, variant, exact: true, handled: false });
 }
 
 function tan(player, index, requested, context) {
@@ -96,12 +168,16 @@ function logout({ player }) { opened.delete(player); }
 
 module.exports = {
   name: 'Tanning',
-  description: 'Opens the tanning interface from Ellis, Tanner, Sbott and Eodan, with per-tanner price overrides.',
+  description: 'Opens the tanning interface from Ellis, Tanner, Sbott, Chouani, Eodan and the Leatherworker, with per-tanner price overrides.',
   register(pluginApi) {
     api = pluginApi;
     api.onCustomEvent('tanning:open', openTanning);
-    api.onNpcsInteraction(['Ellis', 'Tanner', 'Sbott'], { Trade: tradeWithTanner });
+    api.onNpcsInteraction(['Ellis', 'Tanner', 'Sbott', 'Chouani'], { Trade: tradeWithTanner });
     api.onNpcInteraction('Eodan', { 'Tan-hides': tradeWithTanner });
+    api.onNpcDialogueVariant(hidesVariant);
+    api.onNpcDialogueCondition(hideCondition);
+    api.onCustomEvent('npc-dialogue:action', openFromDialogue);
+    api.onItemOnNpc(useItemOnEllis);
     api.onInterfaceActionButton([CLOSE, ...BUTTONS], click);
     api.onCustomEvent('interface:closed', close);
     api.onPlayerLogout(logout);

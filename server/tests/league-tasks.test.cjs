@@ -218,7 +218,7 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
 test("login sends the league's catalog as enum and DB row overrides, the completion varps and the saved filters", () => {
   const league = character("catalog");
   assert.equal(league.sent.content.length, 1, "one payload from LeagueMode's single sender");
-  assert.deepEqual(league.sent.content[0].map((entry) => entry.key), ["structOverrides", "enumOverrides", "dbRowOverrides"], "the whole set, every dataset");
+  assert.deepEqual(league.sent.content[0].map((entry) => entry.key), ["structOverrides", "enumOverrides", "dbRowOverrides", "leagueLockedAreas"], "the whole set, every dataset");
   const enums = dataset(league, "enumOverrides");
   const rows = dataset(league, "dbRowOverrides");
   const taskEnum = enums.find((row) => row.enumId === 5950);

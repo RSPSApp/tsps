@@ -1,0 +1,132 @@
+{
+  "config": "GridMaster:enabled",
+  "_source": "Wiki 'Grid Master' and 'Update:Grid Master - Out Today!' (Starting Information); docs/gridmaster.md.",
+  "start": {
+    "x": 3221,
+    "y": 3219,
+    "z": 0
+  },
+  "_starterKit": "Wiki: Tutorial Island's completion items and a Dramen staff. A new Grid Master character's login (rsprox 3275) confirms it: these 19 items, same ids and amounts, an empty inventory before them. The same login gives the start tile, Herblore 3 (174 XP; its only skill XP besides Hitpoints' 1,154) and the auto-complete line (type 0).",
+  "startingLevels": {
+    "HERBLORE": 3
+  },
+  "questsCompletedLine": "We've Auto-completed 30 quests for you! Check your quest log for details",
+  "starterKit": [
+    [
+      "bronze_axe",
+      1
+    ],
+    [
+      "bronze_pickaxe",
+      1
+    ],
+    [
+      "tinderbox",
+      1
+    ],
+    [
+      "net",
+      1
+    ],
+    [
+      "shrimp",
+      1
+    ],
+    [
+      "bronze_dagger",
+      1
+    ],
+    [
+      "bronze_sword",
+      1
+    ],
+    [
+      "wooden_shield",
+      1
+    ],
+    [
+      "shortbow",
+      1
+    ],
+    [
+      "bronze_arrow",
+      25
+    ],
+    [
+      "airrune",
+      25
+    ],
+    [
+      "mindrune",
+      15
+    ],
+    [
+      "bucket_empty",
+      1
+    ],
+    [
+      "pot_empty",
+      1
+    ],
+    [
+      "bread",
+      1
+    ],
+    [
+      "waterrune",
+      6
+    ],
+    [
+      "earthrune",
+      4
+    ],
+    [
+      "bodyrune",
+      2
+    ],
+    [
+      "dramen_staff",
+      1
+    ]
+  ],
+  "_startQuests": "Wiki 'Update:Grid Master - Out Today!', Quests Completed (30). Learning the Ropes is our addition: the character never visits Tutorial Island. Listed dependents first: league:complete-quests completes the list in reverse.",
+  "startQuests": [
+    "Beneath Cursed Sands",
+    "A Kingdom Divided",
+    "The Queen of Thieves",
+    "The Ascent of Arceuus",
+    "The Depths of Despair",
+    "Tale of the Righteous",
+    "The Forsaken Tower",
+    "Client of Kourend",
+    "Children of the Sun",
+    "Bone Voyage",
+    "The Dig Site",
+    "Contact!",
+    "Icthlarin's Little Helper",
+    "Gertrude's Cat",
+    "Prince Ali Rescue",
+    "Fairytale II - Cure a Queen",
+    "Fairytale I - Growing Pains",
+    "Lost City",
+    "Nature Spirit",
+    "The Restless Ghost",
+    "Priest in Peril",
+    "Shilo Village",
+    "Jungle Potion",
+    "Tai Bwo Wannai Trio",
+    "The Tourist Trap",
+    "Death Plateau",
+    "Druidic Ritual",
+    "X Marks the Spot",
+    "The Corsair Curse",
+    "Rune Mysteries",
+    "Learning the Ropes"
+  ],
+  "ironmanMode": "ironman",
+  "_xp": "Wiki: +400% XP (5x); each claimed XP reward adds its own percentage (reward column xp_boost_percentage_all_stat).",
+  "xpBasePercent": 400,
+  "messages": {
+    "ironmanLocked": "You can't change your mode on a Grid Master character."
+  }
+}

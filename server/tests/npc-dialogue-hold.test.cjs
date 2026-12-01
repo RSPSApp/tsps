@@ -80,3 +80,15 @@ test("an NPC flagged to ignore conversations is never held (live's drunk Skippy)
   state.current = npcLine;
   assert.equal(held(skippy), false);
 });
+
+test("an NPC flagged to be held when spoken to is held from the player's own opening line", () => {
+  const { state, held, npcWith } = scene();
+  const npc = npcWith(3505, new Location(2490, 3306, 0));
+  npc.flags.add(NPC.HELD_WHEN_SPOKEN_TO_FLAG);
+  state.current = playerLine;
+  assert.equal(held(npc), false, "not while the player is talking to someone else");
+  state.talkingTo = npc;
+  assert.equal(held(npc), true);
+  state.current = null;
+  assert.equal(held(npc), false, "released when the dialogue closes");
+});

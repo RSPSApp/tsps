@@ -8,7 +8,8 @@
  * Areas: `league:area-at` { player, x, y } -> area (null when open) and `league:areas` { player } ->
  * unlocked, from the league's area unlocks; with nobody answering, every area is open. The cast:
  * `league:teleport-cast` { player } -> cast, from the same; with nobody answering, the standard
- * teleport.
+ * teleport. A tile its content gates (`teleport:destination-refusal`, Mor Ul Rek's inner city) is
+ * refused, and struck through on the menus, with that content's message.
  */
 const Common = require("./Common.LeagueRelics");
 const { startHomeTeleport, castOf } = require("../../combat/HomeTeleportSequence");
@@ -36,6 +37,19 @@ function areaOpen(player, location) {
   if (at.area === null || at.area === undefined) return true;
   const unlocked = unlockedAreas(player);
   return unlocked === null || unlocked.includes(at.area);
+}
+
+/**
+ * Why the character can't be put on the tile, from the content that gates it
+ * (`teleport:destination-refusal` { player, x, y, z } -> refusal, a message: Mor Ul Rek's inner city
+ * until the Fight Caves are completed), or null. Live strikes these through on its menus too (Evil
+ * Eye's Inferno and TzHaar-Ket-Rak, Bank Heist's Mor Ul Rek: rsprox.net 1098, rev 237; 3270, 3275,
+ * 3276, rev 234).
+ */
+function destinationRefusal(player, location) {
+  const query = { player, x: location.getX(), y: location.getY(), z: location.getZ(), refusal: null };
+  Common.api.emitCustomEvent("teleport:destination-refusal", query);
+  return typeof query.refusal === "string" ? query.refusal : null;
 }
 
 /** Whether league area `area` (an id) is unlocked; true with nobody answering. */
@@ -119,6 +133,11 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
     player.sendMessage(Common.message("areaLocked"));
     return false;
   }
+  const refused = destinationRefusal(player, location);
+  if (refused) {
+    player.sendMessage(refused);
+    return false;
+  }
   const limit = destination.wildernessLevel ?? wildernessLevel;
   if (!TeleportHandler.checkReqs(player, location, limit)) return false;
   const arrived = () => {
@@ -140,15 +159,19 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
 }
 
 /**
- * An item's own cast from its data ({ tick, landTick, animation, graphic, sound }, seq and spotanim by
- * gameval name): the animation and graphic on `tick`, locked from it, the move on `landTick`; its
- * `sound` (a synth) as it starts.
+ * An item's own cast from its data ({ tick, landTick, animation, graphic, sound, synths }, seq and
+ * spotanim by gameval name): the animation and graphic on `tick`, with its `synths` ([{ id, delay }],
+ * the caster's own sounds, as live sends them with the cast), locked from it, the move on
+ * `landTick`; its `sound` (a synth) as it starts.
  */
 function itemCast(spec) {
   const { CacheDefinitions } = Common.core;
+  const synths = Array.isArray(spec.synths) ? spec.synths.map(({ id, delay = 0 }) => ({ id, delay })) : undefined;
   return {
-    steps: [{ tick: spec.tick, animation: CacheDefinitions.getSeqId(spec.animation), graphic: CacheDefinitions.getSpotanimId(spec.graphic) }],
+    steps: [{ tick: spec.tick, animation: CacheDefinitions.getSeqId(spec.animation), graphic: CacheDefinitions.getSpotanimId(spec.graphic), synths }],
     lockTick: spec.tick, landTick: spec.landTick, sound: Number.isInteger(spec.sound) ? spec.sound : null,
+    // Combat doesn't end a teleport item's cast (rsprox.net 1137 ticks 6238-6254); walking still does.
+    combatInterrupts: false,
   };
 }
 
@@ -343,6 +366,10 @@ function areaTeleports({ key, title, areaTitle = (name) => name, areas, cast = t
 
   function refusal(player, area, destination) {
     if (!areaUnlocked(player, area.area)) return Common.message("areaLocked");
+    if (destination) {
+      const gated = destinationRefusal(player, new Common.core.Location(destination.x, destination.y, destination.z ?? 0));
+      if (gated) return gated;
+    }
     if (destination?.quest !== undefined) {
       const query = { player, name: destination.quest, complete: null };
       Common.api.emitCustomEvent("quest:is-complete", query);
@@ -407,6 +434,6 @@ function areaTeleports({ key, title, areaTitle = (name) => name, areas, cast = t
 }
 
 module.exports = {
-  areaOpen, areaUnlocked, landing, reach, go, goLast, itemCast, menu, listMenu, attachMenu, destinations, ask, spawnsNamed, lastAttribute, subOption, areaTeleports,
+  areaOpen, areaUnlocked, destinationRefusal, landing, reach, go, goLast, itemCast, menu, listMenu, attachMenu, destinations, ask, spawnsNamed, lastAttribute, subOption, areaTeleports,
   ANY_WILDERNESS_LEVEL,
 };

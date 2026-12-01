@@ -3002,7 +3002,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (![ObjectIdentifiers.AWOWOGEI, ObjectIdentifiers.AWOWOGEI_2, ObjectIdentifiers.AWOWOGEI_3].includes(objectId)
-      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
+      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)
+      || !completedQuest(player, "monkey_madness_i")) return;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
     if (option !== "Talk-to" && option !== "Inspect") return;
     event.handled = true;

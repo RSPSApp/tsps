@@ -24,3 +24,10 @@ order:
 
 Goblin Diplomacy used to mix orange dye itself, with its own message; it now only dyes the
 goblin mail.
+
+## Capes
+
+Any coloured cape takes another colour's dye (Wiki: Crafting 1, 2.5 XP; only the pink cape is
+members'): "You dye the <old> cape <new>." (spam), the new cape in the dye's slot (rsprox 90 t5351,
+1098 t30521). No sound, animation or graphic: neither recording's own player has one. Sends
+`dyes:cape-dyed` { player, colour }.

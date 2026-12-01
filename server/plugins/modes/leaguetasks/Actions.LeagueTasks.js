@@ -77,7 +77,7 @@
  *   (`player:emote`, by the emote tab's slot), `take { items, source, count }` (`ground-items:taken`,
  *   picked up by hand, "pickup", or by Telekinetic Grab, "telegrab"), `pickpocket-loot { npcs, items,
  *   count }` (`thieving:looted`, the loot handed over holding one of the items), `bird-nest { count }`
- *   (`woodcutting:nest-drop`, a nest from a tree), `buy { items, shops, count }` (`shop:purchase`, that
+ *   (`woodcutting:nest-drop` or `woodcutting:clue-nest`, a nest from a tree), `buy { items, shops, count }` (`shop:purchase`, that
  *   item bought from one of those shops, by their names), `alch { coins, count }`
  *   (`magic:alchemy-completed`, an alchemy paying at least that many coins), `bank { place, count }`
  *   (`bank:opened`, the bank opened inside the place: a town's bank), `npc-op { npcs, option, count }`
@@ -984,6 +984,8 @@ module.exports = function attach(api) {
   // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
   api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));
   api.onCustomEvent("woodcutting:nest-drop", onEvent("bird-nest"));
+  // A clue nest counts too (rsprox 237/01098: the empty nest on the ground completed "Obtain a Bird Nest").
+  api.onCustomEvent("woodcutting:clue-nest", onEvent("bird-nest"));
   api.onCustomEvent("shop:purchase", onEvent("buy"));
   api.onCustomEvent("magic:alchemy-completed", onEvent("alch"));
   api.onCustomEvent("altars:prayed", onEvent("prayer-restore"));

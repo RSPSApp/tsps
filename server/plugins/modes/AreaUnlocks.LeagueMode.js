@@ -8,7 +8,8 @@
  * `league:areas` { player } and `league:area-at` { x, y } (docs/leagues.md). A character whose
  * starting areas include Varlamore has visited it at creation: the `varlamore_visited` varbit the
  * fairy rings and charter ships gate on is set (saved, since varbits are not) and sent again at
- * every league login.
+ * every league login. A league whose data names a `house` (Demonic Pacts' Aldarin) answers Construction's
+ * `construction:starter-house` with it, the town its characters' bought starter house is in.
  */
 const Common = require("./leagueareas/Common.LeagueAreaUnlocks");
 
@@ -17,6 +18,7 @@ module.exports = {
     Common.init(api);
     api.persistAttribute(Common.VISITED_ATTRIBUTE, 0);
     api.onCustomEvent("league:login", Common.leagueLogin);
+    api.onCustomEvent("construction:starter-house", Common.starterHouse);
     require("./leagueareas/Unlock.LeagueAreaUnlocks")(api);
     require("./leagueareas/Interface.LeagueAreaUnlocks")(api);
     require("./leagueareas/Enforcement.LeagueAreaUnlocks")(api);

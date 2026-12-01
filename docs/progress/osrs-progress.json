@@ -13001,7 +13001,9 @@
           "wiki": "https://oldschool.runescape.wiki/w/Scrambled!",
           "implementedIn": [
             "server/plugins/quests/quests/Scrambled.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/quests/Scenes.Scrambled.js",
+            "server/plugins/quests/quests/Names.Scrambled.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Scrambled.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -13009,7 +13011,8 @@
             "The 'Scrambled!' page in npc-dialogues.json carries 46 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
             "Varlamore (Tal Teklan, Tal Teok, the Dragon Nest) is not modelled yet; state the Varlamore area dependency explicitly. The egg-assembly puzzle needs a registerCustomInterface, not new core code.",
             "Main 8403b60db (4 November 2026): #2073 — Quests: audit the five after Current Affairs. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
-            "2026-11-24, main 74609edfe: Saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805) and the start/chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5639, https://github.com/RSPSApp/tsps/pull/5548). Verified by server/tests/remaining-reef-scrambled-parity.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805) and the start/chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5639, https://github.com/RSPSApp/tsps/pull/5548). Verified by server/tests/remaining-reef-scrambled-parity.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01, fix/scrambled-capture-parity (base e6966ec8a): rebuilt against RSProx database recordings 3072 and 1106. Alan, the egg, the three helpers and the set-up eggs are now the cache's per-player varbit NPCs (the world had spawned silent cutscene forms, and the plugin added copies). The egg-fall, judging and ending cutscenes, the hand-over fades, timed cart, whetstone, axe and damiana work, egg guardians, the shifting egg name, the pet egg pickup and the captured tile for Alan's bones are implemented. Verification: server/tests/remaining-reef-scrambled-parity.test.cjs and a native playthrough recorded in docs/quests/scrambled/README.md. Remaining: King's direct-talk greeting needs the dialogue dumper correction imported."
           ],
           "taskDetails": [
             {

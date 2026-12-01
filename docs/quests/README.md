@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 50 · untested: 74
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 37 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 50 · untested: 73
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -136,7 +136,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Rum Deal](rum-deal/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Rune Mysteries](rune-mysteries/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 4 |
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 5 |
-| [Scrambled!](scrambled/README.md) | untested |  |  |  |  |
+| [Scrambled!](scrambled/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | [Secrets of the North](secrets-of-the-north/README.md) | untested |  |  |  |  |
 | Shades of Mort'ton | untested |  |  |  |  |

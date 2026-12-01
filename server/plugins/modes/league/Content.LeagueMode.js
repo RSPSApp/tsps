@@ -16,7 +16,7 @@
  * The same payload for the world's league is public at /api/league-content ({ league, datasets },
  * league null on a plain world). The official client can't take content data, so the RuneLite
  * gateway reads it there and serves the rows in its cache over JS5. The units' rows depend only
- * on the league, never on the player.
+ * on the league, never on the player, except `lockedAreas`: the character's own, empty on that API.
  */
 const Common = require("./Common.LeagueMode");
 
@@ -26,7 +26,7 @@ function virtualIdBase(type) {
 }
 
 function rows(player, type) {
-  const query = { player, league: type, base: virtualIdBase(type), structs: [], enums: [], dbRows: [] };
+  const query = { player, league: type, base: virtualIdBase(type), structs: [], enums: [], dbRows: [], lockedAreas: [] };
   Common.api.emitCustomEvent("league:content-rows", query);
   return query;
 }
@@ -40,11 +40,13 @@ function mergeStructs(rows) {
 
 /** The content data datasets of a league's rows. */
 function datasets(player, type) {
-  const { structs, enums, dbRows } = rows(player, type);
+  const { structs, enums, dbRows, lockedAreas } = rows(player, type);
   return [
     { key: "structOverrides", rows: mergeStructs(structs) },
     { key: "enumOverrides", rows: enums },
     { key: "dbRowOverrides", rows: dbRows },
+    // The ground the character may not enter yet, which the client shades on its world map.
+    { key: "leagueLockedAreas", rows: lockedAreas },
   ];
 }
 

@@ -1681,10 +1681,14 @@ test('the abyssal needle stitches the four pouches into a colossal pouch', () =>
   for (const pouch of ['rcu_pouch_small', 'rcu_pouch_medium', 'rcu_pouch_large', 'rcu_pouch_giant']) player.inventory.add(Shared.obj(pouch), 1);
   player.levels.Crafting = 50;
   const stitch = hooks.itemOnItem['Abyssal needle|Giant pouch'];
+  const stitched = [];
+  (hooks.custom['runecrafting:pouches-stitched'] ??= []).push((event) => stitched.push(event.player));
   stitch({ player });
   assert.equal(player.messages.at(-1), 'You need level 56 Crafting to even attempt stitching these together.');
+  assert.deepEqual(stitched, [], 'a refusal is no stitching (the league task waits for the pouch)');
   player.levels.Crafting = 56;
   stitch({ player });
+  assert.deepEqual(stitched, [player], 'one event when the colossal pouch is made');
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_colossal')), 1);
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_giant')), 0);
   assert.deepEqual(player.messages.slice(-2), ['You attempt to stitch together all of the pouches.', 'Your colossal pouch can hold 40 essence.']);

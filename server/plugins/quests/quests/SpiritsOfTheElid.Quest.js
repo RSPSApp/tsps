@@ -1356,6 +1356,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
     skills.updateSkill(Skill.PRAYER);
     player.sendMessage("You feel Elidinis' blessing restore you.");
+    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
     // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).
     if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
       api.emitCustomEvent("diary:task", { player, diary: "desert", task: "pray-at-the-elidinis-statuette-in-nardah" });

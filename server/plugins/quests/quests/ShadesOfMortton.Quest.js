@@ -411,7 +411,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   }
 
   function setSanctity(player, tenths) {
+    const before = sanctityOf(player);
     player.setAttribute(SANCTITY_TENTHS_ATTRIBUTE, Math.max(0, Math.min(1000, Math.round(tenths))));
+    // "shades-of-mortton:full-sanctity" { player }: sanctity just reached 100% (rsprox 1846 t9256).
+    if (before < 1000 && sanctityOf(player) === 1000) api.emitCustomEvent("shades-of-mortton:full-sanctity", { player });
     syncTemple(player);
   }
 

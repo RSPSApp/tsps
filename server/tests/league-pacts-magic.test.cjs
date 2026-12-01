@@ -345,6 +345,24 @@ test("a landed fire spell burns and bounces: the spell itself hits two neighbour
   ticks(4);
 });
 
+test("the bounce reaches the recorded offsets in a multi area, by the real attack rules (rsprox 4086)", (t) => {
+  const { pacts } = cast("firebouncereal", "talent_fire_spell_burn_bounce");
+  const at = (x, y) => { const each = new NPC(HILL_GIANT, new Location(x, y, 0)); each.isRegistered = () => true; return each; };
+  // The primary's south-west tile, and targets at (-3, +2) and (0, +2) from it, as recorded.
+  const target = at(3200, 3900);
+  const near = [at(3197, 3902), at(3200, 3902), at(3200, 3910)];
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  for (const each of [target, ...near]) assert.ok(AreaManager.inMulti(each), "a multi area");
+  pacts.setLocation(new Location(3200, 3897, 0));
+  pacts.getLocalNpcs = () => near;
+  const queued = [];
+  t.mock.method(core.CombatFactory, "addPendingHit", (hit) => queued.push(hit));
+  t.mock.method(core.Projectile.prototype, "sendProjectile", () => {});
+  hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
+  assert.deepEqual(queued.map((hit) => near.indexOf(hit.getTarget())), [0, 1], "the two recorded offsets, not the far one");
+  ticks(4);
+});
+
 test("earth spell hits lower the target's Defence and Magic by 2", () => {
   const { pacts, others } = cast("earthdrain", "talent_earth_reduce_defence");
   const target = npc();

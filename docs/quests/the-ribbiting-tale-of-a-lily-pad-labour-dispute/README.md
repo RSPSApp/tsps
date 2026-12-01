@@ -31,8 +31,8 @@ stay on the Wiki transcript.
   "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
   chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is
   dark day", and the introduction line that ends "Mr Lonesome over there is" / "Cuthbert." as two
-  lines. Fixed in the dumper's corrections, not yet imported, so the quest still says the Wiki's
-  words.
+  lines. A dumper correction (osrsreboxed-db, `data/dialogues/corrections.json`) carries the recorded
+  wording; it is not merged or imported yet, so the quest still says the Wiki's words.
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).

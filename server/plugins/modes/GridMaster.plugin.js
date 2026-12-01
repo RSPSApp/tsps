@@ -12,7 +12,7 @@
  *  - Perks: the perks that are no league relic's
  *  - Scrolls: the three skill scrolls
  *  - Items: reward items' effects
- *  - Weapons: the Thunder khopesh and the dogsword
+ *  - Weapons: the Thunder khopesh, the dogsword and the Sunlight spear
  *  - Sage: the tutor who hands lost items back
  * A world without the config loads nothing of it.
  */

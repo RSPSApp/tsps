@@ -311,15 +311,19 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return stage >= STAGE.STARTED && stage < STAGE.BOYS_RETURNED;
   }
 
-  /** The steps of a page variant as text, to tell which dump of the page is installed. */
-  const dumped = (variant) => JSON.stringify(loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? []);
+  /** A page variant's steps, to tell which dump of the page is installed. */
+  const dumped = (variant) => loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? [];
+
+  /** An "above" or "below" the dump could not resolve: a jump with nothing to play. */
+  const hasLostJump = (steps) => (steps ?? []).some((step) => (step.type === "jump" && !step.steps)
+    || hasLostJump(step.steps) || (step.options ?? []).some((option) => hasLostJump(option.steps)));
 
   function selectBartender(player) {
     const variant = "parents-anguish-talking-to-the-bartender";
     if (!askingAround(player)) return null;
     // A dump without the repeat's "above" menu jumps to the greeting, which then opens the
     // shop; once heard, such a dump goes back to the pub's own page.
-    return hasFlag(player, FLAG.BARKEEP) && dumped(variant).includes('"jump"') ? null : variant;
+    return hasFlag(player, FLAG.BARKEEP) && hasLostJump(dumped(variant)) ? null : variant;
   }
 
   function selectShopkeeper(player) {
@@ -413,7 +417,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   const longbowCaseUnderReinforced = () =>
-    dumped("helping-around-town-talking-to-aemilia-or-francis").includes('"1588Np"');
+    JSON.stringify(dumped("helping-around-town-talking-to-aemilia-or-francis")).includes('"1588Np"');
 
   // ==========================================================================
   // The Wiki's prose conditions
@@ -532,7 +536,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       return;
     }
     // An older dump's "below" jump after this line finds nothing, which ended the hand-in here.
-    if (text === "So you've got the bows. What now?" && dumped("helping-around-town-talking-to-captain-ariadna").includes('"jump"')) {
+    if (text === "So you've got the bows. What now?" && hasLostJump(dumped("helping-around-town-talking-to-captain-ariadna"))) {
       event.after = () => startTranscript(api, player, ARIADNA_NPC_ID, PAGE,
         "helping-around-town-talking-to-captain-ariadna-talking-to-her-again", from(lineStarting("Well, not a lot really")), event.npc);
       return;

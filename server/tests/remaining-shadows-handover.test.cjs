@@ -36,6 +36,7 @@ function harness() {
     persistAttribute: noop,
     registerArea: noop,
     registerDefinitionSource: (type, source) => (sources[type] ??= []).push(source),
+    sendMultiChatboxPrompt: (p, title, ...pairs) => { p.prompt = pairs; return true; },
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     emitCustomEvent: emit,
     onNpcInteraction: (name, actions) => { interactions[name] = actions; },
@@ -115,6 +116,35 @@ function player() {
   p.manager = new DialogueManager(p);
   return p;
 }
+
+test("the bartender's repeat offers the drink menu with its answer, or the pub's page on an older dump", () => {
+  const h = harness(), p = player();
+  h.quest.setStage(p, 2);
+  p.setAttribute(FLAGS, 1 << 0); // already heard
+  const name = 'parents-anguish-talking-to-the-bartender';
+  const about = runtime.loadTranscripts(h.api)[PAGE].variants[name].find((step) => step.options).options[1];
+  const jump = about.steps.find((step) => step.text === 'Repeat conversations:').steps.find((step) => step.type === 'jump');
+  if (!jump.steps) {
+    assert.equal(h.variant(p, N.BARTENDER_18), null, 'an unresolved "above" leaves the pub its own page');
+    return;
+  }
+  assert.equal(h.variant(p, N.BARTENDER_18), name);
+  const shown = [];
+  const choose = (label) => {
+    shown.push(...h.drain(p));
+    assert.ok(p.prompt, `no menu offering ${label}`);
+    const at = p.prompt.indexOf(label);
+    assert.ok(at >= 0, p.prompt.filter((entry) => typeof entry === 'string').join('|'));
+    const pick = p.prompt[at + 1];
+    p.prompt = null;
+    pick();
+  };
+  h.play(p, N.BARTENDER_18, name);
+  choose('About the missing people...');
+  choose('No thanks.');
+  shown.push(...h.drain(p));
+  assert.ok(shown.includes('As you wish.'), shown.join('|'));
+});
 
 test('progress is recorded when its line shows, not when the conversation opens', () => {
   const h = harness(), p = player();

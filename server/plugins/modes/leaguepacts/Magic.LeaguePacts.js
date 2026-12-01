@@ -328,7 +328,9 @@ function bounceTo(attacker, from, to, spell, context) {
   let hit;
   try {
     hit = new core.PendingHit(attacker, to, core.CombatFactory.MAGIC_COMBAT,
-      { delay: BOUNCE_TICKS, handleAfterHitEffects: false, ordinary: true }, undefined, context).setSpell(spell);
+      // After-hit effects: the target gets the spell's impact or splash. The queue adds an NPC's own tick.
+      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true },
+      undefined, context).setSpell(spell);
   } finally {
     combat.setCastSpell(casting);
   }

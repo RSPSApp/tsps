@@ -323,6 +323,8 @@ test("a landed fire spell burns and bounces: the spell itself hits two neighbour
   for (const hit of queued) {
     assert.equal(hit.getSpell(), spell("FIRE_SURGE"));
     assert.equal(hit.getCombatType(), core.CombatType.MAGIC);
+    assert.equal(hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit), 2, "lands 2 ticks on, as the projectile does");
+    assert.equal(hit.getHandleAfterHitEffects(), true, "its impact or splash shows");
   }
   assert.equal(pacts.getCombat().getCastSpell(), null, "the selected spell is put back");
   assert.deepEqual(shots.map((shot) => shot.getTiming().endCycleOffset), [60, 60], "the spell's projectile to each");

@@ -304,12 +304,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     return OUTFIT_SLOTS.every(([slot, itemId]) => equipment.get(slot)?.getId?.() === itemId);
   }
 
-  /** A builder's piece counts as kept while it is in the inventory or worn. */
-  function hasOutfitPiece(player, itemId) {
-    if (held(player, itemId)) return true;
-    const equipment = player.getEquipment();
-    return OUTFIT_SLOTS.some(([slot, id]) => id === itemId && equipment.get(slot)?.getId?.() === itemId);
-  }
+  /**
+   * A builder's piece counts as owned while it is carried, worn or banked (Bank.owns; Ours: the Wiki's "not already
+   * owned" leaves owned undefined, and the server's other such checks use Bank.owns).
+   */
+  const ownsPiece = (player, itemId) => Bank.owns(player, itemId);
 
   // ---------------------------------------------------------------------------
   // Machines
@@ -565,7 +564,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
     // His quest talk plays again while the piece is lost, until the quest is done (the door asks for the whole outfit).
-    if (stage < STAGE.COMPLETE && !hasOutfitPiece(player, itemId)) return { page: PAGE, variant: questVariant };
+    if (stage < STAGE.COMPLETE && !ownsPiece(player, itemId)) return { page: PAGE, variant: questVariant };
     return "standard-dialogue-after-tower-of-life";
   }
 
@@ -575,7 +574,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function selectGuns(player) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
-    if (!Bank.owns(player, SHIRT_ITEM_ID)) return { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-shirt" };
+    if (!ownsPiece(player, SHIRT_ITEM_ID)) return { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-shirt" };
     return "standard-dialogue-after-tower-of-life";
   }
 
@@ -644,10 +643,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function selectBlackEye(player) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
-    // A lost hard hat is handed out again until the quest is done, so the flag follows the inventory.
-    if (!hasOutfitPiece(player, HARD_HAT_ITEM_ID)) clearFlag(player, FLAG_HAT);
-    if (stage >= STAGE.COMPLETE || (stage > STAGE.OUTFIT && hasOutfitPiece(player, HARD_HAT_ITEM_ID))) return "standard-dialogue-after-tower-of-life";
-    if (hasFlag(player, FLAG_HAT)) return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again" };
+    // A lost hard hat is handed out again, so the flag follows what is owned.
+    const owned = ownsPiece(player, HARD_HAT_ITEM_ID);
+    if (!owned) clearFlag(player, FLAG_HAT);
+    if (stage >= STAGE.COMPLETE || (stage > STAGE.OUTFIT && owned)) return "standard-dialogue-after-tower-of-life";
+    if (hasFlag(player, FLAG_HAT) || owned) return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again" };
     return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat" };
   }
 
@@ -655,7 +655,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
     // Ours: the capture's "Still looking for boots?" at tol_prog 4 is not in the transcript data.
-    if (stage > STAGE.OUTFIT || hasOutfitPiece(player, BOOTS_ITEM_ID)) {
+    if (stage > STAGE.OUTFIT || ownsPiece(player, BOOTS_ITEM_ID)) {
       return stage >= STAGE.COMPLETE
         ? "standard-dialogue-after-tower-of-life"
         : { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-boots-talking-to-no-fingers-again" };
@@ -760,7 +760,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     if (stepId === RECEIVE_HARD_HAT_ACTION_ID) {
       event.handled = true;
-      if (!held(player, HARD_HAT_ITEM_ID) && giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      if (ownsPiece(player, HARD_HAT_ITEM_ID) || giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
       return;
     }
     if (stepId === RECEIVE_HARD_HAT_AFTER_ACTION_ID) {
@@ -826,7 +826,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.performAnimation(new Animation(ANIM.SEARCH_PLANT));
     const stage = stageOf(player);
     // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
-    const wanted = stage >= STAGE.OUTFIT && !Bank.owns(player, TROUSERS_ITEM_ID);
+    const wanted = stage >= STAGE.OUTFIT && !ownsPiece(player, TROUSERS_ITEM_ID);
     const found = wanted && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
     later(player, PLANT_TICKS, () => {
       busy.delete(player);
@@ -859,7 +859,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   /** Whether 'No fingers' gives the boots: while none are owned (Bank.owns), in the quest once he has refused them. */
   function bootsDue(player) {
     const stage = stageOf(player);
-    if (stage < STAGE.OUTFIT || Bank.owns(player, BOOTS_ITEM_ID)) return false;
+    if (stage < STAGE.OUTFIT || ownsPiece(player, BOOTS_ITEM_ID)) return false;
     return stage >= STAGE.COMPLETE || hasFlag(player, FLAG_NOFINGERS_ASKED);
   }
 
@@ -894,7 +894,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     event.handled = true;
     const noted = event.item?.getDefinition?.()?.isNoted?.() === true;
     const stage = stageOf(player);
-    const shirtOwned = Bank.owns(player, SHIRT_ITEM_ID);
+    const shirtOwned = ownsPiece(player, SHIRT_ITEM_ID);
     if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && !shirtOwned) {
       clearFlag(player, FLAG_SHIRT);
       startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt");
@@ -919,7 +919,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
    * (Builder's costume, Tower of Life (building)) only says the crates can still be searched for them).
    */
   const COSTUME_ITEM_IDS = [HARD_HAT_ITEM_ID, SHIRT_ITEM_ID, TROUSERS_ITEM_ID, BOOTS_ITEM_ID];
-  const missingPiece = (player) => COSTUME_ITEM_IDS.find((itemId) => !Bank.owns(player, itemId));
+  const missingPiece = (player) => COSTUME_ITEM_IDS.find((itemId) => !ownsPiece(player, itemId));
 
   function searchCrate(event) {
     const crateItemId = CRATE_ITEMS.get(event.objectId);
@@ -1085,7 +1085,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       lines.push(`${blue("builder before speaking with him again. The other ")}${red("builders")}`);
       lines.push(`${red("around the tower")}${blue(" should be able to help me find:")}`);
       lines.push("");
-      const got = outfit.map(([flag, itemId]) => hasFlag(player, flag) || hasOutfitPiece(player, itemId));
+      const got = outfit.map(([flag, itemId]) => hasFlag(player, flag) || ownsPiece(player, itemId));
       outfit.forEach(([, , words], i) => lines.push(got[i] ? str(words) : red(words)));
       const all = "I must be wearing all my outfit to enter the tower.";
       lines.push(got.every(Boolean) ? str(all) : red(all));
@@ -1172,9 +1172,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stage < STAGE.OUTFIT) {
       for (const flag of [FLAG_HAT, FLAG_SHIRT, FLAG_TROUSERS, FLAG_BOOTS, FLAG_NOFINGERS_ASKED]) clearFlag(player, flag);
     } else {
-      // A builder's piece that is no longer held can be obtained again, so its flag follows the inventory.
+      // A builder's piece that is no longer owned can be obtained again, so its flag follows what is owned.
       for (const [flag, itemId] of [[FLAG_HAT, HARD_HAT_ITEM_ID], [FLAG_SHIRT, SHIRT_ITEM_ID], [FLAG_TROUSERS, TROUSERS_ITEM_ID], [FLAG_BOOTS, BOOTS_ITEM_ID]]) {
-        if (!hasOutfitPiece(player, itemId)) clearFlag(player, flag);
+        if (!ownsPiece(player, itemId)) clearFlag(player, flag);
       }
     }
     // Past the outfit stage he has refused the boots (Wiki: RuneScape:Varbit/3376; the tower needs them), also on a

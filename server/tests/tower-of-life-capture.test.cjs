@@ -957,3 +957,39 @@ test("after the quest, a crate gives one missing costume piece a search, hat fir
   search();
   assert.deepEqual(h.messages, ['You have no need to search the crates.'], 'stage 17, nothing owned');
 });
+
+// Ours (user decision): a builder's piece counts as owned while carried, worn or banked, during the quest too, so the
+// talks, the hand-outs, the journal and the login agree.
+test("during the quest, a banked costume piece counts as owned by the talks, the hat's hand-out, the journal and the login", () => {
+  const h = setup();
+  at(h, 4);
+  h.banked.set(I.HARD_HAT, 1);
+  assert.deepEqual(h.selectVariant(N.BLACK_EYE), { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again' });
+  assert.equal(h.action('g0D-tI').handled, true);
+  assert.equal(h.items.get(I.HARD_HAT) ?? 0, 0, 'no second hat');
+  assert.ok(h.attributes.get(FLAGS) & 1, 'the hat flag set');
+  at(h, 8);
+  assert.equal(h.selectVariant(N.BLACK_EYE), 'standard-dialogue-after-tower-of-life');
+  at(h, 4);
+  h.banked.set(I.BUILDERS_TROUSERS, 1);
+  assert.equal(h.selectVariant(N.GUMMY), 'standard-dialogue-after-tower-of-life', "Gummy doesn't point at the plants");
+  h.banked.set(I.BUILDERS_BOOTS, 1);
+  assert.deepEqual(h.selectVariant(N.NO_FINGERS), { page: 'Tower of Life', variant: 'accessing-the-tower-obtaining-builder-s-boots-talking-to-no-fingers-again' });
+  h.banked.set(I.BUILDERS_SHIRT, 1);
+  h.attributes.set(FLAGS, 0b1111);
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & 0b1111, 0b1111, 'banked pieces keep their flags');
+  const journal = h.quest.buildJournal(h.player, h.quest, {}).join('\n');
+  for (const words of ['A hardhat.', 'A shirt.', 'Some trousers.', 'A pair of boots.']) {
+    assert.ok(journal.includes(`<str>${words}`), `${words} struck through: ${journal}`);
+  }
+  h.attributes.set(FLAGS, 0);
+  const unflagged = h.quest.buildJournal(h.player, h.quest, {}).join('\n');
+  for (const words of ['A hardhat.', 'A shirt.', 'Some trousers.', 'A pair of boots.']) {
+    assert.ok(unflagged.includes(`<str>${words}`), `${words} struck through with no flag: ${unflagged}`);
+  }
+  h.attributes.set(FLAGS, 0b1111);
+  h.banked.clear();
+  h.login();
+  assert.equal(h.attributes.get(FLAGS) & 0b1111, 0, 'none owned: the flags clear');
+});

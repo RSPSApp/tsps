@@ -83,7 +83,7 @@ each piece again". No capture shows it.
   carried, "Yes - just as nice as the one you're carrying I'd say.". A worn hat counts as carried (Ours).
 - Shirt: The Guns' quest talk again while no shirt is owned, and a regular beer used on him starts it ("If you have
   destroyed or lost your builder's shirt, talk to 'The Guns'. He will tell you he wants you to go to Yanille and buy
-  him a cheap beer", Wiki: Builder's shirt). Owned is carried, worn or banked (Ours), during the quest too.
+  him a cheap beer", Wiki: Builder's shirt).
 - Trousers: the plants again while none are owned ("search the plants to the south-east of the tower", Wiki:
   Builder's trousers), with the quest's lines and its one-in-four rate (Ours: the quest's own rate, as the Wiki gives
   none).
@@ -185,7 +185,9 @@ belong in osrsreboxed-db's dialogue corrections.
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
 - After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,
   and the Wiki (Hard hat) hands out another only once it is destroyed or lost.
-- Banked boots count as owned.
+- A costume piece counts as owned while carried, worn or banked, during the quest too. The Wiki's "not already
+  owned" and "destroyed or lost" leave owned undefined, Black-eye's page after the quest checks the bank, and the
+  server's other "not already owned" checks use core `Bank.owns` (which leaves out the POH costume room).
 - After the quest, a crate gives one missing costume piece, hat first, and says it has no need once none is missing.
   A search gives one item, as during the quest; the order is the cache's costume enum's, and the line is the quest's
   own for crates with nothing left to give.

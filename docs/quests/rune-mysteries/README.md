@@ -2,10 +2,10 @@
 quest: Rune Mysteries
 key: rune_mysteries
 status: passed-with-issues
-tested: 2026-10-30
+tested: 2026-12-01
 tester: agent
-model: grok-4.7
-commit: 69bc52e8f3ea
+model: claude-sonnet-5-5
+commit: 64cf722e3651
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -13,10 +13,36 @@ travel: travel_to
 
 # Rune Mysteries
 
-A watched account with the quest unstarted finished the normal route: Duke Horacio, Sedridor's package, Aubury's notes, the hand-in, the essence-mine teleport, and a relog. The first hand-in closed Sedridor's chat before his follow-up menu. After that step stayed open, a replay of the notes hand-in showed the menu. `travel_to` still cannot plan the long walks or the Wizards' Tower doors.
+The quest was compared with whole live runs and played from a fresh account to completion, the
+essence-mine teleport, a relog and a repeat talk. Chat lines, varp 63 and the progress varbits on
+varp 3404 (32799 after the package, 32831 after the notes, 32895 at completion, 33151 after the
+tower story) matched the recordings. One dialogue branch waits for a dialogue re-import, and
+nothing was checked on screen.
+
+Evidence: RSProx recordings 105488 and 105577 (rev 241, whole runs), 105338 (rev 240, a whole run
+through the "not interested" branch and the post-quest menus), 105335 (rev 240, the start), 105650
+and 105652 (the teleport refused before the quest). These are not on rsprox.net.
 
 ## Findings
 
+- **open** After "No, I don't think you are Sedridor." and the proof, "Okay, here you are." plays
+  the "I don't seem to have it with me." scene to a player holding the talisman. The dialogue
+  dumper links the Wiki's "above" to the wrong branch; fixed there, not yet imported. Talking to
+  Sedridor again hands it over.
+- **fixed** Wizard Distentor's Talk-to teleport did nothing; only the Teleport option worked.
+- **fixed** Sedridor's teleport menu opened before the completion scroll. Live closes the chatbox
+  for the scroll and opens the menu when the scroll is closed (105488 tick 825, 105577 tick 1119).
+- **fixed** After completion Sedridor offered "I have news on Persten." and "How are things at the
+  Temple of the Eye?" to everyone.
+- **fixed** After the old Wizards' Tower story the menu offered the story again instead of live's
+  teleport, who else knows it and "Thanks for the information." (105338 tick 3645).
+- **fixed** A wizard's dialogue teleport chanted twice and took two ticks longer than live, and the
+  refusal before the quest used other words.
+- **fixed** Aubury listed the package below the shop; the tea did not restore run energy.
+- **fixed** The quest-start chat line, the chat-head animations, the stage 1 journal, the progress
+  varbits 13721-13735 and the scroll's item position were missing or different.
+- **fixed** A first talk with Sedridor without the talisman opened with "Welcome back", and two
+  lines the Wiki writes twice were said twice.
 - **fixed** Handing Sedridor the research notes ended the dialogue on the congratulations step, so the chatbox closed before his follow-up menu. That step now stays open. The menu offers the essence-mine teleport, who else knows the teleport, the old Wizards' Tower, and "I'd better get going."
 - **open** `travel_to` from Lumbridge Castle plane 1 to the Wizards' Tower basement, and from the castle ground floor toward the tower ladder at 3104, 3162, returned `no-route`. `plan_route` still found a walk, and hops of about 40 tiles worked. A region `travel_to` has not loaded yet is treated as blocked for the rest of that search.
 - **open** `travel_to` Open on Door 12348 at 3207, 3217 did nothing (`blocked`). A retry of the same goal walked around the door.
@@ -24,6 +50,25 @@ A watched account with the quest unstarted finished the normal route: Duke Horac
 - **open** Wizards' Tower doors 23972 (north door at 3109, 3167 and the inner door at 3107, 3162) are not transports, so `travel_to` cannot reach ladder 2147 from outside. Opening both by hand, then Climb-down, reaches the basement. Basement door 1535 at 3108, 9570 did open once the account was already inside.
 
 ## Runs
+
+### 2026-12-01 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account, placed at 3210, 3218, 1 with `::tele` (the only teleport command).
+  Baseline: varp 63 = 0, quest points = 0, varp 3404 = 0, empty inventory, 0 Runecraft XP.
+- **Route:** Duke Horacio; castle stairs by hand, then `travel_to` to the Wizards' Tower, its two
+  doors and ladder by hand; Sedridor ("Okay, here you are.", "Go ahead.", "Yes, certainly.");
+  `travel_to` to Aubury. The level 3 account ended up back at the server's spawn tile on that walk
+  (not traced; Dark wizards are the likely cause), so `::infhp` was set and the walk redone from
+  there. Tea, `travel_to` back, the notes, the scroll, the menu, the teleport, a relog, the mine
+  portal and a repeat talk.
+- **Result:** varp 63 = 6, quest points = 1, one air talisman, 500 Runecraft XP, varbits 13720-13726
+  and 13735 set, 13728 after asking who else knows the teleport. The teleport said its chant once
+  and landed at 2913, 4832, 0. The stage 1 journal, read on a second account set with
+  `::quest rune_mysteries 1`, matched the recording line for line.
+- **Not checked:** anything on screen (chat heads, the scroll, the overhead lines); the tea's run
+  energy in game (it was full; covered by a test); lost items, the doubting and refusal branches in
+  game (covered by `server/tests/rune-mysteries.test.cjs`); journal text after stage 1, which no
+  recording shows.
 
 ### 2026-11-02 — agent — Claude Opus 5.5
 

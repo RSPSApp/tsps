@@ -1,9 +1,10 @@
 // Run after `yarn build`: node --test tests/estate-agent-league-house.test.cjs
-// Where an estate agent's starter house is, and where it can be moved, for a Demonic Pacts league character.
+// Where an estate agent's starter house is, and where it can be moved, for league characters.
 // rsprox 237/01098 (Leagues VI, Civitas's fortis_estate_agent): "I can sell you a starting house in Aldarin for
 // 1000 coins.", then on Yes poh_house_location 0 -> 13 and "Thank you. Go through the Aldarin house portal and you
 // will find your house ready for you to start building in it." Wiki Demonic_Pacts_League/Guide/Construction: "Your
-// POH can only be moved to regions that have been unlocked." A main character's house is still Rimmington's.
+// POH can only be moved to regions that have been unlocked." Raging Echoes purchases start in Brimhaven
+// (227/01723 and 227/1000359). A main character's house is still in Rimmington.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -18,7 +19,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 /** Civitas illa Fortis's estate agent, where 237/01098 bought the house. */
 const AGENT_AT = [1703, 3101, 0];
 const RIMMINGTON = 1, BRIMHAVEN = 5, ALDARIN = 13;
-const KARAMJA = 2, VARLAMORE = 21;
+const MISTHALIN = 1, KARAMJA = 2, VARLAMORE = 21;
 let core, House, next = 9960;
 
 before(async () => {
@@ -31,17 +32,17 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-/** A player beside the agent with coins; `league` makes it a Demonic Pacts character with those areas unlocked. */
-function actor(t, { league = false, areas = [VARLAMORE], coins = 100000, construction = 1 } = {}) {
+/** A player beside the agent with coins and, on a league profile, its unlocked areas. */
+function actor(t, { leagueType = 0, areas = [VARLAMORE], coins = 100000, construction = 1 } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername("leaguehouse" + next); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(AGENT_AT[0] + 1, AGENT_AT[1], 0)); p.needsPlacement = false;
-  if (league) {
+  if (leagueType) {
     p.setProfile("league");
-    p.setAttribute("league:type", 6);
+    p.setAttribute("league:type", leagueType);
     p.setAttribute("league:areas", areas);
-    p.setAttribute("league:varlamore-visited", 1);
+    if (areas.includes(VARLAMORE)) p.setAttribute("league:varlamore-visited", 1);
   }
   const skills = p.getSkillManager();
   skills.setMaxLevel(core.Skill.CONSTRUCTION, construction).setCurrentLevel(core.Skill.CONSTRUCTION, construction);
@@ -100,7 +101,7 @@ test("a main character's starter house is in Rimmington", async (t) => {
 });
 
 test("a Demonic Pacts character's starter house is in Aldarin, as recorded (237/01098)", async (t) => {
-  const f = actor(t, { league: true });
+  const f = actor(t, { leagueType: 6 });
   await buy(f);
   assert.match(said(f), /I can sell you a starting house in Aldarin for 1000/);
   const saved = House.houseStateFor(f.p);
@@ -112,8 +113,21 @@ test("a Demonic Pacts character's starter house is in Aldarin, as recorded (237/
   assert.equal(core.TeleportHandler.destinationAllowed(f.p, exit), true, "the house's portal is in an unlocked area");
 });
 
+test("a Raging Echoes character buys a starter house in Brimhaven (227/01723 and 227/1000359)", async (t) => {
+  const f = actor(t, { leagueType: 5, areas: [MISTHALIN, KARAMJA] });
+  await buy(f);
+  assert.match(said(f), /I can sell you a starting house in Brimhaven for 1000/);
+  const saved = House.houseStateFor(f.p);
+  assert.equal(saved.owned, true);
+  assert.equal(saved.location, BRIMHAVEN, "poh_house_location 0 -> 5");
+  assert.equal(coins(f), 100000 - 1000);
+  assert.match(said(f), /Thank you\. Go through the Brimhaven house portal and you will find your house ready/);
+  const exit = require("../plugins/skills/construction/Estate.Construction").houseExit(saved);
+  assert.equal(core.TeleportHandler.destinationAllowed(f.p, exit), true, "the house is reachable with the starting areas");
+});
+
 test("a Demonic Pacts house can't be moved to Brimhaven before Karamja is unlocked; the coins stay", async (t) => {
-  const f = actor(t, { league: true, construction: 99 });
+  const f = actor(t, { leagueType: 6, construction: 99 });
   House.houseStateFor(f.p).owned = true;
   House.houseStateFor(f.p).location = ALDARIN;
   await relocate(f, BRIMHAVEN);
@@ -123,7 +137,7 @@ test("a Demonic Pacts house can't be moved to Brimhaven before Karamja is unlock
 });
 
 test("a Demonic Pacts house moves to Brimhaven once Karamja is unlocked", async (t) => {
-  const f = actor(t, { league: true, construction: 99, areas: [VARLAMORE, KARAMJA] });
+  const f = actor(t, { leagueType: 6, construction: 99, areas: [VARLAMORE, KARAMJA] });
   House.houseStateFor(f.p).owned = true;
   House.houseStateFor(f.p).location = ALDARIN;
   await relocate(f, BRIMHAVEN);
@@ -133,7 +147,7 @@ test("a Demonic Pacts house moves to Brimhaven once Karamja is unlocked", async 
 });
 
 test("a Demonic Pacts house can be moved back to Aldarin from a locked Rimmington", async (t) => {
-  const f = actor(t, { league: true, construction: 99 });
+  const f = actor(t, { leagueType: 6, construction: 99 });
   House.houseStateFor(f.p).owned = true;
   House.houseStateFor(f.p).location = RIMMINGTON;
   await relocate(f, ALDARIN);

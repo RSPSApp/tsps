@@ -602,7 +602,8 @@ A bought starter house is in Rimmington unless a mode answers `construction:star
 { player, location } with another town's name. A Demonic Pacts league character's is in Aldarin,
 as recorded (rsprox 237/01098 at Civitas's estate agent: "I can sell you a starting house in
 Aldarin for 1000 coins.", then on Yes `poh_house_location` 0 -> 13 and "Thank you. Go through the
-Aldarin house portal ..."). A move is refused before the coins go when the new town's portal is
+Aldarin house portal ..."). A Raging Echoes character buys in Brimhaven (rsprox 227/01723 and
+227/1000359 show both Brimhaven lines and `poh_house_location` 0 -> 5). A move is refused before the coins go when the new town's portal is
 somewhere the player may not go (`TeleportHandler.destinationAllowed`): a league character's
 house moves only into unlocked areas (Wiki Demonic_Pacts_League/Guide/Construction), with the
 league's own "You haven't unlocked that area yet." (no recording has the refusal). Teleport to

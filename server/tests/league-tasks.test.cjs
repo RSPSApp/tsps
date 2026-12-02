@@ -469,7 +469,12 @@ test("Combat Achievement tasks: a tier, counts, speed tasks and a monster's ever
   assert.deepEqual(byName("Complete 5 Speed Tasks").trigger, { kind: "ca-count", count: 5, type: "speed" });
   assert.deepEqual(byName("Mole Combat Achievements").trigger, { kind: "ca-boss", monster: "Giant Mole" }, "enum 3970's name");
   assert.equal(byName("Hueycoatl Combat Achievements").trigger.monster, "Hueycoatl, The");
-  const state = { completed: 49, speed: 4, monsters: ["Giant Mole"], easy: false };
+  assert.deepEqual(byName("Kalphite Queen Combat Achievements").trigger, { kind: "ca-boss", monster: "Kalphite Queen" });
+  assert.deepEqual(byName("Dagannoth Kings Combat Achievements").trigger.monsters, ["DK: Prime", "DK: Rex", "DK: Supreme"]);
+  for (const name of ["Royal Titans", "Zalcano", "The Whisperer", "Thermonuclear Smoke Devil", "Gauntlet", "The Fight Caves", "The Inferno", "Godwars Dungeon", "Chambers of Xeric", "Theatre of Blood", "Tombs of Amascut", "TzHaar-Ket-Rak's"]) {
+    assert.equal(byName(`${name} Combat Achievements`)?.trigger?.kind, "ca-boss", name);
+  }
+  const state = { completed: 49, speed: 4, monsters: ["Giant Mole", "DK: Prime", "DK: Rex"], easy: false };
   custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters })];
   custom["combat-achievements:tier"] = [(query) => { query.unlocked = query.tier === "Easy" && state.easy; }];
   try {
@@ -477,6 +482,11 @@ test("Combat Achievement tasks: a tier, counts, speed tasks and a monster's ever
     fire();
     assert.ok(completed(warrior).includes(byName("Mole Combat Achievements").id), "the Giant Mole's every task");
     assert.ok(!completed(warrior).includes(byName("50 Combat Achievements").id));
+    const kings = byName("Dagannoth Kings Combat Achievements").id;
+    assert.ok(!completed(warrior).includes(kings), "two of the three kings is not the group");
+    state.monsters.push("DK: Supreme");
+    fire();
+    assert.ok(completed(warrior).includes(kings), "all three");
     Object.assign(state, { completed: 50, speed: 5, easy: true });
     fire();
     for (const name of ["50 Combat Achievements", "Complete 5 Speed Tasks", "Combat Achievements Easy Tier", "Complete all tasks for 1 boss"]) {

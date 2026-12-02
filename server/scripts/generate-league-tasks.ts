@@ -631,6 +631,18 @@ function caMonsters(): Map<string, string> {
   return caMonsterNames;
 }
 const CA_MONSTER_ENUM = 3970;
+/** "Complete all of the Combat Achievements for X" where X is several entries of enum 3970. */
+const CA_GROUPS: Record<string, string[]> = {
+  "dagannoth kings": ["DK: Prime", "DK: Rex", "DK: Supreme"],
+  "godwars dungeon": ["Kree'arra", "General Graardor", "Commander Zilyana", "K'ril Tsutsaroth"],
+  "gauntlet": ["Crystalline Hunllef", "Corrupted Hunllef"],
+  "fight caves": ["TzTok-Jad"],
+  "inferno": ["TzKal-Zuk"],
+  "tzhaar-ket-rak's challenge": ["TzHaar-Ket-Rak"],
+  "chambers of xeric": ["Chambers of Xeric", "CM: Chambers of Xeric"],
+  "theatre of blood": ["Theatre of Blood", "EM: Theatre of Blood", "HM: Theatre of Blood"],
+  "tombs of amascut": ["Tombs of Amascut", "EM: Tombs of Amascut", "XM: Tombs of Amascut"],
+};
 /** The Combat Achievements plugin's NPCs for a monster no NPC is named after (its data/monsters.json `npcs`). */
 const CA_MONSTER_NPCS: Record<string, string[]> = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../plugins/achievements/combatachievements/data/monsters.json"), "utf8")).npcs;
 
@@ -1743,11 +1755,22 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   if ((match = /^(\d+) Combat Achievements$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
   if ((match = /^Complete (\d+) Speed Tasks?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]), type: "speed" } };
   if ((match = /^Complete all tasks for (\d+) bosse?s?$/i.exec(name))) return { trigger: { kind: "ca-bosses", count: Number(match[1]) } };
-  if (/ Combat Achievements$/i.test(name) && ((match = /^Complete all of the Combat Achievements for (?:the )?(.+?)\.?$/i.exec(description))
-    || (match = /^Complete all (?:of )?the (.+?)(?: Combat Achievements)?\.?$/i.exec(description)))) {
-    // Only a monster the Combat Achievements list has (enum 3970); a group ("all three Dagannoth Kings") is none.
-    const monster = caMonsters().get(match[1].replace(/^the /i, "").toLowerCase());
-    return monster ? { trigger: { kind: "ca-boss", monster } } : {};
+  if (/ Combat Achievements$/i.test(name)) {
+    // The description as plain text, and as the Wiki's link text: "[[Kalphite Queen#Combat Achievements|Combat
+    // Achievements]]" plainTargets turns into the page's name. Subjects: "the Gauntlet & Corrupted Gauntlet",
+    // "all three Dagannoth Kings", "Godwars Dungeon bosses, including Nex", "Tombs of Amascut: Entry, Normal and Expert".
+    const linkText = wikiDescription.replace(/\{\{SCP\|[^}]*\}\}\s*/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
+    for (const text of [rawDescription, linkText]) {
+      const found = /^Complete all (?:of )?the Combat Achievements? ?(?:s )?for (.+?)\.?$/i.exec(text) ?? /^Complete all (?:of )?the (.+?)(?: Combat Achievements)?\.?$/i.exec(text);
+      if (!found) continue;
+      const subject = found[1].replace(/^(?:all three |the )+/i, "").replace(/(?::| bosses,| &).*$/i, "").replace(/ Challenges$/i, " Challenge").replace(/^the /i, "").toLowerCase();
+      // A group the Wiki lists as one boss: each of its list entries (enum 3970), raids with every mode.
+      const monsters = CA_GROUPS[subject];
+      if (monsters) return { trigger: { kind: "ca-boss", monster: monsters[0], monsters } };
+      const monster = caMonsters().get(subject);
+      if (monster) return { trigger: { kind: "ca-boss", monster } };
+    }
+    return {};
   }
   // "Complete the Easy Ardougne Diary", "Kourend and Kebos Hard Diary Tasks": every task of that tier
   // (the diaries plugin's keys).

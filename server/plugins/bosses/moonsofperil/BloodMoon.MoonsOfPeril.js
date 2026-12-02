@@ -54,6 +54,9 @@ function jaguarsStart(fight, offset) {
   Common.varbit(fight.player, "sapped", sapped);
   // Joined part-way: what has already happened is set up at once.
   for (let tick = 0; tick < offset; tick++) jaguarsTick(fight, tick, { catchingUp: true });
+  // Catch-up never replays historical hits, but an active late entrant must
+  // still pay the one initial blood drain when their own jaguar forms.
+  if (offset >= 3 && offset < spec().retreat) drain(fight);
 }
 
 function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
@@ -97,6 +100,8 @@ function raiseJaguars(fight) {
 }
 
 function drain(fight) {
+  if (fight.state.initialDrained) return;
+  fight.state.initialDrained = true;
   const { player } = fight;
   player.sendMessage(spec().drainMessage);
   const dealt = fight.hurt(Common.randomInt(1, spec().drainMax));

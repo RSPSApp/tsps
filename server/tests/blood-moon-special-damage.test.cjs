@@ -136,7 +136,7 @@ for(const dodge of [false,true])test(`jaguar impact checks post-movement positio
   const front=spec.jaguars[0].front[0];
   player.setLocation(Common.tileAt("blood",front));
   const hits=[];t.mock.method(fight,"hurt",amount=>{hits.push(amount);return amount;});t.mock.method(fight,"heal",()=>{});
-  fight.startSpecial(special,10);fight.tickSpecial(special,10);
+  fight.startSpecial(special,10);hits.length=0;fight.tickSpecial(special,10);
   assert.equal(hits.length,0,"animation does not deal damage before movement");
   if(dodge){player.getMovementQueue().requestWalk(Common.tileAt("blood",[front[0],front[1]+1]));player.getMovementQueue().process();}
   require("../dist/game/model/areas/AreaManager").AreaManager.process(player);
@@ -148,7 +148,7 @@ test("stopping the jaguar phase cancels its pending cleave",t=>{
   let cycle=1000;t.mock.method(core.World,"getProcessCycle",()=>cycle);
   player.setLocation(Common.tileAt("blood",Common.data.specials.jaguars.jaguars[0].front[0]));
   const hits=[];t.mock.method(fight,"hurt",amount=>hits.push(amount));
-  fight.startSpecial(special,10);fight.tickSpecial(special,10);fight.stopSpecial();cycle++;
+  fight.startSpecial(special,10);hits.length=0;fight.tickSpecial(special,10);fight.stopSpecial();cycle++;
   special.afterMovement(fight);assert.equal(hits.length,0);
 });
 
@@ -233,6 +233,7 @@ test("dodging the cleave then returning to attack next tick does not receive a d
   t.mock.method(fight, "hurt", amount => { hits.push(amount); return amount; });
   t.mock.method(fight, "heal", () => {});
   fight.startSpecial(special, spec.strikeFirst);
+  hits.length = 0; // initial entry drain is separate from the cleave under test
   fight.tickSpecial(special, spec.strikeFirst);
   player.getMovementQueue().requestWalk(Common.tileAt("blood", away));
   player.getMovementQueue().process();
@@ -244,4 +245,32 @@ test("dodging the cleave then returning to attack next tick does not receive a d
   player.getMovementQueue().process();
   require("../dist/game/model/areas/AreaManager").AreaManager.process(player);
   assert.equal(hits.length, 0, "returning after the cleave does not trigger a stale attack");
+});
+
+for (const offset of [3, 4, 15, 30, 44]) test(`joining active jaguars at offset ${offset} drains blood once immediately`, t => {
+  const { fight, arena } = enter(t), special = bloodSpecial(t, arena, "jaguars"), hits = [];
+  t.mock.method(fight, "hurt", amount => { hits.push(amount); return amount; });
+  t.mock.method(fight, "heal", () => {});
+  fight.startSpecial(special, offset);
+  assert.equal(hits.length, 1, "late entrant receives the initial drain immediately");
+  assert.ok(hits[0] >= 1 && hits[0] <= Common.data.specials.jaguars.drainMax);
+  fight.tickSpecial(special, offset);
+  assert.equal(hits.length, 1, "same-tick phase processing cannot double-drain");
+});
+
+for (let focus = 0; focus < 8; focus++) test(`standing still in jaguar ${focus}'s cleave receives all six attacks`, t => {
+  const { fight, arena, player } = enter(t), special = bloodSpecial(t, arena, "jaguars"), spec = Common.data.specials.jaguars;
+  let cycle = 4000, offset = 0;
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  player.setLocation(Common.tileAt("blood", spec.jaguars[focus].front[0]));
+  const hits = [];
+  t.mock.method(fight, "hurt", amount => { if (offset >= spec.strikeFirst) hits.push(offset); return amount; });
+  t.mock.method(fight, "heal", () => {});
+  fight.startSpecial(special, 0);
+  for (offset = 0; offset <= spec.remove; offset++) {
+    cycle++;
+    fight.tickSpecial(special, offset);
+    special.afterMovement(fight);
+  }
+  assert.deepEqual(hits, [10, 16, 22, 28, 34, 40]);
 });

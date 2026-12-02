@@ -43,8 +43,9 @@ class Fight {
   constructor(session) {
     this.session = session;
     this.player = session.player;
+    this.data = session.data ?? Common.data;
     this.muspah = null;
-    this.startForm = Math.random() < 0.5 ? "ranged" : "melee";
+    this.startForm = this.data.boss.startForm ?? (Math.random() < 0.5 ? "ranged" : "melee");
     this.form = this.startForm;
     this.tick = 0;
     this.events = [];
@@ -89,12 +90,12 @@ class Fight {
   }
 
   speed() {
-    const form = Common.data.forms[this.form];
-    return form?.speed ?? Common.data.forms.ranged.speed;
+    const form = this.data.forms[this.form];
+    return form?.speed ?? this.data.forms.ranged.speed;
   }
 
   start() {
-    const { boss, npcs, overlay } = Common.data;
+    const { boss, npcs, overlay } = this.data;
     const at = this.session.tile(boss.tile);
     const muspah = Common.api.spawnNpc({ id: npcs[this.form], x: at.getX(), y: at.getY(), z: at.getZ(), owner: this.player, wanderRadius: 0 });
     if (!muspah) return;
@@ -108,7 +109,7 @@ class Fight {
     muspah.setUntargetable(true);
     this.session.area.add(muspah);
     muspah.setPositionToFace(this.session.tile([...boss.face, 0]));
-    Common.animate(muspah, boss.spawnAnim);
+    if (boss.spawnAnim) Common.animate(muspah, boss.spawnAnim);
     Common.sound(this.player, boss.spawnSound);
     // The overlay opens once per trip in; later Muspahs only run its fade (captured).
     if (this.session.overlayOpen) Common.overlayFade(this.player, overlay.spawn);
@@ -147,7 +148,7 @@ class Fight {
   }
 
   turn() {
-    const { shockwave, specials } = Common.data;
+    const { shockwave, specials } = this.data;
     const hp = this.muspah.getHitpoints();
     const free = this.tick - this.lastActionTick >= ACTION_GAP_TICKS && this.tick >= this.landedReadyTick;
     const preShield = this.form === "ranged" || this.form === "melee";
@@ -173,7 +174,7 @@ class Fight {
     if (!Attacks.attack(this)) return;
     this.lastActionTick = this.tick;
     this.nextAttackTick = this.tick + this.speed();
-    if (this.form === "final" && ++this.attacksSinceGrowth >= Common.data.spikes.growth.everyAttacks) {
+    if (this.form === "final" && ++this.attacksSinceGrowth >= this.data.spikes.growth.everyAttacks) {
       this.attacksSinceGrowth = 0;
       this.spikes.growthWave();
     }
@@ -181,7 +182,8 @@ class Fight {
 
   /** The specials, in the order its first form sets (Wiki). */
   special() {
-    const first = this.startForm === "ranged" ? "clouds" : "homing";
+    // The Strange Creature's order is fixed (its one capture: clouds, then homing spikes).
+    const first = this.data.specials.first ?? (this.startForm === "ranged" ? "clouds" : "homing");
     const which = this.specialsDone === 0 ? first : (first === "clouds" ? "homing" : "clouds");
     this.specialsDone++;
     this.specialReadyTick = this.tick + SPECIAL_GAP_TICKS;
@@ -192,7 +194,7 @@ class Fight {
       });
       return;
     }
-    const { homing, specials, overlay } = Common.data;
+    const { homing, specials, overlay } = this.data;
     Common.animate(this.muspah, homing.anim);
     this.muspah.performGraphic(Common.graphic(homing.spot));
     Common.fightMessage(this.player, specials.message);
@@ -203,7 +205,7 @@ class Fight {
   }
 
   switchDue() {
-    const { switch: rules } = Common.data;
+    const { switch: rules } = this.data;
     if (this.tick < this.switchReadyTick) return false;
     const needed = this.form === "ranged" ? rules.rangedDamage : rules.meleeDamage;
     // Wiki: "After switching forms for the first time, it must also take damage at least four times".
@@ -218,7 +220,7 @@ class Fight {
 
   /** Ranged <-> melee: seq 9936, and a tick later the other form with a wave of spikes. */
   switchForm() {
-    const { switch: rules } = Common.data;
+    const { switch: rules } = this.data;
     this.resetSwitch();
     this.switches++;
     Common.animate(this.muspah, rules.anim);
@@ -240,8 +242,8 @@ class Fight {
   setForm(form) {
     const hp = this.muspah.getHitpoints();
     this.form = form;
-    this.muspah.setNpcTransformationId(Common.data.npcs[form]);
-    this.muspah.setMaxHitpoints(Common.data.boss.hitpoints);
+    this.muspah.setNpcTransformationId(this.data.npcs[form]);
+    this.muspah.setMaxHitpoints(this.data.boss.hitpoints);
     this.muspah.setHitpoints(hp);
     this.stillTicks = 0;
     if (form !== "shielded") this.showHitpoints();
@@ -252,7 +254,7 @@ class Fight {
     const muspah = this.muspah;
     muspah.getMovementQueue().reset();
     muspah.moveTo(this.session.tile([tile[0], tile[1], 0]));
-    muspah.setPositionToFace(this.session.tile([...Common.data.boss.centre, 0]));
+    muspah.setPositionToFace(this.session.tile([...this.data.boss.centre, 0]));
     this.lastTile = muspah.getLocation().clone();
   }
 
@@ -295,7 +297,7 @@ class Fight {
     if (!this.shieldDone && total >= hp) {
       // Hitpoints reaching 0 before the shield: left on 1, the shield skipped if nothing else lands.
       this.cap(hit, hp - 1);
-      this.pendingSkip = { restore: Math.min(hp, Common.data.shockwave.hitpoints - 1) };
+      this.pendingSkip = { restore: Math.min(hp, this.data.shockwave.hitpoints - 1) };
       this.at(1, () => this.showHitpoints());
       return;
     }
@@ -325,7 +327,7 @@ class Fight {
   /** A spike knocked the player: the Muspah heals (not while it lies at 0 for a skip). */
   spikeHealed(amount) {
     if (amount <= 0 || this.over || this.pendingSkip || !this.muspah?.isRegistered()) return;
-    Hits.heal(this.muspah, amount);
+    Hits.heal(this.muspah, amount, this.data);
     this.showHitpoints();
   }
 
@@ -340,7 +342,7 @@ class Fight {
   /** The HUD on its hitpoints (0 while a shield skip is pending). */
   showHitpoints() {
     if (!this.muspah || this.form === "shielded" || this.stopped) return;
-    const { boss, npcs } = Common.data;
+    const { boss, npcs } = this.data;
     const current = this.pendingSkip ? 0 : Math.max(0, this.muspah.getHitpoints());
     this.muspah.setDisplayedHealth(this.pendingSkip ? { current: 0, max: boss.hitpoints, bar: boss.healthBar } : null);
     if (this.hud && this.hud.current === current && this.hud.npcId === npcs[this.form] && this.hud.maximum === boss.hitpoints) return;
@@ -349,7 +351,7 @@ class Fight {
 
   /** The HUD and head bar on the shield. */
   showShield() {
-    const { shield, npcs } = Common.data;
+    const { shield, npcs } = this.data;
     this.muspah.setDisplayedHealth({ current: this.shield, max: shield.points, bar: shield.healthBar });
     this.hudShow(npcs.shielded, this.shield, shield.points, shield.hudColours);
   }
@@ -382,11 +384,11 @@ class Fight {
         if (player.isRegistered() && !this.session.fight?.hud) Common.api.emitCustomEvent("boss-hud:hide", { player });
       });
     }
-    Common.overlayFade(this.player, Common.data.overlay.clear);
+    Common.overlayFade(this.player, this.data.overlay.clear);
     this.stopped = true;
     if (this.session.fight === this) this.session.fight = null;
-    const { respawnTicks } = Common.data.lair;
-    const { kill } = Common.data;
+    const { respawnTicks } = this.data.lair;
+    const { kill } = this.data;
     this.session.spawnMuspah(Math.max(1, respawnTicks - kill.lootTicks));
   }
 
@@ -440,7 +442,7 @@ function combatClass() {
     }
 
     attackDistance(npc) {
-      return npc?.__muspahFight?.form === "melee" ? 1 : Common.data.boss.range;
+      return npc?.__muspahFight?.form === "melee" ? 1 : (npc?.__muspahFight?.data ?? Common.data).boss.range;
     }
 
     type() {
@@ -451,8 +453,9 @@ function combatClass() {
 
 /** The Muspah's attackable forms hold a freeze for 66% of its base duration (Wiki). */
 function freezeDuration(event) {
-  const { npcs } = Common.data;
-  if (![npcs.ranged, npcs.melee, npcs.shielded, npcs.final].includes(event.target?.getId?.())) return;
+  const ids = [Common.data.npcs, Common.data.strangeCreature.npcs]
+    .flatMap((npcs) => [npcs.ranged, npcs.melee, npcs.shielded, npcs.final]);
+  if (!ids.includes(event.target?.getId?.())) return;
   event.ticks *= 0.66;
   event.resisted = true; // its 33% resistance is applied here, not again by the generic rule
 }
@@ -473,6 +476,7 @@ function onClearMind({ npc }) {
 function beforeDeath(event) {
   const fight = event.npc?.__muspahFight;
   if (!fight || fight.stopped) return;
+  if (fight.shieldDone && fight.session.beforeDeath?.(event, fight)) return;
   if (!fight.shieldDone) {
     event.preventDeath = true;
     event.npc.setHitpoints(1);
@@ -482,10 +486,11 @@ function beforeDeath(event) {
 }
 
 function attachFight(api) {
-  const { npcs } = Common.data;
   const Combat = combatClass();
-  for (const form of ["ranged", "melee", "teleport", "shielded", "final"]) {
-    api.registerNpcCombatMethodProvider(npcs[form], Combat);
+  for (const npcs of [Common.data.npcs, Common.data.strangeCreature.npcs]) {
+    for (const form of ["ranged", "melee", "teleport", "shielded", "final"]) {
+      api.registerNpcCombatMethodProvider(npcs[form], Combat);
+    }
   }
   api.onNpcHitModify(onMuspahHit);
   api.onNpcBeforeDeath(beforeDeath);

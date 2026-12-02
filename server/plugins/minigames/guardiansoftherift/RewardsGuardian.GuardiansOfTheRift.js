@@ -176,6 +176,13 @@ function canSearch(player) {
   return searchesLeft(player) > 0;
 }
 
+/** The pearls a search finds, after "minigame:points" (a game mode's boost). */
+function boostedPearls(player, amount) {
+  const request = { player, minigame: "guardians-of-the-rift-pearls", points: amount };
+  Shared.api().emitCustomEvent("minigame:points", request);
+  return request.points;
+}
+
 function payWithPoints(player) {
   const points = Records.points(player);
   if (points.elemental <= 0 || points.catalytic <= 0) return false;
@@ -194,6 +201,7 @@ function payWithPearls(player) {
 function searchOnce(player, pay = payWithPoints) {
   if (pay === payWithPoints ? !canSearch(player) : Records.pearls(player) < PEARL_SEARCH_COST) return false;
   const rewards = rollSearch(player);
+  for (const reward of rewards) if (reward.item === Shared.ITEM.PEARL) reward.amount = boostedPearls(player, reward.amount);
   if (slotsNeeded(player, rewards) > player.getInventory().getFreeSlots()) {
     player.getInventory().full();
     return false;

@@ -1,0 +1,80 @@
+# Grid Master
+
+The October-November 2025 community event (https://oldschool.runescape.wiki/w/Grid_Master): a
+fresh Ironman completes tasks on a 7x7 grid; every tile, row and column gives a reward.
+
+A world runs it with `"pluginConfig": { "GridMaster:enabled": true }`: every login is then the
+account's Grid Master character, saved apart from its other characters.
+
+## What the rev 242 cache holds
+
+- Interfaces `bingo_welcome` (925) and `bingo_overlay` (926); its onLoad is script 8093.
+- DB table 119 `bingo_events`, row 6926 (`jagex_bingo_event1`): the grid (6927), the end date
+  and the main-game reward shop (item, count, price triples).
+- DB table 120 `bingo_grids`, row 6927 (`event1_grid1`): column 2 is the 49 tiles, row by row
+  as the Wiki lays them out, each (task row of DB table 118, count, points, difficulty 1-3).
+  Column 3 is 65 reward-selection rows: 7 rows, 7 columns, two empty rows (6928), then the 49
+  tiles in order.
+- DB table 121: a reward selection (one or more rows of table 122, a choice when more).
+- DB table 122: a reward: name, description, XP boost, quest unlocks, items, event lamp, diary
+  and combat achievement unlocks, league relic, combat mastery tiers, confirmation text, unlock
+  graphic.
+- DB table 118 (the table league tasks also use) gives most tiles their condition as data: boss,
+  NPC kills, items to equip, total level, rare drops and so on.
+- Varps `bingo_challenge_parent_0..13` (4883-4896), `bingo_challenge_complete_var_0/1`
+  (4897, 4898), `bingo_rewards_perm_0..5` (4876-4881), `bingo_points` (4915); varbits
+  `bingo_tutorial` (18034), `bingo_challenge_progress_0..51` (from 18037). Script 8281 reads a
+  task's completion as bit `id % 32` of complete var `id / 32`; script 8280 maps ids 0-51 to the
+  progress varbits.
+  A tile's id is its place in the grid, 0-48, row by row (script 8142).
+
+## What is built
+
+Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
+
+- **Character** (Account): starts in Lumbridge with the starter kit, Herblore 3 and the Wiki's completed
+  quests, an Ironman for good, 5x experience plus each claimed XP reward. It never visits
+  Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
+- **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
+  the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
+  column rewards, the tile banner, and the claim flow (bank for items, a warning for quests, which complete with their prerequisites from the cache's quest table).
+- **Tiles**: 48 complete from game events through the league task engine
+  (`data/tile-triggers.json`); the 49th is the tutorial.
+- **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
+  minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
+  Wars points.
+
+Coming in later changes: rewards and perks, reward items, Nevet's reward shop and
+free-to-play worlds. Until then a claim records its slot and hands out only what the grid itself
+does (items, quests, experience boosts).
+
+A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
+Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the
+starter kit (same ids and amounts as the server's) arrive at tick 41, after the tutorial's talk
+(the server gives them at once); Herblore 3 (174 XP), and no other skill XP but Hitpoints'.
+
+## Checked against recordings
+
+rsprox has about 200 decoded recordings of Grid Master worlds (revision 234, October 2025;
+https://rsprox.net/database). They carry account details: record facts only (agents/sources.md).
+
+- The reward-slot and tile layout: 51 recorded claims each set the slot whose reward the message box
+  then named, and all but one of 47 tile lines named the tile whose completion bit had just been set
+  (the other shared a tick with it).
+- `event_points_completed` equalled the completed tiles' points at all 25 changes in 3275 and 3285.
+- Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
+  (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds,
+  five-tick animation, graphic, delay and message boxes.
+- Checked in the web client against them: the orb, the tile banner, the grid's point total, the
+  bank refusal, and a quest reward's warning and question.
+
+## Looser than the tile
+
+- The 30-minute Inferno tile accepts up to 30:59: a recorded 30:05 completed it (rsprox 3299), so
+  live reads whole minutes, or something as lenient; one recording.
+- A rare drop tile completes when the item is obtained; only Vorkath's also asks where from.
+- The Barrows tile accepts any Barrows piece worn.
+- Stricter than the Wiki's guide: the blowpipe tile wants the blowpipe on Zulrah's final blow, where the
+  guide only wants it equipped before the loot appears.
+- The four Awakened bosses count through their combat achievements.
+- The chaos altar and Wizards' Tower areas are this server's bounds around the Wiki's points.

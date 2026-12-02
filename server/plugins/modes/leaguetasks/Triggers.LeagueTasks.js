@@ -5,7 +5,8 @@
  * at login, so a character who already qualifies is not kept waiting for the next event; kills are
  * not (nothing was counted before). No task is named here: a new mapping is data.
  *
- * A kill is credited from two sources: an NPC's death (`onNpcDeath`, to its killer) and the shared
+ * A kill is credited from two sources: an NPC's death (`onNpcDeath`, to its killer; not to an
+ * Ironman if another player damaged it, group bosses excepted) and the shared
  * credited-kill event `combat-achievements:kill` { player, monster, amount? } that scripted
  * encounters emit for each rewarded player when no NPC dies (the Nightmare's ending transforms
  * her instead) and that some bosses emit beside a death, under the main boss's name for a singles
@@ -588,6 +589,21 @@ function watchNoLeavePlaces(api) {
   }
 }
 
+/** The Ironman plugin's answer; "none" with the plugin off. */
+function isIron(player) {
+  const query = { player, mode: "none" };
+  Common.api.emitCustomEvent("ironman:mode", query);
+  return query.mode !== "none";
+}
+
+/**
+ * Wiki (Ironman Mode): iron accounts keep group-boss rewards when fighting with others, with these
+ * exceptions to the loot rules. The raids, Tempoross, Wintertodt and the Moons are not listed: their
+ * kill tasks count only the encounter's own report.
+ */
+const GROUP_BOSSES = new Set(["callisto", "venenatis", "vet'ion", "nex", "the nightmare", "the hueycoatl",
+  "royal titans", "branda the fire queen", "eldric the ice king", "yama", "zalcano"]);
+
 function npcDeath(event) {
   if (event?.npc?.getAttribute?.("echo-boss:encounter")) return;
   const player = event?.killer;
@@ -596,6 +612,8 @@ function npcDeath(event) {
   const at = event.location ? { x: Number(event.location.x ?? event.location.getX?.()), y: Number(event.location.y ?? event.location.getY?.()) } : tileOf(event.npc);
   if (type === null) return;
   const name = npcName(event.npc);
+  // An Ironman (every league character, by default) gets no credit for a kill anyone else damaged.
+  if (!GROUP_BOSSES.has(String(name).toLowerCase()) && (event.damagers ?? []).some((other) => other && other !== player) && isIron(player)) return;
   credit(player, type, [name, event.npcId], "deaths", 1, at);
   creditConditional(player, type, name, event.npcId, at, event);
   creditAnyWith(player, type, event.npc, at);
@@ -655,6 +673,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("combat-achievements:completed", achievementCompleted);
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("tasks:login", login);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

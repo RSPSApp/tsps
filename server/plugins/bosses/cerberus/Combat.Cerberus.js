@@ -71,6 +71,8 @@ function combatClass() {
       this.plan = null;
       this.style = null;
       const npc = character?.getAsNpc?.();
+      // The Echo attacks on her own fight's tick (EchoFight.Cerberus.js).
+      if (npc?.__echoCerberus) return;
       const fight = npc?.__cerberusFight;
       if (!npc || !fight || fight.stopped || !target) return;
       const special = fight.nextSpecial();
@@ -122,8 +124,9 @@ function combatClass() {
       return [{ style: "magic", delay: magicDelay }];
     }
 
-    attackDistance() {
-      return combat.attackDistance;
+    /** The Echo reaches the whole arena: her style ignores distance, and she never moves. */
+    attackDistance(character) {
+      return character?.__echoCerberus ? combat.echoReach : combat.attackDistance;
     }
 
     attackSpeed(character) {

@@ -17,7 +17,7 @@ function searchCommand({ player, parts }) {
   const completed = new Set(Common.completedIds(player));
   const matches = Common.catalog(type).tasks.filter((task) => task.id.includes(search.replace(/\s+/g, "-")) || task.name.toLowerCase().includes(search));
   if (!matches.length) {
-    player.sendMessage(Common.message("searchNone", { league: Common.league(type).shortName, search }));
+    player.sendMessage(Common.message("searchNone", { league: Common.league(type)?.shortName ?? "Grid Master", search }));
     return true;
   }
   for (const task of matches.slice(0, MAX_RESULTS)) {

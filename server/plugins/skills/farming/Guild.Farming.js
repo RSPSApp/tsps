@@ -37,6 +37,7 @@ function guildNpc(event) {
             farm.lastContract = contract.crop;
             delete farm.contract;
             player.sendMessage(`Contract complete! You have completed ${farm.contractsCompleted} contracts.`);
+            core.PluginManager.emitCustomEvent("farming:contract-completed", { player, completed: farm.contractsCompleted });
         } else {
             player.sendMessage(`Your contract is to grow ${Data.CROPS.get(contract.crop).name.toLowerCase()} in this guild.`);
             if (contract.difficulty > 0) Patches.choose(player, [["Do you have anything easier?", () => {

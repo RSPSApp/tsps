@@ -427,7 +427,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
         voyage.landing = true;
         player.moveTo(new core.Location(destination.deck.x, destination.deck.y, destination.deck.z));
         voyage.landing = false;
-        pluginApi.emitCustomEvent("charter-ships:arrived", { player, from: voyage.from, to: destination });
+        pluginApi.emitCustomEvent("charter-ships:arrived", { player, from: voyage.from, to: destination, fromPort: voyage.from?.name, toPort: destination.name });
       }
       if (tick === FADE_IN_TICKS) {
         setVarbit(player, MINIMAP_STATE_VARBIT, 0);

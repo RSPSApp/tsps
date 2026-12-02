@@ -44,8 +44,11 @@
  *   hitsplats deal twice the burn more.
  * - talent_water_spell_bouce_heal (onCombatHitResolved): a landed water spell heals 60% of its damage.
  * - talent_fire_spell_burn_bounce (onCombatHitResolved): a landed fire spell gives its target a burn
- *   (Burning claws' burn: 1 damage every 4 ticks, 10 in all, 5 at most at once), and the burn bounces
- *   to up to 2 other attackable targets within a tile of it (our reading: the burn bounces, not the hit).
+ *   (Burning claws' burn: 1 damage every 4 ticks, 10 in all, 5 at most at once), and the spell
+ *   bounces to up to 2 other attackable targets within 3 tiles of it (the recorded targets stood 2-3 away): its own projectile from the
+ *   target to each, landing 2 ticks later (rsprox 4086 t4164-4167). A bounce is a hit of that spell
+ *   that burns and does not bounce again; its own accuracy and damage rolls are ours (no recording
+ *   shows its hitsplats).
  * - talent_earth_reduce_defence (onCombatHitResolved): a landed earth spell lowers the target's
  *   Defence and Magic (an NPC's magic defence level) by 2.
  *
@@ -72,8 +75,13 @@ const AIR_WEAKNESS = 1;
 const BURN_DAMAGE = 10;
 const BURN_INTERVAL = 4;
 const MAX_BURNS = 5;
-const BURN_BOUNCES = 2;
-const BURN_BOUNCE_RADIUS = 1;
+const BOUNCES = 2;
+// rsprox 4086: the targets stood 2-3 tiles from the one hit, whatever its size (the NPCs' sizes are not recorded).
+const BOUNCE_RADIUS = 3;
+// rsprox 4086: the bounce's projectile flies 60 cycles at height 124, its start and end.
+const BOUNCE_TICKS = 2;
+const BOUNCE_CYCLES = 60;
+const BOUNCE_HEIGHT = 124;
 
 /** Spell-name prefix -> element, and the pact an Ancient family needs to count. */
 const FAMILIES = {
@@ -309,14 +317,42 @@ function applyBurn(attacker, target) {
   core.TaskManager.submit(task);
 }
 
-/** The burn bounces to up to two other attackable targets next to the one hit. */
-function bounceBurn(attacker, target) {
+/** Hits that are already a bounce. */
+const bouncedHits = new WeakSet();
+
+/** One bounce: the spell again, from the target it landed on to another. */
+function bounceTo(attacker, from, to, spell, context) {
+  const combat = attacker.getCombat();
+  const casting = combat.getCastSpell();
+  // The rolls read the selected spell, which a manual cast has cleared by now.
+  combat.setCastSpell(spell);
+  let hit;
+  try {
+    hit = new core.PendingHit(attacker, to, core.CombatFactory.MAGIC_COMBAT,
+      // After-hit effects: the target gets the spell's impact or splash. The queue adds an NPC's own tick.
+      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true },
+      undefined, context).setSpell(spell);
+  } finally {
+    combat.setCastSpell(casting);
+  }
+  bouncedHits.add(hit);
+  spell.onHitCalc(hit);
+  core.CombatFactory.addPendingHit(hit);
+  const projectile = spell.castProjectile(attacker, to)?.projectileId;
+  if (projectile >= 0) {
+    core.Projectile.createProjectile(from, to, projectile, 0, BOUNCE_CYCLES, BOUNCE_HEIGHT, BOUNCE_HEIGHT)
+      .withProgress(0).sendProjectile();
+  }
+}
+
+/** The spell bounces to up to two other attackable targets next to the one hit. */
+function bounceSpell(attacker, target, hit) {
   const candidates = target.isNpc() ? attacker.getLocalNpcs() : attacker.getLocalPlayers();
   let bounced = 0;
   for (const candidate of candidates) {
-    if (bounced >= BURN_BOUNCES) break;
-    if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, BURN_BOUNCE_RADIUS)) continue;
-    applyBurn(attacker, candidate);
+    if (bounced >= BOUNCES) break;
+    if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, BOUNCE_RADIUS)) continue;
+    bounceTo(attacker, target, candidate, hit.getSpell(), hit.getSpellContext?.() ?? null);
     bounced++;
   }
 }
@@ -336,7 +372,7 @@ function hitResolved({ attacker, target, hit }) {
   }
   if (element === "fire" && Common.effect(attacker, "talent_fire_spell_burn_bounce") && target.getHitpoints() > 0) {
     applyBurn(attacker, target);
-    bounceBurn(attacker, target);
+    if (!bouncedHits.has(hit)) bounceSpell(attacker, target, hit);
   }
   if (element === "earth" && Common.effect(attacker, "talent_earth_reduce_defence")) {
     drain(target, core.Skill.DEFENCE);

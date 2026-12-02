@@ -85,6 +85,13 @@ function createPlayer({ freeSlots = 28 } = {}) {
 
 const named = (name) => Data.taskNamed(name);
 
+test("Into the Den of Giants is the cache's conditioned Giants task, left to its area unit", () => {
+  const task = named("Into the Den of Giants");
+  assert.equal(task.id, 398);
+  assert.equal(task.monster.name, "Giants");
+  assert.equal(task.killCount, null, "conditioned on the Giants' Den");
+});
+
 test("the tasks come from the cache: 655 in six tiers, thresholds as captured live", () => {
   assert.equal(Data.tasks().size, 655);
   assert.deepEqual(Data.tiers().map((tier) => tier.name), ["Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"]);
@@ -217,6 +224,7 @@ test("kill counts: the Nightmare, Phosani's Nightmare and the Hueycoatl count on
     ["Nightmare, The", "The Nightmare", "The Nightmare"],
     ["Phosani's Nightmare", "Phosani's Nightmare", "Phosani's Nightmare"],
     ["Hueycoatl, The", "The Hueycoatl", "Hueycoatl, The"],
+    ["Zalcano", "Zalcano", "Zalcano"],
   ]) {
     const player = createPlayer();
     const monster = Data.monsterNamed(monsterName);

@@ -68,7 +68,7 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
   if (offset === 3) for (const loc of fight.state.sigils ?? []) Common.locAnim(player, loc, s.sigilIdleAnim);
   if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
   if (!catchingUp) tickPools(fight);
-  if (!catchingUp && offset >= s.strikeFirst && (offset - s.strikeFirst) % s.every === 0) strike(fight);
+  if (!catchingUp && offset >= s.strikeFirst && offset < s.retreat && (offset - s.strikeFirst) % s.every === 0) strike(fight);
   if (offset === s.sigilsGo) dropSigils(fight);
   if (offset === s.retreat) retreat(fight);
   if (offset === s.remove) {
@@ -278,7 +278,9 @@ function ageRain(fight) {
       fight.state.rain.splice(fight.state.rain.indexOf(pool), 1);
       continue;
     }
-    if (pool.hit || !sameTile(pool.tile, here)) continue;
+    // The growing pool is a warning. Only its explosion cue can damage a player;
+    // entering the fading aftermath must not turn it into a persistent contact hazard.
+    if (pool.hit || pool.age !== s.despawnAge || !sameTile(pool.tile, here)) continue;
     pool.hit = true;
     Common.locAnim(fight.player, pool.loc, Common.data.specials.jaguars.poolAttackAnim);
     const dealt = fight.hurt(Common.randomInt(1, s.max));

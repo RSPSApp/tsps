@@ -73,3 +73,7 @@ crane dodging, rail-bound cart movement, multi-fighter ordering, spectator isola
 resume / expiry, lifecycle cleanup, stale replacement callbacks and the real quest summon /
 death / key progression. A real hit-queue test forces a successful roll and verifies a
 protected 15-damage pickaxe attack removes 10 HP.
+
+## Live-test adjustments
+
+Visible windows doubled at the operator's request: 16 ticks at full health, falling to a minimum 4 ticks. Faded duration remains 4 ticks. These are testing choices, not measured retail timings. Cranes now snap toward their target side before animating; damage is limited to that swing's eight-way sector and checked again at impact. Exact retail crane hit geometry remains unverified. Shared cranes cannot damage the opposite side without a corresponding swing.

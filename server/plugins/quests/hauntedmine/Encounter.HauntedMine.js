@@ -121,7 +121,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     for (const cart of carts) if (cart.npc.isRegistered()) {
       cart.npc.getMovementQueue().reset(); cart.npc.moveTo(cart.home.clone()); cart.motion = null;
     }
-    for (const crane of cranes) crane.next = -1;
+    for (const crane of cranes) { crane.next = -1; crane.swing = null; crane.npc.setFaceAngle(null); }
     machineryCycle = -1;
   }
 
@@ -181,6 +181,14 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     return Math.max(origin.getX() - at.getX(), at.getX() - origin.getX() - size + 1,
       origin.getY() - at.getY(), at.getY() - origin.getY() - size + 1, 0);
   };
+
+  // Snap the fixed machinery toward the attacked side before its swing starts.
+  // Eight sectors keep its damage direction tied to the rendered attack, not all sides.
+  function craneBearing(crane, at) {
+    const origin = crane.npc.getLocation(), half = (crane.npc.getSize() - 1) / 2;
+    const dx = at.getX() - origin.getX() - half, dy = at.getY() - origin.getY() - half;
+    return (Math.round(Math.atan2(-dx, -dy) * 4 / Math.PI) * 256) & 2047;
+  }
 
   function nextRailStep(from, target) {
     if (!rails.has(key(from)) || !rails.has(key(target))) return null;
@@ -254,7 +262,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
           || key(player.getLocation()) === key(motion.to))) deal(state, 'cart', 9);
     }
     for (const hit of state.pending.filter(h => h.due <= now())) {
-      if (hit.kind !== 'crane' || hit.source.npc.isRegistered() && craneDistance(hit.source, player.getLocation()) <= 1) deal(state, hit.kind, hit.max);
+      if (hit.kind !== 'crane' || hit.source.npc.isRegistered() && craneDistance(hit.source, player.getLocation()) <= 1 && craneBearing(hit.source, player.getLocation()) === hit.bearing) deal(state, hit.kind, hit.max);
     }
     state.pending = state.pending.filter(h => h.due > now());
     if (state.phase === 'faded' && now() >= state.appearAt) {
@@ -272,8 +280,16 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     state.nextAttack = now() + ATTACK_PERIOD;
     const crane = cranes.find(item => item.npc.isRegistered() && craneDistance(item, player.getLocation()) <= 1);
     if (crane) {
-      if (crane.next <= now()) { animate(crane.npc, ids.craneAttack); crane.next = now() + ATTACK_PERIOD; }
-      state.pending.push({ kind: 'crane', due: now() + 1, source: crane, max: 10 });
+      if (crane.next <= now()) {
+        const bearing = craneBearing(crane, player.getLocation());
+        crane.npc.setFaceAngle(bearing, true);
+        animate(crane.npc, ids.craneAttack);
+        crane.next = now() + ATTACK_PERIOD;
+        crane.swing = { due: now() + 1, bearing };
+      }
+      if (crane.swing?.due === now() + 1 && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
+        state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });
+      }
     } else if (!rails.has(key(player.getLocation()))) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
@@ -285,7 +301,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   }
 
   function visibleTicks(state) {
-    return Math.max(2, Math.ceil(8 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
+    return 2 * Math.max(2, Math.ceil(8 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
   }
 
   function attacked({ npc, hit }) {

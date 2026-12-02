@@ -148,7 +148,7 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
   f.boss.setHitpoints(53);
   const hit={getAttacker:()=>f.p,setTotalDamage(value){this.damage=value;},damage:7};
   f.hooks.hit({npc:f.boss,hit});assert.equal(state.engaged,true);
-  for(let i=0;i<5;i++)f.tick();
+  for(let i=0;i<10;i++)f.tick();
   assert.equal(state.phase,'faded');assert.equal(f.boss.getNpcTransformationId(),f.encounter.ids.faded);
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
   f.hooks.hit({npc:f.boss,hit});assert.equal(hit.damage,0);
@@ -161,7 +161,7 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
 for(const hp of [100,10])test(`Treus visibility window shortens with ${hp} HP remaining`,t=>{
   const f=treusFixture(t),s=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(hp);
   f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
-  assert.equal(s.nextFade-f.cycle(),hp===100?8:2);
+  assert.equal(s.nextFade-f.cycle(),hp===100?16:4);
 });
 
 for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged damage, missiles prayer=${prayer}`,t=>{
@@ -295,4 +295,27 @@ test('the quest summon starts the controller and only its owned boss death unloc
   assert.equal(quest.getStage(f.p),10);assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
   take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
   assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
+});
+
+for (const [dx,dy,angle] of [[-1,1,512],[3,1,1536],[1,-1,0],[1,3,1024]]) {
+  test(`crane faces the target side ${angle} before swinging`,t=>{
+    const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane);
+    f.p.setLocation(new f.core.Location(2787+dx,4446+dy,0));
+    f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+    assert.deepEqual(crane.getFaceAngle(),{angle,instant:true});
+    assert.equal(f.damage.length,0);
+  });
+}
+test('moving around a crane to another adjacent side dodges the committed swing',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  f.p.setLocation(new f.core.Location(2790,4447,0));f.tick();
+  assert.equal(f.damage.length,0,'opposite side is not hit by westward swing');
+});
+test('a shared crane does not deal damage opposite its visible swing or invent swings during cooldown',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
+  const p2=f.player(2790,4447),n2=f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2795,4450,p2);f.record(p2);
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.encounter.start(p2,n2,{introTicks:0});
+  f.tick();f.hooks.area.process(p2);f.tick();f.hooks.area.process(p2);
+  assert.equal(f.damage.filter(hit=>hit.player===p2).length,0);
 });

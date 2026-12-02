@@ -449,3 +449,34 @@ test("Uri's refusal is read from his Wiki transcript",()=>{
   assert.deepEqual(asked,[[Runtime.data().uri,"speaking-with-another-player-s-uri-or-with-incorrect-attire",true]]);
   assert.deepEqual(f.said(),["A line from the transcript."]);
 });
+
+test("beginner clue steps are only given inside the areas a league player has unlocked", () => {
+  const f = fixture();
+  const LOCKED_AREA = 7, OPEN_AREA = 1;
+  // Stand-in regions: squares west of x 3200 are in a locked area, the rest in an unlocked one.
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3200) && steps.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
+});
+
+test("a beginner step in an area that is later locked is rolled again, keeping its progress", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const west = Runtime.data().steps.find(step => step.location.x < 3200);
+  const item = new core.Item(23182, 1);
+  item.setMetaValue(Runtime.TRAIL_META, { ...Runtime.stateOf(item), row: west.row, length: 3, completed: 1, task: null, hotcold: Runtime.data().hotcold[0].row });
+  const before = item.getMetaValue(Runtime.TRAIL_META);
+  const after = Runtime.stateOf(item, f.player);
+  assert.equal(after.completed, 1);
+  assert.equal(after.length, 3);
+  assert.equal(after.token, before.token);
+  assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200);
+});

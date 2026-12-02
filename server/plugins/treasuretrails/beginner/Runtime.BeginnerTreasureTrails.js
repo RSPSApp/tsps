@@ -31,10 +31,35 @@ function length(random = Math.random) {
   return roll < 0.1 ? 1 : roll < 0.55 ? 2 : 3;
 }
 
-function newStep(state, random = Math.random) {
-  const step = pick(data().steps, random);
+/**
+ * Whether `player` may be given a step at `location`. The wiki's league rule (Demonic Pacts' tier 1, Trailblazer
+ * Reloaded): clue steps are only given within the areas the player has unlocked. A square in a locked area is
+ * refused; a square no area names, or a player on no league, is always open (`league:area-at` answers null).
+ */
+function openTo(player, location, unlocked) {
+  if (!player || !location || !api?.emitCustomEvent) return true;
+  const at = { x: location.x, y: location.y, player };
+  api.emitCustomEvent("league:area-at", at);
+  if (at.area == null) return true;
+  return unlocked.includes(at.area);
+}
+
+/** The areas the player has unlocked, or null when the league's rules don't apply to them. */
+function unlockedAreas(player) {
+  if (!player || !api?.emitCustomEvent) return null;
+  const areas = { player };
+  api.emitCustomEvent("league:areas", areas);
+  return areas.unlocked ?? [];
+}
+
+/** A step (and a Hot/Cold target for a Hot/Cold step) the player may be given; all of them when none is open. */
+function newStep(state, random = Math.random, player = null) {
+  const unlocked = unlockedAreas(player) ?? [];
+  const steps = data().steps.filter(step => openTo(player, step.location, unlocked));
+  const step = pick(steps.length ? steps : data().steps, random);
+  const hotcolds = data().hotcold.filter(target => openTo(player, target.location, unlocked));
   return { ...state, revision: state.revision + 1, row: step.row, task: null,
-    hotcold: step.kind === "hotcold" ? pick(data().hotcold, random).row : null,
+    hotcold: step.kind === "hotcold" ? pick(hotcolds.length ? hotcolds : data().hotcold, random).row : null,
     previous: null, uriReady: false };
 }
 
@@ -50,8 +75,14 @@ function lengthFor(player, random = Math.random) {
 function stateOf(item, player = null) {
   const current = item.getMetaValue(TRAIL_META);
   if (current?.version === 1 && data().byRow.has(current.row) && Number.isInteger(current.completed) && current.completed >= 0 &&
-      [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") return current;
-  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) });
+      [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") {
+    // A step given before an area was locked again (or on a relog) is rolled again; the progress is kept.
+    if (openTo(player, data().byRow.get(current.row).location, unlockedAreas(player) ?? [])) return current;
+    const rerolled = newStep(current, Math.random, player);
+    item.setMetaValue(TRAIL_META, rerolled);
+    return rerolled;
+  }
+  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) }, Math.random, player);
   item.setMetaValue(TRAIL_META, state);
   return state;
 }
@@ -119,7 +150,7 @@ function advance(player, snapshot, words = {}) {
     // rsprox (e.g. 227/00091.txt:346163, 346841): in a message box with the item, not chat.
     itemBox(player, data().casket, words.casket ?? "You've obtained a casket!");
   } else {
-    trail.item.setMetaValue(TRAIL_META, newStep({ ...trail.state, completed }));
+    trail.item.setMetaValue(TRAIL_META, newStep({ ...trail.state, completed }, Math.random, player));
     player.getInventory().refreshItems();
     itemBox(player, trail.item.getId(), words.clue ?? "You've found a new clue!");
   }

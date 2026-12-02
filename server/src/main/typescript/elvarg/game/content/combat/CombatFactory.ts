@@ -962,7 +962,9 @@ export class CombatFactory {
         primaryTarget: Mobile,
         candidate: Mobile,
         /** Max distance from the primary target; omit when the caller already shaped the area. */
-        spellRadius?: number
+        spellRadius?: number,
+        /** Area attacks that hit in single-way land too (Sol Slam). */
+        anywhere: boolean = false
     ): boolean {
         if (!candidate || candidate === attacker || candidate === primaryTarget) {
             return false;
@@ -983,8 +985,16 @@ export class CombatFactory {
         if (spellRadius !== undefined && !CombatFactory.footprintWithin(primaryTarget.getLocation(), candidate, spellRadius)) {
             return false;
         }
-        if (!AreaManager.inMulti(candidate)) {
+        if (!anywhere && !AreaManager.inMulti(candidate)) {
             return false;
+        }
+        // Single-way land: an "anywhere" area attack still leaves a candidate another player is fighting alone
+        // (canAttack's TARGET_IN_COMBAT rule), or it would steal the kill and the drops.
+        if (anywhere && !AreaManager.inMulti(candidate)) {
+            const holder = candidate.getCombat().getAttacker();
+            if (holder && holder !== attacker && holder.isPlayer() && holder.getHitpoints() > 0) {
+                return false;
+            }
         }
         if (candidate.isNpc() && !candidate.getAsNpc().getCurrentDefinition().isAttackable()) {
             return false;
@@ -1791,6 +1801,15 @@ export class CombatFactory {
         // (Tekton, "immune to binding effects"; DT2's Ancient Guardian).
         if (character.hasFlag?.("combat:unfreezable")) {
             return;
+        }
+
+        // A named freeze (an icy breath) may be refused outright, as poison is: content answers the same question.
+        if (kind) {
+            const status = { target: character, kind, allow: true };
+            PluginManager.emitCustomEvent("combat:status-apply", status);
+            if (status.allow === false) {
+                return;
+            }
         }
 
         // The target area owns movement restrictions here. A veto precedes all new freeze

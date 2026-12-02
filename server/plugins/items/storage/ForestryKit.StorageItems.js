@@ -15,10 +15,17 @@
  * (varbit 14985: 0 = 1, 1 = 5, 2 = All, 3 = X), ops 2-5 are 1, 5, X and All. The main grid is
  * taken to follow the same scheme (not captured).
  *
+ * On a free-to-play world the kit takes only what isn't a members item: the bark (Wiki: Forestry, "the reward
+ * currency which can be collected by free-to-play players"; Forestry Q&A 09/06/23: "The Forestry Kit itself will be
+ * F2P. The items that go in it will be members."). A free-to-play video shows the kit worn and viewed, and a sapling's
+ * bark going into it (youtube.com/watch?v=VDCJGRqp2g8 at 8:38-8:57). Ours: a members item is refused with the members line, as
+ * anywhere on a free-to-play world; what is already inside still comes out, as only using it is members-only.
+ *
  * Not done: the clothes and cape pouches (the Lumberjack and Forestry outfits and the
  * Woodcutting cape the cache also lists need one installed), and the rations' run-energy effect with felling axes.
  */
 const Storage = require("./Common.StorageItems");
+const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 
 const NAME = "Forestry kit";
 /** A forestry basket carries a kit: its contents are the kit's. */
@@ -79,10 +86,11 @@ function storableIds() {
 
 const family = {
   key: "forestry-kit",
-  names: [NAME, ...HOLDERS],
+  names: [NAME],
+  holders: HOLDERS,
   pairs: [],
   worn: true,
-  accepts: (id) => storableIds().has(id) && !Storage.isNoted(id),
+  accepts: (id) => storableIds().has(id) && !Storage.isNoted(id) && !Storage.membersOnly(id),
   room: () => Number.MAX_SAFE_INTEGER,
   /** Carried or worn, it takes what the player earns (Wiki: leaves; captured: bark). */
   gathers: (player) => Storage.carried(player, family).length > 0,
@@ -122,7 +130,9 @@ function view({ player }) {
 /** Moves up to `amount` of `id` into the kit; returns how many went in. */
 function deposit(player, id, amount) {
   if (!family.accepts(id)) {
-    player.sendMessage(MESSAGE.CANT_HOLD);
+    // A members item on a free-to-play world: FreeToPlay's members line.
+    if (storableIds().has(id) && Storage.membersOnly(id)) FreeToPlay.refuseItem(player);
+    else player.sendMessage(MESSAGE.CANT_HOLD);
     return 0;
   }
   const inventory = player.getInventory();
@@ -143,14 +153,17 @@ function withdraw(player, slot, amount) {
   player.getInventory().add(new Storage.core.Item(entry.id, moved), true);
 }
 
-/** Every storable item in the inventory goes in; with none, the captured line. */
+/** Every storable item in the inventory goes in; with none, the captured line; a members one left out, the members line. */
 function fill({ player }) {
-  const held = Storage.inventoryIds(player).filter(family.accepts);
-  if (!held.length) {
+  const ids = Storage.inventoryIds(player);
+  const held = ids.filter(family.accepts);
+  const members = ids.some((id) => storableIds().has(id) && Storage.membersOnly(id));
+  if (!held.length && !members) {
     player.sendMessage(MESSAGE.NOTHING);
     return;
   }
   for (const id of held) Storage.fillFrom(player, family, id);
+  if (members) FreeToPlay.refuseItem(player);
 }
 
 function empty({ player }) {
@@ -172,11 +185,13 @@ function bankUse(player) {
 /** The forestry basket's "Forestry kit" sub-options; its other sub-options stay the log basket's. */
 function basketFill(event) {
   if (event.subOpId !== BASKET_KIT_SUB_OP) return false;
+  if (Storage.membersOnly(event.itemId)) return FreeToPlay.refuseItem(event.player);
   fill(event);
 }
 
 function basketView(event) {
   if (event.subOpId !== BASKET_KIT_SUB_OP) return false;
+  if (Storage.membersOnly(event.itemId)) return FreeToPlay.refuseItem(event.player);
   view(event);
 }
 
@@ -238,7 +253,7 @@ function useOnKit(event) {
  */
 function destroyed({ player, itemId }) {
   const name = Storage.itemName(itemId);
-  if (family.names.includes(name) && !Storage.owns(player, family)) Storage.setContents(player, family, []);
+  if ((family.names.includes(name) || family.holders.includes(name)) && !Storage.owns(player, family)) Storage.setContents(player, family, []);
 }
 
 module.exports = (api) => {

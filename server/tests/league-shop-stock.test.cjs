@@ -130,6 +130,11 @@ test("Demonic Pacts adds its shop stock at the published quantities and normal p
     ]],
     ["Arcuani's Archery Supplies", [[I.BRONZE_KNIFE, 2000, 1], [I.IRON_KNIFE, 1000, 3], [I.STEEL_KNIFE, 800, 11]]],
     ["Slayer Equipment (shop)", [[I.ELEMENTAL_SHIELD, 50, 20], [I.ANTI_DRAGON_SHIELD, 50, 20]]],
+    ["Fortis General Store", [[I.PESTLE_AND_MORTAR, 10, 5], [I.BOX_TRAP, 5, 41], [I.BIRD_SNARE, 5, 6]]],
+    ["Outer Fortis General Store", [[I.PESTLE_AND_MORTAR, 10, 5], [I.BOX_TRAP, 5, 41], [I.BIRD_SNARE, 5, 6]]],
+    ["Auburnvale General Store", [[I.FISHING_ROD, 5, 6]]],
+    ["General Store (Canifis)", [[I.BLOOD_TALISMAN, 1, 8]]],
+    ["Aemad's Adventuring Supplies.", [[I.WRATH_TALISMAN, 1, 130], [I.RAW_CAVE_EEL, 100, 19]]],
   ];
   const league = character(t, "league");
   const main = character(t, "main");
@@ -151,4 +156,17 @@ test("Demonic Pacts adds its shop stock at the published quantities and normal p
       ShopManager.close(player);
     }
   }
+});
+
+test("Aemad's pays a Demonic Pacts character 40 for a wrath talisman", (t) => {
+  const getConfig = PM.getPluginConfig.bind(PM);
+  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? 6 : getConfig(key, fallback));
+  assert.equal(new ShopDefinitionLoader().load(), true);
+  ShopManager.reload();
+  const { id } = core.ShopDefinition.all().find((definition) => definition.getName() === "Aemad's Adventuring Supplies.");
+  const player = character(t, "league");
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.WRATH_TALISMAN, 1), false);
+  assert.equal(ShopManager.open(player, id), true);
+  ShopManager.handleWidgetAction(player, { groupId: ShopManager.SIDE_INTERFACE_ID, childId: 0, buttonNum: 0, option: "Sell 1", slot: 0 });
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 40);
 });

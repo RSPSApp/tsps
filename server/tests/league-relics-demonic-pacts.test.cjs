@@ -109,6 +109,7 @@ before(async () => {
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   // The storage containers (the Knapsack): the Tutor asks storage:owned whether a closed one is owned.
   require("../plugins/items/StorageItems.plugin").register(api);
+  require("../plugins/items/StorageItemsMembers.plugin").register(api);
   // The fairy mushroom opens the real fairy ring dials and spirit tree menu.
   require("../plugins/world/FairyRings.plugin").register(api);
   require("../plugins/world/SpiritTrees.plugin").register(api);
@@ -3087,6 +3088,10 @@ test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlock
     assert.ok(ticksTo(player, edgeville) > 0, "Last-destination goes back");
   });
   for (const other of others(who)) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
+});
+
+test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
+  assert.equal(HEIST_DATA.destinations.find((bank) => bank.name === "Cam Torum").z, 1);
 });
 
 test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff asked) and spirit tree menu; the mushroom's own cast; Tree Gnome Village on unlock", () => {

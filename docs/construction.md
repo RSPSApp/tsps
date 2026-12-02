@@ -420,8 +420,8 @@ Amy (Falador), then Marlo, Ellie and Angelo give contracts at the Wiki's tiers f
 client's home. Each home's hotspots show, per player, broken (Repair: a plank, or a steel bar
 for a sink, range or bath), repaired, old (Remove), empty (Build: the Wiki's planks) or the new piece.
 The client pays the tier's experience and Carpenter points and restores run energy (the Carpenter's
-outfit adds to the experience, see below). Last-tier contract repeats the last tier; Rewards opens the shop
-(673) with the Wiki's prices; the supply crate rolls the Wiki's table.
+outfit adds to the experience, see below). Last-tier contract repeats the last tier; Amy's Rewards, and
+"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table.
 
 **rsprox captures** (the user's own rev 241/242 runs in `rsprox/mahogany-homes/`: 42 sessions,
 143 completed contracts at every tier but Expert, all twelve clients; cited by recording id and tick):
@@ -431,7 +431,14 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
   go help could be in any of those cities, it might be a bit of a journey to get there!". Continuing
   that line sets `con_contract_discussed` and offers "I'd like a construction contract." / "Thanks
   for the information."; the first is followed by "What kind of contract would you like?" and the
-  tier menu. A later Talk-to, and Marlo/Ellie/Angelo before Amy, are not captured (ours).
+  tier menu. Marlo/Ellie/Angelo's later Talk-to, and theirs before Amy, are not captured (ours).
+- **Amy's later Talk-to** is not in these captures (no public rsprox recording opens 673; the ones with Amy nearby
+  were not read) and follows the Wiki's
+  [Transcript:Amy](https://oldschool.runescape.wiki/w/Transcript:Amy) ("Subsequent dialogue"): "What's my current
+  contract?" or "I'd like a construction contract.", "Could I see the reward shop?" (opens 673), "How is the company
+  doing?", "Why don't you have a construction cape?" (Construction cape worn, trimmed or not) and "Nothing, never
+  mind.". The menu's title and the chathead animations are ours; a current contract answers with the captured
+  Last-tier reminder instead of the transcript's shorter line.
 - **Tier menu** (Contract, op3): "Select an option", `Beginner Contract`, `Novice Contract (Requires
   20 Construction)` ..., `I'll pass actually.`; a tier above the player's level is prefixed `<str>`.
   The pick says "Could I have a/an <tier> contract please?" ("an adept"), and on its continue the job

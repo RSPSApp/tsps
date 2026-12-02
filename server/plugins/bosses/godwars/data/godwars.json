@@ -32,7 +32,7 @@
       "bodyguards": [2216, 2217, 2218],
       "followers": [[2215, 2218], [2233, 2249]],
       "protectionItems": [
-        "Ancient mace", "Bandos godsword", "Bandos crozier", "Book of War", "Bandos kiteshield",
+        "Ancient mace", "The dogsword", "Bandos godsword", "Bandos crozier", "Book of War", "Bandos kiteshield",
         "Bandos d'hide shield", "Bandos full helm", "Bandos coif", "Bandos mitre", "Bandos halo", "Bandos cloak",
         "Bandos chestplate", "Bandos platebody", "Bandos d'hide body", "Bandos robe top", "Bandos tassets",
         "Bandos platelegs", "Bandos chaps", "Bandos plateskirt", "Bandos robe legs", "Bandos bracers",
@@ -51,7 +51,7 @@
       "bodyguards": [3163, 3164, 3165],
       "followers": [[3162, 3183]],
       "protectionItems": [
-        "Armadyl godsword", "Armadyl crossbow", "Armadyl crozier", "Craw's bow", "Webweaver bow", "Book of Law",
+        "Armadyl godsword", "The dogsword", "Armadyl crossbow", "Armadyl crozier", "Craw's bow", "Webweaver bow", "Book of Law",
         "Armadyl kiteshield", "Armadyl d'hide shield", "Armadyl helmet", "Armadyl coif", "Armadyl full helm",
         "Armadyl mitre", "Armadyl halo", "Armadyl cloak", "Armadyl chestplate", "Armadyl platebody",
         "Armadyl d'hide body", "Armadyl robe top", "Armadyl chainskirt", "Armadyl platelegs", "Armadyl chaps",
@@ -71,7 +71,7 @@
       "bodyguards": [2206, 2207, 2208],
       "followers": [[2205, 2214]],
       "protectionItems": [
-        "Saradomin godsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Saradomin staff",
+        "Saradomin godsword", "The dogsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Saradomin staff",
         "Saradomin crozier", "Saradomin mjolnir", "Hallowed hammer", "Holy Scythe of Vitur", "Holy ghrazi rapier",
         "Holy sanguinesti staff", "Sunspear", "Holy book", "Saradomin kiteshield", "Saradomin d'hide shield",
         "Hallowed focus", "Rondache", "Saradomin coif", "Saradomin mitre", "Saradomin full helm", "Saradomin halo",
@@ -97,7 +97,7 @@
       "bodyguards": [3130, 3131, 3132],
       "followers": [[3129, 3141], [3159, 3161]],
       "protectionItems": [
-        "Zamorak godsword", "Zamorakian spear", "Zamorakian hasta", "Zamorak staff", "Zamorak crozier",
+        "Zamorak godsword", "The dogsword", "Zamorakian spear", "Zamorakian hasta", "Zamorak staff", "Zamorak crozier",
         "Zamorak mjolnir", "Staff of the Dead", "Staff of Light", "Staff of Balance", "Toxic Staff of the Dead",
         "Dragon hunter lance", "Thammaron's sceptre (a)", "Thammaron's sceptre", "Accursed sceptre (a)",
         "Accursed sceptre", "Viggora's chainmace", "Ursine chainmace", "Inquisitor's mace", "Unholy book",
@@ -127,7 +127,7 @@
     "essenceVarbit": 13080,
     "followers": [[11290, 11293]],
     "protectionItems": [
-      "Ancient godsword", "Ancient staff", "Ancient sceptre", "Ancient crozier", "Venator bow", "Zaryte crossbow",
+      "Ancient godsword", "The dogsword", "Ancient staff", "Ancient sceptre", "Ancient crozier", "Venator bow", "Zaryte crossbow",
       "Book of Darkness", "Ancient kiteshield", "Ancient d'hide shield", "Ancient coif", "Ancient full helm",
       "Ancient mitre", "Ancient halo", "Ancient ceremonial mask", "Imbued ancient max hood", "Torva full helm",
       "Virtus mask", "Hood of darkness", "Ancient cloak", "Imbued ancient cape", "Imbued ancient max cape",

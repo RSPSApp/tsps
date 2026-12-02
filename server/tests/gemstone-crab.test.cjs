@@ -33,6 +33,11 @@ function fakeNpc(id, x, y, z) {
     getHitpoints: () => npc.hitpoints,
     setHealthBar(bar) { npc.bar = bar; },
     setCombatXpMultiplier(value) { npc.xp = value; },
+    setMultiCombat(value) { npc.multi = value; return npc; },
+    isMultiCombat: () => npc.multi === true,
+    isNpc: () => true,
+    getAsNpc: () => npc,
+    getArea: () => null,
     performAnimation(animation) { npc.animations.push(animation.getId()); },
     performGraphic(graphic) { npc.graphics.push(graphic.getId()); },
     setPositionToFace() {},
@@ -112,6 +117,16 @@ beforeEach(() => {
   if (state.shell) state.shell.expiresAt = state.tick;
   if (state.shell) tick();
   Object.assign(state, { tick: 0, spot: -1, nextSpot: -1, crab: null, shell: null, burrow: null, damage: new Map() });
+});
+
+test("the crab is multi-combat, so a second player can attack it while the first is fighting it", () => {
+  withRandom(0, () => spawnCrab());
+  const crab = state.crab;
+  assert.equal(crab.isMultiCombat(), true);
+  // The Tlati Rainforest mines are not a multi-combat area, so only the crab itself can make the fight multi.
+  const at = (name, dx) => ({ ...player(name, crab.getLocation().getX() + dx, crab.getLocation().getY()), isNpc: () => false, getArea: () => null });
+  assert.equal(CombatFactory.multiCombatBetween(at("first", 1), crab), true);
+  assert.equal(CombatFactory.multiCombatBetween(at("second", -1), crab), true);
 });
 
 test("the crab rises with its time as its hitpoints, burrows, leaves its shell and rises elsewhere", () => {

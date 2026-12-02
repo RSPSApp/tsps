@@ -2135,7 +2135,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   (`sawmill:planks-made` { player, npcId, itemId, amount }, 1103 tick 485), "Chop Some Logs" on the
   log (1098 tick 11083), "Pet a Caique" on the peck (`caique:pecked` { player, npc }, 1098 tick
   27022) and "Pet Xolo in Civitas" on the Pet (`npc-op`, in Varlamore, area 21: the catalog names no
-  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). The four Varlamore
+  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). "Pet Frank" (all three leagues) is the Pet of Darkmeyer's Frank, `DarkmeyerFrank.plugin.js`: "You pet the bloodveld." and the task on that tick (1757 tick 897, 1140 tick 21111). The four Varlamore
   emote tasks also count only in Varlamore (area 21), as their region says: a "Child" stands in many
   towns. Leagues 4 and 5 share the first four of these tasks and take the
   same triggers. Five more are the content's own `deed` events (docs/varlamore-small-interactions.md):
@@ -2311,7 +2311,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
     any other player joining"): the player spawned the fight alone and nobody joined before the kill.
     "Defeat Nex Solo" ("in a private instance without help from any other player"): a private
     chamber, the player alone at the start and at the kill, and no other player's damage.
-  The Prifddinas lap in 1:10 is a deed on `agility:lap`'s `ticks` (the helper clock's difference from the course's first obstacle, 0.6 s a tick as 1106's "Lap duration" lines show; `atMost` 116; 1149's two Prifddinas laps read 2 ticks over the clock, ours). Not yet: the timed runs (Corrupted Gauntlet 4:30, Sepulchre 6:30) and "Vorkath
+  The Prifddinas lap in 1:10 is a deed on `agility:lap`'s `ticks` (the helper clock's difference from the course's first obstacle, 0.6 s a tick as 1106's "Lap duration" lines show; `atMost` 114: live's lap duration is 2 ticks over this clock, 1149's two Prifddinas laps showing 1:12.60 at a clock of 119 and 1:04.80 at 106, so 1:10 is a clock of 114). Not yet: the timed runs (Corrupted Gauntlet 4:30, Sepulchre 6:30) and "Vorkath
   15 times without leaving". Each needs its encounter's own event first.
 - **Places from location lines** (`generate-league-tasks.ts`, `PLACE_DEFS` with `locLines`): a task
   whose place is where its subject stands takes the subject pages' own location lines for bounds. The
@@ -2672,7 +2672,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   task's league area may come from its description too ("Defeat Callisto": "... in the
   Wilderness").
 - **Combat Achievements**: `ca-tier { tier }` ("Combat Achievements Easy Tier", the plugin's
-  `combat-achievements:tier`), `ca-count { count, type? }` ("100 Combat Achievements", "Complete
+  `combat-achievements:tier`), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
   5 Speed Tasks"), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
   { monster }` or `{ monsters }` ("Kraken Combat Achievements": a monster of enum 3970, the plugin's list;
   a group every one of them, as the Wiki's task row names it: "all three Dagannoth Kings" are DK: Prime,

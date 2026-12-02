@@ -5,7 +5,8 @@
  * except out through the north gate to Canifis, which stops it. When it runs out, a player still in
  * one of the swamp's map squares is struck for 1-3 and the timer starts again; anywhere else the
  * effect is over. A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
- * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }).
+ * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }:
+ * Filliman's camp, the Thousand-dragon ward).
  *
  * Captures (rsprox 1635, 1638): strikes come 200 ticks apart; the message, the gas cloud and the
  * flinch share a tick (spotanim 267 and sequence 8017, both delayed 30 client cycles), and the

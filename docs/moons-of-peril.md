@@ -274,7 +274,7 @@ Clones), with a chance that reaches 100% at 100 stacks (Wiki).
 | 2 | The player is knocked to the centre (+2, +2) and bound there. | capture; Wiki |
 | 4-6 | The Moon disappears (11021) and is removed. | capture |
 | 10 | Clones (`pmoon_boss_eclipse_clone`, 13019, 5x5, no ops) start: five waves of three, a clone every 2 ticks, waves 9 ticks apart (10, 12, 14, 19, 21, 23, ...). Each spawns 3 tiles from the Moon's tile in one of eight directions ((±3, 0), (0, ±3), (±3, ±3)), facing the centre, with animation 11019. | capture |
-| +3 after each spawn | The clone attacks (11022). Facing it parries: the player's attack lands on the Moon (sound 8681) with 100% accuracy, and the player takes 0. The clone leaves (11021) and is removed. | capture; Wiki |
+| +3 after each spawn | The clone attacks (11022). Facing it parries: the player's attack lands on the Moon (sound 8681) with 100% accuracy, and the player takes 0. The clone leaves (11021) at +5 and is removed at +7, even when this crosses the phase boundary. | capture; Wiki |
 | ~55 | The circle returns at glyph 5. The Moon comes back (`jump=true`, 11020) facing it. | capture |
 
 Only melee damages the Moon during Clones. Combat Achievement "The Clone Zone" fails with "You have
@@ -284,7 +284,7 @@ failed <col=06600c>The Clone Zone</col>: You attacked the main Eclipse Moon."
 
 | Tick | What happens | Source |
 | ---: | --- | --- |
-| 0 | Focus 0. Moon not attackable, facing the shield, animation 11017. `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
+| 0 | Focus 0. Moon not attackable, animation 11017. Retail faces the shield from this tick; our shared Moon starts coordinate-facing on ray ticks from 10 (each fighter has a personal shield). `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
 | 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049) at (-2, -2). | capture |
 | 10 | The shield walks the ring around the Moon, one tile a tick, counter-clockwise: west along y=-2 to (-2, -2), north to (-2, +5), east to (+5, +5), south to (+5, -2). It pauses about 3 ticks at each corner and turns to face the next leg. | capture |
 | every 3 from 10 | A ray: Moon animation 11018 with spotanim 2784 (delay 5), sound 8645. A tick later, projectile 2781 (20-50, heights 152 to 50) hits the shield if the player is behind it. Otherwise it hits the player (20-60, heights 152 to 17, sound 8638) for minor damage and about +9 blinding. | capture; Wiki |

@@ -52,6 +52,29 @@ function clicked(event) {
   return item?.getId?.() === pouchId() ? item : pouchOf(event.player);
 }
 
+/**
+ * Herbs used to live on the pouch item's meta (before they moved to the player). Once, at login, every pouch
+ * the player carries, wears or banks gives its herbs to the player's store (up to the cap), and the old meta
+ * is cleared. Without it, a save from before the move would lose its herbs.
+ */
+function migrateItemMeta(player) {
+  if (!player?.getInventory) return; // a login of another kind of player (the test harness's fakes have no inventory)
+  const id = pouchId();
+  const containers = [player.getInventory(), player.getEquipment(), ...(player.getBanks?.() ?? []).filter(Boolean)];
+  const contents = stored(player);
+  let moved = false;
+  for (const item of containers.flatMap((container) => container.getItems())) {
+    const old = item?.getId?.() === id ? item.getMetaValue?.(POUCH_STORE_ATTRIBUTE) : null;
+    if (!old || typeof old !== "object") continue;
+    for (const [herb, amount] of Object.entries(old)) {
+      contents[herb] = Math.min(herbCap(player), (contents[herb] ?? 0) + amount);
+    }
+    item.setMetaValue(POUCH_STORE_ATTRIBUTE, null);
+    moved = true;
+  }
+  if (moved) player.setAttribute(POUCH_STORE_ATTRIBUTE, contents);
+}
+
 function stored(player) {
   const value = player.getAttribute?.(POUCH_STORE_ATTRIBUTE);
   return value && typeof value === "object" ? { ...value } : {};
@@ -152,7 +175,7 @@ function fill(event) {
 }
 
 /** Up to `wanted` of one herb comes out as notes: how many, or -1 when the inventory has no room for them. */
-function takeOut(player, pouch, id, wanted) {
+function takeOut(player, id, wanted) {
   const contents = stored(player);
   const amount = Math.min(wanted, contents[id] ?? 0);
   if (amount <= 0) return 0;
@@ -166,7 +189,7 @@ function takeOut(player, pouch, id, wanted) {
 }
 
 /** Empty Pouch: every herb comes out as notes. */
-function emptyPouch(player, pouch) {
+function emptyPouch(player) {
   const contents = stored(player);
   const held = pouchHerbs().filter((herb) => (contents[herb.id] ?? 0) > 0);
   if (held.length === 0) {
@@ -175,7 +198,7 @@ function emptyPouch(player, pouch) {
   }
   spam(player, Common.message("foragerRummage"));
   for (const herb of held) {
-    if (takeOut(player, pouch, herb.id, contents[herb.id]) < 0) {
+    if (takeOut(player, herb.id, contents[herb.id]) < 0) {
       player.sendMessage(Common.message("foragerNoRoom"));
       break;
     }
@@ -191,7 +214,7 @@ function askAmount(player, herb) {
       const pouch = pouchOf(player);
       if (!Number.isFinite(entered) || entered <= 0 || !pouch) return;
       const name = herbName(herb.id);
-      const taken = takeOut(player, pouch, herb.id, Math.floor(entered));
+      const taken = takeOut(player, herb.id, Math.floor(entered));
       if (taken === 0) player.sendMessage(Common.message("foragerNoneOf", { herb: name }));
       else if (taken < 0) player.sendMessage(Common.message("foragerNoRoom"));
       else {
@@ -255,7 +278,7 @@ function chooseMenu(event) {
   const pouch = pouchOf(player);
   if (!pouch) return;
   const index = Number(event.action);
-  if (index === 0) emptyPouch(player, pouch);
+  if (index === 0) emptyPouch(player);
   else if (index >= 1 && index <= menu.herbs.length) askAmount(player, menu.herbs[index - 1]);
 }
 
@@ -369,6 +392,7 @@ module.exports = function attach(pluginApi) {
   core = api.core;
   effect = Common.data.effects.friendlyForager;
   api.persistAttribute(POUCH_STORE_ATTRIBUTE, {});
+  api.onPlayerLogin(migrateItemMeta);
   for (const name of effect.triggers) api.onCustomEvent(name, find);
   api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw });
   api.onInterfaceActionClick(chooseMenu);
@@ -379,3 +403,4 @@ module.exports = function attach(pluginApi) {
 };
 
 module.exports.POUCH_STORE_ATTRIBUTE = POUCH_STORE_ATTRIBUTE;
+module.exports.migrateItemMeta = migrateItemMeta;

@@ -590,3 +590,21 @@ test("Friendly Forager: destroying the pouch keeps its herbs, which a replacemen
   itemActions.get("Forager's pouch").Check({ player });
   assert.ok(messages.includes("7 x Grimy guam leaf"), "the replacement shows the herbs");
 });
+
+test("Friendly Forager: herbs left in an old pouch's meta move to the player at login, once, and show in Check", () => {
+  const { migrateItemMeta } = require("../plugins/modes/leaguerelics/FriendlyForager.LeagueRelics");
+  const player = character("pouch-migrate", "league", FORAGER, 5);
+  const guam = obj("unidentified_guam");
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  const pouch = player.getInventory().getItems().find((item) => item?.getId() === I.FORAGERS_POUCH);
+  pouch.setMetaValue(FORAGER_STORE, { [guam]: 7 });
+  migrateItemMeta(player);
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 7, "the herbs are the player's now");
+  assert.ok(!pouch.getMetaValue(FORAGER_STORE), "the old meta is cleared");
+  migrateItemMeta(player);
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 7, "a second login adds nothing");
+  const messages = [];
+  player.sendMessage = (text) => messages.push(text);
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.ok(messages.includes("7 x Grimy guam leaf"), "Check shows the migrated herbs");
+});

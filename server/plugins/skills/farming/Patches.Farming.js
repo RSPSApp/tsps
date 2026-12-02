@@ -857,10 +857,9 @@ function harvest(player, patch) {
     if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
     award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
-    const variable = Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
-    if (!variable || Math.random() >= chance) state.lives--;
+    if (!variableYield(crop) || Math.random() >= chance) state.lives--;
     if (["FLOWER", "BELLADONNA", "CRYSTAL_TREE"].includes(crop.type)) state.lives = 0;
     if (state.lives === 0) {
         if (PICKS[crop.type]?.begin) player.sendMessage(`The ${patchNoun(patch)} is now empty.`);
@@ -872,6 +871,11 @@ function harvest(player, patch) {
         return false;
     }
     return true;
+}
+
+/** Whether a pick may keep its life (herbs, allotments, bushes...); a mushroom's or fruit's never does. */
+function variableYield(crop) {
+    return Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
 }
 
 function saveLifeChance(player, patch, crop, level, attas) {
@@ -1335,7 +1339,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         }
         award(player, crop.harvest, patch);
         if (crop.type === "FLOWER") state.lives = 0;
-        else if (Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
+        else if (!variableYield(crop) || Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
     }
     cancelAuto(player, patch);
     const exhausted = () => farmFor(player) === farm && farm.patches[key] === state && state.crop === crop.key

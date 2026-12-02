@@ -1,0 +1,329 @@
+"use strict";
+
+// Wiki: Treus Dayth / Haunted Mine. Cache gamevals supply actors, rails and animations.
+// Timings not pinned by a retail recording are listed in docs/haunted-mine-treus-dayth.md.
+const ROOM = Object.freeze({ minX: 2778, maxX: 2798, minY: 4443, maxY: 4463, plane: 0 });
+const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const ATTACK_PERIOD = 4;
+const FADED_TICKS = 4;
+const EXIT_TIMEOUT = 1000;
+const key = at => `${at.getX()},${at.getY()}`;
+const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
+const inside = at => at?.getZ() === ROOM.plane && at.getX() >= ROOM.minX && at.getX() <= ROOM.maxX
+  && at.getY() >= ROOM.minY && at.getY() <= ROOM.maxY;
+
+function createTreusEncounter(api, { onRetire = () => {} } = {}) {
+  const c = api.core;
+  const states = new Map();
+  const cranes = [], carts = [], rails = new Map();
+  let machineryLoaded = false, machineryCycle = -1;
+  const id = (kind, name) => {
+    const value = c.CacheDefinitions[kind](name);
+    if (!Number.isInteger(value)) throw new Error(`Haunted Mine encounter: missing ${name}`);
+    return value;
+  };
+  const ids = {
+    boss: c.NpcIdentifiers.TREUS_DAYTH,
+    faded: id('getNpcId', 'hauntedmine_boss_ghost_faded'),
+    crane: id('getNpcId', 'crane_posessed_mine'),
+    cart: id('getNpcId', 'hauntedmine_boss_cart'),
+    attack: id('getSeqId', 'ghost_update_tendrill_attack'),
+    summon: id('getSeqId', 'ghost_update_tendrill_summoning'),
+    fadeOut: id('getSeqId', 'bossghost_fade_out'),
+    fadeIn: id('getSeqId', 'bossghost_fade_in'),
+    craneAttack: id('getSeqId', 'mining_crane_attack'),
+    cartTravel: id('getSeqId', 'hauntedmine_cart_travel'),
+    pickaxe: id('getSpotanimId', 'pickaxe_travel_spotanim'),
+  };
+  // Only cache-placed rail tiles can be used by the carts. Never route a cart off the actual track network.
+  const railIds = new Set(['lotr_trackstraight', 'lotr_trackcurve_a', 'lotr_trackcurve_b', 'lotr_trackcurve_c',
+    'lotr_trackcurve_d', 'lotr_track_points_a', 'lotr_track_points_b', 'lotr_track_points_c', 'lotr_track_points_d',
+    'lotr_track_points_a_mirrored', 'lotr_track_points_b_mirrored', 'lotr_track_points_c_mirrored',
+    'lotr_track_points_d_mirrored', 'track_points_a'].map(name => id('getLocId', name)));
+
+  class ControlledCombat extends c.CombatMethod {
+    type() { return c.CombatType.MELEE; }
+    canAttack() { return false; }
+    canPursue() { return false; }
+    hits() { return []; }
+  }
+  class StrikeMethod extends c.CombatMethod {
+    constructor(type) { super(); this.style = type; }
+    type() { return this.style; }
+    hits() { return []; }
+    playsOwnAttackSound() { return true; }
+  }
+  const ranged = new StrikeMethod(c.CombatType.RANGED), melee = new StrikeMethod(c.CombatType.MELEE);
+  const now = () => c.World.getProcessCycle();
+  const alive = player => player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn?.();
+  const active = state => states.get(state.player) === state && !state.suspended && alive(state.player)
+    && inside(state.player.getLocation()) && state.npc.isRegistered() && state.npc.getHitpoints() > 0;
+  const animate = (npc, animation) => npc.performAnimation(new c.Animation(animation));
+  const randomDamage = max => Math.floor(Math.random() * (max + 1));
+  const pause = state => { state.pending = []; state.npc.getCombat().clearInteraction(false); };
+
+  function loadMachinery() {
+    if (machineryLoaded) return;
+    machineryLoaded = true;
+    for (const npc of c.World.getNpcs()) {
+      if (!npc?.isRegistered?.() || !inside(npc.getLocation()) || npc.getOwner()) continue;
+      if (npc.getId() === ids.crane) cranes.push({ npc, next: -1 });
+      if (npc.getId() === ids.cart) carts.push({ npc, home: npc.getLocation().clone() });
+    }
+    for (let x = ROOM.minX; x <= ROOM.maxX; x++) for (let y = ROOM.minY; y <= ROOM.maxY; y++) {
+      const at = new c.Location(x, y, ROOM.plane);
+      if (c.MapObjects.getObjectsAt(at, null).some(loc => railIds.has(loc.getId()))) rails.set(key(at), at);
+    }
+    // A cart guards the straight run it is placed on, not every connected branch in the mine.
+    for (const cart of carts) {
+      const at = cart.home;
+      const span = (dx, dy) => {
+        let count = 1;
+        for (const sign of [-1, 1]) for (let n = 1; n < 32; n++) {
+          if (!rails.has(`${at.getX() + dx * n * sign},${at.getY() + dy * n * sign}`)) break;
+          count++;
+        }
+        return count;
+      };
+      cart.axis = span(1, 0) >= span(0, 1) ? 'x' : 'y';
+    }
+  }
+
+  /** Flood the actual walking component; materialized Treus must be reachable, not just unclipped. */
+  function reachable(player) {
+    const from = player.getLocation();
+    if (!inside(from)) return [];
+    const found = new Map([[key(from), from.clone()]]), queue = [from];
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const at = queue[cursor];
+      for (const [dx, dy] of CARDINALS) {
+        const to = new c.Location(at.getX() + dx, at.getY() + dy, ROOM.plane);
+        if (!inside(to) || found.has(key(to)) || c.RegionManager.blocked(to, null)) continue;
+        if (!c.RegionManager.canMove(at.getX(), at.getY(), to.getX(), to.getY(), ROOM.plane, 1, 1, null)) continue;
+        found.set(key(to), to); queue.push(to);
+      }
+    }
+    return [...found.values()];
+  }
+
+  function chooseLanding(state) {
+    const candidates = reachable(state.player).filter(at => distance(at, state.player.getLocation()) >= 2
+      && !cranes.some(crane => craneDistance(crane, at) === 0)
+      && CARDINALS.filter(([dx, dy]) => c.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx,
+        at.getY() + dy, ROOM.plane, 1, 1, null)).length >= 2);
+    const different = candidates.filter(at => distance(at, state.npc.getLocation()) >= 4);
+    const choices = different.length ? different : candidates;
+    return choices.length ? choices[Math.floor(Math.random() * choices.length)] : null;
+  }
+
+  function resetMachinery() {
+    if ([...states.values()].some(active)) return;
+    for (const cart of carts) if (cart.npc.isRegistered()) {
+      cart.npc.getMovementQueue().reset(); cart.npc.moveTo(cart.home.clone()); cart.motion = null;
+    }
+    for (const crane of cranes) crane.next = -1;
+    machineryCycle = -1;
+  }
+
+  function stop(player, { removeNpc = true, retire = true } = {}) {
+    const state = states.get(player);
+    if (!state) return;
+    states.delete(player);
+    state.expiry?.stop(); pause(state);
+    delete state.npc.__hauntedMineEncounter;
+    if (removeNpc && state.npc.isRegistered()) api.removeNpc(state.npc);
+    player.getPacketSender().clearHintArrow();
+    if (retire) onRetire(player);
+    resetMachinery();
+  }
+
+  function suspend(state) {
+    if (!states.has(state.player) || state.suspended) return;
+    state.suspended = true; pause(state); state.player.getPacketSender().clearHintArrow();
+    state.expiry = new (class extends c.Task {
+      constructor() { super(EXIT_TIMEOUT, null, false); }
+      execute() { this.stop(); if (states.get(state.player) === state && state.suspended) stop(state.player); }
+    })();
+    c.TaskManager.submit(state.expiry);
+    resetMachinery();
+  }
+
+  function start(player, npc, { introTicks = 10 } = {}) {
+    // Replacing a stale encounter must not clear the quest's newly assigned actor.
+    stop(player, { retire: false });
+    loadMachinery();
+    const state = { player, npc, readyAt: now() + introTicks, phase: 'intro', nextAttack: now() + introTicks,
+      nextFade: Infinity, pending: [], engaged: false, lastCycle: -1, suspended: false };
+    states.set(player, state); npc.__hauntedMineEncounter = state;
+    npc.getMovementQueue().reset(); npc.getMovementQueue().setBlockMovement(true);
+    if (!inside(player.getLocation())) suspend(state);
+    return state;
+  }
+
+  function deal(state, kind, max) {
+    if (!active(state)) return;
+    if (kind === 'crane' || kind === 'cart') {
+      const damage = randomDamage(max);
+      state.player.getCombat().getHitQueue().addPendingDamage([new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE)]);
+      return;
+    }
+    const method = kind === 'pickaxe' ? ranged : melee;
+    const hit = new c.PendingHit(state.npc, state.player, method, { delay: 0, rollAccuracy: true });
+    c.CombatFactory.applyStyleDamage(hit, max, { bypassProtectionPrayer: kind === 'pickaxe' });
+    if (kind === 'pickaxe' && c.PrayerHandler.isActivated(state.player, c.PrayerHandler.PROTECT_FROM_MISSILES)) {
+      hit.setTotalDamage(Math.floor(hit.getTotalDamage() * 2 / 3));
+    }
+    state.player.getCombat().getHitQueue().addPendingHit(hit, now());
+  }
+
+  const craneDistance = (crane, at) => {
+    const origin = crane.npc.getLocation(), size = crane.npc.getSize();
+    return Math.max(origin.getX() - at.getX(), at.getX() - origin.getX() - size + 1,
+      origin.getY() - at.getY(), at.getY() - origin.getY() - size + 1, 0);
+  };
+
+  function nextRailStep(from, target) {
+    if (!rails.has(key(from)) || !rails.has(key(target))) return null;
+    const queue = [from], visited = new Set([key(from)]), parents = new Map();
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const at = queue[cursor];
+      if (key(at) === key(target)) {
+        let step = at;
+        while (parents.has(key(step)) && key(parents.get(key(step))) !== key(from)) step = parents.get(key(step));
+        return key(at) === key(from) ? from : step;
+      }
+      for (const [dx, dy] of CARDINALS) {
+        const to = rails.get(`${at.getX() + dx},${at.getY() + dy}`);
+        if (!to || visited.has(key(to))) continue;
+        visited.add(key(to)); parents.set(key(to), at); queue.push(to);
+      }
+    }
+    return null;
+  }
+
+  function cartStep(cart, target) {
+    const from = cart.npc.getLocation(), horizontal = cart.axis === 'x';
+    if (horizontal ? target.getY() !== cart.home.getY() : target.getX() !== cart.home.getX()) return null;
+    if (!rails.has(key(target))) return null;
+    const to = new c.Location(from.getX() + (horizontal ? Math.sign(target.getX() - from.getX()) : 0),
+      from.getY() + (horizontal ? 0 : Math.sign(target.getY() - from.getY())), ROOM.plane);
+    return rails.has(key(to)) ? to : null;
+  }
+
+  function stepMachinery() {
+    if (machineryCycle === now()) return;
+    machineryCycle = now();
+    const fighters = [...states.values()].filter(state => active(state) && now() >= state.readyAt);
+    for (const cart of carts) {
+      cart.motion = null;
+      if (!cart.npc.isRegistered()) continue;
+      const from = cart.npc.getLocation();
+      const target = fighters.filter(s => rails.has(key(s.player.getLocation())))
+        .sort((a, b) => distance(from, a.player.getLocation()) - distance(from, b.player.getLocation()))
+        .find(s => cartStep(cart, s.player.getLocation()));
+      if (!target) continue;
+      const to = cartStep(cart, target.player.getLocation());
+      cart.motion = { cycle: now(), from: from.clone(), to: to.clone() };
+      animate(cart.npc, ids.cartTravel); cart.npc.exactMove(to);
+    }
+  }
+
+  function tick(player) {
+    const state = states.get(player);
+    if (!state || state.lastCycle === now()) return;
+    state.lastCycle = now();
+    if (!alive(player) || !state.npc.isRegistered()) { stop(player); return; }
+    if (!inside(player.getLocation())) { suspend(state); return; }
+    if (state.suspended) {
+      state.suspended = false; state.expiry?.stop(); state.pending = []; state.nextAttack = now() + ATTACK_PERIOD;
+      player.getPacketSender().sendEntityHint(state.npc);
+    }
+    if (state.npc.getHitpoints() <= 0) { pause(state); return; } // The quest's death hook awards progress.
+    if (now() < state.readyAt) return;
+    if (state.phase === 'intro') {
+      const landing = chooseLanding(state);
+      if (landing) state.npc.moveTo(landing);
+      state.phase = 'visible'; player.getPacketSender().sendEntityHint(state.npc);
+    }
+    stepMachinery();
+    // Each owner is tested on their own post-movement turn; a second fighter must not
+    // be hit using the position they occupied before their movement this cycle.
+    for (const cart of carts) {
+      const motion = cart.motion;
+      if (motion?.cycle === now() && (key(player.getLocation()) === key(motion.from)
+          || key(player.getLocation()) === key(motion.to))) deal(state, 'cart', 9);
+    }
+    for (const hit of state.pending.filter(h => h.due <= now())) {
+      if (hit.kind !== 'crane' || hit.source.npc.isRegistered() && craneDistance(hit.source, player.getLocation()) <= 1) deal(state, hit.kind, hit.max);
+    }
+    state.pending = state.pending.filter(h => h.due > now());
+    if (state.phase === 'faded' && now() >= state.appearAt) {
+      state.npc.setNpcTransformationId(-1); state.npc.setUntargetable(false); animate(state.npc, ids.fadeIn);
+      state.phase = 'visible'; state.nextFade = now() + visibleTicks(state);
+    } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
+      const landing = chooseLanding(state);
+      if (landing) {
+        animate(state.npc, ids.fadeOut); state.npc.setNpcTransformationId(ids.faded); state.npc.setUntargetable(true);
+        state.npc.getCombat().clearInteraction(false); state.npc.exactMove(landing, { endCycles: FADED_TICKS * 30 });
+        state.phase = 'faded'; state.appearAt = now() + FADED_TICKS;
+      }
+    }
+    if (now() < state.nextAttack) return;
+    state.nextAttack = now() + ATTACK_PERIOD;
+    const crane = cranes.find(item => item.npc.isRegistered() && craneDistance(item, player.getLocation()) <= 1);
+    if (crane) {
+      if (crane.next <= now()) { animate(crane.npc, ids.craneAttack); crane.next = now() + ATTACK_PERIOD; }
+      state.pending.push({ kind: 'crane', due: now() + 1, source: crane, max: 10 });
+    } else if (!rails.has(key(player.getLocation()))) {
+      const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
+      const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
+      animate(state.npc, kind === 'melee' ? ids.attack : ids.summon);
+      if (kind === 'pickaxe') player.getPacketSender().sendProjectile(state.npc.getLocation(), player.getLocation(), 0, 30,
+        ids.pickaxe, 40, 20, player, 0, 16, 0, state.npc);
+      state.pending.push({ kind, due: now() + 1, max: kind === 'melee' ? 8 : 15 });
+    }
+  }
+
+  function visibleTicks(state) {
+    return Math.max(2, Math.ceil(8 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
+  }
+
+  function attacked({ npc, hit }) {
+    const state = npc.__hauntedMineEncounter;
+    if (!state || states.get(state.player) !== state) return;
+    if (!active(state) || state.phase !== 'visible' || hit.getAttacker()?.getAsPlayer?.() !== state.player) {
+      hit.setTotalDamage(0); return;
+    }
+    if (!state.engaged) { state.engaged = true; state.nextFade = now() + visibleTicks(state); }
+  }
+
+  class RoomArea extends c.Area {
+    constructor() { super([new c.Boundary(ROOM.minX, ROOM.maxX, ROOM.minY, ROOM.maxY, ROOM.plane)]); }
+    process(actor) { if (actor.isPlayer()) tick(actor.getAsPlayer()); }
+    postEnter(actor) { if (actor.isPlayer() && states.has(actor.getAsPlayer())) tick(actor.getAsPlayer()); }
+    postLeave(actor, logout) {
+      if (!actor.isPlayer()) return;
+      const player = actor.getAsPlayer(), state = states.get(player);
+      if (!state) return;
+      if (logout || !alive(player)) stop(player); else suspend(state);
+    }
+    canAttack(attacker, target) {
+      const state = target?.__hauntedMineEncounter;
+      if (state && (attacker !== state.player || !active(state) || state.phase !== 'visible')) return false;
+      return null;
+    }
+    canFreeze(target) { return target?.__hauntedMineEncounter ? false : null; }
+    canNpcStep(npc) { return npc.__hauntedMineEncounter ? false : null; }
+  }
+  function logout({ player }) { stop(player); }
+  function shutdown() { for (const player of [...states.keys()]) stop(player); }
+  const area = new RoomArea();
+  api.registerArea(area);
+  api.registerNpcCombatMethodProvider([ids.boss], ControlledCombat, { singleton: false });
+  api.onNpcHitModify(attacked);
+  api.onPlayerLogout(logout);
+  api.onServerShutdown(shutdown);
+  return { start, stop, get: player => states.get(player), area, reachable, nextRailStep, ids, tick };
+}
+
+module.exports = { createTreusEncounter, ROOM };

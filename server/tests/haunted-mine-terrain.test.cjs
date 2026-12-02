@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
 const path = require('node:path');
+require('../dist/Server').Server.installProductionPathResolver();
 
 const REGION = 10821;
 const TILE = { x: 2725, y: 4453 };
@@ -71,4 +72,227 @@ test('the clipping fix is re-applied after a later region reload', () => {
   assert.equal(RegionManager.reloadRegion(REGION), true);
   assert.equal(clipping() & RegionManager.BLOCKED_TILE, 0, 'reload rebuilds clipping and the hook clears the tile again');
   assert.equal(blocked(TILE.x, TILE.y), false);
+});
+
+// Treus encounter regression coverage uses the real cache, actors, collision and hit types.
+let treusIndex = 2400;
+function treusFixture(t, { machinery = true, observeHits = true } = {}) {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const real = PluginManager.getCoreApi();
+  const tasks = [], npcs = [], removed = [], retired = [], hooks = {};
+  let cycle = 100;
+  t.mock.method(real.World, 'getProcessCycle', () => cycle);
+  t.mock.method(real.World, 'getNpcs', () => npcs);
+  const core = { ...real, TaskManager: { submit(task) { task.setRunning(true); tasks.push(task); } } };
+  const actor = (id, x, y, owner = null) => {
+    const n = core.NPC.create(id, new core.Location(x, y, 0));
+    n.setIndex(treusIndex++); n.setRegistered(true); if(owner)n.setOwner(owner);
+    npcs.push(n); return n;
+  };
+  if (machinery) {
+    actor(core.NpcIdentifiers.LOADING_CRANE, 2787, 4446);
+    actor(core.NpcIdentifiers.LOADING_CRANE, 2782, 4458);
+    actor(core.CacheDefinitions.getNpcId('hauntedmine_boss_cart'), 2783, 4446);
+  }
+  const api = {
+    core,
+    registerArea(area) { hooks.area = area; },
+    registerNpcCombatMethodProvider(ids, Method) { hooks.controlledIds = ids; hooks.Method = Method; },
+    onNpcHitModify(fn) { hooks.hit = fn; },
+    onPlayerLogout(fn) { hooks.logout = fn; },
+    onServerShutdown(fn) { hooks.shutdown = fn; },
+    removeNpc(n) { n.setRegistered(false); removed.push(n); },
+  };
+  const encounter = require('../plugins/quests/hauntedmine/Encounter.HauntedMine').createTreusEncounter(api, {
+    onRetire: player => retired.push(player),
+  });
+  const {Player} = require('../dist/game/entity/impl/player/Player');
+  const {PlayerSession} = require('../dist/net/PlayerSession');
+  function player(x = 2798, y = 4453) {
+    const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
+    const p = new Player(new PlayerSession(channel));
+    p.setIndex(treusIndex++); p.setUsername('treus'+p.getIndex()); p.setRegistered(true); p.setLocation(new core.Location(x,y,0)); p.setNeedsPlacement(false);
+    p.setAttribute('bot-skip-persistence',true);
+    p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS,99).setMaxLevel(core.Skill.HITPOINTS,99);
+    return p;
+  }
+  const p = player(), boss = actor(core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p);
+  const damage = [], rolled = [], projectiles = [];
+  function record(target) {
+    t.mock.method(target.getCombat().getHitQueue(),'addPendingDamage',hits=>damage.push(...hits.map(hit=>({player:target,damage:hit.getDamage()}))));
+    t.mock.method(target.getCombat().getHitQueue(),'addPendingHit',hit=>rolled.push({player:target,hit}));
+  }
+  if (observeHits) record(p);
+  t.mock.method(p.getPacketSender(),'sendProjectile',(...args)=>projectiles.push(args));
+  function tick(advance = 1, target = p) { cycle+=advance; hooks.area.process(target); }
+  t.after(()=>{hooks.shutdown();for(const n of npcs)n.setRegistered(false);p.setRegistered(false);});
+  return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,tick,cycle:()=>cycle};
+}
+
+test('Treus is stationary during the introduction, then materializes on connected walkable floor', t => {
+  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss,{introTicks:2});
+  assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
+  f.tick();assert.equal(state.phase,'intro');
+  f.tick();assert.equal(state.phase,'visible');
+  assert.equal(f.hooks.area.canAttack(f.p,f.boss),null);
+  assert.equal(f.hooks.area.canFreeze(f.boss),false);
+  assert.equal(f.hooks.area.canNpcStep(f.boss),false);
+  assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(f.boss.getLocation())),'landing connected to player, not a trapped box pocket');
+  assert.equal(f.core.RegionManager.blocked(f.boss.getLocation(),null),false);
+  assert.deepEqual(f.hooks.controlledIds,[f.core.NpcIdentifiers.TREUS_DAYTH]);
+  const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),false);assert.equal(method.canAttack(f.boss,f.p),false);
+});
+
+test('attacking starts repeated fades, damage cannot land while intangible, and HP survives transformations', t => {
+  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  f.boss.setHitpoints(53);
+  const hit={getAttacker:()=>f.p,setTotalDamage(value){this.damage=value;},damage:7};
+  f.hooks.hit({npc:f.boss,hit});assert.equal(state.engaged,true);
+  for(let i=0;i<5;i++)f.tick();
+  assert.equal(state.phase,'faded');assert.equal(f.boss.getNpcTransformationId(),f.encounter.ids.faded);
+  assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
+  f.hooks.hit({npc:f.boss,hit});assert.equal(hit.damage,0);
+  const landing=f.boss.getLocation().clone();
+  for(let i=0;i<4;i++)f.tick();
+  assert.equal(state.phase,'visible');assert.equal(f.boss.getHitpoints(),53);assert.equal(f.boss.getNpcTransformationId(),-1);
+  assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(landing)));
+});
+
+for(const hp of [100,10])test(`Treus visibility window shortens with ${hp} HP remaining`,t=>{
+  const f=treusFixture(t),s=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(hp);
+  f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
+  assert.equal(s.nextFade-f.cycle(),hp===100?8:2);
+});
+
+for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged damage, missiles prayer=${prayer}`,t=>{
+  const f=treusFixture(t,{machinery:false});
+  t.mock.method(f.core.CombatFactory,'applyStyleDamage',(hit,max,options)=>{assert.equal(max,15);assert.equal(options.bypassProtectionPrayer,true);hit.setTotalDamage(max);});
+  t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>prayer&&id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.equal(f.projectiles.length,1);assert.equal(f.projectiles[0][4],f.encounter.ids.pickaxe);
+  f.tick();assert.equal(f.rolled.length,1);
+  assert.equal(f.rolled[0].hit.getCombatType(),f.core.CombatType.RANGED);
+  assert.equal(f.rolled[0].hit.getTotalDamage(),prayer?10:15);
+});
+
+for(const dodge of [false,true])test(`loading crane checks the player's impact position, dodge=${dodge}`,t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
+  t.mock.method(Math,'random',()=>0.999);
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.equal(f.damage.length,0,'no damage before the crane swing lands');
+  if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
+  f.tick();assert.deepEqual(f.damage.map(x=>x.damage),dodge?[]:[10]);
+  assert.equal(f.projectiles.length,0,'no pickaxe attack stacked on a crane swing');
+});
+
+test('mine carts move along cache rails, damage on overlap, and stop pursuing off-track players',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4450,0));
+  t.mock.method(Math,'random',()=>0.999);
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
+  for(let i=0;i<4;i++) {f.tick();assert.equal(cart.getLocation().getX(),2783);}
+  assert.ok(f.damage.some(x=>x.damage===9));
+  const at=cart.getLocation().clone();f.p.setLocation(new f.core.Location(2798,4453,0));f.tick();
+  assert.ok(cart.getLocation().equals(at),'a cart does not drive after a player who left the tracks');
+});
+
+test('machinery ticks once per world cycle with two fighters and never targets an unengaged spectator',t=>{
+  const f=treusFixture(t),p2=f.player(2783,4451),other=f.player(2783,4448);
+  f.p.setLocation(new f.core.Location(2783,4450,0));f.record(p2);f.record(other);
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  const boss2=f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2);f.encounter.start(p2,boss2,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
+  f.tick();const at=cart.getLocation().clone();f.tick(0,p2);f.tick(0,other);
+  assert.ok(cart.getLocation().equals(at));assert.equal(f.damage.filter(x=>x.player===other).length,0);
+  assert.equal(f.hooks.area.canAttack(p2,f.boss),false,'another fighter cannot attack the private boss');
+});
+
+test('leaving suspends hazards and preserves boss HP; re-entry cancels expiry and stale impacts',t=>{
+  const f=treusFixture(t);f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(61);
+  assert.ok(f.encounter.get(f.p).pending.length);
+  f.hooks.area.postLeave(f.p,false);f.p.setLocation(new f.core.Location(2800,4453,0));
+  assert.equal(f.encounter.get(f.p).pending.length,0);assert.equal(f.encounter.get(f.p).suspended,true);
+  f.p.setLocation(new f.core.Location(2798,4453,0));f.tick();
+  assert.equal(f.encounter.get(f.p).suspended,false);assert.equal(f.boss.getHitpoints(),61);
+  assert.equal(f.rolled.length,0);assert.equal(f.tasks[0].isRunning(),false);
+  f.tasks[0].execute();assert.ok(f.encounter.get(f.p),'stale expiry cannot retire the resumed encounter');
+});
+
+for(const reason of ['logout','death','timeout','shutdown'])test(`Treus cleanup on ${reason} removes the encounter without awarding quest progress`,t=>{
+  const f=treusFixture(t);f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  if(reason==='logout')f.hooks.logout({player:f.p});
+  if(reason==='death'){f.p.getSkillManager().setCurrentLevel(f.core.Skill.HITPOINTS,0,false);f.tick();}
+  if(reason==='timeout'){f.hooks.area.postLeave(f.p,false);f.tasks[0].execute();}
+  if(reason==='shutdown')f.hooks.shutdown();
+  assert.equal(f.encounter.get(f.p),undefined);assert.equal(f.boss.isRegistered(),false);assert.equal(f.retired.length,1);
+  assert.equal(f.p.getAttribute('quest.haunted_mine.stage'),undefined);
+});
+
+test('cart damage uses each fighter own post-movement position, not the first fighter turn',t=>{
+  const f=treusFixture(t),p2=f.player(2783,4447);f.record(p2);
+  f.p.setLocation(new f.core.Location(2783,4450,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  f.encounter.start(p2,f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2),{introTicks:0});
+  f.tick(); // The cart traverses the tile p2 previously occupied.
+  assert.equal(f.damage.filter(x=>x.player===p2).length,0,'no speculative damage before p2 moves');
+  p2.setLocation(new f.core.Location(2798,4453,0));f.tick(0,p2);
+  assert.equal(f.damage.filter(x=>x.player===p2).length,0,'p2 dodged before their own area turn');
+});
+
+test('a cart cannot leave its assigned straight lane to chase a player on another rail',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2785,4450,0));
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),before=cart.getLocation().clone();
+  f.encounter.start(f.p,f.boss,{introTicks:0});for(let i=0;i<8;i++)f.tick();
+  assert.ok(cart.getLocation().equals(before));
+  assert.equal(f.damage.length,0);
+});
+
+test('real pickaxe impact reaches the player hit queue with reduced missiles-prayer damage',t=>{
+  const f=treusFixture(t,{machinery:false,observeHits:false});
+  t.mock.method(f.core.AccuracyFormulasDpsCalc,'rollAccuracy',()=>true);
+  t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
+  const apply=f.core.CombatFactory.applyStyleDamage;
+  t.mock.method(f.core.CombatFactory,'applyStyleDamage',(hit,max,options)=>{assert.equal(hit.isAccurate(),true);apply(hit,max,options);hit.setTotalDamage(15);});
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick();
+  f.p.getCombat().getHitQueue().process(f.cycle());
+  assert.equal(f.p.getHitpoints(),89);
+});
+
+test('replacing a suspended encounter cannot let its old timeout retire the new actor',t=>{
+  const f=treusFixture(t);f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  f.hooks.area.postLeave(f.p,false);const old=f.tasks[0];
+  const next=f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,f.p);
+  f.encounter.start(f.p,next,{introTicks:0});old.execute();
+  assert.equal(f.boss.isRegistered(),false);assert.equal(next.isRegistered(),true);
+  assert.equal(f.encounter.get(f.p).npc,next);assert.equal(f.retired.length,0);
+});
+
+test('the quest summon starts the controller and only its owned boss death unlocks the crystal key',t=>{
+  const f=treusFixture(t),events=new Map(),deaths=[],interactions=new Map();
+  const api=new Proxy({...f.api,
+    persistAttribute(){},
+    spawnNpc(def){return f.actor(def.id,def.x,def.y,def.owner);},
+    onNpcDeath(fn){deaths.push(fn);},
+    onCustomEvent(name,fn){const list=events.get(name)??[];list.push(fn);events.set(name,list);},
+    emitCustomEvent(name,event){for(const fn of events.get(name)??[])fn(event);},
+    onNpcInteraction(name,options){interactions.set(name,options);},
+  },{get:(target,property)=>property in target?target[property]:()=>{}});
+  require('../plugins/quests/quests/HauntedMine.Quest')(api);
+  const quest=require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q=>q.key==='haunted_mine');
+  quest.setStage(f.p,7);
+  const summon={player:f.p,stepId:'jQG-HE',text:'A ghost appears.',handled:false};
+  for(const fn of events.get('npc-dialogue:action')??[])fn(summon);
+  assert.equal(summon.handled,true);assert.equal(quest.getStage(f.p),8);
+  const boss=f.npcs.at(-1);assert.ok(boss.__hauntedMineEncounter,'the real quest hook starts the encounter');
+  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.player()});
+  assert.equal(quest.getStage(f.p),8,'another killer cannot advance the owner quest');
+  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.p});
+  assert.equal(quest.getStage(f.p),9);assert.equal(boss.__hauntedMineEncounter,undefined);
+  for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.p});
+  assert.equal(quest.getStage(f.p),9,'repeated death event does not advance further');
+  const take=interactions.get('Innocent-looking key').Take;
+  take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
+  assert.equal(quest.getStage(f.p),10);assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
+  take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
+  assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
 });

@@ -84,7 +84,7 @@ test('only local read-only resource paths are dispatched and missing resources r
     assert.equal(response(f.channel, { id: 3, path })[0].error, 'Invalid content path');
   }
   assert.equal(response(f.channel, { id: 4, path: '/api/content-test-missing' })[0].error, 'Content request failed: 404');
-  ContentApi.register('content-test-oversized', () => 'x'.repeat(2_000_000));
+  ContentApi.register('content-test-oversized', () => 'x'.repeat(3_000_000));
   assert.equal(response(f.channel, { id: 5, path: '/api/content-test-oversized' })[0].error, 'Content response too large');
   assert.equal(f.game.readyState, 'open');
   f.channel.close();

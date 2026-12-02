@@ -100,8 +100,7 @@ test("Gloves of the Damned double the Barrows set effects they grant: Verac's pr
 
 test("the dogsword is a god item for every God Wars Dungeon faction", () => {
   const id = CacheDefinitions.getObjId("echo_godsword");
-  for (const faction of GodWars.factions) {
-    if (faction.key === "ancient") continue;
+  for (const faction of GodWars.essenceGods) {
     assert.equal(GodWars.isGodItem(faction, id, "The dogsword"), true, faction.key);
   }
 });

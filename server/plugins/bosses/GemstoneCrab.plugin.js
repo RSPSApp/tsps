@@ -151,7 +151,6 @@ function spawnCrab() {
   npc.setHitpoints(state.lifetime);
   npc.setHealthBar(HEALTH_BAR);
   npc.setCombatXpMultiplier(COMBAT_XP_MULTIPLIER);
-  npc.setMultiCombat(true);
   npc.performAnimation(new Animation(ANIM.spawn));
   npc.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   state.crab = npc;

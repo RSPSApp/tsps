@@ -988,6 +988,14 @@ export class CombatFactory {
         if (!anywhere && !AreaManager.inMulti(candidate)) {
             return false;
         }
+        // Single-way land: an "anywhere" area attack still leaves a candidate another player is fighting alone
+        // (canAttack's TARGET_IN_COMBAT rule), or it would steal the kill and the drops.
+        if (anywhere && !AreaManager.inMulti(candidate)) {
+            const holder = candidate.getCombat().getAttacker();
+            if (holder && holder !== attacker && holder.isPlayer() && holder.getHitpoints() > 0) {
+                return false;
+            }
+        }
         if (candidate.isNpc() && !candidate.getAsNpc().getCurrentDefinition().isAttackable()) {
             return false;
         }

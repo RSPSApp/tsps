@@ -99,7 +99,7 @@ test("a bolt shows the recorded charge, then three ticks later the strike on the
   assert.equal(tasks[0].ticks, 3);
   log.length = 0;
   tasks[0].execute();
-  assert.deepEqual(log, [["target", 3031], ["tile", 3031, 10, 10], ["sound", 6182, 30]]);
+  assert.deepEqual(log, [["tile", 3031, 10, 10], ["sound", 6182, 30], ["target", 3031]], "the strike shows on the tile and on every victim, the target included");
   assert.equal(hits.length, 1);
 });
 

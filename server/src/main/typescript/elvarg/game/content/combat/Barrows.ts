@@ -123,6 +123,14 @@ export class Barrows {
             || player?.getEquipment?.()?.get?.(Equipment.HANDS_SLOT)?.getId?.() === this.GLOVES_OF_THE_DAMNED;
     }
 
+    /**
+     * Wiki "Gloves of the Damned": they double the set effects' chances and potency (the amulet's additions too, which
+     * they grant). 1 without them; the amulet alone does not double.
+     */
+    public static damnedMultiplier(player: any): number {
+        return player?.getEquipment?.()?.get?.(Equipment.HANDS_SLOT)?.getId?.() === this.GLOVES_OF_THE_DAMNED ? 2 : 1;
+    }
+
     public static hasDamnedSet(player: any, set: keyof typeof SETS): boolean {
         return this.hasFullSet(player, set) && this.hasDamnedAmulet(player);
     }

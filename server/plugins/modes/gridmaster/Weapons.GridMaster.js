@@ -32,13 +32,14 @@ function struck(tile, mobile, reach = 1) {
 }
 
 /** The bolt lands on `tile`: the target if it is still there, and others content lets a splash hit. */
-function strike(attacker, target, tile, maximum, random = Math.random) {
+function strike(attacker, target, tile, maximum, random = Math.random, struckBy = () => {}) {
   const { CombatFactory, HitDamage, HitMask } = Common.core;
   const nearby = target.isNpc() ? attacker.getLocalNpcs() : attacker.getLocalPlayers();
   const victims = new Set([target, ...nearby].filter((mobile) => mobile && struck(tile, mobile) &&
     (mobile === target ? mobile.getHitpoints() > 0 : CombatFactory.canAttackSecondaryTarget(attacker, target, mobile))));
   for (const victim of victims) {
     const damage = Math.floor(random() * (maximum + 1));
+    struckBy(victim);
     victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker)]);
     victim.getCombat().addDamage(attacker, Math.min(damage, victim.getHitpoints()));
   }
@@ -56,8 +57,10 @@ function sound(player, id, delay = 0) {
 /** Calls a bolt onto where `target` stands now: `kind` is "passive" or "special" (data). */
 function callLightning(attacker, target, kind) {
   const { Task, TaskManager, DamageFormulas, CombatType } = Common.core;
+  // "Summoned at the centre of the target's location" (Wiki; rsprox 3267 tick 297, a size-3 mammoth): a large target's centre tile.
   const at = target.getLocation();
-  const tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  const half = Math.floor((Math.max(1, target.getSize?.() ?? 1) - 1) / 2);
+  const tile = { x: at.getX() + half, y: at.getY() + half, z: at.getZ() };
   const { lightning, passiveShare, specialShare } = weapons.khopesh;
   const share = kind === "special" ? specialShare : passiveShare;
   const maximum = Math.floor(DamageFormulas.sourceMaxHit(attacker, CombatType.MELEE) * share);
@@ -69,10 +72,10 @@ function callLightning(attacker, target, kind) {
       this.stop();
       if (!attacker.isRegistered() || attacker.getHitpoints() <= 0) return;
       const { World, Location, CacheDefinitions } = Common.core;
-      target.performGraphic(graphic(lightning.strike.graphic));
       World.sendLocalGraphics(CacheDefinitions.getSpotanimId(lightning.strike.graphic), new Location(tile.x, tile.y, tile.z));
       sound(attacker, lightning.strike.sound.id, lightning.strike.sound.delay);
-      strike(attacker, target, tile, maximum);
+      // The strike shows on every victim in the 3x3 (rsprox 91, lines 275423-275431), not only the target.
+      strike(attacker, target, tile, maximum, Math.random, (victim) => victim.performGraphic(graphic(lightning.strike.graphic)));
     }
   })());
 }
@@ -146,7 +149,7 @@ function solSlam(player, random = Math.random) {
   player.performGraphic(graphic(spear.graphic));
   sendRays(player);
   const prayer = player.getBonusManager().getOtherBonus()[BonusManager.PRAYER] ?? 0;
-  const maximum = Math.floor(DamageFormulas.sourceMaxHit(player, CombatType.MELEE) * (1 + spear.prayerShare * prayer));
+  const maximum = Math.floor(DamageFormulas.sourceMaxHit(player, CombatType.MELEE) * (100 + spear.prayerPercent * prayer) / 100);
   const at = player.getLocation();
   const centre = { x: at.getX(), y: at.getY(), z: at.getZ() };
   // Every attackable NPC in reach, multi-combat or not (the slam is not a fight's splash).

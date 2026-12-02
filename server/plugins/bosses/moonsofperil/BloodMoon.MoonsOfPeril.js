@@ -207,14 +207,17 @@ function hitJaguar(npc, hit) {
     fight.player.sendMessage(spec().noBloodMessage);
     return true;
   }
-  const back = Math.min(damage, fight.state.sapped);
+  const { Skill } = Common.core;
+  const skills = fight.player.getSkillManager();
+  const current = skills.getCurrentLevel(Skill.HITPOINTS);
+  const max = skills.getMaxLevel(Skill.HITPOINTS);
+  // Jaguar damage returns approximately 20% as health, not damage-for-health.
+  // Full health must not silently consume blood that has not been restored.
+  const back = Math.min(Math.floor(damage / 5), fight.state.sapped, Math.max(0, max - current));
   if (back <= 0) return true;
   fight.state.sapped -= back;
   Common.varbit(fight.player, "sapped", fight.state.sapped);
-  const { Skill } = Common.core;
-  const skills = fight.player.getSkillManager();
-  const max = skills.getMaxLevel(Skill.HITPOINTS);
-  skills.setCurrentLevel(Skill.HITPOINTS, Math.min(max, skills.getCurrentLevel(Skill.HITPOINTS) + back), true);
+  skills.setCurrentLevel(Skill.HITPOINTS, current + back, true);
   fight.player.showHitsplat(back, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
   return true;
 }

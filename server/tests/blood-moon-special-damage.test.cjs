@@ -170,3 +170,57 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
   assert.equal(heals.some(amount=>amount>=30),movement!=="under","only the step under suppresses the third heal");
   assert.ok(player.getHitpoints()<99,"damage is not made immune by the manoeuvre");
 });
+
+test("first fighter sees the current normal-attack circle without waiting for a focus change", t => {
+  const { fight, arena } = enter(t);
+  const segment = arena.segments.find(s => !s.special);
+  t.mock.method(arena, "phase", () => segment.start + 2);
+  arena.clearCircle();
+  arena.circleFocus = segment.focus;
+  t.after(() => arena.clearCircle());
+  fight.begin();
+  assert.ok(arena.circle?.isRegistered(), "entry materializes the circle even if the remembered focus is unchanged");
+  assert.equal(arena.circleFocus, segment.focus);
+});
+
+function jaguarRecovery(t) {
+  const f = enter(t), special = bloodSpecial(t, f.arena, "jaguars");
+  let onHit;
+  require("../plugins/bosses/moonsofperil/BloodMoon.MoonsOfPeril")({ onNpcHitModify: handler => { onHit = handler; } });
+  f.fight.startSpecial(special, 2);
+  f.fight.tickSpecial(special, 2);
+  f.player.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99).setCurrentLevel(core.Skill.HITPOINTS, 50, false);
+  const messages = [];
+  t.mock.method(f.player, "sendMessage", text => messages.push(text));
+  return { ...f, messages, hit: (focus, damage) => onHit({ npc: f.fight.state.jaguars.find(j => j.focus === focus).npc, hit: { getAttacker: () => f.player, getTotalDamage: () => damage } }) };
+}
+
+test("highlighted jaguar restores one fifth of damage rather than consuming all blood on one strong hit", t => {
+  const f = jaguarRecovery(t), before = f.player.getHitpoints();
+  f.hit(f.fight.state.safe, 30);
+  assert.equal(f.player.getHitpoints(), before + 6);
+  assert.equal(f.fight.state.sapped, Common.data.specials.jaguars.sapped - 6);
+  assert.deepEqual(f.messages, []);
+});
+
+test("wrong jaguar refuses blood while highlighted jaguar remains recoverable", t => {
+  const f = jaguarRecovery(t), safe = f.fight.state.safe, before = f.player.getHitpoints();
+  f.hit((safe + 1) % 8, 30);
+  assert.equal(f.player.getHitpoints(), before);
+  assert.equal(f.fight.state.sapped, Common.data.specials.jaguars.sapped);
+  assert.deepEqual(f.messages, [Common.data.specials.jaguars.noBloodMessage]);
+  f.hit(safe, 30);
+  assert.equal(f.player.getHitpoints(), before + 6);
+});
+
+test("full health does not spend the highlighted jaguar's unrecovered blood", t => {
+  const f = jaguarRecovery(t);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+  f.hit(f.fight.state.safe, 30);
+  assert.equal(f.player.getHitpoints(), 99);
+  assert.equal(f.fight.state.sapped, Common.data.specials.jaguars.sapped);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 96, false);
+  f.hit(f.fight.state.safe, 30);
+  assert.equal(f.player.getHitpoints(), 99);
+  assert.equal(f.fight.state.sapped, Common.data.specials.jaguars.sapped - 3);
+});

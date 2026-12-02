@@ -93,6 +93,21 @@ function attributeOf(family) {
   return `storage-items:${family.key}`;
 }
 
+/** Whether `id` is a members item on a free-to-play world. */
+function membersOnly(id) {
+  return !core.WorldDefinition.isMembersWorld() && core.CacheDefinitions.getItem(id)?.isMembers === true;
+}
+
+/**
+ * Whether `item` is one of the family's, or holds the family's container (`holders`: a forestry basket holds a kit).
+ * `inUse`: only a holder the player may use on this world.
+ */
+function ofFamily(family, item, inUse = false) {
+  const name = nameOf(item);
+  if (family.names.includes(name)) return true;
+  return family.holders?.includes(name) === true && !(inUse && membersOnly(item.getId()));
+}
+
 function familyOf(item) {
   const name = nameOf(item);
   for (const family of FAMILIES.values()) if (family.names.includes(name)) return family;
@@ -105,8 +120,8 @@ function isOpen(family, item) {
 
 /** The family's items the player carries: inventory, then (for wearable ones) the worn slot. */
 function carried(player, family) {
-  const items = player.getInventory().getValidItems().filter((item) => family.names.includes(nameOf(item)));
-  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => family.names.includes(nameOf(item))));
+  const items = player.getInventory().getValidItems().filter((item) => ofFamily(family, item, true));
+  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => ofFamily(family, item, true)));
   return items;
 }
 
@@ -120,11 +135,11 @@ function hasOpen(player, family) {
  */
 function owns(player, family) {
   if (carried(player, family).length) return true;
-  if (player.getEquipment().getValidItems().some((item) => family.names.includes(nameOf(item)))) return true;
+  if (player.getEquipment().getValidItems().some((item) => ofFamily(family, item))) return true;
   const { Bank } = core;
   for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
     if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
-    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && family.names.includes(nameOf(item)))) return true;
+    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && ofFamily(family, item))) return true;
   }
   return false;
 }
@@ -416,6 +431,8 @@ module.exports = {
   nameOf,
   isStackable,
   isNoted,
+  membersOnly,
+  ofFamily,
   register,
   attributeOf,
   familyOf,

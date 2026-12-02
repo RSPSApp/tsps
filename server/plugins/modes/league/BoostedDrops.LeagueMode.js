@@ -53,13 +53,25 @@ function patternsFor(type, source) {
   return patterns;
 }
 
-/** The one rule for this roll, or null: the league's rate at the tier reached, on the source's boosted items. */
-function rule(player, source) {
+/**
+ * Which rows of the data a character takes, and at what rate: its league's at the tier reached,
+ * or what another mode with boosted drops answers to `drops:boost-profile` { player } -> { rows:
+ * league types or other row marks, multiplier } (Grid Master's).
+ */
+function profileOf(player) {
   const type = Common.leagueOf(player);
-  if (type === null) return null;
-  const multiplier = Passives.tierValue(player, "dropRate");
-  if (!multiplier || multiplier <= 1) return null;
-  const patterns = patternsFor(type, source);
+  if (type !== null) return { rows: [type], multiplier: Passives.tierValue(player, "dropRate") };
+  const query = { player, rows: null, multiplier: 1 };
+  Common.api?.emitCustomEvent?.("drops:boost-profile", query);
+  return query.rows ? query : null;
+}
+
+/** The one rule for this roll, or null: the character's rate, on the source's boosted items. */
+function rule(player, source) {
+  const profile = profileOf(player);
+  if (!profile || !(profile.multiplier > 1)) return null;
+  const { multiplier } = profile;
+  const patterns = profile.rows.flatMap((type) => patternsFor(type, source));
   if (patterns.length === 0) return null;
   return { pattern: { test: (name) => patterns.some((pattern) => pattern.test(String(name ?? ""))) }, multiplier };
 }

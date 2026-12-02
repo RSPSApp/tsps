@@ -48,6 +48,13 @@ function gain(player, amount, delay = 0) {
   Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:favour-gained", { player, percentage: percentage(player) });
 }
 
+/** Favour earned in the village (hacking, the fence, kills): content may raise it ("minigame:points"). */
+function earn(player, amount, delay = 0) {
+  const award = { player, minigame: "tai-bwo-wannai-cleanup-favour", points: amount };
+  Common.api.emitCustomEvent("minigame:points", award);
+  gain(player, award.points, delay);
+}
+
 /** Spends `amount` points (a claim). */
 function spend(player, amount) {
   setPoints(player, points(player) - amount);
@@ -131,4 +138,4 @@ function attachFavour(api) {
   api.onCustomEvent("tai-bwo-wannai-cleanup:spend-favour", spendFavour);
 }
 
-module.exports = { attachFavour, gain, spend, points, percentage, showOverlay, hideOverlay, inVillage, area: () => area };
+module.exports = { attachFavour, gain, earn, spend, points, percentage, showOverlay, hideOverlay, inVillage, area: () => area };

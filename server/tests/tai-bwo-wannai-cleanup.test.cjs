@@ -1076,3 +1076,15 @@ test('claimed sticks are asked as minigame:points: an answer is what is handed o
   assert.equal(p.getInventory().getAmount(obj('village_trade_sticks')), sticks * 2);
   assert.equal(Favour.points(p), 600 - sticks);
 });
+
+test("content's minigame:points raises favour earned in the village, not favour handed over by an event", (t) => {
+  const p = villager(t);
+  PluginManager.createApi('FavourBoostTest').onCustomEvent('minigame:points', (request) => {
+    if (request.player === p && request.minigame === 'tai-bwo-wannai-cleanup-favour') request.points *= 4;
+  });
+  const before = Favour.points(p);
+  Favour.earn(p, 10);
+  assert.equal(Favour.points(p) - before, 40);
+  PluginManager.emitCustomEvent('tai-bwo-wannai-cleanup:add-favour', { player: p, percentage: 1 });
+  assert.equal(Favour.points(p) - before, 50, "an event's 1% stays 1%");
+});

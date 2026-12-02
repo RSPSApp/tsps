@@ -18,8 +18,10 @@ const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager
 const WORLD_INSTALLER_QUESTS = [
   'AKingdomDivided', 'BeneathCursedSands', 'CurseOfArrav', 'DeathToTheDorgeshuun', 'DefenderOfVarrock',
   'DesertTreasureI', 'EnakhrasLament', 'GrimTales',
-  'Pandemonium', 'PryingTimes', 'SecretsOfTheNorth', 'SwanSong',
+  'Pandemonium', 'PryingTimes', 'SwanSong',
 ];
+// SecretsOfTheNorth installs no world object: its scenery is the cache map's own multilocs on varbit sotn, and its
+// dungeon's extra locs are placed in each visit's copy of the map.
 // WhatLiesBelow installs no world object since 475e73669: its Tunnel of Chaos statue is the cache map's own (the
 // installed copy was a duplicate), and it spawns no Surok of its own: the library's npc-spawns.json one is his.
 // PerilousMoons installs no world object since #5199: its Building Supplies are per-player locs in the antechamber's copy.

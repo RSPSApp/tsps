@@ -89,3 +89,7 @@ Crane impact moved one tick earlier at the operator's request (one tick after th
 ## Final timing calibration
 
 At the operator's next live-test request, crane damage moved one additional tick earlier: it now lands on the swing-animation start tick, after the separate two-tick turning windup. The cached swing length still sets recovery; contact timing is an explicit live-test calibration.
+
+## Engagement adjustment
+
+Treus acquires the owner through ordinary combat targeting when his introduction ends and when reappearing, releases it while faded or suspended, and no longer sends a per-tick face-tile override. The scripted CombatMethod permits target retention but returns no generic hits or attack sounds; movement remains blocked and the encounter supplies all damage. A rail suppresses pickaxes only if a real cart can serve that lane. This removes a passive-start gap without enabling relocation before the player first attacks.

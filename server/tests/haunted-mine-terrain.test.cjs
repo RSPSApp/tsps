@@ -140,7 +140,7 @@ test('Treus is stationary during the introduction, then materializes on connecte
   assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(f.boss.getLocation())),'landing connected to player, not a trapped box pocket');
   assert.equal(f.core.RegionManager.blocked(f.boss.getLocation(),null),false);
   assert.deepEqual(f.hooks.controlledIds,[f.core.NpcIdentifiers.TREUS_DAYTH]);
-  const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),false);assert.equal(method.canAttack(f.boss,f.p),false);
+  const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),true);assert.equal(method.canAttack(f.boss,f.p),true);assert.deepEqual(method.hits(f.boss,f.p),[]);
 });
 
 test('attacking starts repeated fades, damage cannot land while intangible, and HP survives transformations', t => {
@@ -343,12 +343,17 @@ test('crane turns first, starts its animation afterward, and damages on the swin
   f.tick();assert.equal(f.damage.length,1,'no duplicate hit');
 });
 
-test('visible Treus faces the owner and updates his facing when the player moves',t=>{
-  const f=treusFixture(t,{machinery:false});
+test('Treus uses one persistent combat interaction instead of sending facing tiles every tick',t=>{
+  const f=treusFixture(t,{machinery:false}),targets=[];
+  const attack=f.boss.getCombat().attack.bind(f.boss.getCombat());
+  t.mock.method(f.boss.getCombat(),'attack',p=>{targets.push(p);attack(p);});
+  t.mock.method(f.boss,'faceTile',()=>assert.fail('do not send per-tick facing tiles'));
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-  assert.deepEqual(f.boss.getFaceTile(),{x:f.p.getLocation().getX(),y:f.p.getLocation().getY()});
+  assert.equal(f.boss.getCombat().getTarget(),f.p);
+  assert.equal(f.boss.getInteractingMobile(),f.p);
   f.p.setLocation(new f.core.Location(2797,4452,0));f.tick();
-  assert.deepEqual(f.boss.getFaceTile(),{x:2797,y:4452});
+  assert.equal(f.boss.getInteractingMobile(),f.p);
+  assert.equal(targets.length,1,'set the target on engagement, not every tick');
 });
 test('reappearance clears the shrinking animation without playing another shrink or summon over it',t=>{
   const f=treusFixture(t,{machinery:false}),state=f.encounter.start(f.p,f.boss,{introTicks:0}),animations=[];
@@ -371,4 +376,35 @@ test('real hazard damage produces a visible own-player hitsplat in the outgoing 
   const session=f.p.getSession();session.player=f.p;
   const update=session.createActorUpdates(f.p,99,true);
   assert.deepEqual(update.hits,[{type:16,damage:10}]);
+});
+
+test('an unserved rail does not suppress the first attack before the player attacks Treus',t=>{
+  const f=treusFixture(t,{machinery:false});
+  // These cache rails sit at the entrance to the key crate; there is no cart in this fixture.
+  f.p.setLocation(new f.core.Location(2788,4454,0));
+  const state=f.encounter.start(f.p,f.boss,{introTicks:2});
+  f.tick();assert.equal(f.projectiles.length,0,'introduction is still protected');
+  f.tick();assert.equal(state.engaged,false,'player has not attacked yet');
+  assert.equal(f.boss.getCombat().getTarget(),f.p);
+  assert.equal(f.projectiles.length,1,'Treus attacks immediately after introduction');
+  f.tick();assert.equal(f.rolled.length,1,'first attack reaches the player without retaliation');
+});
+test('Treus reacquires his combat-facing target after fading and releases it on leaving',t=>{
+  const f=treusFixture(t,{machinery:false}),state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
+  f.tick(state.nextFade-f.cycle());assert.equal(f.boss.getCombat().getTarget(),null);
+  f.tick(state.appearAt-f.cycle());assert.equal(f.boss.getCombat().getTarget(),f.p);
+  f.hooks.area.postLeave(f.p,false);assert.equal(f.boss.getCombat().getTarget(),null);
+});
+test('ordinary NPC combat processing retains the scripted target without adding a second attack',t=>{
+  const f=treusFixture(t,{machinery:false}),method=new f.hooks.Method();
+  t.mock.method(f.core.CombatFactory,'getMethod',()=>method);
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  for(let i=0;i<5;i++){
+    f.boss.setNeedsPlacement(false);f.boss.setTeleporting(false);
+    f.boss.getCombat().preMovementProcess();f.boss.getCombat().postMovementProcess();f.tick();
+    assert.equal(f.boss.getCombat().getTarget(),f.p);
+    assert.equal(f.boss.getInteractingMobile(),f.p);
+  }
+  assert.deepEqual(method.hits(f.boss,f.p),[]);
 });

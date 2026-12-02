@@ -44,8 +44,10 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
 
   class ControlledCombat extends c.CombatMethod {
     type() { return c.CombatType.MELEE; }
-    canAttack() { return false; }
-    canPursue() { return false; }
+    canAttack() { return true; }
+    canPursue() { return true; }
+    canStepOffOverlappingTarget() { return false; }
+    playsOwnAttackSound() { return true; }
     hits() { return []; }
   }
   class StrikeMethod extends c.CombatMethod {
@@ -161,6 +163,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     const state = { player, npc, readyAt: now() + introTicks, phase: 'intro', nextAttack: now() + introTicks,
       nextFade: Infinity, pending: [], engaged: false, lastCycle: -1, suspended: false };
     states.set(player, state); npc.__hauntedMineEncounter = state;
+    npc.setFlag("combat:no-retreat");
     npc.getMovementQueue().reset(); npc.getMovementQueue().setBlockMovement(true);
     if (!inside(player.getLocation())) suspend(state);
     return state;
@@ -255,6 +258,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (!inside(player.getLocation())) { suspend(state); return; }
     if (state.suspended) {
       state.suspended = false; state.expiry?.stop(); state.pending = []; state.nextAttack = now() + ATTACK_PERIOD;
+      if (state.phase === 'visible') state.npc.getCombat().attack(player);
       player.getPacketSender().sendEntityHint(state.npc);
     }
     if (state.npc.getHitpoints() <= 0) { pause(state); return; } // The quest's death hook awards progress.
@@ -262,7 +266,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (state.phase === 'intro') {
       const landing = chooseLanding(state);
       if (landing) state.npc.moveTo(landing);
-      state.phase = 'visible'; player.getPacketSender().sendEntityHint(state.npc);
+      state.phase = 'visible'; state.npc.getCombat().attack(player);
+      player.getPacketSender().sendEntityHint(state.npc);
     }
     stepMachinery();
     // Each owner is tested on their own post-movement turn; a second fighter must not
@@ -281,7 +286,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       state.npc.setNpcTransformationId(-1); state.npc.setUntargetable(false);
       animate(state.npc, c.Animation.DEFAULT_RESET_ANIMATION.getId());
       reappeared = true;
-      state.phase = 'visible'; state.nextFade = now() + visibleTicks(state);
+      state.phase = 'visible'; state.npc.getCombat().attack(player);
+      state.nextFade = now() + visibleTicks(state);
     } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
       const landing = chooseLanding(state);
       if (landing) {
@@ -290,7 +296,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         state.phase = 'faded'; state.appearAt = now() + FADED_TICKS;
       }
     }
-    if (state.phase === 'visible') state.npc.faceTile(player.getLocation());
     if (now() < state.nextAttack) return;
     state.nextAttack = now() + ATTACK_PERIOD;
     const crane = cranes.find(item => item.npc.isRegistered() && craneDistance(item, player.getLocation()) <= 1);
@@ -305,7 +310,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
         state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });
       }
-    } else if (!rails.has(key(player.getLocation()))) {
+    } else if (!carts.some(cart => cart.npc.isRegistered() && cartStep(cart, player.getLocation()) !== null)) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
       if (state.phase === 'visible' && !reappeared) animate(state.npc, kind === 'melee' ? ids.attack : ids.summon);

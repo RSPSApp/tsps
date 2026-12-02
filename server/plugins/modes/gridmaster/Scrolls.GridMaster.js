@@ -4,8 +4,9 @@
  * gives 50% of it in each of the other two.
  *
  * As recorded (rsprox 3275, rev 234): Read shows the scroll's box, then three list menus
- * (interface 187, script 217), the picked skills marked and "Start Again" below them; the third
- * pick binds with no confirmation, the unlock sounds, and its message box five ticks later. Ours:
+ * (interface 187, script 217), the picked skills marked and "Start Again" below them. Ours: the third
+ * pick asks first ("Yes!" / "No.", Wiki: the 22 October 2025 change added a confirmation when selecting
+ * the three skills; rsprox 3275 predates it), "No." shows the menu again with the first two picks, and
  * what a click on a picked or blank row does (the menu is shown again).
  */
 const Common = require("./Common.GridMaster");
@@ -107,7 +108,20 @@ function select(event) {
     return;
   }
   player.getPacketSender().sendInterfaceRemoval();
-  bind(player, scroll, next);
+  confirmBind(player, scroll, picked, next);
+}
+
+/** The third pick, asked for first: "Yes!" binds the three skills, "No." shows the menu again with the first two. */
+function confirmBind(player, scroll, picked, skills) {
+  const { DialogueChainBuilder, OptionDialogue } = Common.core;
+  const confirm = new OptionDialogue(1, {
+    executeOption: (option) => {
+      player.getPacketSender().sendInterfaceRemoval();
+      if (Number(option) === 1) bind(player, scroll, skills);
+      else openMenu(player, scroll, picked);
+    },
+  }, "Yes!", "No.").setTitle(Common.message("confirmBind", { skills: skills.join(", ") }));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(confirm));
 }
 
 /**

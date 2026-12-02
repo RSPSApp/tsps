@@ -25,6 +25,12 @@ class DialogueChainBuilder {
   constructor() { this.chain = []; }
   add(...dialogues) { this.chain.push(...dialogues); return this; }
 }
+class OptionDialogue {
+  constructor(index, action, ...options) { this.action = action; this.options = options; }
+  setTitle(title) { this.title = title; return this; }
+  getTitle() { return this.title; }
+  execute(option) { this.action.executeOption(option); }
+}
 class Task { stop() {} }
 class Animation { constructor(id) { this.id = id; } }
 const Graphic = { atHeight: (id, height) => ({ id, height }) };
@@ -32,7 +38,7 @@ const TaskManager = { submit: (task) => tasks.push(task) };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  GridCommon.init({ core: { CacheDefinitions, Skill, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, ActionDialogue, Task, TaskManager, Animation, Graphic }, getPluginConfig: () => true, setWorldProfile: () => {} });
+  GridCommon.init({ core: { CacheDefinitions, Skill, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, ActionDialogue, OptionDialogue, Task, TaskManager, Animation, Graphic }, getPluginConfig: () => true, setWorldProfile: () => {} });
 });
 
 function character() {
@@ -102,6 +108,11 @@ test("reading picks three skills from the recorded menus, then binds with the un
     ["What's the second skill you'd like to link?", "Fishing|Hunter|Mining|Woodcutting|Agility|Slayer|Choice 1 : Thieving| |Start Again"],
     ["What's the third skill you'd like to link?", "Fishing|Hunter|Mining|Woodcutting|Agility|Choice 2 : Slayer|Choice 1 : Thieving| |Start Again"],
   ]);
+  // The third pick asks first (Wiki, 22 October 2025): the scroll is not bound until "Yes!".
+  assert.equal(player.held.size, 3, "not bound before the confirmation");
+  const confirm = player.shown.at(-1).find((dialogue) => dialogue instanceof OptionDialogue && /bind/.test(dialogue.getTitle()));
+  assert.ok(confirm, "the bind confirmation is shown");
+  confirm.execute(1);
   assert.equal(player.held.size, 2);
   assert.deepEqual(sounds, [4215, 4211, 4213, 4212]);
   assert.deepEqual([player.animation, player.graphic], [8524, { id: 3458, height: 92 }]);
@@ -113,6 +124,16 @@ test("reading picks three skills from the recorded menus, then binds with the un
   player.gains.length = 0;
   Scrolls.gained({ player, skill: Skill.FISHING, experience: 100 });
   assert.deepEqual(player.gains, []);
+});
+
+test("the third pick's \"No.\" shows the menu again with the first two picks, and binds nothing", () => {
+  const player = character();
+  open(player, "Combatant scroll");
+  for (const answer of ["Attack", "Ranged", "Prayer"]) choose(player, answer);
+  const confirm = player.shown.at(-1).find((dialogue) => dialogue instanceof OptionDialogue && /bind/.test(dialogue.getTitle()));
+  confirm.execute(2);
+  assert.equal(player.menus.at(-1).title, "What's the third skill you'd like to link?");
+  assert.equal(player.held.size, 3, "nothing is bound");
 });
 
 test("a picked or blank row asks again, Start Again forgets, and a scroll binds once", () => {

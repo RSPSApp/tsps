@@ -180,11 +180,7 @@ function registerDiaryTasks(api, { names }) {
 function onCompleteAll({ player } = {}) {
   if (!player) return;
   const { DIARIES } = require("./diaries/Data.AchievementDiaries");
-  for (const diary of DIARIES) {
-    for (const tier of Object.values(diary.tiers)) {
-      for (const task of tier.tasks) Progress.completeTask(player, diary, task.key);
-    }
-  }
+  Progress.completeAll(player, DIARIES);
 }
 
 module.exports = {

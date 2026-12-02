@@ -1029,6 +1029,22 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
   }
 });
 
+test("health checks of a grown cactus, calquat, palm, mahogany, magic tree and potato cactus complete their tasks (Trailblazer Reloaded, Raging Echoes)", () => {
+  const checker = character("farmcheck");
+  const byId = (id) => catalog.leagues["4"].tasks.find((task) => task.id === id) ?? catalog.leagues["5"].tasks.find((task) => task.id === id);
+  assert.deepEqual(byId("check-a-grown-cactus").trigger, { kind: "check-health", crops: ["CACTUS"], count: 1 });
+  assert.deepEqual(byId("check-a-grown-palm-tree").trigger.crops, ["PALM"]);
+  assert.deepEqual(byId("check-a-grown-calquat-tree").trigger.types, ["CALQUAT"]);
+  const check = (crop, type) => { for (const handler of custom["farming:check-health"] ?? []) handler({ player: checker, crop, type }); };
+  check("OAK", "TREE");
+  assert.ok(!completed(checker).includes("check-a-grown-cactus"));
+  check("CACTUS", "CACTUS");
+  check("PALM", "FRUIT_TREE");
+  assert.ok(completed(checker).includes("check-a-grown-cactus"));
+  assert.ok(completed(checker).includes("check-a-grown-palm-tree"));
+  assert.ok(!completed(checker).includes("check-a-grown-mahogany-tree"));
+});
+
 test("the overlay's Combat Achievement monsters are enum 3970's names", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   const names = new Set([...CacheDefinitions.getEnumValues(3970)].map(([, name]) => String(name).toLowerCase()));

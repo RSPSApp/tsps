@@ -1809,14 +1809,14 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     const kind = said
       .replace(/^(?:any |an? |\d+ )/i, "").replace(/\.$/, "")
       .replace(/\s+in (?:Special patches|the Farming Guild)$/i, "")
-      .replace(/\s+you've grown$/i, "").replace(/\s+after growing one$/i, "")
+      .replace(/\s+you've grown(?:\s+(?:in|on)\s+[A-Za-z' ]+)?$/i, "").replace(/\s+after growing one$/i, "")
       .replace(/\s*\(Farming\)/i, "").toLowerCase().trim();
     const types: Record<string, string> = {
       "fruit tree": "FRUIT_TREE", "tree patch": "TREE", "calquat tree": "CALQUAT", "crystal trees": "CRYSTAL_TREE",
       "crystal tree": "CRYSTAL_TREE", "redwood tree": "REDWOOD",
     };
     // A cactus is the crop itself: a potato cactus, of the same kind of patch, is not one.
-    const crops: Record<string, string> = { "cactus": "CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY" };
+    const crops: Record<string, string> = { "cactus": "CACTUS", "potato cactus": "POTATO_CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY", "palm tree": "PALM", "magic tree": "MAGIC" };
     const trigger: Trigger | null = crops[kind] ? { kind: "check-health", crops: [crops[kind]], count } : types[kind] ? { kind: "check-health", types: [types[kind]], count } : null;
     if (trigger) {
       // A redwood is only grown in the Farming Guild, so that place says nothing more.

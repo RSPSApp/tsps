@@ -84,7 +84,7 @@ function resolved({ attacker, hit }) {
 
 /** A ranged roll: Ranged II's count, and Ranged VI's certain hit on an NPC. */
 function roll(event) {
-  if (event.combatType !== RANGED() || !Common.isEchoes(event.attacker)) return;
+  if (event.combatType !== RANGED() || !Common.fights(event.attacker)) return;
   countAttack(event.attacker);
   if (event.target?.isNpc?.() && Common.effect(event.attacker, "ranged", 6)?.neverMiss) event.forceAccurate = true;
 }

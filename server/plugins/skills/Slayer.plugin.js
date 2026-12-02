@@ -12,6 +12,7 @@ const UNITS = [
   require("./slayer/Combat.Slayer"),
   require("./slayer/Helper.Slayer"),
   require("./slayer/Checks.Slayer"),
+  require("./slayer/Partner.Slayer"),
   require("./slayer/Log.Slayer"),
   require("./slayer/Contact.Slayer"),
   require("./slayer/Storage.Slayer"),
@@ -30,7 +31,7 @@ const UNITS = [
 
 module.exports = {
   name: "Slayer",
-  description: "Slayer: tasks, masters, points and rewards, superiors, finishers, wall beasts' grab, and the slaughter and expeditious bracelets, built on the cache's Slayer tables.",
+  description: "Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, and the slaughter and expeditious bracelets, built on the cache's Slayer tables.",
   members: true,
   register(api) {
     for (const unit of UNITS) unit.init?.(api);

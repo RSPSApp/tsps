@@ -182,7 +182,10 @@ function rollMinerals({ player, itemId, location }) {
   if (!mineralsEnabled(player)) return;
   const chance = MINERAL_CHANCE.get(itemId);
   if (!chance || !inMembersArea(location ?? player.getLocation())) return;
-  if (Math.floor(Math.random() * chance) !== 0) return;
+  // Content may make the minerals commoner ("minigame:chance").
+  const find = { player, minigame: "mining-guild", kind: "unidentified-minerals", multiplier: 1 };
+  pluginApi?.emitCustomEvent?.("minigame:chance", find);
+  if (Math.random() * chance >= find.multiplier) return;
   // forceAdd drops what does not fit; a container without it (a test stand-in) takes a plain add.
   const inventory = player.getInventory();
   if (typeof inventory.forceAdd === "function") inventory.forceAdd(player, new core.Item(MINERAL_ITEM, 1));

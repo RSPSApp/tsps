@@ -45,7 +45,7 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
   const SIN_SEER_FEE = 40;
   const SLAYER_XP = 2000;
 
-  /** Spawned ids: the nameless multis the world holds (SOTN spawns its own Khazard, 3510). */
+  /** Spawned ids: the nameless multis the world holds. */
   const KHAZARD_SPAWN = 6129;
   const SIN_SEER = 3515;
   const GHOST = 3516;

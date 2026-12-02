@@ -23,7 +23,7 @@ const MELEE = () => core.CombatType.MELEE;
 
 /** An echo's own roll from half the max hit, then Melee I's second roll, both on the undefended roll. */
 function rolled(event) {
-  if (event.combatType !== MELEE() || !Common.isEchoes(event.attacker)) return;
+  if (event.combatType !== MELEE() || !Common.fights(event.attacker)) return;
   let { minimum, maximum } = event;
   if (building === event.attacker) {
     maximum = Math.floor(maximum * Common.mastery("melee", 2).effect.echoMaxHitFraction);
@@ -74,7 +74,7 @@ function queueEcho(attacker, target, depth) {
 
 /** A melee hit landed: Melee IV's heal, then the echo roll (II, VI). */
 function resolved({ attacker, target, hit }) {
-  if (hit.getCombatType() !== MELEE() || !Common.isEchoes(attacker)) return;
+  if (hit.getCombatType() !== MELEE() || !Common.fights(attacker)) return;
   const fourth = Common.effect(attacker, "melee", 4);
   const dealt = hit.isAccurate() ? hit.getTotalDamage() : 0;
   if (fourth && dealt > 0 && Math.random() < fourth.healChance) attacker.heal(Math.floor(dealt * fourth.healFraction));

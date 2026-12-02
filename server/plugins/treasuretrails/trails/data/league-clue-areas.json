@@ -1,0 +1,8 @@
+{
+  "$comment": "Leagues whose clue steps are limited to some areas, whatever the player has unlocked (keyed by league type). The areas are the league-areas.json keys that league:area-at answers with base: true.",
+  "1": {
+    "name": "Twisted League",
+    "areas": ["kourend"],
+    "source": "Wiki Twisted_League: 'All Treasure Trails clues obtained only have steps that can be completed within Kourend and Kebos'"
+  }
+}

@@ -1651,8 +1651,10 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   Thorns and reflect, and Dinh's bulwark by its bulwark weapon interface, so the "Crate of
   shields" prop is not one; min-hit pacts act only on hits past accuracy (a miss stays 0, as
   237/01098 shows; a landed hit is at least the minimum even above the max hit, as it shows too: 3
-  at Strength 1); the fire burn bounce
-  uses Burning claws' burn; a Regenerate proc saves the whole cast's runes; the crossbow pact's
+  at Strength 1); the fire burn is
+  Burning claws' burn, and the fire spell's bounce (its projectile from the target to up to two
+  targets within 3 tiles, 2 ticks: rsprox 4086 t4164-4167) rolls its own accuracy and damage and does not
+  bounce again; a Regenerate proc saves the whole cast's runes; the crossbow pact's
   echo chance is a roll of its own; the two-handed melee echo rolls only on an accurate, damaging
   hit (the text's "when hitting") and takes the crossbow echo pact's chance, as it counts as a
   bow, crossbow and thrown attack; chinchompas (category 7) count as thrown weapons; a pact
@@ -2080,7 +2082,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   excluding }`, `total-level` and `base-level` (both leave Sailing out: no league had it) and
   `combat-level { level }` on `onPlayerLevelUp` and at login; `level-up` on any level gained;
   `quest { name }` on `quest:completed` and at login (`quest:is-complete`). A kill is credited
-  from an NPC's death (`onNpcDeath`, to its killer) and from the shared credited-kill event
+  from an NPC's death (`onNpcDeath`, to its killer; not to an Ironman, as every league character
+  is by default, if another player damaged it, unless it is one of the Wiki's group bosses: `ironman:mode`) and from the shared credited-kill event
   `combat-achievements:kill { player, monster, amount? }` that scripted encounters emit for each
   rewarded player when no NPC dies (the Nightmare's ending transforms her) and some bosses emit
   beside the death, a singles boss under its main boss's name (Artio as Callisto); within one
@@ -2132,7 +2135,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   (`sawmill:planks-made` { player, npcId, itemId, amount }, 1103 tick 485), "Chop Some Logs" on the
   log (1098 tick 11083), "Pet a Caique" on the peck (`caique:pecked` { player, npc }, 1098 tick
   27022) and "Pet Xolo in Civitas" on the Pet (`npc-op`, in Varlamore, area 21: the catalog names no
-  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). The four Varlamore
+  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). "Pet Frank" (all three leagues) is the Pet of Darkmeyer's Frank, `DarkmeyerFrank.plugin.js`: "You pet the bloodveld." and the task on that tick (1757 tick 897, 1140 tick 21111). The four Varlamore
   emote tasks also count only in Varlamore (area 21), as their region says: a "Child" stands in many
   towns. Leagues 4 and 5 share the first four of these tasks and take the
   same triggers. Five more are the content's own `deed` events (docs/varlamore-small-interactions.md):
@@ -2669,7 +2672,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   task's league area may come from its description too ("Defeat Callisto": "... in the
   Wilderness").
 - **Combat Achievements**: `ca-tier { tier }` ("Combat Achievements Easy Tier", the plugin's
-  `combat-achievements:tier`), `ca-count { count, type? }` ("100 Combat Achievements", "Complete
+  `combat-achievements:tier`), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
   5 Speed Tasks"), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
   { monster }` or `{ monsters }` ("Kraken Combat Achievements": a monster of enum 3970, the plugin's list;
   a group every one of them, as the Wiki's task row names it: "all three Dagannoth Kings" are DK: Prime,

@@ -858,6 +858,8 @@ function registerPotion(definition) {
     // Whether a dose counts towards tracking_potions_sipped: not for the drinks (registerDrink) or
     // potions kept to one area (the raids', the Blood Moon's, Castle Wars').
     sipped: definition.sipped ?? !definition.area,
+    // A beverage (registerDrink): Bottomless Brew does not keep its doses. Potions with an area keep the perk.
+    beverage: definition.beverage === true,
     // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
     leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
     // null: nothing is left once the last dose is drunk.
@@ -931,7 +933,7 @@ function registerContentPotion(request) {
 
 /** A drink that is not a potion (beers, ales, spirits, teas, wines, cocktails): its dose is no sip. */
 function registerDrink(definition) {
-  registerPotion({ ...definition, sipped: false });
+  registerPotion({ ...definition, sipped: false, beverage: true });
 }
 
 // https://oldschool.runescape.wiki/w/Free-to-play_Ironman_guide#Boosts
@@ -2236,7 +2238,11 @@ function handlePotionDrink(player, itemId, slot) {
     && entry.replacementId === entry.potion.emptyItemId
     && player.getPacketSender().getVarbit?.(AUTO_SMASH_VIALS_VARBIT) === 1;
   const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
-  inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
+  // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
+  // that then stands in for the doses left.
+  const dose = { player, itemId, name: entry.potion.name, sipped: entry.potion.sipped !== false, beverage: entry.potion.beverage === true, keep: false, keptLine: null };
+  pluginApi.emitCustomEvent("potions:dose", dose);
+  if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading
   // potion." and its doses-left lines, the beer and cider lines, "You have finished your potion."
   // and the vial-smash line all as type=spam. A `{ text, game: true }` line is a game message
@@ -2263,6 +2269,8 @@ function handlePotionDrink(player, itemId, slot) {
       if (index === 0) countSip(player, itemId);
     });
     if (messages.length === 0) countSip(player, itemId);
+  } else if (dose.keep) {
+    // Nothing was used up: no doses-left or finished line.
   } else if (smashVial) {
     // The finished line, then the smash (rsprox 236/03932.txt:72353-72354, 237/01104.txt:464410; 62 recorded).
     spam("You have finished your potion.");
@@ -2276,6 +2284,7 @@ function handlePotionDrink(player, itemId, slot) {
     const left = dosesOf(entry.replacementId);
     if (left > 0) spam(`You have ${left} ${left === 1 ? "dose" : "doses"} of potion left.`);
   }
+  if (dose.keep && dose.keptLine) spam(dose.keptLine);
   pluginApi.emitCustomEvent("potions:drunk", { player, itemId, name: entry.potion.name, meta });
 
   return true;

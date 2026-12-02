@@ -12,23 +12,23 @@ const Hits = require("./Hits.PhantomMuspah");
 /** Per player: the corruption running now. */
 const running = new Map();
 
-function setVarbits(player, { base, current, target }) {
-  const { varbits } = Common.data.corruption;
+function setVarbits(player, { base, current, target }, data = Common.data) {
+  const { varbits } = data.corruption;
   const sender = player.getPacketSender();
   sender.sendVarbit(varbits.target, target);
   sender.sendVarbit(varbits.current, current);
   sender.sendVarbit(varbits.base, base);
 }
 
-function drain(player, amount) {
+function drain(player, amount, data) {
   const drained = Hits.drainPrayer(player, amount);
-  const splat = Common.data.corruption.splat;
+  const splat = data.corruption.splat;
   player.showHitsplat(drained, { mine: splat, others: splat });
 }
 
 function step(player, state) {
   if (running.get(player) !== state || !player.isRegistered()) return;
-  const { corruption } = Common.data;
+  const { corruption } = state.data;
   state.iteration++;
   player.getPacketSender().sendVarbit(corruption.varbits.current, state.iteration);
   const iteration = state.iteration - 1;
@@ -37,21 +37,21 @@ function step(player, state) {
     if (running.get(player) !== state || !player.isRegistered()) return;
     if (last) {
       running.delete(player);
-      setVarbits(player, { base: 0, current: 0, target: 0 });
+      setVarbits(player, { base: 0, current: 0, target: 0 }, state.data);
       Common.fightMessage(player, corruption.end);
     }
-    drain(player, state.base * iteration);
+    drain(player, state.base * iteration, state.data);
   });
   if (!last) Common.later(corruption.intervalTicks, () => step(player, state));
 }
 
 /** Corrupts the player with `base` (3 from the magic attack, 4 from the shockwave). */
-function corrupt(player, base) {
-  const { corruption } = Common.data;
-  const state = { base, iteration: 1 };
+function corrupt(player, base, data = Common.data) {
+  const { corruption } = data;
+  const state = { base, iteration: 1, data };
   running.set(player, state);
   Common.fightMessage(player, corruption.start);
-  setVarbits(player, { base, current: 1, target: corruption.iterations });
+  setVarbits(player, { base, current: 1, target: corruption.iterations }, data);
   Common.later(corruption.intervalTicks, () => step(player, state));
 }
 

@@ -28,7 +28,9 @@ const MAX_RECONNECT_DELAY_MS = 30_000;
 // Match the browser content protocol without allowing arbitrary HTTP requests.
 const CONTENT_PATH = /^\/api\/[a-z0-9-]+(?:\/[a-z0-9-]+)*(?:\?[^#]*)?$/i;
 const MAX_CONTENT_REQUEST_CHARS = 16_384;
-const MAX_CONTENT_RESPONSE_CHARS = 2_000_000;
+// One custom interface definition (/api/interfaces/<group>) must fit: a tabbed window with scroll lists
+// of pooled rows passes 2 MB. 3 MB of 4 KB chunks still fits MAX_CONTENT_BUFFERED_BYTES at once.
+const MAX_CONTENT_RESPONSE_CHARS = 3_000_000;
 // JSON escaping can expand each UTF-16 unit sixfold; the client caps frames at32768.
 const CONTENT_CHUNK_CHARS = 4096;
 const MAX_CONTENT_BUFFERED_BYTES = 8_000_000;

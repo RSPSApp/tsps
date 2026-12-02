@@ -78,13 +78,25 @@ test('escaped and non-ASCII bodies reassemble within the existing client frame l
   f.channel.close();
 });
 
+test('a body between the old 2 MB cap and the 3 MB cap arrives whole (a large interface definition)', () => {
+  const big = 'y'.repeat(2_500_000);
+  ContentApi.register('content-test-big', () => ({ big }));
+  const f = connect();
+  const frames = response(f.channel, { id: 6, path: '/api/content-test-big' });
+  assert.ok(frames.every(frame => !frame.error));
+  assert.equal(frames.at(-1).done, true);
+  assert.equal(JSON.parse(frames.map(frame => frame.chunk).join('')).big, big);
+  assert.equal(f.game.readyState, 'open');
+  f.channel.close();
+});
+
 test('only local read-only resource paths are dispatched and missing resources return an error', () => {
   const f = connect();
   for (const path of ['https://example.invalid/api/item-prices', '/api/../item-prices', '/api/item-prices#fragment']) {
     assert.equal(response(f.channel, { id: 3, path })[0].error, 'Invalid content path');
   }
   assert.equal(response(f.channel, { id: 4, path: '/api/content-test-missing' })[0].error, 'Content request failed: 404');
-  ContentApi.register('content-test-oversized', () => 'x'.repeat(2_000_000));
+  ContentApi.register('content-test-oversized', () => 'x'.repeat(3_000_000));
   assert.equal(response(f.channel, { id: 5, path: '/api/content-test-oversized' })[0].error, 'Content response too large');
   assert.equal(f.game.readyState, 'open');
   f.channel.close();

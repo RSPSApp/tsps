@@ -26,7 +26,7 @@ let cycle = 100;
 let realCycle;
 let I;
 let obj;
-const { POUCH_STORE_META: FORAGER_STORE } = require("../plugins/modes/leaguerelics/FriendlyForager.LeagueRelics");
+const { POUCH_STORE_ATTRIBUTE: FORAGER_STORE } = require("../plugins/modes/leaguerelics/FriendlyForager.LeagueRelics");
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -202,7 +202,7 @@ test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, with
   const skills = who.relic.getSkillManager();
   skills.setMaxLevels(Skill.HERBLORE, 1, false);
   skills.setCurrentLevels(Skill.HERBLORE, 1, false);
-  const held = (player) => player.getInventory().getItems().find((item) => item?.getId() === pouch).getMetaValue(FORAGER_STORE) ?? {};
+  const held = (player) => player.getAttribute(FORAGER_STORE) ?? {};
   const total = (player) => Object.values(held(player)).reduce((sum, amount) => sum + amount, 0);
   const herbs = emit("herblore:herbs", { herbs: [] }).herbs;
   assert.ok(herbs.length > 10, "Herblore lists its herbs");
@@ -247,7 +247,7 @@ test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, with
   const contents = { [guam]: 30 };
   const lowHerbs = herbs.filter((herb) => herb.level <= 26).map((herb) => herb.grimyId);
   for (const id of lowHerbs) contents[id] = 30;
-  who.relic.getInventory().getItems().find((item) => item?.getId() === pouch).setMetaValue(FORAGER_STORE, contents);
+  who.relic.setAttribute(FORAGER_STORE, contents);
   cycle = 500;
   emit("mining:success", { player: who.relic });
   assert.equal(total(who.relic), lowHerbs.length * 30, "every herb it could give is full: nothing more");
@@ -277,7 +277,7 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
 
   pouchAction("Check");
   assert.deepEqual(lines(), ["game: You look in your forager's pouch and see:", "game: The herb sack is empty."], "empty: the header, then the herb sack's line");
-  pouch.setMetaValue(FORAGER_STORE, { [huasca]: 9, [torstol]: 12, [guam]: 23 });
+  player.setAttribute(FORAGER_STORE, { [huasca]: 9, [torstol]: 12, [guam]: 23 });
   pouchAction("Check");
   assert.deepEqual(lines(), ["game: You look in your forager's pouch and see:", "game: 23 x Grimy guam leaf", "game: 12 x Grimy torstol", "game: 9 x Grimy huasca"], "the herb sack's order, huasca last");
 
@@ -286,7 +286,7 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
   player.getInventory().adds(guam, 3);
   pouchAction("Fill");
   assert.deepEqual(lines(), ["spam: You search your inventory for herbs appropriate to put in the sack...", "spam: You add the herbs to your sack."]);
-  assert.equal(pouch.getMetaValue(FORAGER_STORE)[guam], 26);
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 26);
 
   pouchAction("Withdraw");
   const menu = scripts.find(([id]) => id === 217);
@@ -298,12 +298,12 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
   player.getEnteredAmountAction().execute(30);
   assert.deepEqual(lines(), ["game: You withdraw 12 Grimy torstol from the pouch."], "at most what it holds");
   assert.equal(player.getInventory().getAmount(note(torstol)), 12, "as notes");
-  assert.equal(pouch.getMetaValue(FORAGER_STORE)[torstol], undefined);
+  assert.equal(player.getAttribute(FORAGER_STORE)[torstol], undefined);
   pouchAction("Withdraw");
   choose(1);
   player.getEnteredAmountAction().execute(5);
   assert.deepEqual(lines(), ["game: You withdraw 5 Grimy guam leaf from the pouch."]);
-  assert.equal(pouch.getMetaValue(FORAGER_STORE)[guam], 21);
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 21);
   pouchAction("Withdraw");
   choose(2);
   player.getEnteredAmountAction().execute(30);
@@ -311,30 +311,30 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
   pouchAction("Withdraw");
   choose(16);
   assert.equal(lines().length, 0, "Exit only closes");
-  assert.deepEqual(pouch.getMetaValue(FORAGER_STORE), { [guam]: 21, [huasca]: 9 });
+  assert.deepEqual(player.getAttribute(FORAGER_STORE), { [guam]: 21, [huasca]: 9 });
   pouchAction("Withdraw");
   choose(0);
   assert.deepEqual(lines(), ["spam: You rummage around to see if you can extract any herbs from your herb sack."], "Empty Pouch");
   assert.equal(player.getInventory().getAmount(note(guam)), 26);
   assert.equal(player.getInventory().getAmount(note(huasca)), 9);
-  assert.deepEqual(pouch.getMetaValue(FORAGER_STORE), {});
+  assert.deepEqual(player.getAttribute(FORAGER_STORE), {});
 
   t.mock.method(core.Bank, "isOpen", () => true);
   const bankOp = (op) => emit(core.Bank.INVENTORY_OP_EVENT, { player, item: pouch, slot: player.getInventory().getItems().indexOf(pouch), op, handled: false });
   assert.equal(bankOp(9).handled, true, "the bank's Empty is the pouch's, not Wear");
   assert.deepEqual(lines(), ["game: The herb sack is empty."]);
-  pouch.setMetaValue(FORAGER_STORE, { [guam]: 4, [torstol]: 7 });
+  player.setAttribute(FORAGER_STORE, { [guam]: 4, [torstol]: 7 });
   bankOp(9);
   assert.equal(lines().length, 0, "silently");
   assert.equal(banked(player, guam), 4, "unnoted, into the bank");
   assert.equal(banked(player, torstol), 7);
-  assert.deepEqual(pouch.getMetaValue(FORAGER_STORE), {});
+  assert.deepEqual(player.getAttribute(FORAGER_STORE), {});
   assert.equal(bankOp(2).handled, false, "other bank ops as usual");
   const searchTab = player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX), currentTab = player.getBank(player.getCurrentBankTab());
   const searchRefresh = t.mock.method(searchTab, "refreshItems", () => searchTab);
   const tabRefresh = t.mock.method(currentTab, "refreshItems", () => currentTab);
   player.setSearchingBank(true);
-  pouch.setMetaValue(FORAGER_STORE, { [guam]: 2 });
+  player.setAttribute(FORAGER_STORE, { [guam]: 2 });
   bankOp(9);
   player.setSearchingBank(false);
   assert.equal(banked(player, guam), 6);
@@ -343,7 +343,7 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
   bankOp(9);
   assert.equal(tabRefresh.mock.callCount(), 0, "an empty pouch redraws nothing");
   assert.deepEqual(lines(), ["game: The herb sack is empty."]);
-  pouch.setMetaValue(FORAGER_STORE, { [guam]: 1 });
+  player.setAttribute(FORAGER_STORE, { [guam]: 1 });
   bankOp(9);
   assert.equal(tabRefresh.mock.callCount(), 1, "without a search, the current tab");
   assert.equal(searchRefresh.mock.callCount(), 1);
@@ -355,7 +355,7 @@ test("Friendly Forager: the pouch's Check order, Fill lines, Withdraw menu, bank
   skills.setCurrentLevels(Skill.HERBLORE, 1, false);
   const full = {};
   for (const herb of emit("herblore:herbs", { herbs: [] }).herbs.filter((herb) => herb.level <= 26)) full[herb.grimyId] = 30;
-  pouch.setMetaValue(FORAGER_STORE, full);
+  player.setAttribute(FORAGER_STORE, full);
   cycle = 2000;
   emit("mining:success", { player });
   assert.deepEqual(lines(), ["spam: You found a herb, but you have no room for it in your Forager's Pouch!"], "every herb it could find is full");
@@ -533,10 +533,10 @@ test("Friendly Forager: Demonic Pacts' pouch holds 100 of each herb (Wiki, 15 Ap
     const player = character(`pouch-cap-${league}`, "league", FORAGER, league);
     player.getInventory().adds(I.FORAGERS_POUCH, 1);
     const pouch = player.getInventory().getItems().find((item) => item?.getId() === I.FORAGERS_POUCH);
-    pouch.setMetaValue(FORAGER_STORE, { [guam]: cap - 10 });
+    player.setAttribute(FORAGER_STORE, { [guam]: cap - 10 });
     player.getInventory().adds(guam, 20);
     itemActions.get("Forager's pouch").Fill({ player });
-    assert.equal(pouch.getMetaValue(FORAGER_STORE)[guam], cap, `league ${league}: full`);
+    assert.equal(player.getAttribute(FORAGER_STORE)[guam], cap, `league ${league}: full`);
     assert.equal(player.getInventory().getAmount(guam), 10, "the rest stay out");
   }
 });
@@ -575,4 +575,37 @@ test("Friendly Forager with an amulet of chemistry answering first: the relic's 
   Math.random = () => 0.01; // the amulet's 5% wins
   assert.deepEqual(brew(forager.relic), [1, 5], "the relic's 4 doses; the amulet keeps all five charges");
   assert.deepEqual(brew(forager.main), [1, 4], "without the relic the amulet's dose costs a charge");
+});
+
+test("Friendly Forager: destroying the pouch keeps its herbs, which a replacement pouch still holds (Wiki: Leagues Tutor)", () => {
+  const player = character("pouch-destroy", "league", FORAGER, 5);
+  const guam = obj("unidentified_guam");
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  player.setAttribute(FORAGER_STORE, { [guam]: 7 });
+  player.getInventory().delete(I.FORAGERS_POUCH, 1);
+  assert.equal(player.getInventory().getAmount(I.FORAGERS_POUCH), 0, "destroyed");
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  const messages = [];
+  player.sendMessage = (text) => messages.push(text);
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.ok(messages.includes("7 x Grimy guam leaf"), "the replacement shows the herbs");
+});
+
+test("Friendly Forager: herbs left in an old pouch's meta move to the player at login, once, and show in Check", () => {
+  const player = character("pouch-migrate", "league", FORAGER, 5);
+  const guam = obj("unidentified_guam");
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  const pouch = player.getInventory().getItems().find((item) => item?.getId() === I.FORAGERS_POUCH);
+  pouch.setMetaValue(FORAGER_STORE, { [guam]: 7 });
+  // Through the login hook, as the server calls it (the event carries the player).
+  const login = () => hooks.onPlayerLogin({ player, username: "pouch-migrate", isNewAccount: false, profile: "league" });
+  login();
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 7, "the herbs are the player's now");
+  assert.ok(!pouch.getMetaValue(FORAGER_STORE), "the old meta is cleared");
+  login();
+  assert.equal(player.getAttribute(FORAGER_STORE)[guam], 7, "a second login adds nothing");
+  const messages = [];
+  player.sendMessage = (text) => messages.push(text);
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.ok(messages.includes("7 x Grimy guam leaf"), "Check shows the migrated herbs");
 });

@@ -92,4 +92,30 @@ function load(CacheDefinitions) {
   return grid;
 }
 
-module.exports = { load, SIZE, TILES, FIRST_TILE_SLOT };
+/** The `quest` table's columns: its name and the rows it requires. */
+const QUEST = { displayname: 2, requirementQuests: 25 };
+
+/**
+ * The quest and every quest it requires, from the cache's `quest` table, each listed before what it
+ * requires: `league:complete-quests` completes a list in reverse.
+ */
+function questTree(CacheDefinitions, name, missing = {}) {
+  const rows = CacheDefinitions.getDbTableRows(CacheDefinitions.getDbTableId("quest"));
+  const named = (wanted) => rows.find((row) => column(row, QUEST.displayname)[0] === wanted);
+  const root = named(name);
+  // Not silently: a reward named differently from its quest would complete the quest alone.
+  if (!root) throw new Error(`Grid Master: the cache's quest table has no quest named ${name}`);
+  const order = [];
+  const seen = new Set();
+  const visit = (row) => {
+    if (!row || seen.has(row.id)) return;
+    seen.add(row.id);
+    for (const id of column(row, QUEST.requirementQuests)) visit(CacheDefinitions.getDbRow(Number(id)));
+    for (const extra of missing[column(row, QUEST.displayname)[0]] ?? []) visit(named(extra));
+    order.push(String(column(row, QUEST.displayname)[0]));
+  };
+  visit(root);
+  return order.reverse();
+}
+
+module.exports = { load, questTree, SIZE, TILES, FIRST_TILE_SLOT };

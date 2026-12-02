@@ -640,6 +640,8 @@ module.exports = function registerHazeelCultQuest(api) {
    * interaction then fires there and the ladders:climb claim below moves the player.
    */
   function routeMansionStairs(event) {
+    // Not in Secrets of the North's copy of the upstairs, where these tiles are elsewhere.
+    if (northOwnsStairs(event.player)) return;
     const location = event.player.getLocation();
     if (event.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
       event.destination = { ...STAIRS_UP_FROM };
@@ -648,8 +650,16 @@ module.exports = function registerHazeelCultQuest(api) {
     }
   }
 
+  /** While Secrets of the North's guard is upstairs, the stairs lead into that quest's crime scene. */
+  function northOwnsStairs(player) {
+    const request = { player, key: "secrets_of_the_north", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= 4 && request.stage <= 14;
+  }
+
   /** Claims the mansion staircase click before Ladders' generic fallback guesses a landing. */
   function claimMansionStairs(request) {
+    if (request.handled || northOwnsStairs(request.player)) return;
     const location = request.player.getLocation();
     if (request.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
       request.player.moveTo(new Location(STAIRS_UP_TO.x, STAIRS_UP_TO.y, STAIRS_UP_TO.z));
@@ -838,22 +848,30 @@ module.exports = function registerHazeelCultQuest(api) {
     npcsByPlayer.set(player, entry);
   }
 
-  /** SOTN supplies its own Alomone only during its cult investigation. */
-  function northOwnsAlomone(player) {
+  /** Sir Ceril is murdered as Secrets of the North starts. */
+  function cerilMurdered(player) {
     const request = { player, key: "secrets_of_the_north", stage: 0 };
     api.emitCustomEvent("quest:get-stage", request);
-    return request.stage >= 7 && request.stage < 13;
+    return request.stage > 0;
+  }
+
+  function removeTracked(player, key) {
+    const entry = npcsByPlayer.get(player);
+    if (!entry?.[key]) return;
+    api.removeNpc(entry[key]);
+    delete entry[key];
   }
 
   /** Hazeel allies retain their living contacts; killed Alomone and arrested Jones do not return. */
   function ensureQuestNpcs(player) {
     if (!player || player.isPlayerBot?.() === true) return;
-    spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
+    if (cerilMurdered(player)) removeTracked(player, "ceril");
+    else spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
     spawnTracked(player, "clivet", NpcIdentifiers.CLIVET, CLIVET_TILE);
     if (quest.isComplete(player) && side(player) === SIDE_CARNILLEAN) return;
     spawnTracked(player, "jones", NpcIdentifiers.BUTLER_JONES, JONES_TILE);
     const alomoneDead = side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
-    if (!alomoneDead && !northOwnsAlomone(player)) {
+    if (!alomoneDead) {
       spawnTracked(player, "alomone", NpcIdentifiers.ALOMONE, ALOMONE_TILE);
     } else {
       const entry = npcsByPlayer.get(player);
@@ -961,7 +979,6 @@ module.exports = function registerHazeelCultQuest(api) {
   });
 
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
-  api.onCustomEvent("quest:stage-changed", handleSharedStageChanged);
   api.persistAttribute(MARK_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(ALOMONE_HOSTILE_ATTRIBUTE, false);
   api.persistAttribute(SIDE_ATTR);
@@ -975,6 +992,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);
   api.onCustomEvent("hazeel-cult:get-side", answerPublicSideQuery);
+  api.onCustomEvent("quest:stage-changed", handleSharedStageChanged);
   api.onCustomEvent("ladders:climb", claimMansionStairs);
   api.onCustomEvent("ladders:climb", claimMansionBasementLadder);
   api.onItemOnObject(handlePoisonRange, { noted: false });

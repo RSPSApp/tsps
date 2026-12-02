@@ -1,6 +1,8 @@
 "use strict";
 const C = require("./Context.Hunter"), { H } = C;
 const tasks = require("../data/rumour-data.json"), loot = require("../data/sack-loot.json");
+// The league areas (their ids by key), so a league character only gets a rumour whose creature lives in an area they unlocked.
+const AREA_IDS = Object.fromEntries(Object.entries(require("../../modes/data/league-areas.json").areas).map(([id, area]) => [area.key, Number(id)]));
 const ATTRIBUTE = "hunter.rumours";
 const pendingSacks = new WeakMap();
 // Every sack plays this as it opens, on the tick the loot arrives.
@@ -18,9 +20,19 @@ function masters() {
     [N.GUILD_HUNTER_ORNUS_ADEPT_,57,"adept",50],[N.GUILD_HUNTER_ACO_EXPERT_,72,"expert",55],
     [N.GUILD_HUNTER_TECO_EXPERT_,72,"expert",55],[N.GUILD_HUNTER_WOLF_MASTER_,91,"master",60]];
 }
+/** League rule (Wiki "League region(s)"): a rumour needs one of its regions unlocked. Main characters and rumours with no regions are always open. */
+function leagueOpen(player, task) {
+  if (!task.regions?.length) return true;
+  const profile = { player, league: null };
+  H.api?.emitCustomEvent?.("league:profile", profile);
+  if (profile.league == null) return true;
+  const areas = { player, unlocked: [] };
+  H.api?.emitCustomEvent?.("league:areas", areas);
+  return task.regions.some(key => areas.unlocked.includes(AREA_IDS[key]));
+}
 function eligible(player, task) {
   const N = H.core.NpcIdentifiers;
-  return player.getSkillManager().getMaxLevel(H.core.Skill.HUNTER) >= task.level
+  return leagueOpen(player, task) && player.getSkillManager().getMaxLevel(H.core.Skill.HUNTER) >= task.level
     && (!["CHINCHOMPA","CARNIVOROUS_CHINCHOMPA","EMBERTAILED_JERBOA"].includes(task.npc) || C.questComplete(player,"eagles_peak"))
     && (task.npc !== "SWAMP_LIZARD" || C.questComplete(player,"priest_in_peril"))
     && (task.npc !== "HERBIBOAR" || C.questComplete(player,"bone_voyage") && player.getSkillManager().getMaxLevel(H.core.Skill.HERBLORE) >= 31)

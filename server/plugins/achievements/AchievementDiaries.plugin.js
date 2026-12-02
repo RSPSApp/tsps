@@ -176,6 +176,13 @@ function registerDiaryTasks(api, { names }) {
   }
 }
 
+/** `diary:complete-all` { player }: every task of every diary done; rewards are still claimed as usual. */
+function onCompleteAll({ player } = {}) {
+  if (!player) return;
+  const { DIARIES } = require("./diaries/Data.AchievementDiaries");
+  Progress.completeAll(player, DIARIES);
+}
+
 module.exports = {
   name: "AchievementDiaries",
   description: "Achievement diaries: task lists, progress, tier reward claims and lamps, plus the ::diary command to inspect, complete or reset tiers.",
@@ -197,6 +204,7 @@ module.exports = {
     api.onCustomEvent("diary:has-task", onHasTask);
     api.onCustomEvent("diary:is-reward-claimed", onIsRewardClaimed);
     api.onCustomEvent("diary:all-complete", onAllComplete);
+    api.onCustomEvent("diary:complete-all", onCompleteAll);
     api.onCustomEvent("diary:tokkul", onTokkul);
     api.registerCommand("diary", diaryCommand, api.core.PlayerRights.ADMINISTRATOR, "Show or set achievement diary progress: ::diary <name> [tier|all] [complete|reset]");
   },

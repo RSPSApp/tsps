@@ -281,14 +281,17 @@ function drink(event) {
   if (player.__wintertodtDrankAt != null && now - player.__wintertodtDrankAt < DRINK_DELAY && now >= player.__wintertodtDrankAt) return true;
   player.__wintertodtDrankAt = now;
   const next = nextDose(itemId);
-  player.getInventory().setItem(slot, newItem(next, next > 0 ? 1 : 0)).refreshItems();
+  // "potions:dose": Grid Master's Bottomless Brew may keep the dose (a sipped potion, like the rest).
+  const dose = { player, itemId, name: "Rejuvenation potion", sipped: true, keep: false, keptLine: null };
+  Shared.api().emitCustomEvent("potions:dose", dose);
+  if (!dose.keep) player.getInventory().setItem(slot, newItem(next, next > 0 ? 1 : 0)).refreshItems();
   Shared.animate(player, Shared.ANIM.DRINK);
   Shared.sound(player, Shared.SOUND.DRINK);
   Warmth.restore(player, Warmth.POTION_RESTORE);
   Shared.spam(player, "You drink some of your potion.");
   // A sip for tracking_potions_sipped, between the two lines (rsprox 233/03262.txt:4957-4960).
   Shared.api().emitCustomEvent("potions:sip", { player });
-  Shared.spam(player, dosesLeftLine(next));
+  Shared.spam(player, dose.keep && dose.keptLine ? dose.keptLine : dosesLeftLine(next));
   return true;
 }
 

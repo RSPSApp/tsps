@@ -110,7 +110,7 @@ function definePoweredStaff(api, config) {
     if (!staff) return;
     // Content may spare the charge (a league relic): the question every powered staff asks.
     // `extra`: charges given back on top (Demonic Pacts' Regenerate above 100%), up to the staff's most.
-    const consume = { player, itemId: staff.getId(), skip: false, extra: 0 };
+    const consume = { player, itemId: staff.getId(), skip: false, extra: 0, magic: true };
     api.emitCustomEvent("combat:consume-charge", consume);
     if (consume.skip) {
       if (consume.extra > 0) setCharges(staff, chargesOf(staff) + consume.extra);

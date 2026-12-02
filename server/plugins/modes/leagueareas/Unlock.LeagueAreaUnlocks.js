@@ -241,6 +241,8 @@ function answerAreaAt(query) {
   if (query.base === true) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
   else query.area = type === null ? null : Regions.areaAt(type, query.x | 0, query.y | 0);
   query.name = query.area === null ? null : Common.area(query.area).name;
+  // The area's key (its data name, e.g. "kourend"): what a rule that names areas compares against.
+  query.key = query.area === null ? null : Common.area(query.area).key;
 }
 
 module.exports = function attach(api) {

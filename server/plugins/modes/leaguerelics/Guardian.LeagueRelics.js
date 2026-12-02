@@ -1,6 +1,6 @@
 /**
  * Guardian (https://oldschool.runescape.wiki/w/Guardian_thrall), the Trailblazer Reloaded and Raging
- * Echoes relic: the Guardian horn's Summon calls a guardian thrall for 30 minutes. It follows
+ * Echoes relic and a Grid Master perk: the Guardian horn's Summon calls a guardian thrall for 30 minutes. It follows
  * its owner and fights the NPC they fight, never a player, in the stance the target is weakest to,
  * every 4 ticks, hitting 5-13 on an attack roll of 45,000. In multi-combat its ranged and magic
  * attacks also hit the others within a tile of the target. Arceuus thralls may stand beside it.
@@ -220,7 +220,7 @@ function summon(player) {
   npc.performAnimation(new core.Animation(seq(DATA.spawn.animation)));
   npc.performGraphic(new core.Graphic(spotanim(DATA.spawn.graphic)));
   sound(player, DATA.spawn.sound);
-  player.sendMessage(DATA.summoned);
+  player.sendMessage(Common.gridPerks(player) ? DATA.gridSummoned : DATA.summoned);
   schedule(player, guardian);
   return true;
 }

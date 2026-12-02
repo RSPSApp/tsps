@@ -248,6 +248,7 @@
     "needsBankItem": "You must be within a bank or near the Sage to unlock this reward as it gives you items.",
     "questWarning": "Claiming this quest reward will complete any pre-requisite quests you've not already done!",
     "confirmClaim": "Are you sure you want to claim the<br>'{name}' reward now?",
+    "confirmBind": "Are you sure you want to bind<br>{skills}?",
     "notComplete": "You haven't completed what that reward needs.",
     "alreadyClaimed": "You've already claimed that reward.",
     "alreadyHaveRelic": "You already have that unlock.",

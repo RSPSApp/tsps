@@ -762,3 +762,49 @@ test("the arena is multi-combat: a player under attack can still hit a second Pe
   const outside = { isNpc: () => false, getArea: () => null, getLocation: () => new core.Location(3200, 3200, 0) };
   assert.equal(CombatFactory.multiCombatBetween(outside, penance()), false, "outside the arena the single-combat rules are unchanged");
 });
+
+// Eggs belong to the team: ItemOnGroundManager.canSee shows a revealed stack to a non-owner only if it is ownerless,
+// static, or tradeable and droppable. Eggs are none of those, so an egg owned by one player was invisible to the Collector.
+function eggChecks(t, spawn) {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const { State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
+  const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
+  t.after(() => match.finish(false));
+  match.arena = data.ARENA.normal;
+  match.phase = Match.PHASE.WAVE;
+  const [first, collector] = players;
+  for (const player of players) {
+    player.getPrivateArea = () => player.area;
+    player.location = new core.Location(1889, 5460, 0);
+  }
+  const egg = spawn(match);
+  assert.ok(egg, "the egg is on the ground");
+  assert.equal(egg.getState(), State.SEEN_BY_EVERYONE);
+  assert.ok(!egg.getOwner(), "no owner: the egg is the team's");
+  assert.equal(ItemOnGroundManager.canSee(first, egg), true, "the first player sees it");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "the Collector sees it the moment it drops");
+  const takeOp = ItemOnGroundManager.takeOperation(egg.getItem().getId());
+  assert.equal(ItemOnGroundManager.canOperate(collector, egg, takeOp), true, "the Collector may take it");
+  return { match, collector, egg };
+}
+
+test("a dropped coloured egg is visible to and takeable by a Collector who is not the first player", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.dropEgg({ getLocation: () => new core.Location(1889, 5460, 0) });
+    return [...m.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
+  });
+  const call = data.EGG_CALL[egg.getItem().getId()];
+  match.calls[data.ROLE.COLLECTOR] = { heard: call };
+  assert.equal(match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: egg.getItem().getId(), handled: false }), true);
+  assert.equal(match.players.get(collector).bag[call], 1, "the Collector has the egg in the bag");
+});
+
+test("the Queen's yellow egg is visible to and takeable by the whole team", (t) => {
+  eggChecks(t, (m) => {
+    m.arena = data.ARENA.queen;
+    m.queen = { getHitpoints: () => 100, getLocation: () => new core.Location(1889, 5400, 0) };
+    m.wave = 10; m.queenSpawned = true; m.elapsedTicks = 1e6; m.queenNextEgg = 0; m.queenNextSpawn = Infinity;
+    m.processQueen();
+    return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
+  });
+});

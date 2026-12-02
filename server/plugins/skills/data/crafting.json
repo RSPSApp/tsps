@@ -64,6 +64,44 @@
         "made": "a hard leather body"
       }
     ],
+    "MIXED_HIDE_BASE": [
+      {
+        "item": "MIXED_HIDE_TOP",
+        "leather": 1,
+        "level": 72,
+        "xp": 150,
+        "made": "a mixed hide top",
+        "materials": [["SUNLIGHT_ANTELOPE_FUR", 2]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_LEGS",
+        "leather": 1,
+        "level": 71,
+        "xp": 210,
+        "made": "a pair of mixed hide legs",
+        "materials": [["FOX_FUR", 3]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_BOOTS",
+        "leather": 1,
+        "level": 69,
+        "xp": 75,
+        "made": "a pair of mixed hide boots",
+        "materials": [["SUNLIGHT_ANTELOPE_FUR", 1]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_CAPE",
+        "leather": 1,
+        "level": 68,
+        "xp": 62,
+        "made": "a mixed hide cape",
+        "materials": [["JAGUAR_FUR", 1]],
+        "members": true
+      }
+    ],
     "GREEN_DRAGON_LEATHER": [
       {
         "item": "GREEN_DHIDE_BODY",

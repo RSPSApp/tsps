@@ -43,10 +43,25 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
   minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
   Wars points.
+- **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
+  combat masteries each.
+- **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
+  items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
+- **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
+  Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
+- **Skill scrolls** (Scrolls): the three unread scrolls, their choices and results.
+- **Guardian** (the Inferno speed tile's perk, modes/leaguerelics/Guardian.LeagueRelics.js, also
+  Raging Echoes'): the Guardian horn, custom item 50001, a copy of the cache's
+  `league_guardian_summon` under its live name. Lines, Toggle-modes menu, summon and leaving looks,
+  each stance's attack, projectile and sounds, and the area attack's 3x3 reach are recorded
+  (rsprox 801, 806, 821, 3286, 3299, 3365); numbers are the Wiki's. The thrall is the cache's
+  `events_guardian_*` NPC for its stance: live dresses `league_guardian` in body models picked
+  afresh at each summon, which the server cannot send, so Change-outfit calls a fresh guardian that
+  looks the same. Echo Cuthbert is not in the cache. Ours: the ranged and magic reach, an automatic
+  summon needing the horn carried, "(Disabled)", and the refusal where thralls are refused.
 
-Coming in later changes: rewards and perks, reward items, Nevet's reward shop and
-free-to-play worlds. Until then a claim records its slot and hands out only what the grid itself
-does (items, quests, experience boosts).
+Coming in later changes: the reward items' own effects and weapons, Nevet's reward shop and
+free-to-play worlds.
 
 A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
 Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the

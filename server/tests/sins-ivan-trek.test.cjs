@@ -8,7 +8,8 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const IVAN = 9536;
+// Ivan at Paterdomus is the cache's multinpc myq5_ivan_paterdomus, shown as 9530 from myq5 34 to 36.
+const PATERDOMUS_IVAN = { id: 1036, at: [3444, 3485, 0] };
 const PATERDOMUS = [3445, 3485, 0];
 /** What a player on this quest has finished: without them their earlier Ivan dialogues answer first. */
 const PREREQUISITES = ["in_search_of_the_myreque", "in_aid_of_the_myreque", "darkness_of_hallowvale", "taste_of_hope"];
@@ -78,8 +79,8 @@ function kill(f, npc) {
 }
 
 async function setOff(f) {
-  const [ivan] = owned(f, IVAN);
-  assert.ok(ivan, "Ivan waits at Paterdomus");
+  const ivan = f.ivan ??= h.spawn(f, PATERDOMUS_IVAN.id, PATERDOMUS_IVAN.at);
+  assert.equal(ivan.getContentId(f.player), 9530, "Ivan waits at Paterdomus");
   f.player.moveTo(new core.Location(ivan.getLocation().getX() + 1, ivan.getLocation().getY(), 0));
   h.ticks(f, 2);
   const lines = await h.converse(f, () => h.talk(f, ivan), ["I'm ready."]);
@@ -264,7 +265,7 @@ test("Ivan will not set off while a pet follows, and no pet can be dropped on th
   assert.ok(!lines.some((line) => line.includes("Then let us depart")), JSON.stringify(lines));
   h.ticks(f, 20);
   assert.equal(inScene(f), false);
-  assert.equal(h.stage(f), 34);
+  assert.equal(h.stage(f), 36, "36 is set on \"What's our plan?\", before the ready menu");
   assert.equal(h.shown(f), null, "the talk is over");
 
   // Picked up, Ivan sets off; on the trek the pet stays in the pack.
@@ -336,11 +337,12 @@ function dawdle(f, seen) {
 const since = (ticks, from) => ticks.map((tick) => tick - from);
 
 test("Carl's barrel camera moves on each Continue, as captured, not on a clock", async (t) => {
-  const f = h.actor(t, { stage: 6, at: [3749, 3292, 0], done: [] });
+  const f = h.actor(t, { stage: 8, at: [3749, 3292, 0], done: [] });
   h.ticks(f, 2);
   const seen = watchCamera(f);
   await h.clickObject(f, 37980, [3749, 3291]);
   await readTo(f, "pretty much out of Bloody Bracer");
+  assert.equal(h.stage(f), 10, "10 on continuing the barrel's mesbox");
   dawdle(f, seen);
 
   let pressed = await press(f);
@@ -356,10 +358,11 @@ test("Carl's barrel camera moves on each Continue, as captured, not on a clock",
   dawdle(f, seen);
   assert.equal(seen.resets.length, 0);
 
+  assert.equal(h.stage(f), 12, "12 as \"Alright then Carl...\" opens");
   pressed = await press(f);
-  until(f, () => h.stage(f) === 12, 10, "the chase");
+  until(f, () => inScene(f) && source(f).join() === "3754,3307", 10, "the chase");
   assert.deepEqual(since(seen.resets, pressed), [2]);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3754, 3307]);
+  assert.equal(f.tick - pressed, 3, "the follow's copy");
 });
 
 test("the crypt cutscene's camera follows the lines and gives Kroy's fight back to the player", async (t) => {
@@ -401,7 +404,7 @@ test("the crypt cutscene's camera follows the lines and gives Kroy's fight back 
 });
 
 test("a cutscene talk shut early gives the camera back", async (t) => {
-  const f = h.actor(t, { stage: 6, at: [3749, 3292, 0], done: [] });
+  const f = h.actor(t, { stage: 8, at: [3749, 3292, 0], done: [] });
   h.ticks(f, 2);
   const seen = watchCamera(f);
   await h.clickObject(f, 37980, [3749, 3291]);

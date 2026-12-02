@@ -159,6 +159,7 @@ module.exports = {
     require("./combatachievements/tasks/ChaosElemental.CombatAchievements")(api, Fights);
     require("./combatachievements/tasks/ChaosFanatic.CombatAchievements")(api, Fights);
     require("./combatachievements/tasks/GreaterDemons.CombatAchievements")(api);
+    require("./combatachievements/tasks/Giants.CombatAchievements")(api);
     api.onPlayerLogin(restore);
     api.onCustomEvent("combat-achievements:complete", onComplete);
     api.onCustomEvent("combat-achievements:has-task", onHasTask);

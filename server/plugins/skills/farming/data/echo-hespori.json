@@ -1,0 +1,119 @@
+{
+  "$comment": "The Leagues VI Echo Hespori (EchoHespori.Farming.js; docs/echo-hespori.md). Names are cache gamevals. Ticks are game ticks, cycles client cycles (30 a tick). Tiles are the Hespori cave's (map square 19,157). Gameplay values the Wiki states are the Wiki's (Hespori (Echo) and its Strategies page); the rest is as recorded in Leagues V, with the Leagues VI graphics. docs/echo-hespori.md lists what is ours.",
+  "entry": {
+    "player": [1243, 10085],
+    "spawnSound": 4059,
+    "firstAttackTicks": 8,
+    "fade": { "overlay": 174, "script": 948, "cycles": 50 }
+  },
+  "attack": {
+    "ticks": 6,
+    "magicShare": 0.29,
+    "ranged": {
+      "seq": "hespori_attack_ranged",
+      "projectile": "leagues_6_hespori_range_proj",
+      "starts": [30, 55],
+      "flightBase": 25,
+      "flightPerTile": 5,
+      "startHeight": 24,
+      "endHeight": 14,
+      "maxHit": 8,
+      "prayerCap": 2,
+      "poisonChance": 0.125,
+      "poison": 16
+    },
+    "magic": {
+      "seq": "hespori_attack_special",
+      "projectile": "leagues_6_hespori_magic_proj",
+      "impact": "leagues_6_hespori_magic_impact",
+      "start": 90,
+      "end": 150,
+      "startHeight": 85,
+      "endHeight": 39,
+      "impactHeight": 124,
+      "sound": 4063,
+      "hitTicks": 5,
+      "poison": 16
+    },
+    "angle": 8,
+    "progress": 64
+  },
+  "vines": {
+    "projectile": "leagues_6_hespori_vine_proj",
+    "impact": "leagues_6_hespori_vine_impact",
+    "shadow": "gargboss_debris_shadow_90",
+    "shadowDelay": 55,
+    "end": 145,
+    "startHeight": 24,
+    "endHeight": 0,
+    "throwSound": 4062,
+    "impactSounds": [[9884, 6], [9883, 86]],
+    "afterRangedTicks": 2,
+    "impactTicks": 4,
+    "hitTicks": 5,
+    "minInterval": 20,
+    "firstAfter": 10,
+    "chance": 0.51,
+    "damage": [30, 38],
+    "centre": [1247, 10087],
+    "patterns": {
+      "west": { "target": [1242, 10087], "rows": [
+        [6, "x", 1245, [10085, 10086, 10087, 10088, 10089]],
+        [9, "x", 1244, [10084, 10085, 10086, 10087, 10088, 10089, 10090]],
+        [12, "x", 1243, [10084, 10085, 10086, 10087, 10088, 10089, 10090]],
+        [15, "x", 1242, [10082, 10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091, 10092]],
+        [18, "x", 1241, [10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091]],
+        [21, "x", 1240, [10084, 10087, 10088, 10089, 10090]]
+      ] },
+      "east": { "target": [1252, 10087], "rows": [
+        [6, "x", 1249, [10085, 10086, 10087, 10088, 10089]],
+        [9, "x", 1250, [10084, 10085, 10086, 10087, 10088, 10089, 10090]],
+        [12, "x", 1251, [10084, 10085, 10086, 10087, 10088, 10089, 10090]],
+        [15, "x", 1252, [10082, 10083, 10084, 10085, 10086, 10087, 10088, 10089, 10090, 10091, 10092]],
+        [18, "x", 1253, [10083, 10084, 10085, 10086, 10088, 10089, 10090, 10091, 10092]],
+        [21, "x", 1254, [10083, 10084, 10085, 10089, 10090]]
+      ] },
+      "south": { "target": [1247, 10082], "rows": [
+        [6, "y", 10085, [1245, 1246, 1247, 1248, 1249]],
+        [9, "y", 10084, [1244, 1245, 1246, 1247, 1248, 1249, 1250]],
+        [12, "y", 10083, [1244, 1245, 1246, 1248, 1249, 1250]],
+        [15, "y", 10082, [1242, 1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252]],
+        [18, "y", 10081, [1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252]],
+        [21, "y", 10080, [1244, 1246, 1247, 1248, 1250, 1251]],
+        [24, "y", 10079, [1247]]
+      ] },
+      "north": { "target": [1247, 10092], "rows": [
+        [6, "y", 10089, [1245, 1246, 1247, 1248, 1249]],
+        [9, "y", 10090, [1244, 1245, 1246, 1247, 1248, 1249, 1250]],
+        [12, "y", 10091, [1244, 1245, 1246, 1248, 1249, 1250]],
+        [15, "y", 10092, [1242, 1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252]],
+        [18, "y", 10093, [1242, 1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252]],
+        [21, "y", 10094, [1244, 1246, 1247, 1248, 1250]],
+        [24, "y", 10095, [1250]]
+      ] }
+    }
+  },
+  "flowers": {
+    "inactive": "hespori_healer_inactive",
+    "active": "hespori_healer_active",
+    "inactiveModel": 60236,
+    "activeModel": 60235,
+    "wake": "hespori_healer_dead_to_alive",
+    "hitpoints": 10,
+    "prayedDamage": 6,
+    "replaceTicks": 3,
+    "thresholds": [0.75, 0.5, 0.25],
+    "south": [[1243, 10083], [1245, 10080], [1247, 10083], [1249, 10080], [1251, 10083]],
+    "north": [[1243, 10091], [1245, 10094], [1247, 10091], [1249, 10094], [1251, 10091]],
+    "east": [[1253, 10087], [1254, 10086], [1254, 10087], [1254, 10088]],
+    "walkable": [[1251, 10091]],
+    "halfwayNorthSouth": [4, 6],
+    "icons": { "melee": 0, "missilesAndMagic": 6 },
+    "immuneMessage": "The Hespori is currently immune to your attacks."
+  },
+  "kill": {
+    "deadLoc": "hespori_dead_noop",
+    "creditTicks": 4,
+    "outTicks": 1
+  }
+}

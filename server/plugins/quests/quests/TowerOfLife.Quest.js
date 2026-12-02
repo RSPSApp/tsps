@@ -31,7 +31,7 @@ const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
-    Animation, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
+    Animation, Bank, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
     ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -117,14 +117,13 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   // Animations, graphics and sounds (capture ticks in the README).
   const ANIM = Object.freeze({
-    RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, PICKPOCKET: 881, FIX_MACHINE: 5846, PICK_UP: 827,
+    RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, FIX_MACHINE: 5846, PICK_UP: 827,
   });
   const RUMMAGE_GFX = 1025; // tol_player_rummage02, delay 20, height 20 on the crate
-  const SOUND = Object.freeze({ PICK: 2581, FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
+  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
   const CRATE_TICKS = 8;
   const PLANT_TICKS = 5;
   const BUILD_TICKS = 4;
-  const PICKPOCKET_XP = 8;
   /** Ours: the capture found the trousers on the seventh plant searched; the Wiki gives no rate. */
   const TROUSERS_CHANCE = 4;
   const BECKON_MESSAGE = "Try the beckon emote while wearing an item of builders' clothing!";
@@ -138,11 +137,17 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const GUNS_TANKARD_CONDITION_ID = "jst0Is";
   const GUNS_NOTED_CONDITION_ID = "wn0foC";
   const BONAFIDO_OUTFIT_CONDITION_ID = "dkneOx";
+  // Black-eye's page after the quest: "Player does not have a Hard hat in bank or inventory", "... in bank", "... in
+  // inventory".
+  const BLACK_EYE_NO_HAT_CONDITION_ID = "NJ3jFE";
+  const BLACK_EYE_BANKED_HAT_CONDITION_ID = "TCVmSy";
+  const BLACK_EYE_CARRIED_HAT_CONDITION_ID = "ZztDpv";
   const MISSING_CONDITION_IDS = new Set(["KdbhRY", "se_YYh", "xyWpju"]);
   const ALWAYS_FALSE_CONDITION_IDS = new Set(["cyNoPv", "uQEvOW", "of5CSL", "Pnl7gq", "MEOTsm", "f0n0HT"]);
 
   // Action and message step ids.
   const RECEIVE_HARD_HAT_ACTION_ID = "g0D-tI";
+  const RECEIVE_HARD_HAT_AFTER_ACTION_ID = "DD5hXm"; // Black-eye's page after the quest
   const RECEIVE_SHIRT_ACTION_ID = "d8nl3j";
   const BUILD_ACTIONS = new Map([["GYrrRh", "pressure"], ["7-wU8Y", "pipe"], ["Dl3PuF", "cage"]]);
   const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], ["ZkpaiW", "pipe"], ["p7AQxw", "cage"]]);
@@ -247,7 +252,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const building = new WeakMap();
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  /** In the inventory or worn. */
+  const carried = (player, itemId) => held(player, itemId) || player.getEquipment().getAmount(itemId) > 0;
   const holdsAny = (player, itemIds) => itemIds.some((itemId) => held(player, itemId));
+  /** In a bank tab (the search tab repeats them). */
+  const banked = (player, itemId) => player.getBanks().some((bank, tab) =>
+    tab < Bank.TOTAL_BANK_TABS && tab !== Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount?.(itemId) ?? 0) > 0);
   const readInt = (player, key) => {
     const value = Number(player.getAttribute(key));
     return Number.isFinite(value) ? value | 0 : 0;
@@ -294,12 +304,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     return OUTFIT_SLOTS.every(([slot, itemId]) => equipment.get(slot)?.getId?.() === itemId);
   }
 
-  /** A builder's piece counts as kept while it is in the inventory or worn. */
-  function hasOutfitPiece(player, itemId) {
-    if (held(player, itemId)) return true;
-    const equipment = player.getEquipment();
-    return OUTFIT_SLOTS.some(([slot, id]) => id === itemId && equipment.get(slot)?.getId?.() === itemId);
-  }
+  /**
+   * A builder's piece counts as owned while it is carried, worn or banked (Bank.owns; Ours: the Wiki's "not already
+   * owned" leaves owned undefined, and the server's other such checks use Bank.owns).
+   */
+  const ownsPiece = (player, itemId) => Bank.owns(player, itemId);
 
   // ---------------------------------------------------------------------------
   // Machines
@@ -546,7 +555,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (npcId === BLACK_EYE_NPC_ID) return selectBlackEye(player);
     if (npcId === NO_FINGERS_NPC_ID) return selectNoFingers(player);
     if (npcId === GUMMY_NPC_ID) return selectBuilder(player, TROUSERS_ITEM_ID, "accessing-the-tower-obtaining-builder-s-trousers");
-    if (npcId === GUNS_NPC_ID) return selectBuilder(player, SHIRT_ITEM_ID, "accessing-the-tower-obtaining-builder-s-shirt");
+    if (npcId === GUNS_NPC_ID) return selectGuns(player);
     return null;
   }
 
@@ -554,8 +563,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function selectBuilder(player, itemId, questVariant) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
-    // A lost piece is handed out again until the quest is done (the door asks for the whole outfit).
-    if (stage < STAGE.COMPLETE && !hasOutfitPiece(player, itemId)) return { page: PAGE, variant: questVariant };
+    // His quest talk plays again while the piece is lost, until the quest is done (the door asks for the whole outfit).
+    if (stage < STAGE.COMPLETE && !ownsPiece(player, itemId)) return { page: PAGE, variant: questVariant };
+    return "standard-dialogue-after-tower-of-life";
+  }
+
+  /**
+   * Wiki (Builder's shirt): a lost shirt comes from The Guns again, for a cheap beer. Owned (Bank.owns) is Ours.
+   */
+  function selectGuns(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
+    if (!ownsPiece(player, SHIRT_ITEM_ID)) return { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-shirt" };
     return "standard-dialogue-after-tower-of-life";
   }
 
@@ -624,10 +643,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function selectBlackEye(player) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
-    // A lost hard hat is handed out again until the quest is done, so the flag follows the inventory.
-    if (!hasOutfitPiece(player, HARD_HAT_ITEM_ID)) clearFlag(player, FLAG_HAT);
-    if (stage >= STAGE.COMPLETE || (stage > STAGE.OUTFIT && hasOutfitPiece(player, HARD_HAT_ITEM_ID))) return "standard-dialogue-after-tower-of-life";
-    if (hasFlag(player, FLAG_HAT)) return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again" };
+    // A lost hard hat is handed out again, so the flag follows what is owned.
+    const owned = ownsPiece(player, HARD_HAT_ITEM_ID);
+    if (!owned) clearFlag(player, FLAG_HAT);
+    if (stage >= STAGE.COMPLETE || (stage > STAGE.OUTFIT && owned)) return "standard-dialogue-after-tower-of-life";
+    if (hasFlag(player, FLAG_HAT) || owned) return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat-talking-to-black-eye-again" };
     return { page: PAGE, variant: "accessing-the-tower-obtaining-hard-hat" };
   }
 
@@ -635,7 +655,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE.OUTFIT) return "standard-dialogue-before-tower-of-life";
     // Ours: the capture's "Still looking for boots?" at tol_prog 4 is not in the transcript data.
-    if (stage > STAGE.OUTFIT || hasOutfitPiece(player, BOOTS_ITEM_ID)) {
+    if (stage > STAGE.OUTFIT || ownsPiece(player, BOOTS_ITEM_ID)) {
       return stage >= STAGE.COMPLETE
         ? "standard-dialogue-after-tower-of-life"
         : { page: PAGE, variant: "accessing-the-tower-obtaining-builder-s-boots-talking-to-no-fingers-again" };
@@ -669,6 +689,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
       case GUNS_TANKARD_CONDITION_ID: return gunsDrinkContext.get(player) === "tankard";
       case GUNS_NOTED_CONDITION_ID: return gunsDrinkContext.get(player) === "noted";
       case BONAFIDO_OUTFIT_CONDITION_ID: return !wearingBuilderOutfit(player);
+      // Ours: a worn hat counts as carried. The page names only the bank and the inventory, and the Wiki (Hard hat)
+      // hands out another only once it is destroyed or lost.
+      case BLACK_EYE_NO_HAT_CONDITION_ID: return !carried(player, HARD_HAT_ITEM_ID) && !banked(player, HARD_HAT_ITEM_ID);
+      case BLACK_EYE_BANKED_HAT_CONDITION_ID: return banked(player, HARD_HAT_ITEM_ID);
+      case BLACK_EYE_CARRIED_HAT_CONDITION_ID: return carried(player, HARD_HAT_ITEM_ID);
       default: break;
     }
     const index = MIND_QUESTION_INDEX.get(stepId);
@@ -735,7 +760,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     if (stepId === RECEIVE_HARD_HAT_ACTION_ID) {
       event.handled = true;
-      if (!held(player, HARD_HAT_ITEM_ID) && giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      if (ownsPiece(player, HARD_HAT_ITEM_ID) || giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      return;
+    }
+    if (stepId === RECEIVE_HARD_HAT_AFTER_ACTION_ID) {
+      event.handled = true;
+      if (!held(player, HARD_HAT_ITEM_ID)) giveItem(player, HARD_HAT_ITEM_ID);
       return;
     }
     if (stepId === RECEIVE_SHIRT_ACTION_ID) {
@@ -795,7 +825,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.sendMessage("You search the plant...");
     player.performAnimation(new Animation(ANIM.SEARCH_PLANT));
     const stage = stageOf(player);
-    const wanted = stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && !hasOutfitPiece(player, TROUSERS_ITEM_ID);
+    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
+    const wanted = stage >= STAGE.OUTFIT && !ownsPiece(player, TROUSERS_ITEM_ID);
     const found = wanted && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
     later(player, PLANT_TICKS, () => {
       busy.delete(player);
@@ -812,24 +843,37 @@ module.exports = function registerTowerOfLifeQuest(api) {
     return true;
   }
 
-  function pickpocketNoFingers(event) {
-    const { player } = event;
+  /**
+   * Pickpocketing 'No fingers' for the boots is the Thieving plugin's builder pickpocket with the boots as its loot:
+   * its checks, timing and recorded failure. Wiki ('No fingers', Mod Ash): a flat 1 in 4, whatever the level or
+   * buffs. Wiki (RuneScape:Varbit/3376): in the quest, only once he has said he won't give them (tol_nofingers_asked).
+   * Wiki (Builder's boots, 'No fingers'): after the quest, whenever they are lost, with no refusal needed (no
+   * post-quest talk has it). The lines and the 8 xp are the capture's (ticks 691-692); a success gives the boots alone.
+   */
+  const BOOTS_PICKPOCKET = Object.freeze({
+    fixedChance: 1 / 4,
+    successLine: "You pick the man's pocket...and find some boots!",
+    always: [{ id: BOOTS_ITEM_ID, name: "Builder's boots", amount: 1 }],
+  });
+
+  /** Whether 'No fingers' gives the boots: while none are owned (Bank.owns), in the quest once he has refused them. */
+  function bootsDue(player) {
     const stage = stageOf(player);
-    if (stage < STAGE.OUTFIT || stage >= STAGE.COMPLETE || hasOutfitPiece(player, BOOTS_ITEM_ID)) return false; // the ordinary pickpocket
-    event.handled = true;
-    if (busy.get(player)) return;
-    busy.set(player, true);
-    player.sendMessage("You attempt to pick the man's pocket.");
-    later(player, 1, () => {
-      busy.delete(player);
-      if (!giveItem(player, BOOTS_ITEM_ID)) return;
-      setFlag(player, FLAG_BOOTS);
-      player.sendMessage("You pick the man's pocket...and find some boots!");
-      player.sendMessage(BECKON_MESSAGE);
-      player.performAnimation(new Animation(ANIM.PICKPOCKET));
-      player.getPacketSender().sendSound(SOUND.PICK, 1, 0);
-      player.getSkillManager().addExperiences(Skill.THIEVING, PICKPOCKET_XP);
-    });
+    if (stage < STAGE.OUTFIT || ownsPiece(player, BOOTS_ITEM_ID)) return false;
+    return stage >= STAGE.COMPLETE || hasFlag(player, FLAG_NOFINGERS_ASKED);
+  }
+
+  /** `thieving:pickpocket-target`: 'No fingers' pickpocketed while the boots are due. */
+  function bootsPickpocket(request) {
+    if (request.npcId !== NO_FINGERS_NPC_ID || !request.target || !bootsDue(request.player)) return;
+    request.target = { ...request.target, ...BOOTS_PICKPOCKET };
+  }
+
+  /** `thieving:looted`: the boots landed; the beckon line follows them (Transcript:Tower of Life). */
+  function bootsLooted({ player, loot }) {
+    if (!loot?.some((item) => item.id === BOOTS_ITEM_ID)) return;
+    setFlag(player, FLAG_BOOTS);
+    player.sendMessage(BECKON_MESSAGE);
   }
 
   /** "But there's no way I'm giving any to you." sets tol_nofingers_asked (capture tick 679). */
@@ -850,7 +894,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     event.handled = true;
     const noted = event.item?.getDefinition?.()?.isNoted?.() === true;
     const stage = stageOf(player);
-    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && stage < STAGE.COMPLETE && !hasOutfitPiece(player, SHIRT_ITEM_ID)) {
+    const shirtOwned = ownsPiece(player, SHIRT_ITEM_ID);
+    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && !shirtOwned) {
       clearFlag(player, FLAG_SHIRT);
       startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt");
       return;
@@ -859,7 +904,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       ? "noted"
       : BEER_TANKARD_ITEM_IDS.has(itemId)
         ? "tankard"
-        : hasOutfitPiece(player, SHIRT_ITEM_ID) && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
+        : shirtOwned && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
     gunsDrinkContext.set(player, context);
     startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages");
     gunsDrinkContext.delete(player);
@@ -869,12 +914,20 @@ module.exports = function registerTowerOfLifeQuest(api) {
   // The tower
   // ---------------------------------------------------------------------------
 
+  /**
+   * The costume pieces a crate hands out after the quest, in the order of the cache's costume enum (Ours: the Wiki
+   * (Builder's costume, Tower of Life (building)) only says the crates can still be searched for them).
+   */
+  const COSTUME_ITEM_IDS = [HARD_HAT_ITEM_ID, SHIRT_ITEM_ID, TROUSERS_ITEM_ID, BOOTS_ITEM_ID];
+  const missingPiece = (player) => COSTUME_ITEM_IDS.find((itemId) => !ownsPiece(player, itemId));
+
   function searchCrate(event) {
-    const itemId = CRATE_ITEMS.get(event.objectId);
-    if (itemId === undefined) return false;
+    const crateItemId = CRATE_ITEMS.get(event.objectId);
+    if (crateItemId === undefined) return false;
     event.handled = true;
     const { player } = event;
-    if (allMachinesWorking(player) || stageOf(player) >= STAGE.UP_TOP) {
+    const afterQuest = stageOf(player) >= STAGE.COMPLETE;
+    if (afterQuest ? missingPiece(player) === undefined : allMachinesWorking(player) || stageOf(player) >= STAGE.UP_TOP) {
       player.sendMessage("You have no need to search the crates.");
       return true;
     }
@@ -882,10 +935,12 @@ module.exports = function registerTowerOfLifeQuest(api) {
     busy.set(player, true);
     player.performAnimation(new Animation(ANIM.RUMMAGE));
     player.getPacketSender().sendGraphic(new Graphic(RUMMAGE_GFX, 20, 20), event.object?.getLocation?.() ?? event.location);
-    // Ours: the Wiki says a search can come up empty; all 35 of the capture's found something.
+    // Ours: the Wiki says a search can come up empty; all 35 of the capture's found something. After the quest the
+    // search plays the same and finds one missing costume piece.
     later(player, CRATE_TICKS, () => {
       busy.delete(player);
-      if (!giveItem(player, itemId)) return;
+      const itemId = afterQuest ? missingPiece(player) : crateItemId;
+      if (itemId === undefined || !giveItem(player, itemId)) return;
       player.sendMessage("You found something!");
       player.performAnimation(new Animation(ANIM.YES));
     });
@@ -1030,7 +1085,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       lines.push(`${blue("builder before speaking with him again. The other ")}${red("builders")}`);
       lines.push(`${red("around the tower")}${blue(" should be able to help me find:")}`);
       lines.push("");
-      const got = outfit.map(([flag, itemId]) => hasFlag(player, flag) || hasOutfitPiece(player, itemId));
+      const got = outfit.map(([flag, itemId]) => hasFlag(player, flag) || ownsPiece(player, itemId));
       outfit.forEach(([, , words], i) => lines.push(got[i] ? str(words) : red(words)));
       const all = "I must be wearing all my outfit to enter the tower.";
       lines.push(got.every(Boolean) ? str(all) : red(all));
@@ -1115,13 +1170,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
       Puzzles.reset(player);
     }
     if (stage < STAGE.OUTFIT) {
-      for (const flag of [FLAG_HAT, FLAG_SHIRT, FLAG_TROUSERS, FLAG_BOOTS]) clearFlag(player, flag);
+      for (const flag of [FLAG_HAT, FLAG_SHIRT, FLAG_TROUSERS, FLAG_BOOTS, FLAG_NOFINGERS_ASKED]) clearFlag(player, flag);
     } else {
-      // A builder's piece that is no longer held can be obtained again, so its flag follows the inventory.
+      // A builder's piece that is no longer owned can be obtained again, so its flag follows what is owned.
       for (const [flag, itemId] of [[FLAG_HAT, HARD_HAT_ITEM_ID], [FLAG_SHIRT, SHIRT_ITEM_ID], [FLAG_TROUSERS, TROUSERS_ITEM_ID], [FLAG_BOOTS, BOOTS_ITEM_ID]]) {
-        if (!hasOutfitPiece(player, itemId)) clearFlag(player, flag);
+        if (!ownsPiece(player, itemId)) clearFlag(player, flag);
       }
     }
+    // Past the outfit stage he has refused the boots (Wiki: RuneScape:Varbit/3376; the tower needs them), also on a
+    // save that got them before the refusal was needed.
+    if (stage > STAGE.OUTFIT) setFlag(player, FLAG_NOFINGERS_ASKED);
     if (stage < STAGE.MIND || stage >= STAGE.COMPLETE) player.setAttribute(MIND_ALIGN_ATTRIBUTE, 0);
     if (stage < STAGE.SCARED) clearFlag(player, FLAG_TRAPDOOR);
   }
@@ -1197,7 +1255,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("interface:close", protectScene);
   api.onCustomEvent("player:world-input", protectScene);
   api.onCustomEvent("player:died", ({ player }) => Scenes.died(player));
-  api.onNpcInteraction("'No fingers'", { Pickpocket: pickpocketNoFingers });
+  api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
+  api.onCustomEvent("thieving:looted", bootsLooted);
   api.onObjectInteraction("Pressure machine", { Fix: handleMachineFix });
   api.onObjectInteraction("Pipe machine", { Fix: handleMachineFix });
   api.onObjectInteraction("Cage", { Fix: handleMachineFix });

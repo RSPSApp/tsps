@@ -137,6 +137,13 @@ function buyXp({ player, slot }) {
   if (!(cost > 0)) return true;
   const per = xpPerToken(player, row);
   if (per <= 0 || tokens(player) < cost) return clientRefused();
+  // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
+  const claim = { player, minigame: "soul-wars", allow: true };
+  Common.api.emitCustomEvent("minigame:xp-reward", claim);
+  if (!claim.allow) {
+    player.sendMessage("You can't claim experience rewards on this character.");
+    return true;
+  }
   const [skill] = rewards().xpRows[row];
   Common.addVarp(player, "zeal_tokens", -cost);
   const xp = per * cost;

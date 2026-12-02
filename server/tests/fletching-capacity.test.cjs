@@ -528,3 +528,35 @@ test("emptying a spool as unnoted strings keeps the remainder stored", async t =
   assert.equal(p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity - free);
   assert.equal(inventory.getAmount(stringId) + p.getAttribute(Spool.CHARGES_ATTRIBUTE), capacity);
 });
+
+// Broad arrows have several same-named cache entries. Only 4160 is the
+// stackable ammunition; 4150 is not a valid crafting result.
+for (const mode of ['one-free-slot', 'existing-stack', 'consumed-input-slot', 'no-room', 'stack-limit']) {
+  test(`broad arrows use stackable ammunition: ${mode}`, async t => {
+    const f = actor(t);
+    const State = require('../plugins/skills/slayer/State.Slayer');
+    const Data = require('../plugins/skills/slayer/Data.Slayer');
+    const unlock = [...Data.get().unlocks.values()].find(entry => entry.name === 'Broader Fletching');
+    assert.ok(unlock);
+    const varp = ['slayer_rewards_unlocks', 'slayer_rewards_unlocks1', 'slayer_rewards_unlocks2'][unlock.bit >> 5];
+    State.setVarp(f.p, varp, State.varp(f.p, varp) | (1 << (unlock.bit & 31)));
+    assert.equal(I.BROAD_ARROWS_2, 4160);
+    assert.equal(core.ItemDefinition.forId(I.BROAD_ARROWS_2).isStackable(), true);
+    const consumed = mode === 'consumed-input-slot';
+    put(f, item(I.HEADLESS_ARROW, consumed ? 15 : 30), 0);
+    put(f, item(I.BROAD_ARROWHEADS, 30), 1);
+    const initial = mode === 'existing-stack' ? 50 : mode === 'stack-limit' ? MAX - 2 : 0;
+    if (initial) put(f, item(I.BROAD_ARROWS_2, initial), 2);
+    fill(f);
+    if (mode === 'one-free-slot') f.inv.setItem(27, item(-1, 0));
+    const refused = mode === 'no-room' || mode === 'stack-limit';
+    await useOn(f, 1, 0);
+    if (!consumed) await create(f, I.BROAD_ARROWS_2, 1);
+    ticks(4);
+    assert.equal(f.inv.getAmount(I.BROAD_ARROWS_2), initial + (refused ? 0 : 15));
+    assert.equal(f.inv.getAmount(I.BROAD_ARROWS), 0, 'never creates the non-stackable lookalike');
+    assert.equal(f.inv.getAmount(I.HEADLESS_ARROW), (consumed ? 15 : 30) - (refused ? 0 : 15));
+    assert.equal(f.inv.getAmount(I.BROAD_ARROWHEADS), refused ? 30 : 15);
+    assert.equal(f.messages.includes(SPACE_TEXT), refused);
+  });
+}

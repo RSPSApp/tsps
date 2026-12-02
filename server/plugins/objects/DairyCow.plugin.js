@@ -159,6 +159,7 @@ function stealCowbell(event) {
           player.getInventory().adds(ItemIdentifiers.COWBELLS, 1);
           player.getSkillManager().addExperiences(Skill.THIEVING, STEAL_XP);
           player.sendMessage("You steal a cowbell.");
+          pluginApi.emitCustomEvent("dairy-cow:cowbell-stolen", { player });
         } else {
           // rsprox 227/00075.txt:338001-338002, :338122-338123 (Leagues V): both lines, then the cow's
           // "MOO" as a chathead line two ticks later (not modelled: the cow is a loc, not an NPC).

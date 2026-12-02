@@ -114,6 +114,7 @@
       "hint": 2
     },
     "pacts": {
+      "reopenWaitTicks": 6,
       "button": [
         656,
         32

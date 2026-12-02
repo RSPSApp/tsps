@@ -29,9 +29,11 @@ const PRICE = 40000;
 const STAGE_FLAIL = 120;
 const STAGE_SAFALAAN_WALK = 122;
 const STAGE_READY = 126;
+const STAGE_ARRIVAL = 128;
 const STAGE_CASTLE = 130;
 const VANESCULA = 9574;
-const CASTLE_ARENA = [3565, 3362];
+// "Let's go." puts the player straight into the fight's copy, at this source tile.
+const FIGHT_ENTRY = [3572, 3358];
 const GIVEN = "Veliaf gives you a Blisterwood Flail.";
 const STAGE_COMPLETE = 138;
 const IVANS_SUPPLIES = 1178;
@@ -164,6 +166,11 @@ const worn = (f) => f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new c
 const banked = (f) => f.p.getBank(0).add(new core.Item(I.BLISTERWOOD_FLAIL), false);
 
 const held = (f) => [f.inv.getAmount(I.COINS), f.inv.getAmount(I.BLISTERWOOD_FLAIL)];
+/** The tile the player stands on in the copy they are in. */
+function inCopy(f) {
+  const at = f.p.getArea()?.toSource?.(f.p.getLocation());
+  return at ? [at.getX(), at.getY()] : null;
+}
 
 test("Veliaf, flail held: the castle offer, no charge (control)", async (t) => {
   const f = actor(t, STAGE_CASTLE, PRICE);
@@ -208,8 +215,7 @@ test("Veliaf at the fight: a bought flail goes on to Let's go, back to the castl
   const f = actor(t, STAGE_CASTLE, PRICE);
   await talk(t, f, N.VELIAF_HURTZ_2, ["Yes.", "Let's go."]);
   assert.deepEqual(held(f), [0, 1]);
-  const at = f.p.getLocation();
-  assert.deepEqual([at.getX(), at.getY()], CASTLE_ARENA);
+  assert.deepEqual(inCopy(f), FIGHT_ENTRY);
 });
 
 for (const stage of [STAGE_FLAIL, STAGE_SAFALAAN_WALK, STAGE_READY]) {
@@ -291,11 +297,11 @@ test("stage 130: a flail that comes to hand during the conversation means no cha
   assert.equal(f.messages.includes(GIVEN), false, JSON.stringify(f.messages));
 });
 
-test("stage 126, Vanescula: a wielded flail starts the fight", async (t) => {
+test("stage 126, Vanescula: a wielded flail starts the way to the castle", async (t) => {
   const f = actor(t, STAGE_READY, 0);
   worn(f);
   await talk(t, f, VANESCULA, ["I'm ready."]);
-  assert.equal(sins().getStage(f.p), STAGE_CASTLE);
+  assert.equal(sins().getStage(f.p), STAGE_ARRIVAL);
 });
 
 test("stage 126, Vanescula: a banked flail doesn't start the fight, and it says why", async (t) => {
@@ -311,8 +317,7 @@ test("stage 130: bought, then more time, then a later Let's go still returns to 
   await talk(t, f, N.VELIAF_HURTZ_2, ["Yes.", "I need more time to prepare."]);
   assert.deepEqual(held(f), [0, 1]);
   await talk(t, f, N.VELIAF_HURTZ_2, ["Let's go."]);
-  const at = f.p.getLocation();
-  assert.deepEqual([at.getX(), at.getY()], CASTLE_ARENA);
+  assert.deepEqual(inCopy(f), FIGHT_ENTRY);
 });
 
 test("stage 126: Vanescula won't start the fight with no flail, and will once it's bought", async (t) => {
@@ -325,7 +330,7 @@ test("stage 126: Vanescula won't start the fight with no flail, and will once it
   await talk(t, f, N.VELIAF_HURTZ_2, ["Yes."]);
   assert.deepEqual(held(f), [0, 1]);
   await talk(t, f, VANESCULA, ["I'm ready."]);
-  assert.equal(sins().getStage(f.p), STAGE_CASTLE);
+  assert.equal(sins().getStage(f.p), STAGE_ARRIVAL);
 });
 
 test("post-Sins Ivan: 'I need another flail.' opens Ivan's Supplies and the flail costs 40,000", async (t) => {

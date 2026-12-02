@@ -135,7 +135,8 @@ function stepState(tier, step, random = Math.random, player = null) {
   if (!isThreePart(data(tier), step)) return {};
   // Parts the player's unlocked areas allow come first; with fewer than three, every offered part is kept.
   const offered = data(tier).parts.filter(part => partOffered(player, part));
-  const allowed = offered.filter(part => League.open(player, part.location, League.unlockedAreas(player)));
+  const unlocked = League.unlockedAreas(player);
+  const allowed = offered.filter(part => League.open(player, part.location, unlocked));
   const pool = allowed.length >= 3 ? allowed : offered, parts = [];
   while (parts.length < 3) parts.push(pool.splice(Math.floor(random() * pool.length), 1)[0].row);
   return { parts, found: [false, false, false] };
@@ -910,4 +911,4 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived });
+  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

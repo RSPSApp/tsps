@@ -23,10 +23,11 @@ class ReanimationSpell extends Spell {
 }
 
 const rune = (id: number, amount = 1) => new Item(id, amount);
-const BASIC = { level: 16, experience: 32, runes: [rune(559, 4), rune(561, 2)] };
-const ADEPT = { level: 41, experience: 80, runes: [rune(559, 4), rune(561, 3), rune(566)] };
-const EXPERT = { level: 72, experience: 138, runes: [rune(565), rune(561, 3), rune(566, 2)] };
-const MASTER = { level: 90, experience: 170, runes: [rune(565, 2), rune(561, 4), rune(566, 4)] };
+// Wiki (Ensouled head, "Runes for spell"): body (559), cosmic (564), nature (561) and blood (565).
+const BASIC = { level: 16, experience: 32, runes: [rune(559, 4), rune(564, 2)] };
+const ADEPT = { level: 41, experience: 80, runes: [rune(559, 4), rune(564, 3), rune(561)] };
+const EXPERT = { level: 72, experience: 138, runes: [rune(565), rune(564, 3), rune(561, 2)] };
+const MASTER = { level: 90, experience: 170, runes: [rune(565, 2), rune(564, 4), rune(561, 4)] };
 
 /** Reanimation is cast on an ensouled head in the inventory. */
 export class ArceuusItemSpells {

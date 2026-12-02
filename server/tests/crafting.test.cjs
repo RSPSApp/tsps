@@ -328,6 +328,28 @@ test('mixed hide base: a costume needle sews without thread', t => {
   assert.equal(player.getAttribute(THREAD_USES_ATTRIBUTE), 4);
 });
 
+test('mixed hide: only the base opens the menu, so the furs stay with the Hunters Guild pouches', t => {
+  membersWorld(t, true);
+  for (const fur of [ItemIds.FOX_FUR, ItemIds.SUNLIGHT_ANTELOPE_FUR, ItemIds.JAGUAR_FUR]) {
+    const { player, getMenu } = playerWith([[ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [fur, 4]]);
+    assert.equal(useNeedle(player, fur).handled, false, `a needle on ${fur} must not open the mixed hide menu`);
+    assert.equal(getMenu(), undefined);
+  }
+});
+
+test('mixed hide: a full batch follows the piece materials, not every fur', t => {
+  membersWorld(t, true);
+  const { player, getMenu } = playerWith([
+    [ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.MIXED_HIDE_BASE, 5], [ItemIds.SUNLIGHT_ANTELOPE_FUR, 10],
+  ], { level: 99 });
+  useNeedle(player, ItemIds.MIXED_HIDE_BASE);
+  assert.equal(getMenu().getOptions().maxAmount, 5, "tops alone can make five");
+  craft(player, getMenu(), ItemIds.MIXED_HIDE_TOP, 2, 6);
+  assert.equal(player.amounts.get(ItemIds.MIXED_HIDE_TOP), 2);
+  assert.equal(player.amounts.get(ItemIds.MIXED_HIDE_BASE), 3);
+  assert.equal(player.amounts.get(ItemIds.SUNLIGHT_ANTELOPE_FUR), 6);
+});
+
 test('dragon leather: body, vambraces, chaps with the captured labels, leather per item and XP', t => {
   membersWorld(t, true);
   const { player, getMenu } = playerWith([[ItemIds.NEEDLE, 1], [ItemIds.THREAD, 1], [ItemIds.BLACK_DRAGON_LEATHER, 26]]);

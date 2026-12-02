@@ -2526,7 +2526,8 @@
             "server/tests/thieving-pickpocket.test.cjs",
             "server/tests/thieving-tower-of-life-builders.test.cjs",
             "server/tests/thieving-digsite-student.test.cjs",
-            "docs/thieving.md"
+            "docs/thieving.md",
+            "server/tests/thieving-movario.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1493 pickpocket, stall and loot lines and NPC names from captures.",
@@ -2544,7 +2545,8 @@
             "2026-11-24, main 74609edfe: Stealing valuables (House Robbery) in Civitas illa Fortis and urchins distracting Wealthy citizens (https://github.com/RSPSApp/tsps/pull/5541, https://github.com/RSPSApp/tsps/pull/5503); Tourists and Salvagers pickpocket and Varlamore citizens resolve to man or woman (https://github.com/RSPSApp/tsps/pull/5478); Dorgesh-Kaan average and rich chests, the Dark Chest, the Isle of Souls Dungeon chest and previously silent lock-pick doors and Picklock chests now open (https://github.com/RSPSApp/tsps/pull/5414, https://github.com/RSPSApp/tsps/pull/4873, https://github.com/RSPSApp/tsps/pull/5393, https://github.com/RSPSApp/tsps/pull/4806, https://github.com/RSPSApp/tsps/pull/5795, https://github.com/RSPSApp/tsps/pull/5579); the H.A.M. trapdoor numbs fingers (https://github.com/RSPSApp/tsps/pull/4523, https://github.com/RSPSApp/tsps/pull/4553, https://github.com/RSPSApp/tsps/pull/5502); pickpocket loot tracker, level box, spam stun line, Wiki Paladin/Gnome charts, dodgy necklace/gloves of silence Check, the baker's stall in the loot tracker, Desert Phoenix Grab-feather and runes into the rune pouch (https://github.com/RSPSApp/tsps/pull/4990, https://github.com/RSPSApp/tsps/pull/4541, https://github.com/RSPSApp/tsps/pull/5044, https://github.com/RSPSApp/tsps/pull/5887, https://github.com/RSPSApp/tsps/pull/5534, https://github.com/RSPSApp/tsps/pull/4653). Verified by server/tests/thieving-pickpocket.test.cjs, server/tests/thieving-house-robbery-crew.test.cjs, server/tests/thieving-picklock-chests.test.cjs, docs/thieving.md and docs/stealing-valuables.md. Existing task statuses are otherwise unchanged.",
             "2026-11-30: Hengel, Anja, the Drunken man, Cuffs, Narf, Rusty and Jeff pickpocket as a man (their Wiki pages: level 1, 8 XP, 3 coins), named \"the man\", and Anja \"the woman\" (Ours: no capture; after the cache's Man and Woman NPC categories). Verified by server/tests/thieving-pickpocket.test.cjs and docs/thieving.md.",
             "2026-11-30: the Tower of Life builders ('Black-eye', 'Gummy', 'No fingers' and 'The Guns') give a triangle sandwich and 8 XP (Wiki), never doubled by the rogue outfit; 'No fingers' keeps giving his boots while the quest wants them. Verified by server/tests/thieving-tower-of-life-builders.test.cjs and docs/thieving.md.",
-            "2026-11-30: after The Dig Site the female student gives a teddy and no XP, as rsprox 3228 records it: no attempt line, no loot tracker entry, itdigsiteteddy set, and a message box refusal with a teddy carried. Verified by server/tests/thieving-digsite-student.test.cjs and docs/thieving.md."
+            "2026-11-30: after The Dig Site the female student gives a teddy and no XP, as rsprox 3228 records it: no attempt line, no loot tracker entry, itdigsiteteddy set, and a message box refusal with a teddy carried. Verified by server/tests/thieving-digsite-student.test.cjs and docs/thieving.md.",
+            "2026-12-01: Movario gives a pendant of Lucien and no XP (Wiki: Movario), with the lines, animation and sound of rsprox 1843; on a failure his bodyguard Darve strikes (Wiki: Darve; the new 'catcher' field) and nobody says anything. docs/thieving.md item 14 lists what is Ours."
           ],
           "taskDetails": [
             {
@@ -21490,12 +21492,15 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/WhileGuthixSleeps.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
-            "server/docs/quests-196-playthrough.md"
+            "server/docs/quests-196-playthrough.md",
+            "server/tests/movario-darve.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "PR #558 implements the remaining finales with earned-route/component playthrough evidence; see server/docs/quests-196-playthrough.md. The recorded checks include disclosed fixtures and checkpoints, not seven fresh-account end-to-end runs.",
-            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01: Movario and Darve appear in Dorgesh-Kaan once Temple of Ikov is complete and leave on Thaerisk's Fight Arena line; at the Chasm of Tears rim the rope shows from \"I can work with that. I'll head over there right away.\" until \"Is the Stone.\". The plugin sends wgs_movario_vis (varbit 10809) as rsprox 1441, 1694, 1696, 1698 and 1843 record it (docs/quests/while-guthix-sleeps/README.md). Verified by server/tests/movario-darve.test.cjs.",
+            "2026-12-01: Movario's and Darve's pendant option shows only while the pendant of Lucien is worn, and its (Charm) option only with the Ring of Charos(a) worn too, as their transcripts' conditions say. Verified by server/tests/movario-darve.test.cjs."
           ],
           "taskDetails": [
             {
@@ -45505,7 +45510,8 @@
             "server/tests/npc-examines.test.cjs",
             "server/plugins/npcs/NpcChatter.plugin.js",
             "server/data/definitions/npc-captured-chatter.json",
-            "server/tests/npc-chatter.test.cjs"
+            "server/tests/npc-chatter.test.cjs",
+            "server/tests/npc-dialogue-wiki-notes.test.cjs"
           ],
           "devNotes": [
             "Main 21a2a1daa: #1087 provides canonical multi-speaker/overhead dispatch with strict player/actor/area ownership, continuation-safe condition/jump handling and cancellation cleanup. Missing or unplayable transcripts log one clear warning per NPC name.",
@@ -45515,7 +45521,8 @@
             "Main 3b61a15a8 (6 November 2026): #2229 NPCs: bound aggression and pursuit to the spawn's aggression range; #2302 fix: end Jorral contact explanations at their follow-up menu; #2431 Items: Implement Mithril seed planting; #2677 Keep transcripts going when an overhead speaker is out of view; #2708 Allow iron arrows with basic bows and sync ammo pickup settings. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4321 Freeze resistance: read the Wiki's per-NPC value. #3627 Archers: draw the arrow on the bow and fire the captured arrow tier.",
             "2026-11-24, main 74609edfe: every message box now logs its text to the chat as it opens (https://github.com/RSPSApp/tsps/pull/5171), a line's speaker_ids pick its chathead (https://github.com/RSPSApp/tsps/pull/5827), transcripts answer skill-level conditions (https://github.com/RSPSApp/tsps/pull/4454), back options return to their menu (https://github.com/RSPSApp/tsps/pull/6001), same-as-above jumps and counted randoms play correctly (https://github.com/RSPSApp/tsps/pull/5832, https://github.com/RSPSApp/tsps/pull/5940, https://github.com/RSPSApp/tsps/pull/5582), and an unanswered sibling after a true branch never plays (https://github.com/RSPSApp/tsps/pull/5550). Verified by server/tests/npc-dialogues.test.cjs and server/tests/dialogue-chat-history.test.cjs. Existing task statuses are otherwise unchanged.",
-            "2026-11-24, branch feat/npc-chatter: NPCs say their ambient overhead lines on their own (server/plugins/npcs/NpcChatter.plugin.js) - ducks, sheep, cows, the Grand Exchange experts, town criers, the Theatre of Blood orators and about 140 other NPCs, with the line set, spacing, animation and area sound from rsprox captures (server/data/definitions/npc-captured-chatter.json, generated); Goblin Village's red and green goblins now fight each other and shout as they do. Verified by server/tests/npc-chatter.test.cjs and server/tests/npc-rivalries.test.cjs; docs/npc-chatter.md. Lines live sends on a trigger (spawning, being attacked, a player approaching) are not played yet. Existing task statuses are unchanged."
+            "2026-11-24, branch feat/npc-chatter: NPCs say their ambient overhead lines on their own (server/plugins/npcs/NpcChatter.plugin.js) - ducks, sheep, cows, the Grand Exchange experts, town criers, the Theatre of Blood orators and about 140 other NPCs, with the line set, spacing, animation and area sound from rsprox captures (server/data/definitions/npc-captured-chatter.json, generated); Goblin Village's red and green goblins now fight each other and shout as they do. Verified by server/tests/npc-chatter.test.cjs and server/tests/npc-rivalries.test.cjs; docs/npc-chatter.md. Lines live sends on a trigger (spawning, being attacked, a player approaching) are not played yet. Existing task statuses are unchanged.",
+            "2026-12-01: the transcripts' \"Note\" lines, which annotate the Wiki page (\"Talking to Movario or Darve yields the following conversation:\"), are no longer spoken: NpcDialogues.plugin.js skips them. Verified by server/tests/npc-dialogue-wiki-notes.test.cjs."
           ],
           "taskDetails": [
             {

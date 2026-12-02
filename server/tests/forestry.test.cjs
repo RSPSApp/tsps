@@ -369,6 +369,12 @@ test('saved: the thriving sapling, then bark, leaves and bonus XP; the tree back
   assert.equal(Spawns.heldTrees.size, 0, 'the tree is free again');
 });
 
+// Wiki (Forestry): "Players who are in free-to-play worlds can only spawn the Struggling Sapling, Rising Roots, and
+// Friendly Ent events"; Friendly Ent (Forestry event): members = No. This file registers Forestry.plugin.js alone.
+test('the free-to-play events: the Struggling Sapling, the Friendly Ent and Rising Roots', () => {
+  assert.deepEqual([...Spawns.EVENT_TYPES.keys()].sort(), ['entlings', 'roots', 'sapling']);
+});
+
 const inspect = (player, object) => hooks.objects.get(`${core.CacheDefinitions.getObject(object.getId()).name}:Inspect`)({ player, object });
 /** The plaque's 11 lines (woodplaque:ms1-ms11, components 3-13 of 749), as sent. */
 const plaque = (player) => Array.from({ length: 11 }, (_, i) => player.strings?.get((749 << 16) | (3 + i)));

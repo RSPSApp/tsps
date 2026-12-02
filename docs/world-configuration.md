@@ -852,8 +852,8 @@ This table lists bundled plugins that have a description. The world config page 
 | `CreatureCreation` | CreatureCreation | minigames | yes | Adds the solo Creature Creation activity in the Tower of Life dungeon, started from the symbol of life. (members only) |
 | `DuelArena` | DuelArena | minigames | yes | Adds the Emir's Arena duel challenges and load-outs, including the rules and staking interfaces for unranked and legacy duels. |
 | `FishingTrawler` | FishingTrawler | minigames | yes | Adds Fishing Trawler: the boat from Port Khazard, leaks, net and Kraken at sea, the wreck and the catch in the dock's net. (members only) |
-| `Forestry` | Forestry | minigames | yes | Adds Forestry's free-to-play woodcutting events, such as the Struggling Sapling and Rising Roots, which pay Anima-infused bark. |
-| `ForestryMembers` | Forestry (members) | minigames | yes | Adds Forestry's members-only events on members worlds: Pheasant Control, the frightened fox, the Enchantment Ritual, the Flowering Bush and entlings. (members only) |
+| `Forestry` | Forestry | minigames | yes | Adds Forestry's free-to-play woodcutting events, the Struggling Sapling, the Friendly Ent and Rising Roots, which pay Anima-infused bark. |
+| `ForestryMembers` | Forestry (members) | minigames | yes | Adds Forestry's members-only events on members worlds: Pheasant Control, the frightened fox, the Enchantment Ritual, the Flowering Bush, the Beehive and the Woodcutting Leprechaun. (members only) |
 | `FracturedArchive` | FracturedArchive | minigames | yes | Adds the Fractured Archive raid: the lobby, parties and Ascension rocks, then its rooms from the Archive Guardian to Xarth, Ocellus and the vault. (members only) |
 | `GamesRoom` | GamesRoom | minigames | yes | Adds the Burthorpe Games Room board games, such as Draughts, Runelink and Runesquares, with tables, challenges, spectating and ranks. (members only) |
 | `Gauntlet` | Gauntlet | minigames | yes | Adds the Gauntlet and Corrupted Gauntlet: the lobby under Prifddinas, the maze built for each run and the Crystalline Hunllef. (members only) |

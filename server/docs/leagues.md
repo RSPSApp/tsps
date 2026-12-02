@@ -2135,7 +2135,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   (`sawmill:planks-made` { player, npcId, itemId, amount }, 1103 tick 485), "Chop Some Logs" on the
   log (1098 tick 11083), "Pet a Caique" on the peck (`caique:pecked` { player, npc }, 1098 tick
   27022) and "Pet Xolo in Civitas" on the Pet (`npc-op`, in Varlamore, area 21: the catalog names no
-  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). The four Varlamore
+  Civitas place, so the Xolo of Aldarin, 1354,2951, counts too; 1098 tick 14824). "Pet Frank" (all three leagues) is the Pet of Darkmeyer's Frank, `DarkmeyerFrank.plugin.js`: "You pet the bloodveld." and the task on that tick (1757 tick 897, 1140 tick 21111). The four Varlamore
   emote tasks also count only in Varlamore (area 21), as their region says: a "Child" stands in many
   towns. Leagues 4 and 5 share the first four of these tasks and take the
   same triggers. Five more are the content's own `deed` events (docs/varlamore-small-interactions.md):
@@ -2672,7 +2672,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   task's league area may come from its description too ("Defeat Callisto": "... in the
   Wilderness").
 - **Combat Achievements**: `ca-tier { tier }` ("Combat Achievements Easy Tier", the plugin's
-  `combat-achievements:tier`), `ca-count { count, type? }` ("100 Combat Achievements", "Complete
+  `combat-achievements:tier`), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
   5 Speed Tasks"), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
   { monster }` or `{ monsters }` ("Kraken Combat Achievements": a monster of enum 3970, the plugin's list;
   a group every one of them, as the Wiki's task row names it: "all three Dagannoth Kings" are DK: Prime,

@@ -50,6 +50,13 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.FIREMAKING_CAPE_T_] })), true);
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.FIREMAKING_HOOD] })), false);
 
+  // Both Bruma torch forms are inextinguishable lights, carried or equipped.
+  for (const id of [I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_]) {
+    assert.ok(Number.isInteger(id));
+    assert.equal(hasLightSource(fakePlayer({ inventory: [id] })), true);
+    assert.equal(hasLightSource(fakePlayer({ equipment: [id] })), true);
+  }
+
   // Worn lamps only work while equipped.
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), false);
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.MINING_HELMET] })), true);

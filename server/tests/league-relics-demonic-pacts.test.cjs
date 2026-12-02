@@ -3089,6 +3089,10 @@ test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlock
   for (const other of others(who)) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
 });
 
+test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
+  assert.equal(HEIST_DATA.destinations.find((bank) => bank.name === "Cam Torum").z, 1);
+});
+
 test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff asked) and spirit tree menu; the mushroom's own cast; Tree Gnome Village on unlock", () => {
   const who = cases(NATURES_ACCORD);
   const player = who.relic;

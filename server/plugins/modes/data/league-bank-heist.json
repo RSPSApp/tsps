@@ -14,7 +14,7 @@
     { "name": "Blast Furnace", "x": 1948, "y": 4957, "z": 0, "source": "wiki", "quest": "The Giant Dwarf" },
     { "name": "Blast mine", "x": 1499, "y": 3857, "z": 0, "source": "rsprox (recorded landing)" },
     { "name": "Burgh de Rott", "x": 3495, "y": 3211, "z": 0, "source": "wiki" },
-    { "name": "Cam Torum", "x": 1454, "y": 9569, "z": 0, "source": "wiki" },
+    { "name": "Cam Torum", "x": 1454, "y": 9569, "z": 1, "source": "wiki; plane 1, the city's (rsprox 1098, 1105 and 1134 show players on this tile there)" },
     { "name": "Camdozaal", "x": 2978, "y": 5798, "z": 0, "source": "wiki" },
     { "name": "Canifis", "x": 3512, "y": 3479, "z": 0, "source": "wiki" },
     { "name": "Castle Wars", "x": 2443, "y": 3083, "z": 0, "source": "wiki" },

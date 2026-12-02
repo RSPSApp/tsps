@@ -297,6 +297,9 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
       ["the Dagannoth Kings' lair", 2926, 4375, FREMENNIK], ["Waterbirth Island Dungeon's lower levels", 1830, 4380, FREMENNIK],
       ["the Ancient Cavern", 1760, 5340, KANDARIN], ["the Ancient Cavern's west end", 1620, 5320, KANDARIN],
       ["Fossil Island's Wyvern Cave", 3610, 10270, MISTHALIN],
+      // Taverley Dungeon's north-west lies under Kandarin's surface square 44,53, but it is Asgarnia's.
+      ["the way into Cerberus's Lair in Taverley Dungeon", 2873, 9847, ASGARNIA], ["Taverley Dungeon's hellhounds", 2860, 9840, ASGARNIA],
+      ["Taverley Dungeon's black dragons", 2829, 9826, ASGARNIA], ["Taverley Dungeon's black demons", 2840, 9795, ASGARNIA],
     ]) assert.equal(areaAt(x, y, { league }), expected, `league ${league}: ${name} (${x}, ${y})`);
   }
   assert.equal(areaAt(1565, 5075), MISTHALIN, "the Lithkren Vault, Fossil Island's (Trailblazer Reloaded)");

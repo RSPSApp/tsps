@@ -30,6 +30,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
   StorageItems.register(PluginManager.createApi("HunterPouchesTest"));
+  require("../plugins/items/StorageItemsMembers.plugin").register(PluginManager.createApi("HunterPouchesMembersTest"));
   PluginManager.createApi("NearBankTest").onCustomEvent("league:near-bank", (query) => { query.near = nearBank; });
   C.H.core = core;
   C.H.api = PluginManager.createApi("HunterTest");

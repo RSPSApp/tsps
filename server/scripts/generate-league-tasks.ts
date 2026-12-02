@@ -1741,7 +1741,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Complete 5 Speed Tasks", "Complete all tasks for 3 bosses", "Kraken Combat Achievements"
   // (every task of that monster; the description names it as the plugin may: "for the Giant Mole").
   if ((match = /^Combat Achievements (Easy|Medium|Hard|Elite|Master|Grandmaster) Tier$/i.exec(name))) return { trigger: { kind: "ca-tier", tier: match[1] } };
-  if ((match = /^(\d+) Combat Achievements$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievements?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievement Points$/i.exec(name))) return { trigger: { kind: "ca-points", points: Number(match[1]) } };
   if ((match = /^Complete (\d+) Speed Tasks?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]), type: "speed" } };
   if ((match = /^Complete all tasks for (\d+) bosse?s?$/i.exec(name))) return { trigger: { kind: "ca-bosses", count: Number(match[1]) } };
   if (/ Combat Achievements$/i.test(name) && ((match = /^Complete all of the Combat Achievements for (?:the )?(.+?)\.?$/i.exec(description))

@@ -326,6 +326,11 @@ function questNames(): Map<string, string> {
     if (!file.endsWith(".js")) continue;
     const source = fs.readFileSync(path.join(QUESTS_DIR, file), "utf8");
     for (const match of source.matchAll(/^\s+name: "([^"]+)",?\s*$/gm)) names.set(plainName(match[1]), match[1]);
+    // A quest may name itself through a constant of its file (`const PAGE = "..."` ... `name: PAGE`).
+    for (const [, constant] of source.matchAll(/^\s+name: ([A-Z_]+),?\s*$/gm)) {
+      const name = new RegExp(`const ${constant} = "([^"]+)"`).exec(source)?.[1];
+      if (name) names.set(plainName(name), name);
+    }
   }
   return names;
 }
@@ -1740,7 +1745,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Complete 5 Speed Tasks", "Complete all tasks for 3 bosses", "Kraken Combat Achievements"
   // (every task of that monster; the description names it as the plugin may: "for the Giant Mole").
   if ((match = /^Combat Achievements (Easy|Medium|Hard|Elite|Master|Grandmaster) Tier$/i.exec(name))) return { trigger: { kind: "ca-tier", tier: match[1] } };
-  if ((match = /^(\d+) Combat Achievements$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievements?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievement Points$/i.exec(name))) return { trigger: { kind: "ca-points", points: Number(match[1]) } };
   if ((match = /^Complete (\d+) Speed Tasks?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]), type: "speed" } };
   if ((match = /^Complete all tasks for (\d+) bosse?s?$/i.exec(name))) return { trigger: { kind: "ca-bosses", count: Number(match[1]) } };
   if (/ Combat Achievements$/i.test(name) && ((match = /^Complete all of the Combat Achievements for (?:the )?(.+?)\.?$/i.exec(description))
@@ -1809,7 +1815,9 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     const kind = said
       .replace(/^(?:any |an? |\d+ )/i, "").replace(/\.$/, "")
       .replace(/\s+in (?:Special patches|the Farming Guild)$/i, "")
-      .replace(/\s+you've grown(?:\s+(?:in|on)\s+[A-Za-z' ]+)?$/i, "").replace(/\s+after growing one$/i, "")
+      // Only the places that say nothing more are dropped: potato cacti and calquats grow nowhere else, and
+      // Fossil Island holds the mahoganies' own patches. Any other unknown place leaves the row untriggered.
+      .replace(/\s+you've grown(?:\s+in Al Kharid|\s+on Karamja|\s+on Fossil Island)?$/i, "").replace(/\s+after growing one$/i, "")
       .replace(/\s*\(Farming\)/i, "").toLowerCase().trim();
     const types: Record<string, string> = {
       "fruit tree": "FRUIT_TREE", "tree patch": "TREE", "calquat tree": "CALQUAT", "crystal trees": "CRYSTAL_TREE",

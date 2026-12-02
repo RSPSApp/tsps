@@ -140,7 +140,7 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).
     6: { tiers: [213, 513, 449, 371, 46], medium: 30, total: 146040, pacts: 79 },
   };
-  const kinds = new Set(["kill", "level", "any-level", "level-up", "total-level", "base-level", "combat-level", "quest", "equip", "equip-all", "produce", "hunt", "pickpocket", "clue", "experience", "diary", "ca-tier", "ca-count", "ca-bosses", "ca-boss", "agility-laps", "equip-each", "equip-count", "eat", "drink", "eat-heal", "burn", "burn-food", "bury", "cast", "steal", "pick", "pick-each", "collection-log", "check-health", "equip-any-set", "slayer-tasks", "superior-kills", "temple-trek", "pest-control", "prayer", "prayer-restore", "pet", "tempoross", "open-chest", "plant", "harvest", "foundry", "plunder-chest", "sepulchre-floor", "rumours", "random-event", "totem", "dummy", "gather-with", "enter", "teleport", "rifts", "tob", "emote", "take", "pickpocket-loot", "bird-nest", "buy", "alch", "kill-each", "bank", "npc-op", "object-op", "item-op", "shortcut", "deed", "kill-any-with", "kill-any-one", "ca-complete", "obtain", "obtain-all", "haircut", "agility-tickets", "agility-ticket-streak", "coin-pouch", "archery-target", "miscellania", "colosseum-glory", "motherlode-nuggets", "nest-seed"]);
+  const kinds = new Set(["kill", "level", "any-level", "level-up", "total-level", "base-level", "combat-level", "quest", "equip", "equip-all", "produce", "hunt", "pickpocket", "clue", "experience", "diary", "ca-tier", "ca-count", "ca-points", "ca-bosses", "ca-boss", "agility-laps", "equip-each", "equip-count", "eat", "drink", "eat-heal", "burn", "burn-food", "bury", "cast", "steal", "pick", "pick-each", "collection-log", "check-health", "equip-any-set", "slayer-tasks", "superior-kills", "temple-trek", "pest-control", "prayer", "prayer-restore", "pet", "tempoross", "open-chest", "plant", "harvest", "foundry", "plunder-chest", "sepulchre-floor", "rumours", "random-event", "totem", "dummy", "gather-with", "enter", "teleport", "rifts", "tob", "emote", "take", "pickpocket-loot", "bird-nest", "buy", "alch", "kill-each", "bank", "npc-op", "object-op", "item-op", "shortcut", "deed", "kill-any-with", "kill-any-one", "ca-complete", "obtain", "obtain-all", "haircut", "agility-tickets", "agility-ticket-streak", "coin-pouch", "archery-target", "miscellania", "colosseum-glory", "motherlode-nuggets", "nest-seed"]);
   // The agility plugin's course keys (and Yama's stepping stones, the Leagues lair's own course).
   const courseDir = path.join(__dirname, "../plugins/skills/agility/courses");
   const courseKeys = new Set(["yama-stepping-stones", ...require("fs").readdirSync(courseDir)
@@ -1035,6 +1035,7 @@ test("health checks of a grown cactus, calquat, palm, mahogany, magic tree and p
   assert.deepEqual(byId("check-a-grown-cactus").trigger, { kind: "check-health", crops: ["CACTUS"], count: 1 });
   assert.deepEqual(byId("check-a-grown-palm-tree").trigger.crops, ["PALM"]);
   assert.deepEqual(byId("check-a-grown-calquat-tree").trigger.types, ["CALQUAT"]);
+  assert.equal(byId("check-a-grown-magic-tree-in-lumbridge").trigger, undefined, "no Lumbridge place bounds it");
   const check = (crop, type) => { for (const handler of custom["farming:check-health"] ?? []) handler({ player: checker, crop, type }); };
   check("OAK", "TREE");
   assert.ok(!completed(checker).includes("check-a-grown-cactus"));
@@ -1043,6 +1044,28 @@ test("health checks of a grown cactus, calquat, palm, mahogany, magic tree and p
   assert.ok(completed(checker).includes("check-a-grown-cactus"));
   assert.ok(completed(checker).includes("check-a-grown-palm-tree"));
   assert.ok(!completed(checker).includes("check-a-grown-mahogany-tree"));
+});
+
+test("Combat Achievement points tasks (Trailblazer Reloaded) complete at their points; '1 Combat Achievement' at one task", () => {
+  const tasks = catalog.leagues["4"].tasks;
+  const byName = (name) => tasks.find((task) => task.name === name);
+  assert.deepEqual(byName("25 Combat Achievement Points").trigger, { kind: "ca-points", points: 25 });
+  assert.deepEqual(byName("1 Combat Achievement").trigger, { kind: "ca-count", count: 1 });
+  const climber = character("capoints");
+  const state = { completed: 1, speed: 0, points: 24, monsters: [] };
+  custom["combat-achievements:summary"] = [(query) => Object.assign(query, state)];
+  try {
+    const fire = () => { for (const handler of custom["combat-achievements:completed"]) handler({ player: climber }); };
+    fire();
+    assert.ok(completed(climber).includes(byName("1 Combat Achievement").id));
+    assert.ok(!completed(climber).includes(byName("25 Combat Achievement Points").id), "24 points");
+    state.points = 25;
+    fire();
+    assert.ok(completed(climber).includes(byName("25 Combat Achievement Points").id));
+    assert.ok(!completed(climber).includes(byName("50 Combat Achievement Points").id));
+  } finally {
+    delete custom["combat-achievements:summary"];
+  }
 });
 
 test("the overlay's Combat Achievement monsters are enum 3970's names", () => {

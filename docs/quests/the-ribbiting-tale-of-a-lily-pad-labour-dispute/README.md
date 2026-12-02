@@ -2,10 +2,10 @@
 quest: The Ribbiting Tale of a Lily Pad Labour Dispute
 key: the_ribbiting_tale_of_a_lily_pad_labour_dispute
 status: passed-with-issues
-tested: 2026-12-01
+tested: 2026-12-02
 tester: agent
 model: claude-sonnet-5-5
-commit: ec2ba642487d
+commit: 4de376dcd47f
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -31,8 +31,8 @@ stay on the Wiki transcript.
   "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
   chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is
   dark day", and the introduction line that ends "Mr Lonesome over there is" / "Cuthbert." as two
-  lines. A dumper correction (osrsreboxed-db, `data/dialogues/corrections.json`) carries the recorded
-  wording; it is not merged or imported yet, so the quest still says the Wiki's words.
+  lines. The dumper correction is merged (RSPSApp/osrsreboxed-db#181) but not imported yet, so the
+  quest still says the Wiki's words.
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).
@@ -47,15 +47,26 @@ stay on the Wiki transcript.
 - **fixed** Cuthbert, Lord of Dread appeared on 1688, 2977 on the planting tick, with no hint
   arrow, chat line or music. Live shows the plushy box first (stage 26 lands with it), and when it
   is continued he appears on 1689, 2979 with the shout in the chatbox, an arrow on him, the
-  "Attack 6" track unlocked and played, and walks to the player (all four recordings).
+  "Attack 6" track unlocked and played, and walks to the player (all four recordings). If the box
+  is closed any other way (a walk click, Escape), he still comes the next tick, rather than only
+  after a relog.
 - **fixed** The chest and the dung opened plain messages; live shows a plushy item box for both.
 - **fixed** The orange tree swing had no "You swing your axe at the tree." line, played one fixed
-  animation whatever axe was held, and gave "You need an axe to chop this tree." without a usable
-  axe in place of live's wording.
+  animation whatever axe was held, chopped with an axe above the player's level, and gave "You need
+  an axe to chop this tree." in place of live's two-line refusal.
 - **fixed** Marcellus's one-off post-quest greeting ("Hello again. You helped forge my alliance...")
   never played, because the farming plugin answers his Talk-to with the farmer's menu first.
 
 ## Runs
+
+### 2026-12-02 · agent · claude-sonnet-5-5
+
+- **Start:** checkpoint, not fresh: an account set to stage 24 with `::quest`, given the plushy, and
+  placed by the dung with `::tele`, to check the review fixes on #7170.
+- **Route:** planted the plushy, then walked away from the item box instead of continuing.
+- **Result:** stage 26 with the box; Cuthbert appeared on the next tick with his shout and the
+  "Attack 6" unlock and walked to the player. The unusable-axe refusal is covered by a test only.
+- **Not checked:** the rest of the quest, which the 2026-12-01 run below covers.
 
 ### 2026-12-01 · agent · claude-sonnet-5-5
 

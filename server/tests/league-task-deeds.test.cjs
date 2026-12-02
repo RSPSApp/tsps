@@ -250,10 +250,15 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
 
 test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1757 tick 22778-22780)", (t) => {
   const f = pactsCharacter(t);
-  const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, ...payload });
+  const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });
   emit({ npcId: 2923, text: "You! Get to work!" });
   emit({ npcId: 1, text: "A human has level 60 smithing? How extraordinary!" });
   assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "another line, another NPC");
+  const smithing = (level) => f.player.getSkillManager().setMaxLevel(core.Skill.SMITHING, level);
+  smithing(59);
+  emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "the line plays below 60 too");
+  smithing(60);
   emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
   assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), true);
 });
@@ -2070,6 +2075,20 @@ test("obtain: a source says an item was obtained, by amount and only from the ri
   assert.ok(!done(g, "obtain-a-casket-from-fishing"), "a casket from the log is not a fishing casket");
   PM.emitCustomEvent("collection-log:obtain", { player: g.player, itemId: item("Old boot"), amount: 1 });
   assert.ok(!done(g, "obtain-an-old-boot-from-a-fishing-spot"), "nor an old boot");
+});
+
+test("obtain: house keys landed by Fishing.landCatch from the Fishing Trawler's park fishing complete Fish a House Key", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  assert.ok(!done(f, "fish-a-house-key"));
+  f.player.getInventory().add(new core.Item(item("Big fishing net"), 1));
+  Fishing.landCatch(f.player, Fishing.TOOLS.PARK_NET, Fishing.findTool(f.player, Fishing.TOOLS.PARK_NET), [Fishing.FISH.PARK_HOUSE_KEYS]);
+  assert.ok(f.player.getInventory().contains(item("House keys")), "the keys were landed");
+  assert.ok(done(f, "fish-a-house-key"), f.messages.join(" | "));
+  // The same keys obtained another way are no fishing deed.
+  const g = pactsCharacter(t);
+  PM.emitCustomEvent("collection-log:obtain", { player: g.player, itemId: item("House keys"), amount: 1 });
+  assert.ok(!done(g, "fish-a-house-key"));
 });
 
 test("obtain: a mining gem counts, a gem from a drop does not (Obtain a Gem While Mining)", (t) => {

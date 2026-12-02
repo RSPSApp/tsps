@@ -88,8 +88,9 @@ test("ordinary private NPCs remain owner-only unless explicitly shared for obser
   npc.setAdditionalObservers(null);assert.equal(npc.canBeObservedBy(viewer),false);
 });
 
-for (const moon of ["blood", "blue", "eclipse"]) test(`${moon} lobby scenery completes two cycles without leaving objects behind`, t => {
+for (const moon of ["blood", "blue", "eclipse"]) test(`${moon} lobby scenery with wide NPC view completes two cycles without leaving objects behind`, t => {
   const { arena, viewer, packets } = lobby(t, moon);
+  t.mock.method(viewer, "getNpcViewDistance", () => 52);
   let phase = 0, cycle = 9000;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   t.mock.method(arena, "phase", () => phase % arena.length);

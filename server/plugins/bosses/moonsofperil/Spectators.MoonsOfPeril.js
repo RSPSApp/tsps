@@ -112,9 +112,21 @@ class Scene extends Fight {
   updateViewers() {
     const statue = this.locateStatue(), wanted = new Set();
     if (statue) for (const player of Common.core.World.getPlayers()) {
-      if (!player?.isRegistered() || inside(this.arena,player) || player.getPrivateArea() != null) continue;
+      if (!player?.isRegistered() || player.getPrivateArea() != null) continue;
+      const arenas = [...require("./Cycle.MoonsOfPeril").arenas.values()];
+      if (arenas.some(arena => inside(arena, player))) continue;
       const at = player.getLocation(), range = player.getNpcViewDistance?.() ?? 15;
-      if (at.getZ() === statue.getZ() && at.getDistance(statue) <= range) wanted.add(player);
+      if (at.getZ() !== statue.getZ() || at.getDistance(statue) > range) continue;
+      // A large world view distance can reach several statues at once. A lobby
+      // observer belongs only to their nearest entrance, never neighbouring rooms.
+      let nearest = null, distance = Infinity;
+      for (const arena of arenas) {
+        const entrance = sceneOf(arena).locateStatue();
+        if (!entrance || entrance.getZ() !== at.getZ()) continue;
+        const next = at.getDistance(entrance);
+        if (next < distance) { nearest = arena; distance = next; }
+      }
+      if (nearest === this.arena) wanted.add(player);
     }
     for (const viewer of [...this.viewers]) if (!wanted.has(viewer)) this.release(viewer);
     for (const viewer of wanted) if (!this.viewers.has(viewer)) { this.viewers.add(viewer); this.replay(viewer); }

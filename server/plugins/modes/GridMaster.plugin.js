@@ -8,13 +8,17 @@
  *  - Account: login, a new character's start, Ironman, the experience rate
  *  - Grid: tile progress, the client's variables, the grid interface and reward claims
  *  - Rates: Slayer points, minigame points and finds, boosted drops, shop stock
+ *  - Rewards: all diaries, all combat achievements and the Event lamps
+ *  - Perks: the perks that are no league relic's
+ *  - Scrolls: the three skill scrolls
+ *  - Sage: the tutor who hands lost items back
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
 
 module.exports = {
   name: "GridMaster",
-  description: "Grid Master: its own Ironman character, the 7x7 task grid, tile completion, reward claims and the mode's rates.",
+  description: "Grid Master: its own Ironman character, the 7x7 task grid, tile completion, rewards and perks, and the mode's rates.",
   config: {
     "GridMaster:enabled": {
       type: "boolean", label: "Grid Master world", default: false,
@@ -27,5 +31,9 @@ module.exports = {
     require("./gridmaster/Account.GridMaster")(api);
     require("./gridmaster/Grid.GridMaster")(api);
     require("./gridmaster/Rates.GridMaster")(api);
+    require("./gridmaster/Rewards.GridMaster")(api);
+    require("./gridmaster/Perks.GridMaster")(api);
+    require("./gridmaster/Scrolls.GridMaster")(api);
+    require("./gridmaster/Sage.GridMaster")(api);
   },
 };

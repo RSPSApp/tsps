@@ -76,7 +76,17 @@ function answerMasteries(query) {
   query.challenges = echoes ? Object.keys(Common.pointsEarned(player)) : [];
 }
 
+/** `league:set-masteries` { player, tier }: every style at that tier, for a mode that grants them outright. */
+function setAll({ player, tier }) {
+  if (!player || !Common.fights(player)) return;
+  const value = Math.max(0, Math.min(6, Number(tier) | 0));
+  player.setAttribute(Common.MASTERIES_ATTRIBUTE, Object.fromEntries(Common.STYLE_KEYS.map((key) => [key, value])));
+  const sender = player.getPacketSender();
+  for (const key of Common.STYLE_KEYS) sender.sendVarbit(Common.style(key).progressVarbit, value);
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("league:set-masteries", setAll);
   api.persistAttribute(Common.MASTERIES_ATTRIBUTE, Common.emptyMasteries());
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:masteries", answerMasteries);

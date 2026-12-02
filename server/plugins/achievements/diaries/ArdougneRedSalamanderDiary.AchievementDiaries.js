@@ -8,6 +8,8 @@ function caught({ player, method, npcId } = {}) {
   if (!player || player.isRegistered?.() !== true || player.getHitpoints?.() <= 0 || player.isDyingReturn?.()) return;
   if (method !== RED_SALAMANDER_METHOD || npcId !== api.core.NpcIdentifiers.RED_SALAMANDER) return;
   api.emitCustomEvent("diary:task", { player, diary: DIARY, task: TASK });
+  // Demonic Pacts task of the same name; the diary event does not award it.
+  api.emitCustomEvent("league:complete-task", { player, id: TASK });
 }
 
 module.exports = {

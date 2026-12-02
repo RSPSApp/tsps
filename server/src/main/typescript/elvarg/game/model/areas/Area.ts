@@ -52,6 +52,15 @@ export abstract class Area {
 
     postLeave(character: Mobile, logout: boolean) { }
 
+    /** Removes a member's map entry without running leave/destroy hooks. */
+    protected dropMember(character: Mobile): void {
+        if (character.isPlayer()) {
+            delete this.players[character.getIndex()];
+        } else if (character.isNpc()) {
+            delete this.npcs[character.getIndex()];
+        }
+    }
+
     /** Whether `character` entered this area and has not left it. */
     hasMember(character: Mobile): boolean {
         if (character.isPlayer()) {

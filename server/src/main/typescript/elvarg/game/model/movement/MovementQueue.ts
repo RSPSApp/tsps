@@ -986,7 +986,8 @@ export class MovementQueue {
 
         // A pet waits out its owner's death and catches up once they respawn.
         const npcCharacter = this.character.isNpc() ? this.character.getAsNpc() : null;
-        if (npcCharacter?.isPet() && npcCharacter.getOwner() === following && following.isRegistered()
+        const ownedPet = npcCharacter?.isPet() === true && npcCharacter.getOwner() === following;
+        if (ownedPet && following.isRegistered()
             && (following.getHitpoints() <= 0 || following.getAsPlayer()?.isDyingReturn?.() === true)) {
             this.reset();
             return;
@@ -1018,6 +1019,13 @@ export class MovementQueue {
             return;
         }
 
+        // A pet waits out its owner's teleport windup without dropping follow, so it teleports
+        // beside its owner once they land (OSRS 14 Oct 2026: pets follow through teleports).
+        if (ownedPet && following.isTeleportingReturn()) {
+            this.reset();
+            return;
+        }
+
         if (following.getPrivateArea() != this.character.getPrivateArea()) {
             if (this.tryTeleportPetToFollower(following)) {
                 return;
@@ -1043,13 +1051,16 @@ export class MovementQueue {
             return;
         }
 
-        // Pets snap back to their owner when they fall behind. Every other follower keeps
+        // Pets snap back to their owner when they fall behind or after their owner teleports
+        // (including short teleports, Fairy Rings, and PoH exits). Every other follower keeps
         // chasing: OSRS follow is a persistent interaction, so a player can follow another
         // across the whole map and a leader outrunning the 15-tile view does not end it.
+        const ownerTeleported = ownedPet &&
+            following.getTeleportSerial() !== this.character.getFollowedTeleportSerial();
         const tooFarAway = !following
             .getLocation()
             .isWithinDistance(this.character.getLocation(), GameConstants.PET_FOLLOW_AUTO_TELEPORT_DISTANCE);
-        if (tooFarAway && this.tryTeleportPetToFollower(following)) {
+        if ((tooFarAway || ownerTeleported) && this.tryTeleportPetToFollower(following)) {
             return;
         }
 
@@ -1166,24 +1177,44 @@ export class MovementQueue {
             return false;
         }
 
-        const tiles: Location[] = [];
+        const targetPrivateArea = following.getPrivateArea();
+        const targetLocation = following.getLocation();
+        const preferredTiles: Location[] = [];
+        const fallbackTiles: Location[] = [];
         for (const tile of following.outterTiles()) {
-            if (RegionManager.blocked(tile, following.getPrivateArea())) {
+            if (RegionManager.blocked(tile, targetPrivateArea)) {
                 continue;
             }
-            tiles.push(tile);
+            if (RegionManager.canMovestart(tile, targetLocation, npc.getSize(), npc.getSize(), targetPrivateArea)) {
+                preferredTiles.push(tile);
+            } else {
+                fallbackTiles.push(tile);
+            }
         }
 
+        const tiles = preferredTiles.length > 0 ? preferredTiles : fallbackTiles;
         const destination =
             tiles.length > 0
                 ? tiles[Misc.getRandom(tiles.length - 1)]
-                : following.getLocation().clone();
+                : targetLocation.clone();
+
+        const previousPrivateArea = npc.getPrivateArea();
+        if (previousPrivateArea != null && previousPrivateArea !== targetPrivateArea) {
+            previousPrivateArea.remove(npc);
+        }
 
         npc.setVisible(false);
         npc.moveTo(destination);
         npc.setVisible(true);
-        npc.setArea(following.getArea());
-        npc.setPositionToFace(following.getLocation());
+        if (targetPrivateArea != null) {
+            if (npc.getPrivateArea() !== targetPrivateArea) {
+                targetPrivateArea.enter(npc);
+            }
+        } else {
+            npc.setArea(following.getArea());
+        }
+        npc.syncFollowedTeleportSerial(following);
+        npc.setPositionToFace(targetLocation);
         npc.setMobileInteraction(following);
         return true;
     }

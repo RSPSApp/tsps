@@ -35,6 +35,9 @@ export abstract class PrivateArea extends Area {
 
     remove(entity: Entity) {
         this.detach(entity);
+        if (entity instanceof Mobile) {
+            this.dropMember(entity);
+        }
         entity.setArea(null);
     }
 
@@ -67,6 +70,12 @@ export abstract class PrivateArea extends Area {
             if (entity?.isNpc?.() === true) npcs.add(entity.getAsNpc());
         }
         for (const npc of npcs) {
+            // Player-owned follower pets outlive the instance (e.g. exiting a PoH or boss room)
+            // so they can teleport beside their owner outside rather than being despawned.
+            if (npc.isPet() && npc.getOwner()?.isRegistered?.() === true) {
+                this.remove(npc);
+                continue;
+            }
             for (let index = addQueue.indexOf(npc); index !== -1; index = addQueue.indexOf(npc)) {
                 addQueue.splice(index, 1);
             }

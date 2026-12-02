@@ -101,10 +101,10 @@ function bindWalk(event) {
 function raiseClone(fight) {
   const s = clonesSpec();
   // Personal visuals can occupy overlapping footprints, but a new clone must not
-  // rise at the same origin as another clone that has not finished disappearing.
+  // rise at the same origin as another clone that has not started disappearing.
   const available = s.directions.filter(offset => {
     const tile = Common.tileAt(fight.moon, offset);
-    return !fight.state.clones.some(clone => clone.npc?.isRegistered?.() && clone.npc.getLocation().equals(tile));
+    return !fight.state.clones.some(clone => clone.age < s.leaveAfter && clone.npc?.isRegistered?.() && clone.npc.getLocation().equals(tile));
   });
   if (!available.length) return;
   const direction = Common.pick(available);
@@ -160,8 +160,48 @@ function parry(fight, npc) {
   }
 }
 
-function clonesStop(fight) {
-  Pieces.clear(fight);
+/** Finish cosmetic tails after the phase; no strikes or parries survive the boundary. */
+function finishClones(fight, clones) {
+  const s = clonesSpec();
+  const pending = new Set(clones);
+  for (const clone of pending) {
+    fight.state.npcs?.delete(clone.npc);
+    (fight.finishingNpcs ??= new Set()).add(clone.npc);
+  }
+  const advance = () => {
+    for (const clone of pending) {
+      if (fight.ended || fight.killed || !Common.alive(fight.player) || !clone.npc?.isRegistered?.()
+          || !fight.finishingNpcs?.has(clone.npc) || clone.age >= s.removeAfter) {
+        Pieces.removeNpc(fight, clone.npc);
+        pending.delete(clone);
+        continue;
+      }
+      if (clone.age === s.leaveAfter) Common.animate(clone.npc, s.leaveAnim);
+      clone.age++;
+    }
+  };
+  // This is the first tick of the next phase (last spawn + 5 for the final clone).
+  advance();
+  if (!pending.size) return;
+  const { Task, TaskManager, World } = Common.core;
+  let processedCycle = World.getProcessCycle();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, null, false); }
+    execute() {
+      const cycle = World.getProcessCycle();
+      if (cycle === processedCycle) return;
+      processedCycle = cycle;
+      advance();
+      if (!pending.size) this.stop();
+    }
+  })());
+}
+
+function clonesStop(fight, completed = false) {
+  if (completed && !fight.ended && !fight.killed && Common.alive(fight.player)) {
+    finishClones(fight, fight.state.clones ?? []);
+    Pieces.clear(fight, { finishing: false });
+  } else Pieces.clear(fight);
   fight.state.clones = [];
   fight.state.bound = false;
   if (!fight.player.isRegistered()) return;

@@ -74,14 +74,15 @@ test("clone respects all three configured ticks before striking",t=>{
   assert.equal(hurt,1,"strike at spawn + attackAfter");
 });
 
-test("all fifteen clones spawn without reusing a still-visible position",t=>{
+test("all fifteen clones spawn without reusing a pre-departure position",t=>{
   const {fight}=enter(t);
   t.mock.method(Math,"random",()=>0);
   fight.startSpecial(Eclipse.clones,0);
   const seen=new Set();
   for(let o=0;o<=54;o++){
     fight.tickSpecial(Eclipse.clones,o);core.TaskManager.process();
-    const active=fight.state.clones.filter(c=>c.npc.isRegistered());
+    for(const c of fight.state.clones) seen.add(c.npc);
+    const active=fight.state.clones.filter(c=>c.age <= Common.data.specials.clones.leaveAfter && c.npc.isRegistered());
     const positions=active.map(c=>{seen.add(c.npc);const l=c.npc.getLocation();return `${l.getX()},${l.getY()}`;});
     assert.equal(new Set(positions).size,positions.length,`no repeated visible clone position at ${o}`);
   }
@@ -109,7 +110,6 @@ test("all fifteen normally delayed walk reactions counterattack and deliver dama
     fight.tickSpecial(Eclipse.clones,o);core.TaskManager.process();
     for(const clone of fight.state.clones)if(clone.age===2&&!reacted.has(clone.npc)) {
       const l=clone.npc.getLocation(),half=Math.floor(clone.npc.getSize()/2);
-      player.getCombat().reset();
       player.getMovementQueue().requestWalk(new core.Location(l.getX()+half,l.getY()+half,l.getZ()));
       reacted.add(clone.npc);
     }
@@ -156,4 +156,56 @@ test("parry preserves a clone the player explicitly selected", t => {
   for(let offset=11;offset<=13;offset++)fight.tickSpecial(Eclipse.clones,offset);
   assert.equal(player.getCombat().getTarget(),clone.npc);
   assert.equal(player.getInteractingMobile(),clone.npc);
+});
+
+test("a departing clone's origin is offered again, but striking clones still block it", t => {
+  const {fight} = enter(t);
+  fight.startSpecial(Eclipse.clones, 0);
+  let reused = false;
+  t.mock.method(Common, "pick", offered => {
+    const fading = fight.state.clones.find(c => c.age === Common.data.specials.clones.leaveAfter);
+    if (fading) {
+      const tile = fading.npc.getLocation();
+      const direction = offered.find(d => Common.tileAt(fight.moon, d).equals(tile));
+      assert.ok(direction, "the clone beginning to leave does not reserve its origin");
+      reused = true;
+      return direction;
+    }
+    return offered[0];
+  });
+  for (let offset = 0; offset <= 19; offset++) fight.tickSpecial(Eclipse.clones, offset);
+  assert.equal(reused, true);
+  const at = fight.state.clones.at(-1).npc.getLocation();
+  assert.ok(fight.state.clones.some(c => c !== fight.state.clones.at(-1) && c.npc.getLocation().equals(at)));
+});
+
+for (const endAt of [null, "logout", "death", "leave"]) test(`final clone completes its visual tail across phase boundary (${endAt ?? 'normal'})`, t => {
+  const {player, fight} = enter(t);
+  const spec = Common.data.specials.clones;
+  let cycle = 0;
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  const animations = [];
+  const animate = Common.animate;
+  t.mock.method(Common, "animate", (npc, id) => { if(npc?.__moonClone) animations.push({npc, id, cycle}); return animate(npc,id); });
+  fight.startSpecial(Eclipse.clones, 0);
+  for (cycle = 0; cycle <= 54; cycle++) { fight.tickSpecial(Eclipse.clones, cycle); core.TaskManager.process(); }
+  const clone = fight.state.clones.at(-1).npc;
+  assert.equal(animations.filter(a => a.npc === clone && a.id === spec.attackAnim)[0].cycle, 53);
+  fight.process({segment:{focus:5}, offset:0}); // cycle 55: phase boundary
+  assert.equal(clone.isRegistered(), true);
+  assert.equal(animations.filter(a => a.npc === clone && a.id === spec.leaveAnim)[0].cycle, 55);
+  core.TaskManager.process(); // task must not advance the tail twice on boundary tick
+  if(endAt) {
+    if(endAt === 'logout') player.setRegistered(false);
+    if(endAt === 'death') player.setHitpoints(0);
+    fight.end({quiet:true});
+    assert.equal(clone.isRegistered(), false, "fight end immediately removes detached pieces");
+    assert.equal(fight.finishingNpcs.size, 0);
+  }
+  cycle = 56; core.TaskManager.process();
+  assert.equal(clone.isRegistered(), !endAt, "normal tail survives until +7");
+  cycle = 57; core.TaskManager.process();
+  assert.equal(clone.isRegistered(), false, "removed at +7; never respawned by delayed task");
+  assert.equal(fight.finishingNpcs.size, 0);
+  assert.equal(animations.filter(a => a.npc === clone && a.id === spec.leaveAnim).length, 1);
 });

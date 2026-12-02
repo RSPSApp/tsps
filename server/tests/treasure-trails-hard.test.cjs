@@ -579,6 +579,8 @@ for(const [name,id,x,y,z,option,family] of [
     assert.equal(event.handled,false);
     assert.equal(f.state().completed,0);
   } finally {trail.step.family=originalFamily;}
+});
+
 test("a hard clue is only given a step in an area the league player has unlocked", () => {
   const f = fixture();
   const OPEN_AREA = 1, LOCKED_AREA = 7;

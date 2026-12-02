@@ -2498,13 +2498,26 @@ test("deed and npc-op: a sitting caique pecks on the fourth tick (Pet a Caique);
   assert.ok(done(f, "pet-xolo-in-civitas"), `the real StrayDogs pets it: ${f.messages}`);
 });
 
-test("npc-op: petting Frank in Darkmeyer answers 'You pet the bloodveld.' and completes Pet Frank (RSProx 1757 tick 897)", async (t) => {
+test("npc-op: petting Frank (Pet) plays the captured line, animation and sound, and completes Pet Frank (RSProx 3053 tick 1203, 1757 tick 897)", async (t) => {
   core.RegionManager.loadMapFiles(1666, 3136);
   const f = pactsCharacter(t);
   const frank = npcBeside(t, f, "Frank", "pet");
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  const sendSound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, loops, delay) => { sounds.push([id, loops, delay]); return sendSound(id, loops, delay); };
+  const said = [];
+  const forceChat = f.player.forceChat.bind(f.player);
+  f.player.forceChat = (text) => { said.push(text); return forceChat(text); };
+  const played = [];
+  const animate = f.player.performAnimation.bind(f.player);
+  f.player.performAnimation = (animation) => { played.push(animation.getId()); return animate(animation); };
   assert.ok(!done(f, "pet-frank"));
   await send(f, { type: "npc_option", index: frank.npc.getIndex(), clickType: frank.clickType }, 3);
   assert.ok(f.messages.some((message) => /You pet the bloodveld\./.test(message)), String(f.messages));
+  assert.deepEqual(said, ["Who's a good boy?"]);
+  assert.ok(sounds.some(([id, , delay]) => id === 312 && delay === 15), JSON.stringify(sounds));
+  assert.deepEqual(played, [core.CacheDefinitions.getSeqId("human_pickupfloor")]);
   assert.ok(done(f, "pet-frank"), `${f.messages}`);
 });
 

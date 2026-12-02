@@ -130,6 +130,16 @@ function open(player) {
   sender.sendInterfaceFlagsRange(CONFIRM_COMPONENT, -1, -1, 1 << 1);
 }
 
+/**
+ * Both ways into the shop go through the Bank PIN (Wiki: Events Reward Shop is in Category:Bank PIN protection;
+ * bank-pin.json guardShops "1481": "events-shop"): a locked PIN asks first, then reopens the shop.
+ */
+function openGuarded(player) {
+  const request = { player, feature: "events-shop", resume: () => open(player) };
+  api.emitCustomEvent("bank-pin:guard", request);
+  if (!request.locked) open(player);
+}
+
 function refuseTalk(player, reason) {
   const { NpcDialogue, StatementDialogue } = core;
   const lines = [new NpcDialogue(0, head(), LINES[reason])];
@@ -137,15 +147,35 @@ function refuseTalk(player, reason) {
   show(player, ...lines);
 }
 
-function explain(player, then) {
-  const { PlayerDialogue, NpcDialogue, StatementDialogue } = core;
+/** The explanation box: live sets the met varbit on the tick it appears (rsprox 1001397, t3303), which gives her Trade. */
+function meetingBox(index) {
+  return new (class extends core.StatementDialogue {
+    send(player) {
+      if (player.getAttribute(MET_ATTRIBUTE) !== true) {
+        player.setAttribute(MET_ATTRIBUTE, true);
+        sendMet(player);
+      }
+      super.send(player);
+    }
+  })(index, LINES.box);
+}
+
+/** "Yes please.", then the shop opens on its Continue (rsprox 1001397, t3307-t3308). */
+function yes(player, index = 0) {
+  return [new core.PlayerDialogue(index, LINES.yes), new core.ActionDialogue(index + 1, { execute: () => openGuarded(player) })];
+}
+
+function explain(player, then, first = false) {
+  const { PlayerDialogue, NpcDialogue } = core;
+  const start = first ? 1 : 0;
   show(player,
-    new PlayerDialogue(0, LINES.asking),
-    new NpcDialogue(1, head(), LINES.selling),
-    new PlayerDialogue(2, LINES.right),
-    new StatementDialogue(3, LINES.box),
-    new NpcDialogue(4, head(), LINES.again),
-    choose(5, player, then));
+    ...(first ? [new NpcDialogue(0, head(), LINES.greet)] : []),
+    new PlayerDialogue(start, LINES.asking),
+    new NpcDialogue(start + 1, head(), LINES.selling),
+    new PlayerDialogue(start + 2, LINES.right),
+    meetingBox(start + 3),
+    new NpcDialogue(start + 4, head(), LINES.again),
+    choose(start + 5, player, then));
 }
 
 function talk({ player }) {
@@ -155,24 +185,22 @@ function talk({ player }) {
     return true;
   }
   const { PlayerDialogue, NpcDialogue } = core;
-  const buy = [LINES.yes, () => open(player)];
+  const buy = [LINES.yes, () => show(player, ...yes(player))];
   const pass = [LINES.pass, () => show(player, new PlayerDialogue(0, LINES.pass), new NpcDialogue(1, head(), LINES.fair))];
   if (player.getAttribute(MET_ATTRIBUTE) === true) {
     show(player, new NpcDialogue(0, head(), LINES.greet),
       choose(1, player, [buy, [LINES.asking, () => explain(player, [buy, pass])], pass]));
     return true;
   }
-  // Her first meeting: she says what she sells, and Trade appears on her.
-  player.setAttribute(MET_ATTRIBUTE, true);
-  sendMet(player);
-  show(player, new NpcDialogue(0, head(), LINES.greet), choose(1, player, [[LINES.asking, () => explain(player, [buy, pass])], pass]));
+  // Her first meeting (rsprox 1001397): no menu, she explains what she sells; Trade appears when the box does.
+  explain(player, [buy, pass], true);
   return true;
 }
 
 function trade({ player }) {
   const reason = closed(player);
   if (reason) refuseTalk(player, reason);
-  else open(player);
+  else openGuarded(player);
   return true;
 }
 

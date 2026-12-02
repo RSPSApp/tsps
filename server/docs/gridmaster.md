@@ -76,7 +76,8 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Corrupted shark**: may be eaten under Tombs of Amascut's On a Diet.
 - **Nevet's Events Reward Shop** (plugins/world/EventsRewardShop.plugin.js): at the Grand
   Exchange, selling the cosmetics from the cache's event row for the Grid Points of the account's
-  Grid Master save, less what the main character spent.
+  Grid Master save, less what the main character spent. Trade and "Yes please." go through the Bank PIN (`events-shop`).
+  Her first meeting is rsprox 1001397's: no menu, the met varbit with the explanation box, and "Yes please." before the shop opens.
 - **Free-to-play worlds**: with the FreeToPlay plugin and `GridMaster:enabled`, the mode, leagues,
   diaries and item storage still load (`freeWorldPlugins`); members land, items and skills stay
   shut, which leaves the tiles the Wiki lists as free.

@@ -17,6 +17,9 @@ let members = true;
 /** The account's Grid Master save, as persistence would load it. */
 let gridSave = null;
 const loads = [];
+/** Custom events the shop emitted; a test may lock the Bank PIN by setting `pinLocked`. */
+const emitted = [];
+let pinLocked = false;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -28,16 +31,19 @@ before(async () => {
     DialogueChainBuilder: class { constructor() { this.chain = []; } add(...entries) { this.chain.push(...entries); return this; } },
     NpcDialogue: class { constructor(index, npc, text) { Object.assign(this, { index, npc, text }); } },
     PlayerDialogue: class { constructor(index, text) { this.index = index; this.text = text; } },
-    StatementDialogue: class { constructor(index, text) { this.index = index; this.text = text; } },
+    StatementDialogue: class { constructor(index, text) { this.index = index; this.text = text; } send(player) { player.sentBoxes?.push(this.text); } },
+    ActionDialogue: class { constructor(index, action) { this.index = index; this.action = action; } },
     OptionDialogue: class { constructor(index, action, ...options) { Object.assign(this, { index, action, options }); } setTitle() { return this; } },
   };
   Shop.register({
-    core, persistAttribute() {}, onServerStartup() {}, onPlayerLogin() {}, onNpcInteraction() {}, onInterfaceActionButton() {}, emitCustomEvent() {}, spawnNpc() {},
+    core, persistAttribute() {}, onServerStartup() {}, onPlayerLogin() {}, onNpcInteraction() {}, onInterfaceActionButton() {}, emitCustomEvent: (name, payload) => { emitted.push([name, payload]); if (name === "bank-pin:guard" && pinLocked) payload.locked = true; }, spawnNpc() {},
   });
 });
 
 beforeEach(() => {
   members = true;
+  pinLocked = false;
+  emitted.length = 0;
   loads.length = 0;
   gridSave = null;
 });
@@ -145,9 +151,11 @@ test("she sells only to a main character on a members' world", () => {
   }
 });
 
-test("the first talk sets the met varbit that gives her Trade option", () => {
+test("the first talk sets the met varbit that gives her Trade option, once her explanation box shows", () => {
   const player = fakePlayer();
   _test.talk({ player });
+  assert.notEqual(player.getAttribute(_test.MET_ATTRIBUTE), true);
+  player.shown[0].find((entry) => entry.text?.startsWith("You can only purchase")).send(player);
   assert.equal(player.getAttribute(_test.MET_ATTRIBUTE), true);
   assert.equal(player.sent.varbits.get(core.CacheDefinitions.getVarbitId("events_shop_owner_met")), 1);
 });
@@ -161,12 +169,15 @@ test("each of her chats keeps every line: chain indexes run 0, 1, 2, ...", () =>
   };
   _test.talk({ player });
   assert.equal(check()[0].text, "Hello! Looking to buy?");
-  check().at(-1).action.executeOption(1);
   check().at(-1).action.executeOption(2);
   check();
+  player.setAttribute(_test.MET_ATTRIBUTE, true);
   _test.talk({ player });
   assert.equal(check().length, 2);
-  check().at(-1).action.executeOption(2);
+  check().at(-1).action.executeOption(1);
+  check();
+  _test.talk({ player });
+  check().at(-1).action.executeOption(3);
   check();
 });
 
@@ -175,4 +186,44 @@ test("her chat box wears a head the cache names Nevet", () => {
   _test.talk({ player });
   const [greeting] = player.shown[0];
   assert.equal(core.CacheDefinitions.getNpc(greeting.npc).name, "Nevet");
+});
+
+test("her first meeting follows rsprox 1001397: no menu, the varbit with the box, then Yes please. before the shop", () => {
+  const player = fakePlayer();
+  _test.talk({ player });
+  const chain = player.shown[0];
+  assert.deepEqual(chain.map((entry) => entry.text ?? "(menu)").slice(0, 5), [
+    "Hello! Looking to buy?", "What are you selling?", "A selection of items for those who partake in variety! That said, be aware that I have little interest in coins...", "Right...",
+    "You can only purchase items from the Events Rewards Shop using Event Points. Event Points can only be earned within limited-time Events on separate worlds.",
+  ], "greeting, her question, the explanation, no menu in between");
+  assert.equal(player.getAttribute(_test.MET_ATTRIBUTE) !== true, true, "not met until the box shows");
+  player.sentBoxes = [];
+  chain[4].send(player);
+  assert.equal(player.getAttribute(_test.MET_ATTRIBUTE), true);
+  assert.equal(player.sent.varbits.get(core.CacheDefinitions.getVarbitId("events_shop_owner_met")), 1);
+  const menu = chain.at(-1);
+  assert.equal(chain.at(-2).text, "So, looking to buy?");
+  menu.action.executeOption(1);
+  const [said, open] = player.shown.at(-1);
+  assert.equal(said.text, "Yes please.");
+  assert.deepEqual(player.sent.subs, [], "the shop waits for the Continue");
+  open.action.execute();
+  assert.equal(player.sent.subs.length, 1);
+});
+
+test("both ways into the shop go through the Bank PIN, and a locked PIN keeps it shut", () => {
+  for (const open of [(player) => _test.trade({ player }), (player) => { _test.talk({ player }); player.shown.at(-1).at(-1).action.executeOption(1); player.shown.at(-1)[1].action.execute(); }]) {
+    pinLocked = true;
+    const locked = fakePlayer();
+    locked.setAttribute(_test.MET_ATTRIBUTE, true);
+    open(locked);
+    assert.equal(emitted.some(([name, request]) => name === "bank-pin:guard" && request.feature === "events-shop"), true);
+    assert.deepEqual(locked.sent.subs, [], "shut while the PIN is locked");
+    pinLocked = false;
+    emitted.length = 0;
+    const free = fakePlayer();
+    free.setAttribute(_test.MET_ATTRIBUTE, true);
+    open(free);
+    assert.equal(free.sent.subs.length, 1);
+  }
 });

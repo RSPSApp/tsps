@@ -650,10 +650,10 @@ module.exports = function registerFightArenaQuest(api) {
     }
   }
 
-  /** Secrets of the North owns the barman's 100-coin branch at its stages 3-5. */
+  /** Secrets of the North owns the barman's 100-coin branch while its Evelot trail runs (varbit sotn 14-24). */
   function secretsOfTheNorthOwnsBarman(player) {
     const stage = Number(player.getAttribute("quest.secrets_of_the_north.stage")) || 0;
-    return stage >= 3 && stage <= 5;
+    return stage >= 14 && stage <= 24;
   }
 
   /** The Khazard barman's Fight Arena branch is unreachable through the index. */

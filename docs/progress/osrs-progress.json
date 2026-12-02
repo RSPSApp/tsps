@@ -2526,7 +2526,8 @@
             "server/tests/thieving-pickpocket.test.cjs",
             "server/tests/thieving-tower-of-life-builders.test.cjs",
             "server/tests/thieving-digsite-student.test.cjs",
-            "docs/thieving.md"
+            "docs/thieving.md",
+            "server/tests/thieving-movario.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1493 pickpocket, stall and loot lines and NPC names from captures.",
@@ -2544,7 +2545,8 @@
             "2026-11-24, main 74609edfe: Stealing valuables (House Robbery) in Civitas illa Fortis and urchins distracting Wealthy citizens (https://github.com/RSPSApp/tsps/pull/5541, https://github.com/RSPSApp/tsps/pull/5503); Tourists and Salvagers pickpocket and Varlamore citizens resolve to man or woman (https://github.com/RSPSApp/tsps/pull/5478); Dorgesh-Kaan average and rich chests, the Dark Chest, the Isle of Souls Dungeon chest and previously silent lock-pick doors and Picklock chests now open (https://github.com/RSPSApp/tsps/pull/5414, https://github.com/RSPSApp/tsps/pull/4873, https://github.com/RSPSApp/tsps/pull/5393, https://github.com/RSPSApp/tsps/pull/4806, https://github.com/RSPSApp/tsps/pull/5795, https://github.com/RSPSApp/tsps/pull/5579); the H.A.M. trapdoor numbs fingers (https://github.com/RSPSApp/tsps/pull/4523, https://github.com/RSPSApp/tsps/pull/4553, https://github.com/RSPSApp/tsps/pull/5502); pickpocket loot tracker, level box, spam stun line, Wiki Paladin/Gnome charts, dodgy necklace/gloves of silence Check, the baker's stall in the loot tracker, Desert Phoenix Grab-feather and runes into the rune pouch (https://github.com/RSPSApp/tsps/pull/4990, https://github.com/RSPSApp/tsps/pull/4541, https://github.com/RSPSApp/tsps/pull/5044, https://github.com/RSPSApp/tsps/pull/5887, https://github.com/RSPSApp/tsps/pull/5534, https://github.com/RSPSApp/tsps/pull/4653). Verified by server/tests/thieving-pickpocket.test.cjs, server/tests/thieving-house-robbery-crew.test.cjs, server/tests/thieving-picklock-chests.test.cjs, docs/thieving.md and docs/stealing-valuables.md. Existing task statuses are otherwise unchanged.",
             "2026-11-30: Hengel, Anja, the Drunken man, Cuffs, Narf, Rusty and Jeff pickpocket as a man (their Wiki pages: level 1, 8 XP, 3 coins), named \"the man\", and Anja \"the woman\" (Ours: no capture; after the cache's Man and Woman NPC categories). Verified by server/tests/thieving-pickpocket.test.cjs and docs/thieving.md.",
             "2026-11-30: the Tower of Life builders ('Black-eye', 'Gummy', 'No fingers' and 'The Guns') give a triangle sandwich and 8 XP (Wiki), never doubled by the rogue outfit; 'No fingers' keeps giving his boots while the quest wants them. Verified by server/tests/thieving-tower-of-life-builders.test.cjs and docs/thieving.md.",
-            "2026-11-30: after The Dig Site the female student gives a teddy and no XP, as rsprox 3228 records it: no attempt line, no loot tracker entry, itdigsiteteddy set, and a message box refusal with a teddy carried. Verified by server/tests/thieving-digsite-student.test.cjs and docs/thieving.md."
+            "2026-11-30: after The Dig Site the female student gives a teddy and no XP, as rsprox 3228 records it: no attempt line, no loot tracker entry, itdigsiteteddy set, and a message box refusal with a teddy carried. Verified by server/tests/thieving-digsite-student.test.cjs and docs/thieving.md.",
+            "2026-12-01: Movario gives a pendant of Lucien and no XP (Wiki: Movario), with the lines, animation and sound of rsprox 1843; on a failure his bodyguard Darve strikes (Wiki: Darve; the new 'catcher' field) and nobody says anything. docs/thieving.md item 14 lists what is Ours."
           ],
           "taskDetails": [
             {
@@ -13009,7 +13011,9 @@
           "wiki": "https://oldschool.runescape.wiki/w/Scrambled!",
           "implementedIn": [
             "server/plugins/quests/quests/Scrambled.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/quests/Scenes.Scrambled.js",
+            "server/plugins/quests/quests/Names.Scrambled.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Scrambled.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -13017,7 +13021,8 @@
             "The 'Scrambled!' page in npc-dialogues.json carries 46 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
             "Varlamore (Tal Teklan, Tal Teok, the Dragon Nest) is not modelled yet; state the Varlamore area dependency explicitly. The egg-assembly puzzle needs a registerCustomInterface, not new core code.",
             "Main 8403b60db (4 November 2026): #2073 — Quests: audit the five after Current Affairs. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
-            "2026-11-24, main 74609edfe: Saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805) and the start/chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5639, https://github.com/RSPSApp/tsps/pull/5548). Verified by server/tests/remaining-reef-scrambled-parity.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Saw steps accept Amy's and the crystal saw (https://github.com/RSPSApp/tsps/pull/5805) and the start/chat links follow the chatbox background (https://github.com/RSPSApp/tsps/pull/5639, https://github.com/RSPSApp/tsps/pull/5548). Verified by server/tests/remaining-reef-scrambled-parity.test.cjs, server/tests/qh728-q083.test.cjs, server/tests/saw-tool-checks.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01, fix/scrambled-capture-parity (base e6966ec8a): rebuilt against RSProx database recordings 3072 and 1106. Alan, the egg, the three helpers and the set-up eggs are now the cache's per-player varbit NPCs (the world had spawned silent cutscene forms, and the plugin added copies). The egg-fall, judging and ending cutscenes, the hand-over fades, timed cart, whetstone, axe and damiana work, egg guardians, the shifting egg name, the pet egg pickup and the captured tile for Alan's bones are implemented. Verification: server/tests/remaining-reef-scrambled-parity.test.cjs and a native playthrough recorded in docs/quests/scrambled/README.md. Remaining: King's direct-talk greeting needs the dialogue dumper correction imported."
           ],
           "taskDetails": [
             {
@@ -20776,7 +20781,8 @@
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - Revision 241's multi-NPC parents leave several world spawns nameless with no options in this cache (the mansion guard 1200, the world Clivet 1206, the Weiss My Arm/Snowflake spawns), so the quest spawns its own copies of the resolved ids (Guard 12045, Clivet 12049 via Hazeel Cult, Snowflake 8431, My Arm 8411) per player while they are needed. My Arm 8411 is still swallowed by MakingFriendsWithMyArm's Talk-to handler for post-quest players (it marks the event handled before this plugin's handler runs), so the Weiss information beat is played through the spawned Snowflake, whose wiki variant is the same paired Snowflake/My Arm conversation. Reported as a shared-code gap. - The cache's maps predate the 2023 mansion/dungeon revamp, so the quest objects are registered at the wiki's own tiles (trail barrels/boulders/ bushes/stump, mansion crime scene, kitchen false wall) or on top of the dungeon's decorative locs (barrel, crates, tables, chests, braziers, pillar, lever), replacing them with the interactive ids. The mansion crime scene and the kitchen passage are approximated with the mapped cellar and upstairs bedroom: no attic/hidden-room map exists, so the passage moves the player within the room and the \"hidden room\" is the mirrored corner of the same map square. - No cutscenes, instancing or music: the stage directions set stage, spawn NPCs and teleport, and the transcript lines play in the chatbox. - Combat is real NPC kills (Evelot 12046, Assassin 12062, Strange Creature 12073: 12061/12063 have no Attack option in this cache) but their specials (Evelot's prayer drain, the assassin's smoke bombs and the creature's phases) are not scripted. - The dungeon puzzles are simplified: the direction lock accepts the letter+map, the BLOOD lock accepts Duke note+strange list+strange cipher, the braziers must be lit NW, SE, NE, SW in order and the 7402/icy-chest step needs the settlements note+map. The lock interfaces themselves are not simulated.",
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
-            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Verified by server/tests/quest-start-link-colour-batch5.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Verified by server/tests/quest-start-link-colour-batch5.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01, branch fix/secrets-of-the-north-capture-parity: replayed against RSProx recording 1694. Live stage values, instances and cutscenes, the Evelot, assassin and Strange Creature fights, the puzzle interfaces and the dungeon are implemented; the earlier implementation limits above no longer apply. Verified by server/tests/remaining-north-parity.test.cjs and docs/quests/secrets-of-the-north/README.md. Its dialogue export fixes (Hazeel Cult side lines, disguised speakers, the report menu and the guard's asked-again line) are in osrsreboxed-db#180, imported here. Remaining: estimated creature switch thresholds, Evelot prayer drain and assassin timing."
           ],
           "taskDetails": [
             {
@@ -21486,12 +21492,15 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/WhileGuthixSleeps.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
-            "server/docs/quests-196-playthrough.md"
+            "server/docs/quests-196-playthrough.md",
+            "server/tests/movario-darve.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "PR #558 implements the remaining finales with earned-route/component playthrough evidence; see server/docs/quests-196-playthrough.md. The recorded checks include disclosed fixtures and checkpoints, not seven fresh-account end-to-end runs.",
-            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The broav's dirty-shirt scent plays as recorded (https://github.com/RSPSApp/tsps/pull/4590). Verified by server/tests/qh728-q126.test.cjs, server/tests/quest-plugins.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-01: Movario and Darve appear in Dorgesh-Kaan once Temple of Ikov is complete and leave on Thaerisk's Fight Arena line; at the Chasm of Tears rim the rope shows from \"I can work with that. I'll head over there right away.\" until \"Is the Stone.\". The plugin sends wgs_movario_vis (varbit 10809) as rsprox 1441, 1694, 1696, 1698 and 1843 record it (docs/quests/while-guthix-sleeps/README.md). Verified by server/tests/movario-darve.test.cjs.",
+            "2026-12-01: Movario's and Darve's pendant option shows only while the pendant of Lucien is worn, and its (Charm) option only with the Ring of Charos(a) worn too, as their transcripts' conditions say. Verified by server/tests/movario-darve.test.cjs."
           ],
           "taskDetails": [
             {
@@ -45501,7 +45510,8 @@
             "server/tests/npc-examines.test.cjs",
             "server/plugins/npcs/NpcChatter.plugin.js",
             "server/data/definitions/npc-captured-chatter.json",
-            "server/tests/npc-chatter.test.cjs"
+            "server/tests/npc-chatter.test.cjs",
+            "server/tests/npc-dialogue-wiki-notes.test.cjs"
           ],
           "devNotes": [
             "Main 21a2a1daa: #1087 provides canonical multi-speaker/overhead dispatch with strict player/actor/area ownership, continuation-safe condition/jump handling and cancellation cleanup. Missing or unplayable transcripts log one clear warning per NPC name.",
@@ -45511,7 +45521,8 @@
             "Main 3b61a15a8 (6 November 2026): #2229 NPCs: bound aggression and pursuit to the spawn's aggression range; #2302 fix: end Jorral contact explanations at their follow-up menu; #2431 Items: Implement Mithril seed planting; #2677 Keep transcripts going when an overhead speaker is out of view; #2708 Allow iron arrows with basic bows and sync ammo pickup settings. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4321 Freeze resistance: read the Wiki's per-NPC value. #3627 Archers: draw the arrow on the bow and fire the captured arrow tier.",
             "2026-11-24, main 74609edfe: every message box now logs its text to the chat as it opens (https://github.com/RSPSApp/tsps/pull/5171), a line's speaker_ids pick its chathead (https://github.com/RSPSApp/tsps/pull/5827), transcripts answer skill-level conditions (https://github.com/RSPSApp/tsps/pull/4454), back options return to their menu (https://github.com/RSPSApp/tsps/pull/6001), same-as-above jumps and counted randoms play correctly (https://github.com/RSPSApp/tsps/pull/5832, https://github.com/RSPSApp/tsps/pull/5940, https://github.com/RSPSApp/tsps/pull/5582), and an unanswered sibling after a true branch never plays (https://github.com/RSPSApp/tsps/pull/5550). Verified by server/tests/npc-dialogues.test.cjs and server/tests/dialogue-chat-history.test.cjs. Existing task statuses are otherwise unchanged.",
-            "2026-11-24, branch feat/npc-chatter: NPCs say their ambient overhead lines on their own (server/plugins/npcs/NpcChatter.plugin.js) - ducks, sheep, cows, the Grand Exchange experts, town criers, the Theatre of Blood orators and about 140 other NPCs, with the line set, spacing, animation and area sound from rsprox captures (server/data/definitions/npc-captured-chatter.json, generated); Goblin Village's red and green goblins now fight each other and shout as they do. Verified by server/tests/npc-chatter.test.cjs and server/tests/npc-rivalries.test.cjs; docs/npc-chatter.md. Lines live sends on a trigger (spawning, being attacked, a player approaching) are not played yet. Existing task statuses are unchanged."
+            "2026-11-24, branch feat/npc-chatter: NPCs say their ambient overhead lines on their own (server/plugins/npcs/NpcChatter.plugin.js) - ducks, sheep, cows, the Grand Exchange experts, town criers, the Theatre of Blood orators and about 140 other NPCs, with the line set, spacing, animation and area sound from rsprox captures (server/data/definitions/npc-captured-chatter.json, generated); Goblin Village's red and green goblins now fight each other and shout as they do. Verified by server/tests/npc-chatter.test.cjs and server/tests/npc-rivalries.test.cjs; docs/npc-chatter.md. Lines live sends on a trigger (spawning, being attacked, a player approaching) are not played yet. Existing task statuses are unchanged.",
+            "2026-12-01: the transcripts' \"Note\" lines, which annotate the Wiki page (\"Talking to Movario or Darve yields the following conversation:\"), are no longer spoken: NpcDialogues.plugin.js skips them. Verified by server/tests/npc-dialogue-wiki-notes.test.cjs."
           ],
           "taskDetails": [
             {

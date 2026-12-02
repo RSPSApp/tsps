@@ -35,6 +35,8 @@ const WIKI_CHART = {
     builder: [180, 240],
     // Student: the female student's chart (labelled "Katarina pickpocket chance").
     student: [100, 240],
+    // Wiki (Movario 15360514).
+    movario: [88, 240],
 };
 /** The Wiki has no chart for these: each uses the one its `estimatedFrom` names. */
 const ESTIMATED_CHART = {
@@ -285,16 +287,18 @@ function attempt(t, { name = 'Man', npcId = 0, random = 0, who = player({ level:
 // base is the table's own: the player's level comes off once, in Pets.
 test("Rocky: each target's petBase is the Wiki's base, with no NPC level taken off it", () => {
     const special = { watchman: 134625, paladin: 127056, gnome: 108718, hero: 99175, vyre: 99175, elf_lletya: 99175, elf_prifddinas: 99175, tzhaar_hur: 176743 };
-    for (const t of DATA.targets) assert.equal(t.petBase, special[t.key] ?? 257211, t.key);
+    // Wiki (Rocky 15352783): Movario isn't on his list.
+    const none = new Set(['movario']);
+    for (const t of DATA.targets) assert.equal(t.petBase, none.has(t.key) ? undefined : special[t.key] ?? 257211, t.key);
 });
 
 test('the data file: every target is complete, its rates add up, and no NPC is claimed twice', () => {
     const { rateOf } = Pickpocket._test;
     const claimed = new Set();
     for (const t of DATA.targets) {
-        // Wiki (Student): the female student gives no xp; rsprox 3228 sends no Thieving stat.
-        assert.ok(t.level >= 1 && (t.xp > 0 || (t.key === 'student' && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
-        assert.ok(t.petBase > 0, `${t.key} pet rate`);
+        // Wiki (Student, Movario): the female student and Movario give no xp; rsprox 3228 and 1843 send no Thieving stat.
+        assert.ok(t.level >= 1 && (t.xp > 0 || (['student', 'movario'].includes(t.key) && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
+        assert.ok(t.petBase > 0 || t.key === 'movario', `${t.key} pet rate`);
         for (const farming of [1, 99]) {
             const rate = (e) => (e.farmingRate ? e.farmingRate.base + e.farmingRate.perLevel * Math.min(85, farming) : rateOf(e.rate));
             const sum = (t.table ?? []).reduce((total, e) => total + rate(e), 0);

@@ -129,3 +129,8 @@ for the lines the Wiki lacks, the chathead animations, the count prompt and the 
   most he can make, and the count prompt "How many do you want? (0 - N)" follows; 0 gets "Alright, now where was
   I..." and makes none.
 - The materials go and the spheres come as the item box opens, after "Excellent! Now, just a minute...".
+
+Oldak's free trip to the Goblin Cave during Land of the Goblins plays the same animation, spot animation and sound,
+with Zanik (rsprox 1694 rev 226, landing at 2610,9807 on the 11th tick, the sound sent again without its delay); the
+paid one, "Can you teleport me to the temple again?", costs the same materials, paid on "Okay."
+(Transcript:Land of the Goblins). It gives no sphere to keep.

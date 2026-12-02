@@ -727,6 +727,36 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
+for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"]]) {
+  test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
+    mockScenery(t);
+    farmingRandom();
+    const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+    assert.ok(patch, `a ${type} patch`);
+    const { player, state } = onlineFarmer(t, `auto${type}`, OVERGROWN, patch, "league", 5);
+    const seed = Data.itemId(seedName), produce = Data.itemId(produceName);
+    depositSeeds(player, seed, 3);
+    const ultra = Data.itemId("Ultracompost");
+    player.getInventory().add(new Item(ultra), false);
+    farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+      itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
+    for (let i = 0; i < 2; i++) Patches.tick();
+    plant(player, patch, seed);
+    assert.equal(state.status, "growing", "manual seed planting completed");
+    const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
+    const xp = player.getSkillManager().getExperience(Skill.FARMING);
+    Patches.advanceTime({ player, ms: 14 * 24 * 60 * 60 * 1000, handledBy: [] });
+    const next = farm.patches[Data.patchKey(patch)];
+    assert.notEqual(next, state, "a new planting");
+    assert.equal(next.crop, state.crop);
+    assert.equal(next.status, "growing", "replanted");
+    assert.equal(next.compost, 3, "with ultracompost");
+    assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
+    assert.ok(bankAmount(player, produce) > 0, "the pick went to the bank");
+    assert.ok(player.getSkillManager().getExperience(Skill.FARMING) > xp, "harvest experience");
+  });
+}
+
 test("Overgrown: a vine patch with saltpetre is harvested into the bank and replanted with saltpetre, banked or not", (t) => {
   mockScenery(t);
   farmingRandom();
@@ -1306,8 +1336,7 @@ test("Pocket Kingdom: a long absence pays up to the 30-day window's end, never l
 });
 
 /** onlineHerb for any crop picked from its patch: ultracompost, the crop's own seeds, `spare` more in the vault. */
-function onlineCrop(t, name, type, seedName, spare) {
-  const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+function onlineCrop(t, name, type, seedName, spare, patch = Data.CACHE.patches.find((entry) => entry.type === type)) {
   const { player, state } = onlineFarmer(t, name, OVERGROWN, patch);
   const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
   const seed = Data.itemId(seedName), crop = Data.SEEDS.get(seed);
@@ -1373,10 +1402,12 @@ test("Overgrown: a flower is one pick of its yield, with one pick's experience, 
   }
 });
 
-test("Overgrown: a bush, whose health is checked first, is still left to the player", (t) => {
+test("Overgrown: a Farming Guild contract for a crop with a health check completes too", (t) => {
   mockScenery(t);
   farmingRandom();
-  const bush = onlineCrop(t, "autobush", "BUSH", "Redberry seed", 1);
+  const guild = Data.CACHE.patches.find(p => p.type === "BUSH" && p.x >= 1216 && p.x <= 1279 && p.y >= 3712 && p.y <= 3775 && p.z === 0);
+  const bush = onlineCrop(t, "guildbush", "BUSH", "Redberry seed", 1, guild);
+  bush.farm.contract = { crop: "REDBERRIES", complete: false };
   bush.mature();
-  assert.deepEqual([bush.banked(), bush.farm.vault[bush.seed], bush.now().crop], [0, 1, "REDBERRIES"]);
+  assert.equal(bush.farm.contract.complete, true);
 });

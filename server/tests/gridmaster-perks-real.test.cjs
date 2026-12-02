@@ -84,10 +84,19 @@ test("Bottomless Brew: a drunk Saradomin brew keeps its dose, an ale is used up,
   assert.notEqual(drink(plain, I.SARADOMIN_BREW_4_), I.SARADOMIN_BREW_4_, "no perk, no kept dose");
 });
 
-test("Bottomless Brew: an Overload (+) drunk inside the Chambers of Xeric keeps its dose", (t) => {
-  const f = character(t, "Bottomless Brew");
-  inRaid(t, f.p);
-  assert.equal(drink(f, I.OVERLOAD_4__5), I.OVERLOAD_4__5);
+test("Bottomless Brew: an Overload (+) drunk inside the Chambers of Xeric keeps its dose, and is used up without the perk", (t) => {
+  // A new Player has 10 Hitpoints and an overload needs more than 50, so raise them or nothing is drunk.
+  const drunk = (f) => {
+    f.p.getSkillManager().setMaxLevels(PluginManager.getCoreApi().Skill.HITPOINTS, 99, false).setCurrentLevels(PluginManager.getCoreApi().Skill.HITPOINTS, 99, false);
+    inRaid(t, f.p);
+    return drink(f, I.OVERLOAD_4__5);
+  };
+  const perk = character(t, "Bottomless Brew");
+  assert.equal(drunk(perk), I.OVERLOAD_4__5);
+  assert.deepEqual(perk.out, ["spam: You drink some of your strong overload potion.", "spam: Bottomless Brew prevents your potion from being consumed."]);
+  const plain = character(t);
+  assert.notEqual(drunk(plain), I.OVERLOAD_4__5, "no perk, a dose is taken");
+  assert.deepEqual(plain.out, ["spam: You drink some of your strong overload potion.", "spam: You have 3 doses of potion left."]);
 });
 
 test("Bottomless Brew: Wintertodt's rejuvenation potion keeps its dose and shows the kept line", (t) => {

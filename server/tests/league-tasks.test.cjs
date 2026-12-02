@@ -675,7 +675,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.equal(trigger("steal-from-the-fortis-spice-stall"), undefined, "no loc of that name");
   emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Cake") });
   assert.ok(!completed(doer).includes("steal-some-bread"), "another item from the stall");
-  emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Bread") });
+  emit("thieving:success", { player: doer, method: "stall", stall: "Baker's stall", itemId: itemId("Bread") });
   assert.ok(completed(doer).includes("steal-some-bread"));
 
   // Fields: the plant picked; several crops each that many; a minigame's sq'irk is none, a ground item picked up is a take.

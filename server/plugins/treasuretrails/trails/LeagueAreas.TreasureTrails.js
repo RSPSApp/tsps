@@ -61,4 +61,10 @@ function openSteps(player, steps) {
   return allowed.length ? allowed : steps;
 }
 
-module.exports = { init, unlockedAreas, open, openSteps };
+/** Whether any of the steps is open to the player: when none is, a league player is refused a new trail. */
+function anyOpen(player, steps) {
+  const unlocked = unlockedAreas(player) ?? [];
+  return steps.some(step => open(player, step.location, unlocked));
+}
+
+module.exports = { init, unlockedAreas, open, openSteps, anyOpen };

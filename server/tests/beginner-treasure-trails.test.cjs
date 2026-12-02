@@ -494,3 +494,52 @@ test("Twisted League clues only give steps inside Kourend (the league's clue are
     assert.ok(Runtime.data().byRow.get(state.row).location.x < 3000, `step ${state.row} is outside Kourend`);
   }
 });
+
+// A league character with no open area: no beginner step is open, so the scroll box is refused and kept (rec 1107, tick 1712).
+function lockedEverywhere(f) {
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = 7; query.key = "karamja"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = []; });
+}
+
+test("a league character with no open beginner step is refused the scroll box and keeps it", () => {
+  const f = fixture();
+  lockedEverywhere(f);
+  const check = { player: f.player, tier: "beginner", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", check);
+  assert.equal(check.allowed, false);
+  assert.equal(Runtime.NO_OPEN_STEPS, "You need to unlock more regions to do any Beginner clue steps.");
+  const main = { player: f.player, tier: "beginner", allowed: true };
+  const unlocked = fixture();
+  unlocked.api.emitCustomEvent("treasure-trails:box-check", main);
+  assert.equal(main.allowed, true, "a main character is never refused");
+  const easy = { player: f.player, tier: "easy", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", easy);
+  assert.equal(easy.allowed, true, "other tiers are not this rule");
+});
+
+test("beginner advance gives the next step inside an unlocked area and counts the finished one", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const trail = f.place(Runtime.data().steps.find(step => step.location.x >= 3200), 2);
+  assert.equal(Runtime.advance(f.player, trail), true);
+  const after = f.items[0].getMetaValue(Runtime.TRAIL_META);
+  assert.equal(after.completed, 1);
+  assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200, `step ${after.row} is in a locked area`);
+});
+
+test("beginner Hot/Cold targets are only in unlocked areas for a league character", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const hot = Runtime.data().hotcold;
+  assert.ok(hot.some(target => target.location.x < 3200) && hot.some(target => target.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const state = Runtime.stateOf(new core.Item(23182, 1), f.player);
+    const target = hot.find(entry => entry.row === state.hotcold);
+    if (target) assert.ok(target.location.x >= 3200, `hot/cold target ${state.hotcold} is in a locked area`);
+  }
+});

@@ -134,6 +134,17 @@ function advance(player, snapshot, words = {}) {
   return true;
 }
 
+// Rec 1107 (tick 1712): a league character with no open step is told so, and the box stays shut.
+const NO_OPEN_STEPS = "You need to unlock more regions to do any Beginner clue steps.";
+
+/** `treasure-trails:box-check` for a scroll box: a league character with no open step keeps the box. */
+function canOpenBox(request) {
+  if (request.tier !== "beginner" || !request.player) return;
+  if (League.anyOpen(request.player, data().steps)) return;
+  request.allowed = false;
+  itemBox(request.player, data().box, NO_OPEN_STEPS);
+}
+
 function dialogue(player, npcId, lines, onEnd) {
   const chain = new core.DialogueChainBuilder();
   lines.forEach((text, index) => chain.add(new core.NpcDialogue(index, npcId, text)));
@@ -350,6 +361,7 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api.persistAttribute(COMPLETED_ATTRIBUTE, 0);
   for (const tier of TIERS) api.persistAttribute(completedAttribute(tier), 0);
   api.onItemAction("Clue scroll (beginner)", { Read: read, "Check steps": checkSteps });
+  api.onCustomEvent("treasure-trails:box-check", canOpenBox);
   api.onItemAction("Strange device", { Feel: feel });
   api.onBeforeNpcInteraction(talk);
   api.onCanUseItem(dig);
@@ -362,4 +374,4 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api.onInterfaceActionButton((203 << 16) | 1, close);
 };
 
-Object.assign(module.exports, { TRAIL_META, COMPLETED_ATTRIBUTE, data, trailLength: length, stateOf, trails, read, checkSteps, advance, talk, dig, emote, feel, temperature, reading, feelSound, playFeelSound, emoteReady, restore, categoryCount, canEmote });
+Object.assign(module.exports, { TRAIL_META, COMPLETED_ATTRIBUTE, NO_OPEN_STEPS, data, trailLength: length, stateOf, trails, read, checkSteps, advance, canOpenBox, talk, dig, emote, feel, temperature, reading, feelSound, playFeelSound, emoteReady, restore, categoryCount, canEmote });

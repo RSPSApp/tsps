@@ -173,6 +173,10 @@ function openBox(event) {
   const item = clicked(event), type = item && classify(item.getId());
   if (type?.form !== "Scroll box") return false;
   if (type.tier !== "beginner" && !core.WorldDefinition.isMembersWorld()) return true;
+  // Content may refuse a box (a league character with no open beginner step): it stays shut, and says why itself.
+  const check = { player: event.player, tier: type.tier, allowed: true };
+  api.emitCustomEvent("treasure-trails:box-check", check);
+  if (!check.allowed) return true;
   if (ownsActiveClue(event.player, type.tier)) {
     event.player.sendMessage("The clue box refuses to open - you already have a clue.");
     return true;

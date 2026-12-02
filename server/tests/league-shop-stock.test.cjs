@@ -130,6 +130,11 @@ test("Demonic Pacts adds its shop stock at the published quantities and normal p
     ]],
     ["Arcuani's Archery Supplies", [[I.BRONZE_KNIFE, 2000, 1], [I.IRON_KNIFE, 1000, 3], [I.STEEL_KNIFE, 800, 11]]],
     ["Slayer Equipment (shop)", [[I.ELEMENTAL_SHIELD, 50, 20], [I.ANTI_DRAGON_SHIELD, 50, 20]]],
+    ["Fortis General Store", [[I.PESTLE_AND_MORTAR, 10, 5], [I.BOX_TRAP, 5, 41], [I.BIRD_SNARE, 5, 6]]],
+    ["Outer Fortis General Store", [[I.PESTLE_AND_MORTAR, 10, 5], [I.BOX_TRAP, 5, 41], [I.BIRD_SNARE, 5, 6]]],
+    ["Auburnvale General Store", [[I.FISHING_ROD, 5, 6]]],
+    ["General Store (Canifis)", [[I.BLOOD_TALISMAN, 1, 8]]],
+    ["Aemad's Adventuring Supplies.", [[I.WRATH_TALISMAN, 1, 5], [I.RAW_CAVE_EEL, 100, 19]]],
   ];
   const league = character(t, "league");
   const main = character(t, "main");

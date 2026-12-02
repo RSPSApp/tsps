@@ -136,7 +136,12 @@
     "make-some-flour": {"kind": "deed", "event": "windmill:flour-collected"},
     "open-1-grubby-chest": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 1},
     "open-15-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 15},
-    "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
+    "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30},
+    "pick-wheat-in-catherby": {"kind": "deed", "event": "world:picked", "where": {"plant": "Wheat", "region": 11318}, "count": 1},
+    "take-a-carpet-ride-from-pollnivneach-to-sophanem": {"kind": "deed", "event": "magic-carpets:arrived", "where": {"from": "pollnivneach-south", "to": "sophanem"}, "count": 1},
+    "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
+    "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "5": {
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
@@ -333,7 +338,13 @@
     "open-1-grubby-chest": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 1},
     "open-1-zombie-pirate-locker": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 1},
     "open-15-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 15},
-    "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
+    "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50},
+    "pick-wheat-in-catherby": {"kind": "deed", "event": "world:picked", "where": {"plant": "Wheat", "region": 11318}, "count": 1},
+    "take-a-carpet-ride-from-pollnivneach-to-sophanem": {"kind": "deed", "event": "magic-carpets:arrived", "where": {"from": "pollnivneach-south", "to": "sophanem"}, "count": 1},
+    "redeem-50-wilderness-agility-tickets": {"kind": "deed", "event": "agility-dispenser:tickets-redeemed", "atLeast": {"count": 50}, "count": 1},
+    "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
+    "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
     "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
@@ -602,6 +613,12 @@
     "open-25-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 25},
     "open-1-zombie-pirate-locker": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 1},
     "open-15-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 15},
-    "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
+    "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50},
+    "pick-wheat-in-catherby": {"kind": "deed", "event": "world:picked", "where": {"plant": "Wheat", "region": 11318}, "count": 1},
+    "take-a-carpet-ride-from-pollnivneach-to-sophanem": {"kind": "deed", "event": "magic-carpets:arrived", "where": {"from": "pollnivneach-south", "to": "sophanem"}, "count": 1},
+    "redeem-50-wilderness-agility-tickets": {"kind": "deed", "event": "agility-dispenser:tickets-redeemed", "atLeast": {"count": 50}, "count": 1},
+    "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
+    "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   }
 }

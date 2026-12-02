@@ -523,11 +523,16 @@ test("beginner advance gives the next step inside an unlocked area and counts th
   f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
   f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
   f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
-  const trail = f.place(Runtime.data().steps.find(step => step.location.x >= 3200), 2);
-  assert.equal(Runtime.advance(f.player, trail), true);
-  const after = f.items[0].getMetaValue(Runtime.TRAIL_META);
-  assert.equal(after.completed, 1);
-  assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200, `step ${after.row} is in a locked area`);
+  const open = Runtime.data().steps.find(step => step.location.x >= 3200);
+  assert.ok(Runtime.data().steps.some(step => step.location.x < 3200), "locked steps exist to be wrongly rolled");
+  // One roll hits a locked step about half the time without the filter, so roll many (as the master nextItem test does).
+  for (let i = 0; i < 100; i++) {
+    const trail = f.place(open, 2);
+    assert.equal(Runtime.advance(f.player, trail), true);
+    const after = f.items[0].getMetaValue(Runtime.TRAIL_META);
+    if (i === 0) assert.equal(after.completed, 1);
+    assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200, `step ${after.row} is in a locked area (roll ${i})`);
+  }
 });
 
 test("beginner Hot/Cold targets are only in unlocked areas for a league character", () => {

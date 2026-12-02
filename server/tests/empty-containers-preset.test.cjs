@@ -43,3 +43,17 @@ test("a preset bucket of water empties to a preset bucket; a plain one empties p
   assert.equal(second?.getId(), I.BUCKET);
   assert.equal(second.isPresetItem(), false, "a plain bucket empties plain");
 });
+
+test("damiana water and damiana tea empty back to a bowl (Scrambled!)", (t) => {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(8944); p.setUsername("empty8944"); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  t.after(() => p.setRegistered(false));
+  p.getInventory().setItem(0, new core.Item(I.DAMIANA_WATER, 1));
+  p.getInventory().setItem(1, new core.Item(I.DAMIANA_TEA, 1));
+  for (const [slot, itemId] of [[0, I.DAMIANA_WATER], [1, I.DAMIANA_TEA]]) {
+    PM.emitItemAction({ player: p, item: p.getInventory().getItems()[slot], interfaceId: core.CacheDefinitions.getComponentId("inventory:items"), itemId,
+      slot, clickType: core.CacheDefinitions.getItem(itemId).inventoryActions.indexOf("Empty") + 1, option: "Empty", handled: false });
+    assert.equal(p.getInventory().getItems()[slot]?.getId(), I.BOWL);
+  }
+});

@@ -1,6 +1,7 @@
 # Storage items
 
-`server/plugins/items/StorageItems.plugin.js`, with one unit per container in
+`server/plugins/items/StorageItems.plugin.js` (every world: the Forestry kit and what the containers share) and
+`server/plugins/items/StorageItemsMembers.plugin.js` (members worlds: the rest, and death), with one unit per container in
 `server/plugins/items/storage/`: the coal bag, gem bag, gem pouch and its upgrades, gem sack, fish barrel
 (and fish sack barrel), log basket (and forestry basket), Forestry kit, plank sack, tackle box, and the
 Hunters' Guild meat and fur pouches (`HunterPouches.StorageItems.js`).
@@ -237,9 +238,24 @@ is ours, as neither the Wiki nor a capture shows it.
 The Lumberjack and Forestry outfits and the Woodcutting cape are also in enum 817, but only
 with the clothes or cape pouch installed (Wiki); tsps has no pouches, so they stay out.
 
+## The Forestry kit on free-to-play worlds
+
+The kit is a free-to-play item (Wiki: Free-to-play, "The forestry kit and felling axe handle are also available in
+free-to-play."), and of what it stores only the bark is (Wiki: Forestry, "only available to members (except for the
+reward currency which can be collected by free-to-play players"; Wiki: Update:Forestry Q&A Summary 09/06/23, "The
+Forestry Kit itself will be F2P. The items that go in it will be members."); the cache marks the rest of enum 817 as
+members items. A free-to-play video shows the kit worn and viewed, and a Struggling Sapling's bark going into the worn
+kit (https://www.youtube.com/watch?v=VDCJGRqp2g8 at 8:38-8:57). So on a free-to-play world the kit takes earned bark and
+stores bark, and takes no leaves; the client already marks the members items in it. Ours:
+
+- a members item is refused with the members line, "To use this item please login to a members' server.", as anywhere
+  on a free-to-play world;
+- what is already inside still comes out (View, Empty, the bank's Use), as only using a members item is members-only;
+- a forestry basket, a members item, holds no kit there.
+
 ## Death
 
-`deathDrops` in `Events.StorageItems.js` decides, once per death, what happens to the contents of
+`deathDrops` in `Events.StorageItems.js`, which `StorageItemsMembers.plugin.js` attaches on members worlds only, decides, once per death, what happens to the contents of
 the fish barrel and tackle box, and of the containers other plugins add through
 `storage:death-containers`: the rune pouch, the essence pouches, the herb sack and the seed box
 (`tests/container-death.test.cjs`).

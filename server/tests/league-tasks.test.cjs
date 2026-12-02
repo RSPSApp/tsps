@@ -140,7 +140,7 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).
     6: { tiers: [213, 513, 449, 371, 46], medium: 30, total: 146040, pacts: 79 },
   };
-  const kinds = new Set(["kill", "level", "any-level", "level-up", "total-level", "base-level", "combat-level", "quest", "equip", "equip-all", "produce", "hunt", "pickpocket", "clue", "experience", "diary", "ca-tier", "ca-count", "ca-bosses", "ca-boss", "agility-laps", "equip-each", "equip-count", "eat", "drink", "eat-heal", "burn", "burn-food", "bury", "cast", "steal", "pick", "pick-each", "collection-log", "check-health", "equip-any-set", "slayer-tasks", "superior-kills", "temple-trek", "pest-control", "prayer", "prayer-restore", "pet", "tempoross", "open-chest", "plant", "harvest", "foundry", "plunder-chest", "sepulchre-floor", "rumours", "random-event", "totem", "dummy", "gather-with", "enter", "teleport", "rifts", "tob", "emote", "take", "pickpocket-loot", "bird-nest", "buy", "alch", "kill-each", "bank", "npc-op", "object-op", "item-op", "shortcut", "deed", "kill-any-with", "kill-any-one", "ca-complete", "obtain", "obtain-all", "haircut", "agility-tickets", "agility-ticket-streak", "coin-pouch", "archery-target", "miscellania", "colosseum-glory", "motherlode-nuggets", "nest-seed"]);
+  const kinds = new Set(["kill", "level", "any-level", "level-up", "total-level", "base-level", "combat-level", "quest", "equip", "equip-all", "produce", "hunt", "pickpocket", "clue", "experience", "diary", "ca-tier", "ca-count", "ca-points", "ca-bosses", "ca-boss", "agility-laps", "equip-each", "equip-count", "eat", "drink", "eat-heal", "burn", "burn-food", "bury", "cast", "steal", "pick", "pick-each", "collection-log", "check-health", "equip-any-set", "slayer-tasks", "superior-kills", "temple-trek", "pest-control", "prayer", "prayer-restore", "pet", "tempoross", "open-chest", "plant", "harvest", "foundry", "plunder-chest", "sepulchre-floor", "rumours", "random-event", "totem", "dummy", "gather-with", "enter", "teleport", "rifts", "tob", "emote", "take", "pickpocket-loot", "bird-nest", "buy", "alch", "kill-each", "bank", "npc-op", "object-op", "item-op", "shortcut", "deed", "kill-any-with", "kill-any-one", "ca-complete", "obtain", "obtain-all", "haircut", "agility-tickets", "agility-ticket-streak", "coin-pouch", "archery-target", "miscellania", "colosseum-glory", "motherlode-nuggets", "nest-seed"]);
   // The agility plugin's course keys (and Yama's stepping stones, the Leagues lair's own course).
   const courseDir = path.join(__dirname, "../plugins/skills/agility/courses");
   const courseKeys = new Set(["yama-stepping-stones", ...require("fs").readdirSync(courseDir)
@@ -218,7 +218,7 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
 test("login sends the league's catalog as enum and DB row overrides, the completion varps and the saved filters", () => {
   const league = character("catalog");
   assert.equal(league.sent.content.length, 1, "one payload from LeagueMode's single sender");
-  assert.deepEqual(league.sent.content[0].map((entry) => entry.key), ["structOverrides", "enumOverrides", "dbRowOverrides"], "the whole set, every dataset");
+  assert.deepEqual(league.sent.content[0].map((entry) => entry.key), ["structOverrides", "enumOverrides", "dbRowOverrides", "leagueLockedAreas"], "the whole set, every dataset");
   const enums = dataset(league, "enumOverrides");
   const rows = dataset(league, "dbRowOverrides");
   const taskEnum = enums.find((row) => row.enumId === 5950);
@@ -675,7 +675,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.equal(trigger("steal-from-the-fortis-spice-stall"), undefined, "no loc of that name");
   emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Cake") });
   assert.ok(!completed(doer).includes("steal-some-bread"), "another item from the stall");
-  emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Bread") });
+  emit("thieving:success", { player: doer, method: "stall", stall: "Baker's stall", itemId: itemId("Bread") });
   assert.ok(completed(doer).includes("steal-some-bread"));
 
   // Fields: the plant picked; several crops each that many; a minigame's sq'irk is none, a ground item picked up is a take.
@@ -1029,6 +1029,37 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
   }
 });
 
+test("the kill-count tasks named \"N <boss> Kills\" (Raging Echoes, Trailblazer Reloaded) are mapped like their Defeat twins", () => {
+  const byId = (type, id) => catalog.leagues[type].tasks.find((task) => task.id === id);
+  assert.deepEqual(byId("5", "10-skotizo-kills").trigger, { kind: "kill", npcs: ["Skotizo"], count: 10 });
+  assert.deepEqual(byId("5", "50-sarachnis-kills").trigger, { kind: "kill", npcs: ["Sarachnis"], count: 50 });
+  assert.deepEqual(byId("5", "10-tempoross-kills").trigger, { kind: "tempoross", count: 10 });
+  assert.deepEqual(byId("5", "25-wintertodt-kills").trigger, { kind: "kill", npcs: ["Wintertodt"], count: 25, credited: true });
+  assert.equal(byId("4", "1500-lizardmen-shaman-kills").trigger.count, 1500);
+});
+
+test("Combat Achievement points tasks (Trailblazer Reloaded) complete at their points; '1 Combat Achievement' at one task", () => {
+  const tasks = catalog.leagues["4"].tasks;
+  const byName = (name) => tasks.find((task) => task.name === name);
+  assert.deepEqual(byName("25 Combat Achievement Points").trigger, { kind: "ca-points", points: 25 });
+  assert.deepEqual(byName("1 Combat Achievement").trigger, { kind: "ca-count", count: 1 });
+  const climber = character("capoints");
+  const state = { completed: 1, speed: 0, points: 24, monsters: [] };
+  custom["combat-achievements:summary"] = [(query) => Object.assign(query, state)];
+  try {
+    const fire = () => { for (const handler of custom["combat-achievements:completed"]) handler({ player: climber }); };
+    fire();
+    assert.ok(completed(climber).includes(byName("1 Combat Achievement").id));
+    assert.ok(!completed(climber).includes(byName("25 Combat Achievement Points").id), "24 points");
+    state.points = 25;
+    fire();
+    assert.ok(completed(climber).includes(byName("25 Combat Achievement Points").id));
+    assert.ok(!completed(climber).includes(byName("50 Combat Achievement Points").id));
+  } finally {
+    delete custom["combat-achievements:summary"];
+  }
+});
+
 test("the overlay's Combat Achievement monsters are enum 3970's names", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   const names = new Set([...CacheDefinitions.getEnumValues(3970)].map(([, name]) => String(name).toLowerCase()));
@@ -1131,6 +1162,40 @@ test("Defeat Nex Solo: a private fight without anyone's help credits the solo ta
   killReal(death, core.NpcIdentifiers.NEX);
   assert.ok(completed(death).includes("defeat-nex"));
   assert.ok(!completed(death).includes("defeat-nex-solo"));
+});
+
+test("a death another player damaged credits no Ironman's task", (t) => {
+  const [killer, other] = [demonicPacts("shared-kill-a"), demonicPacts("shared-kill-b")];
+  const die = (damagers) => hooks.onNpcDeath({ killer, damagers, npc: npc("Giant Mole"), npcId: 5779, location: { x: 0, y: 0, z: 0 } });
+  // The Ironman plugin's answer, off again after.
+  const answers = custom["ironman:mode"];
+  let mode = "ironman";
+  custom["ironman:mode"] = [(query) => { query.mode = mode; }];
+  t.after(() => { custom["ironman:mode"] = answers; });
+  die([killer, other]);
+  assert.ok(!completed(killer).includes("defeat-the-giant-mole"), "the top damager had help");
+  assert.ok(!completed(other).includes("defeat-the-giant-mole"));
+  die([killer]);
+  assert.ok(completed(killer).includes("defeat-the-giant-mole"), "alone it counts");
+  mode = "none";
+  const main = demonicPacts("shared-kill-not-iron");
+  hooks.onNpcDeath({ killer: main, damagers: [main, other], npc: npc("Giant Mole"), npcId: 5779, location: { x: 0, y: 0, z: 0 } });
+  assert.ok(completed(main).includes("defeat-the-giant-mole"), "not an Ironman: a shared kill still counts");
+});
+
+test("a shared group-boss kill still credits an Ironman (Wiki, Ironman Mode)", (t) => {
+  const answers = custom["ironman:mode"];
+  custom["ironman:mode"] = [(query) => { query.mode = "ironman"; }];
+  t.after(() => { custom["ironman:mode"] = answers; });
+  const other = demonicPacts("group-boss-helper");
+  for (const [boss, id] of [["Nex", "defeat-nex"], ["Yama", "defeat-yama-1-time"], ["Zalcano", "defeat-zalcano"],
+    ["The Nightmare", "defeat-the-nightmare"], ["Callisto", "defeat-callisto-150-times"]]) {
+    const killer = demonicPacts(`group-boss-${id}`);
+    assert.ok(catalog.leagues["6"].tasks.some((entry) => entry.id === id), id);
+    hooks.onNpcDeath({ killer, damagers: [killer, other], npc: npc(boss), npcId: -1, location: { x: 0, y: 0, z: 0 } });
+    const progress = killer.getAttribute("league:task-kills") ?? {};
+    assert.ok(completed(killer).includes(id) || progress[id] === 1, `${boss}: ${JSON.stringify(progress)}`);
+  }
 });
 
 test("Create an Amulet of Blood Fury: the shard-on-fury creation completes it in every league (#6854)", () => {

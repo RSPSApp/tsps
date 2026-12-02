@@ -11,10 +11,11 @@
  *   the elemental spells' damage and accuracy and the Demonic Pacts that check a weakness read. With
  *   the Shadowflame quadrant the spell counts as the target's own weakness, plus the 30%.
  * - An infinite source of air, water, earth and fire runes (ElementalStaves.plugin.js).
- * Not modelled: the Raging Echoes and Grid Master version, which doubled existing weaknesses.
+ * For a Grid Master character (Wiki, past appearances): the infinite elemental runes, and every
+ * weakness a target already has doubled, none added. Not modelled: Raging Echoes' (the same).
  */
 
-const { inDemonicPacts } = require("./EchoItems");
+const { inDemonicPacts, inGridMaster } = require("./EchoItems");
 
 const ADDED_WEAKNESS = 30;
 
@@ -24,12 +25,18 @@ let core = null;
 function wearsElement(entity) {
   if (!entity?.isPlayer?.()) return false;
   const id = entity.getAsPlayer().getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() ?? -1;
-  return id === core.ItemIdentifiers.DEVILS_ELEMENT && inDemonicPacts(api, entity.getAsPlayer());
+  return id === core.ItemIdentifiers.DEVILS_ELEMENT;
 }
 
 /** `elemental-spells:weakness`: +30% to every element. */
 function addWeakness(request) {
   if (!wearsElement(request?.attacker)) return;
+  const player = request.attacker.getAsPlayer();
+  if (inGridMaster(api, player)) {
+    if (request.weakness) request.weakness.percent *= 2;
+    return;
+  }
+  if (!inDemonicPacts(api, player)) return;
   request.added = (Number(request.added) || 0) + ADDED_WEAKNESS;
 }
 

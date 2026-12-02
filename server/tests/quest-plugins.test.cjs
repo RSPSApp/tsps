@@ -22914,7 +22914,7 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
   };
   const myArm = api.core.NpcIdentifiers.MY_ARM_3; // 742, the captured Weiss My Arm
   const snowflake = api.core.NpcIdentifiers.SNOWFLAKE; // 8431, the paired speaker
-  for (const stage of [12, 13, 14]) {
+  for (const stage of [52, 56, 60]) {
     attributes.set('quest.secrets_of_the_north.stage', stage);
     started.length = 0;
     assert.equal(talk(myArm, 'My Arm').handled, true);
@@ -22935,7 +22935,7 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
   // Making Friends with My Arm has the same yield even while its own quest is in progress.
   const makingFriends = interactions.filter(entry => entry.name === 'My Arm')[0].actions['Talk-to'];
   attributes.set('quest.making_friends_with_my_arm.stage', 100);
-  attributes.set('quest.secrets_of_the_north.stage', 13);
+  attributes.set('quest.secrets_of_the_north.stage', 56);
   assert.equal(makingFriends({ player, npcId: myArm, clickType: 1, handled: false,
     definition: { getName: () => 'My Arm', getActions: () => ['Talk-to'] } }), false);
   attributes.set('quest.secrets_of_the_north.stage', 0);
@@ -23226,8 +23226,8 @@ test('Shadows of Custodia: the current cache wall transform Inspects and Reinfor
   logs = 4; hammer = 1;
   const reinforced = click(56435);
   assert.equal(reinforced.handled, true);
-  assert.equal(attributes.get('quest.shadows_of_custodia.flags') & (1 << 4), 1 << 4, 'real 56435 Reinforce sets the wall flag');
-  assert.equal(logs, 0, 'four maple logs consumed');
+  // The logs and the flag go with the talk's second line (remaining-shadows-handover.test.cjs).
+  assert.equal(logs, 4, 'nothing is taken before the hammering');
   assert.ok(transcripts.some(entry => entry.variant === 'helping-around-town-reinforcing-the-wall'));
 });
 

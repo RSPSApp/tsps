@@ -603,7 +603,7 @@ test("arrows: sound 2605 and a spam line with every set; arrowtips use the compl
   answers.unlocks.add("Broader Fletching");
   use(q, "BROAD_ARROWHEADS", "HEADLESS_ARROW");
   assert.equal(q.menu().getTitle(), "How many sets of 15 do you wish to complete?");
-  q.menu().execute(I.BROAD_ARROWS, 28);
+  q.menu().execute(I.BROAD_ARROWS_2, 28);
   runTask();
   assert.deepEqual(q.spam, Array(2).fill("You attach broad arrowheads to 15 headless arrows."));
 });

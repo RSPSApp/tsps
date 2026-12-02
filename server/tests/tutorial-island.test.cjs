@@ -576,3 +576,14 @@ test("the tutorial bank booth gives its 25 coins once, however often it is click
   booth();
   assert.equal(coinsEverywhere(), 25, "no more coins from clicking again");
 });
+
+test("a new league or Grid Master character never starts the tutorial", () => {
+  for (const profile of ["league", "gridmaster"]) {
+    const { player } = tutorialPlayer(undefined, 3222, 3218);
+    player.setProfile(profile);
+    PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: true });
+    assert.equal(player.getAttribute(PROGRESS), undefined, profile);
+    const at = player.getLocation();
+    assert.ok(!(at.getX() >= 3072 && at.getX() <= 3135 && at.getY() >= 3064 && at.getY() <= 3135), `${profile} is not moved to the island`);
+  }
+});

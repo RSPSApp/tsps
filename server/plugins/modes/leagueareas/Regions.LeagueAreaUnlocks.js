@@ -117,4 +117,40 @@ function isOpenAt(type, player, location) {
   return isOpen(type, player, location.getX(), location.getY());
 }
 
-module.exports = { areaAt, isOpen, isOpenAt, squareId, squareOf, indexFor, hasTileDetail };
+/** A mixed square is shaded in blocks this many tiles wide, each by its centre tile (ours). */
+const BLOCK = 8;
+
+/**
+ * The surface ground the character may not stand on, as [minX, minY, maxX, maxY] tile rects: whole
+ * locked map squares, and 8 x 8 blocks of the mixed squares. For the world map's shading.
+ */
+function lockedRects(type, player) {
+  const index = indexFor(type);
+  const squares = new Set([...index.keys(), ...tilesByLeague.get(type).keys()]);
+  const rects = [];
+  for (const square of squares) {
+    if ((square & 0xff) >= UNDERGROUND_ROWS) continue;
+    const minX = (square >> 8) * 64, minY = (square & 0xff) * 64;
+    const size = tilesByLeague.get(type).has(square) ? BLOCK : 64;
+    for (let x = minX; x < minX + 64; x += size) {
+      for (let y = minY; y < minY + 64; y += size) {
+        if (!isOpen(type, player, x + (size >> 1), y + (size >> 1))) rects.push([x, y, x + size - 1, y + size - 1]);
+      }
+    }
+  }
+  return stacked(rects);
+}
+
+/** Rects of one column that touch are joined, to keep the content packet small (about 45 KB without them). */
+function stacked(rects) {
+  rects.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+  const joined = [];
+  for (const rect of rects) {
+    const last = joined.at(-1);
+    if (last && last[0] === rect[0] && last[2] === rect[2] && last[3] + 1 === rect[1]) last[3] = rect[3];
+    else joined.push([...rect]);
+  }
+  return joined;
+}
+
+module.exports = { areaAt, isOpen, isOpenAt, squareId, squareOf, indexFor, hasTileDetail, lockedRects };

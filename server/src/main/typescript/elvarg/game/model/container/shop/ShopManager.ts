@@ -941,6 +941,7 @@ export class ShopManager {
         const keep = { player, shopId: shop.definition.getId(), itemId: stockId, amount: quantity, keep: false, selling: true };
         PluginManager.emitCustomEvent("shop:keep-stock", keep);
         if (!keep.keep) this.addStock(shop, stockId, quantity);
+        PluginManager.emitCustomEvent("shop:sale", { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId: stockId, amount: quantity });
         Sounds.sendSound(player, Sound.DROP_ITEM);
         this.refresh(shop.definition.getId());
         this.ensureRestockTask();

@@ -119,6 +119,10 @@ function refusal(player, reward) {
     // An XP gate (the Character Summary's combat-XP lock, a minigame's no-XP rule) would drop the
     // gain after the points were spent.
     const xp = xpPerPoint(reward.stat, skills.getMaxLevel(skill)) * reward.points * reward.bonus;
+    // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
+    const claim = { player, minigame: "pest-control", allow: true };
+    pluginApi.emitCustomEvent("minigame:xp-reward", claim);
+    if (!claim.allow) return "You can't claim experience rewards on this character.";
     if (core.PluginManager.emitCanGainExperience(player, skill, xp).allow === false)
       return "You can't gain experience in that skill right now.";
   } else if (reward.skill && skills.getCurrentLevel(Skill[reward.skill]) < SKILL_LEVEL) {

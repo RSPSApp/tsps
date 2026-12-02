@@ -21,6 +21,13 @@ const BLOOD_HEAL = 0.25;
 /** Each piece adds 2% of the damage to the 25% base: a 25ths scale of the base heal. */
 const BASE_PERCENT = 25;
 const PERCENT_PER_PIECE = 2;
+/**
+ * Healing a worn item doubled on the base heal (Grid Master's Sunlit bracers) is kept here: the Wiki says they double base
+ * healing, "but doesn't double modifiers like bloodbark", so the doubled base heal and the scale's extra add up.
+ */
+const DOUBLED_ATTRIBUTE = "stats:heal-doubled";
+/** Set on the caster while the bloodbark top-up is healed. */
+const MODIFIER_ATTRIBUTE = "stats:heal-modifier";
 const BLOOD_SPELLS = ["BLOOD_RUSH", "BLOOD_BURST", "BLOOD_BLITZ", "BLOOD_BARRAGE"];
 /** The caster's Hitpoints when a Blood spell hit was calculated, before its base heal. */
 const before = new WeakMap();
@@ -56,7 +63,10 @@ function bloodSpellHeal(event) {
 function rememberHitpoints(event) {
   if (!event.allowed || !isBloodSpell(event.spell)) return;
   const player = asPlayer(event.attacker);
-  if (bloodbarkPieces(player) > 0) before.set(event, player.getHitpoints());
+  if (bloodbarkPieces(player) > 0) {
+    before.set(event, player.getHitpoints());
+    player.setAttribute(DOUBLED_ATTRIBUTE, 0);
+  }
 }
 
 /** After the base heal: tops it up to the scaled heal, up to the Hitpoints level (never lowering a boost). */
@@ -66,8 +76,13 @@ function bloodbarkHeal(event) {
   before.delete(event);
   const player = asPlayer(event.attacker);
   const max = player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
-  const target = Math.min(start + bloodSpellHeal(event), Math.max(start, max));
-  if (target > player.getHitpoints()) player.setHitpoints(target);
+  const doubled = Number(player.getAttribute(DOUBLED_ATTRIBUTE)) || 0;
+  player.setAttribute(DOUBLED_ATTRIBUTE, 0);
+  const target = Math.min(start + bloodSpellHeal(event) + doubled, Math.max(start, max));
+  if (target <= player.getHitpoints()) return;
+  // The top-up is a modifier of the base heal: content that doubles base healing skips this `stats:heal`.
+  player.setAttribute(MODIFIER_ATTRIBUTE, true);
+  try { player.setHitpoints(target); } finally { player.setAttribute(MODIFIER_ATTRIBUTE, undefined); }
 }
 
 module.exports = function registerBloodbarkArmourEffects(api) {

@@ -367,8 +367,11 @@ function gifts(event) {
     const tiers = Object.keys(Common.data.leaves);
     const leaves = tiers[Common.randomInt(0, tiers.length - 1)];
     const amount = Common.randomInt(...sapling.leaves);
-    Common.award(player, Common.data.leaves[leaves], amount);
-    player.sendMessage(Common.message("leaves", { amount, leaves }));
+    // None on a free-to-play world: a saved sapling there gives bark and no leaves (youtube.com/watch?v=VDCJGRqp2g8 at 8:42-8:57).
+    if (!Common.membersOnly(Common.data.leaves[leaves])) {
+      Common.award(player, Common.data.leaves[leaves], amount);
+      player.sendMessage(Common.message("leaves", { amount, leaves }));
+    }
     Common.xp(player, "WOODCUTTING", Common.level(player, "WOODCUTTING") * sapling.bonusXpPerLevel * (average / 100));
     Common.api.emitCustomEvent("forestry:event-completed", { player, event: "sapling" });
   }

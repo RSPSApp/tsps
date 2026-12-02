@@ -176,7 +176,7 @@
       "unbanked": ["RAW_KARAMBWANJI"], "uncooked": ["BIG_SHARK", "BIG_SWORDFISH", "BIG_BASS"], "boxTrapMultiplier": 2, "boxTrapLureTicks": 2,
       "modes": ["cook", "off"], "modeText": { "cook": "cook half of what you catch", "off": "leave your catch raw" }
     },
-    "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Remaining: Trailblazer Reloaded has no Sage here, so its greaves cannot be reclaimed once lost.", "runXpTicks": 10, "runStepTiles": 2 },
+    "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXpBase": 10, "_runXpBase": "Grid Master (Wiki, Sage's greaves): 10 + floor(level * 2/3).", "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Remaining: Trailblazer Reloaded has no Sage here, so its greaves cannot be reclaimed once lost.", "runXpTicks": 10, "runStepTiles": 2 },
     "dodgyDeals": { "league": 5, "key": "dodgy-deals", "pouchLimitMultiplier": 3, "radius": 5 },
     "_productionComment": "The production relics (docs/leagues.md). Wiki numbers unless marked ours: 'all at once' is up to 28 a cycle (the inventory's slots: ours) and the ammunition kinds 10 (Production Master, Wiki); the +12 is invisible (it counts where the skills check their level; the Wiki does not say); the extra product is the same amount the action made; the fletching 'chisel' group also cuts kebbit and antler bolts and wolfbone arrowtips, batched with the bolt tips (ours); the Forager's pouch keeps its own herbs (live shares the herb sack's), pays the herb's cleaning XP for a find (the Wiki: 'a small amount'), and its Herblore perks need only the relic, not the pouch carried (the Raging Echoes page does not tie them to it).",
     "productionProdigy": {
@@ -416,7 +416,7 @@
     },
     "guardian": {
       "league": [4, 5], "key": "guardian",
-      "_data": "plugins/modes/data/league-guardian.json: the Wiki's numbers and the looks recorded on Grid Master worlds (leaguerelics/Guardian.LeagueRelics.js). The horn is custom item 50001."
+      "_data": "plugins/modes/data/league-guardian.json: the Wiki's numbers and Grid Master's recorded looks (leaguerelics/Guardian.LeagueRelics.js). The horn is custom item 50001."
     },
     "minion": {
       "league": 6, "key": "minion",

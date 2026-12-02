@@ -580,3 +580,17 @@ for(const [name,id,x,y,z,option,family] of [
     assert.equal(f.state().completed,0);
   } finally {trail.step.family=originalFamily;}
 });
+
+test("a hard clue is only given a step in an area the league player has unlocked", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const eligible = Runtime.data(HARD).rollable.filter(step => step.location);
+  assert.ok(eligible.some(step => step.location.x < 3200) && eligible.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 200; i++) {
+    f.items[0] = new core.Item(eligible[0].itemId, 1);
+    const { state } = Runtime.stateOf(f.player, 0);
+    assert.ok(Runtime.data(HARD).byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
+});

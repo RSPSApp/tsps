@@ -897,3 +897,48 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   Watson.useClue({ player: master.player, target: watson, npcId: watsonId, itemId: I.CLUE_SCROLL_MASTER_, slot: 0, handled: false }); master.finish();
   assert.deepEqual(played, [{ npc: "Sorry [player name]. That scroll is for you, not me." }]);
 });
+
+/** Stand-in regions for the league rule: squares west of x 3200 are locked, the rest are open (as the hard test). */
+function leagueAreas(f) {
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+}
+
+test("a league player's master hot/cold target is in an unlocked area (Wiki: Trailblazer Reloaded hotfix)", () => {
+  for (let i = 0; i < 30; i++) {
+    const f = masterFixture();
+    // Only the east is locked here: Jorral (x 2437) must stay open, or the held clue is rolled away from him.
+    f.api.onCustomEvent("league:area-at", query => { query.area = query.x >= 3200 ? 7 : 1; });
+    f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+    f.place(jorral());
+    assert.equal(f.talk(jorral().npcIds[0]).handled, false, "the generic NPC step leaves Jorral to hot/cold");
+    HotCold.talk(npcEvent(f, jorral())); f.finish(); // the device
+    HotCold.talk(npcEvent(f, jorral())); f.finish(); // the aim
+    const target = Runtime.data(MASTER).byRow.get(f.state().hotcold);
+    assert.ok(target.location.x < 3200, `target ${target.key} is in a locked area`);
+  }
+});
+
+test("every next step of a league player's master clue is in an unlocked area", () => {
+  const f = masterFixture();
+  leagueAreas(f);
+  for (let i = 0; i < 200; i++) {
+    const trail = { tier: MASTER, state: { version: 1, token: `next-${i}`, revision: 0, completed: 0, length: 5, row: jorral().row,
+      task: null, hotcold: null, previous: null, uriReady: false } };
+    const { item } = Runtime.nextItem(trail, Math.random, f.player);
+    const step = Runtime.data(MASTER).byRow.get(item.getMetaValue(Runtime.metaKey(MASTER)).row);
+    if (step.location) assert.ok(step.location.x >= 3200, `step ${step.key} is in a locked area`);
+  }
+});
+
+test("a league player's three-part master step draws parts from unlocked areas", () => {
+  const f = masterFixture();
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x >= 3200 ? 7 : 1; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  for (let i = 0; i < 50; i++) {
+    const { parts } = Runtime.stepState(MASTER, threePart(), Math.random, f.player);
+    assert.equal(parts.length, 3);
+    for (const row of parts) assert.ok(Runtime.data(MASTER).byRow.get(row).location.x < 3200, `part ${row} is in a locked area`);
+  }
+});

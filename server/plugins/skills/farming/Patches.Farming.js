@@ -1244,7 +1244,7 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch, vines included.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
 const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);

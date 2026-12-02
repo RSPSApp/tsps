@@ -727,7 +727,8 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
-for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"]]) {
+for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
     mockScenery(t);
     farmingRandom();

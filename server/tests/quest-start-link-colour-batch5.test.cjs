@@ -44,7 +44,7 @@ for (const [background, transparent, colour] of [['opaque (a default player)', f
   test(`Secrets of the North on an ${background} chatbox: the start link is ${colour}`, (t) => {
     const p = actor(t, transparent);
     levels(p, [[core.Skill.AGILITY, 69], [core.Skill.THIEVING, 64], [core.Skill.HUNTER, 56]]);
-    for (const key of ['making_friends_with_my_arm', 'devious_minds', 'hazeel_cult']) complete(p, key);
+    for (const key of ['making_friends_with_my_arm', 'devious_minds', 'hazeel_cult', 'the_generals_shadow']) complete(p, key);
     PM.emitCustomEvent('npc-dialogue:hook', { player: p, hook: 'quest:secrets-of-the-north:start' });
     expect(p, 'Secrets of the North');
   });

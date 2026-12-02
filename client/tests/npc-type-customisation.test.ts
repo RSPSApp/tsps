@@ -84,6 +84,22 @@ function resolvesTheType(): void {
     assert.equal(loader.load(slots).name, "Dagannoth Rex");
 }
 
+function renamesTheShownFormOfAMultiNpc(): void {
+    // Scrambled!'s egg (14479) is a multi NPC: the varbit picks the form each player sees.
+    const form = { id: 14488, name: "Humphrey Dumphrey", combatLevel: 0 } as unknown as NpcType;
+    const base = {
+        id: 14479, name: "null", combatLevel: 1, modelIds: [], transforms: [14488, -1],
+        transform: () => form,
+    } as unknown as NpcType;
+    const loader = new CustomNpcTypeLoader({ load: () => base, getCount: () => 20000, clearCache: () => {} } as NpcTypeLoader);
+    const renamed = loader.load(registerNpcModelOverride(14479, [], { name: "Wumty Scrumpty" }));
+    const shown = renamed.transform({} as never, loader);
+    assert.equal(shown?.name, "Wumty Scrumpty", "the form on screen carries the new name");
+    assert.equal(shown?.id, 14488, "and keeps its own id for its ops");
+    assert.equal(form.name, "Humphrey Dumphrey", "the cache's form is untouched");
+}
+
 roundTrip();
 resolvesTheType();
+renamesTheShownFormOfAMultiNpc();
 console.log("NPC type customisation tests passed");

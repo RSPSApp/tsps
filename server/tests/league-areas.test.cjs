@@ -309,6 +309,20 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
   assert.equal(areaAt(3000, 3000, { league: 99 }), null, "no league, no areas");
 });
 
+test("Bank Heist's destinations all belong to an area but Zanaris, those off the surface map too (#7198)", () => {
+  const { destinations } = require("../plugins/modes/data/league-bank-heist.json");
+  const expected = {
+    "Blast Furnace": FREMENNIK, "Gauntlet": TIRANNWN, "Giants' Foundry": DESERT, "Guardians of the Rift": DESERT,
+    "Hallowed Sepulchre": MORYTANIA, "Motherload Mine": ASGARNIA, "Ourania": KANDARIN, "Rogues den": ASGARNIA,
+    "Sophanem": DESERT, "Tarn's Lair": MORYTANIA,
+  };
+  const areaOf = ({ name, x, y }) => [name, areaAt(x, y, { league: 6 })];
+  assert.deepEqual(Object.fromEntries(destinations.filter(({ name }) => name in expected).map(areaOf)), expected);
+  // Zanaris is General (Wiki): open to everyone.
+  assert.deepEqual(destinations.map(areaOf).filter(([, area]) => area === null).map(([name]) => name), ["Zanaris"]);
+  for (const name of ["Rogues den", "Gauntlet"]) assert.equal(destinations.find((bank) => bank.name === name).z, 1, name);
+});
+
 test("the Citharede Abbey's square (53,49) is the desert; the Abandoned Mine in the square below stays Morytania", () => {
   // Wiki (Citharede Abbey, leagueRegion = Desert): the abbey and the Giants' Plateau east of Al
   // Kharid, map square 53,49, tiles 3392-3455 by 3136-3199. That square's cabbage field is the

@@ -32,7 +32,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     attack: id('getSeqId', 'ghost_update_tendrill_attack'),
     summon: id('getSeqId', 'ghost_update_tendrill_summoning'),
     fadeOut: id('getSeqId', 'bossghost_fade_out'),
-    fadeIn: id('getSeqId', 'bossghost_fade_in'),
     craneAttack: id('getSeqId', 'mining_crane_attack'),
     cartTravel: id('getSeqId', 'hauntedmine_cart_travel'),
     pickaxe: id('getSpotanimId', 'pickaxe_travel_spotanim'),
@@ -277,8 +276,11 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       if (hit.kind !== 'crane' || hit.source.npc.isRegistered() && craneDistance(hit.source, player.getLocation()) <= 1 && craneBearing(hit.source, player.getLocation()) === hit.bearing) deal(state, hit.kind, hit.max);
     }
     state.pending = state.pending.filter(h => h.due > now());
+    let reappeared = false;
     if (state.phase === 'faded' && now() >= state.appearAt) {
-      state.npc.setNpcTransformationId(-1); state.npc.setUntargetable(false); animate(state.npc, ids.fadeIn);
+      state.npc.setNpcTransformationId(-1); state.npc.setUntargetable(false);
+      animate(state.npc, c.Animation.DEFAULT_RESET_ANIMATION.getId());
+      reappeared = true;
       state.phase = 'visible'; state.nextFade = now() + visibleTicks(state);
     } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
       const landing = chooseLanding(state);
@@ -288,6 +290,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         state.phase = 'faded'; state.appearAt = now() + FADED_TICKS;
       }
     }
+    if (state.phase === 'visible') state.npc.faceTile(player.getLocation());
     if (now() < state.nextAttack) return;
     state.nextAttack = now() + ATTACK_PERIOD;
     const crane = cranes.find(item => item.npc.isRegistered() && craneDistance(item, player.getLocation()) <= 1);
@@ -297,7 +300,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         crane.npc.setFaceAngle(bearing, false);
         const animateAt = now() + CRANE_TURN_TICKS;
         crane.next = animateAt + craneSwingTicks + 2;
-        crane.swing = { startAt: now(), animateAt, due: animateAt + craneSwingTicks, bearing, started: false };
+        crane.swing = { startAt: now(), animateAt, due: animateAt + Math.max(1, craneSwingTicks - 1), bearing, started: false };
       }
       if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
         state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });
@@ -305,7 +308,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     } else if (!rails.has(key(player.getLocation()))) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
-      animate(state.npc, kind === 'melee' ? ids.attack : ids.summon);
+      if (state.phase === 'visible' && !reappeared) animate(state.npc, kind === 'melee' ? ids.attack : ids.summon);
       if (kind === 'pickaxe') player.getPacketSender().sendProjectile(state.npc.getLocation(), player.getLocation(), 0, 30,
         ids.pickaxe, 40, 20, player, 0, 16, 0, state.npc);
       state.pending.push({ kind, due: now() + 1, max: kind === 'melee' ? 8 : 15 });

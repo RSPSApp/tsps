@@ -329,7 +329,7 @@ test('the key remains on its configured crate rather than wandering into the enc
   assert.equal(f.hooks.area.canNpcStep(key),false);
   assert.equal(key.getLocation().toString(),'[2788, 4455, 0]');
 });
-test('crane turns first, starts its animation afterward, and damages only when the swing finishes',t=>{
+test('crane turns first, starts its animation afterward, and damages one tick into the swing',t=>{
   const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane),animations=[];
   t.mock.method(crane,'performAnimation',a=>animations.push({cycle:f.cycle(),id:a.getId()}));
   t.mock.method(Math,'random',()=>0.999);
@@ -340,6 +340,36 @@ test('crane turns first, starts its animation afterward, and damages only when t
   f.tick();assert.equal(animations.length,0);
   f.tick();assert.equal(animations.length,1);assert.equal(animations[0].id,f.encounter.ids.craneAttack);
   assert.equal(f.damage.length,0,'no hit on the first animation frame');
-  f.tick();assert.equal(f.damage.length,0);
   f.tick();assert.deepEqual(f.damage.map(h=>h.damage),[10]);
+  f.tick();assert.equal(f.damage.length,1,'no duplicate hit');
+});
+
+test('visible Treus faces the owner and updates his facing when the player moves',t=>{
+  const f=treusFixture(t,{machinery:false});
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.deepEqual(f.boss.getFaceTile(),{x:f.p.getLocation().getX(),y:f.p.getLocation().getY()});
+  f.p.setLocation(new f.core.Location(2797,4452,0));f.tick();
+  assert.deepEqual(f.boss.getFaceTile(),{x:2797,y:4452});
+});
+test('reappearance clears the shrinking animation without playing another shrink or summon over it',t=>{
+  const f=treusFixture(t,{machinery:false}),state=f.encounter.start(f.p,f.boss,{introTicks:0}),animations=[];
+  f.tick();f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
+  f.tick(state.nextFade-f.cycle());assert.equal(state.phase,'faded');
+  t.mock.method(f.boss,'performAnimation',a=>animations.push(a.getId()));
+  f.tick();assert.deepEqual(animations,[],'faded body must not play attack or summoning animations');
+  state.nextAttack=state.appearAt;
+  f.tick(state.appearAt-f.cycle());
+  assert.equal(state.phase,'visible');assert.equal(f.boss.getNpcTransformationId(),-1);
+  assert.deepEqual(animations,[f.core.Animation.DEFAULT_RESET_ANIMATION.getId()]);
+});
+test('real hazard damage produces a visible own-player hitsplat in the outgoing actor update',t=>{
+  const f=treusFixture(t,{observeHits:false});
+  t.mock.method(Math,'random',()=>0.999);
+  f.p.setLocation(new f.core.Location(2786,4447,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick(2);f.tick();
+  f.p.getCombat().getHitQueue().process(f.cycle());
+  assert.equal(f.p.getHitpoints(),89);
+  const session=f.p.getSession();session.player=f.p;
+  const update=session.createActorUpdates(f.p,99,true);
+  assert.deepEqual(update.hits,[{type:16,damage:10}]);
 });

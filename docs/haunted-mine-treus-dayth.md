@@ -81,3 +81,7 @@ Visible windows doubled at the operator's request: 16 ticks at full health, fall
 ## Second live-test adjustment
 
 Cranes use gradual face-angle updates (instant=false), wait two ticks for turning, then play sequence 1452. Damage follows its cached 30-client-cycle duration plus the terminal-frame boundary, rounded to two server ticks. The end-of-sequence contact choice is a test approximation, not retail capture evidence. The innocent-looking key is held at its upstream configured crate spawn (2788,4455), with wandering and ordinary NPC steps disabled in the room area. No cache collision or generated spawn export is changed.
+
+## Third live-test adjustment
+
+Crane impact moved one tick earlier at the operator's request (one tick after the swing begins, following its separate turning windup). Treus sends a face-tile update toward the owner while visible. On reappearance, the shrinking animation is explicitly cleared; sequence 1438 is not used because its cache frames match the shrink sequence. Attack/summon animations no longer overwrite the faded body or the reappearance reset. A real HitQueue-to-actor-update regression verifies hazard damage generates an own-player red hitsplat; browser visibility still requires live verification.

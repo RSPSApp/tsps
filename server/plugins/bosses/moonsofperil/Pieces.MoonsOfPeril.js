@@ -24,6 +24,7 @@ function spawnNpc(fight, id, offset, { face = null, anim = null } = {}) {
 function removeNpc(fight, npc) {
   if (!npc) return;
   fight.state.npcs?.delete(npc);
+  fight.finishingNpcs?.delete(npc);
   if (npc.isRegistered?.()) Common.api.removeNpc(npc);
 }
 
@@ -43,7 +44,8 @@ function removeLoc(fight, loc) {
 }
 
 /** Everything the special left: its NPCs and locs go. */
-function clear(fight) {
+function clear(fight, { finishing = true } = {}) {
+  if (finishing) for (const npc of [...(fight.finishingNpcs ?? [])]) removeNpc(fight, npc);
   for (const npc of [...(fight.state.npcs ?? [])]) removeNpc(fight, npc);
   for (const loc of [...(fight.state.locs ?? [])]) removeLoc(fight, loc);
 }

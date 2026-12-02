@@ -7,9 +7,10 @@
  * Captures: league sales left the stock as it was (237/01102, 21 sapphires sold to Toci's Gem Store
  * and its 3 unchanged), and none of 10 general store opens in Leagues VI recordings showed an item
  * the store doesn't stock, so a sale to a general store adds nothing either.
- * The league can also expand a shop's normal stock at load time. Its existing price rates apply. An addition is an
- * amount, or `{ amount, near: [x, y] }` for one branch of a shop many places share (the charter ships'): the row is
- * hidden from a player more than 16 tiles from there.
+ * The league can also expand a shop's normal stock at load time. An addition is an amount, priced by the shop's
+ * rates, or `{ amount, price, sellPrice, near }`: `price` and `sellPrice` where the item has its own (what it
+ * costs, and what a league character is paid for one), `near: [x, y]` for one branch of a shop many places share
+ * (the charter ships'), the row hidden from a player more than 16 tiles from there.
  */
 const Common = require("./Common.LeagueMode");
 
@@ -24,10 +25,18 @@ function addStock({ shopName, stock }) {
   const additions = type === null ? null : Common.league(type).shopStock?.additions?.[shopName];
   if (!additions) return;
   for (const [item, addition] of Object.entries(additions)) {
-    const { amount } = typeof addition === "number" ? { amount: addition } : addition;
+    const { amount, price = null } = typeof addition === "number" ? { amount: addition } : addition;
     const id = Common.core.ItemIdentifiers[item];
     if (!Number.isInteger(id)) throw new Error(`Unknown item in league shop stock: ${item}`);
-    if (!stock.some((entry) => entry.id === id)) stock.push({ id, amount, price: null, restockTicks: null });
+    if (!stock.some((entry) => entry.id === id)) stock.push({ id, amount, price, restockTicks: null });
+  }
+}
+
+function sellPrice(request) {
+  const type = Common.leagueOf(request.player);
+  const additions = type === null ? null : Common.league(type)?.shopStock?.additions?.[request.shopName];
+  for (const [item, addition] of Object.entries(additions ?? {})) {
+    if (addition.sellPrice != null && Common.core.ItemIdentifiers[item] === request.itemId) request.price = addition.sellPrice;
   }
 }
 
@@ -45,4 +54,5 @@ module.exports = function attach(api) {
   api.onCustomEvent("shop:keep-stock", keepStock);
   api.onCustomEvent("shop:load-stock", addStock);
   api.onCustomEvent("shop:stock-visible", stockVisible);
+  api.onCustomEvent("shop:sell-price", sellPrice);
 };

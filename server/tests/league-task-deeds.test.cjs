@@ -257,6 +257,39 @@ test("deed: a Mysterious Hallowed Goods purchase completes the Sepulchre reward 
   assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), true);
 });
 
+test("deed: buying the Ectoplasmator from Nomad's own shop completes the Trailblazer Reloaded task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 40, false).setMaxLevels(core.Skill.PRAYER, 40, false);
+  require("../plugins/minigames/soulwars/Common.SoulWars").addVarp(f.player, "zeal_tokens", 250);
+  assert.equal(done(f, "purchase-an-ectoplasmator"), false);
+  require("../plugins/minigames/soulwars/Rewards.SoulWars").buyOther({ player: f.player, slot: 1 });
+  assert.equal(done(f, "purchase-an-ectoplasmator"), true);
+});
+
+test("deed: the Ash Covered Tome and a Castle Wars halo, bought through their shops", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const stock = require("../data/definitions/shops.json");
+  f.player.setAttribute("shop-currency:Volcanic Mine points", 100_000);
+  for (const [shopId, itemName, task] of [
+    [1457, "Ash covered tome", "buy-an-ash-covered-tome"],
+    [1432, "Saradomin halo", "purchase-a-halo-from-castlewars"],
+  ]) {
+    f.player.getInventory().resetItems();
+    f.player.getInventory().add(new core.Item(core.ItemIdentifiers.CASTLE_WARS_TICKET, 1_000_000), true);
+    ShopManager.open(f.player, shopId);
+    assert.equal(done(f, task), false, task);
+    const slot = stock.find((shop) => shop.id === shopId).originalStock.findIndex((entry) => core.ItemDefinition.forId(entry.id).getName() === itemName);
+    ShopManager.handleItemContainerAction(f.player, { kind: "buy_sell", containerId: ShopManager.ITEMS_INTERFACE_ID, slot, amount: 1, itemId: 0 });
+    assert.equal(done(f, task), true, `${task}: ${f.messages}`);
+  }
+});
+
 test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
@@ -2505,6 +2538,29 @@ test("deed and npc-op: a sitting caique pecks on the fourth tick (Pet a Caique);
   const xolo = npcBeside(t, f, "Xolo", "pet");
   await send(f, { type: "npc_option", index: xolo.npc.getIndex(), clickType: xolo.clickType }, 3);
   assert.ok(done(f, "pet-xolo-in-civitas"), `the real StrayDogs pets it: ${f.messages}`);
+});
+
+test("npc-op: petting Frank (Pet) plays the captured line, animation and sound, and completes Pet Frank (RSProx 3053 tick 1203, 1757 tick 897)", async (t) => {
+  core.RegionManager.loadMapFiles(1666, 3136);
+  const f = pactsCharacter(t);
+  const frank = npcBeside(t, f, "Frank", "pet");
+  const sounds = [];
+  const sender = f.player.getPacketSender();
+  const sendSound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, loops, delay) => { sounds.push([id, loops, delay]); return sendSound(id, loops, delay); };
+  const said = [];
+  const forceChat = f.player.forceChat.bind(f.player);
+  f.player.forceChat = (text) => { said.push(text); return forceChat(text); };
+  const played = [];
+  const animate = f.player.performAnimation.bind(f.player);
+  f.player.performAnimation = (animation) => { played.push(animation.getId()); return animate(animation); };
+  assert.ok(!done(f, "pet-frank"));
+  await send(f, { type: "npc_option", index: frank.npc.getIndex(), clickType: frank.clickType }, 3);
+  assert.ok(f.messages.some((message) => /You pet the bloodveld\./.test(message)), String(f.messages));
+  assert.deepEqual(said, ["Who's a good boy?"]);
+  assert.ok(sounds.some(([id, , delay]) => id === 312 && delay === 15), JSON.stringify(sounds));
+  assert.deepEqual(played, [core.CacheDefinitions.getSeqId("human_pickupfloor")]);
+  assert.ok(done(f, "pet-frank"), `${f.messages}`);
 });
 
 test("deeds: a buffalo milked, a bird bath drunk from, scenery admired, stew given to Oli, a full barrel handed in (the Varlamore tasks of issue 6108)", async (t) => {

@@ -309,7 +309,7 @@ function toragDefence(entity, effectiveDefence) {
   if (!entity?.isPlayer?.() || !Barrows.hasDamnedSet(entity.getAsPlayer(), "torags")) return effectiveDefence;
   const skills = entity.getAsPlayer().getSkillManager();
   const missingHitpoints = Math.max(0, skills.getMaxLevel(Skill.HITPOINTS) - skills.getCurrentLevel(Skill.HITPOINTS));
-  return Math.floor(effectiveDefence * (100 + missingHitpoints) / 100);
+  return Math.floor(effectiveDefence * (100 + missingHitpoints * Barrows.damnedMultiplier(entity.getAsPlayer())) / 100);
 }
 
 function chance(probability = 0.25) {
@@ -338,7 +338,7 @@ const defilerHits = new WeakSet();
  */
 function defilerRoll(event) {
   defilerHits.delete(event.attacker);
-  if (event.combatType !== CombatType.MELEE || !pluginApi.getCombatFactory().fullVeracs(event.attacker) || !chance()) return;
+  if (event.combatType !== CombatType.MELEE || !pluginApi.getCombatFactory().fullVeracs(event.attacker) || !chance(0.25 * Barrows.damnedMultiplier(event.attacker))) return;
   event.forceAccurate = true;
   event.bypassProtectionPrayer = true;
   defilerHits.add(event.attacker);
@@ -476,7 +476,7 @@ module.exports = {
 
     api.registerBonusProvider({
       apply({ player, bonuses }) {
-        if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7;
+        if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7 * Barrows.damnedMultiplier(player);
       },
     });
     api.registerMeleeDefenseModifier(toragDefence);
@@ -493,10 +493,10 @@ module.exports = {
     api.onCombatHitDamage(defilerDamage);
     api.onPlayerDealtDamage(({ player, target, hit }) => {
       if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
-      if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance()) {
+      if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         applyAhrimDamage(hit, target);
       }
-      if (hit.getCombatType() === CombatType.RANGED && Barrows.hasDamnedSet(player, "karils") && chance()) {
+      if (hit.getCombatType() === CombatType.RANGED && Barrows.hasDamnedSet(player, "karils") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         const secondHit = new PendingHit(player, target, hit.getCombatMethod(), {
           delay: hit.getDelay() + 1,
           damage: Math.floor(hit.getTotalDamage() / 2),
@@ -510,10 +510,10 @@ module.exports = {
     api.onCombatHitResolved(({ attacker, target, hit }) => {
       if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
       const damage = hit.getTotalDamage();
-      if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance()) {
+      if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance(0.25 * Barrows.damnedMultiplier(target.getAsPlayer()))) {
         attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).setSource(target)]);
       }
-      if (!chance(attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25)) return;
+      if (!chance((attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25) * Barrows.damnedMultiplier(attacker))) return;
       const player = attacker.isPlayer() ? attacker.getAsPlayer() : null;
       if (CombatFactory.fullGuthans(attacker) && damage > 0) {
         target.performGraphic(new Graphic(398));

@@ -1058,3 +1058,19 @@ test('Fairytale II: permission and the four-code hideout route through real ring
   });
 });
 
+
+
+test("AJQ recognizes carried and equipped Bruma torches of both forms", () => {
+  const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
+  for (const id of [I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_]) {
+    assert.ok(Number.isInteger(id));
+    for (const slot of ["inventory", "equipment"]) {
+      const item = { getId: () => id };
+      const player = {
+        getInventory: () => ({ getItems: () => slot === "inventory" ? [item] : [] }),
+        getEquipment: () => ({ getItems: () => slot === "equipment" ? [item] : [] }),
+      };
+      assert.equal(T.hasLightSource(player), true, `${id} in ${slot}`);
+    }
+  }
+});

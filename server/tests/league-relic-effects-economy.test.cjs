@@ -1336,8 +1336,7 @@ test("Pocket Kingdom: a long absence pays up to the 30-day window's end, never l
 });
 
 /** onlineHerb for any crop picked from its patch: ultracompost, the crop's own seeds, `spare` more in the vault. */
-function onlineCrop(t, name, type, seedName, spare) {
-  const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+function onlineCrop(t, name, type, seedName, spare, patch = Data.CACHE.patches.find((entry) => entry.type === type)) {
   const { player, state } = onlineFarmer(t, name, OVERGROWN, patch);
   const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
   const seed = Data.itemId(seedName), crop = Data.SEEDS.get(seed);
@@ -1403,10 +1402,12 @@ test("Overgrown: a flower is one pick of its yield, with one pick's experience, 
   }
 });
 
-test("Overgrown: a bush, whose health is checked first, is still left to the player", (t) => {
+test("Overgrown: a Farming Guild contract for a crop with a health check completes too", (t) => {
   mockScenery(t);
   farmingRandom();
-  const bush = onlineCrop(t, "autobush", "BUSH", "Redberry seed", 1);
+  const guild = Data.CACHE.patches.find(p => p.type === "BUSH" && p.x >= 1216 && p.x <= 1279 && p.y >= 3712 && p.y <= 3775 && p.z === 0);
+  const bush = onlineCrop(t, "guildbush", "BUSH", "Redberry seed", 1, guild);
+  bush.farm.contract = { crop: "REDBERRIES", complete: false };
   bush.mature();
-  assert.deepEqual([bush.banked(), bush.farm.vault[bush.seed], bush.now().crop], [0, 1, "REDBERRIES"]);
+  assert.equal(bush.farm.contract.complete, true);
 });

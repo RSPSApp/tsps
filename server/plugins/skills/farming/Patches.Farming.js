@@ -1354,7 +1354,8 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     };
     awardPendingPlantExperience(player, patch, state);
     if (!readyToReplant()) { discardExhausted(); return; }
-    Guild.harvestContract({ player, crop: crop.key, patch });
+    // The cycle takes the whole patch, a health check included, so the contract is done whatever the crop.
+    Guild.completeContract({ player, crop: crop.key, patch });
     if (!readyToReplant()) { discardExhausted(); return; }
     const rules = { player, crop: crop.key, seedId: crop.seed, patch, keepSeed: false,
         grown: false, diseaseFree: false, undying: false, message: null };

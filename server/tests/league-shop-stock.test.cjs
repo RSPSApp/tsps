@@ -108,6 +108,34 @@ test("a Demonic Pacts character's sale is paid for and leaves the stock as it wa
   assert.equal(stock(), original + 1, "a main character's sale adds as on any world");
 });
 
+test("Leagues IV to VI add their shop stock; the charter ship crossbow only at Sunset Coast", (t) => {
+  const getConfig = PM.getPluginConfig.bind(PM);
+  let leagueType = 0;
+  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
+  const I = core.ItemIdentifiers;
+  const player = character(t, "league");
+  const stocked = (type, name, x = 3222, y = 3218) => {
+    leagueType = type;
+    assert.equal(new ShopDefinitionLoader().load(), true);
+    ShopManager.reload();
+    player.setLocation(new core.Location(x, y, 0));
+    const { id } = core.ShopDefinition.all().find((definition) => definition.getName() === name);
+    assert.equal(ShopManager.open(player, id), true);
+    const rows = ShopManager.getOpenShop(player).stock;
+    ShopManager.close(player);
+    return (item) => rows.find(({ itemId }) => itemId === item)?.amount ?? 0;
+  };
+  const lumbridge = "Lumbridge General Store";
+  assert.deepEqual([4, 5, 0].map((type) => stocked(type, lumbridge)(I.BOX_TRAP)), [5, 5, 0]);
+  assert.deepEqual([4, 5].map((type) => stocked(type, lumbridge)(I.FISHING_BAIT)), [0, 1500]);
+  assert.equal(stocked(4, "Horvik's Armour Shop.")(I.BLACK_PLATELEGS), 1);
+  assert.equal(stocked(5, "General Store (Canifis)")(I.BLOOD_TALISMAN), 1);
+  assert.deepEqual([4, 5].map((type) => stocked(type, "Slayer Equipment (shop)")(I.ELEMENTAL_SHIELD)), [50, 50]);
+  const trader = "Trader Stan's Trading Post";
+  assert.deepEqual([4, 5, 6, 0].map((type) => stocked(type, trader, 1514, 2973)(I.HUNTERS_CROSSBOW)), [0, 2, 2, 0]);
+  assert.equal(stocked(6, trader, 1742, 3133)(I.HUNTERS_CROSSBOW), 0, "Civitas illa Fortis's traders (rsprox 237/01098)");
+});
+
 test("the hook is the league's: a character of no league keeps nothing", (t) => {
   const request = { player: { isPlayer: () => true, getAttribute: () => undefined, getProfile: () => "main" }, shopId: SHOP, itemId: onyx(), amount: 1, keep: false };
   PM.emitCustomEvent("shop:keep-stock", request);
@@ -147,7 +175,9 @@ test("Demonic Pacts adds its shop stock at the published quantities and normal p
       const entries = ShopManager.getOpenShop(player).stock
         .filter(({ itemId }) => wanted.has(itemId))
         .map(({ itemId, amount, price }) => [itemId, amount, price]);
-      assert.deepEqual(entries, type === 6 ? rows : [], name);
+      // Leagues V had the elemental shield in the Slayer shops too.
+      const past = type === 5 && name === "Slayer Equipment (shop)" ? rows.slice(0, 1) : [];
+      assert.deepEqual(entries, type === 6 ? rows : past, name);
       ShopManager.close(player);
     }
   }

@@ -7,7 +7,9 @@
  * Captures: league sales left the stock as it was (237/01102, 21 sapphires sold to Toci's Gem Store
  * and its 3 unchanged), and none of 10 general store opens in Leagues VI recordings showed an item
  * the store doesn't stock, so a sale to a general store adds nothing either.
- * The league can also expand a shop's normal stock at load time. Its existing price rates apply.
+ * The league can also expand a shop's normal stock at load time. Its existing price rates apply. An addition is an
+ * amount, or `{ amount, near: [x, y] }` for one branch of a shop many places share (the charter ships'): the row is
+ * hidden from a player more than 16 tiles from there.
  */
 const Common = require("./Common.LeagueMode");
 
@@ -21,14 +23,26 @@ function addStock({ shopName, stock }) {
   const type = Common.worldLeague();
   const additions = type === null ? null : Common.league(type).shopStock?.additions?.[shopName];
   if (!additions) return;
-  for (const [item, amount] of Object.entries(additions)) {
+  for (const [item, addition] of Object.entries(additions)) {
+    const { amount } = typeof addition === "number" ? { amount: addition } : addition;
     const id = Common.core.ItemIdentifiers[item];
     if (!Number.isInteger(id)) throw new Error(`Unknown item in league shop stock: ${item}`);
     if (!stock.some((entry) => entry.id === id)) stock.push({ id, amount, price: null, restockTicks: null });
   }
 }
 
+function stockVisible(request) {
+  const type = Common.worldLeague();
+  const additions = type === null ? null : Common.league(type).shopStock?.additions?.[request.shopName];
+  for (const [item, { near }] of Object.entries(additions ?? {})) {
+    if (!near || Common.core.ItemIdentifiers[item] !== request.itemId) continue;
+    const at = request.player.getLocation();
+    if (Math.max(Math.abs(at.getX() - near[0]), Math.abs(at.getY() - near[1])) > 16) request.visible = false;
+  }
+}
+
 module.exports = function attach(api) {
   api.onCustomEvent("shop:keep-stock", keepStock);
   api.onCustomEvent("shop:load-stock", addStock);
+  api.onCustomEvent("shop:stock-visible", stockVisible);
 };

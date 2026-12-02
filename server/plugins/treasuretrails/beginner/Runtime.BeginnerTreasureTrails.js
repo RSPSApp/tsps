@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const Data = require("./Data.BeginnerTreasureTrails");
 const { playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
+const League = require("../trails/LeagueAreas.TreasureTrails");
 const { TIERS, completedAttribute, sharedCompletedCount } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
@@ -31,35 +32,11 @@ function length(random = Math.random) {
   return roll < 0.1 ? 1 : roll < 0.55 ? 2 : 3;
 }
 
-/**
- * Whether `player` may be given a step at `location`. The wiki's league rule (Demonic Pacts' tier 1, Trailblazer
- * Reloaded): clue steps are only given within the areas the player has unlocked. A square in a locked area is
- * refused; a square no area names, or a player on no league, is always open (`league:area-at` answers null).
- */
-function openTo(player, location, unlocked) {
-  if (!player || !location || !api?.emitCustomEvent) return true;
-  const at = { x: location.x, y: location.y, player };
-  api.emitCustomEvent("league:area-at", at);
-  if (at.area == null) return true;
-  return unlocked.includes(at.area);
-}
-
-/** The areas the player has unlocked, or null when the league's rules don't apply to them. */
-function unlockedAreas(player) {
-  if (!player || !api?.emitCustomEvent) return null;
-  const areas = { player };
-  api.emitCustomEvent("league:areas", areas);
-  return areas.unlocked ?? [];
-}
-
 /** A step (and a Hot/Cold target for a Hot/Cold step) the player may be given; all of them when none is open. */
 function newStep(state, random = Math.random, player = null) {
-  const unlocked = unlockedAreas(player) ?? [];
-  const steps = data().steps.filter(step => openTo(player, step.location, unlocked));
-  const step = pick(steps.length ? steps : data().steps, random);
-  const hotcolds = data().hotcold.filter(target => openTo(player, target.location, unlocked));
+  const step = pick(League.openSteps(player, data().steps), random);
   return { ...state, revision: state.revision + 1, row: step.row, task: null,
-    hotcold: step.kind === "hotcold" ? pick(hotcolds.length ? hotcolds : data().hotcold, random).row : null,
+    hotcold: step.kind === "hotcold" ? pick(League.openSteps(player, data().hotcold), random).row : null,
     previous: null, uriReady: false };
 }
 
@@ -77,7 +54,7 @@ function stateOf(item, player = null) {
   if (current?.version === 1 && data().byRow.has(current.row) && Number.isInteger(current.completed) && current.completed >= 0 &&
       [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") {
     // A step given before an area was locked again (or on a relog) is rolled again; the progress is kept.
-    if (openTo(player, data().byRow.get(current.row).location, unlockedAreas(player) ?? [])) return current;
+    if (!player || League.open(player, data().byRow.get(current.row).location, League.unlockedAreas(player))) return current;
     const rerolled = newStep(current, Math.random, player);
     item.setMetaValue(TRAIL_META, rerolled);
     return rerolled;
@@ -366,6 +343,7 @@ function close({ player }) { player.getPacketSender().sendInterfaceRemoval(); }
 module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api = pluginApi;
   core = api.core;
+  League.init(api);
   catalogue = null;
   // Beginner trails also run on free worlds, where TreasureTrails never attaches the transcripts.
   Dialogue.attach(api);

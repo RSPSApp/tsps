@@ -140,8 +140,8 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CUTHBERT_NAME = "Cuthbert, Lord of Dread";
   const LILY_PAD_APPROACH_RANGE = 2;
   const CHOP_MESSAGE = "You swing your axe at the tree.";
-  const CHOP_FALLBACK_ANIMATION = 879;
-  const NO_AXE = "You need an axe to chop down this tree. You do not have an axe which you have the woodcutting level to use.";
+  // Live's two lines (recordings 1467 tick 31, 1509 ticks 52-56).
+  const NO_AXE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
   const CUTHBERT_MUSIC_TRACK = 29; // "Attack 6": unlocked and played when he appears.
   const LOCUS_LOGS_TILE = { x: 1683, y: 2975, z: 0 };
 
@@ -312,9 +312,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
     return Boolean(weapon && AXE_ITEM_IDS.includes(weapon.getId?.()));
   }
 
-  function hasAxe(player) {
-    return AXE_ITEM_IDS.some((id) => held(player, id)) || wearingAxe(player);
-  }
 
 
   function meetsRequirements(player) {
@@ -360,6 +357,22 @@ module.exports = function registerRibbitingTaleQuest(api) {
       }
       npc.getCombat().attack(player);
     }
+  }
+
+  /**
+   * Continue on the plushy box spawns Cuthbert (its `after`). A box closed any other way (a walk
+   * click, Escape, a dialogue that replaces it) drops that callback, so until he is out, check each
+   * tick and bring him in once the box is gone; stage 26 is saved already and nothing else would.
+   */
+  function watchPlantedBox(player) {
+    later(player, 1, () => {
+      if (quest.getStage(player) !== STAGE_PLANTED || cuthbertByPlayer.has(player)) return;
+      if (player.getDialogueManager().getCurrent?.()) {
+        watchPlantedBox(player);
+        return;
+      }
+      spawnCuthbert(player);
+    });
   }
 
   function removeCuthbert(player) {
@@ -548,6 +561,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
         // Captures 1102, 1695, 105696 and 106075: the stage lands with the box, and Cuthbert
         // (shout, hint arrow, battle music) appears the tick the player continues past it.
         event.after = () => spawnCuthbert(player);
+        watchPlantedBox(player);
         return;
       default:
         return;
@@ -741,14 +755,14 @@ module.exports = function registerRibbitingTaleQuest(api) {
     // The woodcutting plugin names the best axe the player can use (level, worn or carried).
     const request = { player, axe: null };
     api.emitCustomEvent("woodcutting:axe", request);
-    if (!request.axe && !hasAxe(player)) {
+    if (!request.axe) { // none held or worn, or only ones above the player's level
       player.sendMessage(NO_AXE);
       return;
     }
     if (actions.has(player)) return;
     actions.add(player);
     controls(player, true);
-    player.performAnimation(new Animation(request.axe?.animationId ?? CHOP_FALLBACK_ANIMATION));
+    player.performAnimation(new Animation(request.axe.animationId));
     player.sendMessage(CHOP_MESSAGE); // the recorded spam-filtered line on the swing
     later(player, 4, () => {
       actions.delete(player);

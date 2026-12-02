@@ -235,6 +235,9 @@ test('mandatory handler stage graph: stage 0 to the cache completion value 32', 
   const hook = 'quest:the-ribbiting-tale-of-a-lily-pad-labour-dispute:start';
   const unlocked = [];
   h.hooks.set('music:unlock-track', [(event) => unlocked.push(event.trackId)]);
+  h.hooks.set('woodcutting:axe', [(request) => {
+    if (request.player.inventory.get(BRONZE_AXE)) request.axe = { animationId: 879 };
+  }]);
 
   // Start.
   assert.equal(h.variants[0]({ player, npcId: MARCELLUS }), 'crazy-frogs-talking-to-marcellus');
@@ -450,4 +453,19 @@ test('the chest and the dung show the recorded plushy item box, and the first po
   assert.equal(again.handled, false);
   const unfinished = { player: makePlayer({ stage: 24 }), npc: { getId: () => 12935 }, definition: {}, handled: false };
   assert.equal(entry.handler(unfinished), false);
+});
+
+test('the orange tree refuses an axe above the player level with the live two-line message', () => {
+  const h = harness();
+  const MITHRIL_AXE = 1355; // needs Woodcutting 21
+  const player = makePlayer({ stage: 10, woodcutting: 15, items: [[MITHRIL_AXE, 1]] });
+  // The woodcutting plugin names no usable axe for this player.
+  h.hooks.set('woodcutting:axe', [(request) => { request.axe = null; }]);
+  const click = objectClick(h, player, ORANGE_TREE, new core.Location(1695, 2980, 0));
+  assert.equal(click.handled, true);
+  assert.deepEqual(player.messages, [
+    'You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.',
+  ]);
+  tick(h, 6);
+  assert.equal(player.attrs.get(STAGE), 10, 'no swing, no oranges');
 });

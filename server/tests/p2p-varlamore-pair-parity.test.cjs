@@ -122,6 +122,20 @@ test('Ribbiting follows recorded stages22→24→26→28→30→32; chest needs 
   h.talk(p, N.MARCELLUS); assert.equal(p.varbits.get(9845), 1);
 });
 
+test('Ribbiting plushy box closed without Continue still brings Cuthbert, once', () => {
+  const h = harness('RibbitingTale'), p = player(); p.moveTo(new core.Location(1693, 2976, 0)); h.quest.setStage(p, 24);
+  p.items.set(I.PLUSHY, 1);
+  h.clicks.get(52979)({ player: p }); h.tick(1);
+  assert.equal(h.quest.getStage(p), 26); assert.ok(p.manager.getCurrent(), 'the plushy box is open');
+  assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 0, 'he waits for the box');
+  h.tick(3); assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 0, 'still waiting while it is open');
+  p.getPacketSender().sendInterfaceRemoval(); // Escape or a walk click: the box's Continue never runs
+  h.tick(1);
+  const cuthbert = h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD && !npc.removed);
+  assert.equal(cuthbert.length, 1); assert.deepEqual([cuthbert[0].x, cuthbert[0].y], [1689, 2979]); assert.equal(cuthbert[0].target, p);
+  h.tick(5); assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 1, 'no second spawn');
+});
+
 test('Ribbiting starts the private hop-off after the invitation, replays exact camera and hops, returns to peace talks automatically', () => {
   const h = harness('RibbitingTale'), p = player(); p.moveTo(new core.Location(1693, 2995, 0)); h.quest.setStage(p, 14);
   h.talk(p, N.SUE); h.continueUntil(p, () => p.text === "Let's!"); assert.equal(p.blocked, undefined);
@@ -149,6 +163,8 @@ test('Ribbiting logout during the camera scene cancels pending choreography and 
 
 test('Ribbiting tree and stone actions keep captured delays, reject duplicate actions, and cancel on logout', () => {
   const h = harness('RibbitingTale'), p = player(); p.items.set(I.BRONZE_AXE, 1); h.quest.setStage(p, 10);
+  // The woodcutting plugin's answer for a bronze axe the player can use.
+  (h.events['woodcutting:axe'] ??= []).push(request => { if (p.items.get(I.BRONZE_AXE)) request.axe = { animationId: 879 }; });
   const chop = () => h.clicks.get(52977)({ player: p }); chop(); chop();
   assert.equal(h.quest.getStage(p), 10); assert.deepEqual(p.animations, [879]); h.tick(3); assert.equal(h.quest.getStage(p), 10);
   h.tick(1); assert.equal(h.quest.getStage(p), 12); assert.match(p.text, /Oranges/);

@@ -77,3 +77,7 @@ protected 15-damage pickaxe attack removes 10 HP.
 ## Live-test adjustments
 
 Visible windows doubled at the operator's request: 16 ticks at full health, falling to a minimum 4 ticks. Faded duration remains 4 ticks. These are testing choices, not measured retail timings. Cranes now snap toward their target side before animating; damage is limited to that swing's eight-way sector and checked again at impact. Exact retail crane hit geometry remains unverified. Shared cranes cannot damage the opposite side without a corresponding swing.
+
+## Second live-test adjustment
+
+Cranes use gradual face-angle updates (instant=false), wait two ticks for turning, then play sequence 1452. Damage follows its cached 30-client-cycle duration plus the terminal-frame boundary, rounded to two server ticks. The end-of-sequence contact choice is a test approximation, not retail capture evidence. The innocent-looking key is held at its upstream configured crate spawn (2788,4455), with wandering and ordinary NPC steps disabled in the room area. No cache collision or generated spawn export is changed.

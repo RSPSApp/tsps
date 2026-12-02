@@ -180,9 +180,10 @@ for(const dodge of [false,true])test(`loading crane checks the player's impact p
   t.mock.method(Math,'random',()=>0.999);
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   assert.equal(f.damage.length,0,'no damage before the crane swing lands');
-  if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
-  f.tick();assert.deepEqual(f.damage.map(x=>x.damage),dodge?[]:[10]);
   assert.equal(f.projectiles.length,0,'no pickaxe attack stacked on a crane swing');
+  if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
+  f.tick(2);assert.equal(f.damage.length,0,'turn and swing windup do not deal early damage');
+  f.tick(2);assert.deepEqual(f.damage.map(x=>x.damage),dodge?[]:[10]);
 });
 
 test('mine carts move along cache rails, damage on overlap, and stop pursuing off-track players',t=>{
@@ -302,14 +303,14 @@ for (const [dx,dy,angle] of [[-1,1,512],[3,1,1536],[1,-1,0],[1,3,1024]]) {
     const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane);
     f.p.setLocation(new f.core.Location(2787+dx,4446+dy,0));
     f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-    assert.deepEqual(crane.getFaceAngle(),{angle,instant:true});
+    assert.deepEqual(crane.getFaceAngle(),{angle,instant:false});
     assert.equal(f.damage.length,0);
   });
 }
 test('moving around a crane to another adjacent side dodges the committed swing',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-  f.p.setLocation(new f.core.Location(2790,4447,0));f.tick();
+  f.p.setLocation(new f.core.Location(2790,4447,0));f.tick(4);
   assert.equal(f.damage.length,0,'opposite side is not hit by westward swing');
 });
 test('a shared crane does not deal damage opposite its visible swing or invent swings during cooldown',t=>{
@@ -318,4 +319,27 @@ test('a shared crane does not deal damage opposite its visible swing or invent s
   f.encounter.start(f.p,f.boss,{introTicks:0});f.encounter.start(p2,n2,{introTicks:0});
   f.tick();f.hooks.area.process(p2);f.tick();f.hooks.area.process(p2);
   assert.equal(f.damage.filter(hit=>hit.player===p2).length,0);
+});
+
+test('the key remains on its configured crate rather than wandering into the enclosure',t=>{
+  const f=treusFixture(t),key=f.actor(f.encounter.ids.key,2788,4455);
+  key.getMovementCoordinator().setRadius(5);
+  f.hooks.area.postEnter(key);
+  assert.equal(key.getMovementCoordinator().getRadius(),0);
+  assert.equal(f.hooks.area.canNpcStep(key),false);
+  assert.equal(key.getLocation().toString(),'[2788, 4455, 0]');
+});
+test('crane turns first, starts its animation afterward, and damages only when the swing finishes',t=>{
+  const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane),animations=[];
+  t.mock.method(crane,'performAnimation',a=>animations.push({cycle:f.cycle(),id:a.getId()}));
+  t.mock.method(Math,'random',()=>0.999);
+  f.p.setLocation(new f.core.Location(2786,4447,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.equal(animations.length,0,'no swing while starting to turn');
+  assert.equal(f.damage.length,0);
+  f.tick();assert.equal(animations.length,0);
+  f.tick();assert.equal(animations.length,1);assert.equal(animations[0].id,f.encounter.ids.craneAttack);
+  assert.equal(f.damage.length,0,'no hit on the first animation frame');
+  f.tick();assert.equal(f.damage.length,0);
+  f.tick();assert.deepEqual(f.damage.map(h=>h.damage),[10]);
 });

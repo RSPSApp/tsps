@@ -6,6 +6,7 @@ const ROOM = Object.freeze({ minX: 2778, maxX: 2798, minY: 4443, maxY: 4463, pla
 const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ATTACK_PERIOD = 4;
 const FADED_TICKS = 4;
+const CRANE_TURN_TICKS = 2;
 const EXIT_TIMEOUT = 1000;
 const key = at => `${at.getX()},${at.getY()}`;
 const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -26,6 +27,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     boss: c.NpcIdentifiers.TREUS_DAYTH,
     faded: id('getNpcId', 'hauntedmine_boss_ghost_faded'),
     crane: id('getNpcId', 'crane_posessed_mine'),
+    key: c.NpcIdentifiers.INNOCENT_LOOKING_KEY,
     cart: id('getNpcId', 'hauntedmine_boss_cart'),
     attack: id('getSeqId', 'ghost_update_tendrill_attack'),
     summon: id('getSeqId', 'ghost_update_tendrill_summoning'),
@@ -53,6 +55,11 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     hits() { return []; }
     playsOwnAttackSound() { return true; }
   }
+  // Cache sequence lengths are 20 ms client cycles; the server runs 600 ms ticks.
+  const craneSequenceCycles = c.CacheDefinitions.getSeq(ids.craneAttack).frameLengths.reduce((a, b) => a + b, 0);
+  // The last frame remains visible at its terminal cycle; finish on the following cycle.
+  const craneSwingTicks = Math.max(1, Math.ceil((craneSequenceCycles + 1) / 30));
+
   const ranged = new StrikeMethod(c.CombatType.RANGED), melee = new StrikeMethod(c.CombatType.MELEE);
   const now = () => c.World.getProcessCycle();
   const alive = player => player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn?.();
@@ -221,6 +228,11 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   function stepMachinery() {
     if (machineryCycle === now()) return;
     machineryCycle = now();
+    for (const crane of cranes) {
+      if (crane.swing && !crane.swing.started && now() >= crane.swing.animateAt && crane.npc.isRegistered()) {
+        animate(crane.npc, ids.craneAttack); crane.swing.started = true;
+      }
+    }
     const fighters = [...states.values()].filter(state => active(state) && now() >= state.readyAt);
     for (const cart of carts) {
       cart.motion = null;
@@ -282,12 +294,12 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (crane) {
       if (crane.next <= now()) {
         const bearing = craneBearing(crane, player.getLocation());
-        crane.npc.setFaceAngle(bearing, true);
-        animate(crane.npc, ids.craneAttack);
-        crane.next = now() + ATTACK_PERIOD;
-        crane.swing = { due: now() + 1, bearing };
+        crane.npc.setFaceAngle(bearing, false);
+        const animateAt = now() + CRANE_TURN_TICKS;
+        crane.next = animateAt + craneSwingTicks + 2;
+        crane.swing = { startAt: now(), animateAt, due: animateAt + craneSwingTicks, bearing, started: false };
       }
-      if (crane.swing?.due === now() + 1 && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
+      if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
         state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });
       }
     } else if (!rails.has(key(player.getLocation()))) {
@@ -316,7 +328,15 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   class RoomArea extends c.Area {
     constructor() { super([new c.Boundary(ROOM.minX, ROOM.maxX, ROOM.minY, ROOM.maxY, ROOM.plane)]); }
     process(actor) { if (actor.isPlayer()) tick(actor.getAsPlayer()); }
-    postEnter(actor) { if (actor.isPlayer() && states.has(actor.getAsPlayer())) tick(actor.getAsPlayer()); }
+    postEnter(actor) {
+      if (actor.isNpc() && actor.getAsNpc().getId() === ids.key) {
+        const npc = actor.getAsNpc();
+        npc.getMovementCoordinator().setRadius(0);
+        npc.getMovementQueue().reset(); npc.getMovementQueue().setBlockMovement(true);
+        return;
+      }
+      if (actor.isPlayer() && states.has(actor.getAsPlayer())) tick(actor.getAsPlayer());
+    }
     postLeave(actor, logout) {
       if (!actor.isPlayer()) return;
       const player = actor.getAsPlayer(), state = states.get(player);
@@ -329,7 +349,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       return null;
     }
     canFreeze(target) { return target?.__hauntedMineEncounter ? false : null; }
-    canNpcStep(npc) { return npc.__hauntedMineEncounter ? false : null; }
+    canNpcStep(npc) { return npc.__hauntedMineEncounter || npc.getId() === ids.key ? false : null; }
   }
   function logout({ player }) { stop(player); }
   function shutdown() { for (const player of [...states.keys()]) stop(player); }

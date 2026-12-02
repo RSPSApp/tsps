@@ -59,9 +59,28 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   afresh at each summon, which the server cannot send, so Change-outfit calls a fresh guardian that
   looks the same. Echo Cuthbert is not in the cache. Ours: the ranged and magic reach, an automatic
   summon needing the horn carried, "(Disabled)", and the refusal where thralls are refused.
+- **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
+  Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
+  (core Barrows); the Thunder khopesh, the dogsword and the Sunlight spear's stacks and Sol Slam (Weapons); the Devil's element
+  (items/DevilsElement). The drygore blowpipe and Avernic treads are the server's own items; the
+  Amulet of the Monarchs and Emperor Ring are only their cache stats.
+- **Thousand-Dragon Ward**: also stops swamp decay (areas/SwampDecay, rsprox 1635 and 1638) and
+  the Trollheim chill (areas/Chill, the Wiki's numbers), which the server did not have.
+- **Gloves of the Damned** (Wiki): `Barrows.damnedMultiplier` is 2 with the gloves and 1 otherwise (the amulet alone never
+  doubles). It doubles each chance in `BarrowsEquipment` (Verac's guaranteed hit, the base Guthan/Ahrim/Karil/Torag effects,
+  and the amulet's Dharok recoil, Karil double hit and Ahrim 30%), Verac's +7 Prayer (14), Torag's Defence per missing
+  Hitpoint and Dharok's damage bonus (194% at 1 Hitpoint). *Not doubled:* Guthan's 10 Hitpoints above the level (the Wiki's
+  table still says 10).
+- **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
+  extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
+- **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
+  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
+  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+- **The dogsword** is a god item for all five factions: Bandos, Armadyl, Saradomin, Zamorak and Zaros (`godwars.json`;
+  Wiki: all God Wars Dungeon factions).
+- **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).
 
-Coming in later changes: the reward items' own effects and weapons, Nevet's reward shop and
-free-to-play worlds.
+Coming in later changes: Nevet's reward shop and free-to-play worlds.
 
 A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
 Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the
@@ -82,6 +101,8 @@ https://rsprox.net/database). They carry account details: record facts only (age
   five-tick animation, graphic, delay and message boxes.
 - Checked in the web client against them: the orb, the tile banner, the grid's point total, the
   bank refusal, and a quest reward's warning and question.
+
+The Sunlight spear (rsprox 3299, 3285, 3314): varp 4600 is its stacks (+1 an attack, -7 a slam, -1 every 50 idle ticks, 0 on a teleport); Sol Slam is animation 11933, graphic 3079, and sound 10043 a tick later, when the hits land. Base damage is the player's max hit, +3% per prayer bonus, typeless (the user's word; the recorded hits are rolled, 5 to 205, none missed): no accuracy roll, no defence or protection prayer; it hits every attackable NPC in reach, in single-way land too. The stacks do not survive a logout.
 
 ## Looser than the tile
 

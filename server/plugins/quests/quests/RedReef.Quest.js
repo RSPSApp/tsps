@@ -1,60 +1,54 @@
 /**
  * The Red Reef (members).
  *
- * The words come from the "The Red Reef" transcript page (npc-dialogues.json); this
- * plugin supplies the variant selector for every quest NPC, the start hook, the prose
- * condition answers (diving gear/space/dragon scimitar), the display-case and coral
- * dredger actions, the Last Light/Zenith/Great Conch spawns and the reward.
+ * The words come from the "The Red Reef" transcript page (npc-dialogues.json); this plugin
+ * supplies the variant for every quest NPC, the stage each line sets, the boxes, fades and
+ * item hand-overs around them, the Last Light/Zenith/seabed scenes and the reward. Stage
+ * changes, messages and timings follow RSProx 238/4152 (one full run of the quest).
  *
- * Stages (varbit 18335 "trr", varp 4962 bits 0-5; matches the cache transforms and
- * the OSRS stage values, evidence below):
+ * Stages (varbit 18335 "trr", varp 4962 bits 0-5), each with the moment the recording sets it:
  *   0  not started
- *   2  asked to look for Floopa (ask around town)
- *   4  told Floopa headed to the Sacred Grove (find Elder Katt)
- *   6  Elder Katt let you into the Grove (find Floopa)
- *   8  found Floopa (sail to Red Rock)
- *   10 arrived at Red Rock (talk to the receptionist)
- *   12 receptionist arranged a meeting (inspect the display cases)
- *   14 displays inspected (meet Theodore Paxton)
- *   16 tasked with Black Eye Bethel at Last Light
- *   18 pirate ships (Paxton's task; sail south and sink them)
- *   20 pirate ships sunk (dock/disembark at Last Light)
- *   22 six pirate crew defeated on the island (climb the lighthouse)
- *   24 island crew defeated (climb to Black Eye Bethel)
- *   26 Black Eye Bethel defeated (return to Paxton)
- *   28 Zenith known (board and talk to Spencer Brentwood)
- *   30 aboard the Zenith (Spencer gives diving gear; dive)
- *   32 diving on the seabed (first dredger repair / giant lobster)
- *   34 repair the northern coral dredger again
- *   36 report to Spencer at the eastern dredger
- *   38 hear Spencer's plan back on the surface
- *   40 report to Floopa and Elder Raley
+ *   2  "Yes." to Elder Raley
+ *   4  "Sounds like a plan. I'll get to it." (ask around town)
+ *   6  a townsperson said Floopa went to the Sacred Grove (not recorded: the run went
+ *      straight to Elder Katt, who sets 6 and 8 on one tick)
+ *   8  Elder Katt: "...you may head on in."
+ *   10 Floopa: "Good luck, [player name], and... thank you." (sail to Red Rock)
+ *   12 docked at Red Rock (floopa_conch_vis becomes 2 with it)
+ *   14 "I'll do just that. Thank you." to the receptionist (inspect the display cases)
+ *   16 the fourth display case
+ *   18 Paxton: "Yes. Do well here and I might have more work for you..."
+ *   20 both pirate boats sunk
+ *   22 disembarked at Last Light (six pirates)
+ *   24 the sixth pirate dead (climb to Black Eye Bethel)
+ *   26 Black Eye Bethel dead (trr_parrot becomes 1; freeing the parrot makes it 2)
+ *   28 Paxton: "I'll let him be the one to tell you that..." (the Zenith)
+ *   30 Spencer: "Excellent! I have some diving gear here..." (stays 30 through the dive)
+ *   32 "Spencer fixes the coral dredger before moving on to the next one."
+ *   34 the giant lobster dead
+ *   36 the northern dredger repaired
+ *   38 back on the Zenith
+ *   40 "Thank you. I'd best be on my way." (return to the Great Conch)
  *   42 complete
  *
- * Varbit evidence: quest id 7107 -> varbit 18335 in cache script 4024 (the quest list
- * script); lookup-gameval names it "trr", varp 4962 bits 0-5; sibling varbits are the
- * display cases (18338-18341). Cache npc transforms align with the values above
- * (Floopa appears at >= 6, Bethel's four phases at >= 18, Spencer aboard at >= 28) and
- * loc 58497 gains its "Repair" option at 32-34.
+ * Sibling varbits on the same varp (lookup-gameval): trr_start_ready 18336, floopa_conch_vis
+ * 18337, trr_display_case_1-4 18338-18341, trr_parrot 18342. The cache's multinpcs follow trr:
+ * grove Floopa 15011 shows at 6-10, Paxton 15014 at 0-28, deck Spencer 15016 at 28-40, the
+ * diving Spencers 15018 at 30 and 15019 at 32-36, and loc 58497 has its "Repair" at 32-34.
  *
  * Source: OSRS Wiki (https://oldschool.runescape.wiki/w/The_Red_Reef,
  * /w/Transcript:The_Red_Reef and /w/Transcript:The_Red_Reef/Journal).
  * Rewards per the wiki: 2 Quest points, 15,000 Sailing XP, 5,000 Smithing XP, the
  * Bosun's workbench schematic (33423) and access to the Sacred Grove.
  *
- * Naval encounter: sailing uses the generic boat system (Red Rock is a real port). The two
- * captured pirate ships use generic ship combat; sinking both sets stage 20 and varbit 13219.
- * At stage 22 the six island pirate-crew NPCs (ids 15021-15024 over six captured tiles) are
- * spawned on Last Light; defeating all six sets stage 24. The repo has no NPC-boat hull/cannon
- * model, so the captured crews are fought directly instead of through cannon fire.
- *
- * Black Eye Bethel uses the cache NPC and the captured mechanics in a level-2 area: periodic
- * sweep/charge with a dodge window, rune-scimitar and dragon-scimitar switches, and the
- * dragon scimitar special that disables protection prayers (script 1872, gfx 347).
- * - Diving is a teleport to the seabed rather than boat/sea travel; Spencer's gear
- *   items are granted by the transcript's "gives you some diving equipment" step.
- * - The camphor-tree shout and freeing the parrot are not implemented (the parrot
- *   free is optional in OSRS and its cage npc is not spawned).
+ * Not as live:
+ * - Last Light and the Zenith's surroundings are instances on live; here the pirates, Bethel
+ *   and the ships are private to their player on the real map.
+ * - The repo has no NPC-boat hull/cannon model, so the two pirate boats use generic ship combat.
+ * - Black Eye Bethel's attack rolls are the Wiki's description, not a decoded script.
+ * - The underwater tint fades (interface 940, script 7057) around Spencer's two repairs are
+ *   not sent; the boxes are held for the recorded ticks without them.
+ * - The camphor-tree shout in the grove is not implemented.
  */
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -62,6 +56,9 @@ module.exports = function registerRedReefQuest(api) {
   const StaticShips = require("../../skills/sailing/StaticShips.Sailing");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { createQuestScenes } = require("../QuestScenes");
+  const { journalLines } = require("../redreef/Journal.RedReef");
+  const Scenes = createQuestScenes(api);
 
   // ==========================================================================
   // Ids
@@ -70,22 +67,23 @@ module.exports = function registerRedReefQuest(api) {
   const ELDER_RALEY_NPC_ID = NpcIdentifiers.ELDER_RALEY; // 15002
   const ELDER_KATT_NPC_ID = NpcIdentifiers.ELDER_KATT; // 14846
   const GUPPA_NPC_ID = NpcIdentifiers.GUPPA; // 15064
-  const FLOOPA_GROVE_NPC_ID = NpcIdentifiers.FLOOPA_4; // 15012 (appears at stage >= 6)
-  const FLOOPA_HOUSE_NPC_ID = NpcIdentifiers.FLOOPA_3; // 14994
+  // The multinpc parents are nameless in NpcIdentifiers; a click reports the child the player sees.
+  const FLOOPA_GROVE_PARENT_NPC_ID = 15011; // trr_floopa: 15012 at trr 6-10 (world spawn)
+  const FLOOPA_GROVE_NPC_IDS = new Set([FLOOPA_GROVE_PARENT_NPC_ID, NpcIdentifiers.FLOOPA_4]); // 15012
+  // Raley's house: 14989 shows 14993/14994 by floopa_conch_vis (world spawn, Troubled Tortugans).
+  const FLOOPA_HOUSE_NPC_IDS = new Set([14989, NpcIdentifiers.FLOOPA_2, NpcIdentifiers.FLOOPA_3]);
   const RECEPTIONIST_NPC_ID = NpcIdentifiers.RECEPTIONIST; // 15013
   const THEODORE_PAXTON_NPC_ID = NpcIdentifiers.THEODORE_PAXTON; // 15015
+  const PAXTON_NPC_IDS = new Set([15014, THEODORE_PAXTON_NPC_ID]);
+  const SPENCER_DECK_PARENT_NPC_ID = 15016; // 15017 at trr 28-40 (recorded on the Zenith's deck)
   const SPENCER_BRENTWOOD_NPC_ID = NpcIdentifiers.SPENCER_BRENTWOOD; // 15017
-  // Spencer's diving parents are nameless in NpcIdentifiers (cache 15018/15019).
-  const SPENCER_DIVING_A_NPC_ID = 15018; // TRR_SPENCER_BRENTWOOD_DIVING_A
-  const SPENCER_DIVING_B_NPC_ID = 15020; // SPENCER_BRENTWOOD_2, TRR_SPENCER_BRENTWOOD_DIVING_VIS
+  const SPENCER_DECK_NPC_IDS = new Set([SPENCER_DECK_PARENT_NPC_ID, SPENCER_BRENTWOOD_NPC_ID]);
+  const SPENCER_DIVING_A_NPC_ID = 15018; // by the first dredger: 15020 at trr 30 only
+  const SPENCER_DIVING_B_NPC_ID = 15019; // at the eastern dredger: 15020 at trr 32-36
+  const SPENCER_DIVING_NPC_IDS = new Set([SPENCER_DIVING_A_NPC_ID, SPENCER_DIVING_B_NPC_ID, NpcIdentifiers.SPENCER_BRENTWOOD_2]); // 15020
   const BLACK_EYE_BETHEL_NPC_ID = NpcIdentifiers.BLACK_EYE_BETHEL; // 15025
   const GIANT_LOBSTER_NPC_ID = NpcIdentifiers.GIANT_LOBSTER_4; // 15034
-  const PIRATE_NPC_IDS = [
-    NpcIdentifiers.PIRATE_53, // 15021
-    NpcIdentifiers.PIRATE_54, // 15022
-    NpcIdentifiers.PIRATE_55, // 15023
-    NpcIdentifiers.PIRATE_56, // 15024
-  ];
+  const PARROT_NPC_IDS = new Set([15045, 15047]); // trr_parrot's parent and its "Free" child
   // The captured static ships (data/static-ships.json): the Zenith and two pirate boats.
   const ZENITH_SHIP_ID = "the_zenith";
   const PIRATE_SHIP_IDS = ["red_reef_pirate_1", "red_reef_pirate_2"];
@@ -96,8 +94,11 @@ module.exports = function registerRedReefQuest(api) {
   const SPENCER_DECK_Y = 13;
   const NAVAL_STARTED_ATTRIBUTE = "the-red-reef:naval-started";
   const VERSION_ATTRIBUTE = "the-red-reef:version";
-  const VERSION = 2;
+  const VERSION = 3;
   const OLD_STAGE_MAP = new Map([[16, 18], [20, 22], [22, 24], [24, 26], [26, 28], [28, 30], [30, 32]]);
+  // The Wiki: she draws a rune scimitar below 70% of her health and a dragon one below 40%.
+  const BETHEL_RUNE_RATIO = 0.7;
+  const BETHEL_DRAGON_RATIO = 0.4;
   const BETHEL_CHARGE_ANIM = 13131;
   const BETHEL_RAMPAGE_ANIM = 1056;
   const BETHEL_DRAGON_SPECIAL_ANIM = 1872;
@@ -206,12 +207,19 @@ module.exports = function registerRedReefQuest(api) {
   const VARBIT_THE_RED_REEF = 18335; // "trr"
   const VARP_THE_RED_REEF = 4962;
 
+  const VARBIT_START_READY = 18336; // trr_start_ready: 1 in the recording from login on
+  const VARBIT_FLOOPA_HOUSE = 18337; // floopa_conch_vis: 2 from the Red Rock docking on
+  const VARBIT_PARROT = 18342; // trr_parrot: 1 once Bethel is dead, 2 once the parrot is freed
+  const FLOOPA_HOUSE_SHOWN = 2;
+  const PARROT_CAGED = 1;
+  const PARROT_FREED = 2;
+
   const STAGE_STARTED = 2;
-  const STAGE_GROVE_KNOWN = 4;
-  const STAGE_GROVE_ACCESS = 6;
-  const STAGE_FLOOPA_FOUND = 8;
-  const STAGE_RED_ROCK = 10;
-  const STAGE_MEETING_READY = 12;
+  const STAGE_ASK_AROUND = 4;
+  const STAGE_GROVE_KNOWN = 6;
+  const STAGE_GROVE_ACCESS = 8;
+  const STAGE_SAIL_TO_RED_ROCK = 10;
+  const STAGE_RED_ROCK = 12;
   const STAGE_MEETING_ARRANGED = 14;
   const STAGE_DISPLAYS = 16;
   const STAGE_PAXTON_TASKED = 18;
@@ -220,8 +228,7 @@ module.exports = function registerRedReefQuest(api) {
   const STAGE_PIRATES_DEAD = 24;
   const STAGE_BETHEL_DEAD = 26;
   const STAGE_ZENITH_KNOWN = 28;
-  const STAGE_ABOARD_ZENITH = 30;
-  const STAGE_DIVING = 32;
+  const STAGE_DIVE_OFFERED = 30;
   const STAGE_FIXING_DREDGER = 32;
   const STAGE_DREDGER_AGAIN = 34;
   const STAGE_REPORT_EAST = 36;
@@ -252,16 +259,43 @@ module.exports = function registerRedReefQuest(api) {
   const REPAIR_DREDGER_MESSAGE_ID = "A1Ua7w";
   const SURFACE_RETURN_MESSAGE_ID = "NpiI3y";
   const SHIPS_SUNK_MESSAGE_ID = "58k-ri";
+  const APPROACH_MESSAGE_ID = "o-1DMZ";
+  const RED_CORAL_MESSAGE_ID = "Q5AAWJ";
+  const FIRST_REPAIR_MESSAGE_ID = "XpLPqf";
+  const PARROT_MESSAGE_ID = "iXOMAU";
+  const NO_REBOARD_MESSAGE_ID = "3_x0ji";
   const COMPLETE_ACTION_ID = "vNjARR";
 
   const APPROACHING_LAST_LIGHT_VARIANT = "the-pirates-of-last-light-when-approaching-the-island";
   const SHIPS_SUNK_VARIANT = "the-pirates-of-last-light-after-sinking-the-pirate-ships";
+  const LIGHTHOUSE_TOP_VARIANT = "the-pirates-of-last-light-when-reaching-the-top-of-the-lighthouse";
+  const PARROT_VARIANT = "the-pirates-of-last-light-freeing-the-parrot";
+  const DISPLAYS_SEEN_VARIANT = "on-red-rock-after-looking-at-all-four-display-cases";
+  const ZENITH_FIRST_VARIANT = "aboard-the-zenith-talking-to-spencer-brentwood";
+  const UNDERWATER_VARIANT = "underwater-talking-to-spencer";
   const REPAIR_DREDGER_VARIANT = "underwater-repairing-the-dredger";
+  const SURFACE_VARIANT = "back-on-the-surface-talking-to-spencer";
+  const NO_REBOARD_VARIANT = "back-on-the-surface-attempting-to-board-the-zenith-again";
   const SURFACE_PLAN_LAST_LINE = "Thank you. I'd best be on my way.";
   const FINALE_GIFT_LINE = "Now, before you go I had something to give you that you might find useful.";
-  const DIVE_CONFIRM_OPTION = "Let's go.";
+  const DIVE_CONFIRM_LINE = "Let's go.";
   const ZENITH_DISEMBARK_OPTION = "Actually, I'd like to disembark.";
   const PLAYER_DIVING_VARBIT = 19526;
+  const DISPLAY_INTERFACE_ID = 400;
+
+  // Recorded timings (ticks) and sounds.
+  const BOARD_FADE_CYCLES = 15; // 1751 out, 1752 "You board the Zenith.", 1753 in, 1754 Spencer
+  const DIVE_TICKS = 4; // 1827 fade out, 1831 on the seabed, 1833 Spencer's first line
+  const DIVE_TALK_TICKS = 6;
+  const REPAIR_HOLD_TICKS = 4; // 1887 box, 1888 sound, 1890 trr 32, 1891 its continue
+  const SURFACE_HOLD_TICKS = 5; // 2033 box, 2034 sound, 2037 trr 38 and the deck, 2038 its continue
+  const PARROT_HOLD_TICKS = 4; // 1479 box and fade out, 1482 trr_parrot 2, 1483 fade in and continue
+  const REPAIR_ANIM = 832; // the player's, as the northern dredger is put right
+  const REPAIR_SOUND = 8989;
+  const LOBSTER_SOUND = 4601;
+  const PARROT_SOUND = 4739;
+  const PARROT_SOUND_DELAYS = [50, 65, 100];
+  const PIRATES_TOTAL = 6;
 
   // ==========================================================================
   // Zones and spawn points
@@ -269,31 +303,31 @@ module.exports = function registerRedReefQuest(api) {
 
   const RED_ROCK_ZONE = { minX: 2780, maxX: 2815, minY: 2497, maxY: 2535, levels: [0] };
   const LAST_LIGHT_ZONE = { minX: 2845, maxX: 2872, minY: 2316, maxY: 2336, levels: [0, 1, 2] };
+  // The boat sailing south from Red Rock got the "pirate boats circling" box as it passed about
+  // 2820,2382 (tick 695); the box's other sides are ours.
+  const LAST_LIGHT_APPROACH = { minX: 2790, maxX: 2910, minY: 2280, maxY: 2383 };
 
-  const FLOOPA_GROVE_TILE = { x: 3194, y: 2490, z: 0 };
-  const FLOOPA_HOUSE_TILE = { x: 3186, y: 2405, z: 0 };
   const SPENCER_SURFACE_TILE = { x: 2878, y: 2505, z: 0 };
-  // Capture 4152: the dive teleports the player to 2837,8922 and the visible diving Spencer
-  // (15018 -> multinpc 15020) is added at 2836,8922 only for the stage 30->32 transition; it is
-  // deleted the tick trr becomes 32. The first repair is the object click, not a Spencer talk.
+  // Capture 4152: the dive puts the player on 2837,8922 beside Spencer (15018) on 2836,8922, who
+  // talks at once and is gone the tick trr becomes 32; the other Spencer (15019) waits at the
+  // eastern dredger from then on.
+  const SPENCER_DIVING_A_TILE = { x: 2836, y: 8922, z: 1 };
   const SPENCER_DIVING_B_TILE = { x: 2857, y: 8915, z: 1 };
   const SEABED_DIVE_TILE = { x: 2837, y: 8922, z: 1 };
   const BETHEL_TILE = { x: 2865, y: 2324, z: 2 }; // captured add 15025, open tile
   const LOBSTER_TILE = { x: 2847, y: 8938, z: 1 }; // captured add 15034, reachable
   // The quest seabed around the dive tile; used only to restore player_diving on login.
   const RED_REEF_SEABED_ZONE = { minX: 2820, maxX: 2900, minY: 8880, maxY: 8980, level: 1 };
-  // Walkable (object-free) tiles on the Last Light isle from the loc dump.
-  // The last two tiles are the primary capture's trr_pirate adds (RedReefDiscord ticks
-  // 626-1246), replacing the old QH points 2847,2326 (water) and 2855,2333 (ocean-clipped);
-  // both replacements are walkable and already-earned kills are unaffected.
-  const PIRATE_TILES = [
-    { x: 2849, y: 2324 },
-    { x: 2852, y: 2321 },
-    { x: 2852, y: 2325 },
-    { x: 2856, y: 2321 },
-    { x: 2852, y: 2328 },
-    { x: 2858, y: 2322 },
+  // The six pirates as the recording adds them (its instance tiles less 9056,4896).
+  const PIRATES = [
+    { id: NpcIdentifiers.PIRATE_53, x: 2849, y: 2323 }, // 15021
+    { id: NpcIdentifiers.PIRATE_54, x: 2855, y: 2322 }, // 15022
+    { id: NpcIdentifiers.PIRATE_56, x: 2854, y: 2326 }, // 15024
+    { id: NpcIdentifiers.PIRATE_53, x: 2860, y: 2325 },
+    { id: NpcIdentifiers.PIRATE_55, x: 2858, y: 2330 }, // 15023
+    { id: NpcIdentifiers.PIRATE_54, x: 2865, y: 2322 },
   ];
+  const PARROT_FREED_ATTRIBUTE = "the-red-reef:parrot-freed";
 
   let quest;
   /** Per-player quest NPCs (owner-only spawns, resynced on stage changes/login). */
@@ -304,6 +338,8 @@ module.exports = function registerRedReefQuest(api) {
    * gift line (only with a free slot) and fired on that end step.
    */
   const finaleRewardPending = new WeakSet();
+  /** Players whose open display case is the one that finished the set. */
+  const displaysJustSeen = new WeakSet();
 
   // ==========================================================================
   // Helpers
@@ -329,10 +365,40 @@ module.exports = function registerRedReefQuest(api) {
   /** Restore the client's diving bit from this player's actual quest location and stage. */
   function syncDivingState(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_DIVING && stage < STAGE_SURFACE_PLAN) {
+    if (stage >= STAGE_DIVE_OFFERED && stage < STAGE_SURFACE_PLAN) {
       sendDiving(player, inRedReefSeabed(player) ? 1 : 0);
     } else if (stage === STAGE_SURFACE_PLAN || stage === STAGE_RETURN_FLOOPA) {
       sendDiving(player, 0);
+    }
+  }
+
+  /** A line on the chatbox's spam channel, as the recording sends the boarding and docking lines. */
+  function spam(player, message) {
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
+  }
+
+  const parrotValue = (player, stage) =>
+    stage < STAGE_BETHEL_DEAD ? 0 : player.getAttribute(PARROT_FREED_ATTRIBUTE) ? PARROT_FREED : PARROT_CAGED;
+
+  /** The quest's other varbits, which show Floopa at Raley's house and the parrot in its cage. */
+  function syncVarbits(player) {
+    const stage = quest.getStage(player);
+    const sender = player.getPacketSender();
+    if (stage > 0 || meetsRequirements(player)) sender.sendVarbit(VARBIT_START_READY, 1);
+    if (stage >= STAGE_RED_ROCK) sender.sendVarbit(VARBIT_FLOOPA_HOUSE, FLOOPA_HOUSE_SHOWN);
+    sender.sendVarbit(VARBIT_PARROT, parrotValue(player, stage));
+  }
+
+  /** Troubled Tortugans owns floopa_conch_vis until this quest brings Floopa home. */
+  function answerFloopaHouse(request) {
+    if (request?.player && quest.getStage(request.player) >= STAGE_RED_ROCK) request.value = FLOOPA_HOUSE_SHOWN;
+  }
+
+  /** Spencer's own helmet and apparatus go back to him at the surface (worn slots emptied at tick 2037). */
+  function takeDivingEquipment(player) {
+    for (const itemId of [DEEP_SEA_HELMET_ITEM_ID, DEEP_SEA_APPARATUS_ITEM_ID]) {
+      player.getEquipment().deleteNumber(itemId, 1);
+      if (held(player, itemId)) player.getInventory().deleteNumber(itemId, 1);
     }
   }
 
@@ -496,12 +562,11 @@ module.exports = function registerRedReefQuest(api) {
     }
   }
 
-  /** Spencer stands on the Zenith deck for the first meeting and the surface report. */
+  const aboardZenith = (player) => aboardShip(player, ownedShips(player).get(ZENITH_SHIP_ID));
+
+  /** Spencer's deck multinpc shows him from 28 to 40. */
   function syncDeckSpencer(player, state, stage, zenith) {
-    const wanted =
-      !!zenith &&
-      ((stage >= STAGE_ZENITH_KNOWN && stage < STAGE_DIVING) ||
-        (stage >= STAGE_SURFACE_PLAN && stage < STAGE_COMPLETE));
+    const wanted = !!zenith && stage >= STAGE_ZENITH_KNOWN && stage < STAGE_COMPLETE;
     if (!wanted) {
       if (state.spencerDeck) api.removeNpc(state.spencerDeck);
       state.spencerDeck = null;
@@ -512,7 +577,7 @@ module.exports = function registerRedReefQuest(api) {
     if (
       current &&
       current.isRegistered?.() &&
-      current.getId?.() === SPENCER_BRENTWOOD_NPC_ID &&
+      current.getId?.() === SPENCER_DECK_PARENT_NPC_ID &&
       current.getLocation().getX() === location.getX() &&
       current.getLocation().getY() === location.getY()
     ) {
@@ -520,29 +585,23 @@ module.exports = function registerRedReefQuest(api) {
     }
     if (current) api.removeNpc(current);
     state.spencerDeck = StaticShips.addDeckNpc(
-      zenith, SPENCER_BRENTWOOD_NPC_ID, SPENCER_DECK_X, SPENCER_DECK_Y, player
+      zenith, SPENCER_DECK_PARENT_NPC_ID, SPENCER_DECK_X, SPENCER_DECK_Y, player
     ) ?? null;
   }
 
+  /** All six stand again for a player who comes back (a login, a death) with the job unfinished. */
   function syncPirates(player, state, stage) {
     const wanted = stage >= STAGE_KILL_PIRATES && stage < STAGE_PIRATES_DEAD;
     if (!wanted) {
       for (const npc of state.pirates) api.removeNpc(npc);
       state.pirates = [];
+      state.piratesUp = false;
       return;
     }
-    if (state.pirates.length === PIRATE_TILES.length) return;
-    for (const npc of state.pirates) api.removeNpc(npc);
-    state.pirates = PIRATE_TILES.map((tile, index) =>
-      api.spawnNpc({
-        id: PIRATE_NPC_IDS[index % PIRATE_NPC_IDS.length],
-        x: tile.x,
-        y: tile.y,
-        z: 0,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      })
+    if (state.piratesUp) return;
+    state.piratesUp = true;
+    state.pirates = PIRATES.map((pirate) =>
+      api.spawnNpc({ ...pirate, z: 0, wanderRadius: 0, owner: player, ownerOnly: true })
     ).filter(Boolean);
   }
 
@@ -551,31 +610,25 @@ module.exports = function registerRedReefQuest(api) {
     if (!player || player.isPlayerBot?.() === true || !quest) return;
     const stage = quest.getStage(player);
     const state = questSpawns.get(player) ?? {
-      floopa: null,
       spencer: null,
       spencerDeck: null,
       pirates: [],
+      piratesUp: false,
       bethel: null,
       lobster: null,
     };
     questSpawns.set(player, state);
 
-    let floopa = null;
-    if (stage >= STAGE_FLOOPA_FOUND && stage < STAGE_RED_ROCK) {
-      floopa = { id: FLOOPA_GROVE_NPC_ID, ...FLOOPA_GROVE_TILE };
-    } else if (stage >= STAGE_RETURN_FLOOPA && stage < STAGE_COMPLETE) {
-      floopa = { id: FLOOPA_HOUSE_NPC_ID, ...FLOOPA_HOUSE_TILE };
-    }
-    syncSpawn(player, state, "floopa", floopa);
-
     syncPirateShips(player, stage);
     syncZenith(player, stage);
     const zenith = ownedShips(player).get(ZENITH_SHIP_ID);
 
-    // The stage-30 diving Spencer (15018/15020) is a transition add that the capture deletes
-    // when trr becomes 32; stage 32 is repaired by the object click, so spawn no A NPC here.
+    // Both Floopas and the parrot are world spawns the client shows by varbit; the diving
+    // Spencers belong to the player's own dive.
     let spencer = null;
-    if (stage >= STAGE_DREDGER_AGAIN && stage < STAGE_SURFACE_PLAN) {
+    if (stage === STAGE_DIVE_OFFERED && inRedReefSeabed(player)) {
+      spencer = { id: SPENCER_DIVING_A_NPC_ID, ...SPENCER_DIVING_A_TILE };
+    } else if (stage >= STAGE_FIXING_DREDGER && stage < STAGE_SURFACE_PLAN) {
       spencer = { id: SPENCER_DIVING_B_NPC_ID, ...SPENCER_DIVING_B_TILE };
     }
     syncSpawn(player, state, "spencer", spencer);
@@ -602,12 +655,16 @@ module.exports = function registerRedReefQuest(api) {
       owner: player,
       ownerOnly: true,
     });
+    // Recorded with the message: sound 4601 and a hint arrow over the lobster.
+    const sender = player.getPacketSender();
+    sender.sendSoundEffect(LOBSTER_SOUND, 1, 0, 0);
+    if (state.lobster) sender.sendEntityHint(state.lobster);
   }
 
   function clearSpawns(player) {
     const state = questSpawns.get(player);
     if (state) {
-      for (const key of ["floopa", "spencer", "spencerDeck", "bethel", "lobster"]) {
+      for (const key of ["spencer", "spencerDeck", "bethel", "lobster"]) {
         if (state[key]) api.removeNpc(state[key]);
       }
       for (const npc of state.pirates) api.removeNpc(npc);
@@ -625,7 +682,7 @@ module.exports = function registerRedReefQuest(api) {
     if (stage <= 0) {
       return meetsRequirements(player) ? "starting-out-talking-to-elder-raley" : null;
     }
-    if (stage < STAGE_FLOOPA_FOUND) return "the-search-for-floopa-talking-to-elder-raley-again";
+    if (stage < STAGE_SAIL_TO_RED_ROCK) return "the-search-for-floopa-talking-to-elder-raley-again";
     if (stage >= STAGE_RETURN_FLOOPA && stage < STAGE_COMPLETE) {
       return "back-on-the-great-conch-talking-to-floopa-and-elder-raley";
     }
@@ -633,34 +690,20 @@ module.exports = function registerRedReefQuest(api) {
     return null; // post-quest: the Elder Raley page's standard dialogue
   }
 
-  function floopaVariant(player) {
+  /** The grove's Floopa is only there at 6-10 (her multinpc). */
+  function groveFloopaVariant(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_FLOOPA_FOUND && stage < STAGE_RED_ROCK) {
-      return "the-search-for-floopa-talking-to-floopa";
-    }
-    if (stage >= STAGE_RED_ROCK && stage < STAGE_MEETING_READY) {
-      return "the-search-for-floopa-talking-to-floopa-again";
-    }
-    if (stage >= STAGE_RETURN_FLOOPA && stage < STAGE_COMPLETE) {
-      return "back-on-the-great-conch-talking-to-floopa-and-elder-raley";
-    }
+    if (stage >= STAGE_GROVE_KNOWN && stage < STAGE_SAIL_TO_RED_ROCK) return "the-search-for-floopa-talking-to-floopa";
+    if (stage === STAGE_SAIL_TO_RED_ROCK) return "the-search-for-floopa-talking-to-floopa-again";
     return null;
   }
 
   function receptionistVariant(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_MEETING_ARRANGED) {
-      if (stage < STAGE_MEETING_READY) quest.setStage(player, STAGE_MEETING_READY);
-      quest.setStage(player, STAGE_MEETING_ARRANGED);
-      return "on-red-rock-talking-to-the-receptionist";
-    }
-    if (stage < STAGE_DISPLAYS) {
-      return "on-red-rock-before-looking-at-all-four-display-cases";
-    }
-    if (stage < STAGE_COMPLETE) {
-      return "on-red-rock-after-looking-at-all-four-display-cases";
-    }
-    return null;
+    if (stage < STAGE_SAIL_TO_RED_ROCK || stage >= STAGE_COMPLETE) return null;
+    if (stage < STAGE_MEETING_ARRANGED) return "on-red-rock-talking-to-the-receptionist";
+    if (stage < STAGE_DISPLAYS) return "on-red-rock-before-looking-at-all-four-display-cases";
+    return DISPLAYS_SEEN_VARIANT;
   }
 
   function paxtonVariant(player) {
@@ -671,48 +714,26 @@ module.exports = function registerRedReefQuest(api) {
       // the page's first variant, where Elder Raley speaks instead.
       return "on-red-rock-talking-to-theodore-paxton-before-talking-to-the-receptionist";
     }
-    if (stage === STAGE_DISPLAYS) {
-      quest.setStage(player, STAGE_PAXTON_TASKED);
-      return "on-red-rock-talking-to-theodore-paxton";
-    }
-    if (stage < STAGE_BETHEL_DEAD) {
-      return "on-red-rock-talking-to-theodore-paxton-again";
-    }
-    if (stage < STAGE_ZENITH_KNOWN) {
-      quest.setStage(player, STAGE_ZENITH_KNOWN);
-      return "back-on-red-rock-talking-to-theodore-paxton";
-    }
-    if (stage < STAGE_ABOARD_ZENITH) {
-      return "back-on-red-rock-talking-to-theodore-paxton-again";
-    }
-    return null;
+    if (stage === STAGE_DISPLAYS) return "on-red-rock-talking-to-theodore-paxton";
+    if (stage < STAGE_BETHEL_DEAD) return "on-red-rock-talking-to-theodore-paxton-again";
+    if (stage < STAGE_ZENITH_KNOWN) return "back-on-red-rock-talking-to-theodore-paxton";
+    // Live's Paxton leaves his office from 30 on (his multinpc); ours stays and repeats himself.
+    return "back-on-red-rock-talking-to-theodore-paxton-again";
   }
 
   function spencerVariant(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_ZENITH_KNOWN && stage < STAGE_ABOARD_ZENITH) {
-      quest.setStage(player, STAGE_ABOARD_ZENITH);
-      return "aboard-the-zenith-talking-to-spencer-brentwood";
-    }
-    if (stage === STAGE_ABOARD_ZENITH) {
-      return "aboard-the-zenith-talking-to-spencer-again";
-    }
-    if (stage >= STAGE_SURFACE_PLAN && stage < STAGE_RETURN_FLOOPA) {
-      return "back-on-the-surface-talking-to-spencer";
-    }
-    // The surface-plan conversation ends at stage 40; talking to Spencer on the Zenith
-    // again uses the captured aboard variant, whose "Actually, I'd like to disembark."
-    // choice is handled below through the normal StaticShips return trip.
-    if (stage === STAGE_RETURN_FLOOPA) {
-      return "aboard-the-zenith-talking-to-spencer-again";
-    }
+    if (stage >= STAGE_ZENITH_KNOWN && stage < STAGE_DIVE_OFFERED) return ZENITH_FIRST_VARIANT;
+    if (stage === STAGE_SURFACE_PLAN) return SURFACE_VARIANT;
+    // After the surface talk Spencer's aboard variant still offers the way off the ship.
+    if (stage >= STAGE_DIVE_OFFERED && stage < STAGE_COMPLETE) return "aboard-the-zenith-talking-to-spencer-again";
     return null;
   }
 
   function divingSpencerVariant(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_DIVING || stage >= STAGE_SURFACE_PLAN) return null;
-    if (stage < STAGE_DREDGER_AGAIN) return "underwater-talking-to-spencer";
+    if (stage < STAGE_DIVE_OFFERED || stage >= STAGE_SURFACE_PLAN) return null;
+    if (stage < STAGE_FIXING_DREDGER) return UNDERWATER_VARIANT;
     if (stage < STAGE_REPORT_EAST) return "underwater-talking-to-spencer-again-before-fixing-the-dredger";
     return "underwater-returning-to-spencer";
   }
@@ -720,27 +741,21 @@ module.exports = function registerRedReefQuest(api) {
   function selectVariant({ npcId, player }) {
     if (npcId === ELDER_RALEY_NPC_ID) return raleyVariant(player);
     if (npcId === ELDER_KATT_NPC_ID) {
+      // The recording reached her at 4, without asking around, and she let the player in.
       const stage = quest.getStage(player);
-      if (stage >= STAGE_GROVE_KNOWN && stage < STAGE_FLOOPA_FOUND) {
-        if (stage === STAGE_GROVE_KNOWN) quest.setStage(player, STAGE_GROVE_ACCESS);
-        return "the-search-for-floopa-talking-to-elder-katt";
-      }
-      return null;
+      return stage >= STAGE_STARTED && stage < STAGE_GROVE_ACCESS ? "the-search-for-floopa-talking-to-elder-katt" : null;
     }
-    if (npcId === FLOOPA_GROVE_NPC_ID || npcId === FLOOPA_HOUSE_NPC_ID) return floopaVariant(player);
+    if (FLOOPA_GROVE_NPC_IDS.has(npcId)) return groveFloopaVariant(player);
+    if (FLOOPA_HOUSE_NPC_IDS.has(npcId)) {
+      return quest.getStage(player) === STAGE_RETURN_FLOOPA ? "back-on-the-great-conch-talking-to-floopa-and-elder-raley" : null;
+    }
     if (npcId === RECEPTIONIST_NPC_ID) return receptionistVariant(player);
-    if (npcId === THEODORE_PAXTON_NPC_ID) return paxtonVariant(player);
-    if (npcId === SPENCER_BRENTWOOD_NPC_ID) return spencerVariant(player);
-    if (npcId === SPENCER_DIVING_A_NPC_ID || npcId === SPENCER_DIVING_B_NPC_ID) {
-      return divingSpencerVariant(player);
-    }
+    if (PAXTON_NPC_IDS.has(npcId)) return paxtonVariant(player);
+    if (SPENCER_DECK_NPC_IDS.has(npcId)) return spencerVariant(player);
+    if (SPENCER_DIVING_NPC_IDS.has(npcId)) return divingSpencerVariant(player);
     if (FLOOPA_SEARCH_VARIANTS.has(npcId)) {
       const stage = quest.getStage(player);
-      if (stage >= STAGE_STARTED && stage < STAGE_GROVE_KNOWN) {
-        if (stage === STAGE_STARTED) quest.setStage(player, STAGE_GROVE_KNOWN);
-        return FLOOPA_SEARCH_VARIANTS.get(npcId);
-      }
-      return null;
+      return stage >= STAGE_STARTED && stage < STAGE_GROVE_KNOWN ? FLOOPA_SEARCH_VARIANTS.get(npcId) : null;
     }
     return null;
   }
@@ -794,118 +809,198 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   function handleChoice(event) {
-    if (event.npcId !== SPENCER_BRENTWOOD_NPC_ID) return;
+    if (!SPENCER_DECK_NPC_IDS.has(event.npcId)) return;
     const { player } = event;
-    const option = String(event.option ?? "").trim();
-    if (option === ZENITH_DISEMBARK_OPTION) {
-      const stage = quest.getStage(player);
-      if (stage < STAGE_ZENITH_KNOWN || stage >= STAGE_COMPLETE) return;
-      const zenith = ownedShips(player).get(ZENITH_SHIP_ID);
-      if (!zenith || player.getArea?.()?.boat !== zenith.boat) return;
-      sendDiving(player, 0);
-      StaticShips.leave(player);
-      return;
-    }
-    if (option !== DIVE_CONFIRM_OPTION) return;
+    if (String(event.option ?? "").trim() !== ZENITH_DISEMBARK_OPTION) return;
     const stage = quest.getStage(player);
-    if (stage < STAGE_ABOARD_ZENITH || stage >= STAGE_DIVING) return;
-    const zenith = ownedShips(player).get(ZENITH_SHIP_ID);
-    if (zenith && player.getArea?.()?.boat === zenith.boat) player.getArea().leave(player, false);
-    player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
-    quest.setStage(player, STAGE_DIVING);
-    sendDiving(player, 1);
+    if (stage < STAGE_ZENITH_KNOWN || stage >= STAGE_COMPLETE) return;
+    if (!aboardZenith(player)) return;
+    sendDiving(player, 0);
+    StaticShips.leave(player);
   }
 
+  /** "Let's go.": the screen fades, the player is on the seabed beside Spencer and he starts talking. */
+  function dive(player) {
+    if (quest.getStage(player) !== STAGE_DIVE_OFFERED || !wearingDivingGear(player) || !aboardZenith(player)) return;
+    Scenes.fade(player, true);
+    Scenes.later(player, DIVE_TICKS, () => {
+      if (quest.getStage(player) !== STAGE_DIVE_OFFERED || !aboardZenith(player)) return Scenes.fade(player, false);
+      player.getArea().leave(player, false);
+      player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
+      sendDiving(player, 1);
+      ensureSpawns(player);
+      Scenes.fade(player, false);
+    });
+    Scenes.later(player, DIVE_TALK_TICKS, () => {
+      if (quest.getStage(player) !== STAGE_DIVE_OFFERED || !inRedReefSeabed(player)) return;
+      startTranscript(api, player, SPENCER_DIVING_A_NPC_ID, PAGE, UNDERWATER_VARIANT, undefined, questSpawns.get(player)?.spencer ?? null);
+    });
+  }
+
+  /** Back on the Zenith: trr 38, the borrowed gear gone, at the boarding tile beside Spencer. */
+  function surface(player) {
+    if (quest.getStage(player) !== STAGE_REPORT_EAST) return;
+    const zenith = ownedShips(player).get(ZENITH_SHIP_ID) ?? spawnOwnedShip(player, ZENITH_SHIP_ID);
+    if (zenith) {
+      api.core.BoatManager.getDeck(zenith.boat)?.enter(player);
+      const tile = zenith.spec.boardingTile;
+      player.moveTo(StaticShips.deckLocation(zenith, tile.x, tile.y));
+    } else {
+      player.moveTo(new Location(SPENCER_SURFACE_TILE.x, SPENCER_SURFACE_TILE.y, SPENCER_SURFACE_TILE.z));
+    }
+    quest.setStage(player, STAGE_SURFACE_PLAN);
+    sendDiving(player, 0);
+    takeDivingEquipment(player);
+  }
+
+  /** Spencer's last word sends the player back to their own boat behind a short fade (2072-2074). */
+  function reboardOwnBoat(player) {
+    if (!aboardZenith(player)) return;
+    Scenes.fade(player, true, BOARD_FADE_CYCLES);
+    Scenes.later(player, 1, () => {
+      if (!aboardZenith(player)) return;
+      StaticShips.leave(player);
+      spam(player, "You reboard your boat.");
+    });
+    Scenes.later(player, 2, () => Scenes.fade(player, false, BOARD_FADE_CYCLES));
+  }
+
+  /**
+   * The lines that move the quest on, each as its line is shown (`before`), the way the recording
+   * changes trr: [stages it applies at, new stage, who is being talked to, the line's opening].
+   */
+  const TOWNSFOLK_NPC_IDS = new Set(FLOOPA_SEARCH_VARIANTS.keys());
+  const LINE_STAGES = [
+    [[STAGE_STARTED], STAGE_ASK_AROUND, new Set([ELDER_RALEY_NPC_ID]), "Sounds like a plan. I'll get to it."],
+    // Not recorded (the run skipped the townsfolk): set on the player's closing line, as the others are.
+    [[STAGE_STARTED, STAGE_ASK_AROUND], STAGE_GROVE_KNOWN, TOWNSFOLK_NPC_IDS, "Perfect, thank you. I'll head over there"],
+    [[STAGE_STARTED, STAGE_ASK_AROUND, STAGE_GROVE_KNOWN], STAGE_GROVE_ACCESS, new Set([ELDER_KATT_NPC_ID]), "Thank you, human. In that case, you may head on in."],
+    [[STAGE_GROVE_KNOWN, STAGE_GROVE_ACCESS], STAGE_SAIL_TO_RED_ROCK, FLOOPA_GROVE_NPC_IDS, "Good luck, "],
+    [[STAGE_SAIL_TO_RED_ROCK, STAGE_RED_ROCK], STAGE_MEETING_ARRANGED, new Set([RECEPTIONIST_NPC_ID]), "I'll do just that. Thank you."],
+    [[STAGE_DISPLAYS], STAGE_PAXTON_TASKED, PAXTON_NPC_IDS, "Yes. Do well here and I might have more work for you"],
+    [[STAGE_BETHEL_DEAD], STAGE_ZENITH_KNOWN, PAXTON_NPC_IDS, "I'll let him be the one to tell you that."],
+    [[STAGE_ZENITH_KNOWN], STAGE_DIVE_OFFERED, SPENCER_DECK_NPC_IDS, "Excellent! I have some diving gear here"],
+    [[STAGE_SURFACE_PLAN], STAGE_RETURN_FLOOPA, SPENCER_DECK_NPC_IDS, SURFACE_PLAN_LAST_LINE],
+  ];
+
   function handleDialogueLine(event) {
-    const { player } = event;
-    if (event.npcId === SPENCER_BRENTWOOD_NPC_ID) {
-      if (event.text === SURFACE_PLAN_LAST_LINE && quest.getStage(player) === STAGE_SURFACE_PLAN) {
-        quest.setStage(player, STAGE_RETURN_FLOOPA);
-      }
+    const { player, npcId, text } = event;
+    if (typeof text !== "string" || !quest || quest.isComplete(player)) return;
+    for (const [from, to, npcIds, opening] of LINE_STAGES) {
+      if (!npcIds.has(npcId) || !text.startsWith(opening)) continue;
+      event.before = () => {
+        const stage = quest.getStage(player);
+        if (!from.includes(stage)) return;
+        // Elder Katt's leave passes through 6 on the way to 8, as recorded.
+        if (to === STAGE_GROVE_ACCESS && stage < STAGE_GROVE_KNOWN) quest.setStage(player, STAGE_GROVE_KNOWN);
+        quest.setStage(player, to);
+      };
+      break;
+    }
+    if (npcId === BLACK_EYE_BETHEL_NPC_ID && bethelGreetings.has(player)) {
+      event.after = () => bethelGreetings.delete(player);
       return;
     }
-    if (event.npcId === ELDER_KATT_NPC_ID) {
-      if (
-        quest.getStage(player) === STAGE_GROVE_ACCESS &&
-        String(event.text).includes("you may head on in")
-      ) {
-        quest.setStage(player, STAGE_FLOOPA_FOUND);
-        ensureSpawns(player);
-      }
+    if (SPENCER_DECK_NPC_IDS.has(npcId)) {
+      if (text === SURFACE_PLAN_LAST_LINE) event.after = () => reboardOwnBoat(player);
+      if (text === DIVE_CONFIRM_LINE) event.after = () => dive(player);
       return;
     }
-    if (event.npcId === FLOOPA_GROVE_NPC_ID) {
-      if (quest.getStage(player) === STAGE_FLOOPA_FOUND && String(event.text).includes("Good luck")) {
-        quest.setStage(player, STAGE_RED_ROCK);
-      }
-      return;
+    if (text === FINALE_GIFT_LINE && (npcId === ELDER_RALEY_NPC_ID || FLOOPA_HOUSE_NPC_IDS.has(npcId))) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_RETURN_FLOOPA && freeSlots(player) >= 1) finaleRewardPending.add(player);
+      };
     }
-    if (event.npcId !== ELDER_RALEY_NPC_ID && event.npcId !== FLOOPA_HOUSE_NPC_ID) return;
-    if (event.text !== FINALE_GIFT_LINE) return;
-    if (quest.getStage(player) === STAGE_RETURN_FLOOPA && freeSlots(player) >= 1) {
-      finaleRewardPending.add(player);
+  }
+
+  /** The Wiki's narration steps are live's message boxes; each scene plays while its box is held. */
+  function handleMessage(event) {
+    const { player, stepId } = event;
+    switch (stepId) {
+      case APPROACH_MESSAGE_ID:
+      case NO_REBOARD_MESSAGE_ID:
+      case REPAIR_DREDGER_MESSAGE_ID:
+        event.box = { statement: true };
+        return;
+      case SHIPS_SUNK_MESSAGE_ID:
+        event.box = { statement: true };
+        if (quest.getStage(player) === STAGE_PAXTON_TASKED) quest.setStage(player, STAGE_SHIPS_SUNK);
+        return;
+      case RED_CORAL_MESSAGE_ID:
+        event.box = { items: [RED_CORAL_SCROLL_ITEM_ID] };
+        return;
+      case FIRST_REPAIR_MESSAGE_ID:
+        event.box = { statement: true, holdTicks: REPAIR_HOLD_TICKS };
+        Scenes.later(player, 1, () => player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 40, 0));
+        Scenes.later(player, REPAIR_HOLD_TICKS - 1, () => {
+          if (quest.getStage(player) === STAGE_DIVE_OFFERED) quest.setStage(player, STAGE_FIXING_DREDGER);
+        });
+        return;
+      case SURFACE_RETURN_MESSAGE_ID:
+        if (quest.getStage(player) !== STAGE_REPORT_EAST) return;
+        event.box = { statement: true, holdTicks: SURFACE_HOLD_TICKS };
+        Scenes.later(player, 1, () => player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 40, 0));
+        Scenes.later(player, SURFACE_HOLD_TICKS - 2, () => Scenes.fade(player, true, 1));
+        Scenes.later(player, SURFACE_HOLD_TICKS - 1, () => surface(player));
+        Scenes.later(player, SURFACE_HOLD_TICKS, () => Scenes.fade(player, false));
+        // Spencer carries straight on when the box is continued (2041).
+        event.after = () => Scenes.later(player, 1, () => {
+          if (quest.getStage(player) !== STAGE_SURFACE_PLAN || !aboardZenith(player)) return;
+          startTranscript(api, player, SPENCER_BRENTWOOD_NPC_ID, PAGE, SURFACE_VARIANT, undefined, questSpawns.get(player)?.spencerDeck ?? null);
+        });
+        return;
+      case PARROT_MESSAGE_ID:
+        event.box = { statement: true, holdTicks: PARROT_HOLD_TICKS };
+        for (const delay of PARROT_SOUND_DELAYS) player.getPacketSender().sendSoundEffect(PARROT_SOUND, 1, delay, 0);
+        Scenes.fade(player, true);
+        Scenes.later(player, PARROT_HOLD_TICKS - 1, () => {
+          player.setAttribute(PARROT_FREED_ATTRIBUTE, true);
+          syncVarbits(player);
+        });
+        Scenes.later(player, PARROT_HOLD_TICKS, () => Scenes.fade(player, false));
+        return;
+      default:
+        if (GIVE_DIVING_GEAR_ACTION_IDS.has(stepId)) {
+          grantDivingEquipment(player);
+          event.box = { items: [DEEP_SEA_HELMET_ITEM_ID, DEEP_SEA_APPARATUS_ITEM_ID] };
+        }
     }
   }
 
   function handleAction(event) {
     const { player, npcId, stepId, step } = event;
     if (!player) return;
+    const finaleNpc = npcId === ELDER_RALEY_NPC_ID || FLOOPA_HOUSE_NPC_IDS.has(npcId);
     if (
       step?.type === "end" &&
       finaleRewardPending.has(player) &&
       quest.getStage(player) === STAGE_RETURN_FLOOPA &&
-      (npcId === ELDER_RALEY_NPC_ID || npcId === FLOOPA_HOUSE_NPC_ID)
+      finaleNpc
     ) {
       finaleRewardPending.delete(player);
       event.handled = true;
       event.end = true;
-      if (!quest.isComplete(player)) quest.complete(player);
+      completeQuest(player);
       return;
     }
     if (!stepId) return;
-    if (GIVE_DIVING_GEAR_ACTION_IDS.has(stepId)) {
-      if (npcId !== SPENCER_BRENTWOOD_NPC_ID) return;
-      grantDivingEquipment(player);
-      return;
-    }
-    if (stepId === SHIPS_SUNK_MESSAGE_ID) {
-      if (quest.getStage(player) >= STAGE_PAXTON_TASKED && quest.getStage(player) < STAGE_SHIPS_SUNK) {
-        quest.setStage(player, STAGE_SHIPS_SUNK);
-      }
-      return;
-    }
-    if (stepId === REPAIR_DREDGER_MESSAGE_ID) {
-      if (quest.getStage(player) !== STAGE_DREDGER_AGAIN) return;
-      const state = questSpawns.get(player);
-      if (state?.lobster) {
-        api.removeNpc(state.lobster);
-        state.lobster = null;
-      }
-      quest.setStage(player, STAGE_REPORT_EAST);
-      return;
-    }
-    if (stepId === SURFACE_RETURN_MESSAGE_ID) {
-      if (quest.getStage(player) !== STAGE_REPORT_EAST) return;
-      const zenith = ownedShips(player).get(ZENITH_SHIP_ID);
-      if (zenith) {
-        api.core.BoatManager.getDeck(zenith.boat)?.enter(player);
-        const tile = zenith.spec.boardingTile;
-        player.moveTo(StaticShips.deckLocation(zenith, tile.x, tile.y));
-      } else {
-        player.moveTo(
-          new Location(SPENCER_SURFACE_TILE.x, SPENCER_SURFACE_TILE.y, SPENCER_SURFACE_TILE.z)
-        );
-      }
-      quest.setStage(player, STAGE_SURFACE_PLAN);
-      sendDiving(player, 0);
+    if (event.kind === "message") {
+      if (Array.isArray(event.pages) && event.pages.some((entry) => entry.page === PAGE)) handleMessage(event);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {
-      if (npcId !== ELDER_RALEY_NPC_ID && npcId !== FLOOPA_HOUSE_NPC_ID) return;
+      if (!finaleNpc) return;
       event.handled = true;
       event.end = true;
-      if (!quest.isComplete(player)) quest.complete(player);
+      completeQuest(player);
     }
+  }
+
+  /** Raley's hand-over line, then the runtime's completion (scroll, jingle, rewards). */
+  function completeQuest(player) {
+    if (quest.isComplete(player)) return;
+    player.sendMessage("Elder Raley hands you a schematic.");
+    quest.complete(player);
   }
 
   // ==========================================================================
@@ -998,7 +1093,10 @@ module.exports = function registerRedReefQuest(api) {
       if (index < 0) return;
       markDisplayCase(player, index);
       openDisplayCase(player, DISPLAY_CASES[index]);
-      if (displayCasesDone(player)) quest.setStage(player, STAGE_DISPLAYS);
+      if (displayCasesDone(player)) {
+        quest.setStage(player, STAGE_DISPLAYS);
+        displaysJustSeen.add(player);
+      }
       return;
     }
     const currentObjectId = event.definition?.id
@@ -1009,13 +1107,67 @@ module.exports = function registerRedReefQuest(api) {
       && currentObjectId !== CORAL_DREDGER_REPAIR_OBJECT_ID) return;
     event.handled = true;
     const stage = quest.getStage(player);
-    if (stage < STAGE_DIVING || stage > STAGE_DREDGER_AGAIN) return;
-    if (stage === STAGE_DIVING) {
+    if (stage < STAGE_FIXING_DREDGER || stage > STAGE_DREDGER_AGAIN) return;
+    if (stage === STAGE_FIXING_DREDGER) {
+      if (questSpawns.get(player)?.lobster) return;
       player.sendMessage("A giant lobster attacks you!");
       spawnLobster(player);
       return;
     }
+    // Recorded on one tick (1987): trr 36, the player's animation, the sound and the box.
+    quest.setStage(player, STAGE_REPORT_EAST);
+    player.performAnimation(new api.core.Animation(REPAIR_ANIM));
+    player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 25, 0);
     startTranscript(api, player, SPENCER_BRENTWOOD_NPC_ID, PAGE, REPAIR_DREDGER_VARIANT);
+  }
+
+  /** The fourth case closed: the receptionist calls the player over without a click (tick 592). */
+  function handleInterfaceClosed({ player, interfaceId }) {
+    if (interfaceId !== DISPLAY_INTERFACE_ID || !displaysJustSeen.delete(player)) return;
+    if (quest.getStage(player) !== STAGE_DISPLAYS) return;
+    startTranscript(api, player, RECEPTIONIST_NPC_ID, PAGE, DISPLAYS_SEEN_VARIANT);
+  }
+
+  /** The parrot's cage at the top of the lighthouse, once Bethel is dead. */
+  function handleNpcInteraction(event) {
+    const { player, npcId } = event;
+    if (!PARROT_NPC_IDS.has(npcId) || (event.clickType !== undefined && event.clickType !== 1)) return;
+    event.handled = true;
+    if (parrotValue(player, quest.getStage(player)) !== PARROT_CAGED) return;
+    startTranscript(api, player, npcId, PAGE, PARROT_VARIANT);
+  }
+
+  /** Boarding the Zenith: its message and fade, Spencer's welcome at 28, and no way back on at 40. */
+  function handleShipBoarding(event) {
+    const { player, ship } = event;
+    if (!ship || ship !== ownedShips(player).get(ZENITH_SHIP_ID)) return;
+    if (quest.getStage(player) >= STAGE_RETURN_FLOOPA) {
+      event.cancel = true;
+      startTranscript(api, player, SPENCER_BRENTWOOD_NPC_ID, PAGE, NO_REBOARD_VARIANT);
+      return;
+    }
+    Scenes.fade(player, true, BOARD_FADE_CYCLES);
+  }
+
+  function handleShipBoarded({ player, ship }) {
+    if (!ship || ship !== ownedShips(player).get(ZENITH_SHIP_ID)) return;
+    spam(player, "You board the Zenith.");
+    player.getPacketSender().clearHintArrow();
+    Scenes.later(player, 2, () => Scenes.fade(player, false, BOARD_FADE_CYCLES));
+    Scenes.later(player, 3, () => {
+      const stage = quest.getStage(player);
+      if (!aboardZenith(player) || (stage !== STAGE_ZENITH_KNOWN && stage !== STAGE_SURFACE_PLAN)) return;
+      startTranscript(api, player, SPENCER_BRENTWOOD_NPC_ID, PAGE, stage === STAGE_ZENITH_KNOWN ? ZENITH_FIRST_VARIANT : SURFACE_VARIANT,
+        undefined, questSpawns.get(player)?.spencerDeck ?? null);
+    });
+  }
+
+  /** Underwater the borrowed gear stays on (recorded at 1973). */
+  function handleCanUnequip(event) {
+    const itemId = event.item?.getId?.();
+    if (!DIVING_ITEM_IDS.has(itemId) || !inRedReefSeabed(event.player)) return;
+    event.allow = false;
+    event.player.sendMessage("You can't remove that without drowning.");
   }
 
   /** Opens the captured display-case interface 400 and runs its 8565 renderer. */
@@ -1023,7 +1175,7 @@ module.exports = function registerRedReefQuest(api) {
     if (!display) return;
     const sender = player.getPacketSender();
     sender.sendInterfaceScript(2524, [-1, -1]);
-    sender.sendInterface(400);
+    sender.sendInterface(DISPLAY_INTERFACE_ID);
     sender.sendInterfaceScript(8565, [display.title, display.model, display.prose, -5, display.height, 57, 1938, 0, 320, 0]);
   }
 
@@ -1037,13 +1189,16 @@ module.exports = function registerRedReefQuest(api) {
       bethelFights.delete(killer);
       if (quest.getStage(killer) === STAGE_PIRATES_DEAD) {
         quest.setStage(killer, STAGE_BETHEL_DEAD);
+        syncVarbits(killer); // trr_parrot 1 on the same tick: the cage can be opened
       }
       return;
     }
     const index = state.pirates.indexOf(npc);
     if (index !== -1) {
       state.pirates.splice(index, 1);
-      if (state.pirates.length === 0 && quest.getStage(killer) === STAGE_KILL_PIRATES) {
+      if (quest.getStage(killer) !== STAGE_KILL_PIRATES) return;
+      killer.sendMessage(`Enemies Defeated: ${PIRATES_TOTAL - state.pirates.length}/${PIRATES_TOTAL}`);
+      if (state.pirates.length === 0) {
         quest.setStage(killer, STAGE_PIRATES_DEAD);
         ensureSpawns(killer);
       }
@@ -1051,7 +1206,8 @@ module.exports = function registerRedReefQuest(api) {
     }
     if (state.lobster && state.lobster === npc) {
       state.lobster = null;
-      if (quest.getStage(killer) === STAGE_DIVING) quest.setStage(killer, STAGE_DREDGER_AGAIN);
+      killer.getPacketSender().clearHintArrow();
+      if (quest.getStage(killer) === STAGE_FIXING_DREDGER) quest.setStage(killer, STAGE_DREDGER_AGAIN);
     }
   }
 
@@ -1077,6 +1233,14 @@ module.exports = function registerRedReefQuest(api) {
 
   function handlePlayerDeath({ player }) {
     if (!player) return;
+    // The dead player's own NPCs go with the death, or the return finds a second Bethel.
+    const state = questSpawns.get(player);
+    if (state) {
+      for (const key of ["spencer", "spencerDeck", "bethel", "lobster"]) if (state[key]) api.removeNpc(state[key]);
+      for (const npc of state.pirates ?? []) api.removeNpc(npc);
+    }
+    bethelFights.delete(player);
+    bethelGreetings.delete(player);
     StaticShips.forget(player);
     playerShips.delete(player);
     questSpawns.delete(player);
@@ -1090,6 +1254,27 @@ module.exports = function registerRedReefQuest(api) {
   // ==========================================================================
 
   const bethelFights = new WeakMap();
+  /**
+   * Players still reading her greeting, with the ticks left before she stops waiting: the box
+   * came up at tick 1374 and her first hit landed at 1378, once it was clicked away.
+   */
+  const bethelGreetings = new WeakMap();
+  const BETHEL_GREETING_PATIENCE_TICKS = 25; // ours: how long a box left open holds her
+  // Her sweep: the wind-up (13131) at ticks 1402, 1437 and 1456, one hit three ticks later each
+  // time (27, 18, 18). 19 is the gap with no scimitar switch in it; the range is those values.
+  const BETHEL_SWEEP_EVERY_TICKS = 19;
+  const BETHEL_SWEEP_DELAY_TICKS = 3;
+  const BETHEL_SWEEP_MIN_HIT = 18;
+  const BETHEL_SWEEP_MAX_HIT = 27;
+
+  /** Bethel and the player she is greeting leave each other alone until the box is gone. */
+  function greetingHoldsTheFight(event) {
+    const { attacker, target } = event;
+    const player = attacker?.isPlayer?.() ? attacker : target?.isPlayer?.() ? target : null;
+    if (!player || !bethelGreetings.has(player)) return;
+    const npc = questSpawns.get(player)?.bethel;
+    if (npc && (attacker === npc || target === npc)) event.allow = false;
+  }
 
   function bethelState(player) {
     let fight = bethelFights.get(player);
@@ -1105,18 +1290,23 @@ module.exports = function registerRedReefQuest(api) {
     const state = questSpawns.get(player);
     const npc = state?.bethel;
     if (!npc || npc.removed || (npc.getHitpoints?.() ?? 0) <= 0) return;
+    const patience = bethelGreetings.get(player);
+    if (patience !== undefined) {
+      if (patience > 1) { bethelGreetings.set(player, patience - 1); return; }
+      bethelGreetings.delete(player);
+    }
     const fight = bethelState(player);
     fight.ticks++;
     const max = npc.getMaxHitpoints?.() ?? npc.getDefinition?.()?.getHitpoints?.() ?? 180;
     const ratio = (npc.getHitpoints?.() ?? max) / max;
-    if (fight.phase === 0 && ratio <= 0.66) {
+    if (fight.phase === 0 && ratio < BETHEL_RUNE_RATIO) {
       fight.phase = 1;
       npc.forceChat("Let's see if you can handle this!");
       npc.performAnimation(new api.core.Animation(BETHEL_RAMPAGE_ANIM));
       npc.performGraphicInSlot?.(2, new api.core.Graphic(BETHEL_RUNE_GLOW));
       return;
     }
-    if (fight.phase === 1 && ratio <= 0.33) {
+    if (fight.phase === 1 && ratio < BETHEL_DRAGON_RATIO) {
       fight.phase = 2;
       npc.forceChat(wearingDragonScimitar(player) ? "Nice scimitar! I've got one too!" : "I stole this one from a monkey!");
       npc.performAnimation(new api.core.Animation(BETHEL_RAMPAGE_ANIM));
@@ -1139,28 +1329,39 @@ module.exports = function registerRedReefQuest(api) {
       return;
     }
     if (fight.sweepAt !== 0) return;
-    if (fight.ticks % 9 !== 0) return;
+    if (fight.ticks % BETHEL_SWEEP_EVERY_TICKS !== 0) return;
     fight.sweepAt = fight.ticks;
     npc.forceChat(BETHEL_SWEEP_LINES[Math.floor(Math.random() * BETHEL_SWEEP_LINES.length)]);
     npc.performAnimation(new api.core.Animation(BETHEL_CHARGE_ANIM));
     const target = player.getLocation().clone();
     api.core.TaskManager.submit(
-      new api.core.CountdownTask(player, 2, () => {
+      new api.core.CountdownTask(player, BETHEL_SWEEP_DELAY_TICKS, () => {
         fight.sweepAt = 0;
         if (!npc.isRegistered?.() || (npc.getHitpoints?.() ?? 0) <= 0) return;
         if (player.getLocation().getDistance(target) > 1) {
           player.sendMessage("You dodge out of the way of Bethel's sweep.");
           return;
         }
-        const hits = [18 + Math.floor(Math.random() * 10), 18 + Math.floor(Math.random() * 10)];
+        // One hit through prayer: 27, 18 and 18 in the recording.
+        const damage = BETHEL_SWEEP_MIN_HIT + Math.floor(Math.random() * (BETHEL_SWEEP_MAX_HIT - BETHEL_SWEEP_MIN_HIT + 1));
         player.getCombat().getHitQueue().addPendingDamage(
-          hits.map((damage) => new api.core.HitDamage(damage, api.core.HitMask.RED).setSource(npc))
+          [new api.core.HitDamage(damage, api.core.HitMask.RED).setSource(npc)]
         );
       })
     );
   }
 
   class BethelArea extends api.core.Area {
+    /** Her greeting opens as the player reaches the top of the lighthouse (tick 1374). */
+    postEnter(mobile) {
+      if (!mobile.isPlayer?.() || !quest || quest.getStage(mobile) !== STAGE_PIRATES_DEAD) return;
+      ensureSpawns(mobile);
+      const bethel = questSpawns.get(mobile)?.bethel;
+      if (!bethel) return;
+      bethelGreetings.set(mobile, BETHEL_GREETING_PATIENCE_TICKS);
+      startTranscript(api, mobile, BLACK_EYE_BETHEL_NPC_ID, PAGE, LIGHTHOUSE_TOP_VARIANT, undefined, bethel);
+    }
+
     process(mobile) {
       if (mobile.isPlayer?.()) handleBethelProcess(mobile);
     }
@@ -1169,9 +1370,10 @@ module.exports = function registerRedReefQuest(api) {
   function handleRedRockEnter({ player }) {
     if (!quest || quest.isComplete(player)) return;
     const stage = quest.getStage(player);
-    if (stage >= STAGE_FLOOPA_FOUND && stage < STAGE_MEETING_READY) {
-      quest.setStage(player, STAGE_MEETING_READY);
-      ensureSpawns(player);
+    if (stage === STAGE_SAIL_TO_RED_ROCK) {
+      quest.setStage(player, STAGE_RED_ROCK);
+      syncVarbits(player); // floopa_conch_vis 2 with it (tick 479)
+      player.getPacketSender().clearHintArrow();
     }
   }
 
@@ -1185,9 +1387,19 @@ module.exports = function registerRedReefQuest(api) {
     // Stage 20 is "on the boat with the crews beaten": only landing on foot moves on.
     if (stage === STAGE_SHIPS_SUNK && !player.getArea()?.boat) {
       quest.setStage(player, STAGE_KILL_PIRATES);
-      player.sendMessage("You disembark at Last Light.");
     }
     ensureSpawns(player);
+  }
+
+  /** Sailing into Last Light's waters with Paxton's job starts the sea fight's opening box. */
+  function handleProcess({ player }) {
+    const boat = player.getArea()?.boat;
+    if (!boat || boat.tileY > LAST_LIGHT_APPROACH.maxY || boat.tileY < LAST_LIGHT_APPROACH.minY
+      || boat.tileX < LAST_LIGHT_APPROACH.minX || boat.tileX > LAST_LIGHT_APPROACH.maxX) return;
+    if (!quest || quest.getStage(player) !== STAGE_PAXTON_TASKED) return;
+    if (player.getAttribute(NAVAL_STARTED_ATTRIBUTE)) return;
+    player.setAttribute(NAVAL_STARTED_ATTRIBUTE, true);
+    startTranscript(api, player, BLACK_EYE_BETHEL_NPC_ID, PAGE, APPROACHING_LAST_LIGHT_VARIANT);
   }
 
   function handleMapSquareChange({ player }) {
@@ -1200,7 +1412,6 @@ module.exports = function registerRedReefQuest(api) {
       location.getY() >= LAST_LIGHT_ZONE.minY && location.getY() <= LAST_LIGHT_ZONE.maxY
     ) {
       quest.setStage(player, STAGE_KILL_PIRATES);
-      player.sendMessage("You disembark at Last Light.");
       ensureSpawns(player);
     }
   }
@@ -1223,17 +1434,22 @@ module.exports = function registerRedReefQuest(api) {
     }
     player.getPacketSender().sendVarbit(PIRATE_SHIPS_VARBIT, pirateShips(player));
     if (quest.getStage(player) >= STAGE_MEETING_ARRANGED) sendDisplayCaseVarps(player);
+    syncVarbits(player);
     ensureSpawns(player);
     refreshQuestList(player);
     syncDivingState(player);
   }
 
-  /** Old unversioned saves used 16..30 for the same nodes; move them onto the captured scale. */
+  /**
+   * Old unversioned saves used 16..30 for the same nodes; version 2 saves had 4 for "told about the
+   * grove", which the recording shows is 6 (4 is Raley's "ask around town"). The rest already agree.
+   */
   function migrate(player) {
-    if ((Number(player.getAttribute(VERSION_ATTRIBUTE)) || 0) >= VERSION) return;
-    const stage = quest.getStage(player);
-    const mapped = OLD_STAGE_MAP.get(stage);
+    const version = Number(player.getAttribute(VERSION_ATTRIBUTE)) || 0;
+    if (version >= VERSION) return;
+    const mapped = version < 2 ? OLD_STAGE_MAP.get(quest.getStage(player)) : undefined;
     if (mapped !== undefined) quest.setStage(player, mapped);
+    if (quest.getStage(player) === STAGE_ASK_AROUND) quest.setStage(player, STAGE_GROVE_KNOWN);
     player.setAttribute(VERSION_ATTRIBUTE, VERSION);
   }
 
@@ -1245,6 +1461,7 @@ module.exports = function registerRedReefQuest(api) {
       lastLightDoorCrossings.delete(player);
     }
     finaleRewardPending.delete(player);
+    displaysJustSeen.delete(player);
     clearSpawns(player);
     playerShips.delete(player);
   }
@@ -1254,139 +1471,7 @@ module.exports = function registerRedReefQuest(api) {
   // ==========================================================================
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>Floopa had wandered off from the Great Conch and I found her in the Sacred Grove.</str>",
-        "<str>I infiltrated the Red Reef Trading Company and dealt with Black Eye Bethel.</str>",
-        "<str>I helped Spencer Brentwood repair his coral dredgers and learned of his plans for the Pearl Bank.</str>",
-        "<str>I told Floopa and Elder Raley what I had learned so we can plan our next move.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_RETURN_FLOOPA) {
-      return [
-        "Spencer wants the Tortugans off the Little Pearl so he can harvest a reef in the Pearl Bank.",
-        "I should return to the <col=800000>Great Conch</col> and tell <col=800000>Floopa</col> and",
-        "<col=800000>Elder Raley</col> what I have learned.",
-      ];
-    }
-    if (stage >= STAGE_SURFACE_PLAN) {
-      return [
-        "Spencer revealed that the Red Reef is running out of red coral and that he plans to",
-        "harvest a reef in the <col=800000>Pearl Bank</col> near the Little Pearl.",
-        "I should report back to <col=800000>Red Rock</col> once I have a plan.",
-      ];
-    }
-    if (stage >= STAGE_FIXING_DREDGER) {
-      return [
-        "I dived to the seabed with <col=800000>Spencer</col> and helped repair the coral dredgers.",
-        "A <col=800000>giant lobster</col> appeared while I worked on the northern dredger.",
-        stage >= STAGE_REPORT_EAST
-          ? "I should speak to <col=800000>Spencer</col> at the eastern dredger."
-          : "I should repair the northern <col=800000>coral dredger</col>.",
-      ];
-    }
-    if (stage >= STAGE_DIVING) {
-      return [
-        "<str>I sailed to the Zenith and met Spencer Brentwood.</str>",
-        "I am diving on the seabed with <col=800000>Spencer</col>.",
-        "I should listen to what he has to say.",
-      ];
-    }
-    if (stage >= STAGE_ZENITH_KNOWN) {
-      return [
-        "<str>I dealt with Black Eye Bethel for Theodore Paxton.</str>",
-        "Paxton's boss, <col=800000>Spencer Brentwood</col>, has work for me aboard his ship,",
-        "the <col=800000>Zenith</col>, somewhere in the middle of the Red Reef.",
-      ];
-    }
-    if (stage >= STAGE_BETHEL_DEAD) {
-      return [
-        "<str>I defeated the pirates and Black Eye Bethel at Last Light.</str>",
-        "I should return to <col=800000>Theodore Paxton</col> on <col=800000>Red Rock</col>.",
-      ];
-    }
-    if (stage >= STAGE_PIRATES_DEAD) {
-      return [
-        "<str>I docked at Last Light and defeated the pirates.</str>",
-        "I should climb the lighthouse and deal with <col=800000>Black Eye Bethel</col>.",
-      ];
-    }
-    if (stage >= STAGE_KILL_PIRATES) {
-      return [
-        "<str>The pirate ships were destroyed when I approached Last Light.</str>",
-        "I should defeat the <col=800000>pirates</col> on the island.",
-      ];
-    }
-    if (stage >= STAGE_SHIPS_SUNK) {
-      return [
-        "<str>Theodore Paxton asked me to deal with Black Eye Bethel.</str>",
-        "<str>The pirate ships were destroyed when I approached Last Light.</str>",
-        "I should dock at <col=800000>Last Light</col> and defeat the pirates.",
-      ];
-    }
-    if (stage >= STAGE_PAXTON_TASKED) {
-      return [
-        "<str>I infiltrated the Red Reef Trading Company on Red Rock.</str>",
-        "I spoke to <col=800000>Theodore Paxton</col>, who asked me to sail to",
-        "<col=800000>Last Light</col> to deal with the pirate <col=800000>Black Eye Bethel</col>.",
-      ];
-    }
-    if (stage >= STAGE_MEETING_ARRANGED) {
-      return [
-        "<str>The receptionist inspected my credentials and arranged a meeting with Theodore Paxton.</str>",
-        "While I wait, I should inspect the <col=800000>display cases</col> around the room.",
-        "Then I should speak to <col=800000>Theodore Paxton</col> in his office.",
-      ];
-    }
-    if (stage >= STAGE_MEETING_READY) {
-      return [
-        "<str>Floopa asked me to investigate the Red Reef Trading Company.</str>",
-        "I have arrived at <col=800000>Red Rock</col>. I should talk to the",
-        "<col=800000>receptionist</col> and offer my services to the company.",
-      ];
-    }
-    if (stage >= STAGE_RED_ROCK) {
-      return [
-        "<str>Floopa asked me to investigate the Red Reef Trading Company.</str>",
-        "I should sail to <col=800000>Red Rock</col>, west of the Great Conch, and investigate the company.",
-      ];
-    }
-    if (stage >= STAGE_FLOOPA_FOUND) {
-      return [
-        "<str>I found Floopa in the Sacred Grove and learned of her past with the Red Reef Trading Company.</str>",
-        "I should sail to <col=800000>Red Rock</col>, west of the Great Conch, and investigate the company.",
-      ];
-    }
-    if (stage >= STAGE_GROVE_ACCESS) {
-      return [
-        "<str>I asked around town and learned Floopa was heading to the Sacred Grove.</str>",
-        "<str>Elder Katt let me into the Grove to look for her.</str>",
-        "I should find <col=800000>Floopa</col> inside the <col=800000>Sacred Grove</col>.",
-      ];
-    }
-    if (stage >= STAGE_GROVE_KNOWN) {
-      return [
-        "<str>Elder Raley asked me to find Floopa, who has wandered off.</str>",
-        "I asked around town and was told she was heading towards the",
-        "<col=800000>Sacred Grove</col> in the middle of the island.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>Elder Raley asked me to find Floopa, who has wandered off.</str>",
-        "I should ask around town and see if anyone has seen her.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>Elder Raley</col>",
-      "at his home on the <col=800000>Great Conch</col>.",
-      "",
-      "I will need level 52 Sailing, level 48 Smithing and to have",
-      "completed <col=800000>Troubled Tortugans</col>.",
-    ];
+    return journalLines(questHandle.getStage(player), STAGE_COMPLETE);
   }
 
   function grantReward(player) {
@@ -1415,6 +1500,7 @@ module.exports = function registerRedReefQuest(api) {
     otherRewards: ["Great Conch Sacred Grove", "Access"],
     rewardOrder: ["other", "item", "xp"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 
@@ -1423,6 +1509,7 @@ module.exports = function registerRedReefQuest(api) {
   api.persistAttribute(PIRATE_SUNK_ATTRIBUTE, 0);
   api.persistAttribute(NAVAL_STARTED_ATTRIBUTE, false);
   api.persistAttribute(VERSION_ATTRIBUTE, 0);
+  api.persistAttribute(PARROT_FREED_ATTRIBUTE, false);
 
   StaticShips.attach(api);
   ObstacleRunner.init(api);
@@ -1434,12 +1521,20 @@ module.exports = function registerRedReefQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onNpcInteraction(handleNpcInteraction);
+  api.onCanUnequip(handleCanUnequip);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
+  api.onCustomEvent("sailing:static-ship-boarding", handleShipBoarding);
+  api.onCustomEvent("sailing:static-ship-boarded", handleShipBoarded);
+  api.onCustomEvent("troubled-tortugans:floopa-house", answerFloopaHouse);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerDeath(handlePlayerDeath);
+  api.onCanAttack(greetingHoldsTheFight);
   api.onCustomEvent("sailing:ship-sunk", handleShipSunk);
   api.onZoneEnter(RED_ROCK_ZONE, handleRedRockEnter);
   api.onZoneEnter(LAST_LIGHT_ZONE, handleLastLightEnter);
   api.onPlayerMapSquareChange(handleMapSquareChange);
+  api.onPlayerProcess(handleProcess);
   api.registerArea(new BethelArea([new api.core.Boundary(BETHEL_ZONE.minX, BETHEL_ZONE.maxX, BETHEL_ZONE.minY, BETHEL_ZONE.maxY, BETHEL_ZONE.level)]));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

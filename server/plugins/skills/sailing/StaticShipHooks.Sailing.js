@@ -1,6 +1,8 @@
 // Boarding for any spawned static ship (a quest/plugin spawns the ship itself).
 const StaticShips = require("./StaticShips.Sailing");
 
+let core;
+
 function interact(event) {
   if (event.clickType !== 1) return;
   const ship = StaticShips.get(event.entityIndex);
@@ -14,8 +16,14 @@ function interact(event) {
   if (StaticShips.isAboard(event.player, ship)) {
     StaticShips.leave(event.player);
   } else {
-    const refusal = StaticShips.board(event.player, ship);
-    if (refusal) event.player.sendMessage(refusal);
+    // The ship's owner plugin can refuse the boarding, or play its own arrival once aboard.
+    const boarding = { player: event.player, ship, cancel: false };
+    core.PluginManager.emitCustomEvent("sailing:static-ship-boarding", boarding);
+    if (!boarding.cancel) {
+      const refusal = StaticShips.board(event.player, ship);
+      if (refusal) event.player.sendMessage(refusal);
+      else core.PluginManager.emitCustomEvent("sailing:static-ship-boarded", { player: event.player, ship });
+    }
   }
   event.handled = true;
 }
@@ -30,6 +38,7 @@ function logout({ player }) {
 }
 
 function initialize(api) {
+  core = api.core ?? api;
   StaticShips.attach(api);
   require("./ShipCombat.Sailing").register(api);
 }

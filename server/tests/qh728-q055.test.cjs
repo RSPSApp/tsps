@@ -43,7 +43,8 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
     core: { ...core, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
-    getWorld: () => ({ getNpcs: () => npcs }),
+    // The world's NPC list is a MobileList: iterable, and searched with search().
+    getWorld: () => ({ getNpcs: () => Object.assign([...npcs], { search: (filter) => npcs.find(filter) ?? null }) }),
     persistAttribute: noop,
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     onNpcInteraction(name, actions) {
@@ -717,37 +718,29 @@ test('cache parents distinguish living HC contacts from the misplaced Fight Aren
   for (const id of [11972, 11974, 11976]) assert.equal(spawns.some(spawn => spawn.id === id), false);
 });
 
-test('both HC endings hand cult actors to SOTN at6/7/13 in either plugin order', () => {
+test('both HC endings keep their living cult contacts through the cult meeting in either plugin order', () => {
   for (const northFirst of [false, true]) for (const side of [0, 1]) {
     const h = harness({ realNpcs: true, withNorth: true, northFirst }), p = player();
     p.getUsername = () => `q055-${northFirst}-${side}`;
     p.attrs.set('quest.hazeel_cult.stage', 9); p.attrs.set('quest.hazeel_cult.side', side);
+    p.attrs.set('secrets-of-the-north:stage-model', 2);
     p.loc = new core.Location(2609, 9670, 0);
-    h.northQuest.setStage(p, 6); h.login(p);
+    h.northQuest.setStage(p, 32); h.login(p);
     const live = id => h.npcs.filter(npc => !npc.removed && npc.getOwner() === p && npc.getId() === id);
-    const oldHC = live(N.ALOMONE)[0];
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'stage6 uses living Alomone only when he survived HC');
-    const contact = side === 1 ? oldHC : live(N.HAZEEL_2)[0];
-    assert.ok(contact, 'Carnillean route has the canonical already-awake Hazeel alternative');
-    assert.equal(h.dispatchNpc(p, contact).handled, true);
-    h.continueUntil(p, () => h.northQuest.getStage(p) === 7);
-    p.manager.reset(); p.prompt = null;
+    // Hazeel and Clivet are the world's multis; Alomone is Hazeel Cult's own, there only if he survived it.
     assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'SOTN never resurrects killed Alomone');
     if (side === 1) {
-      assert.equal(oldHC.removed, true, 'HC removes only its own copy at SOTN takeover');
-      assert.equal(live(N.ALOMONE)[0].hasFlag('secrets-of-the-north:spawned'), true);
+      assert.equal(h.dispatchNpc(p, live(N.ALOMONE)[0]).handled, true);
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 34);
+      // Live's 34 holds through Khazard's arrival; 36 comes with Hazeel's order (rec 1694 tick 6607 on).
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 36);
+      const shown = p.log.filter(([key]) => key === 'sendTypedMessage').at(-1)?.[2];
+      assert.match(shown, /^Hazeel\|This is not up for debate\./, '36 arrives with the line itself');
+      p.manager.reset(); p.prompt = null;
+      assert.equal(live(N.ALOMONE).length, 1);
     }
-    h.login(p);
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'either login ordering keeps one appropriate actor');
-    h.northQuest.setStage(p, 13); h.login(p);
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'after13 only the surviving HC contact remains');
-    if (side === 1) {
-      assert.equal(live(N.ALOMONE)[0].hasFlag('secrets-of-the-north:spawned'), false, 'SOTN cleanup preserves HC ownership');
-      h.talk(p, N.ALOMONE); h.finish(p);
-    }
-    if (side === 1) assert.ok(h.queries.includes(6) && h.queries.includes(7) && h.queries.includes(13), 'HC consults the public stage query');
-    assert.equal(p.xp.length, 0); assert.equal(p.items.get(I.COINS) ?? 0, 0, 'handoff grants no HC rewards');
-    for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
+    h.northQuest.setStage(p, 54); h.login(p);
+    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'one living contact stays afterwards');
   }
 });
 

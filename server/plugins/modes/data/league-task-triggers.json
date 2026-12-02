@@ -1,6 +1,10 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
+    "purchase-an-ectoplasmator": {"kind": "deed", "event": "shop:purchase", "items": ["Ectoplasmator"], "where": {"shopName": "Soul Wars Reward Shop"}, "count": 1},
+    "buy-an-ash-covered-tome": {"kind": "deed", "event": "shop:purchase", "items": ["Ash covered tome"], "where": {"shopName": "Petrified Pete's Ore Shop"}, "count": 1},
+    "purchase-a-halo-from-castlewars": {"kind": "deed", "event": "shop:purchase", "items": ["Saradomin halo", "Zamorak halo", "Guthix halo"], "where": {"shopName": "Castle Wars Ticket Exchange"}, "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
     "harvest-a-snapdragon-in-weiss": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "SNAPDRAGON", "region": 11325}, "count": 1},
     "buy-a-snapdragon-from-pirate-jackie-the-fruit": {"kind": "deed", "event": "omnishop:bought", "items": ["Snapdragon"], "where": {"shop": "agilityarena_rewards_newshop"}, "count": 1},
@@ -138,6 +142,7 @@
     "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
   },
   "5": {
+    "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
     "harvest-a-snapdragon-in-weiss": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "SNAPDRAGON", "region": 11325}, "count": 1},
     "buy-a-snapdragon-from-pirate-jackie-the-fruit": {"kind": "deed", "event": "omnishop:bought", "items": ["Snapdragon"], "where": {"shop": "agilityarena_rewards_newshop"}, "count": 1},
@@ -334,6 +339,7 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
+    "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "scatter-some-ashes-in-yama-s-lair": {"kind": "deed", "event": "prayer:scattered", "where": {"region": 5975}, "count": 1},
     "inspect-a-green-flame": {"kind": "deed", "event": "green-flame:inspected", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},

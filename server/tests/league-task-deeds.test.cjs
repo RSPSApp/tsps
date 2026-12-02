@@ -248,6 +248,15 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("deed: a Mysterious Hallowed Goods purchase completes the Sepulchre reward task; another shop's does not (RSProx 1862 tick 22483)", (t) => {
+  const f = pactsCharacter(t);
+  const buy = (shopName, name) => PM.emitCustomEvent("shop:purchase", { player: f.player, shopName, itemId: item(name), amount: 1 });
+  buy("Lumbridge General Store", "Hammer");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), false);
+  buy("Mysterious Hallowed Goods", "Hallowed token");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), true);
+});
+
 test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;

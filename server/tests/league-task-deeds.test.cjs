@@ -248,6 +248,17 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("deed: a Prifddinas lap of 1:10 or less (116 ticks) completes the timed task, a slower one does not (RSProx 1149: 1:12.60 no, 1:04.80 yes)", (t) => {
+  const f = pactsCharacter(t);
+  const lap = (ticks, course = "prifddinas") => PM.emitCustomEvent("agility:lap", { player: f.player, course, laps: 1, count: 1, ticks });
+  lap(117);
+  lap(60, "draynor");
+  lap(undefined);
+  assert.equal(done(f, "complete-the-prifddinas-agility-course-in-1-10"), false);
+  lap(116);
+  assert.equal(done(f, "complete-the-prifddinas-agility-course-in-1-10"), true);
+});
+
 test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;

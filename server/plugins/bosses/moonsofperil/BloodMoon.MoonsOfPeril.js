@@ -9,7 +9,7 @@
  *   safe glyph glows. 3: "You suddenly feel drained..." - up to 15 damage, which heals the Moon.
  * - 7, then every 6 (seven times): blood pools on the ring next to the Moon, gone after 5 ticks;
  *   up to 6, healing the Moon twice that. 10, then every 6: the jaguars strike the two tiles in
- *   front of them, with damage after the following tick's movement; up to 9, healing the Moon three times that.
+ *   front of them, checked after movement on the strike tick; up to 9, healing the Moon three times that.
  * - Hitting the jaguar by the safe glyph gives back the sapped hitpoints (Wiki: up to 25); "This
  *   jaguar doesn't possess any of your blood!" once none is left, or on any other jaguar.
  * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
@@ -139,15 +139,15 @@ function strike(fight) {
   for (const jaguar of fight.state.jaguars ?? []) {
     if (jaguar.npc?.isRegistered?.()) Common.animate(jaguar.npc, s.strikeAnim);
   }
-  fight.state.jaguarImpacts.push(Common.core.World.getProcessCycle() + 1);
+  fight.state.jaguarImpacts.push(Common.core.World.getProcessCycle());
 }
 
-/** Resolve the cleave after next tick's input and movement, not before the dodge. */
+/** Resolve the cleave after this tick's input and movement, before a return step. */
 function jaguarImpacts(fight) {
   const pending = fight.state.jaguarImpacts;
   if (!pending?.length) return;
   const now = Common.core.World.getProcessCycle();
-  const due = pending.filter(cycle => cycle <= now);
+  const due = pending.filter(cycle => cycle === now);
   fight.state.jaguarImpacts = pending.filter(cycle => cycle > now);
   if (fight.ended || fight.killed || !Common.alive(fight.player) || fight.state.retreated) return;
   const here = Pieces.playerOffset(fight);

@@ -9,11 +9,26 @@
 
 let api = null;
 
+/**
+ * Leagues whose clue steps are limited to some areas whatever the player has unlocked (Wiki: Twisted League,
+ * "All Treasure Trails clues obtained only have steps that can be completed within Kourend and Kebos").
+ * Keyed by league type; `areas` are area keys (league:area-at with `base`).
+ */
+const CLUE_AREAS = require("./data/league-clue-areas.json");
+
 function init(pluginApi) {
   api = pluginApi;
 }
 
-/** The areas the player has unlocked, or null when the player is not on a league. */
+/** The player's league type (league:profile), or null on a main world or for a player on no league. */
+function leagueOf(player) {
+  if (!player || !api?.emitCustomEvent) return null;
+  const query = { player, league: null };
+  api.emitCustomEvent("league:profile", query);
+  return query.league ?? null;
+}
+
+/** The areas the player has unlocked, or null when the league's rules don't apply to them. */
 function unlockedAreas(player) {
   if (!player || !api?.emitCustomEvent) return null;
   const areas = { player };
@@ -24,7 +39,14 @@ function unlockedAreas(player) {
 /** Whether `player` may be given a step at `location`, given the areas they have unlocked. */
 function open(player, location, unlocked) {
   if (!player || !location || !api?.emitCustomEvent) return true;
-  const at = { x: location.x, y: location.y, player };
+  const xy = { x: location.x, y: location.y };
+  const rule = CLUE_AREAS[leagueOf(player)];
+  if (rule) {
+    const base = { ...xy, base: true };
+    api.emitCustomEvent("league:area-at", base);
+    return rule.areas.includes(base.key);
+  }
+  const at = { ...xy, player };
   api.emitCustomEvent("league:area-at", at);
   return at.area == null || (unlocked ?? []).includes(at.area);
 }

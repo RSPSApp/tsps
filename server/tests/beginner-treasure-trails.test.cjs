@@ -480,3 +480,17 @@ test("a beginner step in an area that is later locked is rolled again, keeping i
   assert.equal(after.token, before.token);
   assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200);
 });
+
+test("Twisted League clues only give steps inside Kourend (the league's clue area rule, not its unlocks)", () => {
+  const f = fixture();
+  // Stand-ins: squares west of x 3000 are Kourend (the rule's area key); the rest are not.
+  f.api.onCustomEvent("league:profile", query => { query.league = 1; });
+  f.api.onCustomEvent("league:area-at", query => { query.key = query.x < 3000 ? "kourend" : "misthalin"; query.area = null; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3000) && steps.some(step => step.location.x >= 3000));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x < 3000, `step ${state.row} is outside Kourend`);
+  }
+});

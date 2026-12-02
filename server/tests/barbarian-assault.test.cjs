@@ -746,3 +746,19 @@ test("the wave's closing line names the boosted Honour Points", () => {
     Points.attach(api);
   }
 });
+
+test("the arena is multi-combat: a player under attack can still hit a second Penance", (t) => {
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.DEFENDER]);
+  t.after(() => match.finish(false));
+  const [one, two] = players;
+  for (const player of players) player.isNpc = () => false;
+  assert.equal(match.area.isMulti(), true, "the match area is multi-combat");
+  assert.equal(AreaManager.inMulti(one), true);
+  assert.equal(AreaManager.inMulti(two), true);
+  const penance = () => ({ isNpc: () => true, getAsNpc: () => ({ isMultiCombat: () => false }), getArea: () => match.area, getLocation: () => new core.Location(1889, 5460, 0) });
+  assert.equal(CombatFactory.multiCombatBetween(one, penance()), true, "a player can hit a second Penance");
+  assert.equal(CombatFactory.multiCombatBetween(penance(), two), true, "a Penance can hit a player another Penance is on");
+  const outside = { isNpc: () => false, getArea: () => null, getLocation: () => new core.Location(3200, 3200, 0) };
+  assert.equal(CombatFactory.multiCombatBetween(outside, penance()), false, "outside the arena the single-combat rules are unchanged");
+});

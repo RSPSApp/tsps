@@ -1029,6 +1029,19 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
   }
 });
 
+test("a Slayer task assigned by a master completes 'Receive a Slayer Task' and that master's own task (Trailblazer Reloaded)", () => {
+  const slayer = character("slayerassign");
+  const assign = (master) => { for (const handler of custom["slayer:task-assigned"] ?? []) handler({ player: slayer, master, task: "Crawling hands", taskId: 1 }); };
+  assign(9); // Spria
+  const done = () => completed(slayer);
+  assert.ok(done().includes("receive-a-slayer-task") && done().includes("receive-a-slayer-task-from-turael-or-spria"));
+  assert.ok(!done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(3);
+  assert.ok(done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(8);
+  assert.ok(done().includes("receive-a-konar-slayer-task") && !done().includes("receive-a-slayer-task-from-duradel"));
+});
+
 test("the overlay's Combat Achievement monsters are enum 3970's names", () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json");
   const names = new Set([...CacheDefinitions.getEnumValues(3970)].map(([, name]) => String(name).toLowerCase()));

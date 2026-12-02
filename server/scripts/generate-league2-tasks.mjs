@@ -7,9 +7,12 @@
 // { key, name, source, tasks: [{ id, name, description, tier, points, region, requirements }] }.
 // Tier points come from the Wiki's tier headers (Easy 10, Medium 50, Hard 100, Elite 250, Master 500).
 // Triggers, areas and cache categories are NOT derived here; a later step maps them (docs/plans/leagues-ii.md).
+// Separate from generate-league-tasks.ts for now: that one reads one page per league whose rows carry their
+// own task id and region, while these rows have neither (tier from the heading, region from the page title).
+// The type 2 step there is to take its rows from parsePages.
 
-import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const PREFIX = "Trailblazer League (2020)/Tasks/";
 const TIERS = { Easy: 1, Medium: 2, Hard: 3, Elite: 4, Master: 5 };
@@ -39,8 +42,12 @@ export function plain(text) {
     .replace(/<ref[^>]*>[^<]*<\/ref>/g, "")
     .replace(/<br\s*\/?>/g, " ")
     .replace(/\{\{CiteTwitter\|[^}]*\}\}/g, "")
-    .replace(/\{\{SCP\|Quest\}\}\s*/g, "")
+    .replace(/\{\{SCP\|(?:Quest|Diary)\}\}\s*/g, "")
+    .replace(/\{\{TB\|([^|}]*)\}\}/g, "$1")
     .replace(/\{\{SCP\|([^|}]*)\|([^|}]*)[^}]*\}\}/g, "$1 $2")
+    .replace(/\{\{SCP\|([^|}]*)\}\}/g, "$1")
+    .replace(/\{\{Coins\|([^|}]*)[^}]*\}\}(?:\s*coins\b)?/gi, "$1 coins")
+    .replace(/\s*\{\{Boostable\|[^}]*\}\}/gi, "")
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/'{2,}/g, "")
     .trim();
@@ -51,6 +58,8 @@ export function parsePages(pages) {
   const tasks = [];
   for (const { title, text } of pages) {
     const region = title.slice(PREFIX.length);
+    // A second view of General's clue tasks ("listed in-game under the 'Global' area"), not more tasks.
+    if (region === "Clues") continue;
     const headings = [...text.matchAll(/^===(\w+)===\s*$/gm)].map((m) => ({ at: m.index, tier: m[1] }));
     for (const heading of headings) if (!(heading.tier in TIERS)) throw new Error(`${title}: unknown tier "${heading.tier}"`);
     for (let at = text.indexOf(OPEN); at >= 0; at = text.indexOf(OPEN, at + OPEN.length)) {
@@ -93,7 +102,9 @@ export function withIds(tasks) {
   });
 }
 
-function main() {
+async function main() {
+  // Loaded here so the parser can be imported without SQLite.
+  const { DatabaseSync } = await import("node:sqlite");
   const [dbPath, outPath] = process.argv.slice(2);
   if (!dbPath || !outPath) throw new Error("usage: generate-league2-tasks.mjs <wiki.db> <out.json>");
   const db = new DatabaseSync(dbPath, { readOnly: true });
@@ -104,4 +115,4 @@ function main() {
   console.log(`${tasks.length} tasks -> ${outPath}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

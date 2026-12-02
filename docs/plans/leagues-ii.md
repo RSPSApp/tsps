@@ -4,16 +4,15 @@ Server league type 2 exists (name, colours, screens, start levels). No task, rel
 Source: offline wiki (`wiki.db`), pages `Trailblazer League (2020)`, `/Tasks/<region>`, `/Relics`, `/Areas/<region>`.
 Live wiki only if offline lacks it.
 
-## Counts (offline wiki, parsed 2026-12-02)
-- Task rows: 1020 across 11 pages (General 332, Clues 57, Asgarnia 66, Fremennik Provinces 73, Kandarin 81,
-  Karamja 49, Kharidian Desert 77, Misthalin 79, Morytania 73, Tirannwn 59, Wilderness 74).
-  Earlier 963 came from a line-only parse; the whole-page parse (multi-line rows) gives 1020. Clues rows use the "Global" area.
-- Tiers (whole-page parse, multi-line rows included): Easy 208, Medium 268, Hard 246, Elite 267, Master 31 = 1020.
+## Counts (offline wiki, 2026-12-02)
+- 963 tasks, 115,770 points: Easy 202, Medium 254, Hard 223, Elite 253, Master 31 (the `/Tasks` summary table).
+- Ten pages: General 332, Asgarnia 66, Fremennik Provinces 73, Kandarin 81, Karamja 49, Kharidian Desert 77,
+  Misthalin 79, Morytania 73, Tirannwn 59, Wilderness 74. `/Tasks/Clues` repeats General's 57 clue tasks; skip it.
 
 ## Pieces (one PR each, in order)
-1. Parse task rows into a catalog file (`docs/plans/league2-wiki-tasks.raw.json` is the raw parse). Check Clues and
-   the 1017 vs 963 gap. No server change.
-2. Generator: add league type 2 to `server/scripts/generate-league-tasks.ts` (offline source, not the live page).
+1. Parse task rows (`server/scripts/generate-league2-tasks.mjs`, offline mirror). No server change.
+2. Generator: add league type 2 to `server/scripts/generate-league-tasks.ts`, taking its rows from step 1's
+   `parsePages` (these rows carry no task id or region, unlike the other leagues').
    Output `league-tasks.json` entry `"2"`. Tests: catalog shape, counts per tier.
 3. Points and tiers: wiki tier points for this league (check the tier headers) into `league-tasks.json`.
 4. Areas: map each region page to the client area enum (3412) ids.

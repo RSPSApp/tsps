@@ -12,6 +12,7 @@ const { RegionManager } = require('../dist/game/collision/RegionManager');
 const runtime = require('../plugins/quests/QuestRuntime');
 const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
 const { World } = require('../dist/game/World');
+const { ActionDialogue } = require('../dist/game/model/dialogues/entries/impl/ActionDialogue');
 const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { pickVariant } = require('../plugins/npcs/NpcDialogues.plugin');
 const transcripts = require('../data/definitions/npc-dialogues.json');
@@ -23,7 +24,7 @@ afterEach(() => { for (const ship of StaticShips.all()) StaticShips.dispose(ship
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
 
 function harness(name) {
-  const hooks = {}, events = {}, tasks = [], areas = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map();
+  const hooks = {}, events = {}, tasks = [], areas = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map(), itemActions = new Map();
   const objectManager = { register: object => objects.push(object), deregister: object => { const i = objects.indexOf(object); if (i >= 0) objects.splice(i, 1); } };
   const api = new Proxy({ core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: {
     submit(task) { task.setRunning(true); tasks.push(task); },
@@ -35,6 +36,7 @@ function harness(name) {
     onInterfaceActionButton: (ids, fn) => [].concat(ids).forEach(id => { const callbacks = buttons.get(id) ?? []; callbacks.push(fn); buttons.set(id, callbacks); }),
     onObjectClick: (ids, click, fn) => [].concat(ids).forEach(id => clicks.set(id, fn)),
     onNpcInteraction: (name, actions) => namedNpcs.set(name, actions),
+    onItemAction: (name, actions) => itemActions.set(name, actions),
     onObjectInteraction: (name, actions) => { if (typeof name === 'function') (hooks.onObjectInteraction ??= []).push(name); else namedObjects.set(name, actions); },
     onObjectFirstClick: (ids, fn) => [].concat(ids).forEach(id => clicks.set(id, fn)),
     persistAttribute: noop,
@@ -48,7 +50,7 @@ function harness(name) {
         getArea: () => area, setArea: value => { area = value; }, isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
         isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: text => { npc.said = text; },
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
-        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; } }),
+        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { location = to; return this; } }),
         exactMove: (to, options) => { npc.exact = options; location = to; },
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: noop,
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
@@ -64,41 +66,52 @@ function harness(name) {
     for (const fn of hooks.onNpcDialogueCondition ?? []) { const answer = fn(event); if (answer !== null && answer !== undefined) return answer; }
     return null;
   };
-  const h = { api, hooks, events, tasks, areas, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, quest: runtime.getRegisteredQuests().at(-1),
+  const h = { api, hooks, events, tasks, areas, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
     talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice, `no variant for ${npcId}`); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
-    choose(p, text) { const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`); const index = prompt.options.findIndex(label => label === text); assert.ok(index >= 0, `missing ${text} in ${prompt.options}`); p.prompt = null; prompt.pairs[index * 2 + 1](); },
+    choose(p, text) { const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`); const index = prompt.options.findIndex(label => label === text); if (index < 0) assert.fail(`missing ${text} in ${JSON.stringify(prompt)}`); p.prompt = null; prompt.pairs[index * 2 + 1](); },
     continueUntil(p, predicate, limit = 120) { while (!predicate()) { assert.ok(limit-- > 0, `dialogue stalled at ${p.text}`); assert.ok(p.manager.getCurrent(), `dialogue ended at ${p.text}`); p.manager.advance(); } },
     continueToMenu(p, limit = 120) { h.continueUntil(p, () => Boolean(p.prompt), limit); },
     logout(p) { for (const fn of hooks.onPlayerLogout ?? []) fn({ player: p }); },
     login(p) { for (const fn of hooks.onPlayerLogin ?? []) fn({ player: p }); },
+    /** Continues every line a player could click and lets timed beats (held entries, scenes) tick. */
+    drive(p, until, limit = 400) {
+      while (!until()) {
+        assert.ok(limit-- > 0, `scene stalled at ${p.text}`);
+        if (p.prompt) assert.fail(`unanswered menu: ${JSON.stringify(p.prompt)}`);
+        const current = p.manager.getCurrent();
+        if (current && !(current instanceof ActionDialogue && current.isSelfAdvancing())) p.manager.advance();
+        else h.tick(1);
+      }
+    },
     death(p) { for (const fn of hooks.onPlayerDeath ?? []) fn({ player: p }); },
   }; return h;
 }
 function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
-  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id) ?? 0) > 0,
+  const inv = { refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id) ?? 0) > 0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     getVarbit(id) { return varbits.get(id) ?? 0; }, getVarp(id) { return configs.get(id) ?? 0; },
-    isSubInterfaceOpen: () => false, closeInterface: id => { log.push(['closeInterface', id]); return packet; },
+    isSubInterfaceOpen: () => false, getChatboxGroupId: () => -1, closeInterface: id => { log.push(['closeInterface', id]); return packet; },
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.amulet ? [{ getId: () => p.amulet }] : [] }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getEquipment: () => ({ refreshItems: noop, get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.amulet ? [{ getId: () => p.amulet }] : [] }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
     getPrayerActive: () => new Array(30).fill(false), getQuickPrayers: () => ({ checkActive: noop }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -116,8 +129,11 @@ const search = (h, p, objectId) => {
   handler(event);
   return event;
 };
+const MEN_ATTRIBUTES = ['acatzin', 'nezketi', 'kauayotl'].map(key => `scrambled:man-${key}`);
+const eggVarbits = p => [16766, 16769, 16770].map(id => p.varbits.get(id));
+const spoke = (p, words) => p.log.some(row => row[0] === 'text' && String(row[2]).replace(/<br>/g, ' ').includes(words));
 
-test('Scrambled starts only with requirements, follows captured stages 2/4/6/8, and inspects the broken egg', () => {
+test('Scrambled starts only with requirements and plays the egg-fall cutscene from its transcript', () => {
   const h = harness('Scrambled'), p = player();
   h.talk(p, N.ALAN_2); h.continueToMenu(p); h.choose(p, 'Yes.');
   assert.equal(h.quest.getStage(p), 0);
@@ -131,57 +147,138 @@ test('Scrambled starts only with requirements, follows captured stages 2/4/6/8, 
   assert.equal(h.quest.scrollItemId, 30972);
   h.continueToMenu(q); h.choose(q, 'Of course!');
   assert.equal(h.quest.getStage(q), 4);
-  h.action(q, N.ALAN_2, '2DUXLf');
-  assert.equal(h.quest.getStage(q), 4);
-  assert.ok(q.log.some(row => row[0] === 'mountSubInterface' && row[2] === 174));
-  h.tick(2);
-  assert.ok(q.log.some(row => row[0] === 'sendCameraMoveTo'));
-  assert.ok(q.log.some(row => row[0] === 'sendCameraLookAt'));
-  assert.ok(h.npcs.some(npc => npc.id === 14476 && !npc.removed));
-  assert.ok(h.npcs.some(npc => npc.id === 14487 && !npc.removed));
-  h.tick(44);
-  assert.ok(h.npcs.some(npc => npc.id === 14487 && npc.animations.includes(12308)));
-  h.tick(5);
-  assert.ok(h.npcs.some(npc => npc.id === 14479 && !npc.removed));
-  h.tick(10);
-  assert.equal(h.quest.getStage(q), 6);
+
+  h.drive(q, () => h.npcs.some(npc => npc.id === 14476 && !npc.removed));
+  const egg = h.npcs.find(npc => npc.id === 14487 && !npc.removed);
+  assert.ok(egg, 'the cutscene has its own egg');
+  assert.equal(q.blocked, true);
+  h.drive(q, () => egg.animations.includes(12308));
+  assert.equal(h.quest.getStage(q), 4, 'the stage waits for the last word');
+  assert.ok(spoke(q, 'Right, time for me to get going.'));
+  h.drive(q, () => h.quest.getStage(q) === 6);
+  assert.equal(q.varbits.get(16994), 0, 'the egg is off the wall');
+  h.drive(q, () => !q.blocked);
+  assert.ok(egg.removed);
   assert.ok(q.log.some(row => row[0] === 'sendCameraReset'));
-  const inspect = h.namedNpcs.get('Humphrey Dumphrey').Inspect;
-  inspect({ player: q, npcId: N.HUMPHREY_DUMPHREY_2 });
-  h.action(q, N.HUMPHREY_DUMPHREY_2, 'pR1dDX');
+
+  h.namedNpcs.get('Humphrey Dumphrey').Inspect({ player: q, npcId: N.HUMPHREY_DUMPHREY_2, handled: false });
+  h.drive(q, () => !q.manager.getCurrent());
   assert.equal(h.quest.getStage(q), 8);
 });
 
-test('Scrambled King lines rally the men, all three hand-ins move 14->16->18->19->20, and the judge falls', () => {
+test('Scrambled citizen and King lines point the way and rally the men', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 8);
+  h.line(p, N.FARMER_34, "King? Okay, I'll try and find her. Thanks!");
+  assert.equal(h.quest.getStage(p), 10);
   h.line(p, N.KING, "They'll be up to the task, but you'll need to rally them up.");
   assert.equal(h.quest.getStage(p), 12);
   h.line(p, N.KING, 'Nezketi should be in the temple just south of here, Kauayotl will most likely be just outside.');
   assert.equal(h.quest.getStage(p), 14);
-  assert.ok(h.npcs.some(npc => npc.id === N.ACATZIN && !npc.removed));
+  assert.equal(h.npcs.length, 0, 'the men are world spawns the cache varbits show, not plugin spawns');
+  h.line(p, N.NEZKETI, "I think I can, but I'm going to need to be on top of my game. In other words, I'm going to need some tea.");
+  assert.equal(p.varbits.get(16759), 1);
+  h.emit('npc-dialogue:choice', { player: p, npcId: N.NEZKETI, option: 'I can get you some tea.' });
+  assert.equal(p.varbits.get(16759), 2);
+  const silence = { player: p, npcId: N.ALAN_2, text: '...', step: { speaker: 'Egg' } };
+  h.emit('npc-dialogue:line', silence);
+  assert.equal(silence.speakerId, N.HUMPHREY_DUMPHREY, "the egg's silence carries its own chathead");
+});
+
+test('Scrambled hand-overs send each man to the temple behind a blink', () => {
+  const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 14);
-  h.action(p, N.ACATZIN, 'vP_T1a');
-  h.action(p, N.NEZKETI, 'mLipel');
+  const handOver = (npcId, stepId, itemId) => {
+    if (itemId) p.items.set(itemId, 1);
+    const event = { player: p, npcId, stepId, kind: 'message', handled: false };
+    h.emit('npc-dialogue:action', event);
+    assert.equal(event.handled, true);
+    assert.ok(event.box.holdTicks > 0);
+    const key = { [N.ACATZIN]: 'acatzin', [N.NEZKETI]: 'nezketi', [N.KAUAYOTL]: 'kauayotl' }[npcId];
+    assert.equal(p.attrs.get(`scrambled:man-${key}`), 7, 'saved with the item, before the blink ends');
+    assert.notEqual(p.varbits.get({ acatzin: 16765, nezketi: 16759, kauayotl: 16764 }[key]), 7, 'shown when the screen is back');
+    h.tick(event.box.holdTicks);
+    if (itemId) assert.equal(p.items.get(itemId), 0);
+  };
+  handOver(N.ACATZIN, 'vP_T1a', I.ACATZINS_AXE_2);
+  handOver(N.NEZKETI, 'mLipel', I.CUP_OF_TEA_22);
   assert.equal(h.quest.getStage(p), 14);
-  h.action(p, N.KAUAYOTL, 'i-UzgE');
+  handOver(N.KAUAYOTL, 'i-UzgE');
   assert.equal(h.quest.getStage(p), 16);
+  assert.deepEqual([p.varbits.get(16759), p.varbits.get(16764), p.varbits.get(16765)], [7, 7, 7]);
   h.line(p, N.KAUAYOTL, "Right then. I'll be back once I have some eggs.");
   assert.equal(h.quest.getStage(p), 18);
-  assert.deepEqual([p.varbits.get(16766), p.varbits.get(16769), p.varbits.get(16770)], [1, 1, 1]);
-  p.items.set(I.JAGUAR_EGG, 1); h.action(p, N.NEZKETI, 'NXRXMq');
-  assert.equal(h.quest.getStage(p), 18);
-  p.items.set(I.DRAGON_EGG, 1); h.action(p, N.KAUAYOTL, 'teOflj');
+  assert.deepEqual(eggVarbits(p), [1, 1, 1]);
+});
+
+test('Scrambled hand-overs survive a logout or a death inside the blink', () => {
+  const h = harness('Scrambled'), p = player();
+  h.quest.setStage(p, 14);
+  p.attrs.set('scrambled:version', 2);
+  p.attrs.set('scrambled:man-acatzin', 4);
+  p.items.set(I.ACATZINS_AXE_2, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.ACATZIN, stepId: 'vP_T1a', kind: 'message', handled: false });
+  h.tick(1); h.logout(p); h.tick(10); h.login(p);
+  assert.equal(p.items.get(I.ACATZINS_AXE_2), 0);
+  assert.equal(p.attrs.get('scrambled:man-acatzin'), 7, 'the axe is not lost with Acatzin left in the village');
+  assert.equal(p.varbits.get(16765), 7);
+
+  p.attrs.set('scrambled:man-nezketi', 2);
+  p.items.set(I.CUP_OF_TEA_22, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.NEZKETI, stepId: 'mLipel', kind: 'message', handled: false });
+  p.attrs.set('scrambled:man-kauayotl', 7);
+  h.tick(2); h.death(p); h.tick(10);
+  assert.equal(p.items.get(I.CUP_OF_TEA_22), 0);
+  assert.equal(p.attrs.get('scrambled:man-nezketi'), 7);
+  assert.equal(p.varbits.get(16759), 7, 'a death shows what was saved without a relog');
+  assert.equal(h.quest.getStage(p), 16, 'the stage follows the men once all three are gone');
+
+  h.quest.setStage(p, 18);
+  p.items.set(I.LARGE_EGG, 1);
+  h.emit('npc-dialogue:action', { player: p, npcId: N.ACATZIN, stepId: '0pMMZD', kind: 'message', handled: false });
+  h.tick(1); h.logout(p); h.tick(10); h.login(p);
+  assert.equal(p.items.get(I.LARGE_EGG), 0);
+  assert.equal(p.varbits.get(16770), 4, 'a set-up egg stays set up');
   assert.equal(h.quest.getStage(p), 19);
-  p.items.set(I.LARGE_EGG, 1); h.action(p, N.ACATZIN, '0pMMZD');
-  assert.equal(h.quest.getStage(p), 20);
-  h.action(p, N.NEZKETI, 'dPmRwZ');
-  assert.equal(h.quest.getStage(p), 22);
-  assert.deepEqual([p.varbits.get(16766), p.varbits.get(16769), p.varbits.get(16770)], [5, 5, 5]);
-  h.line(p, N.NEZKETI, "No, it's necessary...");
-  assert.equal(h.quest.getStage(p), 24);
-  h.tick(1);
-  assert.equal(p.configs.get(4756), 5397);
+
+  // An egg dropped inside the blink is not set up a second time out of thin air.
+  p.items.set(I.JAGUAR_EGG, 1);
+  const event = { player: p, npcId: N.NEZKETI, stepId: 'NXRXMq', kind: 'message', handled: false };
+  h.emit('npc-dialogue:action', event);
+  assert.equal(p.items.get(I.JAGUAR_EGG), 0);
+  p.items.set(I.JAGUAR_EGG, 1);
+  const again = { player: p, npcId: N.NEZKETI, stepId: 'NXRXMq', kind: 'message', handled: false };
+  h.emit('npc-dialogue:action', again);
+  assert.equal(p.items.get(I.JAGUAR_EGG), 1, 'an egg already set up takes nothing more');
+});
+
+test('Scrambled first egg set up is stage 19, the third plays the judging, then the jigsaw opens', () => {
+  const h = harness('Scrambled'), p = player();
+  h.quest.setStage(p, 18);
+  for (const key of MEN_ATTRIBUTES) p.attrs.set(key, 7);
+  for (const key of ['chicken', 'jaguar', 'dragon']) p.attrs.set(`scrambled:egg-${key}`, 3);
+  for (const item of [I.LARGE_EGG, I.JAGUAR_EGG, I.DRAGON_EGG]) p.items.set(item, 1);
+  h.talk(p, N.ACATZIN);
+  h.drive(p, () => h.quest.getStage(p) === 19);
+  h.drive(p, () => !p.manager.getCurrent());
+  h.talk(p, N.NEZKETI);
+  h.drive(p, () => p.items.get(I.JAGUAR_EGG) === 0);
+  h.drive(p, () => !p.manager.getCurrent());
+  assert.equal(h.quest.getStage(p), 19);
+  h.talk(p, N.KAUAYOTL);
+  h.drive(p, () => h.quest.getStage(p) === 20);
+
+  h.drive(p, () => h.npcs.some(npc => npc.id === 14494 && !npc.removed));
+  const eggs = [14490, 14492, 14494].map(id => h.npcs.find(npc => npc.id === id && !npc.removed));
+  assert.ok(eggs.every(Boolean), 'the three set-up eggs stand in the cutscene');
+  h.drive(p, () => h.quest.getStage(p) === 22);
+  assert.ok(eggs.every(egg => egg.animations.length === 1), 'all three fall');
+  assert.deepEqual(eggVarbits(p), [5, 5, 5]);
+  assert.ok(spoke(p, 'First up, the chicken egg.'));
+  h.drive(p, () => h.quest.getStage(p) === 24);
+  assert.ok(eggs.every(egg => egg.removed), 'the judging copy is gone');
+  h.drive(p, () => p.configs.get(4756) === 5397);
+
   assert.ok(p.log.some(row => row[0] === 'sendInterfaceFlagsRange' && row[1] === ((922 << 16) | 7) && row[4] === (1 << 23)));
   const trigger = h.hooks.onInterfaceActionClick[0];
   const event = piece => ({ player: p, groupId: 922, childId: 7, slot: piece, scriptTrigger: true, handled: false });
@@ -193,54 +290,71 @@ test('Scrambled King lines rally the men, all three hand-ins move 14->16->18->19
   assert.equal(p.attrs.get('scrambled:jigsaw'), (1 << 26) - 1);
   assert.equal(p.configs.get(4749), (1 << 26) - 1);
   assert.equal(h.quest.getStage(p), 26);
-  assert.ok(p.log.filter(row => row[0] === 'closeInterface' && row[1] === 922).length === 1);
+  assert.equal(p.log.filter(row => row[0] === 'closeInterface' && row[1] === 922).length, 1);
   assert.equal(p.log.filter(row => row[0] === 'sendInterfaceScript' && row[1] === 7970).length, 26);
+
+  h.drive(p, () => h.quest.getStage(p) === 30, 800);
+  assert.ok(spoke(p, 'You know, friend,'));
+  assert.ok(p.messages.some(text => text.includes("Alan's bones")));
+  assert.ok(p.messages.some(text => text.includes('completed a quest')));
+  assert.equal(h.ground.length, 1, "Alan's bones lie at the foot of the steps");
+  assert.deepEqual([h.ground[0][2].getX(), h.ground[0][2].getY()], [1247, 3156]);
+  assert.deepEqual(p.xp, [[core.Skill.CONSTRUCTION.getIndex(), 5000], [core.Skill.COOKING.getIndex(), 5000], [core.Skill.SMITHING.getIndex(), 5000]]);
+  assert.equal(p.varbits.get(16994), 1, 'an egg is back on the wall');
+  assert.deepEqual(eggVarbits(p), [0, 0, 0]);
+  assert.equal(p.blocked, false);
 });
 
 test('Scrambled logout during the egg-fall fade cancels the pending scene and teleport', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 4);
-  const npcCount = h.npcs.length;
-  h.action(p, N.ALAN_2, '2DUXLf');
+  p.attrs.set('scrambled:version', 2);
+  const event = { player: p, npcId: N.ALAN_2, stepId: 'KvvDVx', handled: false };
+  h.emit('npc-dialogue:action', event);
+  event.wait(() => assert.fail('nothing resumes after a logout'));
   assert.equal(p.blocked, true, 'fade takes movement');
   h.logout(p);
   h.tick(10);
-  assert.equal(h.npcs.length, npcCount, 'no egg-fall actors spawn after logout');
+  assert.equal(h.npcs.length, 0, 'no egg-fall actors spawn after logout');
   assert.equal(p.blocked, false, 'logout restores movement');
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 6, 'the relog resumes after the fall');
 });
 
-test('Scrambled egg piles spawn their guardian, unlock after the kill, and the final dialogue completes once', () => {
+test('Scrambled egg piles wake a guardian that points itself out, and give the egg after the kill', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 18);
+  p.attrs.set('scrambled:egg-chicken', 1);
   search(h, p, 56926);
   assert.equal(p.varbits.get(16770), 2);
+  assert.ok(p.messages.includes("A nearby chicken doesn't take kindly to you trying to take one of its eggs."));
   const chicken = h.npcs.find(npc => npc.id === N.LARGE_CHICKEN && !npc.removed);
-  assert.ok(chicken);
+  assert.deepEqual([chicken.x, chicken.y], [1240, 3138]);
+  assert.equal(chicken.target, p);
+  assert.ok(p.log.some(row => row[0] === 'sendEntityHint'));
   h.hooks.onNpcDeath[0]({ npcId: N.LARGE_CHICKEN, npc: chicken, killer: p });
   assert.equal(p.varbits.get(16770), 3);
-  search(h, p, 56926);
-  assert.equal(p.items.get(I.LARGE_EGG), 1);
-  assert.equal(p.varbits.get(16770), 3);
-  p.full = true; p.items.delete(I.LARGE_EGG);
-  search(h, p, 56926);
+  p.full = true;
+  search(h, p, 56926); h.tick(1);
   assert.equal(p.items.get(I.LARGE_EGG), undefined);
   p.full = false;
-  h.quest.setStage(p, 26);
-  h.action(p, N.NEZKETI, 'Txl_sf');
-  assert.equal(h.quest.getStage(p), 28);
-  h.emit('npc-dialogue:action', { player: p, npcId: N.NEZKETI, step: { type: 'end' } });
-  assert.equal(h.quest.getStage(p), 30);
-  assert.ok(p.messages.some(text => text.includes("completed a quest")));
-  assert.deepEqual(p.xp, [[core.Skill.CONSTRUCTION.getIndex(), 5000], [core.Skill.COOKING.getIndex(), 5000], [core.Skill.SMITHING.getIndex(), 5000]]);
-  h.emit('npc-dialogue:action', { player: p, npcId: N.NEZKETI, step: { type: 'end' } });
-  assert.deepEqual(p.xp, [[core.Skill.CONSTRUCTION.getIndex(), 5000], [core.Skill.COOKING.getIndex(), 5000], [core.Skill.SMITHING.getIndex(), 5000]]);
+  search(h, p, 56926); h.tick(1);
+  assert.equal(p.items.get(I.LARGE_EGG), 1);
+  search(h, p, 56926); h.tick(1);
+  assert.equal(p.items.get(I.LARGE_EGG), 1, 'one egg is enough');
+
+  p.attrs.set('scrambled:egg-jaguar', 1);
+  search(h, p, 56932);
+  assert.ok(p.messages.includes("A nearby jaguar doesn't take kindly to you trying to take one of its eggs."), "the Wiki's jaguar wording");
+  h.logout(p); h.login(p);
+  assert.equal(p.varbits.get(16766), 1, 'a guardian left out goes back to its eggs');
 });
 
 test('Scrambled old completed stage-8 saves migrate without granting rewards again', () => {
   const h = harness('Scrambled'), p = player();
   p.attrs.set('quest.scrambled.stage', 8);
   p.attrs.set('quest.points', 5);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.quest.getStage(p), 30);
   assert.equal(p.attrs.get('quest.points'), 5);
   assert.deepEqual(p.xp, []);
@@ -388,7 +502,7 @@ test('Red Reef diving route reaches 42 through lobster, dredger messages and the
   assert.deepEqual(p.xp, [[core.Skill.SAILING.getIndex(), 15000], [core.Skill.SMITHING.getIndex(), 5000]]);
 });
 
-test('Scrambled whetstone and cart repairs use the real locs, require their tools and hand over the axes', () => {
+test('Scrambled whetstone and cart repairs use the real locs, take their time and hand over the axes', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 14);
   p.attrs.set('scrambled:man-acatzin', 3);
@@ -398,23 +512,59 @@ test('Scrambled whetstone and cart repairs use the real locs, require their tool
   assert.ok(p.messages.some(text => text.includes('need a hammer')));
   p.items.set(I.HAMMER, 1);
   whetstone({ player: p, objectId: 56936 });
+  h.continueToMenu(p); h.choose(p, 'Yes.');
+  assert.equal(p.attrs.get('scrambled:man-acatzin'), 3, 'the repair takes three ticks');
+  h.tick(3);
   assert.equal(p.attrs.get('scrambled:man-acatzin'), 4);
-  h.action(p, N.BLACKSMITH_4, 'cXz59o');
-  assert.equal(p.items.get(I.ACATZINS_AXE), 1);
+  h.drive(p, () => !p.manager.getCurrent());
+
+  h.talk(p, N.BLACKSMITH_4);
+  h.drive(p, () => p.items.get(I.ACATZINS_AXE) === 1);
+  h.drive(p, () => !p.manager.getCurrent());
   for (const handler of h.hooks.onItemOnObject) handler({ player: p, itemId: I.ACATZINS_AXE, objectId: 56936 });
+  h.choose(p, 'Yes.');
+  h.tick(1);
   assert.equal(p.items.get(I.ACATZINS_AXE), 0);
   assert.equal(p.items.get(I.ACATZINS_AXE_2), 1);
+  h.itemActions.get("Acatzin's axe").Wield({ player: p, itemId: I.ACATZINS_AXE_2 });
+  assert.ok(p.manager.getCurrent(), 'wielding the repaired axe is refused with a box');
+  p.manager.reset();
 
   p.attrs.set('scrambled:man-kauayotl', 2);
   const cart = h.namedObjects.get('Cart').Repair;
-  cart({ player: p, objectId: 56941 });
+  cart({ player: p, objectId: 56941, handled: false });
+  h.drive(p, () => !p.manager.getCurrent() || p.prompt);
   assert.equal(p.attrs.get('scrambled:man-kauayotl'), 2);
   assert.ok(p.messages.some(text => text.includes('two planks')));
-  p.items.set(I.PLANK, 2); p.items.set(I.IRON_NAILS, 6); p.items.set(I.SAW, 1);
-  cart({ player: p, objectId: 56941 });
+  p.prompt = null;
+  p.items.set(I.PLANK, 2); p.items.set(I.IRON_NAILS, 4); p.items.set(I.STEEL_NAILS, 2); p.items.set(I.SAW, 1);
+  cart({ player: p, objectId: 56941, handled: false });
+  h.continueToMenu(p); h.choose(p, 'Yes.');
+  assert.equal(p.items.get(I.PLANK), 0, 'the planks go with the saved repair, so dropping them later changes nothing');
   assert.equal(p.attrs.get('scrambled:man-kauayotl'), 3);
-  assert.equal(p.items.get(I.PLANK), 0);
-  assert.equal(p.items.get(I.IRON_NAILS), 0);
+  assert.equal(p.items.get(I.IRON_NAILS) + p.items.get(I.STEEL_NAILS), 0, 'nails of any kind go with the planks');
+  h.tick(4);
+  assert.notEqual(p.varbits.get(16764), 3, 'the cart mends when the hammering is done');
+  h.tick(4);
+  assert.equal(p.varbits.get(16764), 3);
+});
+
+test('Scrambled cart: a logout or death mid-hammer keeps neither the nails nor loses the repair', () => {
+  for (const leave of ['logout', 'death']) {
+    const h = harness('Scrambled'), p = player();
+    h.quest.setStage(p, 14);
+    p.attrs.set('scrambled:version', 2);
+    p.attrs.set('scrambled:man-kauayotl', 2);
+    p.items.set(I.PLANK, 2); p.items.set(I.IRON_NAILS, 6); p.items.set(I.SAW, 1); p.items.set(I.HAMMER, 1);
+    h.namedObjects.get('Cart').Repair({ player: p, objectId: 56941, handled: false });
+    h.continueToMenu(p); h.choose(p, 'Yes.');
+    h.tick(2);
+    if (leave === 'logout') { h.logout(p); h.tick(20); h.login(p); } else { h.death(p); h.tick(20); }
+    assert.equal(p.items.get(I.IRON_NAILS), 0, leave);
+    assert.equal(p.items.get(I.PLANK), 0, leave);
+    assert.equal(p.attrs.get('scrambled:man-kauayotl'), 3, leave);
+    assert.equal(p.varbits.get(16764), 3, leave);
+  }
 });
 
 test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables protection prayers', () => {
@@ -451,10 +601,10 @@ test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables pr
 test('Scrambled and Red Reef versioned migrations map old saves once and keep rewards single', () => {
   const scrambled = harness('Scrambled'), sp = player();
   sp.attrs.set('quest.scrambled.stage', 5);
-  scrambled.hooks.onPlayerLogin[0]({ player: sp });
+  scrambled.login(sp);
   assert.equal(scrambled.quest.getStage(sp), 18);
   assert.equal(sp.attrs.get('scrambled:version'), 2);
-  scrambled.hooks.onPlayerLogin[0]({ player: sp });
+  scrambled.login(sp);
   assert.equal(scrambled.quest.getStage(sp), 18);
   assert.deepEqual(sp.xp, []);
 
@@ -481,7 +631,7 @@ test('Scrambled resumes a partly solved jigsaw with its locks and does not reope
   assert.equal(p.configs.get(4749), 0b101);
   const locks = p.log.filter(row => row[0] === 'sendInterfaceScript' && row[1] === 7970);
   assert.equal(locks.length, 2);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.configs.get(4749), 0b101);
 });
 
@@ -537,31 +687,31 @@ test('Red Reef removes private ships on logout and resummons only unsunk pirate 
   }
 });
 
-test("Scrambled stage 26 opens King's men finale through the shipped transcript and completes once", () => {
+test("Scrambled stage 26 plays the ending when a King's man is spoken to, and completes once", () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 24);
   for (const key of ['acatzin', 'nezketi', 'kauayotl']) p.attrs.set(`scrambled:man-${key}`, 7);
-  p.attrs.set('scrambled:jigsaw', 0);
-  assert.throws(() => h.talk(p, N.NEZKETI), 'stage 24 must stay gated on the unsolved jigsaw');
-  p.attrs.set('scrambled:jigsaw', (1 << 26) - 1);
-  assert.throws(() => h.talk(p, N.NEZKETI), 'stage 24 must not start the finale even with a full mask');
-  h.quest.setStage(p, 26);
+  const talk = h.namedNpcs.get('Nezketi')['Talk-to'];
+  const early = { player: p, npcId: N.NEZKETI, handled: false };
+  talk(early);
+  assert.equal(early.handled, false, 'stage 24 stays gated on the unsolved jigsaw');
   h.talk(p, N.NEZKETI);
-  assert.ok(p.text === '' || true);
-  for (let step = 0; step < 400 && h.quest.getStage(p) !== 30 && p.manager.getCurrent(); step++) {
-    p.manager.advance();
-  }
-  assert.equal(h.quest.getStage(p), 30);
-  assert.ok(p.messages.some(text => text.includes('completed a quest')));
+  h.drive(p, () => p.configs.get(4756) === 5397);
+  assert.equal(h.quest.getStage(p), 24, '"Let\'s fix this egg!" only opens the jigsaw');
+
+  h.quest.setStage(p, 26);
+  const event = { player: p, npcId: N.NEZKETI, handled: false };
+  talk(event);
+  assert.equal(event.handled, true);
+  h.drive(p, () => h.quest.getStage(p) === 30, 800);
   const rewards = p.xp.slice();
   assert.deepEqual(rewards, [
     [core.Skill.CONSTRUCTION.getIndex(), 5000],
     [core.Skill.COOKING.getIndex(), 5000],
     [core.Skill.SMITHING.getIndex(), 5000],
   ]);
-  assert.ok(p.items.get(I.EGG_4) === undefined || p.items.get(I.EGG_4) === 1);
   h.talk(p, N.NEZKETI);
-  for (let step = 0; step < 40 && p.manager.getCurrent(); step++) p.manager.advance();
+  h.drive(p, () => !p.manager.getCurrent());
   assert.deepEqual(p.xp, rewards, 'post-quest dialogue must not grant rewards again');
 });
 
@@ -660,46 +810,44 @@ function theodoreTalk(h, p, stage) {
   return { variant, lines };
 }
 
-test('Scrambled pet egg survives a full inventory and can be retried without duplication', () => {
+test('Scrambled pet egg is taken from the wall, waits there again when dropped, and needs room', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 30);
-  const inv = new Inventory(p);
-  inv.resetItems();
-  p.getInventory = () => inv;
-  inv.adds(385, 28); // 28 non-stackable sharks fill every slot
-  assert.equal(inv.getFreeSlots(), 0);
-  const talk = h.namedNpcs.get('Humphrey Dumphrey')['Talk-to'];
-  talk({ player: p, npcId: N.HUMPHREY_DUMPHREY });
-  assert.equal(inv.getAmount(I.EGG_4), 0, 'no egg may be swallowed on a full inventory');
-  assert.equal((Number(p.attrs.get('quest.scrambled.bits')) || 0) & 4, 0, 'the received bit stays clear');
-  assert.ok(p.messages.some(text => text.includes("couldn't hold all those items")),
-    'the engine still gives its normal full-inventory feedback');
-  inv.deleteNumber(385, 1);
-  talk({ player: p, npcId: N.HUMPHREY_DUMPHREY });
-  assert.equal(inv.getAmount(I.EGG_4), 1);
-  assert.equal((Number(p.attrs.get('quest.scrambled.bits')) || 0) & 4, 4);
-  talk({ player: p, npcId: N.HUMPHREY_DUMPHREY });
-  assert.equal(inv.getAmount(I.EGG_4), 1, 'retrying after success cannot duplicate the egg');
+  const talk = () => h.namedNpcs.get('Humphrey Dumphrey')['Talk-to']({ player: p, npcId: N.HUMPHREY_DUMPHREY, handled: false });
+  p.full = true;
+  talk(); h.continueToMenu(p); h.choose(p, 'Yes.');
+  h.drive(p, () => !p.manager.getCurrent());
+  assert.equal(p.items.get(I.EGG_4), undefined);
+  assert.ok(p.messages.includes("You don't have enough room to take the egg."));
+  p.full = false;
+  talk(); h.continueToMenu(p); h.choose(p, 'Yes.');
+  h.drive(p, () => !p.manager.getCurrent());
+  assert.equal(p.items.get(I.EGG_4), 1);
+  assert.equal(p.varbits.get(16994), 0, 'the wall is empty');
+  const drop = { player: p, itemId: I.EGG_4, handled: false, dropToGround: true };
+  h.hooks.onItemDropPolicy[0](drop);
+  assert.deepEqual([drop.handled, drop.dropToGround, p.items.get(I.EGG_4)], [true, false, 0]);
+  assert.equal(p.varbits.get(16994), 1, 'the dropped egg waits on its wall');
+
+  p.attrs.set('quest.scrambled.bits', 4);
+  p.bank = new Map([[I.EGG_4, 1]]);
+  h.login(p);
+  assert.equal(p.varbits.get(16994), 0, 'a banked egg stays taken');
+  p.bank.clear();
+  h.login(p);
+  assert.equal(p.varbits.get(16994), 1, 'a lost egg comes back');
 });
 
-test("Scrambled keeps interactive King's men through the stage-28 finisher and post-quest", () => {
+test('Scrambled relog after the ending but before the scroll completes once', () => {
   const h = harness('Scrambled'), p = player();
   h.quest.setStage(p, 28);
   h.login(p);
-  assert.equal(h.quest.getStage(p), 28, 'login must not auto-complete the quest');
-  const men = () => h.npcs.filter(npc =>
-    [N.NEZKETI, N.KAUAYOTL, N.ACATZIN].includes(npc.id) && !npc.removed);
-  assert.equal(men().length, 3, 'the stage-28 finisher needs a real interactive actor');
-  h.talk(p, N.NEZKETI);
-  for (let step = 0; step < 400 && h.quest.getStage(p) !== 30 && p.manager.getCurrent(); step++) {
-    p.manager.advance();
-  }
   assert.equal(h.quest.getStage(p), 30);
+  assert.equal(h.ground.length, 1, "Alan's bones are laid again if the ending's arrival never happened");
   const rewards = p.xp.slice();
-  assert.equal(men().length, 3, 'post-quest King\u2019s men stay available');
-  h.talk(p, N.NEZKETI);
-  for (let step = 0; step < 40 && p.manager.getCurrent(); step++) p.manager.advance();
-  assert.deepEqual(p.xp, rewards, 'post-quest dialogue must not grant rewards again');
+  assert.equal(rewards.length, 3);
+  h.login(p);
+  assert.deepEqual(p.xp, rewards);
 });
 
 test('Red Reef stage-30 Zenith disembark leaves the real static ship', () => {

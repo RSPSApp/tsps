@@ -5,7 +5,7 @@ status: passed-with-issues
 tested: 2026-12-01
 tester: agent
 model: claude-sonnet-5-5
-commit: 13a6d9fde
+commit: 13304dd4f
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -19,12 +19,10 @@ Played from the guard to the reward on the capture-parity branch (live stage val
 
 ## Findings
 
-- **open** The exported dialogue plays both Hazeel Cult sides' lines in the first talk with Hazeel,
-  shows the wrong chathead for "Big Fish (Hazeel)" and "Dead Wolf (General Khazard)", lists the
-  guard's report menu with duplicate options and lacks the guard's asked-again line. All four are
-  fixed in osrsreboxed-db#180; the server plays that export as it is (the old menu rebuild and the
-  inline line stay only until the export is imported, which is a whole-file regeneration after it
-  merges).
+- **fixed** The exported dialogue played both Hazeel Cult sides' lines in the first talk with Hazeel,
+  showed the wrong chathead for "Big Fish (Hazeel)" and "Dead Wolf (General Khazard)", listed the
+  guard's report menu with duplicate options and lacked the guard's asked-again line. Fixed in
+  osrsreboxed-db#180 and imported in #7152.
 - **fixed** Stairs and doors inside the crime-scene instance could not be used.
 - **fixed** Hazeel Cult respawned a living Sir Ceril after the murder.
 - **fixed** Hazeel's and Khazard's arrival animations threw and never played.

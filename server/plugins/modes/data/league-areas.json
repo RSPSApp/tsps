@@ -213,8 +213,8 @@
       "key": "kharidian_desert",
       "_comment": "The Kharidian Desert (Al Kharid and its mine, the Emir's Arena, the Mage Training Arena, the Shantay Pass, the Bedabin and Bandit camps, the Desert Mining Camp, Pollnivneach, Nardah, the Ruins of Uzer, Sophanem, Menaphos, the Necropolis, the Ruins of Unkah, the Kalphite Lair), and the Citharede Abbey on the Giants' Plateau east of Al Kharid.",
       "rects": [[49, 42, 55, 47], [50, 48, 55, 48], [51, 49, 52, 51], [53, 49, 53, 49]],
-      "squares": [[52, 179], [56, 148], [43, 80]],
-      "_instancedSource": "Squares 52,179, 56,148, 43,80, off the surface map: the Giants' Foundry, Guardians of the Rift and the bank under Sophanem (Wiki leagueRegion; #7198)."
+      "squares": [[52, 179], [56, 147], [56, 148], [43, 80]],
+      "_instancedSource": "Squares 52,179, 56,147-148, 43,80, off the surface map: the Giants' Foundry, Guardians of the Rift and the bank under Sophanem (Wiki leagueRegion; #7198)."
     },
     "7": {
       "key": "tirannwn",

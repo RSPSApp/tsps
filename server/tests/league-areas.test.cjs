@@ -321,6 +321,7 @@ test("Bank Heist's destinations all belong to an area but Zanaris, those off the
   // Zanaris is General (Wiki): open to everyone.
   assert.deepEqual(destinations.map(areaOf).filter(([, area]) => area === null).map(([name]) => name), ["Zanaris"]);
   for (const name of ["Rogues den", "Gauntlet"]) assert.equal(destinations.find((bank) => bank.name === name).z, 1, name);
+  assert.equal(areaAt(3615, 9470, { league: 6 }), DESERT, "the Wizards' Tower portal's landing in the Temple of the Eye");
 });
 
 test("the Citharede Abbey's square (53,49) is the desert; the Abandoned Mine in the square below stays Morytania", () => {

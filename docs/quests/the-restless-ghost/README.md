@@ -37,6 +37,12 @@ Newest first.
   105419 tick 2632).
 - **fixed** Searching the open coffin before the ghost's story showed a box; live prints "You
   search the coffin and find some human remains." in chat (105336 tick 2469, 105338 tick 899).
+  This follows the recordings over the Wiki transcript, which gives "There's a skeleton without a
+  skull in here." for a search after opening the coffin with no stage condition; that box is kept
+  from the ghost's story onwards. Raised in review of #7188 for a maintainer to accept or reverse.
+- **fixed** Search, Close and using the skull acted during the four ticks the coffin takes to open,
+  so a skull placed then let the opening's last tick unblock movement inside the release scene and
+  raise a second ghost. Live ignores the click (105419: Search at tick 2477, coffin opened at 2473).
 - **fixed** The ghost wandered up to two tiles. In its five recorded risings it never steps off
   3250,3195, up to its full 100 ticks.
 - **fixed** The journal was our own wording; it is now live's at every stage (105338 ticks 645,

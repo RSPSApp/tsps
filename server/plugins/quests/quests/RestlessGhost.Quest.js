@@ -314,10 +314,11 @@ module.exports = function registerRestlessGhostQuest(api) {
    * Search: with the skull it goes into the coffin, as both route captures finish the quest (105338
    * tick 1570, 105419 tick 2632). Otherwise a game message until the ghost has told its story
    * (105336 before the quest, 105338 tick 899 at stage 2), the Wiki transcript's box after that,
-   * and the complete skeleton once it rests (105338 tick 1625).
+   * and the complete skeleton once it rests (105338 tick 1625). Clicks during the opening do nothing,
+   * as live (105419: Search at tick 2477 inside the open from 2473 gets no answer).
    */
   function searchOpenCoffin(event) {
-    if (!atCoffin(event)) return;
+    if (!atCoffin(event) || opening.has(event.player)) return;
     const { player } = event;
     if (quest.isComplete(player)) { statement(player, "There's a nice and complete skeleton in here!"); return; }
     if (placeSkull(player)) return;
@@ -326,7 +327,7 @@ module.exports = function registerRestlessGhostQuest(api) {
     else player.sendMessage("You search the coffin and find some human remains.");
   }
   function closeCoffin(event) {
-    if (!atCoffin(event)) return;
+    if (!atCoffin(event) || opening.has(event.player)) return;
     event.player.sendMessage("You close the coffin.");
     event.player.getPacketSender().sendSoundEffect(COFFIN_CLOSE_SOUND, 1, 0);
     replaceObject(event.object, ObjectIdentifiers.COFFIN_4);
@@ -416,6 +417,7 @@ module.exports = function registerRestlessGhostQuest(api) {
   }
   function putSkullInCoffin(event) {
     if (event.itemId !== GHOSTS_SKULL_ID || !atCoffin(event)) return;
+    if (opening.has(event.player)) { event.handled = true; return; }
     if (event.objectId === ObjectIdentifiers.COFFIN_4) { statement(event.player, "Maybe I should open it first."); event.handled = true; return; }
     if (![OPEN_COFFIN_ID, ObjectIdentifiers.COFFIN_12, ObjectIdentifiers.COFFIN_13].includes(event.objectId)) return;
     event.handled = true;

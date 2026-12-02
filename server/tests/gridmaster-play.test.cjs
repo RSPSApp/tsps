@@ -360,12 +360,12 @@ test("every quest reward names a quest this server has", () => {
   for (const name of names) assert.ok(source.includes(`"${name}"`) || source.includes(`'${name}'`), name);
 });
 
-test("Event lamps: each claimed lamp pays once, the smaller first", () => {
+test("Event lamps: each claimed lamp pays once, the largest first", () => {
   const player = makePlayer();
   assert.equal(Rewards.nextAmount(player), null);
   claimTile(player, tileRewarding(/100k XP Lamp/));
   claimTile(player, tileRewarding(/25k XP Lamp/));
-  assert.equal(Rewards.nextAmount(player), 25000);
+  assert.equal(Rewards.nextAmount(player), 100000);
   const lamp = {};
   let xp = 0;
   let held = lamp;
@@ -374,10 +374,10 @@ test("Event lamps: each claimed lamp pays once, the smaller first", () => {
   hooks.emitted.length = 0;
   assert.equal(Rewards.rub({ player, item: lamp, slot: 0 }), true);
   const { onConfirm } = hooks.emitted.find((entry) => entry.name === "xpreward:open").payload;
-  assert.match(onConfirm({}, "Agility"), /25,000 Agility/);
+  assert.match(onConfirm({}, "Agility"), /100,000 Agility/);
   assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");
-  assert.equal(xp, 25000);
-  assert.equal(Rewards.nextAmount(player), 100000);
+  assert.equal(xp, 100000);
+  assert.equal(Rewards.nextAmount(player), 25000);
 });
 
 test("each mastery reward raises all three styles a tier, six in the grid, with the cache's graphic", () => {

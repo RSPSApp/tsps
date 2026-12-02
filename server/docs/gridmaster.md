@@ -81,6 +81,18 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   diaries and item storage still load (`freeWorldPlugins`); members land, items and skills stay
   shut, which leaves the tiles the Wiki lists as free.
 
+- **Gloves of the Damned** (Wiki): `Barrows.damnedMultiplier` is 2 with the gloves and 1 otherwise (the amulet alone never
+  doubles). It doubles each chance in `BarrowsEquipment` (Verac's guaranteed hit, the base Guthan/Ahrim/Karil/Torag effects,
+  and the amulet's Dharok recoil, Karil double hit and Ahrim 30%), Verac's +7 Prayer (14), Torag's Defence per missing
+  Hitpoint and Dharok's damage bonus (194% at 1 Hitpoint). *Not doubled:* Guthan's 10 Hitpoints above the level (the Wiki's
+  table still says 10).
+- **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
+  extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
+- **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
+  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
+  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+- **The dogsword** is a god item for the Bandos, Armadyl, Saradomin and Zamorak factions (`godwars.json`; Wiki: all God Wars
+  Dungeon factions). Not added to Zaros's: Nex's followers are out of that page's scope.
 - **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).
 
 ## Not built

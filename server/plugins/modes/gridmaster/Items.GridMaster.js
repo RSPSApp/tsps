@@ -4,7 +4,7 @@
  *  - Battlehat: also an imbued slayer helmet
  *  - Thousand-dragon ward: worn, no poison, venom, dragonfire or disease takes, and desert heat,
  *    swamp decay and chill do nothing (data `items.ward.immune`)
- *  - Sunlit bracers: worn, healing is doubled
+ *  - Sunlit bracers: worn, base healing is doubled (not a modifier of it: bloodbark's extra, via `stats:heal-doubled`)
  * The corrupted shark is food (items/data/food.json) and the Gloves of the Damned count as the
  * amulet of the damned (core Barrows).
  */
@@ -38,7 +38,10 @@ const decayProtect = (request) => protect("swamp-decay", request);
 const chillProtect = (request) => protect("chill", request);
 
 function heal(healing) {
-  if (healing.amount > 0 && wears(healing.player, "HANDS_SLOT", items.bracers.item)) healing.amount *= items.bracers.healMultiplier;
+  if (healing.player?.getAttribute?.("stats:heal-modifier") || !(healing.amount > 0) || !wears(healing.player, "HANDS_SLOT", items.bracers.item)) return;
+  // What the bracers add, for a modifier of this heal (bloodbark) that adds its own on top.
+  healing.player.setAttribute?.("stats:heal-doubled", (Number(healing.player.getAttribute?.("stats:heal-doubled")) || 0) + healing.amount * (items.bracers.healMultiplier - 1));
+  healing.amount *= items.bracers.healMultiplier;
 }
 
 module.exports = function attach(api) {

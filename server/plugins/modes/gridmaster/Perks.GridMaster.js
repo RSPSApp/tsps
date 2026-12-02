@@ -1,7 +1,7 @@
 /**
  * The perks with no league relic of the same name (the rest: modes/leaguerelics), each as its Wiki
  * page puts it; numbers in data `perks`:
- *  - Bottomless Brew: a drunk potion keeps its dose, but those on the Wiki's exception list
+ *  - Bottomless Brew: a drunk potion keeps its dose, but not a beverage (registerDrink) or one on the Wiki's exception list
  *  - Exposure: a special attack's hit has a chance to deal more damage
  *  - Minimum Potential: a melee, ranged or magic hit that lands deals at least 5
  *  - Rune Saviour: spells need no runes; powered staves and tomes keep their charges
@@ -19,7 +19,7 @@ function has(player, key) {
 
 /** `potions:dose`: asked before a dose is taken from the potion. */
 function keepDose(dose) {
-  if (!has(dose.player, "bottomless-brew") || perks.bottomlessBrew.consumed.some((name) => dose.name.toLowerCase().startsWith(name))) return;
+  if (dose.beverage || !has(dose.player, "bottomless-brew") || perks.bottomlessBrew.consumed.some((name) => dose.name.toLowerCase().startsWith(name))) return;
   dose.keep = true;
   dose.keptLine = Common.message("potionKept");
 }

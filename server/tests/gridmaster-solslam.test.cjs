@@ -15,6 +15,8 @@ const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
 const { DamageFormulas } = require("../dist/game/content/combat/formula/DamageFormulas");
 const { TaskManager } = require("../dist/game/task/TaskManager");
+const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+const { World } = require("../dist/game/World");
 const GridCommon = require("../plugins/modes/gridmaster/Common.GridMaster");
 const Weapons = require("../plugins/modes/gridmaster/Weapons.GridMaster");
 const core = PluginManager.getCoreApi();
@@ -65,4 +67,56 @@ test("Sol Slam damages every NPC within 3 tiles in single-way land, and none bey
   assert.equal(near.getHitpoints(), 0, "the near NPC took 50");
   assert.equal(edge.getHitpoints(), 0, "the NPC 3 tiles away took 50");
   assert.equal(far.getHitpoints(), 50, "the NPC 4 tiles away took nothing");
+});
+
+test("Sol Slam leaves an NPC another player is fighting alone in single-way land, and takes a free one", (t) => {
+  const busy = npc(t, 3201, 3200);
+  const free = npc(t, 3202, 3200);
+  const player = slammer(t, [busy, free]);
+  busy.getCombat().setUnderAttack(new Player(null));
+  Weapons.solSlam(player, () => 0.5);
+  for (let i = 0; i < 3; i++) tick(busy, free);
+  assert.equal(busy.getHitpoints(), 50, "the other player's fight is not stolen");
+  assert.equal(free.getHitpoints(), 0);
+});
+
+test("Sol Slam's prayer bonus is integer maths: max 50 with +38 prayer is 107, max 60 with +35 is 123", (t) => {
+  for (const [max, prayer, expected] of [[50, 38, 107], [60, 35, 123], [100, 0, 100]]) {
+    const victim = npc(t, 3201, 3200, 1000);
+    const player = slammer(t, [victim]);
+    DamageFormulas.sourceMaxHit.mock.mockImplementation(() => max);
+    player.getBonusManager().getOtherBonus()[core.BonusManager.PRAYER] = prayer;
+    Weapons.solSlam(player, () => 0.999999);
+    for (let i = 0; i < 3; i++) tick(victim);
+    assert.equal(1000 - victim.getHitpoints(), expected, `max ${max}, prayer ${prayer}`);
+  }
+});
+
+test("the special button runs Sol Slam: CombatSpecial.activate spends the stacks and hits", (t) => {
+  const victim = npc(t, 3201, 3200);
+  const player = slammer(t, [victim]);
+  Weapons.registerSpecials(PluginManager.createApi("SolSlamTest"));
+  player.setCombatSpecial(CombatSpecial.getById("sunlight_spear"));
+  CombatSpecial.activate(player);
+  assert.equal(Weapons.stacks(player), 13, "seven stacks are spent");
+  for (let i = 0; i < 3; i++) tick(victim);
+  assert.ok(victim.getHitpoints() < 50, "the slam hit");
+});
+
+test("the khopesh bolt lands on a large target's centre tile and strikes everything in its 3x3", (t) => {
+  const size3 = Object.assign(npc(t, 3166, 3603, 500), { getSize: () => 3 });
+  const farSide = npc(t, 3168, 3605, 500);
+  const nearCorner = npc(t, 3165, 3602, 500);
+  const player = slammer(t, [size3, farSide, nearCorner]);
+  t.mock.method(player, "getLocalNpcs", () => [size3, farSide, nearCorner]);
+  t.mock.method(CombatFactory, "canAttackSecondaryTarget", () => true);
+  const lit = [];
+  t.mock.method(World, "sendLocalGraphics", (id, at) => lit.push([at.getX(), at.getY()]));
+  const shown = new Set();
+  for (const victim of [size3, farSide, nearCorner]) t.mock.method(victim, "performGraphic", () => shown.add(victim));
+  Weapons.callLightning(player, size3, "passive");
+  for (let i = 0; i < 5; i++) tick(size3, farSide, nearCorner);
+  assert.deepEqual(lit, [[3167, 3604]], "the strike is on the centre of the mammoth (rsprox 3267 tick 297)");
+  assert.equal(shown.has(farSide), true, "a neighbour in the 3x3 shows the strike");
+  assert.equal(shown.has(nearCorner), false, "off the near corner: outside the 3x3 of the centre");
 });

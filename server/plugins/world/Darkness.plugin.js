@@ -13,6 +13,9 @@ const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 // the inventory (or equipped); worn lamps only work while equipped. The Firemaking cape (and
 // the max capes that keep its perk) works from either, asked of the Skillcapes plugin.
 const CARRIED_LIGHT_SOURCE_IDS = new Set([
+  ItemIds.BRUMA_TORCH,
+  ItemIds.BRUMA_TORCH_2,
+  ItemIds.BRUMA_TORCH_OFF_HAND_,
   ItemIds.LIT_TORCH,
   ItemIds.LIT_CANDLE,
   ItemIds.LIT_BLACK_CANDLE,
@@ -31,8 +34,6 @@ const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.KANDARIN_HEADGEAR_2,
   ItemIds.KANDARIN_HEADGEAR_3,
   ItemIds.KANDARIN_HEADGEAR_4,
-  ItemIds.BRUMA_TORCH,
-  ItemIds.BRUMA_TORCH_2,
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,

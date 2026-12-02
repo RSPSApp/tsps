@@ -160,9 +160,15 @@ function meetingBox(index) {
   })(index, LINES.box);
 }
 
-/** "Yes please.", then the shop opens on its Continue (rsprox 1001397, t3307-t3308). */
+/**
+ * "Yes please.", then the shop opens on its Continue, the chat box closed first (rsprox 1001397, t3307-t3308:
+ * live closes 217 on the tick it opens 927; left up, its own Continue would close the shop).
+ */
 function yes(player, index = 0) {
-  return [new core.PlayerDialogue(index, LINES.yes), new core.ActionDialogue(index + 1, { execute: () => openGuarded(player) })];
+  return [new core.PlayerDialogue(index, LINES.yes), new core.ActionDialogue(index + 1, { execute: () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    openGuarded(player);
+  } })];
 }
 
 function explain(player, then, first = false) {

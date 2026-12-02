@@ -207,7 +207,13 @@ test("her first meeting follows rsprox 1001397: no menu, the varbit with the box
   const [said, open] = player.shown.at(-1);
   assert.equal(said.text, "Yes please.");
   assert.deepEqual(player.sent.subs, [], "the shop waits for the Continue");
+  const order = [];
+  const sender = player.getPacketSender();
+  sender.sendInterfaceRemoval = () => order.push("close");
+  const { sendSubInterface } = sender;
+  sender.sendSubInterface = (...args) => { order.push("shop"); sendSubInterface(...args); };
   open.action.execute();
+  assert.deepEqual(order, ["close", "shop"], "the chat box closes before the shop opens (rsprox 1001397 t3308)");
   assert.equal(player.sent.subs.length, 1);
 });
 

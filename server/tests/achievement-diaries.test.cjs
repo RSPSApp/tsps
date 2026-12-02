@@ -114,6 +114,20 @@ function createPlayer({ freeSlots = 28, levels = {} } = {}) {
 const ARDOUGNE = Data.BY_KEY.get("ardougne");
 const runTasks = () => { for (const task of tasks.filter((t) => t.isRunning())) task.tick(); };
 
+test("complete-all: every diary task silently (no chat line, no pop-up each), with one save", () => {
+  const player = createPlayer();
+  tasks.length = 0;
+  saveEvents.length = 0;
+  Progress.completeAll(player, [ARDOUGNE]);
+  const tasksOf = ARDOUGNE.tiers.easy.tasks.length + ARDOUGNE.tiers.medium.tasks.length + ARDOUGNE.tiers.hard.tasks.length + ARDOUGNE.tiers.elite.tasks.length;
+  assert.equal(player.log.filter((line) => /Well done/.test(line)).length, 0, "no chat line per task");
+  assert.equal(player.log.filter((line) => /^mesbox/.test(line)).length, 0, "no tier pop-up");
+  assert.equal(tasks.length, 0, "no tier pop-up is queued");
+  assert.equal(saveEvents.filter((event) => event.reason === "diary-complete-all").length, 1, "one save");
+  assert.ok(player.log.some((line) => line.startsWith("varbit")), "the counts still reach the client");
+  assert.equal(tasksOf > 0, true);
+});
+
 test("the data: every diary and tier, its varbits in the cache, its tasks, rewards and NPC", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");

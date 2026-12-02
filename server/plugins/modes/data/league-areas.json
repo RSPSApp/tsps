@@ -190,34 +190,45 @@
     "3": {
       "key": "asgarnia",
       "_comment": "The Kingdom of Asgarnia (Rimmington, Port Sarim, Mudskipper Point, Melzar's Maze, the Crafting Guild, Falador, Taverley with its dungeon, Burthorpe, Goblin Village, Ice Mountain, the Monastery, White Wolf Mountain), Entrana, Troll Country (Death Plateau, the Troll Stronghold, Trollheim) with the God Wars Dungeon, the Void Knights' Outpost and the Ruins of Camdozaal.",
-      "rects": [[45, 50, 47, 54], [44, 54, 44, 57], [45, 55, 45, 58], [46, 48, 46, 48], [47, 49, 47, 49], [43, 52, 44, 52], [40, 40, 41, 41], [44, 81, 46, 84], [45, 89, 47, 90]]
+      "rects": [[45, 50, 47, 54], [44, 54, 44, 57], [45, 55, 45, 58], [46, 48, 46, 48], [47, 49, 47, 49], [43, 52, 44, 52], [40, 40, 41, 41], [44, 81, 46, 84], [45, 89, 47, 90]],
+      "squares": [[44, 153], [43, 153], [58, 88], [47, 77]],
+      "_instancedSource": "Squares 58,88, 47,77, off the surface map: the Motherlode Mine and the Rogues' Den (Wiki leagueRegion; #7198).",
+      "_undergroundSource": "Square 44,153 is Taverley Dungeon's north-west (its hellhounds, black demons, black dragons and the way into Cerberus's Lair at 2873,9847) and 43,153 the west end of its upper level (the 12 task-only black dragons), so neither may inherit Kandarin from surface squares 44,53 and 43,53. Wiki: Taverley Dungeon and Cerberus are in Asgarnia."
     },
     "4": {
       "key": "kandarin",
       "_comment": "The Kingdom of Kandarin (Yanille, Gu'Tanoth, Port Khazard, the Tree Gnome Village, Ardougne, Witchaven, the Legends' Guild, Hemenster, Seers' Village, Catherby, the Sinclair Mansion, the Barbarian Outpost, the Tree Gnome Stronghold, Eagles' Peak), Castle Wars, the Piscatoris Fishing Colony, the Feldip Hills with Corsair Cove and the Myths' Guild, Ape Atoll and Crash Island, the Ancient Cavern (map squares 25-27,83; Wiki: its whirlpool entrance is south of the Barbarian Outpost); not Taverley Dungeon nor the Underground Pass (Wiki).",
       "rects": [[38, 47, 41, 50], [38, 51, 43, 55], [37, 52, 37, 55], [36, 52, 36, 54], [35, 56, 37, 58], [38, 44, 41, 46], [42, 42, 43, 43], [25, 83, 27, 83]],
-      "squares": [[37, 48], [45, 42], [44, 53]]
+      "squares": [[37, 48], [45, 42], [44, 53], [47, 87]],
+      "_instancedSource": "Squares 47,87, off the surface map: the Ourania Cave (Wiki leagueRegion; #7198)."
     },
     "5": {
       "key": "morytania",
       "_comment": "Morytania (Canifis, the Slayer Tower, Mort Myre, Mort'ton, Barrows, Burgh de Rott, Meiyerditch, Darkmeyer, Slepe, Port Phasmatys, the Haunted Woods, Fenkenstrain's Castle), Dragontooth Island, Mos Le'Harmless with its caves, Harmony Island and Braindeath Island, and the Abandoned Mine below the Giants' Plateau.",
-      "rects": [[54, 49, 60, 57], [53, 50, 53, 52], [53, 55, 53, 57], [57, 45, 60, 47], [58, 43, 59, 44], [32, 79, 33, 79], [57, 147, 59, 149]]
+      "rects": [[54, 49, 60, 57], [53, 50, 53, 52], [53, 55, 53, 57], [57, 45, 60, 47], [58, 43, 59, 44], [32, 79, 33, 79], [57, 147, 59, 149]],
+      "squares": [[37, 93], [49, 71]],
+      "_instancedSource": "Squares 37,93, 49,71, off the surface map: the Hallowed Sepulchre's lobby and Tarn's Lair (Wiki leagueRegion; #7198)."
     },
     "6": {
       "key": "kharidian_desert",
       "_comment": "The Kharidian Desert (Al Kharid and its mine, the Emir's Arena, the Mage Training Arena, the Shantay Pass, the Bedabin and Bandit camps, the Desert Mining Camp, Pollnivneach, Nardah, the Ruins of Uzer, Sophanem, Menaphos, the Necropolis, the Ruins of Unkah, the Kalphite Lair), and the Citharede Abbey on the Giants' Plateau east of Al Kharid.",
-      "rects": [[49, 42, 55, 47], [50, 48, 55, 48], [51, 49, 52, 51], [53, 49, 53, 49]]
+      "rects": [[49, 42, 55, 47], [50, 48, 55, 48], [51, 49, 52, 51], [53, 49, 53, 49]],
+      "squares": [[52, 179], [56, 147], [56, 148], [43, 80]],
+      "_instancedSource": "Squares 52,179, 56,147-148, 43,80, off the surface map: the Giants' Foundry, Guardians of the Rift and the bank under Sophanem (Wiki leagueRegion; #7198)."
     },
     "7": {
       "key": "tirannwn",
       "_comment": "Tirannwn (Arandar, Isafdar, Lletya, the Tyras Camp, Port Tyras, Zul-Andra, the Poison Waste, Gwenith), the Underground Pass with Iban's temple, the Temple of Light, Prifddinas with everything under it (the Iorwerth Dungeon, its mines; map rows 187-196) and Zalcano.",
       "rects": [[33, 46, 37, 51], [33, 52, 35, 53], [37, 150, 38, 153], [32, 70, 34, 73], [28, 72, 31, 73], [50, 94, 51, 96], [50, 187, 51, 196]],
-      "squares": [[47, 94]]
+      "squares": [[47, 94], [47, 95]],
+      "_instancedSource": "Squares 47,95, off the surface map: the Gauntlet (Wiki leagueRegion; #7198)."
     },
     "8": {
       "key": "fremennik",
       "_comment": "The Fremennik Province (the Lighthouse, Rellekka, the Keldagrim entrance and Keldagrim, the Mountain Camp, Waterbirth Island, Neitiznot and Jatizso, the Pirates' Cove, Miscellania and Etceteria, Lunar Isle, the Island of Stone, Ungael, Trollweiss, Weiss, Ghorrock), and below Waterbirth Island its dungeon's lower levels and the Dagannoth Kings' lair (map squares 28-29,68 and 45,68-69, on no surface square of their own; Wiki: underground areas with an entrance in the area are included).",
-      "rects": [[38, 56, 43, 58], [32, 58, 45, 63], [44, 158, 45, 159], [28, 68, 29, 68], [45, 68, 45, 69]]
+      "rects": [[38, 56, 43, 58], [32, 58, 45, 63], [44, 158, 45, 159], [28, 68, 29, 68], [45, 68, 45, 69]],
+      "squares": [[30, 77]],
+      "_instancedSource": "Squares 30,77, off the surface map: the Blast Furnace (Wiki leagueRegion; #7198)."
     },
     "11": {
       "key": "wilderness",

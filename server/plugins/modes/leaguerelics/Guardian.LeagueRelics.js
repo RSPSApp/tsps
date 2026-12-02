@@ -1,6 +1,6 @@
 /**
  * Guardian (https://oldschool.runescape.wiki/w/Guardian_thrall), the Trailblazer Reloaded and Raging
- * Echoes relic: the Guardian horn's Summon calls a guardian thrall for 30 minutes. It follows
+ * Echoes relic and a Grid Master perk: the Guardian horn's Summon calls a guardian thrall for 30 minutes. It follows
  * its owner and fights the NPC they fight, never a player, in the stance the target is weakest to,
  * every 4 ticks, hitting 5-13 on an attack roll of 45,000. In multi-combat its ranged and magic
  * attacks also hit the others within a tile of the target. Arceuus thralls may stand beside it.
@@ -220,7 +220,7 @@ function summon(player) {
   npc.performAnimation(new core.Animation(seq(DATA.spawn.animation)));
   npc.performGraphic(new core.Graphic(spotanim(DATA.spawn.graphic)));
   sound(player, DATA.spawn.sound);
-  player.sendMessage(DATA.summoned);
+  player.sendMessage(Common.gridPerks(player) ? DATA.gridSummoned : DATA.summoned);
   schedule(player, guardian);
   return true;
 }
@@ -256,11 +256,23 @@ function toggleModes(player) {
     line("auto", AUTO_ATTRIBUTE), () => toggle(player, AUTO_ATTRIBUTE, "auto"));
 }
 
+/**
+ * Live's refusal of a members item, chat type 4 (rsprox 3205 t1204, another item's use); no
+ * recording has the horn itself on a free world.
+ */
+const FREE_WORLD_REFUSAL = "To use this item please login to a members' server.";
+const MEMBERS_ITEM_CHAT_TYPE = 4;
+
+/**
+ * One of the horn's options. Wiki (Guardian horn): in Free-to-Play the thrall is still summoned
+ * automatically, but the item's options can't be used.
+ */
 function only(fn) {
   return (event) => {
     if (!active(event.player)) return false;
     event.handled = true;
-    fn(event.player);
+    if (core.WorldDefinition.isMembersWorld()) fn(event.player);
+    else event.player.getPacketSender().sendTypedMessage(MEMBERS_ITEM_CHAT_TYPE, FREE_WORLD_REFUSAL);
     return true;
   };
 }

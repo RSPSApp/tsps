@@ -58,7 +58,7 @@ function on(player, rowName) {
 }
 
 function inLeague(player) {
-  return [].concat(config.league).includes(Common.leagueOf(player));
+  return [].concat(config.league).includes(Common.effectLeague(player));
 }
 
 function send(player) {

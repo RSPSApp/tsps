@@ -4,7 +4,8 @@ The October-November 2025 community event (https://oldschool.runescape.wiki/w/Gr
 fresh Ironman completes tasks on a 7x7 grid; every tile, row and column gives a reward.
 
 A world runs it with `"pluginConfig": { "GridMaster:enabled": true }`: every login is then the
-account's Grid Master character, saved apart from its other characters.
+account's Grid Master character, saved apart from its other characters. `::grid` opens the grid;
+`::gridtile <0-48>` (developer) completes a tile.
 
 ## What the rev 242 cache holds
 
@@ -43,30 +44,105 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Rates and rules** (Rates): 5x Slayer points and farming growth, 8x listed drops, 4x listed
   minigame points and finds, unlimited shop stock, no experience bought with Pest Control or Soul
   Wars points.
+- **Rewards**: items, quests, all diaries, all combat achievements, Event lamps, a tier of all
+  combat masteries each.
+- **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
+  items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
+- **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
+  Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
+- **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
+  Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
+  (core Barrows); the Thunder khopesh, the dogsword and the Sunlight spear's stacks and Sol Slam (Weapons); the Devil's element
+  (items/DevilsElement). The drygore blowpipe and Avernic treads are the server's own items; the
+  Amulet of the Monarchs and Emperor Ring are only their cache stats.
 
-Coming in later changes: rewards and perks, reward items, Nevet's reward shop and
-free-to-play worlds. Until then a claim records its slot and hands out only what the grid itself
-does (items, quests, experience boosts).
+## Added after a second pass
+
+- **Guardian** (the Inferno speed tile's perk, modes/leaguerelics/Guardian.LeagueRelics.js, also
+  Raging Echoes'): the Guardian horn, custom item 50001, a copy of the cache's
+  `league_guardian_summon` under its live name. Lines, Toggle-modes menu, summon and leaving looks,
+  each stance's attack, projectile and sounds, and the area attack's 3x3 reach are recorded
+  (rsprox 801, 806, 821, 3286, 3299, 3365); numbers are the Wiki's. The thrall is the cache's
+  `events_guardian_*` NPC for its stance: live dresses `league_guardian` in body models picked
+  afresh at each summon, which the server cannot send, so Change-outfit calls a fresh guardian that
+  looks the same. Echo Cuthbert is not in the cache. Ours: the ranged and magic reach, an automatic
+  summon needing the horn carried, "(Disabled)", and the refusal where thralls are refused.
+  On a free-to-play world the horn's options only refuse, with live's members-item line (chat
+  type 4, rsprox 3205); the automatic summon still works (Wiki, Guardian horn).
+- **Boosts**: 4x Guardians of the Rift abyssal pearls and Penance Queen kill count; the Queen's
+  wave 10 honour bonus is boosted like the other waves'.
+- **Thousand-Dragon Ward**: also stops swamp decay (areas/SwampDecay, rsprox 1635 and 1638) and
+  the Trollheim chill (areas/Chill, the Wiki's numbers), which the server did not have.
+- **Corrupted shark**: may be eaten under Tombs of Amascut's On a Diet.
+- **Nevet's Events Reward Shop** (plugins/world/EventsRewardShop.plugin.js): at the Grand
+  Exchange, selling the cosmetics from the cache's event row for the Grid Points of the account's
+  Grid Master save, less what the main character spent. Trade and "Yes please." go through the Bank PIN (`events-shop`).
+  Her first meeting is rsprox 1001397's: no menu, the met varbit with the explanation box, and "Yes please." before the shop opens.
+- **Free-to-play worlds**: with the FreeToPlay plugin and `GridMaster:enabled`, the mode, leagues,
+  diaries and item storage still load (`freeWorldPlugins`); members land, items and skills stay
+  shut, which leaves the tiles the Wiki lists as free.
+
+- **Gloves of the Damned** (Wiki): `Barrows.damnedMultiplier` is 2 with the gloves and 1 otherwise (the amulet alone never
+  doubles). It doubles each chance in `BarrowsEquipment` (Verac's guaranteed hit, the base Guthan/Ahrim/Karil/Torag effects,
+  and the amulet's Dharok recoil, Karil double hit and Ahrim 30%), Verac's +7 Prayer (14), Torag's Defence per missing
+  Hitpoint and Dharok's damage bonus (194% at 1 Hitpoint). *Not doubled:* Guthan's 10 Hitpoints above the level (the Wiki's
+  table still says 10).
+- **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
+  extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
+- **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
+  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
+  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+- **The dogsword** is a god item for all five factions: Bandos, Armadyl, Saradomin, Zamorak and Zaros (`godwars.json`;
+  Wiki: all God Wars Dungeon factions).
+- **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).
+
+## Not built
 
 A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
 Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the
 starter kit (same ids and amounts as the server's) arrive at tick 41, after the tutorial's talk
 (the server gives them at once); Herblore 3 (174 XP), and no other skill XP but Hitpoints'.
+- Free-to-play: the Echo axe's Fletching (a members skill on a free world).
+- The Thousand-Dragon Ward stops an icy breath's freeze, not its damage (the Wiki says neither way).
 
 ## Checked against recordings
 
 rsprox has about 200 decoded recordings of Grid Master worlds (revision 234, October 2025;
 https://rsprox.net/database). They carry account details: record facts only (agents/sources.md).
 
+Matching what was built from the cache:
+
 - The reward-slot and tile layout: 51 recorded claims each set the slot whose reward the message box
   then named, and all but one of 47 tile lines named the tile whose completion bit had just been set
   (the other shared a tick with it).
 - `event_points_completed` equalled the completed tiles' points at all 25 changes in 3275 and 3285.
-- Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
-  (160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds,
-  five-tick animation, graphic, delay and message boxes.
-- Checked in the web client against them: the orb, the tile banner, the grid's point total, the
-  bank refusal, and a quest reward's warning and question.
+- The corrupted shark's message.
+- Checked in the web client against them: the orb, the tile banner, the grid's point total, the bank
+  refusal, a quest reward's warning and question, and a scroll's box, menus and result.
+
+Taken from them (3270-3285): the tile lines, banner and jingle; no row or column line; the orb
+(160:1) and its flash (`bingo_icon_flash`); the claim's bank rule, quest warning, sounds, five-tick
+animation, graphic, delay and message boxes; the Event lamp's message; the scrolls' box, three list menus and result
+(3275); the Sage's choices and lines (3276; the rest of their transcript is on the Wiki); the Thunder
+khopesh's lightning graphics, sounds, special animation and 3-tick delay (3267). For the perks the
+leagues share: Last Stand's two announcements, the Arcane grimoire's spellbook line and the Crystal of
+echoes' recall line (modes/leaguerelics, so Raging Echoes characters get them too); Bottomless Brew's line; the dogsword special's animation, graphic and sound (829, all 32 specials the same); its 50% energy cost and the five godswords' effects are the Wiki's (Specialist's flat 20% is what 829 shows). The 20% their special
+attacks cost under Specialist matches modes/leaguerelics.
+
+Seen and not copied: `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
+not understood.
+
+The Sunlight spear (rsprox 3299, 3285, 3314): varp 4600 is its stacks (+1 an attack, -7 a slam, -1 every 50 idle ticks, 0 on a teleport); Sol Slam is animation 11933, graphic 3079, and sound 10043 a tick later, when the hits land. Base damage is the player's max hit, +3% per prayer bonus, typeless (the user's word; the recorded hits are rolled, 5 to 205, none missed): no accuracy roll, no defence or protection prayer; it hits every attackable NPC in reach, in single-way land too. The stacks do not survive a logout.
+
+Still to read: perk and reward-item effects, shops, and the interface events the grid is opened with.
+
+## Ours, with no source
+
+A second read of a used scroll's choice, and a click on a picked or blank menu row; the refusals for a reward not earned or already
+claimed; rewards handed over at the click, where live waits for the message box; the bank reach (4
+tiles); Spiky Aura rounding its quarter up; the starter kit (a
+Leagues VI character's); that the Rogues' Den safe boost is the lobby safe's; what the Sage does with a full inventory, and
+plain boxes for their pictured ones.
 
 ## Looser than the tile
 

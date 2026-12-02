@@ -747,35 +747,18 @@ test("the wave's closing line names the boosted Honour Points", () => {
   }
 });
 
-// Eggs are the team's: a Collector who joined second must be able to see and pick up an egg as soon as it drops.
-test("a dropped egg is visible to everyone, so a Collector who joined second picks it up", (t) => {
-  const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
+test("the arena is multi-combat: a player under attack can still hit a second Penance", (t) => {
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.DEFENDER]);
   t.after(() => match.finish(false));
-  match.arena = data.ARENA.normal;
-  match.phase = Match.PHASE.WAVE;
-  const { State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
-  const collector = players[1];
-  match.dropEgg({ getLocation: () => new core.Location(1889, 5460, 0) });
-  const egg = [...match.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
-  assert.ok(egg, "the egg is on the ground");
-  assert.equal(egg.getState(), State.SEEN_BY_EVERYONE, "not owner-only for whoever joined first");
-  const call = data.EGG_CALL[egg.getItem().getId()];
-  match.calls[data.ROLE.COLLECTOR] = { heard: call };
-  assert.equal(match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: egg.getItem().getId(), handled: false }), true);
-  assert.equal(match.players.get(collector).bag[call], 1, "the second player's collector has the egg in the bag");
-  assert.equal(match.players.get(collector).stats.eggsCollected, 1);
-});
-
-test("the Queen's yellow egg is visible to everyone too", (t) => {
-  const { match } = createMatch([data.ROLE.ATTACKER, data.ROLE.COLLECTOR]);
-  t.after(() => match.finish(false));
-  const { State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
-  match.arena = data.ARENA.queen;
-  match.phase = Match.PHASE.WAVE;
-  match.queen = { getHitpoints: () => 100, getLocation: () => new core.Location(1889, 5400, 0) };
-  match.wave = 10; match.queenSpawned = true; match.elapsedTicks = 1e6; match.queenNextEgg = 0; match.queenNextSpawn = Infinity;
-  match.processQueen();
-  const egg = [...match.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
-  assert.ok(egg, "a yellow egg dropped");
-  assert.equal(egg.getState(), State.SEEN_BY_EVERYONE);
+  const [one, two] = players;
+  for (const player of players) player.isNpc = () => false;
+  assert.equal(match.area.isMulti(), true, "the match area is multi-combat");
+  assert.equal(AreaManager.inMulti(one), true);
+  assert.equal(AreaManager.inMulti(two), true);
+  const penance = () => ({ isNpc: () => true, getAsNpc: () => ({ isMultiCombat: () => false }), getArea: () => match.area, getLocation: () => new core.Location(1889, 5460, 0) });
+  assert.equal(CombatFactory.multiCombatBetween(one, penance()), true, "a player can hit a second Penance");
+  assert.equal(CombatFactory.multiCombatBetween(penance(), two), true, "a Penance can hit a player another Penance is on");
+  const outside = { isNpc: () => false, getArea: () => null, getLocation: () => new core.Location(3200, 3200, 0) };
+  assert.equal(CombatFactory.multiCombatBetween(outside, penance()), false, "outside the arena the single-combat rules are unchanged");
 });

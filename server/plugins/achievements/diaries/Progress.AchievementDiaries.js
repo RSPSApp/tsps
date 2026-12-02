@@ -162,8 +162,11 @@ function notifyTaskUpdated(player, diary, taskKey) {
   return true;
 }
 
-/** Returns false for unknown or completed tasks; emits `diary:task-completed` after normal updates. */
-function completeTask(player, diary, taskKey) {
+/**
+ * Returns false for unknown or completed tasks; emits `diary:task-completed` after normal updates. `silent` (a
+ * reward that completes many tasks at once) skips the chat line and the tier pop-up, and leaves saving to the caller.
+ */
+function completeTask(player, diary, taskKey, { silent = false } = {}) {
   const tier = tierOfTask(diary, taskKey);
   if (!tier) return false;
   const done = doneTasks(player, diary);
@@ -172,10 +175,10 @@ function completeTask(player, diary, taskKey) {
   done.add(taskKey);
   store(player, TASKS_ATTRIBUTE, diary, [...done]);
   const sender = player.getPacketSender();
-  player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+  if (!silent) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
   sender.sendVarbit(diary.tiers[tier].countVarbit, tierCount(player, diary, tier));
   if (!wasStarted) sender.sendVarbit(diary.startedVarbit, 1);
-  if (isTierComplete(player, diary, tier)) {
+  if (!silent && isTierComplete(player, diary, tier)) {
     api.emitCustomEvent("persistence:save", { player, reason: "diary-tier-completion" });
     const generation = advanceTierGeneration(player, diary, tier);
     api.getTaskManager().submit(new (class extends core.Task {
@@ -185,6 +188,16 @@ function completeTask(player, diary, taskKey) {
   }
   api.emitCustomEvent("diary:task-completed", { player, diary: diary.key, task: taskKey, tier });
   return true;
+}
+
+/** Every task of `diaries`, silently, then one save: a reward that completes them all (no chat line or pop-up each). */
+function completeAll(player, diaries) {
+  for (const diary of diaries) {
+    for (const tier of Object.values(diary.tiers)) {
+      for (const task of tier.tasks) completeTask(player, diary, task.key, { silent: true });
+    }
+  }
+  api.emitCustomEvent("persistence:save", { player, reason: "diary-complete-all" });
 }
 
 function claimTier(player, diary, tier) {
@@ -215,5 +228,5 @@ module.exports = function attachProgress(pluginApi) {
 
 Object.assign(module.exports, {
   TASKS_ATTRIBUTE, REWARDS_ATTRIBUTE, doneTasks, claimedTiers, tierCount, isTierComplete, isStarted,
-  notifyTaskProgress, notifyTaskUpdated, completeTask, claimTier, resetTiers, restore, sendDiary, tierGeneration,
+  notifyTaskProgress, notifyTaskUpdated, completeTask, completeAll, claimTier, resetTiers, restore, sendDiary, tierGeneration,
 });

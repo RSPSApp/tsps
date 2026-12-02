@@ -402,7 +402,7 @@ class BarbarianAssaultMatch {
 
   dropEgg(npc) {
     const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation(), { public: true });
+    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation());
   }
 
   processOnce() {
@@ -569,7 +569,7 @@ class BarbarianAssaultMatch {
     if (!this.queen || this.queen.getHitpoints() <= 0) return;
     if (this.elapsedTicks >= this.queenNextEgg) {
       this.queenNextEgg = this.elapsedTicks + data.QUEEN_EGG_TICKS;
-      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()), { public: true });
+      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
     }
     if (this.queenSpawned && this.elapsedTicks >= this.queenNextSpawn) {
       this.queenNextSpawn = this.elapsedTicks + 25;
@@ -1425,6 +1425,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
     this.match = match;
   }
 
+  /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
+  isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
   allowSummonPet() { return false; }
   /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */

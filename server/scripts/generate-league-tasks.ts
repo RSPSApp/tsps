@@ -499,7 +499,7 @@ const MINIGAME_COMPLETIONS: Array<[RegExp, string[]]> = [
   [/^Complete Tombs of Amascut on normal or Expert(?: \d+ times)?$/i, ["Tombs of Amascut", "XM: Tombs of Amascut"]],
   [/^Defeat the Moons of Peril(?: \d+ times)?$/i, ["Moons of Peril"]],
   [/^Defeat the Royal Titans(?: \d+ times)?$/i, ["Royal Titans"]],
-  [/^Help the pyromancers defeat the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
+  [/^Help the pyromancers (?:defeat|subdue) the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
   [/^Defeat the Doom of Mokhaiotl at any delve level$/i, ["Doom of Mokhaiotl"]],
   [/^Loot a Chest \(Barrows\) once$/i, ["Barrows"]],
 ];
@@ -1299,7 +1299,8 @@ function combatTrigger(name: string, description: string, names: Names): Trigger
 function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = ""): { trigger?: Trigger; unmapped?: string } {
   const { npcs, quests, items, homes } = names;
   // "Successfully Cut a Red Topaz" is cutting one.
-  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase());
+  // "10 Skotizo Kills", "1 Tempoross Kill" are the kill tasks "Kill 10 Skotizo" (the description names the place or the minigame verb).
+  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase()).replace(/^(\d+) (.+?) Kills?$/i, "Kill $1 $2");
   let description = withoutRestatement(name, rawDescription);
   let match: RegExpExecArray | null;
   if ((match = /^Reach Level (\d+) ([A-Za-z]+)$/.exec(name)) && SKILLS[match[2].toLowerCase()]) {
@@ -1345,7 +1346,7 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   }
   // "Help the Spirit Anglers defeat Tempoross": Tempoross subdued (the minigame's tempoross:subdued;
   // no NPC dies).
-  if ((match = /^Help the Spirit Anglers defeat Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
+  if ((match = /^Help the Spirit Anglers (?:defeat|subdue) (?:the )?Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
     return { trigger: { kind: "tempoross", count: match[1] ? Number(match[1]) : 1 } };
   }
   // A key chest opened ("Open 15 of either Larran's Small Chest or Larran's Big Chest").

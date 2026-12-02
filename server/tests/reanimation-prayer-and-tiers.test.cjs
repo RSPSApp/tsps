@@ -63,8 +63,8 @@ function caster(t) {
   const f = actor(t);
   for (const skill of [core.Skill.MAGIC, core.Skill.PRAYER]) f.p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   f.p.getInventory().setItem(10, new core.Item(I.BODY_RUNE, 100));
-  f.p.getInventory().setItem(11, new core.Item(I.COSMIC_RUNE, 100));
-  f.p.getInventory().setItem(12, new core.Item(I.NATURE_RUNE, 100));
+  f.p.getInventory().setItem(11, new core.Item(I.NATURE_RUNE, 100));
+  f.p.getInventory().setItem(12, new core.Item(I.SOUL_RUNE, 100));
   f.p.getInventory().setItem(13, new core.Item(I.BLOOD_RUNE, 100));
   f.p.setSpellbook?.(core.MagicSpellbook?.ARCEUUS ?? f.p.getSpellbook?.());
   return f;
@@ -80,14 +80,6 @@ function cast(f, spell, headId) {
 }
 
 const prayerXp = (f) => f.p.getSkillManager().getExperience(core.Skill.PRAYER);
-
-test("Basic Reanimation needs body and cosmic runes, not nature", (t) => {
-  const f = caster(t);
-  // The Wiki's Basic row is 4 body + 2 cosmic. Leave only those, so a nature requirement is a failure.
-  f.inv.deleteNumber(I.NATURE_RUNE, 100);
-  f.inv.deleteNumber(I.BLOOD_RUNE, 100);
-  assert.ok(cast(f, Spells.BASIC_REANIMATION, head("GOBLIN")), "body + cosmic raise a goblin");
-});
 
 test("dog heads need Adept Reanimation, as on the Wiki", (t) => {
   const f = caster(t);

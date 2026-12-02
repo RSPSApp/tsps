@@ -334,7 +334,7 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
-    "fish-a-house-key": {"kind": "deed", "event": "fishing:success", "items": ["House keys"], "count": 1},
+    "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
     "scatter-some-ashes-in-yama-s-lair": {"kind": "deed", "event": "prayer:scattered", "where": {"region": 5975}, "count": 1},
     "inspect-a-green-flame": {"kind": "deed", "event": "green-flame:inspected", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},

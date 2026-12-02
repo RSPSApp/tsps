@@ -343,6 +343,7 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
+    "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "scatter-some-ashes-in-yama-s-lair": {"kind": "deed", "event": "prayer:scattered", "where": {"region": 5975}, "count": 1},
     "inspect-a-green-flame": {"kind": "deed", "event": "green-flame:inspected", "count": 1},

@@ -158,10 +158,20 @@ module.exports = function registerSecretsOfTheNorthQuest(api) {
     if (ours(event)) (actions[event.stepId] ?? sceneActions[event.text])?.(event);
   }
 
+  /**
+   * A line's stage hooks run as the line is shown (the runtime's `before`): it reads a run of lines
+   * as it builds the run, so applying them on the event itself moved the stage on lines early.
+   */
   function handleLine(event) {
     if (!ours(event)) return;
     const text = String(event.text ?? "");
-    for (const [prefix, apply] of lines) if (text.startsWith(prefix)) apply(event.player);
+    const hits = lines.filter(([prefix]) => text.startsWith(prefix));
+    if (!hits.length) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      for (const [, apply] of hits) apply(event.player);
+    };
   }
 
   function answerCondition(event) {

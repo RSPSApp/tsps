@@ -214,7 +214,12 @@ function harness({ completed = [] } = {}) {
     action(player, stepId, extra = {}) {
       return h.emit('npc-dialogue:action', { player, stepId, pages: [{ page: PAGE }], ...extra });
     },
-    line(player, text) { return h.emit('npc-dialogue:line', { player, text, pages: [{ page: PAGE }] }); },
+    // As the runtime does: the hooks run when the line is shown.
+    line(player, text) {
+      const event = h.emit('npc-dialogue:line', { player, text, pages: [{ page: PAGE }] });
+      event.before?.();
+      return event;
+    },
     hook(player, hook) { return h.emit('npc-dialogue:hook', { player, hook }); },
     climb(player, objectId, location) {
       return h.emit('ladders:climb', { player, objectId, object: { getLocation: () => location }, handled: false });
@@ -320,6 +325,16 @@ test("the report menu shown again leaves out the finding just given, as live's d
   assert.equal(menu(null, 'Ceril was stabbed from behind.').options.length, 5, 'only an "other" jump');
   assert.equal(menu('other', 'I have to go.').options.length, 5, 'only the three findings');
   assert.equal(menu('other', 'Ceril was stabbed from behind.', 1199).options.length, 5, "only the guard's menu");
+});
+
+test("a line's stage hook waits for the line to be shown, not the run it is read with", () => {
+  const h = harness();
+  const p = h.ready();
+  h.setStage(p, STAGE.KHAZARD_SUMMONED);
+  const event = h.emit('npc-dialogue:line', { player: p, text: 'This is not up for debate. I have made my will clear.', pages: [{ page: PAGE }] });
+  assert.equal(stageOf(h, p), STAGE.KHAZARD_SUMMONED, 'still 34 while the lines before it show');
+  event.before();
+  assert.equal(stageOf(h, p), STAGE.INVESTIGATE);
 });
 
 test('every condition in the transcript has an answer', () => {

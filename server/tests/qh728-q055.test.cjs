@@ -731,9 +731,11 @@ test('both HC endings keep their living cult contacts through the cult meeting i
     assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'SOTN never resurrects killed Alomone');
     if (side === 1) {
       assert.equal(h.dispatchNpc(p, live(N.ALOMONE)[0]).handled, true);
-      // Khazard summoned (34); the runtime reads a run of lines as it builds it, so the
-      // "not up for debate" line after his arrival can already have moved it on to 36.
-      h.continueUntil(p, () => h.northQuest.getStage(p) >= 34);
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 34);
+      // Live's 34 holds through Khazard's arrival; 36 comes with Hazeel's order (rec 1694 tick 6607 on).
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 36);
+      const shown = p.log.filter(([key]) => key === 'sendTypedMessage').at(-1)?.[2];
+      assert.match(shown, /^Hazeel\|This is not up for debate\./, '36 arrives with the line itself');
       p.manager.reset(); p.prompt = null;
       assert.equal(live(N.ALOMONE).length, 1);
     }

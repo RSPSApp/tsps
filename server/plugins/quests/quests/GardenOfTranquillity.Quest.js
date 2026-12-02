@@ -55,10 +55,7 @@
  *   pages carry no variants), so before the garden phase they play their
  *   quest first-talk variant with the "not wearing the ring" answer instead of
  *   the unnamed generic gardener dialogue.
- * - The Elstan/Lyra/Kragen crop checks use the plugin's own planting timers
- *   (20/40/40 minutes per the wiki) rather than the Farming plugin's private
- *   state; the seeds are still planted/harvested through the real (Farming)
- *   patches. Growth is skipped with the agent:advance-time event.
+ * - Gardener crop tasks query real Farming patch progress, including world growth rates.
  * - The List's "Read" interface (Transcript:List is all unavailable steps) and
  *   the guard cutscene actors are not spawned; the cutscene text steps that the
  *   page marks as prose actions are printed as messages.
@@ -285,8 +282,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const WHITE_TREE_FRUIT_GROWTH_TICKS = WHITE_TREE_FRUIT_GROWTH_MS / TICK_MS;
   const WHITE_TREE_FRUIT_TIMER = "wt";
   const WHITE_TREE_FRUIT_AREA = { x1: 3228, y1: 3473, x2: 3230, y2: 3475 };
-  const MARIGOLD_GROWTH_MS = 20 * 60 * 1000;
-  const CROP_GROWTH_MS = 40 * 60 * 1000; // onions/cabbages at Lyra/Kragen
+
+
   const SAPLING_GROWTH_MS = 5 * 60 * 1000; // potted, watered shoot -> sapling
 
   // ==========================================================================
@@ -569,17 +566,44 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return false;
   }
 
+  const CROP_TASKS = [
+    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN },
+    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA },
+    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN },
+  ];
+
+  function cropTaskReady(player, task) {
+    if (stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return false;
+    if (flag(player, `${task.key}-grown`)) return true;
+    // Existing saves recorded sowing attempts, not agreement times. Keep that lower bound
+    // for migration, but never treat elapsed time alone as evidence of a successful crop.
+    const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);
+    if (!since) {
+      // An old save may have missed the planting hook entirely. Establish a safe
+      // lower bound so replanting can recover instead of permanently locking it.
+      setTimer(player, `${task.key}-accepted`, Date.now());
+      return false;
+    }
+    const request = { player, patches: [] };
+    api.emitCustomEvent("farming:query-patches", request);
+    const grown = request.patches.some(patch => patch.crop === task.crop && patch.z === 0 &&
+      inArea(patch, task.area) && patch.status === "grown" && patch.plantedAt >= since);
+    if (grown) setFlag(player, `${task.key}-grown`, true);
+    return grown;
+  }
+
+  function harvestedQuestCrop({ player, crop, patch }) {
+    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    // Farming emits this after a successful pick, before clearing the final crop life.
+    if (task) cropTaskReady(player, task);
+  }
+
   function marigoldReady(player) {
-    return elapsedSince(player, "elstan", MARIGOLD_GROWTH_MS) && held(player, MARIGOLDS);
+    return cropTaskReady(player, CROP_TASKS[0]) && held(player, MARIGOLDS);
   }
 
-  function onionsGrown(player) {
-    return elapsedSince(player, "lyra", CROP_GROWTH_MS);
-  }
-
-  function cabbagesGrown(player) {
-    return elapsedSince(player, "kragen", CROP_GROWTH_MS);
-  }
+  function onionsGrown(player) { return cropTaskReady(player, CROP_TASKS[1]); }
+  function cabbagesGrown(player) { return cropTaskReady(player, CROP_TASKS[2]); }
 
   function gardenPatchGrown(player, patch) {
     const at = patchTimer(player, patch.objectId);
@@ -908,7 +932,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // Lyra.
       case "8f8ovQ": return !wearingCharosA(player);
       case "XaqLma": return wearingCharosA(player);
-      case "ofpllR": return timerOf(player, "lyra") > 0 && !onionsGrown(player);
+      case "ofpllR": return vget(player, VARBIT_LYRA) >= 1 && !onionsGrown(player);
       case "gwlRoy": return onionsGrown(player);
       case "Y4dNZC": return inventory.isFull();
       case "NCs4Fo": return !inventory.isFull();
@@ -1132,15 +1156,24 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     if (npcId === ELSTAN_NPC_ID && text.includes("grow you some marigolds")) {
-      if (vget(player, VARBIT_ELSTAN) === 0) vset(player, VARBIT_ELSTAN, 1);
+      if (vget(player, VARBIT_ELSTAN) === 0) {
+        setTimer(player, "elstan-accepted", Date.now());
+        vset(player, VARBIT_ELSTAN, 1);
+      }
       return;
     }
     if (npcId === LYRA_NPC_ID && text.includes("grow a patch of onions")) {
-      if (vget(player, VARBIT_LYRA) === 0) vset(player, VARBIT_LYRA, 1);
+      if (vget(player, VARBIT_LYRA) === 0) {
+        setTimer(player, "lyra-accepted", Date.now());
+        vset(player, VARBIT_LYRA, 1);
+      }
       return;
     }
     if (npcId === KRAGEN_NPC_ID && text.includes("cabbages are ready")) {
-      if (vget(player, VARBIT_KRAGEN) === 0) vset(player, VARBIT_KRAGEN, 1);
+      if (vget(player, VARBIT_KRAGEN) === 0) {
+        setTimer(player, "kragen-accepted", Date.now());
+        vset(player, VARBIT_KRAGEN, 1);
+      }
       return;
     }
     if (npcId === DANTAERA_NPC_ID && text.includes("she will die anyway")) {
@@ -1452,31 +1485,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     const patch = GARDEN_PATCH_BY_OBJECT.get(objectId);
     if (patch) return useItemOnGardenPatch(event, patch);
-    // The three gardener crop tasks run on real Farming patches: record the
-    // planting so the gardener conversations know it happened, and let the
-    // Farming plugin do the actual planting.
-    if (itemId === MARIGOLD_SEED && inArea(location, ELSTAN_PATCH_AREA)) {
-      if (stage(player) >= STAGE_BUILDING && timerOf(player, "elstan") === 0) setTimer(player, "elstan", Date.now());
-      return;
-    }
-    if (itemId === ONION_SEED && inArea(location, LYRA_PATCH_AREA)) {
-      if (stage(player) >= STAGE_BUILDING && timerOf(player, "lyra") === 0) setTimer(player, "lyra", Date.now());
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_LYRA_PATCH_WEST, 1);
-        vset(player, VARBIT_LYRA_PATCH_EAST, 1);
-      }
-      return;
-    }
-    if (itemId === CABBAGE_SEED && inArea(location, KRAGEN_PATCH_AREA)) {
-      if (stage(player) >= STAGE_BUILDING && timerOf(player, "kragen") === 0) setTimer(player, "kragen", Date.now());
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_KRAGEN_PATCH_NORTH, 1);
-        vset(player, VARBIT_KRAGEN_PATCH_SOUTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_NORTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_SOUTH, 1);
-      }
-      return;
-    }
   }
 
   function showPlantingStep(player, kind) {
@@ -1910,6 +1918,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("farming:harvested", harvestedQuestCrop);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction(handleObjectInteraction);
@@ -1933,5 +1942,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,
+    cropTaskReady, CROP_TASKS, harvestedQuestCrop, marigoldReady, onionsGrown, cabbagesGrown,
+    handleDialogueChoice, handleAction, evaluateCondition,
   };
 };

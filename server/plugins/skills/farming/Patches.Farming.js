@@ -98,6 +98,17 @@ function farmFor(player) {
     return farm;
 }
 
+/** Synchronous crop snapshots for other content; never exposes mutable farm state. */
+function queryPatches(event) {
+    const farm = farmFor(event.player);
+    Model.advanceFarm(farm, Date.now());
+    event.patches = Data.CACHE.patches.flatMap(patch => {
+        const state = farm.patches[Data.patchKey(patch)];
+        return state?.crop ? [{ x: patch.x, y: patch.y, z: patch.z, type: patch.type,
+            crop: state.crop, status: state.status, plantedAt: state.plantedAt }] : [];
+    });
+}
+
 function retrievalItems(request) {
     for (const {id: itemId, amount} of request.player.getAttribute(FARM_ATTRIBUTE)?.deathbank ?? [])
         request.items.push({itemId, amount});
@@ -1553,6 +1564,7 @@ function readGrowthMultiplier() {
 
 function attach(api) {
     api.persistAttribute(FARM_ATTRIBUTE);
+    api.onCustomEvent("farming:query-patches", queryPatches);
     api.onServerStartup(readGrowthMultiplier);
     api.onServerStartup(Data.initializeFarmingData);
     api.onServerStartup(startTicking);
@@ -1647,5 +1659,5 @@ function attach(api) {
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });
 }
 
-Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, attach, tick: farmingTick, retrievalItems, startBinWork,
+Object.assign(module.exports, { queryPatches, findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, attach, tick: farmingTick, retrievalItems, startBinWork,
     startClear, after, spam, sound, awardPendingPlantExperience });

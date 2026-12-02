@@ -109,6 +109,7 @@ before(async () => {
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   // The storage containers (the Knapsack): the Tutor asks storage:owned whether a closed one is owned.
   require("../plugins/items/StorageItems.plugin").register(api);
+  require("../plugins/items/StorageItemsMembers.plugin").register(api);
   // The fairy mushroom opens the real fairy ring dials and spirit tree menu.
   require("../plugins/world/FairyRings.plugin").register(api);
   require("../plugins/world/SpiritTrees.plugin").register(api);

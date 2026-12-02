@@ -28,8 +28,8 @@ after(() => {
 
 const line = (name) => `Some ${name} leaves fall to the ground and you place them into your Forestry kit.`;
 
-/** A members chopper whose log roll wins; `leaves` decides the leaves roll, every other roll misses. */
-function chopper(t, { leaves = true, kit = 'carried' } = {}) {
+/** A chopper (on a members world unless `members` is false) whose log roll wins; `leaves` decides the leaves roll, every other roll misses. */
+function chopper(t, { leaves = true, kit = 'carried', members = true, axe = core.ItemIdentifiers.DRAGON_AXE } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername('treeleaves' + next); p.setRegistered(true); p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
@@ -37,12 +37,12 @@ function chopper(t, { leaves = true, kit = 'carried' } = {}) {
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   const skills = p.getSkillManager();
   skills.setMaxLevel(core.Skill.WOODCUTTING, 99); skills.setCurrentLevel(core.Skill.WOODCUTTING, 99);
-  p.getInventory().add(new core.Item(core.ItemIdentifiers.DRAGON_AXE), true);
+  p.getInventory().add(new core.Item(axe), true);
   const kitItem = new core.Item(kit === 'basket' ? core.ItemIdentifiers.FORESTRY_BASKET : core.ItemIdentifiers.FORESTRY_KIT);
   if (kit === 'basket') p.getInventory().add(kitItem, true);
   if (kit === 'carried') p.getInventory().add(kitItem, true);
   if (kit === 'worn') p.getEquipment().setItem(core.Equipment.CAPE_SLOT, kitItem);
-  t.mock.method(core.WorldDefinition, 'isMembersWorld', () => true);
+  t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
   const wins = leaves ? /rollLog|rollTreeLeaves/ : /rollLog/;
   t.mock.method(Math, 'random', () => wins.test(new Error().stack) ? 0 : 0.999);
   t.mock.method(core.ItemOnGroundManager, 'registers', () => {});
@@ -115,6 +115,17 @@ test('without a Forestry kit no leaves drop and no line is sent', async (t) => {
   await chopOnce(t, f, core.ObjectIdentifiers.WILLOW_TREE_11);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.WILLOW_LOGS), 1);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.WILLOW_LEAVES), 0);
+  assert.ok(!f.spam.some((m) => /leaves fall/.test(m)));
+});
+
+// Wiki (Forestry): the kit's contents "are only available to members (except for the reward currency"; leaves are
+// members items in the cache.
+test('on a free-to-play world a carried kit takes no leaves, and no line is sent', async (t) => {
+  const f = chopper(t, { members: false, axe: core.ItemIdentifiers.RUNE_AXE });
+  await chopOnce(t, f, core.ObjectIdentifiers.OAK_TREE_10);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.OAK_LOGS), 1, 'the log still lands');
+  assert.equal(kitAmount(f, core.ItemIdentifiers.OAK_LEAVES), 0);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.OAK_LEAVES), 0);
   assert.ok(!f.spam.some((m) => /leaves fall/.test(m)));
 });
 

@@ -339,6 +339,7 @@
   },
   "6": {
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
+    "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "scatter-some-ashes-in-yama-s-lair": {"kind": "deed", "event": "prayer:scattered", "where": {"region": 5975}, "count": 1},
     "inspect-a-green-flame": {"kind": "deed", "event": "green-flame:inspected", "count": 1},

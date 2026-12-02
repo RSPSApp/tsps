@@ -2074,6 +2074,20 @@ test("obtain: a source says an item was obtained, by amount and only from the ri
   assert.ok(!done(g, "obtain-an-old-boot-from-a-fishing-spot"), "nor an old boot");
 });
 
+test("obtain: house keys landed by Fishing.landCatch from the Fishing Trawler's park fishing complete Fish a House Key", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  assert.ok(!done(f, "fish-a-house-key"));
+  f.player.getInventory().add(new core.Item(item("Big fishing net"), 1));
+  Fishing.landCatch(f.player, Fishing.TOOLS.PARK_NET, Fishing.findTool(f.player, Fishing.TOOLS.PARK_NET), [Fishing.FISH.PARK_HOUSE_KEYS]);
+  assert.ok(f.player.getInventory().contains(item("House keys")), "the keys were landed");
+  assert.ok(done(f, "fish-a-house-key"), f.messages.join(" | "));
+  // The same keys obtained another way are no fishing deed.
+  const g = pactsCharacter(t);
+  PM.emitCustomEvent("collection-log:obtain", { player: g.player, itemId: item("House keys"), amount: 1 });
+  assert.ok(!done(g, "fish-a-house-key"));
+});
+
 test("obtain: a mining gem counts, a gem from a drop does not (Obtain a Gem While Mining)", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("mining:gem", { player: f.player, itemId: item("Uncut sapphire") });

@@ -66,7 +66,7 @@ function attack(arena) {
 
 function series(fight, focus) {
   const { maxHits } = Common.data.attack;
-  const state = { landing: true, first: true, thirdHealBlocked: false };
+  const state = { landing: true, first: true, thirdHitBlocked: false };
   fight.offGlyphDamage = 0;
   chip(fight);
   maxHits.forEach((maxHit, index) => {
@@ -85,11 +85,11 @@ function chip(fight) {
 function landHit(fight, focus, index, maxHit, state) {
   const { player, arena } = fight;
   if (fight.ended || fight.killed || !Common.alive(player) || !arena.fights.has(player)) return;
-  // A step under Blood Moon during the combo breaks the final siphon. The hit
-  // still rolls normally; leaving the glyph is not damage immunity.
-  if (fight.moon === "blood" && underMoon(fight)) state.thirdHealBlocked = true;
+  // Wiki strategy: a step under Blood Moon during the combo avoids the final
+  // attack as well as its heal. Off-glyph burn remains a separate mechanic.
+  if (fight.moon === "blood" && underMoon(fight)) state.thirdHitBlocked = true;
   burnOffGlyph(fight, focus);
-  if (!state.landing) {
+  if (!state.landing || (index === 2 && state.thirdHitBlocked)) {
     miss(player);
     return;
   }
@@ -103,7 +103,7 @@ function landHit(fight, focus, index, maxHit, state) {
     player.getPacketSender().sendMessage(arena.spec.attack.message);
   }
   Curses.add(fight, Common.data.curses.stacks[index] ?? 0);
-  if (fight.moon === "blood" && !(index === 2 && state.thirdHealBlocked)) bloodHeal(fight, index, damage);
+  if (fight.moon === "blood") bloodHeal(fight, index, damage);
 }
 
 function underMoon(fight) {

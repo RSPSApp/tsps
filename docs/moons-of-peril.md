@@ -190,7 +190,7 @@ special's tile:
 | 3 | "<col=e00a19>You suddenly feel drained. A blood jaguar is shaping from your blood!</col>". The player takes up to 15 damage, which heals the Moon. Moon animation 11000 (`npc_djinn_01_magic`, delay 30) every 6 ticks from here. Projectile 2227 from the Moon to the jaguar by the safe glyph. | capture; Wiki |
 | 7, then every 6 | 24 `pmoon_boss_blood_pool` locs (51046, shape 10) on the ring next to the Moon (every tile at x=-1 or +5, y=-1..+5, and at y=-1 or +5, x=-1..+5). Sounds 8783, 8729. Despawn animation after 3 ticks, removed after 5. Seven waves. | capture |
 | 10, then every 6 | Jaguars attack (animation 10959, sounds 8819 and 7878). Each cleaves the two tiles in front for up to 9, and pools hit for up to 6. Jaguar damage heals the Moon 3x and pool damage 2x. A hit shows loc animation `vfx_djinn_blood_pool_attack_01` on the pool tile and projectile 2227 to the Moon. | capture; Wiki |
-| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat equal to the damage dealt, capped by `pmoon_boss_ad_hp`, which counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
+| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat of `floor(damage / 5)`, capped by remaining `pmoon_boss_ad_hp` and missing player HP (recording 1693: 32→6, 10→2, 36→3 capped). `pmoon_boss_ad_hp` counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
 | ~43 | The floor locs despawn (animation 10980). Jaguars play 10960 and lose their ops. | capture |
 | ~45 | Moon attackable again. The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
 
@@ -499,3 +499,34 @@ stage 28, so it plays again.
 - How a special's pieces look to a second player in the same arena (no recording has one).
 - River fishing in rev 241: how often fish come and how lanes are chosen (the captures are rev 237's click zones).
 - Weapon-freeze punch damage: 9 at rev 226, 8 at 234-237.
+
+
+### Lobby observation
+
+Players near a Moon's statue see its special-attack NPCs and scenery, including when the arena
+is empty. The preview has no gameplay rewards or effects on spectators. It forwards visual
+packets only: neither personal synth sounds nor area sounds are forwarded to lobby viewers
+(recordings 1104/1135).
+
+### Blood Moon step-under
+
+Stepping under Blood Moon during its normal three-hit combo avoids the third attack as well as
+its healing: no third accuracy/damage roll, curse stack or siphon. Earlier attacks and the separate
+off-glyph burn still apply (OSRS Wiki, Moons of Peril/Strategies).
+
+
+### Late entry during Blood Jaguars
+
+An entrant joining at special offsets 3–44 schedules their initial drain for entry +3 ticks,
+with the message, raise sound and projectile, once only. Leaving or stopping the special cancels
+it. This implementation retains the existing 1–15 damage roll and matching Moon heal.
+**Parity limit:** recording 1104's offset-39 entry shows the delayed effect but a zero hitsplat;
+the retained late-entry damage roll is not established by that recording. Scaling across late
+entry offsets remains unresolved.
+
+
+### Blood special damage timing
+
+Rain pools hurt only on their explosion cue, not while forming or fading. Jaguar cleaves resolve
+on the strike tick after player movement, and no seventh cleave fires after retreat. Entering an
+otherwise empty arena immediately shows its current normal-attack circle.

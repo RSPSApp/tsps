@@ -159,6 +159,10 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
   player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS,99).setMaxLevel(core.Skill.HITPOINTS,99).setExperience(core.Skill.HITPOINTS,core.SkillManager.getExperienceForLevel(99));
   const glyph=Common.tileAt("blood",Common.data.glyphs[1]);player.setLocation(glyph);
   const heals=[];t.mock.method(fight,"heal",amount=>heals.push(amount));
+  const Curses=require("../plugins/bosses/moonsofperil/Curses.MoonsOfPeril");
+  const stacks=[];t.mock.method(Curses,"add",(_fight,count)=>stacks.push({cycle,count}));
+  const rolls=[];const roll=core.CombatFactory.applyStyleDamage;
+  t.mock.method(core.CombatFactory,"applyStyleDamage",(...args)=>{rolls.push(cycle);return roll(...args);});
   Attacks.attack(arena);
   for(let tick=1;tick<=3;tick++) {
     cycle++;
@@ -167,7 +171,9 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
     core.TaskManager.process();player.getCombat().getHitQueue().process(cycle);
   }
   assert.equal(heals.some(amount=>amount>=30),movement!=="under","only the step under suppresses the third heal");
-  assert.ok(player.getHitpoints()<99,"damage is not made immune by the manoeuvre");
+  assert.equal(rolls.filter(c=>c===2003).length,movement==="under"?0:1,"step-under skips the third damage/accuracy roll");
+  assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="under"?0:1,"avoided third attack adds no curse stack; earlier off-glyph burn remains separate");
+  assert.ok(player.getHitpoints()<99,"earlier hits and off-glyph burn remain active");
 });
 
 test("first fighter sees the current normal-attack circle without waiting for a focus change", t => {
@@ -247,15 +253,34 @@ test("dodging the cleave then returning to attack next tick does not receive a d
   assert.equal(hits.length, 0, "returning after the cleave does not trigger a stale attack");
 });
 
-for (const offset of [3, 4, 15, 30, 44]) test(`joining active jaguars at offset ${offset} drains blood once immediately`, t => {
+for (const offset of [3, 4, 15, 30, 39, 44]) test(`joining active jaguars at offset ${offset} drains once three ticks after entry`, t => {
   const { fight, arena } = enter(t), special = bloodSpecial(t, arena, "jaguars"), hits = [];
   t.mock.method(fight, "hurt", amount => { hits.push(amount); return amount; });
   t.mock.method(fight, "heal", () => {});
+  const effects=[];
+  t.mock.method(Common,"sound",(_player,id)=>effects.push(['sound',id]));
+  t.mock.method(Common,"projectile",()=>effects.push(['projectile']));
+  t.mock.method(fight.player,"sendMessage",text=>effects.push(['message',text]));
   fight.startSpecial(special, offset);
-  assert.equal(hits.length, 1, "late entrant receives the initial drain immediately");
-  assert.ok(hits[0] >= 1 && hits[0] <= Common.data.specials.jaguars.drainMax);
-  fight.tickSpecial(special, offset);
-  assert.equal(hits.length, 1, "same-tick phase processing cannot double-drain");
+  assert.equal(hits.length, 0, "no damage on the join tick");
+  for(let at=offset;at<offset+3;at++)fight.tickSpecial(special,at);
+  assert.equal(hits.length,0,"three full ticks before the entry drain");
+  assert.deepEqual(effects,[],"no premature entry effects");
+  fight.tickSpecial(special,offset+3);
+  assert.equal(hits.length,1);
+  assert.ok(hits[0]>=1&&hits[0]<=Common.data.specials.jaguars.drainMax);
+  fight.tickSpecial(special,offset+3);
+  assert.equal(hits.length,1,"one entry drain even if this offset is processed again");
+  assert.deepEqual(effects,[['sound',Common.data.specials.jaguars.raiseSound],['projectile'],['message',Common.data.specials.jaguars.drainMessage]],"one delayed presentation with the payout");
+});
+
+for(const ending of ['stop','end'])test(`pending late-entry drain is cancelled by ${ending}`,t=>{
+  const {fight,arena}=enter(t),special=bloodSpecial(t,arena,'jaguars');
+  const hits=[];t.mock.method(fight,'hurt',amount=>hits.push(amount));
+  fight.startSpecial(special,39);
+  if(ending==='end')fight.end({quiet:true});else fight.stopSpecial();
+  fight.tickSpecial(special,42);
+  assert.equal(hits.length,0);
 });
 
 for (let focus = 0; focus < 8; focus++) test(`standing still in jaguar ${focus}'s cleave receives all six attacks`, t => {

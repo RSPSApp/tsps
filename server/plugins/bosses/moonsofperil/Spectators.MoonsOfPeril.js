@@ -7,7 +7,7 @@
 const Common = require("./Common.MoonsOfPeril");
 const { Fight } = require("./Fight.MoonsOfPeril");
 const scenes = new Map();
-const PACKETS = new Set(["sendObject", "sendObjectRemoval", "sendObjectAnimation", "sendProjectile", "sendGraphic", "sendAreaSound", "sendSoundEffect"]);
+const PACKETS = new Set(["sendObject", "sendObjectRemoval", "sendObjectAnimation", "sendProjectile", "sendGraphic"]);
 const locKey = loc => { const at = loc.getLocation(); return `${at.getX()},${at.getY()},${at.getZ()},${loc.getType()}`; };
 
 function inside(arena, player) {

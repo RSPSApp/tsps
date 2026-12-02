@@ -66,6 +66,7 @@ for(const [moon,name,last] of [["blood","jaguars",12],["blood","rain",12],["blue
     assert.equal(npc.isUntargetable(),true);
     assert.equal(npc.getOwner().isRegistered(),false,"visual actor is not a world player");
   }
+  assert.equal(packets.filter(p=>p.name==="sendSoundEffect"||p.name==="sendAreaSound").length,0,"lobby viewers receive visuals, not personal or area sounds");
   assert.equal(viewer.getHitpoints(),hp);
   assert.equal(viewer.getInventory().getAmount(core.ItemIdentifiers.STEEL_BAR),1);
   assert.equal(viewer.getAttribute("quest:perilous_moons:stage"),stage);
@@ -112,6 +113,7 @@ for (const moon of ["blood", "blue", "eclipse"]) test(`${moon} lobby scenery wit
       if (name === "sendObject") visible.set(key, loc); else visible.delete(key);
     }
   }
+  assert.equal(packets.filter(p=>p.name==="sendSoundEffect"||p.name==="sendAreaSound").length,0,"silent across full cycles of every special");
   assert.equal(visible.size, 0, "normal phase has no lingering personal special objects");
   assert.equal(viewer.getHitpoints(), hp);
   assert.deepEqual(viewer.getEquipment().getItems().map(item => [item.getId(), item.getAmount()]), equipment);

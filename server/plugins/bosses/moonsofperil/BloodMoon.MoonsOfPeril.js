@@ -54,9 +54,9 @@ function jaguarsStart(fight, offset) {
   Common.varbit(fight.player, "sapped", sapped);
   // Joined part-way: what has already happened is set up at once.
   for (let tick = 0; tick < offset; tick++) jaguarsTick(fight, tick, { catchingUp: true });
-  // Catch-up never replays historical hits, but an active late entrant must
-  // still pay the one initial blood drain when their own jaguar forms.
-  if (offset >= 3 && offset < spec().retreat) drain(fight);
+  // Catch-up never replays historical hits. A late entrant's own drain is
+  // scheduled three ticks after entry, not applied on the join tick.
+  if (offset >= 3 && offset < spec().retreat) fight.state.lateDrainAt = offset + 3;
 }
 
 function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
@@ -68,7 +68,15 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
   }
   if (offset === 1 && !catchingUp) Common.sound(player, s.raiseSound);
   if (offset === 2) raiseJaguars(fight);
-  if (offset === 3 && !catchingUp) drain(fight);
+  if (!catchingUp) {
+    if (fight.state.lateDrainAt === offset) {
+      Common.sound(player, s.raiseSound);
+      const jaguar = s.jaguars[fight.state.safe];
+      Common.projectile(player, Common.tileAt(fight.moon, [2, 2]), Common.tileAt(fight.moon, jaguar.tile), s.raiseProjectile);
+      drain(fight);
+      fight.state.lateDrainAt = null;
+    } else if (offset === 3 && fight.state.lateDrainAt == null) drain(fight);
+  }
   if (offset === 3) for (const loc of fight.state.sigils ?? []) Common.locAnim(player, loc, s.sigilIdleAnim);
   if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
   if (!catchingUp) tickPools(fight);
@@ -184,6 +192,7 @@ function retreat(fight) {
 }
 
 function jaguarsStop(fight) {
+  fight.state.lateDrainAt = null;
   fight.state.jaguarImpacts = [];
   Pieces.clear(fight);
   if (fight.player.isRegistered()) Common.varbit(fight.player, "sapped", 0);

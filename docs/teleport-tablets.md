@@ -115,3 +115,17 @@ spheres (rsprox captures 3189, 3191, 3196 rev 232 and 3931 rev 236; Wiki pages o
   tiles in `server/plugins/items/data/teleport-spheres.json`.
 - Another Slice of H.A.M. keeps its own Goblin village sphere Break while its route is open; the plugin is the
   fallback hook for every other time.
+
+Oldak makes them (`server/plugins/quests/quests/LandOfTheGoblins.Quest.js`; Transcript:Oldak, and rsprox 3191 rev 232
+for the lines the Wiki lacks, the chathead animations, the count prompt and the item box):
+
+- Buy-sphere asks "Where do you want a sphere to?"; Talk-to's "Can I buy a teleport sphere please?" gets "Of course.
+  Where would you like one to?". The menu ("Select an option") offers "Dorgesh-Kaan.", "Goblin Village." from
+  Another Slice of H.A.M. stage 5 (after Oldak's teleport), "The Plain of Mud." after Land of the Goblins, and
+  "Nowhere." ("Oh... Fair enough.").
+- Each sphere takes two law runes and a piece of molten glass, noted or not (Wiki: Oldak). Only inventory copies
+  count; a rune pouch's law runes do not (3191).
+- One set held: "I have the right materials here!". More: the player names the law runes and glass held, Oldak the
+  most he can make, and the count prompt "How many do you want? (0 - N)" follows; 0 gets "Alright, now where was
+  I..." and makes none.
+- The materials go and the spheres come as the item box opens, after "Excellent! Now, just a minute...".

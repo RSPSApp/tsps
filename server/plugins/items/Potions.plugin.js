@@ -858,6 +858,8 @@ function registerPotion(definition) {
     // Whether a dose counts towards tracking_potions_sipped: not for the drinks (registerDrink) or
     // potions kept to one area (the raids', the Blood Moon's, Castle Wars').
     sipped: definition.sipped ?? !definition.area,
+    // A beverage (registerDrink): Bottomless Brew does not keep its doses. Potions with an area keep the perk.
+    beverage: definition.beverage === true,
     // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
     leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
     // null: nothing is left once the last dose is drunk.
@@ -931,7 +933,7 @@ function registerContentPotion(request) {
 
 /** A drink that is not a potion (beers, ales, spirits, teas, wines, cocktails): its dose is no sip. */
 function registerDrink(definition) {
-  registerPotion({ ...definition, sipped: false });
+  registerPotion({ ...definition, sipped: false, beverage: true });
 }
 
 // https://oldschool.runescape.wiki/w/Free-to-play_Ironman_guide#Boosts
@@ -2238,7 +2240,7 @@ function handlePotionDrink(player, itemId, slot) {
   const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
   // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
   // that then stands in for the doses left.
-  const dose = { player, itemId, name: entry.potion.name, keep: false, keptLine: null };
+  const dose = { player, itemId, name: entry.potion.name, sipped: entry.potion.sipped !== false, beverage: entry.potion.beverage === true, keep: false, keptLine: null };
   pluginApi.emitCustomEvent("potions:dose", dose);
   if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading

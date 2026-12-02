@@ -182,7 +182,7 @@ for(const dodge of [false,true])test(`loading crane checks the player's impact p
   assert.equal(f.damage.length,0,'no damage before the crane swing lands');
   assert.equal(f.projectiles.length,0,'no pickaxe attack stacked on a crane swing');
   if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
-  f.tick(2);assert.equal(f.damage.length,0,'turn and swing windup do not deal early damage');
+  f.tick();assert.equal(f.damage.length,0,'turn windup does not deal early damage');
   f.tick(2);assert.deepEqual(f.damage.map(x=>x.damage),dodge?[]:[10]);
 });
 
@@ -329,7 +329,7 @@ test('the key remains on its configured crate rather than wandering into the enc
   assert.equal(f.hooks.area.canNpcStep(key),false);
   assert.equal(key.getLocation().toString(),'[2788, 4455, 0]');
 });
-test('crane turns first, starts its animation afterward, and damages one tick into the swing',t=>{
+test('crane turns first, starts its animation afterward, and damages on the swing-start tick',t=>{
   const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane),animations=[];
   t.mock.method(crane,'performAnimation',a=>animations.push({cycle:f.cycle(),id:a.getId()}));
   t.mock.method(Math,'random',()=>0.999);
@@ -339,8 +339,7 @@ test('crane turns first, starts its animation afterward, and damages one tick in
   assert.equal(f.damage.length,0);
   f.tick();assert.equal(animations.length,0);
   f.tick();assert.equal(animations.length,1);assert.equal(animations[0].id,f.encounter.ids.craneAttack);
-  assert.equal(f.damage.length,0,'no hit on the first animation frame');
-  f.tick();assert.deepEqual(f.damage.map(h=>h.damage),[10]);
+  assert.deepEqual(f.damage.map(h=>h.damage),[10],'hit lands on the animation-start tick');
   f.tick();assert.equal(f.damage.length,1,'no duplicate hit');
 });
 

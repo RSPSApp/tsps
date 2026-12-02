@@ -300,7 +300,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         crane.npc.setFaceAngle(bearing, false);
         const animateAt = now() + CRANE_TURN_TICKS;
         crane.next = animateAt + craneSwingTicks + 2;
-        crane.swing = { startAt: now(), animateAt, due: animateAt + Math.max(1, craneSwingTicks - 1), bearing, started: false };
+        crane.swing = { startAt: now(), animateAt, due: animateAt, bearing, started: false };
       }
       if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
         state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });

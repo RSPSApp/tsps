@@ -85,3 +85,7 @@ Cranes use gradual face-angle updates (instant=false), wait two ticks for turnin
 ## Third live-test adjustment
 
 Crane impact moved one tick earlier at the operator's request (one tick after the swing begins, following its separate turning windup). Treus sends a face-tile update toward the owner while visible. On reappearance, the shrinking animation is explicitly cleared; sequence 1438 is not used because its cache frames match the shrink sequence. Attack/summon animations no longer overwrite the faded body or the reappearance reset. A real HitQueue-to-actor-update regression verifies hazard damage generates an own-player red hitsplat; browser visibility still requires live verification.
+
+## Final timing calibration
+
+At the operator's next live-test request, crane damage moved one additional tick earlier: it now lands on the swing-animation start tick, after the separate two-tick turning windup. The cached swing length still sets recovery; contact timing is an explicit live-test calibration.

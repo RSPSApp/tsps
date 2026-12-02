@@ -392,7 +392,7 @@ module.exports = function attach(pluginApi) {
   core = api.core;
   effect = Common.data.effects.friendlyForager;
   api.persistAttribute(POUCH_STORE_ATTRIBUTE, {});
-  api.onPlayerLogin(migrateItemMeta);
+  api.onPlayerLogin(({ player }) => migrateItemMeta(player));
   for (const name of effect.triggers) api.onCustomEvent(name, find);
   api.onItemAction(effect.toolName, { Check: check, Fill: fill, Withdraw: withdraw });
   api.onInterfaceActionClick(chooseMenu);

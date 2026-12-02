@@ -2498,6 +2498,16 @@ test("deed and npc-op: a sitting caique pecks on the fourth tick (Pet a Caique);
   assert.ok(done(f, "pet-xolo-in-civitas"), `the real StrayDogs pets it: ${f.messages}`);
 });
 
+test("npc-op: petting Frank in Darkmeyer answers 'You pet the bloodveld.' and completes Pet Frank (RSProx 1757 tick 897)", async (t) => {
+  core.RegionManager.loadMapFiles(1666, 3136);
+  const f = pactsCharacter(t);
+  const frank = npcBeside(t, f, "Frank", "pet");
+  assert.ok(!done(f, "pet-frank"));
+  await send(f, { type: "npc_option", index: frank.npc.getIndex(), clickType: frank.clickType }, 3);
+  assert.ok(f.messages.some((message) => /You pet the bloodveld\./.test(message)), String(f.messages));
+  assert.ok(done(f, "pet-frank"), `${f.messages}`);
+});
+
 test("deeds: a buffalo milked, a bird bath drunk from, scenery admired, stew given to Oli, a full barrel handed in (the Varlamore tasks of issue 6108)", async (t) => {
   const f = pactsCharacter(t);
   const go = (x, y) => { f.player.moveTo(new core.Location(x, y, 0)); f.player.needsPlacement = false; core.RegionManager.loadMapFiles(x, y); };

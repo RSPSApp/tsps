@@ -253,7 +253,7 @@ function rewardKill({ npc, killer }) {
   const wild = !entry && npc.getCurrentDefinition?.(player)?.getName?.() === events().wildSpider.name && Favour.inVillage(player);
   if (!entry && !wild) return;
   if ((wild || entry.afterClaim) && Common.progress(player) < Common.data.progress.claimed) return;
-  Favour.gain(player, between(wild ? events().wildSpider.points : entry.points));
+  Favour.earn(player, between(wild ? events().wildSpider.points : entry.points));
   Common.spam(player, events().killMessage);
   if (entry?.agility) {
     Common.xp(player, "AGILITY", entry.agility);

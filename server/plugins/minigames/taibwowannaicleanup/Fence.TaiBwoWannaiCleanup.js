@@ -76,7 +76,7 @@ function finish(player, session, current) {
   player.getInventory().delete(Common.objId(spar.item), 1);
   Locs.swap(current, fenceIds()[next], Common.data.fence.decayTicks, fenceIds()[0]);
   Common.xp(player, "WOODCUTTING", spar.xp);
-  Favour.gain(player, spar.points);
+  Favour.earn(player, spar.points);
   Common.advance(player, Common.data.progress.repaired);
   return !session.reinforce && next < finished();
 }

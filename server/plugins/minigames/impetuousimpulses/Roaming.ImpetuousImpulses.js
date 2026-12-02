@@ -8,7 +8,7 @@
  * in Wiki Implings revision 15360701's embedded map: 10 low, 12 mid and 2 high. Its
  * prose claims 21 low, conflicting with that map; no extra low coordinates are invented.
  * Catching is the Hunter plugin's, which emits hunter:impling-caught and leaves removal to us.
- * The fixed spawns come from npc-spawns.json and the imp defenders are not implemented.
+ * The fixed spawns come from npc-spawns.json; the imp defenders are Defenders.ImpetuousImpulses.js.
  */
 const data = require("./data/roaming-spawns.json");
 

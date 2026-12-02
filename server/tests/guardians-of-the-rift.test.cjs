@@ -641,6 +641,23 @@ test('a pearl roll puts the pearls in the inventory', () => {
   assert.ok(player.messages.includes('You found some loot: 16 x Abyssal pearls'));
 });
 
+test("content's minigame:points raises the pearls a search finds", () => {
+  const player = fakePlayer();
+  Records.setPoints(player, 1, 1);
+  const boost = (request) => { if (request.minigame === 'guardians-of-the-rift-pearls') request.points *= 4; };
+  (hooks.custom['minigame:points'] ??= []).push(boost);
+  const random = Math.random;
+  Math.random = () => 0.85;
+  try {
+    rift(player, 'Search');
+    ticks(4);
+  } finally {
+    Math.random = random;
+    hooks.custom['minigame:points'].splice(hooks.custom['minigame:points'].indexOf(boost), 1);
+  }
+  assert.equal(player.inventory.getAmount(Shared.obj(Shared.ITEM.PEARL)), 64);
+});
+
 test('the loot line goes out before the inventory update that adds the reward (RuneLite loot tracker)', () => {
   const player = fakePlayer();
   Records.setPoints(player, 1, 1);
@@ -1681,10 +1698,14 @@ test('the abyssal needle stitches the four pouches into a colossal pouch', () =>
   for (const pouch of ['rcu_pouch_small', 'rcu_pouch_medium', 'rcu_pouch_large', 'rcu_pouch_giant']) player.inventory.add(Shared.obj(pouch), 1);
   player.levels.Crafting = 50;
   const stitch = hooks.itemOnItem['Abyssal needle|Giant pouch'];
+  const stitched = [];
+  (hooks.custom['runecrafting:pouches-stitched'] ??= []).push((event) => stitched.push(event.player));
   stitch({ player });
   assert.equal(player.messages.at(-1), 'You need level 56 Crafting to even attempt stitching these together.');
+  assert.deepEqual(stitched, [], 'a refusal is no stitching (the league task waits for the pouch)');
   player.levels.Crafting = 56;
   stitch({ player });
+  assert.deepEqual(stitched, [player], 'one event when the colossal pouch is made');
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_colossal')), 1);
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_giant')), 0);
   assert.deepEqual(player.messages.slice(-2), ['You attempt to stitch together all of the pouches.', 'Your colossal pouch can hold 40 essence.']);

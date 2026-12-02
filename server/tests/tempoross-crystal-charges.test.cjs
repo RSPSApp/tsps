@@ -29,6 +29,11 @@ function fisher(harpoonId, charges) {
   player.getSession = () => ({ sendClientPacket() {}, write() {} });
   const messages = [];
   player.sendMessage = (message) => messages.push(message);
+  let packetSender;
+  packetSender = new Proxy({ getVarbit() { return 0; } }, {
+    get(target, key) { return key in target ? target[key] : () => packetSender; },
+  });
+  player.getPacketSender = () => packetSender;
   const skills = player.getSkillManager();
   for (const skill of [core.Skill.FISHING, core.Skill.AGILITY]) {
     skills.setMaxLevel(skill, 99, false).setCurrentLevel(skill, 99, false);
@@ -37,7 +42,14 @@ function fisher(harpoonId, charges) {
   const harpoon = new Item(harpoonId, 1);
   if (charges !== undefined) harpoon.setMetaValue(META, { charges });
   player.getInventory().setItem(0, harpoon);
-  const fight = { points: 0, addPoints(_p, n) { this.points += n; }, damageEssence() {} };
+  const fight = {
+    phase: "submerged",
+    essence: 1000,
+    maxEssence: 1000,
+    points: 0,
+    addPoints(_p, n) { this.points += n; },
+    damageEssence(amount) { this.essence = Math.max(0, this.essence - amount); },
+  };
   return { player, harpoon, fight, messages };
 }
 

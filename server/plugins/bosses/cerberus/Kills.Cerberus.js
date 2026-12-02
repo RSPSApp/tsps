@@ -29,7 +29,7 @@ function cerberusDeath({ npc, killer }) {
   if (!Common.isCerberus(npc)) return;
   const fight = npc.__cerberusFight;
   fight?.stop();
-  if (fight?.arena?.fight === fight) fight.arena.fight = null;
+  if (fight && fight.arena?.fight === fight) fight.arena.fight = null;
   // Her fire wall goes as she despawns (rsprox 1000323 tick 10468, 1000286 tick 622).
   if (fight?.arena) FireWall.clear(fight.arena);
   if (npc.__echoCerberus) return;

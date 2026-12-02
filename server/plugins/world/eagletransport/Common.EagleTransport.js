@@ -69,37 +69,47 @@ function inBox(location, [minX, maxX, minY, maxY, z]) {
   return location.getZ() === (z ?? 0) && x >= minX && x <= maxX && y >= minY && y <= maxY;
 }
 
-/** The screen fading to black (`out`) or back, as CatacombsOfKourend.plugin.js does it. */
-function fade(player, out) {
-  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+/** The screen fading to black (`out`) or back over `cycles`, as CatacombsOfKourend.plugin.js does it. */
+function fade(player, out, cycles = FADE_CYCLES) {
+  const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
 /**
- * Takes the player to `tile`: the screen fades out, the move `ticks` later, then it fades back.
- * The player can't walk off meanwhile. False if they're already travelling.
+ * Takes the player to `tile`, `ticks` from now; they can't walk off until the trip ends. With a fade (the default),
+ * the screen fades out `fadeOut.after` ticks in over `fadeOut.cycles`, and back `fadeIn.after` ticks after the move
+ * over `fadeIn.cycles`; the trip ends, the overlay closing, `endAfter` ticks after the move. `fade: false` moves them
+ * with no fade and lets go on arrival, as the caves do. False if they're already travelling.
  */
-function travel(player, tile, ticks, onArrival = null) {
+function travel(player, tile, ticks, onArrival = null, {
+  fade: withFade = true,
+  fadeOut = { after: 0, cycles: FADE_CYCLES },
+  fadeIn = { after: 0, cycles: FADE_CYCLES },
+  endAfter = 2,
+} = {}) {
   const movement = player.getMovementQueue?.();
   if (player.__eagleTravelling) return false;
   const trip = {};
   player.__eagleTravelling = trip;
+  const live = () => player.__eagleTravelling === trip;
+  const at = (delay, action) => (delay > 0 ? later(delay, () => { if (live()) action(); }) : action());
   movement?.setBlockMovement?.(true);
   movement?.reset?.();
-  fade(player, true);
+  if (withFade) at(fadeOut.after, () => fade(player, true, fadeOut.cycles));
   later(ticks, () => {
-    if (player.__eagleTravelling !== trip) return;
+    if (!live()) return;
     if (!core.World.isPlayerSessionConnected(player) || player.isRegistered?.() === false || player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) {
       cancelTravel({ player });
       return;
     }
-    movement?.setBlockMovement?.(false);
     player.moveTo(toLocation(tile));
-    fade(player, false);
     onArrival?.();
-    later(2, () => {
-      if (player.__eagleTravelling === trip) cancelTravel({ player });
-    });
+    if (!withFade) {
+      cancelTravel({ player });
+      return;
+    }
+    at(fadeIn.after, () => fade(player, false, fadeIn.cycles));
+    at(endAfter, () => cancelTravel({ player }));
   });
   return true;
 }
@@ -133,7 +143,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, attach, later, toLocation, questComplete, inBox, fade, travel, box, message,
+  init, attach, later, toLocation, questComplete, inBox, fade, travel, cancelTravel, box, message,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

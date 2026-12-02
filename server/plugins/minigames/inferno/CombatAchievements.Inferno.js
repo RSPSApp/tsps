@@ -93,6 +93,8 @@ function finish(player, won, completions) {
     announce: (total) => sendBossKillCount(player, `Your TzKal-Zuk kill count is: <col=ff0000>${total}</col>.`),
   });
   if (!run) return;
+  // `inferno:completed` { player, seconds }: a won run's length.
+  api.emitCustomEvent("inferno:completed", { player, seconds: (tick() - run.startTick) * 0.6 });
   if ((tick() - run.startTick) * 0.6 < SPEED_RUNNER_SECONDS) complete("Inferno Speed-Runner");
   if (!run.dug) complete("The Floor Is Lava");
   if (!run.pillarFell) complete("Nibblers, Begone!");

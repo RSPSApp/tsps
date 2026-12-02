@@ -11,15 +11,15 @@
  * rsprox captures (docs/quests/sins-of-the-father.md): local 1000270, rsprox.net 102 and 1637.
  * - A cast: Damien faces the fire's tile and plays human_castenfeeble (728); two ticks later the fire
  *   (myq5_damien_fire_small, "Magical Fire", Stamp-out) appears there with sound 2596.
- * - Casts come on Damien's 5-tick attack turns, 30 ticks apart (local 1000270 and 102) or 40 (1637);
- *   the first came 13 to 28 ticks after he turned hostile.
+ * - Casts come on Damien's 5-tick attack turns (Manor.SinsOfTheFather.js), 30 ticks apart (local
+ *   1000270 and 102) or 40 (1637); the first came 11 to 26 ticks after he turned hostile.
  * - "Your attacks seem to have reduced effect on Damien." once per fire, as the player's next attack
  *   lands (none when the player stamps it out before attacking again: 102).
  * - Stamp-out: human_stamp (794) on arrival, a tick later sound 1446 at the fire and the fire is gone.
  * - Damien's death clears any fire still burning.
  *
- * Ours: a cast every 30 ticks, the first 28 ticks after the fight starts (or after the player comes back:
- * more than 15 tiles from Damien, or off his floor, puts the fires out and stops the casts); the fire's tile is a free
+ * Ours: every sixth attack turn is a cast, the first one the sixth (more than 15 tiles from Damien, or
+ * off his floor, puts the fires out and starts the count over); the fire's tile is a free
  * one in the part of the room the recordings used; each burning fire takes 20% off the player's
  * damage (the Wiki gives no figure; hits with one fire burning averaged about 80% of those without
  * in local 1000270). The fire is shown only to the fighting player, like the fight itself.
@@ -33,18 +33,19 @@ module.exports = function createDamienFires(api) {
   const FIRE_SOUND = 2596;
   const STAMP_SOUND = 1446;
   const SOUND_RADIUS = 10;
-  const FIRST_CAST_TICKS = 28;
-  const CAST_INTERVAL_TICKS = 30;
+  const FIRST_CAST_TURN = 6;
+  const CAST_TURNS = 6;
   const FIRE_DELAY_TICKS = 2;
   const STAMP_DELAY_TICKS = 1;
   const DAMAGE_FIFTHS = 5;
   /** Ours: further than this from Damien (or off his floor) the player has left the fight. */
   const FIGHT_RANGE = 15;
   const REDUCED_MESSAGE = "Your attacks seem to have reduced effect on Damien.";
-  /** The room tiles the recorded fires used (x 3717-3722, y 3355-3360 on the manor's upper floor). */
-  const FIRE_AREA = Object.freeze({ minX: 3717, maxX: 3722, minY: 3355, maxY: 3360, z: 1 });
+  /** The room tiles the recorded fires used (x 3716-3722, y 3355-3360 on the manor's upper floor). */
+  const FIRE_AREA = Object.freeze({ minX: 3716, maxX: 3722, minY: 3355, maxY: 3360, z: 1 });
+  const here = (x, y, z) => new Location(x, y, z);
 
-  /** player -> { npc, ticks, fires: Map<tileKey, GameObject>, warn, task } */
+  /** player -> { npc, ticks, turns, fires: Map<tileKey, GameObject>, warn, task, area, tile, avoid } */
   const fights = new Map();
 
   function tileKey(x, y, z) {
@@ -57,12 +58,16 @@ module.exports = function createDamienFires(api) {
 
   function freeTiles(fight, player) {
     const tiles = [];
-    for (let x = FIRE_AREA.minX; x <= FIRE_AREA.maxX; x++) {
-      for (let y = FIRE_AREA.minY; y <= FIRE_AREA.maxY; y++) {
-        if (fight.fires.has(tileKey(x, y, FIRE_AREA.z))) continue;
-        if (same(player.getLocation(), x, y, FIRE_AREA.z) || same(fight.npc.getLocation(), x, y, FIRE_AREA.z)) continue;
-        if (RegionManager.blocked(new Location(x, y, FIRE_AREA.z), null)) continue;
-        tiles.push({ x, y, z: FIRE_AREA.z });
+    const taken = fight.avoid.map(([x, y, z]) => fight.tile(x, y, z));
+    for (let sourceX = FIRE_AREA.minX; sourceX <= FIRE_AREA.maxX; sourceX++) {
+      for (let sourceY = FIRE_AREA.minY; sourceY <= FIRE_AREA.maxY; sourceY++) {
+        const at = fight.tile(sourceX, sourceY, FIRE_AREA.z);
+        const x = at.getX(), y = at.getY(), z = at.getZ();
+        if (fight.fires.has(tileKey(x, y, z))) continue;
+        if (same(player.getLocation(), x, y, z) || same(fight.npc.getLocation(), x, y, z)) continue;
+        if (taken.some((tile) => same(tile, x, y, z))) continue;
+        if (RegionManager.blocked(at, fight.area)) continue;
+        tiles.push({ x, y, z });
       }
     }
     return tiles;
@@ -85,7 +90,9 @@ module.exports = function createDamienFires(api) {
     const key = tileKey(tile.x, tile.y, tile.z);
     if (fight.fires.has(key)) return;
     const rotation = Math.floor(Math.random() * 4);
-    const fire = new GameObject(FIRE_OBJECT_ID, new Location(tile.x, tile.y, tile.z), 10, rotation, null).setOwner(player);
+    const fire = new GameObject(FIRE_OBJECT_ID, new Location(tile.x, tile.y, tile.z), 10, rotation, fight.area)
+      .setOwner(player);
+    fight.area?.add(fire);
     ObjectManager.register(fire, true);
     fight.fires.set(key, fire);
     fight.warn = true;
@@ -124,7 +131,7 @@ module.exports = function createDamienFires(api) {
     if (!inFight(player, fight.npc)) {
       // Died, teleported or walked off: the fires go out and the casts start over on return.
       clearFires(fight);
-      fight.ticks = 0;
+      fight.turns = 0;
       return true;
     }
     fight.ticks++;
@@ -134,18 +141,28 @@ module.exports = function createDamienFires(api) {
       fight.casts.splice(index, 1);
       light(player, fight, pending.tile);
     }
-    if (fight.ticks >= FIRST_CAST_TICKS && (fight.ticks - FIRST_CAST_TICKS) % CAST_INTERVAL_TICKS === 0) {
-      cast(player, fight);
-    }
     return true;
   }
 
-  /** Damien (the fight NPC) is up for `player`; his casts start counting from now. */
-  function start(player, npc) {
+  /** One of Damien's attack turns; true when it goes on a fire instead of an attack. */
+  function attackTurn(player) {
+    const fight = fights.get(player);
+    if (!fight || !inFight(player, fight.npc)) return false;
+    fight.turns++;
+    if (fight.turns < FIRST_CAST_TURN || (fight.turns - FIRST_CAST_TURN) % CAST_TURNS !== 0) return false;
+    cast(player, fight);
+    return true;
+  }
+
+  /**
+   * Damien (the fight NPC) is up for `player`; his casts start counting from now. `area` and `tile`
+   * put the fires in a copy of the room; `avoid` are source tiles that stay clear.
+   */
+  function start(player, npc, { area = null, tile = here, avoid = [] } = {}) {
     const existing = fights.get(player);
     if (existing?.npc === npc && existing.task?.isRunning()) return;
     stop(player);
-    const fight = { npc, ticks: 0, fires: new Map(), casts: [], warn: false, task: null };
+    const fight = { npc, ticks: 0, turns: 0, fires: new Map(), casts: [], warn: false, task: null, area, tile, avoid };
     fights.set(player, fight);
     // Keyed to the fight, not the player: plugins that cancel a player's tasks must not end it.
     fight.task = new (class extends Task {
@@ -208,5 +225,5 @@ module.exports = function createDamienFires(api) {
     return fight ? [...fight.fires.keys()] : [];
   }
 
-  return { start, stop, stampOut, reduceDamage, tick, firesFor };
+  return { start, stop, attackTurn, stampOut, reduceDamage, tick, firesFor };
 };

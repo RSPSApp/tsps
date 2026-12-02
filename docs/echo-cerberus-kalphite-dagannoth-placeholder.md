@@ -6,11 +6,8 @@ which EchoBosses dresses with its Echo appearance and Wiki combat profile for th
 instance only ([echo-bosses.md](echo-bosses.md)); ordinary definitions are never
 changed. This does not claim parity with the real Echo attack patterns.
 
-- Cerberus retains the normal opening triple attack, counted souls/lava cycle,
-  firewall and protection checks. Echo entry is available without a Slayer task;
-  declining the orb prompt still rechecks the normal task requirement. Souls,
-  projectiles and firewall belong to the private encounter. Echo death never
-  increments the ordinary Cerberus kill count.
+- Cerberus is no longer a placeholder: she fights as the Echo does
+  ([echo-cerberus.md](echo-cerberus.md)).
 - The Queen is no longer a placeholder: she fights as the Echo does
   ([echo-kalphite-queen.md](echo-kalphite-queen.md)).
 - The Echo Dagannoth Kings are no longer a placeholder: they fight as the Leagues V

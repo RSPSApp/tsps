@@ -303,7 +303,7 @@ test("water spell hits heal 60% of their damage", () => {
   assert.equal(heals.length, 0);
 });
 
-test("fire spell hits burn the target (1 a 4 ticks) and the burn bounces to two nearby targets", () => {
+test("a landed fire spell burns and bounces: the spell itself hits two neighbours, which burn but do not bounce on", (t) => {
   const { pacts, others } = cast("fireburnbounce", "talent_fire_spell_burn_bounce");
   const target = npc();
   const near = [npc(), npc(), npc()];
@@ -313,23 +313,54 @@ test("fire spell hits burn the target (1 a 4 ticks) and the burn bounces to two 
     queue.addPendingDamage = (hits) => splats.set(each, (splats.get(each) ?? 0) + hits.reduce((sum, hit) => sum + hit.getDamage(), 0));
   }
   pacts.getLocalNpcs = () => near;
-  const realCanAttack = core.CombatFactory.canAttackSecondaryTarget;
-  core.CombatFactory.canAttackSecondaryTarget = () => true;
-  try {
-    hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
-    ticks(4);
-    assert.equal(splats.get(target), 1, "the burn's first tick");
-    assert.equal(near.filter((each) => splats.get(each) === 1).length, 2, "two bounced burns");
-    for (const other of others) {
-      const untouched = npc();
-      untouched.getCombat().getHitQueue().addPendingDamage = () => assert.fail("no burn");
-      other.getLocalNpcs = () => [];
-      hooks.onCombatHitResolved(landed(other, untouched, "FIRE_SURGE", 10));
-    }
-    ticks(4);
-  } finally {
-    core.CombatFactory.canAttackSecondaryTarget = realCanAttack;
+  const queued = [];
+  const shots = [];
+  t.mock.method(core.CombatFactory, "canAttackSecondaryTarget", () => true);
+  t.mock.method(core.CombatFactory, "addPendingHit", (hit) => queued.push(hit));
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () { shots.push(this); });
+  hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
+  assert.deepEqual(queued.map((hit) => near.indexOf(hit.getTarget())), [0, 1], "two neighbours");
+  for (const hit of queued) {
+    assert.equal(hit.getSpell(), spell("FIRE_SURGE"));
+    assert.equal(hit.getCombatType(), core.CombatType.MAGIC);
+    assert.equal(hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit), 2, "lands 2 ticks on, as the projectile does");
+    assert.equal(hit.getHandleAfterHitEffects(), true, "its impact or splash shows");
   }
+  assert.equal(pacts.getCombat().getCastSpell(), null, "the selected spell is put back");
+  assert.deepEqual(shots.map((shot) => shot.getTiming().endCycleOffset), [60, 60], "the spell's projectile to each");
+  ticks(4);
+  assert.equal(splats.get(target), 1, "the burn's first tick");
+  // A bounce lands: it burns its target and goes no further.
+  hooks.onCombatHitResolved({ attacker: pacts, target: near[0], hit: Object.assign(queued[0], { isAccurate: () => true }) });
+  assert.equal(queued.length, 2, "no bounce from a bounce");
+  ticks(4);
+  assert.equal(splats.get(near[0]), 1, "the bounced hit burns");
+  for (const other of others) {
+    const untouched = npc();
+    untouched.getCombat().getHitQueue().addPendingDamage = () => assert.fail("no burn");
+    other.getLocalNpcs = () => [];
+    hooks.onCombatHitResolved(landed(other, untouched, "FIRE_SURGE", 10));
+  }
+  assert.equal(queued.length, 2);
+  ticks(4);
+});
+
+test("the bounce reaches the recorded offsets in a multi area, by the real attack rules (rsprox 4086)", (t) => {
+  const { pacts } = cast("firebouncereal", "talent_fire_spell_burn_bounce");
+  const at = (x, y) => { const each = new NPC(HILL_GIANT, new Location(x, y, 0)); each.isRegistered = () => true; return each; };
+  // The primary's south-west tile, and targets at (-3, +2) and (0, +2) from it, as recorded.
+  const target = at(3200, 3900);
+  const near = [at(3197, 3902), at(3200, 3902), at(3200, 3910)];
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  for (const each of [target, ...near]) assert.ok(AreaManager.inMulti(each), "a multi area");
+  pacts.setLocation(new Location(3200, 3897, 0));
+  pacts.getLocalNpcs = () => near;
+  const queued = [];
+  t.mock.method(core.CombatFactory, "addPendingHit", (hit) => queued.push(hit));
+  t.mock.method(core.Projectile.prototype, "sendProjectile", () => {});
+  hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
+  assert.deepEqual(queued.map((hit) => near.indexOf(hit.getTarget())), [0, 1], "the two recorded offsets, not the far one");
+  ticks(4);
 });
 
 test("earth spell hits lower the target's Defence and Magic by 2", () => {

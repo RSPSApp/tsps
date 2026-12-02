@@ -33,7 +33,8 @@ let tables = null;
 function data() {
   if (tables) return tables;
   const { ItemIds: I, Animation } = Shared.getCore();
-  const { leather, combine } = Shared.DATA;
+  const { leather, combine, leatherKeyOnly = [] } = Shared.DATA;
+  const keyOnly = new Set(leatherKeyOnly);
   // Each recipe's `needs` is every material one item takes: the keyed one, then its `materials`.
   const needle = (materialId) => (recipe) => ({
     ...recipe,
@@ -41,11 +42,15 @@ function data() {
     needs: [[materialId, recipe.leather], ...(recipe.materials ?? []).map(([name, amount]) => [Shared.itemId(name), amount])],
   });
   // A needle on any material a menu's recipes take opens that menu (bark or fine cloth for splitbark).
+  // A key-only group (mixed hide) is opened by its keyed material alone; its furs belong to the
+  // Hunters' Guild pouches.
   const byMaterial = new Map();
   for (const [material, recipes] of Object.entries(leather)) {
     if (material === "$comment") continue;
     const materialId = Shared.itemId(material);
     const menu = recipes.map(needle(materialId));
+    byMaterial.set(materialId, menu);
+    if (keyOnly.has(material)) continue;
     for (const id of new Set(menu.flatMap((recipe) => recipe.needs.map(([needId]) => needId)))) byMaterial.set(id, menu);
   }
   return tables = {
@@ -71,9 +76,20 @@ function hasLeatherMaterials(player, recipe, needleId) {
     recipe.needs.every(([id, amount]) => inventory.getAmount(id) >= amount);
 }
 
-/** The most items the menu offers: the fewest carried of the materials its recipes take (the leather carried, for leather). */
+/**
+ * The most items the menu offers. When every recipe takes the same materials (leather, dragonhide,
+ * splitbark), it is the fewest carried of those materials. When the recipes take different
+ * materials (mixed hide's four furs), it is the most any one recipe could make, so a player
+ * carrying one fur type still gets a full batch; `startMaking`'s own check stops each piece.
+ */
 function menuMaximum(player, recipes) {
   const inventory = player.getInventory();
+  const materialSet = (recipe) => recipe.needs.map(([id]) => id).sort().join(",");
+  if (new Set(recipes.map(materialSet)).size > 1) {
+    return Math.max(0, ...recipes.map((recipe) => Math.min(
+      ...recipe.needs.map(([id, amount]) => Math.floor(inventory.getAmount(id) / amount)),
+    )));
+  }
   const materials = new Set(recipes.flatMap((recipe) => recipe.needs.map(([id]) => id)));
   return Math.min(...[...materials].map((id) => inventory.getAmount(id)));
 }

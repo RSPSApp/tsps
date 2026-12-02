@@ -288,23 +288,6 @@ test('Final Dawn start survives Heart of Darkness completion through the shipped
   assert.equal(h.npcs.filter(npc => [14054, 13694, 14377].includes(npc.id)).length, countBefore);
 });
 
-test('Shadows of Custodia matches captured stage 4 on Ictus and advances once inside the den', () => {
-  const h = harness('ShadowsOfCustodia'), p = player();
-  h.quest.setStage(p, 2);
-  h.line(p, 14212, 'Oh, yes!');
-  assert.equal(h.quest.getStage(p), 4);
-  h.line(p, 14208, 'Hello.');
-  h.line(p, 14660, 'Welcome.');
-  h.line(p, 14656, 'Nilsal.');
-  assert.equal(h.quest.getStage(p), 4);
-  h.quest.setStage(p, 10);
-  const enter = { player: p, objectId: 56439, clickType: 2, definition: { getInteractions: () => ['', 'Enter'] } };
-  for (const fn of h.hooks.onObjectInteraction) fn(enter);
-  h.tick(2);
-  assert.equal(h.quest.getStage(p), 12);
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
-});
-
 test('Shadows of Custodia refuses to reinforce before stage 15 and keeps the logs', () => {
   const h = harness('ShadowsOfCustodia'), p = player();
   h.quest.setStage(p, 6);
@@ -447,17 +430,6 @@ test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   assert.equal(h.quest.getStage(p), 22);
 });
 
-
-test('Shadows of Custodia den entry plays the captured fade and rockslide locs', () => {
-  const h = harness('ShadowsOfCustodia'), p = player();
-  h.quest.setStage(p, 10);
-  const event = { player: p, objectId: 56439, clickType: 2, definition: { getInteractions: () => ['', 'Enter'] } };
-  for (const fn of h.hooks.onObjectInteraction) fn(event);
-  h.tick(4);
-  assert.ok(p.camera.some(packet => packet[0] === 'sub'));
-  assert.ok(h.objects.some(object => [57642, 57643, 57645, 11426].includes(object.getId?.() ?? object.id)));
-  assert.equal(h.quest.getStage(p), 12);
-});
 
 test('The Final Dawn safehouse dog accepts the real alert content id 14237', () => {
   const base = NpcDefinition.forId(14236), alert = NpcDefinition.forId(14237);

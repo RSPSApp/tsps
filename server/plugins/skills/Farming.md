@@ -58,7 +58,8 @@ five-minute first stage, after which it rejoins the 40-minute tree grid. A
 diseased crop pauses for the next slower growth cycle (for example, a herb
 stops for 40 minutes), not twice its normal cycle.
 
-`pluginConfig` `"Farming:growthMultiplier"` (default 1, OSRS's speed) divides
+`pluginConfig` `"Farming:growthMultiplier"` (default 1, OSRS's speed; a Grid
+Master world asks its mode for 5 through `farming:growth-rate`) divides
 every crop cycle, regrowth (bushes, fruit trees, cacti..., a willow's branches),
 the anima's lifetime and a watered seedling's wait by that number, on the same
 grid and offset. Weeds, compost bins and Tithe Farm keep their speed. A farm
@@ -515,29 +516,21 @@ cycles. [RSProx R3282](https://rsprox.net/download/3282) · [RSProx R1695](https
   already poisoned or under antipoison. These observations cannot isolate a
   per-hit chance.
 
-The quest and Echo fights share the same attack controller. R1695 also shows
+The quest fight shares the same attack controller. R1695 also shows
 quest-specific projectiles 1964 and 1967 and spotanim 1968. They are a lead for
-separate quest work. The captures supply no Echo-specific evidence.
+separate quest work.
 
-# Leagues VI Echo Hespori placeholder
+# Leagues VI Echo Hespori
 
-The orb's Echo branch starts a seedless private fight without accessing the
-ordinary patch's growth, harvest XP, planted seed or pending crop rewards. It
-reuses the normal Hespori combat controller (four flowers, proportional HP phases,
-double ranged spores, magic wave, normal prayer caps and vines). Its separate Echo
-profile supplies 900 HP and magic maximum 52. The Wiki does not specify a ranged
-cap applicable to this placeholder; the normal ranged maximum 8 remains. Echo
-special mechanics are deliberately unimplemented (docs/echo-bosses.md).
-
-Completion routes normal-table and Echo rewards through the central Echo service
-into a separately saved `farming:echo-hespori-loot` harvest. Clearing the patch in
-the Echo instance collects those rewards; full inventories retain them and a
-later Echo entry restores the harvest without spawning or rewarding another boss.
-Only the private client's patch appearance changes. No Farming XP, ordinary
-Hespori KC/PB/Combat Achievement, crop mutation, or Arno retrieval replacement is
-performed. Death uses ordinary death handling and preserves existing Arno items.
-Departure/logout/death/shutdown cancel actors, vines and pending hits; reconnect
-recovers outside. The private harvest remains saved until collected.
+The orb's Yes resets the player's Hespori patch (Wiki: any seed planted is lost) and
+starts the Echo in a private copy of the cave: `EchoHespori.Farming.js` runs its own
+fight (6-tick spores and magic, the quarter vine wave, fourteen praying flowers at
+75/50/25%), while this file keeps the entrance, the kill and the harvest. At the kill
+the player returns to the cave and the patch holds the harvest (the normal table's
+roll and any nature's recurve), cleared as a normal Hespori's is but without Farming
+experience. A harvest saved apart by the earlier placeholder (`farming:echo-hespori-loot`)
+moves into the patch at the next login. Deaths go to Arno as in the normal fight.
+Facts, sources and recorded differences: docs/echo-hespori.md.
 
 Source: [Echo Hespori](https://oldschool.runescape.wiki/w/Hespori_(Echo)).
 

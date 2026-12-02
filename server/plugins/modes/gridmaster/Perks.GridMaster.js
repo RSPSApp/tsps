@@ -19,7 +19,7 @@ function has(player, key) {
 
 /** `potions:dose`: asked before a dose is taken from the potion. */
 function keepDose(dose) {
-  if (!has(dose.player, "bottomless-brew") || perks.bottomlessBrew.consumed.some((name) => dose.name.toLowerCase().startsWith(name))) return;
+  if (dose.sipped === false || !has(dose.player, "bottomless-brew") || perks.bottomlessBrew.consumed.some((name) => dose.name.toLowerCase().startsWith(name))) return;
   dose.keep = true;
   dose.keptLine = Common.message("potionKept");
 }

@@ -2238,7 +2238,7 @@ function handlePotionDrink(player, itemId, slot) {
   const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
   // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
   // that then stands in for the doses left.
-  const dose = { player, itemId, name: entry.potion.name, keep: false, keptLine: null };
+  const dose = { player, itemId, name: entry.potion.name, sipped: entry.potion.sipped !== false, keep: false, keptLine: null };
   pluginApi.emitCustomEvent("potions:dose", dose);
   if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading

@@ -97,6 +97,10 @@ test("Bottomless Brew keeps a dose, but not of the Wiki's exceptions or without 
   const ask = (player, name) => { const dose = { player, name, keep: false }; Perks.keepDose(dose); return dose.keep; };
   assert.equal(ask(claimed("Bottomless Brew"), "Saradomin brew"), true);
   assert.equal(ask(claimed("Bottomless Brew"), "Guthix rest"), false);
+  // Drinks (ales, tea, rum) are not sipped doses: the brew keeps only the potions (Wiki: Bottomless Brew).
+  const drink = { player: claimed("Bottomless Brew"), name: "Asgarnian ale", sipped: false, keep: false };
+  Perks.keepDose(drink);
+  assert.equal(drink.keep, false, "a drink keeps no dose");
   assert.equal(ask(claimed(), "Saradomin brew"), false);
   const dose = { player: claimed("Bottomless Brew"), name: "Super restore", keep: false };
   Perks.keepDose(dose);

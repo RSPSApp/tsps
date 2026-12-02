@@ -120,7 +120,7 @@ function confirmBind(player, scroll, picked, skills) {
       if (Number(option) === 1) bind(player, scroll, skills);
       else openMenu(player, scroll, picked);
     },
-  }, "Yes!", "No.").setTitle(Common.message("confirmBind", { skills: skills.join(", ") }));
+  }, "Yes!", "No.").setTitle(Common.message("confirmBind", { skills: skills.map(label).join(", ") }));
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(confirm));
 }
 

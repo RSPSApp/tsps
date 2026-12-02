@@ -112,6 +112,7 @@ test("reading picks three skills from the recorded menus, then binds with the un
   assert.equal(player.held.size, 3, "not bound before the confirmation");
   const confirm = player.shown.at(-1).find((dialogue) => dialogue instanceof OptionDialogue && /bind/.test(dialogue.getTitle()));
   assert.ok(confirm, "the bind confirmation is shown");
+  assert.equal(confirm.getTitle(), "Are you sure you want to bind<br>Thieving, Slayer, Hunter?", "the client's skill names, not the enum's");
   confirm.execute(1);
   assert.equal(player.held.size, 2);
   assert.deepEqual(sounds, [4215, 4211, 4213, 4212]);

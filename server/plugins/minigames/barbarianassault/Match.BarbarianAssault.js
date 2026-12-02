@@ -402,7 +402,7 @@ class BarbarianAssaultMatch {
 
   dropEgg(npc) {
     const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation());
+    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation(), { public: true });
   }
 
   processOnce() {
@@ -569,7 +569,7 @@ class BarbarianAssaultMatch {
     if (!this.queen || this.queen.getHitpoints() <= 0) return;
     if (this.elapsedTicks >= this.queenNextEgg) {
       this.queenNextEgg = this.elapsedTicks + data.QUEEN_EGG_TICKS;
-      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
+      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()), { public: true });
     }
     if (this.queenSpawned && this.elapsedTicks >= this.queenNextSpawn) {
       this.queenNextSpawn = this.elapsedTicks + 25;

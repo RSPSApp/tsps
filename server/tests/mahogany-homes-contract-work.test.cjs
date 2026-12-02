@@ -738,6 +738,59 @@ test("the homeowner's worklist uses an before Oak", (t) => {
     "I'd like an Oak small table built.", "I'd like an Oak shelf built."]);
 });
 
+// Wiki Transcript:Amy, "Subsequent dialogue" (issue 7135: the conversation never reached the reward shop).
+test("Amy's later Talk-to opens the reward shop and follows the contract, completions and cape", (t) => {
+  const { p } = actor(t), jeff = homeFor("Jeff");
+  const amy = core.CacheDefinitions.getNpcId("con_contractor");
+  const shop = core.CacheDefinitions.getInterfaceId("construction_contract_shop");
+  const menu = () => {
+    npcClick(p, amy, "Talk-to");
+    assert.deepEqual(drain(p), ["Hey I'm Amy, how may I help you?"]);
+    return prompt(p).options;
+  };
+  const [ASK, CURRENT, SHOP, COMPANY, CAPE, NOTHING] = ["I'd like a construction contract.", "What's my current contract?",
+    "Could I see the reward shop?", "How is the company doing?", "Why don't you have a construction cape?", "Nothing, never mind."];
+
+  assert.deepEqual(menu(), [ASK, SHOP, COMPANY, NOTHING]);
+  pick(p, 1);
+  assert.deepEqual(drain(p), [ASK, "What kind of contract would you like?"]);
+  assert.equal(prompt(p).options[0], "Beginner Contract");
+
+  menu();
+  pick(p, 3);
+  assert.deepEqual(drain(p), [COMPANY, "Pretty good, we've only opened up recently and already have 12 clients!",
+    "These clients are quite indecisive about what they want their houses to look like though, I'm not complaining.",
+    "I'm glad you're doing well!", "Thanks."]);
+  p.setAttribute("construction:contracts-completed", 1);
+  menu();
+  pick(p, 3);
+  assert.equal(drain(p)[4], "Very bizarre.");
+
+  seedContract(p, { home: jeff.key, tier: 0, states: { 3: 3 } });
+  for (const cape of [core.ItemIdentifiers.CONSTRUCT_CAPE, core.ItemIdentifiers.CONSTRUCT_CAPE_T_]) {
+    p.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(cape, 1));
+    assert.deepEqual(menu(), [CURRENT, SHOP, COMPANY, CAPE, NOTHING]);
+  }
+  pick(p, 4);
+  assert.equal(drain(p).length, 6);
+  menu();
+  pick(p, 1);
+  assert.match(drain(p)[1], /^You're currently on a <col=ff0000>Beginner Contract/);
+  menu();
+  pick(p, 5);
+  assert.deepEqual(drain(p), [NOTHING]);
+
+  // A house is needed for a contract, not for the shop.
+  p.setAttribute("construction:carpenter-points", 400);
+  p.setAttribute("construction:house", { ...p.getAttribute("construction:house"), owned: false });
+  menu();
+  pick(p, 2);
+  assert.equal(p.getInterfaceId(), shop, "the conversation opens the reward shop");
+  PM.emitInterfaceActionClick({ player: p, buttonId: (shop << 16) | 6, action: 1, groupId: shop, childId: 6, slot: 4, handled: false });
+  assert.equal(p.getInventory().getAmount(core.CacheDefinitions.getObjId("plank_sack")), 1, "and its Confirm buys");
+  assert.equal(p.getAttribute("construction:carpenter-points"), 50);
+});
+
 // Recording 20261012T114410 t3726: the shop's prices ride inv 247; Confirm is child 6 at the entry's index.
 test("the reward shop sends its prices and confirms the selected entry", (t) => {
   const { p } = actor(t);

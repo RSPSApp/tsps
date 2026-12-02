@@ -34,7 +34,7 @@ const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
 
 const LEVEL_KINDS = new Set(["level", "any-level", "total-level", "base-level", "combat-level"]);
-const CA_KINDS = new Set(["ca-tier", "ca-count", "ca-bosses", "ca-boss"]);
+const CA_KINDS = new Set(["ca-tier", "ca-count", "ca-points", "ca-bosses", "ca-boss"]);
 /** League type -> { kills: Map(lower-cased npc name -> tasks), levels: tasks, quests: Map(plain quest name -> tasks) }. */
 const index = new Map();
 /** Player -> task id -> this tick's kill credit { tick, deaths, events, credited }. */
@@ -191,7 +191,7 @@ function checkAchievements(player) {
   const tasks = entry.achievements;
   if (!tasks.length) return;
   const done = new Set(Common.completedIds(player));
-  const summary = { player, completed: 0, speed: 0, monsters: [] };
+  const summary = { player, completed: 0, speed: 0, points: 0, monsters: [] };
   Common.api.emitCustomEvent("combat-achievements:summary", summary);
   const finished = new Set((summary.monsters ?? []).map(monsterKey));
   for (const task of tasks) {
@@ -204,6 +204,8 @@ function checkAchievements(player) {
       reached = query.unlocked === true;
     } else if (trigger.kind === "ca-count") {
       reached = (trigger.type === "speed" ? summary.speed : summary.completed) >= trigger.count;
+    } else if (trigger.kind === "ca-points") {
+      reached = (summary.points ?? 0) >= trigger.points;
     } else if (trigger.kind === "ca-bosses") {
       reached = finished.size >= trigger.count;
     } else if (trigger.kind === "ca-boss") {

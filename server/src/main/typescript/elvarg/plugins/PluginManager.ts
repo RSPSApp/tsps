@@ -772,6 +772,9 @@ export class PluginManager {
     }
     const membersWorld = isMembersWorld();
     let membersOnlyCount = 0;
+    const kept = new Set((membersWorld ? [] : candidates.flatMap((candidate) => candidate.plugin.freeWorldPlugins?.(
+      <T>(key: string, defaultValue?: T) => PluginManager.getPluginConfig<T>(key, defaultValue),
+    ) ?? [])).map((name) => normalizePluginName(name)));
     const toLoad = candidates.filter((candidate) => {
         // The exported name wins over the filename when they differ.
         const enabled = resolvePluginEnabled(
@@ -786,7 +789,7 @@ export class PluginManager {
           return false;
         }
         // Members content stays unloaded on a free-to-play world.
-        if (!membersWorld && candidate.plugin.members === true) {
+        if (!membersWorld && candidate.plugin.members === true && !kept.has(normalizePluginName(candidate.pluginName))) {
           membersOnlyCount++;
           return false;
         }

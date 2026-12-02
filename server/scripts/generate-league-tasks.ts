@@ -504,7 +504,7 @@ const MINIGAME_COMPLETIONS: Array<[RegExp, string[]]> = [
   [/^Complete Tombs of Amascut on normal or Expert(?: \d+ times)?$/i, ["Tombs of Amascut", "XM: Tombs of Amascut"]],
   [/^Defeat the Moons of Peril(?: \d+ times)?$/i, ["Moons of Peril"]],
   [/^Defeat the Royal Titans(?: \d+ times)?$/i, ["Royal Titans"]],
-  [/^Help the pyromancers defeat the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
+  [/^Help the pyromancers (?:defeat|subdue) the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
   [/^Defeat the Doom of Mokhaiotl at any delve level$/i, ["Doom of Mokhaiotl"]],
   [/^Loot a Chest \(Barrows\) once$/i, ["Barrows"]],
 ];
@@ -1304,7 +1304,8 @@ function combatTrigger(name: string, description: string, names: Names): Trigger
 function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = ""): { trigger?: Trigger; unmapped?: string } {
   const { npcs, quests, items, homes } = names;
   // "Successfully Cut a Red Topaz" is cutting one.
-  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase());
+  // "10 Skotizo Kills", "1 Tempoross Kill" are the kill tasks "Kill 10 Skotizo" (the description names the place or the minigame verb).
+  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase()).replace(/^(\d+) (.+?) Kills?$/i, "Kill $1 $2");
   let description = withoutRestatement(name, rawDescription);
   let match: RegExpExecArray | null;
   if ((match = /^Reach Level (\d+) ([A-Za-z]+)$/.exec(name)) && SKILLS[match[2].toLowerCase()]) {
@@ -1350,7 +1351,7 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   }
   // "Help the Spirit Anglers defeat Tempoross": Tempoross subdued (the minigame's tempoross:subdued;
   // no NPC dies).
-  if ((match = /^Help the Spirit Anglers defeat Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
+  if ((match = /^Help the Spirit Anglers (?:defeat|subdue) (?:the )?Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
     return { trigger: { kind: "tempoross", count: match[1] ? Number(match[1]) : 1 } };
   }
   // A key chest opened ("Open 15 of either Larran's Small Chest or Larran's Big Chest").
@@ -1809,15 +1810,19 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // plugin's crop types) or of that crop, in the place that follows. A cactus is only grown in the
   // special patches and a redwood in the Farming Guild, so those places say nothing more.
   if (/^Check the health of /i.test(description)) {
+    // The three places with no bounds of their own are each the one league area holding that crop's
+    // patch there: Karamja for calquats (not Kastori or the Summer Shore), the Desert for Al Kharid's
+    // cactus patch (not the Farming Guild's), Misthalin for Fossil Island's hardwood patches (not the
+    // Locus Oasis or Anglers' Retreat). Any other unknown place leaves the row untriggered.
+    const areas: Record<string, string> = { "on karamja": "karamja", "in al kharid": "kharidian_desert", "on fossil island": "misthalin" };
     const spot = placeOf(description.replace(/\.$/, ""));
-    const said = spot.text.replace(/^Check the health of /i, "");
+    const where = / (on Karamja|in Al Kharid|on Fossil Island)$/i.exec(spot.text);
+    const said = (where ? spot.text.slice(0, where.index) : spot.text).replace(/^Check the health of /i, "");
     const count = Number(/^(\d+) /.exec(said)?.[1] ?? 1);
     const kind = said
       .replace(/^(?:any |an? |\d+ )/i, "").replace(/\.$/, "")
       .replace(/\s+in (?:Special patches|the Farming Guild)$/i, "")
-      // Only the places that say nothing more are dropped: potato cacti and calquats grow nowhere else, and
-      // Fossil Island holds the mahoganies' own patches. Any other unknown place leaves the row untriggered.
-      .replace(/\s+you've grown(?:\s+in Al Kharid|\s+on Karamja|\s+on Fossil Island)?$/i, "").replace(/\s+after growing one$/i, "")
+      .replace(/\s+you've grown$/i, "").replace(/\s+after growing one$/i, "")
       .replace(/\s*\(Farming\)/i, "").toLowerCase().trim();
     const types: Record<string, string> = {
       "fruit tree": "FRUIT_TREE", "tree patch": "TREE", "calquat tree": "CALQUAT", "crystal trees": "CRYSTAL_TREE",
@@ -1829,6 +1834,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     if (trigger) {
       // A redwood is only grown in the Farming Guild, so that place says nothing more.
       if (spot.place && spot.place !== "farming-guild") trigger.place = spot.place;
+      // A plain cactus needs no area: the Wiki's note on it lets any patch count.
+      if (where && kind !== "cactus") trigger.area = AREA_IDS.get(areas[where[1].toLowerCase()])!;
       return { trigger };
     }
     return {};

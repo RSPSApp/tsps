@@ -66,7 +66,7 @@ function attack(arena) {
 
 function series(fight, focus) {
   const { maxHits } = Common.data.attack;
-  const state = { landing: true, first: true };
+  const state = { landing: true, first: true, thirdHealBlocked: false };
   fight.offGlyphDamage = 0;
   chip(fight);
   maxHits.forEach((maxHit, index) => {
@@ -85,6 +85,9 @@ function chip(fight) {
 function landHit(fight, focus, index, maxHit, state) {
   const { player, arena } = fight;
   if (fight.ended || fight.killed || !Common.alive(player) || !arena.fights.has(player)) return;
+  // A step under Blood Moon during the combo breaks the final siphon. The hit
+  // still rolls normally; leaving the glyph is not damage immunity.
+  if (fight.moon === "blood" && underMoon(fight)) state.thirdHealBlocked = true;
   burnOffGlyph(fight, focus);
   if (!state.landing) {
     miss(player);
@@ -100,7 +103,13 @@ function landHit(fight, focus, index, maxHit, state) {
     player.getPacketSender().sendMessage(arena.spec.attack.message);
   }
   Curses.add(fight, Common.data.curses.stacks[index] ?? 0);
-  if (fight.moon === "blood") bloodHeal(fight, index, damage);
+  if (fight.moon === "blood" && !(index === 2 && state.thirdHealBlocked)) bloodHeal(fight, index, damage);
+}
+
+function underMoon(fight) {
+  const at = fight.player.getLocation(), npc = fight.arena.npc, base = npc.getLocation(), size = npc.getSize();
+  return at.getZ() === base.getZ() && at.getX() >= base.getX() && at.getX() < base.getX() + size &&
+    at.getY() >= base.getY() && at.getY() < base.getY() + size;
 }
 
 /** The Blood Moon's thirst: 1x, 2x, then 30-50 (Wiki), each drawn from the player (capture). */

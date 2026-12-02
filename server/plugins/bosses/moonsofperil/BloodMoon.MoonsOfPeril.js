@@ -9,7 +9,7 @@
  *   safe glyph glows. 3: "You suddenly feel drained..." - up to 15 damage, which heals the Moon.
  * - 7, then every 6 (seven times): blood pools on the ring next to the Moon, gone after 5 ticks;
  *   up to 6, healing the Moon twice that. 10, then every 6: the jaguars strike the two tiles in
- *   front of them; up to 9, healing the Moon three times that.
+ *   front of them, with damage after the following tick's movement; up to 9, healing the Moon three times that.
  * - Hitting the jaguar by the safe glyph gives back the sapped hitpoints (Wiki: up to 25); "This
  *   jaguar doesn't possess any of your blood!" once none is left, or on any other jaguar.
  * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
@@ -49,6 +49,7 @@ function jaguarsStart(fight, offset) {
   fight.state.jaguars = [];
   fight.state.pools = [];
   fight.state.poolWaves = 0;
+  fight.state.jaguarImpacts = [];
   Common.varbit(fight.player, "focus", fight.state.safe);
   Common.varbit(fight.player, "sapped", sapped);
   // Joined part-way: what has already happened is set up at once.
@@ -135,15 +136,27 @@ function tickPools(fight) {
 function strike(fight) {
   const s = spec();
   Common.sounds(fight.player, s.strikeSounds);
-  const here = Pieces.playerOffset(fight);
-  let struck = false;
   for (const jaguar of fight.state.jaguars ?? []) {
     if (jaguar.npc?.isRegistered?.()) Common.animate(jaguar.npc, s.strikeAnim);
-    if (!struck && jaguar.front.some((tile) => sameTile(tile, here))) struck = true;
   }
-  if (!struck) return;
-  const dealt = fight.hurt(Common.randomInt(1, s.strikeMax));
-  fight.heal(dealt * s.strikeHeal);
+  fight.state.jaguarImpacts.push(Common.core.World.getProcessCycle() + 1);
+}
+
+/** Resolve the cleave after next tick's input and movement, not before the dodge. */
+function jaguarImpacts(fight) {
+  const pending = fight.state.jaguarImpacts;
+  if (!pending?.length) return;
+  const now = Common.core.World.getProcessCycle();
+  const due = pending.filter(cycle => cycle <= now);
+  fight.state.jaguarImpacts = pending.filter(cycle => cycle > now);
+  if (fight.ended || fight.killed || !Common.alive(fight.player) || fight.state.retreated) return;
+  const here = Pieces.playerOffset(fight);
+  for (const cycle of due) {
+    const struck = fight.state.jaguars?.some(jaguar => jaguar.npc?.isRegistered?.() && jaguar.front.some(tile => sameTile(tile, here)));
+    if (!struck) continue;
+    const dealt = fight.hurt(Common.randomInt(1, spec().strikeMax));
+    fight.heal(dealt * spec().strikeHeal);
+  }
 }
 
 function dropSigils(fight) {
@@ -166,6 +179,7 @@ function retreat(fight) {
 }
 
 function jaguarsStop(fight) {
+  fight.state.jaguarImpacts = [];
   Pieces.clear(fight);
   if (fight.player.isRegistered()) Common.varbit(fight.player, "sapped", 0);
 }
@@ -317,7 +331,7 @@ function onHit({ npc, hit }) {
 }
 
 module.exports = function attachBloodMoon(api) {
-  Cycle.registerSpecial("jaguars", { name: "jaguars", start: jaguarsStart, tick: jaguarsTick, stop: jaguarsStop, shared: jaguarsShared });
+  Cycle.registerSpecial("jaguars", { name: "jaguars", start: jaguarsStart, tick: jaguarsTick, stop: jaguarsStop, shared: jaguarsShared, afterMovement: jaguarImpacts });
   Cycle.registerSpecial("rain", { name: "rain", start: rainStart, tick: rainTick, stop: rainStop, shared: rainShared, landing: rainLanding });
   api.onNpcHitModify(onHit);
 };

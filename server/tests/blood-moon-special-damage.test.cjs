@@ -70,13 +70,14 @@ test("jaguars strike six times, then retreat without an extra seventh attack",t=
   const special=bloodSpecial(t,arena,"jaguars");
   const spec=Common.data.specials.jaguars;
   player.setLocation(Common.tileAt("blood",spec.jaguars[0].front[0]));
-  let offset=0;
+  let offset=0,cycle=Common.core.World.getProcessCycle();
+  t.mock.method(Common.core.World,"getProcessCycle",()=>cycle);
   const hurts=[],heals=[];
   t.mock.method(fight,"hurt",amount=>{hurts.push(offset);return amount;});
   t.mock.method(fight,"heal",amount=>heals.push(amount));
   fight.startSpecial(special,0);
-  for(offset=0;offset<=spec.remove;offset++)fight.tickSpecial(special,offset);
-  assert.deepEqual(hurts.filter(t=>t>=spec.strikeFirst),[10,16,22,28,34,40]);
+  for(offset=0;offset<=spec.remove;offset++){cycle++;fight.tickSpecial(special,offset);special.afterMovement(fight);}
+  assert.deepEqual(hurts.filter(t=>t>=spec.strikeFirst),[11,17,23,29,35,41]);
   assert.ok(hurts.includes(3),"initial sap remains intact");
   assert.equal(fight.state.jaguars.length,0);
 });
@@ -126,4 +127,46 @@ test("walking onto an already exploded pool does not trigger late damage",t=>{
   f.player.setLocation(Common.tileAt("blood",f.target));
   f.tick(f.spec.poolsFrom+f.spec.despawnAge);
   assert.deepEqual(f.hits,[]);
+});
+
+
+for(const dodge of [false,true])test(`jaguar impact checks post-movement position: dodge=${dodge}`,t=>{
+  const {fight,arena,player}=enter(t),special=bloodSpecial(t,arena,"jaguars"),spec=Common.data.specials.jaguars;
+  let cycle=1000; t.mock.method(core.World,"getProcessCycle",()=>cycle);
+  const front=spec.jaguars[0].front[0];
+  player.setLocation(Common.tileAt("blood",front));
+  const hits=[];t.mock.method(fight,"hurt",amount=>{hits.push(amount);return amount;});t.mock.method(fight,"heal",()=>{});
+  fight.startSpecial(special,10);fight.tickSpecial(special,10);special.afterMovement(fight);
+  assert.equal(hits.length,0,"animation does not deal damage immediately");
+  cycle++;
+  if(dodge){player.getMovementQueue().requestWalk(Common.tileAt("blood",[front[0],front[1]+1]));player.getMovementQueue().process();}
+  require("../dist/game/model/areas/AreaManager").AreaManager.process(player);
+  assert.equal(hits.length,dodge?0:1,"real area processing resolves impact after movement");
+});
+
+test("stopping the jaguar phase cancels its pending cleave",t=>{
+  const {fight,arena,player}=enter(t),special=bloodSpecial(t,arena,"jaguars");
+  let cycle=1000;t.mock.method(core.World,"getProcessCycle",()=>cycle);
+  player.setLocation(Common.tileAt("blood",Common.data.specials.jaguars.jaguars[0].front[0]));
+  const hits=[];t.mock.method(fight,"hurt",amount=>hits.push(amount));
+  fight.startSpecial(special,10);fight.tickSpecial(special,10);fight.stopSpecial();cycle++;
+  special.afterMovement(fight);assert.equal(hits.length,0);
+});
+
+for(const movement of ["stay","under","outside"])test(`third blood siphon with movement=${movement}`,t=>{
+  const {fight,arena,player}=enter(t),Attacks=require("../plugins/bosses/moonsofperil/Attacks.MoonsOfPeril");
+  let cycle=2000;t.mock.method(core.World,"getProcessCycle",()=>cycle);t.mock.method(Math,"random",()=>0.5);
+  t.mock.method(arena,"focus",()=>1);
+  player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS,99).setMaxLevel(core.Skill.HITPOINTS,99).setExperience(core.Skill.HITPOINTS,core.SkillManager.getExperienceForLevel(99));
+  const glyph=Common.tileAt("blood",Common.data.glyphs[1]);player.setLocation(glyph);
+  const heals=[];t.mock.method(fight,"heal",amount=>heals.push(amount));
+  Attacks.attack(arena);
+  for(let tick=1;tick<=3;tick++) {
+    cycle++;
+    if(tick===2&&movement!=="stay")player.setLocation(Common.tileAt("blood",movement==="under"?[2,2]:[-6,-6]));
+    if(tick===3)player.setLocation(glyph);
+    core.TaskManager.process();player.getCombat().getHitQueue().process(cycle);
+  }
+  assert.equal(heals.some(amount=>amount>=30),movement!=="under","only the step under suppresses the third heal");
+  assert.ok(player.getHitpoints()<99,"damage is not made immune by the manoeuvre");
 });

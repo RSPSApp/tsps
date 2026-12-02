@@ -824,6 +824,18 @@ export class NPC extends Mobile {
     }
 
     /** Owner-scoped spawns (quest instances) are only visible to their owner. */
+    private additionalObservers: ((player: Player) => boolean) | null = null;
+
+    /** Extra visual observers only; ownership still controls interactions and aggression. */
+    public setAdditionalObservers(predicate: ((player: Player) => boolean) | null): this {
+        this.additionalObservers = predicate;
+        return this;
+    }
+
+    public canBeObservedBy(player: Player): boolean {
+        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
+    }
+
     public isOwnerOnly(): boolean {
         return this.ownerOnly;
     }

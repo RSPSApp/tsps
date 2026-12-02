@@ -301,7 +301,10 @@ class Game {
         this.members[team].delete(player);
         continue;
       }
-      const pieces = scores[team] * 10 + Math.min(100, this.contributed(player));
+      // Content may raise the pieces of eight ("minigame:points").
+      const award = { player, minigame: "trouble-brewing", points: scores[team] * 10 + Math.min(100, this.contributed(player)) };
+      Common.api.emitCustomEvent("minigame:points", award);
+      const pieces = award.points;
       const total = (Number(player.getAttribute(Common.PIECES_ATTRIBUTE)) || 0) + pieces;
       player.setAttribute(Common.PIECES_ATTRIBUTE, total);
       Common.api.emitCustomEvent("trouble-brewing:completed", {

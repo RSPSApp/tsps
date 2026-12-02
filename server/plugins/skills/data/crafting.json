@@ -2,7 +2,7 @@
   "$comment": "Crafting recipes for plugins/skills/crafting/. Items are ItemIdentifiers names (generated from the cache). Levels, XP and materials: OSRS Wiki (Crafting and each item's page). Menus, timings, messages and the silver components: rsprox captures and cache scripts, see docs/crafting.md.",
   "source": "https://oldschool.runescape.wiki/w/Crafting",
   "leather": {
-    "$comment": "Material -> items a needle makes from it, in menu order. `made` completes 'You make ...'. `materials` is what else one item takes ([name, amount]); a needle on any of them opens the same menu. BARK is splitbark: OSRS Wiki (Splitbark armour and each piece's Creation table), in the order of Wizard Jalarast's menu (rsprox.net recording 3202, tick 2370).",
+    "$comment": "Material -> items a needle makes from it, in menu order. `made` completes 'You make ...'. `materials` is what else one item takes ([name, amount]); a needle on any of them opens the same menu, unless the material is named in leatherKeyOnly below. BARK is splitbark: OSRS Wiki (Splitbark armour and each piece's Creation table), in the order of Wizard Jalarast's menu (rsprox.net recording 3202, tick 2370). MIXED_HIDE_BASE is key-only because its furs are also the Hunters' Guild pouch materials.",
     "LEATHER": [
       {
         "item": "LEATHER_GLOVES",
@@ -62,6 +62,44 @@
         "level": 28,
         "xp": 35,
         "made": "a hard leather body"
+      }
+    ],
+    "MIXED_HIDE_BASE": [
+      {
+        "item": "MIXED_HIDE_TOP",
+        "leather": 1,
+        "level": 72,
+        "xp": 150,
+        "made": "a mixed hide top",
+        "materials": [["SUNLIGHT_ANTELOPE_FUR", 2]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_LEGS",
+        "leather": 1,
+        "level": 71,
+        "xp": 210,
+        "made": "a pair of mixed hide legs",
+        "materials": [["FOX_FUR", 3]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_BOOTS",
+        "leather": 1,
+        "level": 69,
+        "xp": 75,
+        "made": "a pair of mixed hide boots",
+        "materials": [["SUNLIGHT_ANTELOPE_FUR", 1]],
+        "members": true
+      },
+      {
+        "item": "MIXED_HIDE_CAPE",
+        "leather": 1,
+        "level": 68,
+        "xp": 62,
+        "made": "a mixed hide cape",
+        "materials": [["JAGUAR_FUR", 1]],
+        "members": true
       }
     ],
     "GREEN_DRAGON_LEATHER": [
@@ -355,6 +393,7 @@
       }
     ]
   },
+  "leatherKeyOnly": ["MIXED_HIDE_BASE"],
   "huntersPouches": {
     "$comment": "The Hunters' Guild pouches a needle sews from fur (Leather.Crafting.js): `fur` of the fur, `from` the closed pouch an upgrade turns into `item`. Levels and XP: OSRS Wiki (each pouch's page). No menu: the needle on the fur makes one, the animation at once and the pouch 2 ticks later (rsprox captures pyre-fur-and-smallpouch-1/-2, rev 242).",
     "recipes": [

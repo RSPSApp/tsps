@@ -90,7 +90,7 @@ function result(player, session, current) {
   Locs.swap(current, Common.locId(jungle.locs[found.stage + 1]), Common.data.hack.regrowTicks, Common.locId(jungle.locs[0]));
   Common.xp(player, "WOODCUTTING", jungle.xp);
   Common.advance(player, Common.data.progress.hacked);
-  Favour.gain(player, jungle.points, Common.data.hack.favourDelay);
+  Favour.earn(player, jungle.points, Common.data.hack.favourDelay);
   if (found.stage + 1 >= 4) {
     stop(player);
     Common.later(player, Common.data.hack.pause, () => player.sendMessage(Common.message("cutBack")));

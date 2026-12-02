@@ -81,40 +81,8 @@ const SCROLL_INTERFACE = 815;
 
 const REPORT = "a-death-in-the-family-talking-to-the-carnillean-guard-after-inspecting-the-crime-scene";
 const ASKED_AGAIN = "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family";
-/** The three findings, by the words their options start with, and the step this plugin ends each with. */
-const FINDINGS = [
-  { words: "The window", action: "secrets-of-the-north:reported-window" },
-  { words: "Ceril was", action: "secrets-of-the-north:reported-body" },
-  { words: "A hidden room", action: "secrets-of-the-north:reported-room" },
-];
-
-/**
- * The report's menu as live offers it (capture ticks 6097-6125): the three findings but the one just
- * given, "I have to go.", and "I think that's everything." first once all three are told.
- * osrsreboxed-db#180 exports it as one menu, which the runtime plays as it is. Until that export is
- * imported, the older one has the wiki's repeated menu merged into one with duplicate "same as above"
- * entries, and the menu is put together here from its answered options.
- */
-function reportMenu(steps, { allTold, last = null, lead = false }) {
-  const at = steps.findIndex((step) => step.type === "choice");
-  if (at < 0 || !steps[at].options.some((option) => option.steps?.[0]?.type === "jump")) return steps;
-  const answered = steps[at].options.filter((option) => option.steps?.[0]?.type !== "jump");
-  const answer = (words) => answered.find((option) => option.text.startsWith(words));
-  const plain = (option, extra = []) => ({
-    text: option.text,
-    steps: [...option.steps.filter((step) => step.type !== "jump"), ...extra],
-  });
-  const everything = answer("I think that's everything");
-  const options = [];
-  if (allTold && everything) options.push(plain(everything));
-  for (const finding of FINDINGS) {
-    const option = finding.action !== last && answer(finding.words);
-    if (option) options.push(plain(option, [{ type: "action", id: finding.action }]));
-  }
-  const leave = answer("I have to go");
-  if (leave) options.push(plain(leave));
-  return [...(lead ? steps.slice(0, at) : []), { type: "choice", options }];
-}
+/** The three findings in the guard's report menu, by the words their options start with. */
+const FINDINGS = ["The window", "Ceril was", "A hidden room"];
 
 /** Picked from the capture's order: five pin values, digits 1-5 in each of the six pins. */
 const randomCombination = () => {
@@ -158,7 +126,8 @@ module.exports = function createMansion(ctx) {
     if (at >= STAGE.COMPLETE) return "post-quest-talking-to-the-guard-post-quest";
     if (at >= STAGE.AFTERMATH) return "more-mahjarrat-more-problems-talking-to-the-guard";
     if (at >= STAGE.SCROLL) return "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-obtaining-the-dusty-scroll";
-    if (at >= STAGE.FAMILY) return null;
+    // Capture tick 6699: asked again before Claus has said anything.
+    if (at >= STAGE.FAMILY) return ASKED_AGAIN;
     if (at >= STAGE.INVESTIGATE) return "the-mysterious-benefactor-talking-to-the-carnillean-guard";
     if (at >= STAGE.CULT) return "on-the-trail-talking-to-the-carnillean-guard-after-the-conversation-with-evelot";
     if (at >= STAGE.BRIBE_ASKED) return "on-the-trail-talking-to-the-carnillean-guard-after-talking-to-the-barman";
@@ -185,27 +154,8 @@ module.exports = function createMansion(ctx) {
       ctx.play(player, npcId, "a-death-in-the-family-talking-to-the-carnillean-guard", afterYes);
       return true;
     }
-    const variant = guardVariant(player);
-    if (variant === REPORT) {
-      report(player, npcId, { lead: true });
-      return true;
-    }
-    if (variant === null) {
-      // Capture tick 6699: asked again before Claus has said anything. The export has it from #180 on.
-      if (!ctx.play(player, npcId, ASKED_AGAIN)) {
-        ctx.npcLine(player, npcId, "Hello there. If you wish to ask some questions, you'll find Lady Carnillean and "
-          + "Philipe just inside. There's also Claus, who's down in the kitchen.");
-      }
-      return true;
-    }
-    ctx.play(player, npcId, variant);
+    ctx.play(player, npcId, guardVariant(player));
     return true;
-  }
-
-  const allTold = (player) => (ctx.bits(player, ATTRIBUTE.TOLD) & TOLD.ALL) === TOLD.ALL;
-
-  function report(player, npcId, options) {
-    ctx.play(player, npcId, REPORT, (steps) => reportMenu(steps, { allTold: allTold(player), ...options }));
   }
 
   /**
@@ -213,14 +163,10 @@ module.exports = function createMansion(ctx) {
    * not the one just given (capture ticks 6097-6125), where the export's "other" would offer it too.
    */
   function reportMenuAgain(notice) {
-    const given = FINDINGS.some((finding) => notice.chosen?.startsWith(finding.words));
+    const given = FINDINGS.some((words) => notice.chosen?.startsWith(words));
     if (notice.npcId !== GUARD_UPSTAIRS || notice.via !== "other" || !given || !notice.options?.some((option) => option.text === notice.chosen)) return;
     notice.options = notice.options.filter((option) => option.text !== notice.chosen);
   }
-
-  /** After a finding is given, the menu again without it. */
-  const reported = Object.fromEntries(FINDINGS.map((finding) => [finding.action, ({ player, npcId }) =>
-    report(player, npcId ?? GUARD_UPSTAIRS, { last: finding.action })]));
 
   function startQuest(player) {
     if (stage(player) !== 0) return;
@@ -490,7 +436,6 @@ module.exports = function createMansion(ctx) {
   };
 
   const actions = {
-    ...reported,
     MFHufR: box, // the guard leans in
     "5BCL1h": box, // pleading look
     ZXfzS0: guardLeaves,

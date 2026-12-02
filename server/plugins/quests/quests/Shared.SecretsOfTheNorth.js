@@ -14,7 +14,7 @@ module.exports = function createShared(api) {
   const core = api.core;
   const {
     ActionDialogue, Animation, DialogueChainBuilder, DoubleItemStatementDialogue, GameObject, Graphic,
-    ItemStatementDialogue, Location, NpcDialogue, ObjectManager, PlayerDialogue, Projectile, StatementDialogue,
+    ItemStatementDialogue, Location, ObjectManager, PlayerDialogue, Projectile, StatementDialogue,
   } = core;
 
   const ctx = { api, core, PAGE, quest: null, sceneEnds: new Map() };
@@ -148,10 +148,6 @@ module.exports = function createShared(api) {
     chain(player, (index) => new PlayerDialogue(index, text), closeEntry(player, after));
   }
 
-  function npcLine(player, npcId, text, after) {
-    chain(player, (index) => new NpcDialogue(index, npcId, text), closeEntry(player, after));
-  }
-
   /** A transcript message live shows as a box (the runtime would only print it). */
   function asBox(event, ...items) {
     event.box = items.length ? { items } : { statement: true };
@@ -272,7 +268,7 @@ module.exports = function createShared(api) {
 
   Object.assign(ctx, {
     stage, setStage, advance, bits, addBits, has, give, take, freeSlots, isQuestComplete, sync, questLink,
-    play, box, hold, playerLine, npcLine, asBox,
+    play, box, hold, playerLine, asBox,
     source, isAt, sceneName, later, anim, spot, mapSpot, graphic, sound, music, projectile, flashLoc, sceneLoc,
     removeLoc, cinematic, cutsceneWalk, camera, forceWalk,
   });

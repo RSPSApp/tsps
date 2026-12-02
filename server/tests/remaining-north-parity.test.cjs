@@ -643,6 +643,9 @@ test('Khazard is summoned, the family question is allowed and the scroll sends t
   assert.equal(h.variant(), 'the-mysterious-benefactor-talking-to-the-carnillean-guard');
   h.line(p, "Go right ahead. Lady Carnillean and Philipe are just inside, and you'll find Claus down in the kitchen.");
   assert.equal(stageOf(h, p), STAGE.FAMILY);
+  h.talk(p, 'Guard', 12087);
+  assert.equal(h.variant(), 'the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family',
+    "asked again, the guard's captured line (tick 6699)");
   h.talk(p, 'Claus the Chef', 1199);
   assert.equal(h.variant(), 'the-mysterious-benefactor-talking-to-claus-the-chef');
   h.line(p, 'Well... I thought I saw this shadow in the room, just for a moment.');

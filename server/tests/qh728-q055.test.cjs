@@ -43,7 +43,8 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
     core: { ...core, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
-    getWorld: () => ({ getNpcs: () => npcs }),
+    // The world's NPC list is a MobileList: iterable, and searched with search().
+    getWorld: () => ({ getNpcs: () => Object.assign([...npcs], { search: (filter) => npcs.find(filter) ?? null }) }),
     persistAttribute: noop,
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     onNpcInteraction(name, actions) {
@@ -730,7 +731,9 @@ test('both HC endings keep their living cult contacts through the cult meeting i
     assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'SOTN never resurrects killed Alomone');
     if (side === 1) {
       assert.equal(h.dispatchNpc(p, live(N.ALOMONE)[0]).handled, true);
-      h.continueUntil(p, () => h.northQuest.getStage(p) === 34);
+      // Khazard summoned (34); the runtime reads a run of lines as it builds it, so the
+      // "not up for debate" line after his arrival can already have moved it on to 36.
+      h.continueUntil(p, () => h.northQuest.getStage(p) >= 34);
       p.manager.reset(); p.prompt = null;
       assert.equal(live(N.ALOMONE).length, 1);
     }

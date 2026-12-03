@@ -3596,3 +3596,24 @@ test("deed: redwood arrow shafts count a log a fletch, and a Spirit tree checked
   check();
   assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
 });
+
+test("hand-in and field deeds: real glasses to Osman, then the other content events", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const Juice = require("../plugins/minigames/SorceresssGarden.plugin.js")._test;
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 9), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), false, "nine in one go is not ten");
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 10), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), true);
+  for (const [event, payload, id] of [
+    ["world:picked", { plant: "Wheat", region: 11318 }, "pick-wheat-in-catherby"],
+    ["magic-carpets:arrived", { from: "pollnivneach-south", to: "sophanem" }, "take-a-carpet-ride-from-pollnivneach-to-sophanem"],
+    ["agility-dispenser:tickets-redeemed", { count: 50 }, "redeem-50-wilderness-agility-tickets"],
+    ["wyson:mole-claws-traded", { amount: 100 }, "turn-in-100-mole-claws-to-wyson-the-gardener"],
+  ]) {
+    PM.emitCustomEvent(event, { player, ...payload });
+    assert.equal(done(f, id), true, id);
+  }
+});

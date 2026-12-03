@@ -42,6 +42,7 @@ function wineRecipe(wine) {
     ingredients: [{ id: wine.grapesId, count: 1 }, { id: Common.gameval("obj", WATER), count: 1 }],
     returns: [],
     timing: WINE_TIMING,
+    kind: "wine",
   };
 }
 

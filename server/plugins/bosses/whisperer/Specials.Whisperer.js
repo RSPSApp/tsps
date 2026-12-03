@@ -298,11 +298,10 @@ function screechImpact(fight, special) {
     Common.damage(fight, fight.awakened?.screechDamage ?? 45, fight.awakened?.screechDamage ?? 45);
   for (const column of special.columns)
     if (column.active) {
-      const wear = fight.awakened?.columnDamage ?? 20;
+      const wear = 20; // Wiki: every screech, both modes
       column.hp -= wear;
       column.npc.setHitpoints(Math.max(0, column.hp));
-      if (wear)
-        column.npc.addTickHit(new Common.core.HitDamage(wear, Common.core.HitMask.RED));
+      column.npc.addTickHit(new Common.core.HitDamage(wear, Common.core.HitMask.RED));
       if (column === pending.cover || column.hp <= 0) {
         column.active = false;
         column.removeAt = special.age + 1;

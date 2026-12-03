@@ -254,6 +254,8 @@ function respawn(session) {
   Common.api.emitCustomEvent('boss-hud:hide', { player: session.player, fade: false, afterTicks: 0 });
 }
 function recover({ player }) {
+  const awakenedKills = Number(player.getAttribute(Common.AWAKENED_KILLS_ATTRIBUTE)) || 0;
+  if (awakenedKills > 0) player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, awakenedKills);
   if (player.getAttribute(Common.INSIDE_ATTRIBUTE) && !sessionOf(player)) {
     player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     player.moveTo(Common.location(Common.data.site.outside));

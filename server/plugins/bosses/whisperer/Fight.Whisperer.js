@@ -78,6 +78,9 @@ class Fight {
     return !this.over && !this.stopped && !this.session.ended && this.session.fight === this;
   }
   pattern(base = 'ranged') {
+    // Awakened enrage: magic first, switching every attack (Wiki).
+    if (this.enraged && this.awakened)
+      return [this.attacks % 2 ? 'ranged' : 'magic'];
     if (this.enraged)
       return [Math.floor(this.attacks / 2) % 2 ? 'magic' : 'ranged'];
     const other = base === 'magic' ? 'ranged' : 'magic';
@@ -214,7 +217,8 @@ class Fight {
       // This owner-only instance uses the captured fixed-lifetime tile projectile.
       this.player.getPacketSender().sendProjectile(Projectile.centreOf(this.boss), this.player.getLocation(), 0, geometry.arrivalCycles, Common.data.projectiles[style], geometry.startHeight, geometry.endHeight, this.player, geometry.launchDelay, geometry.angle, geometry.progress);
       this.at(geometry.impactTicks, () => this.impact(style), true);
-      if (this.enraged)
+      // Awakened sends its two or three every other attack (Wiki).
+      if (this.enraged && (!this.awakened || this.attacks % 2))
         this.spawnTentacles();
     }));
     if (!this.enraged)
@@ -345,7 +349,8 @@ class Fight {
     const x = p.getX(), y = p.getY();
     const plus = this.completed >= (this.awakened ? 4 : 2) && Common.random(0, 1);
     const directions = [[-4, -4], [0, -4], [4, -4], [4, 0], [4, 4], [0, 4], [-4, 4], [-4, 0]];
-    const offsets = this.enraged ? [directions[Common.random(0, 7)]] : plus ? [[0, -4], [4, 0], [0, 4], [-4, 0]] : [[-4, -4], [4, -4], [4, 4], [-4, 4]];
+    const enragedCount = this.awakened ? Common.random(2, 3) : 1, enragedFrom = this.enraged ? Common.random(0, 7) : 0;
+    const offsets = this.enraged ? Array.from({ length: enragedCount }, (_, i) => directions[(enragedFrom + i * 3) % 8]) : plus ? [[0, -4], [4, 0], [0, 4], [-4, 0]] : [[-4, -4], [4, -4], [4, 4], [-4, 4]];
     const wave = { hit: false };
     // Awakened: the X is seven tentacles around the player, the + six side by side (Wiki).
     const waveOffsets = !this.awakened || this.enraged ? offsets : plus ? [-3, -2, -1, 0, 1, 2].map(dx => [dx, -4]) : directions.slice(0, 7);
@@ -458,11 +463,12 @@ function beforeDeath(event) {
     fight.boss.getMovementQueue().reset();
     fight.clearTentacles();
     Specials.clear(fight);
-    fight.boss.setMaxHitpoints(140);
-    fight.boss.setHitpoints(140);
+    const restored = fight.awakened?.enrageHitpoints ?? 140;
+    fight.boss.setMaxHitpoints(restored);
+    fight.boss.setHitpoints(restored);
     // Capture 3281 (2729): the restoration shows as a 140 heal splat.
-    fight.boss.showHitsplat?.(140, { mine: Common.data.healSplat, others: Common.data.healSplat });
-    fight.boss.setCombatOverride(null);
+    fight.boss.showHitsplat?.(restored, { mine: Common.data.healSplat, others: Common.data.healSplat });
+    fight.boss.setCombatOverride(fight.awakened ? { stats: fight.awakened.stats } : null);
     for (const skill of [Common.core.Skill.ATTACK, Common.core.Skill.STRENGTH, Common.core.Skill.DEFENCE, Common.core.Skill.MAGIC, Common.core.Skill.RANGED])
       fight.boss.setCurrentLevels(skill, fight.boss.getMaxLevel(skill));
     fight.attacks = 0;
@@ -523,14 +529,18 @@ function onDeath({ npc }) {
   const ticks = fight.elapsedTicks;
   if (fight.awakened)
     return wonAwakened(fight);
-  // The existing CA death listener counts this normal NPC already. Query its
-  // canonical count rather than emitting an additional kill event.
+  // Counted by event, not by the NPC's death: an awakened kill is not one of these.
   const known = { player, monster: Common.MONSTER, total: 0 };
   Common.api.emitCustomEvent('combat-achievements:count', known);
-  const count = Math.max((Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1, Number(known.total) || 0);
+  const own = Math.max(Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0, Number(known.total) || 0) + 1;
+  let announced = false;
+  const announce = kills => { announced = true; sendBossKillCount(player, `Your Whisperer kill count is: <col=ff0000>${kills}</col>.`); };
+  const request = { player, monster: Common.MONSTER, count: own, announce };
+  Common.api.emitCustomEvent('combat-achievements:kill', request);
+  const count = Number.isInteger(request.total) ? request.total : own;
+  if (!announced) announce(count);
   player.setAttribute(Common.KILLS_ATTRIBUTE, count);
   player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
-  sendBossKillCount(player, `Your Whisperer kill count is: <col=ff0000>${count}</col>.`);
   const best = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
   if (!best || ticks < best)
     player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
@@ -547,6 +557,7 @@ function wonAwakened(fight) {
   const { player } = fight;
   const count = (Number(player.getAttribute(Common.AWAKENED_KILLS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, count);
+  player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
   sendBossKillCount(player, `Your Whisperer (Awakened) kill count is: <col=ff0000>${count}</col>.`);
   Common.api.emitCustomEvent('combat-achievements:complete', { player, task: 'Whispered' });
   leaveArenaOpen(fight);
@@ -575,7 +586,18 @@ function combatClass() {
     }
   };
 }
+/** Wiki: the awakened kill rolls the tradeable unique table at 3/64. */
+function dropChance({ npc, rules }) {
+  if (!fightOf(npc)?.awakened || !Array.isArray(rules)) return;
+  rules.push({ pattern: /^tradeable_uniques$/, multiplier: 3 });
+}
+/** Wiki: no Slayer task bonuses (or credit) in the awakened fight. */
+function slayerEligible(request) {
+  if (fightOf(request?.npc)?.awakened) request.eligible = false;
+}
 function attach(api) {
+  api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(onDeath);

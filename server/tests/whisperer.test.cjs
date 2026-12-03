@@ -800,7 +800,7 @@ test('existing Combat Achievements counts a normal kill once and restores the ca
     const Data=require('../plugins/achievements/combatachievements/Data.CombatAchievements');
     const Kills=require('../plugins/achievements/combatachievements/Kills.CombatAchievements');
     Data({core});
-    assert.equal(Data.monsterNamed('Whisperer, The').byEvent,false);
+    assert.equal(Data.monsterNamed('Whisperer, The').byEvent,true);
     const f=fixture(), listeners=new Map(), deaths=[];
     const api=new Proxy({core,
         onNpcDeath(handler){deaths.push(handler);},
@@ -1867,16 +1867,25 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     startSpecial(fight, 'seeds');
     assert.equal(fight.special.left, 26);
     Specials.clear(fight);
-    const awarded = [];
-    Common.init({ core, emitCustomEvent(name, event) { if (name === 'combat-achievements:complete') awarded.push(event.task); }, removeNpc() { } });
+    f.boss.showHitsplat = () => {};
+    fight.enraged = true;
+    fight.attacks = 0;
+    assert.deepEqual(fight.pattern(), ['magic']);
+    fight.attacks = 1;
+    assert.deepEqual(fight.pattern(), ['ranged']);
+    fight.enraged = false;
+    const awarded = [], rules = [];
+    Common.init({ core, emitCustomEvent(name, event) { if (name === 'combat-achievements:complete') awarded.push(event.task); assert.notEqual(name, 'combat-achievements:kill', 'not a normal kill'); }, removeNpc() { } });
     fight.entrance = () => {};
     fight.over = true;
     require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
-        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {}, onCustomEvent() {},
+        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {},
+        onCustomEvent(name, handler) { if (name === 'npc-drops:chance') handler({ npc: f.boss, rules }); },
         onNpcDeath(handler) { handler({ npc: f.boss }); },
     });
     assert.equal(f.player.getAttribute('whisperer:awakened-kills'), 1);
     assert.equal(f.player.getAttribute('whisperer:kills') ?? 0, 0);
     assert.deepEqual(awarded, ['Whispered']);
+    assert.equal(rules[0].multiplier, 3);
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
 });

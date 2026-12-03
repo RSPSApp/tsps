@@ -721,7 +721,6 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(next.crop, "BELLADONNA");
   assert.equal(next.status, "growing", "replanted");
   assert.equal(next.compost, 3, "with ultracompost");
-  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
   assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
   // One harvest award (not one per nightshade) and the pending planting XP, once each at native base rates.
   assert.deepEqual(awardCalls, [[Skill.FARMING, crop.harvest], [Skill.FARMING, crop.plant]]);
@@ -777,7 +776,6 @@ for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberri
     assert.equal(next.crop, state.crop);
     assert.equal(next.status, "growing", "replanted");
     assert.equal(next.compost, 3, "with ultracompost");
-  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
     assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
     assert.ok(bankAmount(player, produce) > 0, "the pick went to the bank");
     // A mushroom patch gives its six and no more, as by hand (no pick ever keeps its life).

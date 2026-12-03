@@ -750,8 +750,10 @@ test("Overgrown: a grown spirit tree is replanted from the vault Spirit seed wit
   assert.ok(farm.vault[seed] <= held && farm.vault[seed] >= held - 1, "one seed from the vault (the relic may keep it)");
 });
 
-for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
-  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"]]) {
+// A tree is planted by hand as a sapling, but the vault holds (and the relic replants from) the crop's seed.
+for (const [type, seedName, produceName, cropKey] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"],
+  ["FRUIT_TREE", "Apple tree seed", "Cooking apple", "APPLE"], ["CALQUAT", "Calquat tree seed", "Calquat fruit", "CALQUAT"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
     mockScenery(t);
     // The first three picks roll to keep their life, which only a variable-yield crop can.
@@ -766,7 +768,7 @@ for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberri
     farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
       itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
     for (let i = 0; i < 2; i++) Patches.tick();
-    plant(player, patch, seed);
+    plant(player, patch, cropKey ? Data.CROPS.get(cropKey).sapling : seed);
     assert.equal(state.status, "growing", "manual seed planting completed");
     const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
     const xp = player.getSkillManager().getExperience(Skill.FARMING);

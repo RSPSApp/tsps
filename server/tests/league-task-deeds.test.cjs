@@ -3748,3 +3748,12 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
 });
+
+test("the League-only TzHaar-Ket-Rak challenge counts in leagues IV, V and VI", (t) => {
+  for (const [type, id] of [[4, "complete-tzhaar-ket-raks-special-challenge"], [5, "complete-tzhaar-ket-rak-s-special-challenge"]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player: f.player, number: 8 });
+    assert.ok(done(f, id), `league ${type}`);
+  }
+});

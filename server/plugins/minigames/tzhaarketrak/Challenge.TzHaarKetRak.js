@@ -17,6 +17,9 @@
  * - The Infinite Challenge (7; data `infinite`, rsprox 227/00227 and others) opens once the Sixth
  *   is completed: the Sixth's six Jads, each one killed replaced on its own tile 11 ticks after
  *   it falls, until the player dies (or leaves), which ends it as a failure does.
+ * - The League-only Challenge (8; Wiki, rsprox 237/1001311): the Jads come with a wave of Inferno
+ *   creatures and each of the first five to die brings another (data `special.waves`); the fifth
+ *   death heals the last Jad fully and doubles its attack rate.
  */
 const Common = require("./Common.TzHaarKetRak");
 
@@ -40,6 +43,12 @@ function besideJad(from, jad) {
   const dy = from.getY() - y;
   if (Math.abs(dx) >= Math.abs(dy)) return [dx < 0 ? at.getX() - 1 : at.getX() + size, y];
   return [x, dy < 0 ? at.getY() - 1 : at.getY() + size];
+}
+
+/** The League-only Jad's combat numbers over the ordinary ones. */
+function unbound(npc, attackSpeed) {
+  const { stats, maxHit } = Common.data.special;
+  return { stats: [...stats, ...npc.getDefinition().getStats().slice(stats.length)], maxHit, attackSpeed };
 }
 
 class Challenge {
@@ -74,6 +83,28 @@ class Challenge {
     this.startTick = Common.cycle();
     const layout = this.layout();
     for (let index = 0; index < layout.length; index++) this.spawnJad(index, layout[index][3]);
+    if (this.number === Common.SPECIAL && this.jads.length) this.spawnWave(0, this.jads[0].npc);
+  }
+
+  /**
+   * One of the League-only Challenge's Inferno waves, round the Jad that brings it.
+   * ponytail: the tiles are random ones round that Jad and the wave is immediate; the recorded
+   * tiles, delays and the prayer-disabling puddles are not modelled.
+   */
+  spawnWave(number, near) {
+    const { api, core, data } = Common;
+    const tiles = this.healerTiles(near);
+    for (const [name, count] of data.special.waves[number] ?? []) {
+      for (let i = 0; i < count && tiles.length > 0; i++) {
+        const [tile] = tiles.splice(Common.randomInt(0, tiles.length - 1), 1);
+        const npc = api.spawnNpc({ id: core.NpcIdentifiers[name], x: tile.getX(), y: tile.getY(), z: 0, owner: this.player, wanderRadius: 0 });
+        if (!npc) continue;
+        npc.__skipDefaultRespawn = true;
+        this.spawned.push(npc);
+        this.area.add(npc);
+        npc.getCombat().attack(this.player);
+      }
+    }
   }
 
   spawnJad(index, attackDelay) {
@@ -84,10 +115,9 @@ class Challenge {
     npc.__skipDefaultRespawn = true;
     npc.__tkrChallenge = this;
     if (this.number === Common.SPECIAL) {
-      // ponytail: still named JalTok-Jad; live renames it "Unbound JalTok-Jad" (no NPC name override here).
-      const { hitpoints, stats, maxHit } = Common.data.special;
-      const base = npc.getDefinition().getStats();
-      npc.setCombatOverride({ stats: [...stats, ...base.slice(stats.length)], maxHit });
+      const { hitpoints, name, combatLevel } = Common.data.special;
+      npc.setTypeCustomisation({ name, combatLevel });
+      npc.setCombatOverride(unbound(npc));
       npc.setMaxHitpoints(hitpoints);
       npc.setHitpoints(hitpoints);
     }
@@ -179,6 +209,7 @@ class Challenge {
         entry.healers.forEach((healer) => removeNpc(healer));
         this.jads = this.jads.filter((other) => other !== entry);
         this.kills++;
+        if (this.number === Common.SPECIAL) this.unboundDeath(entry.npc);
         if (this.infinite) this.respawns.push({ at: Common.cycle() + Common.data.infinite.respawnTicks, index: entry.index });
         continue;
       }
@@ -202,6 +233,14 @@ class Challenge {
     // A player going down to a last hit in flight is left to the death path, which counts the win.
     if (dying(player)) return;
     if (this.endAt !== -1 && Common.cycle() >= this.endAt) complete(player);
+  }
+
+  unboundDeath(dead) {
+    this.spawnWave(this.kills, dead);
+    if (this.kills !== 5 || this.jads.length !== 1) return;
+    const [{ npc }] = this.jads;
+    npc.setHitpoints(Common.data.special.hitpoints);
+    npc.setCombatOverride(unbound(npc, Common.data.special.lastAttackSpeed));
   }
 
   /** Ticks from the Jads' arrival to the last one's death (or to now). */

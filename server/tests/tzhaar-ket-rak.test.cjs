@@ -80,6 +80,7 @@ function fakeNpc(id, x, y) {
     getSize: () => definition.getSize?.() ?? 1,
     getDefinition: () => definition,
     setCombatOverride: (o) => { npc.override = o; },
+    setTypeCustomisation: (o) => { npc.customisation = o; },
     setMaxHitpoints: (hp) => { npc.maxHp = hp; },
     getHitpoints: () => npc.hp,
     setHitpoints: (hp) => { npc.hp = hp; },
@@ -856,9 +857,19 @@ test('the Leagues-only Challenge: offered to a league character after the Sixth,
   const challenge = begin(player, Common.SPECIAL);
   assert.equal(challenge.jads.length, 6);
   assert.equal(challenge.jads[0].npc.hp, 700);
+  assert.equal(challenge.jads[0].npc.customisation.name, 'Unbound JalTok-Jad');
+  const creatures = () => challenge.spawned.filter((npc) => !challenge.jads.some((jad) => jad.npc === npc)).length;
+  assert.equal(creatures(), 4, 'four Jal-MejRah with the Jads');
+  const last = challenge.jads[5].npc;
+  last.hp = 100;
+  for (const { npc } of challenge.jads.slice(0, 5)) npc.hp = 0;
+  tick(challenge);
+  assert.equal(last.hp, 700, 'the fifth death heals the last Jad');
+  assert.equal(last.override.attackSpeed, 4);
+  assert.ok(creatures() > 5 + 4, 'each death brings a wave');
   player.messages = [];
   events.length = 0;
-  for (const { npc } of challenge.jads) npc.hp = 0;
+  last.hp = 0;
   tick(challenge);
   assert.equal(player.messages[0], "Your completion count for TzHaar-Ket-Rak's League-Only Challenge is: <col=ff0000>1</col>.");
   assert.deepEqual(events.filter(([name]) => name === 'tzhaar-ket-rak:challenge-completed').map(([, e]) => e.number), [8]);

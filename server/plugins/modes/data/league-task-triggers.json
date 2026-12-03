@@ -545,7 +545,6 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
-    "obtain-the-temple-key": {"kind": "deed", "event": "sacred-bone-burner:temple-key", "count": 1},
     "add-a-jar-to-a-display-case": {"kind": "deed", "event": "construction:item-stored", "where": {"hotspot": "BOSS_LAIR_DISPLAY"}, "count": 1},
     "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},

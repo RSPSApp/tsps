@@ -2401,8 +2401,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
-- **Temple key and boss jar** (overlay): the temple key from the Sacred Bone Burner
-  (`areas/SacredBoneBurner`); a jar stored in the achievement gallery's boss lair display.
+- **Boss jar** (overlay): a jar stored in the achievement gallery's boss lair display.
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is

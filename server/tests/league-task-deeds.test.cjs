@@ -3734,21 +3734,8 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("draconic bones raise faith to the temple key; a jar stored in the boss lair display", (t) => {
-  const f = pactsCharacter(t, [1810, 9950, 0], [20]);
-  const inventory = f.player.getInventory();
-  const offer = (boneId) => {
-    inventory.adds(boneId, 1);
-    PM.emitItemOnObject({ player: f.player, item: new core.Item(boneId), itemId: boneId, slot: 0, location: f.player.getLocation(), object: { getId: () => 34855, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  };
-  for (let i = 0; i < 66; i++) offer(22124); // 198 faith
-  offer(534);
-  assert.equal(inventory.getAmount(23502), 0, "199 faith");
-  offer(536);
-  assert.equal(inventory.getAmount(23502), 1);
-  assert.ok(done(f, "obtain-the-temple-key"), `${f.messages.slice(-3)}`);
-  offer(22124);
-  assert.equal(inventory.getAmount(23502), 1, "one key");
+test("a jar stored in the boss lair display", (t) => {
+  const f = pactsCharacter(t);
   PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "CAPE_RACK", itemId: 1 });
   assert.ok(!done(f, "add-a-jar-to-a-display-case"));
   PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "BOSS_LAIR_DISPLAY", itemId: 1 });

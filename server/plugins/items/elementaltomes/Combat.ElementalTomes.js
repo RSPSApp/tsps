@@ -5,8 +5,10 @@ const CAST_DATA_KEY = 'elemental-tomes:cast';
 const ELEMENT_NAMES = { 1: 'air', 2: 'water', 3: 'earth', 4: 'fire' };
 const curses = new Set();
 const statCurses = new Set();
+let pluginApi;
 
 function initialize(api) {
+  pluginApi = api;
   curses.clear(); statCurses.clear();
   for (const name of ['CONFUSE','WEAKEN','CURSE','VULNERABILITY','ENFEEBLE','STUN']) {
     const id = api.core.CombatSpells[name].spellId();
@@ -39,6 +41,10 @@ function committed(event) {
   const state = current(event.player);
   event.context.data.set(CAST_DATA_KEY, state);
   if (!worn || !chargedCast(event.player,event.spell,state)) return;
+  // "magic:tome-charge": content may keep the page's charge.
+  const consume = { player: event.player, magic: true, skip: false };
+  pluginApi.emitCustomEvent('magic:tome-charge', consume);
+  if (consume.skip) return;
   Common.set(worn.item,worn.definition,worn.state.charges-1,worn.state.pageId);
   Common.refresh(event.player);
 }

@@ -50,6 +50,16 @@ Saves from before this scale (stages 2-16 with flags) are moved onto it once at 
 - No fingers: tol_nofingers_asked (3376) with "But there's no way I'm giving any to you." (679). Pickpocket:
   "You attempt to pick the man's pocket.", a tick later "You pick the man's pocket...and find some boots!",
   seq 881, sound 2581 and 8 Thieving xp (691-692). Boots used on him: "Nothing interesting happens." (706).
+- The boots are the Thieving plugin's builder pickpocket with the boots as its loot (`thieving:pickpocket-target`),
+  while they are due: in the quest, once 'No fingers' has refused them (Wiki: RuneScape:Varbit/3376), and after it
+  with no refusal needed (Wiki: Builder's boots, "If you have destroyed or lost your builder's boots, pickpocket 'No
+  fingers' for another pair."; no post-quest talk has the refusal); either way only while none are owned
+  ('No fingers': "Only if not already owned."). The Wiki ('No fingers') gives a flat 1 in 4, citing Mod Ash
+  ("regardless of skill or other buffs"); a failure plays as the
+  builders' (Bandit-HaxUnit's local rsprox recording 1002189, revision 242, ticks 7423-7426). A success gives the
+  boots alone (Transcript:Tower of Life), with a loot tracker
+  entry (script 7192: Bandit-HaxUnit's local rsprox recordings 1002285, tick 692, and 1002189). A login past the
+  outfit stage sets the refusal, as reaching the tower needs the boots and so the refusal.
 - Plants (tol_plant4, 21924): "You search the plant..." with seq 5216; five ticks later "Nope, nothing here."
   with seq 2113, or the message box "Aha! You find some trousers!" (731-815; found on the seventh search).
 - Bonafido's whistles: a held message box with the emote and an area sound (radius 10), moving on by itself:
@@ -61,6 +71,27 @@ Search: seq 5819 and map_anim 1025 (delay 20, height 20) on the crate; eight tic
 seq 855 and the item (1297-2397; 35 searches, none empty). tol_crate01 and tol_crate10 give metal bars, 02 pipes,
 03 pipe rings, 04 rivets, 05 valve wheels, 06 metal sheets, 07 coloured balls, 08 binding fluid, 09 a triangle
 sandwich. Once the machines work: "You have no need to search the crates." (3047).
+
+## After the quest
+
+The Wiki (Builder's costume) has every costume piece come again after the quest, by "doing the tasks necessary for
+each piece again". No capture shows it.
+
+- Hard hat: Black-eye's own page after the quest (Transcript:'Black-eye'). With no hard hat in the bank or
+  inventory, his quiz and then the hat ("If you have destroyed or lost your hard hat, talk to 'Black-eye' and answer
+  his questions", Wiki: Hard hat); with one banked, "Thank you - just as nice as the one in your bank!"; with one
+  carried, "Yes - just as nice as the one you're carrying I'd say.". A worn hat counts as carried (Ours).
+- Shirt: The Guns' quest talk again while no shirt is owned, and a regular beer used on him starts it ("If you have
+  destroyed or lost your builder's shirt, talk to 'The Guns'. He will tell you he wants you to go to Yanille and buy
+  him a cheap beer", Wiki: Builder's shirt).
+- Trousers: the plants again while none are owned ("search the plants to the south-east of the tower", Wiki:
+  Builder's trousers), with the quest's lines and its one-in-four rate (Ours: the quest's own rate, as the Wiki gives
+  none).
+- Boots: 'No fingers' (see "Getting in").
+- Crates: "After the quest, players may re-obtain the costume pieces by searching any crates on the ground floor of
+  the Tower of Life" (Wiki: Builder's costume; Tower of Life (building)). A search plays as during the quest and
+  gives one missing piece, in the cache's costume enum order: hat, shirt, trousers, boots (Ours). With none missing:
+  "You have no need to search the crates." (Ours here; the quest's line once the machines work).
 
 ## Machines
 
@@ -110,8 +141,8 @@ fade out and a black screen, and the scare ended (tabs and camera back, tol_prog
 plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death
 mid-scene (ours: none captured) lets the scene go, with its timers, and the scene plays again.
 
-The scenes' timers follow rsprox.net recording 1002189, the public one: the hand-off fades a tick after "Wait! What
-about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
+The scenes' timers follow Bandit-HaxUnit's local rsprox recording 1002189 (revision 242): the hand-off fades a tick
+after "Wait! What about-" is continued and moves tol_prog to 10 two after that (9032-9035); Flee fades a tick after its continue, leaves
 the copy three on and moves tol_prog to 11 two after that (9290-9296); the scare fades on its continue's tick and ends
 three on (9672-9675). The user's TowerOfLife.bin has the same gaps after every fade but differs by a tick on two
 continues (recorded differences): Flee fades on its continue's tick (2867), the scare a tick after it (3384 -> 3385).
@@ -136,6 +167,9 @@ for my fellow alchemists and I!" (capture: "...and me!"), "What a keen eye this 
 eye you have!"), "6 rivets, 4 metal pipes and 5 metal rings." (capture: "pipes, and 5"), and lines the Wiki splits
 in two that the capture shows in one box.
 
+Bandit-HaxUnit's local rsprox recordings 1002189 and 1002285 (revision 242) have the boots on three of four
+attempts; the Wiki's flat 1 in 4 is kept.
+
 ## Not in the transcript data
 
 The capture has these talks, which the dialogue data does not; the plugin plays the nearest transcript variant:
@@ -149,6 +183,14 @@ belong in osrsreboxed-db's dialogue corrections.
 ## Ours
 
 - The trousers turn up on one search in four (the capture's seventh; no Wiki rate).
+- After the quest, 'Black-eye' takes a worn hard hat as carried: his page names only the bank and the inventory,
+  and the Wiki (Hard hat) hands out another only once it is destroyed or lost.
+- A costume piece counts as owned while carried, worn or banked, during the quest too. The Wiki's "not already
+  owned" and "destroyed or lost" leave owned undefined, Black-eye's page after the quest checks the bank, and the
+  server's other "not already owned" checks use core `Bank.owns` (which leaves out the POH costume room).
+- After the quest, a crate gives one missing costume piece, hat first, and says it has no need once none is missing.
+  A search gives one item, as during the quest; the order is the cache's costume enum's, and the line is the quest's
+  own for crates with nothing left to give.
 - Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.
 - A cage bar stops at size 4; a full pressure pipe ignores another raise.

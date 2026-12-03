@@ -117,9 +117,10 @@ function gliderArrived({ player, destination }) {
   if (active(player) && destination?.area === "Feldip Hills") done(player, TASK.feldipGlider);
 }
 
-function eagleArrived({ player, to }) {
-  if (!active(player) || !Array.isArray(to)) return;
-  if (to[0] === 2520 && to[1] === 9325 && (to[2] ?? 0) === 0) done(player, TASK.feldipEagle);
+/** A flight from the Peak that lands in the Feldip (jungle) eyrie; the flight names the eyrie it reached. */
+function eagleArrived({ player, eyrie }) {
+  if (!active(player) || eyrie !== "jungle") return;
+  done(player, TASK.feldipEagle);
 }
 
 function farmingChecked({ player, type, crop, patch }) {

@@ -224,8 +224,38 @@ function attackTiming(event) {
   if (fight?.boss === npc && fight.hasFreeAttack(event.attacker)) event.ignoreDelay = true;
 }
 
+/**
+ * "shellbane-gryphon:quest-fight" ({ player, npc, area, contains }): the same attacks and
+ * specials for a gryphon another plugin spawned in its own area (Troubled Tortugans'). Sets
+ * `fight`, which that plugin ticks and stops.
+ */
+function questFight(request) {
+  const { player, npc, area, contains } = request;
+  if (!player || !npc || !area) return;
+  const context = {
+    players: () => (player.isRegistered?.() !== false && area.getPlayers().includes(player) ? [player] : []),
+    contains,
+    world: {
+      placeObject(id, tile) {
+        const { GameObject, ObjectManager } = Common.core;
+        const object = new GameObject(id, tile, 10, 0, area);
+        ObjectManager.register(object, true);
+        return object;
+      },
+      removeObject(object) {
+        if (object) Common.core.ObjectManager.deregister(object, true);
+      },
+    },
+  };
+  context.boss = npc;
+  context.fight = new Fight(context, npc);
+  npc.__sgCave = context;
+  request.fight = context.fight;
+}
+
 function attach(api) {
   defineArea();
+  api.onCustomEvent("shellbane-gryphon:quest-fight", questFight);
   api.onObjectInteraction("Cave entrance", { Enter: enter });
   api.onObjectInteraction("Cave exit", { Exit: exit });
   api.onPlayerLogout(leaveWorld);

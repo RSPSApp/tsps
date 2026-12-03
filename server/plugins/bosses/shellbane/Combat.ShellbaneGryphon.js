@@ -86,10 +86,13 @@ function methods() {
   return { GryphonCombat };
 }
 
+/** The cave's boss, or the one Troubled Tortugans fights on the Little Pearl. */
+const isShellbane = (id) => id === Common.ids.npcs.boss || id === Common.ids.npcs.questBoss;
+
 /** "combat:hit-roll": its melee goes through Protect from Melee on a player without the shield. */
 function hitRoll(roll) {
   const npc = roll.attacker?.isNpc?.() ? roll.attacker.getAsNpc() : null;
-  if (npc?.getId?.() !== Common.ids.npcs.boss || !roll.target?.isPlayer?.()) return;
+  if (!isShellbane(npc?.getId?.()) || !roll.target?.isPlayer?.()) return;
   if (roll.combatType !== Common.core.CombatType.MELEE) return;
   if (!Common.wearingShield(roll.target.getAsPlayer())) roll.bypassProtectionPrayer = true;
 }
@@ -97,7 +100,7 @@ function hitRoll(roll) {
 function attach(api) {
   api.onCombatHitRoll(hitRoll);
   const { GryphonCombat } = methods();
-  api.registerNpcCombatMethodProvider([Common.ids.npcs.boss], GryphonCombat, { singleton: false });
+  api.registerNpcCombatMethodProvider([Common.ids.npcs.boss, Common.ids.npcs.questBoss], GryphonCombat, { singleton: false });
 }
 
 module.exports = { attach, methods, hitDelay, flightEnd, hitRoll };

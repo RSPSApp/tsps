@@ -503,3 +503,94 @@ test("a dig that gives the next hard clue plays human_dig with the dig sound and
   assert.equal(f.state().completed, 2);
   assert.deepEqual(boxes, ["You've found another clue!"]);
 });
+
+test("Ranging Guild haystack search accepts the clue tile inside the real 2x2 cache object", () => {
+  const f = fixture();
+  const step = steps().find(s => s.key === "cluehelper_cryptic_hard_haystack3");
+  assert.ok(step);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(2671,3415);
+  const object = (core.MapObjects.mapObjects.get(core.MapObjects.getHash(2671,3415,0)) ?? []).find(o => step.locIds.includes(o.getId()));
+  assert.ok(object,"actual cache haystack origin");
+  assert.deepEqual(step.location,{x:2672,y:3416,z:0});
+  assert.equal(object.getDefinition().getSizeX(),2);
+  assert.equal(object.getDefinition().getSizeY(),2);
+  const at = object.getLocation();
+  f.place(step,{completed:0});
+  const event = { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+    location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1,"one search solves exactly one step");
+});
+
+for (const [name,id,x,y,z] of [
+  ["nearby same-kind haystack",300,2673,3415,0],
+  ["other plane",300,2671,3415,1],
+  ["wrong object on target",299,2672,3416,0],
+]) test(`Ranging Guild clue rejects ${name}`, () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_cryptic_hard_haystack3");
+  f.place(step,{completed:0});
+  const object = new core.GameObject(id,new core.Location(x,y,z),10,0,null);
+  const event = {player:f.player,object,definition:object.getDefinition(),objectId:id,clickType:1,option:"Search",location:{x,y,z},handled:false};
+  Runtime.search(event);
+  assert.equal(event.handled,false);
+  assert.equal(f.state().completed,0);
+});
+
+function observatoryCrateEvent(f, object) {
+  const at = object.getLocation();
+  return { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+    location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
+}
+
+test("Observatory map clue accepts the real cache crate variant at its exact target", () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_3");
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(step.location.x,step.location.y);
+  const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
+  const object = objects.find(o=>o.getDefinition().getName() === "Crate");
+  assert.ok(object,"crate placed by the actual cache at the clue tile");
+  assert.equal(step.locIds.includes(object.getId()),false,"reproduces stale helper loc id");
+  f.place(step,{completed:0});
+  const event = observatoryCrateEvent(f,object);
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1);
+});
+
+for(const [name,id,x,y,z,option,family] of [
+  ["nearby crate",18506,2458,3182,0,"Search","map"],
+  ["crate on another plane",18506,2457,3182,1,"Search","map"],
+  ["unrelated object",299,2457,3182,0,"Search","map"],
+  ["non-search action",18506,2457,3182,0,"Examine","map"],
+  ["cryptic with a different required id",18506,2457,3182,0,"Search","cryptic"],
+]) test(`Observatory map fallback rejects ${name}`,()=>{
+  const f=fixture(),step={...steps().find(s=>s.key === "cluehelper_map_hard_3"),family};
+  // place retains the selected cache row; mutate the fixture's resolved step for this negative case.
+  f.place(step,{completed:0});
+  const trail=Runtime.trails(f.player)[0];
+  const originalFamily=trail.step.family;
+  trail.step.family=family;
+  try {
+    const event=observatoryCrateEvent(f,new core.GameObject(id,new core.Location(x,y,z),10,0,null));
+    event.option=option;
+    Runtime.search(event);
+    assert.equal(event.handled,false);
+    assert.equal(f.state().completed,0);
+  } finally {trail.step.family=originalFamily;}
+});
+
+test("a hard clue is only given a step in an area the league player has unlocked", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const eligible = Runtime.data(HARD).rollable.filter(step => step.location);
+  assert.ok(eligible.some(step => step.location.x < 3200) && eligible.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 200; i++) {
+    f.items[0] = new core.Item(eligible[0].itemId, 1);
+    const { state } = Runtime.stateOf(f.player, 0);
+    assert.ok(Runtime.data(HARD).byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
+});

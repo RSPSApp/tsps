@@ -80,6 +80,7 @@ function player() {
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, setArea: a => { area = a; },
     getPrivateArea: () => area instanceof core.PrivateArea ? area : null, getIndex: () => id,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, getUsername: () => 'ParityTester', getPacketSender: () => packet,
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getFrameUpdater: () => ({ clear() {} }), getDialogueManager: () => ({ reset: () => { current = null; }, getCurrent: () => current, isActive: () => !!current, startDialogues: chain => { current = chain; } }),
     getMovementQueue: () => ({ setBlockMovement: value => { blocked = value; }, reset() {}, requestWalk: to => { location = to; } }), isBlocked: () => blocked,
     getSkillManager: () => ({ getMaxLevel: () => 50, getCurrentLevel: () => 50, addExperiences: (skill, amount) => xp.push([skill, amount]) }),
@@ -197,19 +198,21 @@ test('Porcine sourhog death creates a private corpse and restores it after relog
 test('Sleeping Giants intro pans with the captured rate pairs in a private workshop', () => {
   const q = register('SleepingGiants','sleeping_giants'),p=player();
   q.emit('npc-dialogue:hook',{player:p,hook:'quest:sleeping-giants:start'}); assert.equal(p.vars.get(13902),5);
-  sleepingAction(q,p,'Y4oYGg'); assert.equal(p.vars.get(13902),10); assert.ok(p.getPrivateArea());
+  sleepingAction(q,p,'Y4oYGg'); assert.equal(p.vars.get(13902),5); q.tick(3); assert.equal(p.vars.get(13902),10); assert.ok(p.getPrivateArea());
   q.tick(23); assert.equal(p.isBlocked(),true);
   const moves=p.packets.filter(([m])=>m==='sendCameraMoveTo'); assert.equal(moves.length,5);
   assert.deepEqual(moves.at(-1).slice(1),[3380,11504,900,{rate:4,rate2:4}]);
   q.tick(8); const line={player:p,npcId:11468,text:'Woah... What is this place?'};q.emit('npc-dialogue:line',line);line.after(); q.tick(2);
   assert.ok(p.packets.some(([m,x,y,h])=>m==='sendCameraMoveTo'&&x===3371&&y===11493&&h===700));
-  const end={player:p,npcId:11468,text:'We fix tools...'};q.emit('npc-dialogue:line',end);end.after();
+  const end={player:p,npcId:11468,text:'We fix tools...'};q.emit('npc-dialogue:line',end);end.before();assert.equal(p.vars.get(13902),15);end.after();q.tick(6);
   assert.equal(p.vars.get(13902),15); assert.equal(p.isBlocked(),false); assert.deepEqual(cameras(p), SLEEPING_CAMERA); q.call('onPlayerLogout',{player:p}); assert.equal(p.getPrivateArea(),null);
 });
 
 test('Sleeping Giants grindstone repair retains the chisel and commits after the captured work ticks', () => {
   const q=register('SleepingGiants','sleeping_giants'),p=player();q.quest.setStage(p,1);p.items.set(1755,1);
   q.call('onObjectInteraction',{player:p,objectId:43860,clickType:1});
+  const offer={player:p,npcId:11468,text:"Right... now we're agreed, I'll see what I can do to fix it."};q.emit('npc-dialogue:line',offer);offer.after();
+  assert.equal(p.vars.get(13905),1);
   q.emit('npc-dialogue:choice',{player:p,npcId:11468,option:'Yes.'});
   const line={player:p,npcId:11468,text:'Well that required a bit of elbow grease. It should be good to go now.'};q.emit('npc-dialogue:line',line);line.before();
   q.tick(11); assert.equal(p.vars.get(13905),1);q.tick(1);assert.equal(p.vars.get(13905),2);assert.equal(p.items.get(1755),1);
@@ -269,8 +272,8 @@ test('Sleeping Giants leaves its repair instance before the captured public swor
   const q = register('SleepingGiants', 'sleeping_giants'), p = player(); p.moveTo(new core.Location(3366,11483,0)); q.quest.setStage(p,2);
   q.call('onPlayerLogin',{player:p}); assert.ok(p.getPrivateArea());
   const ready={player:p,npcId:11468,text:'Kovac agree. Ready to make sword?'};q.emit('npc-dialogue:line',ready);ready.before();assert.equal(p.vars.get(13902),20);
-  const next={player:p,npcId:11468,text:'then we can start.'};q.emit('npc-dialogue:line',next);next.after();assert.equal(p.vars.get(13902),25);q.tick(2);
-  assert.equal(p.getPrivateArea(),null);assert.equal(p.getLocation().getX(),3366);assert.equal(p.getLocation().getY(),11495);
+  const next={player:p,npcId:11468,text:'then we can start.'};q.emit('npc-dialogue:line',next);next.before();assert.equal(p.vars.get(13902),25);q.tick(3);
+  assert.equal(p.getPrivateArea(),null);assert.equal(p.getLocation().getX(),3366);assert.equal(p.getLocation().getY(),11483,'left standing where they were');
   let commission;q.api.onCustomEvent('giants-foundry:start-commission',event=>{commission=event;});
   const style={player:p,npcId:11470,text:'Kovac need a Flat Broad sword.'};q.emit('npc-dialogue:line',style);style.before();
   assert.deepEqual(commission.words,[3,4]);assert.equal(commission.tutorial,true);assert.equal(p.vars.get(13903),5);
@@ -387,4 +390,18 @@ test('Sleeping Giants Kovac follows up once the water has been poured on the mou
   assert.equal(q.resolve('onNpcDialogueVariant',{npcId:11468,player:p}),'make-a-sword-before-picking-up-the-preform');
   Foundry.set(p,13914,3);
   assert.equal(q.resolve('onNpcDialogueVariant',{npcId:11468,player:p}),'make-a-sword-talk-to-kovac-after-using-a-bucket-of-water');
+});
+
+// rsprox capture 105403: on the full crucible an iron bar gets "full" (tick 3620), iron ore "cannot add" (tick 3632).
+test('a full crucible refuses ore as no metal and a bar as one too many', () => {
+  const q = foundryQuest(), p = player(); q.quest.setStage(p,13);
+  for (const [id,value] of [[13931,16],[13932,12],[13937,2]]) Foundry.set(p,id,value);
+  for (const [itemId,line] of [
+    [core.ItemIdentifiers.IRON_BAR, "The crucible is full. You can't add any more metal to it."],
+    [core.ItemIdentifiers.IRON_ORE, 'You cannot add this item to the crucible.'],
+  ]) {
+    p.items.set(itemId,1);
+    q.call('onItemOnObject',{player:p,itemId,objectId:44776,handled:false});
+    assert.equal([...p.getDialogueManager().getCurrent().getDialogues().values()][0].getText(), line);
+  }
 });

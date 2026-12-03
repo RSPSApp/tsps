@@ -29,6 +29,7 @@ const INOCULATION_BRACELET = "Inoculation bracelet";
 const DISEASED_LINE = "You have become diseased!";
 
 let core = null;
+let emit = () => {};
 const tasks = new WeakMap();
 
 function valueOf(player) {
@@ -125,6 +126,9 @@ function drain(player, amount) {
 function inflict({ player, value }) {
   const amount = Math.trunc(Number(value));
   if (!player?.isPlayer?.() || !(amount > 0) || valueOf(player) < 0) return;
+  const status = { target: player, kind: "disease", allow: true };
+  emit("combat:status-apply", status);
+  if (status.allow === false) return;
   const was = valueOf(player);
   set(player, amount);
   if (was <= 0) player.sendMessage(DISEASED_LINE);
@@ -176,6 +180,7 @@ module.exports = {
   members: true,
   register(api) {
     core = api.core;
+    emit = (name, payload) => api.emitCustomEvent?.(name, payload);
     api.persistAttribute(DISEASE_ATTRIBUTE, 0);
     api.onCustomEvent("disease:inflict", inflict);
     api.onCustomEvent("disease:cure", cure);

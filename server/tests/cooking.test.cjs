@@ -21,7 +21,10 @@ const hooks = { object: {}, itemOnObject: [], itemOnItem: [], custom: {} };
 Cooking.register(new Proxy({
   core,
   getTaskManager: () => ({ submit: task => submittedCookingTasks.push(task) }),
-  emitCustomEvent: (name, request) => { if (name === "quest:is-complete") request.complete = true; },
+  emitCustomEvent: (name, request) => {
+    if (name === "quest:is-complete") request.complete = true;
+    if (name === "skills:actions-per-cycle") hooks.actions?.(request);
+  },
   onObjectInteraction: (name, actions) => { hooks.object[name] = actions; },
   onItemOnObject: (handler, filter) => hooks.itemOnObject.push({ handler, filter }),
   onItemOnItem: (handler) => hooks.itemOnItem.push(handler),
@@ -671,6 +674,23 @@ test("wine: a jug every 2 ticks with the captured animation, graphic and sound; 
   assert.deepEqual(p.sent.spam.map(([, text]) => text), ["You squeeze the grapes into the jug. The wine begins to ferment."]);
   assert.equal(Wine.fermenting.get(p), Wine.FERMENT_TICKS);
   Wine.fermenting.delete(p);
+});
+
+// Wiki (Production Master): jugs of wine, pies and pizzas are made all at once.
+test("a production relic's batch is asked for wine and pies by their own kinds", () => {
+  const Recipes = require("../plugins/skills/cooking/Common.Cooking");
+  const kind = (name) => Recipes.recipeForProduct(obj(name)).kind;
+  assert.deepEqual(["pie_shell", "uncooked_apple_pie", "meat_pizza", "bowl_onion"].map(kind), ["pie", "pie", "pie", "make"]);
+  const asked = [];
+  const p = maker(99, [[obj("grapes"), 3], [obj("jug_water"), 3]]);
+  useItems(p, "grapes", "jug_water");
+  hooks.actions = (request) => { asked.push(request.kind); request.actions = 28; };
+  p.sent.menu.execute(obj("jug_unfermented_wine"), 3);
+  ticks(2);
+  assert.equal(p.getInventory().getAmount(obj("jug_unfermented_wine")), 3, "all three in the first cycle");
+  assert.deepEqual(asked, ["wine"]);
+  Cooking._test.wine.fermenting.delete(p);
+  delete hooks.actions;
 });
 
 /** maker()'s player with a real bank (every tab a native Bank), `fill` slots of it taken by other items. */

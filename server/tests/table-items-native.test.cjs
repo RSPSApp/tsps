@@ -36,6 +36,7 @@ const RANGER_BOOTS = 2577;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, registerContentEndpoint() {}, onPlayerLogin() {} });
   ObjectDefinition.init();
   // The real API registers the plugin's fallback hook on the native item-on-object event.
   require("../plugins/world/TableItems.plugin").register(PluginManager.createApi("TableItems"));

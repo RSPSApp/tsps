@@ -488,6 +488,17 @@ test("Rhiannon's XP Focused. choice swaps the main table for Mining XP; shards, 
   assert.deepEqual(asked, [focused]);
 });
 
+test('every rewarded miner gets a credited-kill report; one who did too little does not', () => {
+  const [a, b, idle] = [fakePlayer(), fakePlayer(), fakePlayer()];
+  events = [];
+  Rewards.share(new Map([[a, { shield: 50, health: 100 }], [b, { shield: 100, health: 400 }], [idle, { shield: 1, health: 0 }]]), () => 0.99);
+  const reports = events.filter(([name]) => name === 'combat-achievements:kill');
+  assert.deepEqual(reports.map(([, e]) => [e.player === idle, e.monster]), [[false, 'Zalcano'], [false, 'Zalcano']]);
+  assert.deepEqual(reports.map(([, e]) => e.player), [a, b]);
+  // Her own count rides along: Combat Achievements writes the same kill-count varp, and must not lower it.
+  assert.deepEqual(reports.map(([, e]) => e.count), [a, b].map((p) => p.getAttribute(Common.KILLS_ATTRIBUTE)));
+});
+
 test('the unique goes to one unique-eligible player; the pet goes through Pets', () => {
   const a = fakePlayer();
   const b = fakePlayer();

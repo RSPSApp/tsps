@@ -25,5 +25,6 @@ module.exports = {
     Kills.attach(api);
     FireWall.attach(api);
     require("./cerberus/Echo.Cerberus")(api);
+    require("./cerberus/Commands.Cerberus")(api);
   },
 };

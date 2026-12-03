@@ -77,7 +77,7 @@ function availableOnWorld(recipe) {
 /** Whether the player can make the recipe; says why not when it is members-only here or the level is too low. */
 function canMake(player, recipe) {
   if (!availableOnWorld(recipe)) {
-    player.sendMessage(FreeToPlay.ITEM_MESSAGE);
+    FreeToPlay.refuseItem(player);
     return false;
   }
   if (Common.level(player) >= recipe.level) return true;
@@ -133,7 +133,7 @@ function start(player, recipe, amount, hooks = {}) {
   hooks.cycle?.(remaining);
   Common.run(player, () => {
     if (--wait > 0) return true;
-    const actions = Common.actionsPerCycle(player, "make");
+    const actions = Common.actionsPerCycle(player, recipe.kind ?? "make");
     for (let done = 0; done < actions && remaining > 0; done++) {
       if (hooks.canMake?.() === false || !makeOne(player, recipe, made === 0 ? hooks.productSlot ?? -1 : -1)) {
         if (made > 0) hooks.done?.();

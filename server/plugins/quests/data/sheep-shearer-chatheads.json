@@ -1,0 +1,18 @@
+{
+  "$comment": "The player's chat-head animations in Fred the Farmer's talks, by exact transcript text, from rsprox 105335 (revision 240) and 3176 (revision 232). Kept apart from chathead-animations.json so these common lines don't change other talks' heads.",
+  "player": {
+    "Err. No, I don't know actually.": 588,
+    "That's all I have to do?": 588,
+    "I don't know how to spin wool, sorry.": 588,
+    "Thank you!": 567,
+    "I need to talk to you about shearing these sheep!": 567,
+    "I have some.": 567,
+    "I'm looking for something to kill.": 567,
+    "I'm lost.": 610,
+    "Fred! Fred! I've seen The Thing!": 571,
+    "Fred!": 571,
+    "FRED!": 614,
+    "It's not a shapeshifter or any other kind of monster!": 588,
+    "Well ... it's just two Penguins; Penguins disguised as a sheep.": 576
+  }
+}

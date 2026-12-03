@@ -116,3 +116,82 @@ test("the Rogues' Den maze bars followers as well as dropped pets",()=>{
   assert.equal(maze.allowSummonPet(),false);
   assert.equal(maze.barsFollowers(),true);
 });
+
+// OSRS 14 October 2026 (Update: More Gathering Efficiencies):
+// "Pets now correctly follow you through teleports (e.g. Fairy Rings, PoH Exits, etc)."
+test('a pet survives TeleportHandler windup (isTeleporting) and snaps beside its owner on landing',async t=>{
+  const f=actor(t,3222,3218),n=await follower(f);
+  const target=new core.Location(3087,3500,0);
+  core.RegionManager.loadMapFiles(target.getX(),target.getY());
+  core.TeleportHandler.teleport(f.p,target,core.TeleportType.NORMAL,false);
+  assert.equal(f.p.isTeleportingReturn(),true);
+  // Process pet & tasks during windup through landing: pet must never drop following during windup.
+  for(let i=0;i<6;i++){
+    core.TaskManager.process();
+    n.process();
+    n.setNeedsPlacement(false);
+    assert.equal(n.getFollowing(),f.p,`pet dropped following on tick ${i}`);
+  }
+  assert.equal(f.p.isTeleportingReturn(),false);
+  assert.ok(f.p.getLocation().equals(target),`player did not land at ${target}: ${f.p.getLocation()}`);
+  cycles(n,2);
+  assert.ok(distance(f,n)<=1,`pet stranded at ${n.getLocation()} instead of following to ${f.p.getLocation()}`);
+  assert.equal(n.getFollowing(),f.p);
+  assert.equal(f.p.getAttribute('pets:current'),n);
+});
+
+test('a pet follows immediately on short same-region teleports (<= 15 tiles, e.g. Fairy Ring or portal)',async t=>{
+  const f=actor(t,3222,3218),n=await follower(f);
+  const nearby=new core.Location(3232,3218,0);
+  f.p.moveTo(nearby);
+  n.process();
+  assert.ok(distance(f,n)<=1,`pet did not snap on 10-tile teleport: ${n.getLocation()}`);
+  assert.equal(n.getFollowing(),f.p);
+});
+
+test('a pet following into a PrivateArea stays out of instance membership so subclass destroy() loops do not despawn it',async t=>{
+  const f=actor(t,3222,3218),n=await follower(f);
+  const inside=new core.Location(1817,4515,0);
+  const outside=new core.Location(3245,3210,0);
+  const area=new class extends core.PrivateArea {
+    allowSummonPet(){return true;}
+    destroy(){
+      for(const e of [...this.entities]){
+        if(e.isNpc?.())core.World.getRemoveNPCQueue().push(e);
+      }
+      super.destroy();
+    }
+  }([new core.Boundary(1792,1855,4480,4543,0)]);
+  t.after(()=>area.destroy());
+  // Enter PoH / PrivateArea
+  area.enter(f.p);
+  f.p.moveTo(inside);
+  cycles(n,3);
+  assert.ok(distance(f,n)<=1,`pet did not enter PrivateArea: ${n.getLocation()}`);
+  assert.equal(n.getPrivateArea(),area);
+  assert.equal(area.entities.includes(n),false);
+  assert.equal(area.getNpcs().includes(n),false);
+  // Exit PoH / PrivateArea — triggers subclass destroy() when last player leaves.
+  area.leave(f.p,false);
+  f.p.moveTo(outside);
+  assert.equal(area.isDestroyed(),true);
+  assert.equal(core.World.getRemoveNPCQueue().includes(n),false,'PrivateArea subclass destroy() must not despawn an online player follower pet');
+  assert.equal(n.isRegistered(),true);
+  cycles(n,3);
+  assert.ok(distance(f,n)<=1,`pet did not follow outside after PoH exit: ${n.getLocation()}`);
+  assert.equal(n.getPrivateArea(),null);
+  assert.equal(n.getFollowing(),f.p);
+});
+
+test('a pet left behind in an empty inactive region is still collected for World processing',async t=>{
+  const f=actor(t,3222,3218),n=await follower(f);
+  const far=new core.Location(2757,3477,0);
+  core.RegionManager.loadMapFiles(far.getX(),far.getY());
+  f.p.setRegistered(false);
+  assert.equal(core.World.getPlayers().add(f.p),true);
+  t.after(()=>core.World.getPlayers().remove(f.p));
+  f.p.moveTo(far);
+  core.World.refreshActiveRegions();
+  const active=core.World['collectActiveNpcsForUpdate']();
+  assert.ok(active.includes(n),'World.collectActiveNpcsForUpdate must include online player follower pets in inactive regions');
+});

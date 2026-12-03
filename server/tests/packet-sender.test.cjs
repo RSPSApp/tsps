@@ -129,6 +129,7 @@ test("a dialogue box opened again resends its texts: the client turns 'Click her
   const updater = new FrameUpdater();
   const fake = {
     chatboxGroupId: -1,
+    chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
     rememberSubInterface: PacketSender.prototype.rememberSubInterface,
     emitInterfaceClosed() {},
@@ -156,6 +157,7 @@ test('chatbox replacement, explicit close and interface removal notify their pre
   const closed = [];
   const fake = Object.assign(Object.create(PacketSender.prototype), {
     chatboxGroupId: -1,
+    chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
     inventoryOwners: new Map(),
     player: {

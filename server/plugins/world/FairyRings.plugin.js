@@ -611,7 +611,7 @@ function playerDied({ player }) {
 function hasLightSource(player) {
   const lit = (item) => {
     const name = item?.getId?.() > 0 ? core.ItemDefinition.forId(item.getId())?.getName?.() ?? "" : "";
-    return /^lit |\(lit\)$|^bullseye lantern|^kandarin headgear [2-4]/i.test(name);
+    return /^bruma torch(?: \(off-hand\))?$|^lit |\(lit\)$|^bullseye lantern|^kandarin headgear [2-4]/i.test(name);
   };
   // The Firemaking cape (and max capes) light from the inventory too: asked of the Skillcapes plugin.
   const cape = { player, skill: "FIREMAKING", inventory: true, result: false };

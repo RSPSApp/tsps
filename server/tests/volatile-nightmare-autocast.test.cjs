@@ -73,7 +73,7 @@ test("without autocast, the activated special is still selected", () => {
 test("a custom resolver owns the Toxic blowpipe special before its fallback method", () => {
   const fallback = { type: () => CombatType.RANGED };
   const resolved = { type: () => CombatType.RANGED, resolved: true };
-  const special = { id: "toxic_blowpipe", getCombatMethod: () => fallback };
+  const special = { id: "toxic_blowpipe", getCombatMethod: () => fallback, resolveProvidedMethod: (method) => method };
   const p = player({
     autocast: false,
     activated: true,

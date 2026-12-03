@@ -3,6 +3,7 @@
 const { randomUUID } = require("node:crypto");
 const Catalogue = require("./Catalogue.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
+const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
 const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = require("./Tiers.TreasureTrails");
@@ -132,7 +133,11 @@ function partOffered(player, step) {
 /** A new step's own state: a three-part step draws its three parts, from those the player may get. */
 function stepState(tier, step, random = Math.random, player = null) {
   if (!isThreePart(data(tier), step)) return {};
-  const pool = data(tier).parts.filter(part => partOffered(player, part)), parts = [];
+  // Parts the player's unlocked areas allow come first; with fewer than three, every offered part is kept.
+  const offered = data(tier).parts.filter(part => partOffered(player, part));
+  const unlocked = League.unlockedAreas(player);
+  const allowed = offered.filter(part => League.open(player, part.location, unlocked));
+  const pool = allowed.length >= 3 ? allowed : offered, parts = [];
   while (parts.length < 3) parts.push(pool.splice(Math.floor(random() * pool.length), 1)[0].row);
   return { parts, found: [false, false, false] };
 }
@@ -184,9 +189,18 @@ function stateOf(player, slot, random = Math.random) {
   const current = item.getMetaValue(metaKey(tier));
   if (isExtra(tier, item.getId()))
     return trails(player).find(trail => trail.state.token === current?.token && trail.state.revision === current?.revision) ?? null;
-  if (validState(tier, item, current)) return { tier, item, slot, state: current, step: data(tier).byRow.get(current.row) };
+  if (validState(tier, item, current)) {
+    const kept = { tier, item, slot, state: current, step: data(tier).byRow.get(current.row) };
+    if (!player || League.open(player, kept.step.location, League.unlockedAreas(player))) return kept;
+    // A step in an area the player has since lost is rolled again; the progress is kept.
+    const { state, step } = rerollLocked(tier, current, random, player);
+    const replacement = stepItem(tier, step, state);
+    inventory.setItem(slot, replacement);
+    inventory.refreshItems();
+    return { tier, item: replacement, slot, state, step };
+  }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
-  const step = pick(data(tier).rollable, random);
+  const step = pick(League.openSteps(player, data(tier).rollable), random);
   const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
@@ -314,6 +328,13 @@ function dismissUri(player) {
   uris.delete(player);
 }
 
+/** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
+function rerollLocked(tier, current, random, player) {
+  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
+  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
+}
+
 /** What a finished step leaves: the next step's clue, or the casket after the last. */
 function nextItem(trail, random = Math.random, player = null) {
   const completed = trail.state.completed + 1;
@@ -321,7 +342,7 @@ function nextItem(trail, random = Math.random, player = null) {
   // A step's own progress (a fight, a puzzle, master's done task, Falo's song, a hot/cold target
   // and a three-part step's parts) ends with it.
   const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
-  const step = pick(data(trail.tier).rollable, random);
+  const step = pick(League.openSteps(player, data(trail.tier).rollable), random);
   return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
 }
 
@@ -553,13 +574,30 @@ function locStates(objectId, clickType) {
   return request.states;
 }
 
+/** Cache clue targets can name an interior tile, not the loc's south-west origin.
+ * Use the clicked object's real footprint (including rotation), never a nearby radius. */
+function searchTargetAt(event, target) {
+  if (distance(event.location, target) === 0) return true;
+  return event.object?.footprintDistance?.(new core.Location(target.x, target.y, target.z)) === 0;
+}
+
+/** Map clues identify a container at a tile, but some helper rows name an older
+ * cache variant. Match its container name only for maps, after the exact footprint
+ * check, while cryptic/key clues retain their explicit loc/state requirements. */
+function searchLocMatches(event, step, states) {
+  if (states.some(id => step.locIds.includes(id))) return true;
+  if (step.family !== "map" || step.target !== "loc" || event.option !== "Search") return false;
+  const name = core.CacheDefinitions.getObject(event.objectId)?.name;
+  return !!name && step.locIds.some(id => core.CacheDefinitions.getObject(id)?.name === name);
+}
+
 function search(event) {
   if (event.handled) return;
   const { player, objectId } = event;
-  const here = !event.location ? [] : startedTrails(player).filter(entry => ["loc", "key"].includes(entry.step.target) && distance(event.location, entry.step.location) === 0);
+  const here = !event.location ? [] : startedTrails(player).filter(entry => ["loc", "key"].includes(entry.step.target) && searchTargetAt(event, entry.step.location));
   if (!here.length) return;
   const states = locStates(objectId, event.clickType);
-  const trail = here.find(entry => states.some(id => entry.step.locIds.includes(id)));
+  const trail = here.find(entry => searchLocMatches(event, entry.step, states));
   if (!trail) return;
   const inventory = player.getInventory();
   event.handled = true;
@@ -845,6 +883,7 @@ function currentStep(request) {
 
 module.exports = function attachTreasureTrails(pluginApi) {
   api = pluginApi;
+  League.init(api);
   api.persistAttribute?.(LAST_READ_ATTRIBUTE, null);
   api.onCustomEvent("treasure-trails:current-step", currentStep);
   api.onCustomEvent("treasure-trails:holds-kill-step", holdsKillStep);
@@ -872,4 +911,4 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived });
+  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

@@ -78,6 +78,7 @@ function reserveKey(request) {
 
 module.exports = {
   name: "LootTracker",
+  description: "Feeds the client's loot tracker with the loot other content reports.",
   register(api) {
     api.persistAttribute(NEXT_KEY_ATTRIBUTE, 1);
     api.onCustomEvent("loot-tracker:add", addEntry);

@@ -420,8 +420,8 @@ Amy (Falador), then Marlo, Ellie and Angelo give contracts at the Wiki's tiers f
 client's home. Each home's hotspots show, per player, broken (Repair: a plank, or a steel bar
 for a sink, range or bath), repaired, old (Remove), empty (Build: the Wiki's planks) or the new piece.
 The client pays the tier's experience and Carpenter points and restores run energy (the Carpenter's
-outfit adds to the experience, see below). Last-tier contract repeats the last tier; Rewards opens the shop
-(673) with the Wiki's prices; the supply crate rolls the Wiki's table.
+outfit adds to the experience, see below). Last-tier contract repeats the last tier; Amy's Rewards, and
+"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table.
 
 **rsprox captures** (the user's own rev 241/242 runs in `rsprox/mahogany-homes/`: 42 sessions,
 143 completed contracts at every tier but Expert, all twelve clients; cited by recording id and tick):
@@ -431,7 +431,14 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
   go help could be in any of those cities, it might be a bit of a journey to get there!". Continuing
   that line sets `con_contract_discussed` and offers "I'd like a construction contract." / "Thanks
   for the information."; the first is followed by "What kind of contract would you like?" and the
-  tier menu. A later Talk-to, and Marlo/Ellie/Angelo before Amy, are not captured (ours).
+  tier menu. Marlo/Ellie/Angelo's later Talk-to, and theirs before Amy, are not captured (ours).
+- **Amy's later Talk-to** is not in these captures (no public rsprox recording opens 673; the ones with Amy nearby
+  were not read) and follows the Wiki's
+  [Transcript:Amy](https://oldschool.runescape.wiki/w/Transcript:Amy) ("Subsequent dialogue"): "What's my current
+  contract?" or "I'd like a construction contract.", "Could I see the reward shop?" (opens 673), "How is the company
+  doing?", "Why don't you have a construction cape?" (Construction cape worn, trimmed or not) and "Nothing, never
+  mind.". The menu's title and the chathead animations are ours; a current contract answers with the captured
+  Last-tier reminder instead of the transcript's shorter line.
 - **Tier menu** (Contract, op3): "Select an option", `Beginner Contract`, `Novice Contract (Requires
   20 Construction)` ..., `I'll pass actually.`; a tier above the player's level is prefixed `<str>`.
   The pick says "Could I have a/an <tier> contract please?" ("an adept"), and on its continue the job
@@ -597,6 +604,19 @@ there!", or "Hmph. Come back when you have 5,000 coins.". Twisted theme first sa
 let me borrow your blueprints ..."; leaving it shows "The Estate agent returns your blueprints."
 (message box). The Wilderness theme is only listed once it can be used (the captures show it
 rarely, so when it shows otherwise isn't known).
+
+A bought starter house is in Rimmington unless a mode answers `construction:starter-house`
+{ player, location } with another town's name. A Demonic Pacts league character's is in Aldarin,
+as recorded (rsprox 237/01098 at Civitas's estate agent: "I can sell you a starting house in
+Aldarin for 1000 coins.", then on Yes `poh_house_location` 0 -> 13 and "Thank you. Go through the
+Aldarin house portal ..."). A Raging Echoes character buys in Brimhaven (rsprox 227/01723 and
+227/1000359 show both Brimhaven lines and `poh_house_location` 0 -> 5). A move is refused before the coins go when the new town's portal is
+somewhere the player may not go (`TeleportHandler.destinationAllowed`): a league character's
+house moves only into unlocked areas (Wiki Demonic_Pacts_League/Guide/Construction), with the
+league's own "You haven't unlocked that area yet." (no recording has the refusal). Teleport to
+House's Cast, like its Outside and the house tablet, goes by the house portal in the house's own
+town (`construction:house-tablet`), so a league asks about that town rather than the spell's fixed
+Rimmington.
 
 The exit portal's Lock and Remove board advert (rsprox captures local 1001005, local 1001008 and
 248, rev 229): Lock answers on the click's tick in a message box, "Your house is now locked to all

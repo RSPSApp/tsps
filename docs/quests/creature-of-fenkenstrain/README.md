@@ -66,6 +66,11 @@ Ticks are the capture's.
   inviswall on the doorway, the open leaf across, the player steps through and the door is back two ticks
   later, with the door's sound and `locked` (2402) on every opening. The mausoleum's door takes a key each
   time (1081, 1254); the chest by the island's ladder gives one (1117).
+- **The castle's double doors** (1377, 1481, 1809-1811, 1841-1843): `fenk_door` and `fenk_door_mirror`
+  open as one double door into `fenk_door_open` and `fenk_door_open_mirror`, a tile out from the wall,
+  the west leaf turned to face 0 and the east one to face 2, with `nicedoor_open` (81). The first floor's
+  pair at 3548-3549,3543 is a pass-through door instead: inviswall on both doorway tiles, the leaves
+  open a tile south, the player walks through and the door is back two ticks later, either way.
 - **Hand-ins** (1384-1432): every part carried is handed over in one talk (arms, legs, torso, head), then
   "Oh bother! I haven't got a needle or thread!"; the needle and thread likewise in one talk, then the
   sewing message box.

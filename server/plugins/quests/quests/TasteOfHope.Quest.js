@@ -184,6 +184,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const VELIAF_IDS = new Set([
     NpcIdentifiers.VELIAF_HURTZ, // 989
     NpcIdentifiers.VELIAF_HURTZ_2, // 5048
+    NpcIdentifiers.VELIAF_HURTZ_3, // 9489, the Burgh de Rott hideout multinpc 8277
     15879,
     15885,
   ]);

@@ -114,6 +114,20 @@ function createPlayer({ freeSlots = 28, levels = {} } = {}) {
 const ARDOUGNE = Data.BY_KEY.get("ardougne");
 const runTasks = () => { for (const task of tasks.filter((t) => t.isRunning())) task.tick(); };
 
+test("complete-all: every diary task silently (no chat line, no pop-up each), with one save", () => {
+  const player = createPlayer();
+  tasks.length = 0;
+  saveEvents.length = 0;
+  Progress.completeAll(player, [ARDOUGNE]);
+  const tasksOf = ARDOUGNE.tiers.easy.tasks.length + ARDOUGNE.tiers.medium.tasks.length + ARDOUGNE.tiers.hard.tasks.length + ARDOUGNE.tiers.elite.tasks.length;
+  assert.equal(player.log.filter((line) => /Well done/.test(line)).length, 0, "no chat line per task");
+  assert.equal(player.log.filter((line) => /^mesbox/.test(line)).length, 0, "no tier pop-up");
+  assert.equal(tasks.length, 0, "no tier pop-up is queued");
+  assert.equal(saveEvents.filter((event) => event.reason === "diary-complete-all").length, 1, "one save");
+  assert.ok(player.log.some((line) => line.startsWith("varbit")), "the counts still reach the client");
+  assert.equal(tasksOf > 0, true);
+});
+
 test("the data: every diary and tier, its varbits in the cache, its tasks, rewards and NPC", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
@@ -564,6 +578,71 @@ test('diary tasks follow successful native gameplay actions', async t => {
     for (let tick = 0; tick < count; tick++) for (const task of [...pending]) if (task.isRunning()) task.tick();
   }
   const completed = (player, diary, task) => Progress.doneTasks(player, Data.BY_KEY.get(diary)).has(task);
+
+  await t.test('claiming a higher diary tier upgrades owned gear and merges bank entries', () => {
+    const diary = Data.BY_KEY.get('varrock');
+    const easyId = diary.tiers.easy.rewardItems[0];
+    const mediumId = diary.tiers.medium.rewardItems[0];
+    const hardId = diary.tiers.hard.rewardItems[0];
+    const player = actor(3200, 3200);
+    const inventory = player.getInventory();
+    const equipment = player.getEquipment();
+    const bank0 = player.getBank(0), bank1 = player.getBank(1), bank2 = player.getBank(2);
+    const slot = core.Equipment.BODY_SLOT;
+
+    for (const task of diary.tiers.easy.tasks) Progress.completeTask(player, diary, task.key);
+    Progress.claimTier(player, diary, 'easy');
+    for (const task of diary.tiers.medium.tasks) Progress.completeTask(player, diary, task.key);
+    inventory.setItem(0, new core.Item(easyId, 1, { 'diary-test': 'preserved' }));
+    inventory.setItem(1, new core.Item(mediumId, 1));
+    equipment.setItem(slot, new core.Item(easyId, 1));
+    bank0.setItem(0, new core.Item(easyId, 1));
+    bank0.setItem(1, new core.Item(mediumId, 0));
+
+    core.BonusManager.update(player);
+    const easyDefence = player.getBonusManager().getDefenceBonus().slice();
+    const expectedMedium = actor(3201, 3200);
+    expectedMedium.getEquipment().setItem(slot, new core.Item(mediumId, 1));
+    core.BonusManager.update(expectedMedium);
+    const mediumDefence = expectedMedium.getBonusManager().getDefenceBonus().slice();
+
+    player.getUpdateFlag().reset();
+    assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    assert.equal(inventory.getAmount(easyId), 0);
+    assert.equal(inventory.getAmount(mediumId), 3, 'the old and existing medium copies remain alongside the claimed reward');
+    assert.deepEqual(inventory.getItems().find((item) => item.getId() === mediumId && item.getMeta()?.['diary-test'])?.getMeta(), { 'diary-test': 'preserved' });
+    assert.equal(equipment.getItems()[slot].getId(), mediumId);
+    assert.notDeepEqual(easyDefence, mediumDefence);
+    assert.deepEqual(player.getBonusManager().getDefenceBonus(), mediumDefence);
+    assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
+    assert.equal(bank0.getAmount(easyId), 0);
+    assert.equal(bank0.getAmount(mediumId), 1, 'the medium placeholder is filled by the lower-tier bank copy');
+    assert.equal(core.Bank.usedSlots(player), 1, 'the upgraded bank item uses one slot, not a placeholder plus a stack');
+
+    for (const task of diary.tiers.hard.tasks) Progress.completeTask(player, diary, task.key);
+    bank0.resetItems();
+    bank1.resetItems();
+    bank2.resetItems();
+    bank0.setItem(0, new core.Item(easyId, 1));
+    bank1.setItem(0, new core.Item(mediumId, 2));
+    bank2.setItem(0, new core.Item(hardId, 1));
+    const expectedHard = actor(3202, 3200);
+    expectedHard.getEquipment().setItem(slot, new core.Item(hardId, 1));
+    core.BonusManager.update(expectedHard);
+    player.getUpdateFlag().reset();
+
+    assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    assert.equal(inventory.getAmount(easyId), 0);
+    assert.equal(inventory.getAmount(mediumId), 0);
+    assert.equal(inventory.getAmount(hardId), 4, 'all prior and same-tier copies survive the next upgrade');
+    assert.equal(equipment.getItems()[slot].getId(), hardId);
+    assert.deepEqual(player.getBonusManager().getDefenceBonus(), expectedHard.getBonusManager().getDefenceBonus());
+    assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
+    assert.equal(bank0.getAmount(easyId) + bank1.getAmount(mediumId), 0);
+    assert.equal(bank2.getAmount(hardId), 4, 'two lower tiers merge into the existing hard-tier stack across tabs');
+    assert.equal(core.Bank.usedSlots(player), 1);
+  });
+
   const TEA = 'steal-from-the-tea-stall-in-varrock';
   const PICKPOCKET = 'pickpocket-a-man-or-woman-in-lumbridge';
   const ZOMBIE = 'kill-a-zombie-in-draynor-sewers';

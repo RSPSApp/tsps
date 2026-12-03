@@ -564,6 +564,21 @@ test("shortcut audit: current directional Agility gates and captured no-sequence
   const pyramid = entry("Climbing rocks (Agility Pyramid)", 11948);
   assert.equal(pyramid.level(context({ x: 3335, y: 2827 }, { x: 3334, y: 2827 })), 1);
   assert.equal(pyramid.level(context({ x: 3335, y: 2827 }, { x: 3336, y: 2827 })), 30);
+  // rsprox 2932, 101, 1757, 1788: the climber faces west, into the rock, both ways. Down (east) is the
+  // sequence 740 exact move with its direction west; up (west) is a walk a tile a tick in the climbing walk.
+  for (const [rocks, from] of [[{ x: 3335, y: 2827 }, { x: 3334, y: 2827 }], [{ x: 3349, y: 2828 }, { x: 3348, y: 2828 }]]) {
+    assert.deepEqual(pyramid.steps(context(rocks, from)), [
+      { move: [from.x + 4, from.y], anim: 740, dir: "west", speed: [0, 120], ticks: 3 },
+      { anim: -1 },
+    ]);
+  }
+  for (const [rocks, from] of [[{ x: 3337, y: 2828 }, { x: 3338, y: 2828 }], [{ x: 3351, y: 2828 }, { x: 3352, y: 2828 }]]) {
+    assert.deepEqual(pyramid.steps(context(rocks, from)), [
+      { render: 737 },
+      { walk: [[from.x - 4, from.y]], arrive: true },
+      { render: null },
+    ]);
+  }
 
   const middleRailing = entry("Railing (Arceuus Library, middle floor)", 28373);
   const topRailing = entry("Railing (Arceuus Library, top floor)", 28373);
@@ -2191,6 +2206,20 @@ test("a floor stack with ageing paused neither ages nor despawns", () => {
   stack.setAgingPaused(false);
   for (let i = 0; i < 10; i++) stack.process();
   assert.equal(stack.getTick(), 10);
+});
+
+test("agility:lap carries the lap's length in ticks, from its first obstacle (the league's timed laps)", (t) => {
+  const draynor = COURSES.find((course) => course.key === "draynor");
+  const player = createPlayer(3103, 3279, 0);
+  // The clock moves a tick (600 ms) each time it is read: the lap, started at its first obstacle, is a few ticks long.
+  let now = Date.UTC(2025, 0, 1);
+  t.mock.method(Date, "now", () => (now += 600));
+  hooks.events.length = 0;
+  runLap(draynor, player);
+  const lap = hooks.events.filter(({ name }) => name === "agility:lap").at(-1).payload;
+  assert.equal(lap.course, "draynor");
+  assert.equal(typeof lap.ticks, "number", "the lap's start was seen");
+  assert.ok(lap.ticks > 0, `${lap.ticks}`);
 });
 
 test("Grace's Toggle Counter hides the lap count message, and laps still count", () => {

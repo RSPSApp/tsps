@@ -2689,5 +2689,22 @@
   {"id":31393,"location":{"x":3124,"y":2510,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
   {"id":31393,"location":{"x":3147,"y":2508,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
   {"id":31393,"location":{"x":3182,"y":2464,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
-  {"id":31393,"location":{"x":3189,"y":2523,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"}
+  {"id":31393,"location":{"x":3189,"y":2523,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31395,"location":{"x":3161,"y":2389,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":31395,"location":{"x":3168,"y":2388,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":31395,"location":{"x":3179,"y":2384,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":31395,"location":{"x":3191,"y":2383,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":31395,"location":{"x":3190,"y":2379,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":31395,"location":{"x":3197,"y":2376,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Sea shell — [[The Summer Shore]]"},
+  {"id":401,"location":{"x":2962,"y":2600,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Seaweed — [[Remote Island]]"},
+  {"id":31393,"location":{"x":3131,"y":2398,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31393,"location":{"x":3115,"y":2407,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31393,"location":{"x":3118,"y":2419,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31393,"location":{"x":3110,"y":2430,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31393,"location":{"x":3102,"y":2415,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":31393,"location":{"x":3119,"y":2443,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":1944,"location":{"x":1730,"y":3054,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1735,"y":3056,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1737,"y":3055,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"}
 ]

@@ -11,6 +11,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { World } = require("../dist/game/World");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const ItemDefinitionLoader = require("../plugins/items/ItemDefinitionLoader.plugin");
 const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
 const Common = require("../plugins/bosses/yama/Common.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
@@ -22,6 +23,8 @@ let core;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  // Player-trade policy stays closed until the item loader has run, and the drop lifetime asks it.
+  ItemDefinitionLoader.register({ log() {}, registerContentEndpoint() {}, onPlayerLogin() {} });
   core = PluginManager.getCoreApi();
   const listeners = new Map();
   const api = new Proxy({

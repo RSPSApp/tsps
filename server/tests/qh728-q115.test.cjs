@@ -1145,12 +1145,16 @@ test('Tourist Trap registered before Tribal Totem releases the real mansion ches
       return PluginManager.emitObjectInteraction({ player, object, objectId: object.getId(), definition,
         location: { x: 2638, y: 3324, z: 1 }, clickType, option: option.toLowerCase(), handled: false });
     };
+    // The lid lifts, and shuts again after a search, a few ticks after the click.
+    const ticks = () => { for (let i = 0; i < 3; i++) core.TaskManager.process(); };
     assert.equal(dispatch(closed, 'Open'), true);
+    ticks();
     const opened = core.MapObjects.get(2710, anchor, null);
     assert.ok(opened, 'the later owning quest replaces2709 with actual open2710');
     assert.equal(core.MapObjects.get(2709, anchor, null), null);
     assert.equal(dispatch(opened, 'Search'), true);
     assert.equal(player.items.get(core.ItemIdentifiers.TOTEM), 1);
+    ticks();
     dispatch(opened, 'Search');
     assert.equal(player.items.get(core.ItemIdentifiers.TOTEM), 1, 'normal repeat search never duplicates');
 

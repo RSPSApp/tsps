@@ -10,18 +10,22 @@
  *   1961,4875) at 1 sets 2, the second (19461, 1967,4879) at 2 sets 3 (t1225-1245); the rest are rock;
  * - the opening (19456, 1971,4886) at 3: the camera over the tunnel, the search a tick on, the peer line, then
  *   3099 = 4 with a shake and a rumble, and the kebbit (1494) jumping out to 1971,4881 (its projanim 965 and
- *   spotanim 966) as the player stumbles back saying "Er..." (t1253-1261);
+ *   spotanim 966) as the player stumbles back saying "Er..." (t1253-1261). The player lands on 1971,4880, beside
+ *   the kebbit, though the stumble's exactmove only draws the first two tiles (t1257); the kebbit appears with the
+ *   camera's reset four ticks on (t1261);
  * - the kebbit: Attack is a real fight (Wiki: level 13, 50 hitpoints, max hit 1; it drops bones and the
  *   feather); Threaten is "Hey, give me that!" said and shown, the stare's box and the menu: Taunt plays the two
  *   lines and it scurries back into the tunnel a tile a tick, dropping the silver feather (owner only) at
  *   1971,4885 with 3099 = 5 (t1273-1299); "Try something else." ends the talk;
  * - the opening after: the tunnel is too thin, or, without the feather, it is found again (Transcript).
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
+
 module.exports = function attachEaglesPeakSilver(api, ep) {
   const { state, TEXT, Scenes } = ep;
   const { STAGE, VARBIT, TRACK, ITEM, NPC } = state;
   const { Item, Location, Graphic, DialogueChainBuilder, PlayerDialogue, StatementDialogue, ActionDialogue, ForceMovement,
-    ForceMovementTask, TaskManager, CacheDefinitions, Skill } = api.core;
+    CacheDefinitions, Skill } = api.core;
 
   const SCENE = "eagles-peak-silver";
   const ROOM = Object.freeze({
@@ -37,6 +41,11 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
   const SOUND = Object.freeze({ SEARCH: 2643, RUMBLING: 1678, KEBBIT_APPEAR: 1501, FALL_LAND: 2455 });
   const SPOT = Object.freeze({ PROJECTILE: 965, LANDING: 966 });
   const KEBBIT_TILE = Object.freeze([1971, 4881, 2]);
+  /**
+   * Where the stumble leaves the player (t1257), and its exactmove: two tiles back over cycles 90-120, facing north.
+   * The slide is held for a tick past its 120 cycles (Ours), so the landing tile reaches the client after it.
+   */
+  const STUMBLE = Object.freeze({ landing: [1971, 4880, 2], back: -2, startCycle: 90, endCycle: 120, ticks: 5 });
   const DROP_TILE = Object.freeze([1971, 4885, 2]);
   const OPENING_TILE = Object.freeze([1971, 4886, 2]);
   const CAMERA = Object.freeze({ move: [1964, 4886, 600], look: [1970, 4883, 100] });
@@ -139,6 +148,22 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     return true;
   }
 
+  /**
+   * The stumble (t1257): the player is on the landing tile at once, while the exactmove draws two tiles back from
+   * where they stood. The slide is cleared once it has played, and the client then takes the landing tile.
+   */
+  function stumbleBack(player, scene) {
+    const from = player.getLocation().clone();
+    const to = Scenes.tileFor(scene, STUMBLE.landing);
+    const slide = new ForceMovement(from, new Location(0, STUMBLE.back), STUMBLE.startCycle, STUMBLE.endCycle, 0, -1);
+    player.getMovementQueue().reset();
+    player.moveTo(to);
+    player.setForceMovement(slide);
+    ep.later(player, STUMBLE.ticks, () => {
+      if (player.getForceMovement() === slide) player.setForceMovement(null);
+    });
+  }
+
   const liveKebbit = (scene) => scene?.kebbit && scene.kebbit.isRegistered?.() !== false && !scene.kebbit.isDying?.() ? scene.kebbit : null;
 
   /** The kebbit jumps out (t1253-1261). Ours on a second visit at 4: the same scene again, as it is not there. */
@@ -153,7 +178,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     Scenes.later(scene, 2, () => player.sendMessage(TEXT.PEER_DOWN));
     Scenes.later(scene, 3, () => {
       state.set(player, VARBIT.TRACKING, TRACK.KEBBIT_OUT);
-      player.getPacketSender().sendCameraShake(3, 1, 0, 0);
+      CameraShake.send(player.getPacketSender(), "atmospheric", 3, 1, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
     Scenes.later(scene, 4, () => {
@@ -162,19 +187,18 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       const landing = new Graphic(SPOT.LANDING);
       landing.delay = 110;
       sender.sendGraphic(landing, Scenes.tileFor(scene, KEBBIT_TILE));
-      scene.kebbit = Scenes.actor(scene, NPC.KEBBIT, KEBBIT_TILE, [KEBBIT_TILE[0], KEBBIT_TILE[1] - 1]);
       player.forceChat(TEXT.STARTLED);
       player.performAnimation(new api.core.Animation(SEQ.STUMBLE));
-      TaskManager.submit(new ForceMovementTask(player, 1,
-        new ForceMovement(player.getLocation().clone(), new Location(0, -2), 90, 120, 0, -1)));
+      stumbleBack(player, scene);
       ep.sound(player, SOUND.KEBBIT_APPEAR);
       ep.sound(player, SOUND.FALL_LAND);
     });
     Scenes.later(scene, 7, () => {
-      player.getPacketSender().sendCameraShake(3, 0, 0, 0);
+      CameraShake.send(player.getPacketSender(), "atmospheric", 3, 0, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
     Scenes.later(scene, 8, () => {
+      scene.kebbit = Scenes.actor(scene, NPC.KEBBIT, KEBBIT_TILE, [KEBBIT_TILE[0], KEBBIT_TILE[1] - 1]);
       player.getPacketSender().sendCameraReset();
       scene.appearing = false;
     });

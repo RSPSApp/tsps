@@ -12,15 +12,18 @@
 const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 
+/** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
+const dataOf = (fight) => fight?.data ?? Common.data;
+
 /** Runs the special; `done` is called as the Muspah lands. */
 function teleport(fight, done) {
-  const { clouds, specials } = Common.data;
+  const { clouds, specials } = dataOf(fight);
   const { muspah, player } = fight;
   Common.animate(muspah, clouds.disappearAnim);
   muspah.performGraphic(Common.graphic(clouds.disappearSpot));
   Common.sounds(player, clouds.disappearSounds);
   Common.fightMessage(player, specials.message);
-  Common.overlayFade(player, Common.data.overlay.dark);
+  Common.overlayFade(player, dataOf(fight).overlay.dark);
   fight.hold(true);
   const returnForm = fight.form;
   fight.at(clouds.transformTicks, () => fight.setForm("teleport"));
@@ -33,7 +36,7 @@ function teleport(fight, done) {
         Common.animate(muspah, clouds.landAnim);
         muspah.performGraphic(Common.graphic(clouds.landSpot));
         fight.setForm(returnForm);
-        Common.overlayFade(player, Common.data.overlay.clear);
+        Common.overlayFade(player, dataOf(fight).overlay.clear);
         fight.hold(false);
         done?.();
         return;
@@ -48,8 +51,8 @@ function teleport(fight, done) {
 
 /** Up to four clouds from between the Muspah's tile and the centre, heading away from it. */
 function sendClouds(fight, bossTile) {
-  const { clouds } = Common.data;
-  const [cx, cy] = Common.data.boss.centre;
+  const { clouds } = dataOf(fight);
+  const [cx, cy] = dataOf(fight).boss.centre;
   // The Muspah's own centre, from its south-west tile.
   const bx = bossTile[0] + 2;
   const by = bossTile[1] + 2;
@@ -69,7 +72,7 @@ function sendClouds(fight, bossTile) {
 }
 
 function spawnCloud(fight, tile, dir) {
-  const { npcs } = Common.data;
+  const { npcs } = dataOf(fight);
   const at = fight.session.tile([tile[0], tile[1], 0]);
   const npc = Common.api.spawnNpc({ id: npcs.cloud, x: at.getX(), y: at.getY(), z: at.getZ(), owner: fight.player, wanderRadius: 0 });
   if (!npc) return;
@@ -84,7 +87,7 @@ function spawnCloud(fight, tile, dir) {
 /** Every tick: each cloud steps on, hits the player it reaches, or breaks up at the edge. */
 function process(fight) {
   if (fight.clouds.length === 0) return;
-  const { clouds } = Common.data;
+  const { clouds } = dataOf(fight);
   const player = fight.session.lairTile(fight.player.getLocation());
   for (const cloud of [...fight.clouds]) {
     if (cloud.gone) continue;
@@ -104,7 +107,7 @@ function process(fight) {
 
 function dissipate(fight, cloud) {
   cloud.gone = true;
-  Common.animate(cloud.npc, Common.data.clouds.smokeAnim);
+  Common.animate(cloud.npc, dataOf(fight).clouds.smokeAnim);
   fight.at(1, () => {
     Common.api.removeNpc(cloud.npc);
     const index = fight.clouds.indexOf(cloud);

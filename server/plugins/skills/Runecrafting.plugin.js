@@ -22,6 +22,7 @@ const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
@@ -93,7 +94,7 @@ function riftGuardianBase(altarId) {
 /** The Ourania Altar's rift guardian base, whatever rune is made (Wiki: Rift guardian). */
 const OURANIA_RIFT_GUARDIAN_BASE = 1487213;
 const ABYSS_TELEPORT_STEP = "o8m7y6";
-const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg"]);
+const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg", "ervkx7"]);
 const CROMPERTY_ESSENCE_TELEPORT_STEP = "EkCGKW";
 const ARDOUGNE_ESSENCE_TELEPORT_TASK = "have-wizard-cromperty-teleport-you-to-the-rune-e";
 const VARROCK_ESSENCE_TELEPORT_TASK = "have-aubury-teleport-you-to-the-essence-mine";
@@ -114,6 +115,10 @@ const ESSENCE_PORTAL_IMPACT = 110;
  * the player after 100 cycles, area sounds 127 and 126, and the landing four ticks later.
  */
 const ESSENCE_TELEPORT_LINE = "Senventior Disthine Molenko!";
+/** The wizards whose transcripts' teleport this plugin casts, chant included. */
+const CHANTING_WIZARDS = new Set(["Archmage Sedridor", "Aubury", "Brimstail", "Wizard Cromperty", "Wizard Distentor"]);
+/** A teleport before Rune Mysteries is complete (rsprox captures 105650, 105652). */
+const ESSENCE_REFUSAL = "You need to have completed the Rune Mysteries Quest to use this feature.";
 const CURSE_CASTING = 108;
 const CURSE_SOUND_CAST = 127;
 const CURSE_SOUND_IMPACT = 126;
@@ -491,7 +496,13 @@ function craftOurania(player) {
       objectId: OURANIA_ALTAR,
       essenceIds: [...essenceIds],
     });
+    reportDaeyalt(player, [...essenceIds]);
   }
+}
+
+/** "runecrafting:daeyalt-used" { player }: runes were just bound from daeyalt essence. */
+function reportDaeyalt(player, essenceIds) {
+  if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
 /**
@@ -634,6 +645,7 @@ function handleCraftRunes(event) {
       essenceIds: craftedEssenceIds,
       altarId: event.objectId,
     });
+    reportDaeyalt(player, craftedEssenceIds);
   }
 
   event.handled = true;
@@ -793,11 +805,21 @@ function handleEnterRuins({ player, objectId }) {
 function handleRuneEssenceTeleport(event) {
   const player = event.player;
   if (!hasCompletedRuneMysteries(player)) {
-    player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+    player.sendMessage(ESSENCE_REFUSAL);
     return true;
   }
   teleportToEssenceMine(player, event.npc);
   return true;
+}
+
+/**
+ * The transcripts write the chant as an overhead line before the teleport action; the cast says it
+ * itself, on one tick with the rest (rsprox 105338 tick 3662).
+ */
+function skipTranscriptChant(event) {
+  if (event.step?.presentation !== "overhead") return;
+  if (String(event.text).toLowerCase() !== ESSENCE_TELEPORT_LINE.toLowerCase()) return;
+  if (CHANTING_WIZARDS.has(event.definition?.getName?.())) event.skip = true;
 }
 
 /**
@@ -1030,13 +1052,13 @@ function handleDialogueAction(event) {
     const npcName = event.npc?.getCurrentDefinition?.(player)?.getName?.();
     if (npcName !== "Wizard Cromperty") return;
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
   } else if (ESSENCE_TELEPORT_STEPS.has(event.stepId)) {
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
@@ -1195,6 +1217,7 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    ElementalAmulets.attach(api);
     Raiments.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
@@ -1209,6 +1232,7 @@ module.exports = {
     }
     api.onNpcInteraction("Mage of Zamorak", { Teleport: handleZamorakTeleport });
     api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+    api.onCustomEvent("npc-dialogue:line", skipTranscriptChant);
 
     for (const objectName of RIFT_OBJECT_NAMES) {
       api.onObjectInteraction(objectName, {

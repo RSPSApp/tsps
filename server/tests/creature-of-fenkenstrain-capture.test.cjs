@@ -923,3 +923,72 @@ test('review 3: a completion without experience (League packs) pays no Thieving'
   quest.complete(f.p, { experience: false });
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.THIEVING), before);
 });
+
+// Issue 7020: the castle's double doors and the Great Brain Robbery crate.
+const leavesAt = (tiles) => tiles.map(([x, y, z]) => (core.ObjectManager.objectsAt(new core.Location(x, y, z)) ?? [])
+  .filter((o) => [locId('fenk_door'), locId('fenk_door_mirror'), locId('fenk_door_open'), locId('fenk_door_open_mirror'), locId('inviswall')].includes(o.getId()))
+  .map((o) => [o.getId(), o.getFace()]));
+
+test('issue 7020: the ground floor\'s double doors swing both leaves outward from the hinges, as live (ticks 1377, 1481)', async (t) => {
+  // North wall, face 1: fenk_door west, the mirror east; the leaves a tile north, faces 0 and 2 (tick 1377).
+  const f = fixture(t, [3549, 3534, 0]);
+  let from = f.tick();
+  await f.clickLoc(locId('fenk_door_mirror'), 3549, 3535, 1);
+  f.step(3);
+  assert.deepEqual(leavesAt([[3548, 3536, 0], [3549, 3536, 0]]),
+    [[[locId('fenk_door_open'), 0]], [[locId('fenk_door_open_mirror'), 2]]]);
+  assert.deepEqual(leavesAt([[3548, 3535, 0], [3549, 3535, 0]]), [[], []], 'both closed leaves are gone');
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 81), 'nicedoor_open');
+  from = f.tick();
+  await f.clickLoc(locId('fenk_door_open_mirror'), 3549, 3536, 1);
+  f.step(3);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 80), 'nicedoor_close (rsprox 369 tick 1659)');
+  assert.deepEqual(leavesAt([[3548, 3535, 0], [3549, 3535, 0]]),
+    [[[locId('fenk_door'), 1]], [[locId('fenk_door_mirror'), 1]]], 'closed again');
+
+  // South wall, face 3: the mirror west, fenk_door east; the leaves a tile south, faces 0 and 2 (tick 1481).
+  const g = fixture(t, [3549, 3559, 0]);
+  await g.clickLoc(locId('fenk_door'), 3549, 3558, 1);
+  g.step(3);
+  assert.deepEqual(leavesAt([[3548, 3557, 0], [3549, 3557, 0]]),
+    [[[locId('fenk_door_open_mirror'), 0]], [[locId('fenk_door_open'), 2]]]);
+  await g.clickLoc(locId('fenk_door_open'), 3549, 3557, 1);
+  g.step(3);
+  assert.deepEqual(leavesAt([[3548, 3558, 0], [3549, 3558, 0]]),
+    [[[locId('fenk_door_mirror'), 3]], [[locId('fenk_door'), 3]]], 'closed again');
+});
+
+test('issue 7020: the first floor\'s double door is a pass-through door, both ways (ticks 1807-1811, 1839-1843)', async (t) => {
+  const f = fixture(t, [3548, 3544, 1]);
+  const from = f.tick();
+  await f.clickLoc(locId('fenk_door_mirror'), 3548, 3543, 1);
+  f.step(2);
+  const opened = leavesAt([[3548, 3543, 1], [3549, 3543, 1], [3548, 3542, 1], [3549, 3542, 1]]);
+  assert.deepEqual(opened, [[[locId('inviswall'), 3]], [[locId('inviswall'), 3]],
+    [[locId('fenk_door_open_mirror'), 0]], [[locId('fenk_door_open'), 2]]]);
+  assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 81), 'nicedoor_open');
+  f.step(2);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3548, 3542], 'through to the south');
+  assert.deepEqual(leavesAt([[3548, 3543, 1], [3549, 3543, 1], [3548, 3542, 1], [3549, 3542, 1]]),
+    [[[locId('fenk_door_mirror'), 3]], [[locId('fenk_door'), 3]], [], []], 'shut behind');
+  await f.clickLoc(locId('fenk_door'), 3549, 3543, 1);
+  f.step(5);
+  assert.equal(f.p.getLocation().getY(), 3543, 'back north through it');
+});
+
+test('issue 7020: the Great Brain Robbery crate hotspot shows only from Rufus\'s crate parts on (Wiki)', (t) => {
+  const f = fixture(t, [3550, 3553, 2]);
+  const gbr = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'great_brain_robbery');
+  const crate = () => (core.ObjectManager.objectsAt(new core.Location(3550, 3554, 2)) ?? [])
+    .filter((o) => o.getOwner?.() === f.p).map((o) => o.getId());
+  quest.setStage(f.p, 7);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.deepEqual(crate(), [], 'not before Great Brain Robbery');
+  gbr.setStage(f.p, 8);
+  assert.deepEqual(crate(), [], 'not before Rufus');
+  gbr.setStage(f.p, 9);
+  assert.deepEqual(crate(), [core.ObjectIdentifiers.CRATE_202], 'the Build hotspot once Rufus has given the parts');
+  gbr.setStage(f.p, 14);
+  assert.deepEqual(crate(), [], 'gone with the shipment');
+  PM.emitPlayerLogout({ player: f.p });
+});

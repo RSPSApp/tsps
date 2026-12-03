@@ -4,6 +4,7 @@
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "have-elsie-tell-you-a-story": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2900, "text": "Thank you. I'll leave you to your knitting now."}, "count": 1},
     "insult-aggie-the-witch": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [120, 121], "text": "You mad old witch, you can't help me."}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "purchase-an-ectoplasmator": {"kind": "deed", "event": "soul-wars:bought", "items": ["Ectoplasmator"], "count": 1},
     "buy-an-ash-covered-tome": {"kind": "deed", "event": "shop:purchase", "items": ["Ash covered tome"], "where": {"shopName": "Petrified Pete's Ore Shop"}, "count": 1},
@@ -153,6 +154,7 @@
     "have-elsie-tell-you-a-story": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2900, "text": "Thank you. I'll leave you to your knitting now."}, "count": 1},
     "insult-aggie-the-witch": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": [120, 121], "text": "You mad old witch, you can't help me."}, "count": 1},
     "drink-some-of-ali-s-tea": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 12102, "text": ["Of course! I'll get the water boiling at once. Is there anything else I can do for you while you wait?", "Ah yes! I'll get the water boiling at once. Is there anything else I can do for you while you wait?"]}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
@@ -354,6 +356,7 @@
   "6": {
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "drink-some-of-ali-s-tea": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 12102, "text": ["Of course! I'll get the water boiling at once. Is there anything else I can do for you while you wait?", "Ah yes! I'll get the water boiling at once. Is there anything else I can do for you while you wait?"]}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},

@@ -45,7 +45,7 @@
  *  - Where the capture words a message differently from the Wiki, the Wiki's is played
  *    ("You have plunder to deposit.", "You nail the Planks over the the hole!").
  *  - Teleporting out of the battle is not wired; the pirate taunts, Return-Home and the sail
- *    back, the post-quest lifts, the lost-Book replacement and the 10,000-coin claim are.
+ *    back, the post-quest lifts and Travel, the lost-Book replacement and the 10,000-coin claim are.
  *  - The Book o' Piracy is granted once, readable, and replaceable from Bill Teach after the
  *    quest. Quest supplies are removed on completion and on the next login of an
  *    already-completed save, keeping rope, hammer, tinderbox and swamp paste.
@@ -86,9 +86,10 @@ module.exports = function registerCabinFeverQuest(api) {
 
   const BILL_PUB = NpcIdentifiers.BILL_TEACH; // 4011, The Green Ghost
   const BILL_PUB_2 = NpcIdentifiers.BILL_TEACH_2; // 4012, unplaced duplicate
-  const BILL_PORT_SHIP_ROW = 4013; // Adventurous spawn row (3713,3497 plane 1); cache definition has no name/actions
+  // fever_port_ship_teach, the Adventurous at Port Phasmatys: a multi-NPC on varp 655, hidden before
+  // the quest, 4011 (Talk-to) from 10 to 139 and 4016 (Talk-to, Travel) at 140.
+  const BILL_PORT_SHIP_ROW = 4013;
   const BILL_SHIP = NpcIdentifiers.BILL_TEACH_3; // 4014, the battle ship
-  const BILL_PORT_SHIP = BILL_SHIP; // the port row is respawned as 4014 at startup, so Talk-to exists
   const BILL_MOS_INN = NpcIdentifiers.BILL_TEACH_4; // 4015, The Other Inn, Mos Le'Harmless
   const BILL_MOS_SHIP = NpcIdentifiers.BILL_TEACH_5; // 4016, Mos Le'Harmless ship
   const BILL_NPC_IDS = new Set([
@@ -436,12 +437,9 @@ module.exports = function registerCabinFeverQuest(api) {
     },
   };
 
-  // The port-ship spawn row lives at 3713,3497 plane 1; NPCs are spawned when
-  // a player enters their region, not at server startup.
-  const PORT_SHIP_REGION = (58 << 8) | 54;
-  const PORT_SHIP_REGION_KEY = "1:58:54";
   const BATTLE_DECK = new Location(1815, 4833, 1); // where live's sail lands (capture ticks 609, 1081)
   const PORT_SHIP_DECK = new Location(3714, 3497, 1); // where "You return to port." lands (tick 1066)
+  const MOS_SHIP_DECK = new Location(3683, 2948, 1); // where Travel lands (rsprox 378, tick 6713)
   const MOS_LE_HARMLESS = new Location(3665, 2980, 0); // The Other Inn, after the end scene (tick 2302)
   const PORT_PHASMATYS = new Location(3679, 3494, 0); // outside The Green Ghost
   const WEST_YARDARM = new Location(1816, 4830, 2);
@@ -468,7 +466,8 @@ module.exports = function registerCabinFeverQuest(api) {
   const refills = new WeakMap();
   /** Pirate -> the player whose canister round is about to kill it. */
   const cannonTargets = new WeakMap();
-  let lastPortShipBillCheck = -100;
+  /** Players between a Travel click and the other ship. */
+  const travelling = new WeakSet();
 
   let quest;
 
@@ -983,9 +982,8 @@ module.exports = function registerCabinFeverQuest(api) {
     startTranscript(api, player, npcId, PAGE, "speaking-to-bill-teach-on-the-ship");
   }
 
-  /** The port-ship Bill, including the 4013 row that resolves to 4011. */
+  /** The port-ship Bill during the quest: the 4013 row resolves to 4011, the pub Bill's id. */
   function isPortShipBill(event) {
-    if (event.npcId === BILL_PORT_SHIP) return true;
     if (event.npcId !== BILL_PUB && event.npcId !== BILL_PORT_SHIP_ROW) return false;
     const location = event.location ?? event.npc?.getLocation?.();
     const x = location?.x ?? location?.getX?.();
@@ -1001,8 +999,7 @@ module.exports = function registerCabinFeverQuest(api) {
    */
   function talkToBill(event) {
     const { player } = event;
-    // The battle deck's Bill has the same id as the port-ship swap; the variant selector owns him.
-    if (!BILL_NPC_IDS.has(event.npcId) || inBattle(player) || !isPortShipBill(event)) return false;
+    if (!isPortShipBill(event)) return false;
     const stage = quest.getStage(player);
     if (battleStage(player)) {
       // Back at port after running home (capture tick 1072).
@@ -1122,6 +1119,33 @@ module.exports = function registerCabinFeverQuest(api) {
         const variant = RETURNING_VARIANTS.get(quest.getStage(player));
         if (variant) startTranscript(api, player, BILL_SHIP, PAGE, variant);
       }],
+    ]);
+    return true;
+  }
+
+  /**
+   * Bill's Travel after the quest, deck to deck with no dialogue (rsprox 378, revision 231: to Port
+   * Phasmatys at ticks 6645-6651, to Mos Le'Harmless at 6710-6716): the fade out on reaching him,
+   * the other ship 3 ticks on and the fade back in a tick later. Ours: the player is held until the
+   * move, and one who left some other way (a teleport) is not pulled back.
+   */
+  function billTravel(event) {
+    const { player, npcId } = event;
+    if (!player || npcId !== BILL_MOS_SHIP || !quest.isComplete(player)) return false;
+    event.handled = true;
+    if (travelling.has(player)) return true;
+    travelling.add(player);
+    const from = player.getLocation().clone();
+    const to = isAtPortPhasmatys(player) ? MOS_SHIP_DECK : PORT_SHIP_DECK;
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.fade(player, true);
+    sequence(player, [
+      [3, () => {
+        travelling.delete(player);
+        player.getMovementQueue().setBlockMovement(false);
+        if (player.getLocation().equals(from)) player.moveTo(to);
+      }],
+      [4, () => Scenes.fade(player, false)],
     ]);
     return true;
   }
@@ -2452,66 +2476,9 @@ module.exports = function registerCabinFeverQuest(api) {
     resetQuestState(player);
   }
 
-  /**
-   * The Adventurous' Bill Teach spawn row (4013) points at a cache definition
-   * with no name or actions, so the client never offers Talk-to on it. Swap the
-   * spawned NPC for 4014 (a Bill that does have the option) once world spawns
-   * are loaded. A no-op once the row itself carries a working id.
-   */
-  function fixPortShipBill() {
-    // The 4013 spawn row transforms to 4011, so getId() no longer names it.
-    const npcs = World.getNpcs();
-    const broken = npcs.search((npc) => {
-      const id = npc?.getRealId?.() ?? npc?.getId?.();
-      return id === BILL_PORT_SHIP_ROW;
-    });
-    if (!broken) return;
-    const location = broken.getLocation();
-    const fixed = npcs.search((npc) => {
-      const id = npc?.getRealId?.() ?? npc?.getId?.();
-      if (id !== BILL_PORT_SHIP) return false;
-      const other = npc.getLocation();
-      return (
-        other.getZ() === location.getZ() &&
-        Math.abs(other.getX() - location.getX()) <= 2 &&
-        Math.abs(other.getY() - location.getY()) <= 2
-      );
-    });
-    api.removeNpc(broken);
-    if (fixed) return;
-    api.spawnNpc({
-      id: BILL_PORT_SHIP,
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-    });
-  }
-
-  function handleRegionLoaded({ regionId }) {
-    if (regionId === PORT_SHIP_REGION) fixPortShipBill();
-  }
-
-  function handleActiveRegionsUpdated(snapshot) {
-    if (!snapshot?.regionKeys?.includes(PORT_SHIP_REGION_KEY)) return;
-    if (snapshot.processCycle - lastPortShipBillCheck < 10) return;
-    lastPortShipBillCheck = snapshot.processCycle;
-    fixPortShipBill();
-  }
-
   function handleLogin({ player }) {
     // Saves completed before the cleanup hook may still hold quest supplies.
     if (quest.isComplete(player)) removeQuestSupplies(player);
-    // NPCs for the player's region are activated after the login hooks.
-    fixPortShipBill();
-    if (TaskManager && CountdownTask) {
-      TaskManager.submit(
-        new CountdownTask(player, 2, () => {
-          if (player.isRegistered?.() === false) return;
-          fixPortShipBill();
-        })
-      );
-    }
     refreshQuestList(player);
   }
 
@@ -2550,7 +2517,7 @@ module.exports = function registerCabinFeverQuest(api) {
     onReward: grantRewards,
   });
 
-  api.onNpcInteraction("Bill Teach", { "Talk-to": talkToBill, "Return-Home": billReturnHome });
+  api.onNpcInteraction("Bill Teach", { "Talk-to": talkToBill, "Return-Home": billReturnHome, Travel: billTravel });
   api.onNpcInteraction("Pirate", { "Talk-to": talkToPirate });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -2621,9 +2588,6 @@ module.exports = function registerCabinFeverQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onRegionLoaded(handleRegionLoaded);
-  api.onActiveRegionsUpdated(handleActiveRegionsUpdated);
   api.onCustomEvent("player:bootstrap-complete", restoreVarps);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
-  api.onServerStartup(fixPortShipBill);
 };

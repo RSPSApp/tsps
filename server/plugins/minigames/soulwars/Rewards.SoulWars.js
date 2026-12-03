@@ -267,7 +267,11 @@ function buyOther({ player, slot }) {
   else for (let i = 0; i < count; i++) inventory.add(new Common.core.Item(item, 1), false);
   inventory.refreshItems?.();
   const credited = Math.max(0, inventory.getAmount(item) - before);
-  if (credited > 0) Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: item, amount: credited });
+  if (credited > 0) {
+    Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: item, amount: credited });
+    // Not ShopManager's "shop:purchase": the log would take this shop's item a second time on that one.
+    Common.api.emitCustomEvent("soul-wars:bought", { player, itemId: item, amount: credited });
+  }
   player.sendMessage(message("bought", { name: lineName(name), cost }));
   synth(player, "bought");
   choiceOf(player).quantity = 1;

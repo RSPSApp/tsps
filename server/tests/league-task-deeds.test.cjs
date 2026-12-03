@@ -263,6 +263,48 @@ test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1
   assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), true);
 });
 
+test("deed: a Mysterious Hallowed Goods purchase completes the Sepulchre reward task; another shop's does not (RSProx 1862 tick 22483)", (t) => {
+  const f = pactsCharacter(t);
+  const buy = (shopName, name) => PM.emitCustomEvent("shop:purchase", { player: f.player, shopName, itemId: item(name), amount: 1 });
+  buy("Lumbridge General Store", "Hammer");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), false);
+  buy("Mysterious Hallowed Goods", "Hallowed token");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), true);
+});
+
+test("deed: buying the Ectoplasmator from Nomad's own shop completes the Trailblazer Reloaded task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 40, false).setMaxLevels(core.Skill.PRAYER, 40, false);
+  require("../plugins/minigames/soulwars/Common.SoulWars").addVarp(f.player, "zeal_tokens", 250);
+  assert.equal(done(f, "purchase-an-ectoplasmator"), false);
+  require("../plugins/minigames/soulwars/Rewards.SoulWars").buyOther({ player: f.player, slot: 1 });
+  assert.equal(done(f, "purchase-an-ectoplasmator"), true);
+});
+
+test("deed: the Ash Covered Tome and a Castle Wars halo, bought through their shops", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const stock = require("../data/definitions/shops.json");
+  f.player.setAttribute("shop-currency:Volcanic Mine points", 100_000);
+  for (const [shopId, itemName, task] of [
+    [1457, "Ash covered tome", "buy-an-ash-covered-tome"],
+    [1432, "Saradomin halo", "purchase-a-halo-from-castlewars"],
+  ]) {
+    f.player.getInventory().resetItems();
+    f.player.getInventory().add(new core.Item(core.ItemIdentifiers.CASTLE_WARS_TICKET, 1_000_000), true);
+    ShopManager.open(f.player, shopId);
+    assert.equal(done(f, task), false, task);
+    const slot = stock.find((shop) => shop.id === shopId).originalStock.findIndex((entry) => core.ItemDefinition.forId(entry.id).getName() === itemName);
+    ShopManager.handleItemContainerAction(f.player, { kind: "buy_sell", containerId: ShopManager.ITEMS_INTERFACE_ID, slot, amount: 1, itemId: 0 });
+    assert.equal(done(f, task), true, `${task}: ${f.messages}`);
+  }
+});
+
 test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;

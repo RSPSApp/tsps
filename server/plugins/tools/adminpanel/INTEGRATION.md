@@ -83,9 +83,12 @@ for catalogue and deployment, preserving the existing
 `bots` command permissions and shared bounded deployment functions. `::bots`
 requests `admin:open` with the Bots tab. `::bots browser` always opens the
 standalone browser, which also handles existing search and roster arguments.
-The admin tab uses `RoutineCatalog.PlayerBots` and the same managed-bot count
-as the deployment limit. Saved setups and deployment plans are available in the
-standalone browser. `RegisterBotCommands` contributes built-in launchers through
+**Routines and plans** requests `admin:bots-open-deployments` to open the
+PlayerBots deployment screens from the Bots tab. Both entry points use the same
+routine presets, saved setups, plans, validation and persistence. Sessions opened
+from AdminPanel recheck both command permissions at widget actions and prompt
+submission. Back to Bots and successful deployments reopen the AdminPanel Bots tab.
+`RegisterBotCommands` contributes built-in launchers through
 `bots:collect-launchers`, sharing the existing spawn/recruit handlers and the
 bounded deployment flow. `admin:bot-controls` describes active bots and invokes the
 existing self-controller, behavior, stats, gear, rename, inspection and manual-control
@@ -95,11 +98,9 @@ command. Active bots is a separate browser and lists up to 200 registered runtim
 sections, a scrollable setup form, management buttons and fixed Spawn/Back footer.
 No setup or management actions are mixed into the launcher list. Bot details use
 the full preview width; selecting details explicitly hides the empty-panel prompt.
-The runtime registers deployment, controls and the compatibility command independently
-of `interface/Bots.PlayerBots.js`. The optional standalone interface consumes the
-same runtime service and only handles `bots:open-standalone`. Removing its import
-and registration in PlayerBots leaves admin controls operational. No admin action
-runs a chat command or calls a standalone UI handler.
+The runtime registers quick spawning, live controls and the compatibility command
+independently of the deployment screens in `interface/Bots.PlayerBots.js`. AdminPanel
+communicates with PlayerBots through custom events.
 No privileged data is sent over a public endpoint. All target
 mutations still use authenticated game actions and existing `api.core` APIs.
 
@@ -269,7 +270,7 @@ running at localhost:3101 with its existing code.
 client/widgets/custom/CustomInterfaceRuntime.ts
 client/tests/admin-panel-interface.test.ts
 docs/admin-tools.md
-server/plugins/tools/AdminPanel.entry.js
+server/plugins/tools/AdminPanel.plugin.js
 server/plugins/tools/PlayerTools.js
 server/plugins/tools/Containers.PlayerTools.js
 server/plugins/tools/adminpanel/Controller.AdminPanel.js

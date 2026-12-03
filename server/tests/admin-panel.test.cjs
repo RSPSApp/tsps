@@ -9,7 +9,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
-const AdminPanel = require("../plugins/tools/AdminPanel.entry");
+const AdminPanel = require("../plugins/tools/AdminPanel.plugin");
 const { Layout, TAB, SECTION, BotView } = require("../plugins/tools/adminpanel/Controller.AdminPanel")._test;
 const B = BotView.C;
 const ContainerView = require("../plugins/tools/adminpanel/Containers.AdminPanel");
@@ -129,6 +129,12 @@ function fixture(t, rights = Rights.ADMINISTRATOR, extraTeleports = []) {
   });
   return { actor, target, other, login, players, quests, persistence, definition, mutations, open, click, tab, rows, row, select, action, text, amount, choose, search, socket, skill, preset, section, events, settle };
 }
+
+test("the bundled AdminPanel is discovered and enabled without a Hub package", () => {
+  const files = PluginManager.discoverPluginFiles(path.resolve(__dirname, "../plugins"), PluginManager.MAX_PLUGIN_DEPTH);
+  assert.ok(files.includes(require.resolve("../plugins/tools/AdminPanel.plugin")), "normal startup must discover AdminPanel");
+  assert.notEqual(AdminPanel.enabled, false, "AdminPanel must be enabled by default");
+});
 
 test("::admin admits Admin, Owner and Developer, denies Player and Moderator", t => {
   const f = fixture(t);
@@ -1223,6 +1229,102 @@ test('Bots uses a separate setup form with bounded quantity and rejects stale pr
   assert.equal(deployments[0].copyOwnerSkills,true);assert.equal(deployments[0].usePlayerLocation,true);
   assert.equal(f.actor.texts.get(uid(B.FEEDBACK)),'Deployed fixture bots');
   f.click(B.BACK);assert.equal(f.actor.hidden.get(uid(B.VIEW)),true);assert.equal(f.actor.hidden.get(uid(C.LIST_VIEW)),false);
+});
+
+test("AdminPanel opens saved routines and deployment plans with live bot permissions", t => {
+  const f = fixture(t);
+  const BotLayout = require("../plugins/bots/interface/Layout.Bots.PlayerBots");
+  const { registerBotsInterface } = require("../plugins/bots/interface/Bots.PlayerBots");
+  const { configureBrainActivities } = require("../plugins/bots/brain/BrainActivities.PlayerBots");
+  const { registerBotDeployment } = require("../plugins/bots/runtime/DeploymentService.PlayerBots");
+  const routine = { id: "admin_panel_fixture", name: "Fixture routine", codeDefined: true, repeat: true };
+  const plan = {
+    id: "plugin-admin-panel-fixture", name: "Fixture plan",
+    rows: [{ routine: routine.id, count: 1 }],
+    launchOverrides: [{ count: true, routines: [] }],
+  };
+  const brainRegistry = { activities: [routine], byId: new Map([[routine.id, routine]]), deploymentPlans: [plan] };
+  const runtime = {
+    entriesByUsername: new Map(), botStatesByName: new Map(),
+    spawnPvpBot(location) {
+      const name = `PlanBot${this.entriesByUsername.size + 1}`;
+      const bot = f.login(name);
+      bot.setPlayerBot(true);
+      bot.setLocation(location);
+      this.entriesByUsername.set(name, { player: bot });
+      this.botStatesByName.set(name, {});
+      return bot;
+    },
+  };
+  const savedSetups = [{ id: "saved-fixture", name: "Saved fixture routine", activityId: routine.id, count: 3, overrides: {} }];
+  const savedPlans = [];
+  const buttons = new Map();
+  const api = {
+    ...PluginManager.createApi("PlayerBotsAdminTest"),
+    onCustomEvent(name, handler) { f.events.set(`provider:${name}`, handler); },
+    emitCustomEvent(name, event) { f.events.get(name)?.(event); },
+    onInterfaceActionButton(ids, handler) { for (const id of ids) buttons.set(id, handler); },
+  };
+  registerBotDeployment({ api, runtime, brainRegistry });
+  registerBotsInterface({ api, runtime, brainRegistry, storage: {
+    readRoutineSetups: () => savedSetups,
+    saveRoutineSetup: setup => savedSetups.push(setup),
+    readAvailablePlans: codePlans => [...codePlans, ...savedPlans],
+    savePlan: input => savedPlans.push(input),
+  } });
+  configureBrainActivities({ runtime, registry: brainRegistry });
+  t.after(() => {
+    configureBrainActivities();
+    PluginManager.commandHandlersByBase.delete("bots");
+    PluginManager.commandRights.delete("bots");
+  });
+  const botClick = (buttonId, slot) => buttons.get(buttonId)({ player: f.actor, buttonId, slot, opId: 1 });
+  const browserText = component => f.actor.texts.get(BotLayout.uid(component));
+  const selectPlan = () => {
+    botClick(BotLayout.TAB_UIDS[2]);
+    const rows = JSON.parse(browserText(BotLayout.BROWSER_COMPONENT.DATA));
+    botClick(BotLayout.rowUids[0], rows.find(row => row.name === plan.name).id);
+    botClick(BotLayout.uid(BotLayout.BROWSER_COMPONENT.CONFIGURE_BUTTON));
+    assert.equal(f.actor.getInterfaceId(), BotLayout.PLAN_GROUP_ID);
+  };
+  const assertAdminBots = () => {
+    assert.equal(f.actor.getInterfaceId(), GROUP_ID);
+    assert.equal(JSON.parse(f.actor.texts.get(uid(C.LAYOUT))).active, TAB.BOTS);
+  };
+
+  f.open();
+  f.tab(TAB.BOTS);
+  f.click(B.DEPLOYMENTS);
+  assertAdminBots();
+  assert.match(f.actor.messages.at(-1), /permission/i);
+
+  f.actor.setRights(Rights.DEVELOPER);
+  f.open();
+  f.tab(TAB.BOTS);
+  f.click(B.DEPLOYMENTS_LABEL);
+  assert.equal(f.actor.getInterfaceId(), BotLayout.GROUP_ID);
+  botClick(BotLayout.TAB_UIDS[0]);
+  const rows = JSON.parse(browserText(BotLayout.BROWSER_COMPONENT.DATA));
+  const savedTab = JSON.parse(browserText(BotLayout.BROWSER_COMPONENT.LAYOUT)).tabs[0];
+  assert.ok(savedTab.includes(rows.find(row => row.name === savedSetups[0].name).id));
+  botClick(BotLayout.uid(BotLayout.BROWSER_COMPONENT.BACK_BUTTON));
+  assertAdminBots();
+
+  f.click(B.DEPLOYMENTS);
+  selectPlan();
+  botClick(BotLayout.planUid(BotLayout.planRows[0].plus[0]));
+  botClick(BotLayout.planUid(BotLayout.PLAN_COMPONENT.DEPLOY_BUTTON));
+  assertAdminBots();
+  assert.deepEqual([...runtime.entriesByUsername.values()].map(entry => entry.adminDeployedActivityId), [routine.id, routine.id]);
+
+  f.click(B.DEPLOYMENTS);
+  selectPlan();
+  botClick(BotLayout.planUid(BotLayout.PLAN_COMPONENT.SAVE_BUTTON));
+  f.actor.setRights(Rights.ADMINISTRATOR);
+  f.text("Forbidden plan copy");
+  assert.equal(f.actor.getInterfaceId(), -1);
+  assert.deepEqual(savedPlans, []);
+  assert.equal(runtime.entriesByUsername.size, 2);
 });
 
 test('human admins can stop their own bot controller through the Bots tab',t=>{

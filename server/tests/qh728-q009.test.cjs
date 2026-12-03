@@ -175,6 +175,7 @@ function setup(completed = []) {
   let tick = 0;
   const tasks = [];
   const worldNpcs = [];
+  let held = false;
   const api = new Proxy({
     core: {
       ...core,
@@ -311,7 +312,7 @@ function setup(completed = []) {
     isRegistered: () => true,
     sendMessage(message) { messages.push(message); },
     performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, addSteps() {} }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { held = value; return this; }, addSteps() {} }),
     forceMovement: null,
     getForceMovement() { return this.forceMovement; },
     setForceMovement(movement) { this.forceMovement = movement; },
@@ -414,6 +415,7 @@ function setup(completed = []) {
       emit('player:bootstrap-complete', {});
     },
     count, varbit, varp, stage, lastTranscript, button, openLocker, closeInterface, ownedLocs, messages, animations,
+    isHeld: () => held,
     setFullInventory: (value) => { full = value; },
     emitCustom: (name, event) => { for (const handler of custom.get(name) ?? []) handler(event); },
   };
@@ -844,7 +846,7 @@ test('Return-Home takes the player and Bill back to port, and the sail back resu
   assert.notEqual(h.lastTranscript(), before);
   assert.equal(h.stage(), 5, 'the stage is kept');
 
-  // Back on the battle deck, Talk-to on Bill (4014, the port swap's id too) is the stage's talk.
+  // Back on the battle deck, Talk-to on Bill (4014) is the stage's talk.
   const talk = { player: h.player, npcId: N.BILL_TEACH_3, handled: false, location: { x: 1813, y: 4834, z: 1 } };
   assert.equal(h.hooks.npcActions.get('Bill Teach')['Talk-to'](talk), false, 'the variant selector owns the deck Bill');
 });
@@ -1283,40 +1285,65 @@ test('a canister hit credits the crew before the death animation can be interrup
   }
 });
 
-test('the port-ship Bill row is swapped to the talkable ship NPC', () => {
+test('the port-ship Bill row is left in place and resolves per player', () => {
   const h = setup(['pirates_treasure', 'rum_deal', 'priest_in_peril']);
-  const npc = {
+  const row = {
     getRealId: () => 4013,
-    getId: () => 4011,
+    getId: () => 4013,
     getLocation: () => new core.Location(3713, 3497, 1),
   };
-  h.worldNpcs.push(npc);
+  h.worldNpcs.push(row);
   h.hooks.serverStartup.forEach((handler) => handler({ timestamp: Date.now() }));
-  assert.equal(h.hooks.removedNpcs.includes(npc), true, 'the transforming 4013 row is removed');
-  assert.ok(
-    h.hooks.spawnedNpcs.some((definition) =>
-      definition.id === 4014 && definition.x === 3713 && definition.y === 3497 && definition.z === 1
-    ),
-    'the 4014 ship Bill replaces it on the same tile'
-  );
+  h.hooks.regionLoaded.forEach((handler) => handler({ regionId: 14902 }));
+  assert.equal(h.hooks.removedNpcs.length, 0, 'the 4013 row stays');
+  assert.equal(h.hooks.spawnedNpcs.length, 0, 'no battle-deck Bill (4014, Return-Home) at the port');
+
+  const actionsAt = (value) => {
+    const bill = core.CacheDefinitions.resolveNpc(4013, {
+      getVarp: (id) => (id === 655 ? value : 0), getVarbit: () => 0,
+    });
+    return bill ? [bill.id, bill.actions.filter(Boolean)] : null;
+  };
+  assert.equal(actionsAt(0), null, 'hidden before the quest');
+  for (const value of [10, 30, 100, 130]) assert.deepEqual(actionsAt(value), [4011, ['Talk-to']]);
+  assert.deepEqual(actionsAt(140), [4016, ['Talk-to', 'Travel']]);
 });
 
-test('the port-ship Bill fix runs when the ship region is activated, once', () => {
+test('Travel after the quest goes deck to deck, both ways', () => {
   const h = setup(['pirates_treasure', 'rum_deal', 'priest_in_peril']);
-  const broken = {
-    getRealId: () => 4013,
-    getId: () => 4011,
-    getLocation: () => new core.Location(3713, 3497, 1),
+  const travel = () => {
+    const event = { player: h.player, npcId: core.NpcIdentifiers.BILL_TEACH_5, handled: false };
+    const claimed = h.hooks.npcActions.get('Bill Teach').Travel(event);
+    assert.equal(claimed, event.handled);
+    return claimed;
   };
-  const fixed = {
-    getRealId: () => 4014,
-    getId: () => 4014,
-    getLocation: () => new core.Location(3714, 3497, 1),
-  };
-  h.worldNpcs.push(broken, fixed);
-  h.hooks.regionLoaded.forEach((handler) => handler({ regionId: 14902 }));
-  assert.equal(h.hooks.removedNpcs.includes(broken), true, 'the broken row is removed on region load');
-  assert.equal(h.hooks.spawnedNpcs.length, 0, 'an existing 4014 nearby is reused');
+  const at = () => [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()];
+  h.player.moveTo(new core.Location(3715, 3497, 1));
+  h.quest.setStage(h.player, 8);
+  assert.equal(travel(), false, 'not before the quest is complete');
+
+  h.quest.setStage(h.player, 9);
+  assert.equal(travel(), true);
+  assert.equal(travel(), true, 'a second click is claimed and starts nothing');
+  h.advance(2);
+  assert.deepEqual(at(), [3715, 3497, 1], 'still on the Adventurous');
+  assert.equal(h.isHeld(), true, 'held until the move');
+  h.advance(1);
+  assert.equal(h.isHeld(), false, 'released on arrival');
+  assert.deepEqual(at(), [3683, 2948, 1], "Mos Le'Harmless (rsprox 378, tick 6713)");
+  h.advance(5);
+  assert.deepEqual(at(), [3683, 2948, 1], 'the second click did not travel back');
+
+  assert.equal(travel(), true);
+  h.advance(3);
+  assert.deepEqual(at(), [3714, 3497, 1], 'Port Phasmatys (tick 6648)');
+  h.advance(5);
+
+  assert.equal(travel(), true);
+  h.player.moveTo(new core.Location(3200, 3200, 0));
+  h.advance(5);
+  assert.deepEqual(at(), [3200, 3200, 0], 'a player who teleported away is left there');
+  assert.equal(h.isHeld(), false, 'and released');
 });
 
 test('a logout mid-swing leaves no rope tied to the sail', () => {

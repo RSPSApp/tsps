@@ -2877,6 +2877,7 @@ export class PluginManager {
       EndDialogue: require(`${model}/dialogues/entries/impl/EndDialogue`).EndDialogue,
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
+      PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,

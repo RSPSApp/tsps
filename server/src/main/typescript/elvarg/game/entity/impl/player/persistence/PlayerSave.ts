@@ -16,6 +16,7 @@ import { SkullType } from "../../../../model/SkullType";
 import { Bank } from "../../../../model/container/impl/Bank";
 import { DonatorRights } from "../../../../model/rights/DonatorRights";
 import { PlayerRights } from "../../../../model/rights/PlayerRights";
+import { PlayerRanks } from "../../../../model/rights/PlayerRanks";
 import { ItemContainer } from "../../../../model/container/ItemContainer";
 import { MAX_STACK_AMOUNT, StackType } from "../../../../model/container/StackType";
 import { Inventory } from "../../../../model/container/impl/Inventory";
@@ -146,6 +147,7 @@ export class PlayerSave {
     private isDiscordLogin: boolean;
     private cachedDiscordAccessToken: string;
     private rights;
+    private rankId: number;
     private donatorRights;
     private position: Location;
     private spellBook;
@@ -225,9 +227,17 @@ export class PlayerSave {
         this.passwordHashWithSalt = passwordHashWithSalt;
     }
     public getRights(): PlayerRights {
-        return this.rights;
+        return this.rankId === undefined ? this.rights : PlayerRanks.rights(this.rankId);
+    }
+    public getRankId(): number {
+        return PlayerRanks.resolve(this.rankId === undefined ? this.rights?.getId?.() ?? this.rights?.id ?? 0 : this.rankId).id;
+    }
+    public setRankId(rankId: number): void {
+        this.rankId = PlayerRanks.resolve(rankId).id;
+        this.rights = PlayerRanks.rights(this.rankId);
     }
     public setRights(rights: PlayerRights): void {
+        this.rankId = undefined;
         this.rights = rights;
     }
     public getDonatorRights(): DonatorRights {
@@ -637,7 +647,7 @@ export class PlayerSave {
         player.setPasswordHashWithSalt(this.passwordHashWithSalt);
         player.setDiscordLogin(this.isDiscordLogin);
         player.setCachedDiscordAccessToken(this.cachedDiscordAccessToken);
-        player.setRights(this.rights);
+        player.setRankId(this.getRankId());
         player.setDonatorRights(this.donatorRights);
         player.setLocation(this.position);
         player.setSpellbook(this.spellBook);
@@ -756,6 +766,7 @@ export class PlayerSave {
         playerSave.isDiscordLogin = player.isDiscordLoginReturn();
         playerSave.cachedDiscordAccessToken = player.getCachedDiscordAccessToken();
         playerSave.rights = player.getRights();
+        playerSave.rankId = player.getRankId();
         playerSave.donatorRights = player.getDonatorRights();
         playerSave.position = player.getLocation()?.clone?.() ?? new Location(3089, 3524, 0);
         // A Spellbook Swap is never saved, so a save taken during one stores the Lunar book it returns to

@@ -1,6 +1,7 @@
 import { objSurfaceHeightAt } from "../../rs/scene/ObjSurfaceHeights";
 import { CollisionMap } from "../../rs/scene/CollisionMap";
 import { MapGeometryUpload, mapGeometrySources } from "../MapGeometryUpload";
+import { VertexBuffer } from "../buffer/VertexBuffer";
 import type { MapSquare } from "../../game/MapManager";
 import type { Frustum } from "../../game/Frustum";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
@@ -41,6 +42,7 @@ type BatchKind = "opaque" | "alpha" | "opaqueLod" | "alphaLod";
 
 type MapDrawBatch = {
     lod: boolean;
+    vertexStride: number;
     vertexBuffer: GPUBuffer;
     indexBuffer: GPUBuffer;
     ranges: DrawRange[];
@@ -83,6 +85,7 @@ export type RenderMapData = Pick<SdMapData,
 
 type GeometryInput = {
     vertices: Uint8Array;
+    vertexStride: number;
     indices: Int32Array;
     opaqueModelInfo: Uint16Array;
     opaqueRanges: DrawRange[];
@@ -600,6 +603,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (kind === "scene") {
             return {
                 vertices: mapData.vertices,
+                vertexStride: mapData.vertexStride ?? VertexBuffer.STOCK_STRIDE,
                 indices: mapData.indices,
                 opaqueModelInfo: mapData.modelTextureData,
                 opaqueRanges: mapData.drawRanges,
@@ -619,6 +623,7 @@ export class WebGPUMapSquare implements MapSquare {
             if (!mapData.doorVertices?.length || !mapData.doorIndices?.length) return undefined;
             return {
                 vertices: mapData.doorVertices,
+                vertexStride: mapData.vertexStride ?? VertexBuffer.STOCK_STRIDE,
                 indices: mapData.doorIndices,
                 opaqueModelInfo: mapData.doorModelTextureData!,
                 opaqueRanges: mapData.doorDrawRanges!,
@@ -639,6 +644,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (!loc) return undefined;
         return {
             vertices: loc.vertices,
+            vertexStride: loc.vertexStride ?? VertexBuffer.STOCK_STRIDE,
             indices: loc.indices,
             opaqueModelInfo: loc.modelTextureData,
             opaqueRanges: loc.drawRanges,
@@ -676,7 +682,7 @@ export class WebGPUMapSquare implements MapSquare {
                   prepared,
               )
             : undefined;
-        if (geometry) {
+        if (input && geometry) {
             const group: GeometryGroup = {
                 buffers: [geometry.vertexBuffer, geometry.indexBuffer],
                 textures: [geometry.opaqueTexture, geometry.alphaTexture],
@@ -689,14 +695,14 @@ export class WebGPUMapSquare implements MapSquare {
                     bindGroup: geometry.alphaBindGroup, lod: false },
             ];
             for (const alpha of [false, true]) {
-                const ranges = (alpha ? input!.alphaLodRanges : input!.opaqueLodRanges) ?? [];
+                const ranges = (alpha ? input.alphaLodRanges : input.opaqueLodRanges) ?? [];
                 if (ranges.length === 0) continue;
                 const texture = createModelInfoTexture(this.device,
-                    alpha ? input!.alphaLodModelInfo : input!.opaqueLodModelInfo);
+                    alpha ? input.alphaLodModelInfo : input.opaqueLodModelInfo);
                 group.textures.push(texture);
                 batches.push({
                     key: alpha ? "alphaLod" : "opaqueLod", ranges,
-                    planes: alpha ? input!.alphaLodPlanes : input!.opaqueLodPlanes,
+                    planes: alpha ? input.alphaLodPlanes : input.opaqueLodPlanes,
                     bindGroup: createMapTextureBindGroup(this.device, this.resources, texture,
                         this.heightMapTexture, this.waterMaskTexture, this.groundMaterialTexture, this.waterColumnsTexture, this.terrainShadowTexture),
                     lod: true,
@@ -742,6 +748,7 @@ export class WebGPUMapSquare implements MapSquare {
                         }
                         group[batch.key] = {
                             vertexBuffer: geometry.vertexBuffer, indexBuffer: geometry.indexBuffer,
+                            vertexStride: input.vertexStride,
                             ranges: batch.ranges, bounds, planes: batch.planes, bindGroup: batch.bindGroup,
                             uniformsBindGroup, uniformBase: entry, uniformEntries: entries, lod: batch.lod,
                         };
@@ -1120,7 +1127,10 @@ export class WebGPUMapSquare implements MapSquare {
                         visibility.lodDistance, false, visibility.camera, visibility.shadow);
             });
             if (indices.length === 0) continue;
-            pass.setPipeline(punch ? resources.punchPipelines[alpha ? 1 : 0] : resources.opaquePipeline);
+            const pipeline = batch.vertexStride === VertexBuffer.NATIVE_STRIDE
+                ? resources.nativeSceneryPipeline(alpha, punch ? "punch" : "color")
+                : punch ? resources.punchPipelines[alpha ? 1 : 0] : resources.opaquePipeline;
+            pass.setPipeline(pipeline);
             pass.setBindGroup(SCENE_GROUP, resources.sceneBindGroup);
             pass.setBindGroup(WORLD_TEXTURES_GROUP, resources.mapWorldTextureBindGroup);
             pass.setBindGroup(MAP_TEXTURES_GROUP, batch.bindGroup);
@@ -1158,7 +1168,7 @@ export class WebGPUMapSquare implements MapSquare {
         const resources = this.resources;
         const depthPipelines = resources.depthPipelines;
         if (depth && (!depthPipelines || !resources.depthTextureBindGroup)) return;
-        const pipeline = depth ? depthPipelines![alpha ? 1 : 0]
+        const compactPipeline = depth ? depthPipelines![alpha ? 1 : 0]
             : alpha ? resources.alphaPipeline : resources.opaquePipeline;
         const worldTextures = depth ? resources.depthTextureBindGroup! : resources.mapWorldTextureBindGroup;
 
@@ -1170,6 +1180,10 @@ export class WebGPUMapSquare implements MapSquare {
             if (batch.lod && (depth || this.worldEntity)) continue;
             if (!this.worldEntity && batch.bounds && !sceneryBoundsVisible(batch.bounds, baseX, baseZ,
                 visibility.tileX, visibility.tileZ, visibility.distance, visibility.camera, visibility.shadow)) continue;
+            const pipeline = batch.vertexStride === VertexBuffer.NATIVE_STRIDE
+                ? depth ? resources.nativeSceneryPipeline(alpha, "depth") : resources.nativeSceneryPipeline(alpha)
+                : compactPipeline;
+            if (!pipeline) continue;
             batch.bundles ??= [[], []];
             const bundles = batch.bundles[depth ? 1 : 0];
             for (const bundle of bundles) if (bundle) bundle.commands.length = 0;

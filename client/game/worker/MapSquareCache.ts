@@ -26,8 +26,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 18: interaction IDs can no longer overwrite the packed geometry height and roof plane.
  * 19: native cutouts write depth and authored paint preserves below-floor openings.
  * 20: preserve shaped openings and store compact-cache face provenance.
+ * 34: use separate stock and HDPS world vertex layouts.
  */
-export const CACHE_FORMAT = 20;
+export const CACHE_FORMAT = 34;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -111,7 +112,7 @@ export function fnv(text: string): string {
 
 /** "<cache identity>|<hash of every input that changes the output>". */
 export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = "",
-    visualAssetKey = ""): string {
+    visualAssetKey = "", nativeWorldLighting = false): string {
     const prefix = `${info.game}/${info.environment}/${info.name}/${info.revision}/${info.timestamp}/${info.size}/v${CACHE_FORMAT}`;
     const fields = [
         input.mapX,
@@ -125,6 +126,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),
         ...(visualAssetKey ? [`visualAssets:${visualAssetKey}`] : []),
+        ...(nativeWorldLighting ? ["hdpsWorldLighting"] : []),
         ...(input.titleScenery ? ["titleScenery"] : []),
         ...(input.sceneryDecorations ? ["sceneryDecorations"] : []),
         // Only when on, so squares cached before this option keep their keys.

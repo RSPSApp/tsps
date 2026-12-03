@@ -20,6 +20,7 @@ import {
 
 export type GroundItemGeometryBuildData = {
     vertices: Uint8Array;
+    vertexStride?: number;
     indices: Int32Array;
     drawRanges: DrawRange[];
     drawRangesAlpha: DrawRange[];
@@ -98,6 +99,7 @@ export function buildGroundItemGeometry(
     objModelLoader: ObjModelLoader,
     textureLoader: TextureLoader,
     textureIdIndexMap: Map<number, number>,
+    nativeWorldLighting = false,
 ): GroundItemGeometryBuildData | undefined {
     if (!stacks || stacks.length === 0) {
         return undefined;
@@ -109,7 +111,7 @@ export function buildGroundItemGeometry(
         return undefined;
     }
 
-    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64);
+    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64, false, nativeWorldLighting);
     let gearTexturesByOffset: Map<number, readonly number[]> | undefined;
     // Relative to where the map is drawn (an instance scene's base), matching u_mapPos.
     const mapBaseX = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
@@ -219,6 +221,7 @@ export function buildGroundItemGeometry(
 
     return {
         vertices: sceneBuf.vertexBuf.byteArray(),
+        vertexStride: sceneBuf.vertexBuf.stride,
         indices: new Int32Array(sceneBuf.indices),
         drawRanges,
         drawRangesAlpha,

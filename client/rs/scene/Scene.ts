@@ -946,6 +946,7 @@ export class Scene {
         lightX: number,
         lightY: number,
         lightZ: number,
+        nativeWorldLighting: boolean,
     ): void {
         const wall = tile.wall;
         if (wall) {
@@ -958,6 +959,7 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
 
@@ -970,6 +972,7 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
         }
@@ -984,6 +987,7 @@ export class Scene {
                     lightX,
                     lightY,
                     lightZ,
+                    nativeWorldLighting ? "world" : false,
                 );
             }
         }
@@ -998,6 +1002,7 @@ export class Scene {
                 lightX,
                 lightY,
                 lightZ,
+                nativeWorldLighting ? "world" : false,
             );
         }
     }
@@ -1039,7 +1044,7 @@ export class Scene {
         }
     }
 
-    light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number): void {
+    light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number, nativeWorldLighting = false): void {
         // Keep every ModelData alive until all cross-tile normal merges are complete.
         // Lighting a tile converts ModelData to Model, which otherwise prevents later
         // tiles from merging normals against already-lit neighbors.
@@ -1048,7 +1053,7 @@ export class Scene {
         });
 
         this.forEachLightingTile((tile) => {
-            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ);
+            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, nativeWorldLighting);
         });
     }
 

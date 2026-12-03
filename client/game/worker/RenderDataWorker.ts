@@ -242,6 +242,7 @@ async function initWorker(cache: LoadedCache, npcInstances: NpcInstance[]): Prom
         seqTypeLoader,
         seqFrameLoader,
         skeletalSeqLoader,
+        cache.pluginCaches?.has("hdps") === true,
     );
 
     const npcModelLoader = new NpcModelLoader(
@@ -458,7 +459,8 @@ const worker = {
                 const npcsHash = sdInput.loadNpcs
                     ? fnv(JSON.stringify([...new Set(squareNpcs.map((npc) => npc.typeId))].sort((a, b) => a - b)))
                     : "";
-                key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey(), visualAssetKey);
+                key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey(), visualAssetKey,
+                    workerState.locModelLoader.nativeWorldLighting);
                 const hit = await readSquare(key);
                 build.check();
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);

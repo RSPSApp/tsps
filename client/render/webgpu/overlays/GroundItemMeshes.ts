@@ -8,6 +8,7 @@ import { buildGroundItemGeometry } from "../../ground/GroundItemMeshBuilder";
 import type { SdMapData } from "../../loader/SdMapData";
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { DrawRange } from "../../DrawRange";
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import {
     DRAW_RANGE_INDEX_BYTES,
     GPU_BUFFER_USAGE,
@@ -42,6 +43,7 @@ type MeshBatch = {
 
 type GroundItemMeshMap = {
     mapId: number;
+    vertexStride: number;
     opaque: MeshBatch;
     gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>;
     alpha: MeshBatch;
@@ -258,15 +260,17 @@ export class GroundItemMeshes {
         if (!world || this.maps.size === 0) return;
         this.placeDeckItems();
 
-        let pipelineSet = false;
+        let previousPipeline: GPURenderPipeline | undefined;
         for (const mesh of this.maps.values()) {
             // Opaque batch.
             if (mesh.opaque.ranges.length > 0) {
-                if (!pipelineSet) {
-                    pass.setPipeline(world.opaquePipeline);
+                const pipeline = mesh.vertexStride === VertexBuffer.NATIVE_STRIDE
+                    ? world.nativeSceneryPipeline(false) : world.opaquePipeline;
+                if (previousPipeline !== pipeline) {
+                    pass.setPipeline(pipeline);
                     pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
                     pass.setBindGroup(WORLD_TEXTURES_GROUP, world.mapWorldTextureBindGroup);
-                    pipelineSet = true;
+                    previousPipeline = pipeline;
                 }
                 pass.setBindGroup(MAP_TEXTURES_GROUP, mesh.opaque.bindGroup);
                 pass.setVertexBuffer(0, mesh.opaque.vertexBuffer);
@@ -291,14 +295,16 @@ export class GroundItemMeshes {
 
         // Alpha batch switches pipeline; the main renderer already drew the maps' alpha, and
         // draws the actors' alpha (loot beams, spot animations) after this.
-        let alphaSet = false;
+        previousPipeline = undefined;
         for (const mesh of this.maps.values()) {
             if (mesh.alpha.ranges.length === 0) continue;
-            if (!alphaSet) {
-                pass.setPipeline(world.alphaPipeline);
+            const pipeline = mesh.vertexStride === VertexBuffer.NATIVE_STRIDE
+                ? world.nativeSceneryPipeline(true) : world.alphaPipeline;
+            if (previousPipeline !== pipeline) {
+                pass.setPipeline(pipeline);
                 pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
                 pass.setBindGroup(WORLD_TEXTURES_GROUP, world.mapWorldTextureBindGroup);
-                alphaSet = true;
+                previousPipeline = pipeline;
             }
             pass.setBindGroup(MAP_TEXTURES_GROUP, mesh.alpha.bindGroup);
             pass.setVertexBuffer(0, mesh.alpha.vertexBuffer);
@@ -352,6 +358,7 @@ export class GroundItemMeshes {
             objModelLoader,
             textureLoader,
             this.getTextureIdIndexMap(),
+            osrsClient.loadedCache?.pluginCaches?.has("hdps") === true,
         );
 
         if (!data) {
@@ -488,7 +495,8 @@ export class GroundItemMeshes {
             ],
         });
 
-        return { mapId, opaque, alpha, gearTexturesByOffset: data.gearTexturesByOffset, mapUniformBuffer, mapUniformsBindGroup, rangeCount };
+        return { mapId, vertexStride: data.vertexStride ?? VertexBuffer.STOCK_STRIDE, opaque, alpha,
+            gearTexturesByOffset: data.gearTexturesByOffset, mapUniformBuffer, mapUniformsBindGroup, rangeCount };
     }
 
     /**

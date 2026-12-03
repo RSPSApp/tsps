@@ -18,7 +18,16 @@ import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const DEPTH_VERTEX_WGSL = `
+const NATIVE_VERTEX_INPUT = `@location(0) a_vertex: vec4<u32>,
+    @location(1) a_nativeNormal: u32,`;
+const COMPACT_VERTEX_INPUT = "@location(0) packedVertex: vec3<u32>,";
+// Legacy HSL is sufficient while compact maps are being replaced after enabling HDPS.
+const EXPAND_COMPACT_VERTEX = `
+    let hsl = (packedVertex.y >> 15u) & 0xffffu;
+    let a_vertex = vec4<u32>(packedVertex, hsl);
+    let a_nativeNormal = 0u;`;
+
+const depthVertexWgsl = (vertexInput: string, expandVertex: string) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
@@ -28,10 +37,9 @@ struct DepthVertexOutput {
 
 @vertex
 fn vs_main_depth(
-    @location(0) a_vertex: vec4<u32>,
-    @location(1) a_nativeNormal: u32,
+    ${vertexInput}
     @builtin(instance_index) instance_index: u32,
-) -> DepthVertexOutput {
+) -> DepthVertexOutput {${expandVertex}
     let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
 
     let vertex = decodeVertex(
@@ -96,7 +104,9 @@ fn vs_main_depth(
 }
 `;
 
-export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false): string {
+export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth = false, compact = false): string {
+    const vertexInput = compact ? COMPACT_VERTEX_INPUT : NATIVE_VERTEX_INPUT;
+    const expandVertex = compact ? EXPAND_COMPACT_VERTEX : "";
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
@@ -512,10 +522,9 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(
-    @location(0) a_vertex: vec4<u32>,
-    @location(1) a_nativeNormal: u32,
+    ${vertexInput}
     @builtin(instance_index) instance_index: u32,
-) -> VertexOutput {
+) -> VertexOutput {${expandVertex}
     let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
 
     let vertex = decodeVertex(
@@ -617,5 +626,5 @@ fn vs_main(
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? DEPTH_VERTEX_WGSL : "");
+` + (depth ? depthVertexWgsl(vertexInput, expandVertex) : "");
 }

@@ -427,7 +427,7 @@ export class SceneBuilder {
 
         // Merge neighbouring scenery on its original planes before bridge columns move.
         if (locLoadType === LocLoadType.MODELS) {
-            scene.light(this.locModelLoader.textureLoader, -50, -10, -50);
+            scene.light(this.locModelLoader.textureLoader, -50, -10, -50, this.locModelLoader.nativeWorldLighting);
         }
 
         // Retain the original base tile below the demoted bridge for roof/bridge culling.
@@ -2275,7 +2275,7 @@ export class SceneBuilder {
         scene.setTileMinLevels();
         this.setFloorCollision(scene);
         if (locLoadType === LocLoadType.MODELS) {
-            scene.light(this.locModelLoader.textureLoader, -50, -10, -50);
+            scene.light(this.locModelLoader.textureLoader, -50, -10, -50, this.locModelLoader.nativeWorldLighting);
         }
         scene.applyBridgeLinks();
         scene.setTileMinLevels();

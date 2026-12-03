@@ -7,15 +7,15 @@ type GeometrySource = { data: Uint8Array | Int32Array; stride: number; index: bo
 /** Geometry only: textures and publication still finish together after these copies complete. */
 export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): GeometrySource[] {
     const sources: GeometrySource[] = [];
-    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = VertexBuffer.STRIDE) => {
+    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = VertexBuffer.STOCK_STRIDE) => {
         if (!vertices?.byteLength || !indices?.byteLength) return;
         sources.push({ data: vertices, stride, index: false }, { data: indices, stride: 4, index: true });
     };
-    add(data.vertices, data.indices);
-    add(data.doorVertices, data.doorIndices);
-    add(data.loc?.vertices, data.loc?.indices);
-    add(data.underwater?.geometry.vertices, data.underwater?.geometry.indices);
-    add(data.underwater?.background.vertices, data.underwater?.background.indices);
+    add(data.vertices, data.indices, data.vertexStride);
+    add(data.doorVertices, data.doorIndices, data.vertexStride);
+    add(data.loc?.vertices, data.loc?.indices, data.loc?.vertexStride);
+    add(data.underwater?.geometry.vertices, data.underwater?.geometry.indices, data.underwater?.geometry.vertexStride);
+    add(data.underwater?.background.vertices, data.underwater?.background.indices, data.underwater?.background.vertexStride);
     if (npcs) add(data.npcVertices, data.npcIndices, ACTOR_VERTEX_STRIDE);
     return sources;
 }

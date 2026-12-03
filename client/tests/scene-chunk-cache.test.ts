@@ -81,14 +81,16 @@ const COMMAND_LISTS = [
 /** What the buffer draws, independent of the order commands were added and of vertex numbering. */
 function canonical(buffer: SceneBuffer): Record<string, string[]> {
     const out: Record<string, string[]> = {};
+    const words = new Int32Array(buffer.vertexBuf.byteArray().buffer);
+    const stride = buffer.vertexBuf.stride / 4;
     for (const list of COMMAND_LISTS) {
         out[list] = (buffer[list] as DrawCommand[]).map((command) => {
             const triangles: string[] = [];
             const first = command.offset / 4;
             for (let i = first; i < first + command.elements; i += 3) {
                 triangles.push([0, 1, 2].map((corner) => {
-                    const at = buffer.indices[i + corner] * buffer.vertexBuf.stride;
-                    return [0, 4, 8, 12].map((word) => buffer.vertexBuf.view.getInt32(at + word, true)).join(",");
+                    const at = buffer.indices[i + corner] * stride;
+                    return words.subarray(at, at + stride).join(",");
                 }).join("|"));
             }
             return JSON.stringify({ instances: command.instances, chunk: command.chunk, triangles });
@@ -103,8 +105,8 @@ function direct(sceneModels: SceneModel[]): SceneBuffer {
     return buffer;
 }
 
-function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, nativeLighting = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, nativeLighting);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }
@@ -206,6 +208,20 @@ test("squares are cached apart and the oldest are dropped past the limit", () =>
     const tiny = new SceneChunkCache(4, 1);
     byChunk(tiny, scene, 1);
     assert.ok(countPacking(() => byChunk(tiny, scene, 1)).packed > 0, "a square over the byte limit is not kept");
+});
+
+test("chunk reuse tracks the compact and native vertex layouts", () => {
+    const scene = makeScene();
+    const cache = new SceneChunkCache();
+    const compact = byChunk(cache, scene);
+    const native = countPacking(() => byChunk(cache, scene, 1, true));
+    assert.equal(compact.vertexBuf.stride, 12);
+    assert.equal(native.result.vertexBuf.stride, 20);
+    assert.ok(native.chunks > 0, "native geometry must repack compact chunks");
+    assert.equal(countPacking(() => byChunk(cache, scene, 1, true)).chunks, 0);
+    const restored = countPacking(() => byChunk(cache, scene));
+    assert.ok(restored.chunks > 0, "compact geometry must repack native chunks");
+    assert.deepEqual(canonical(restored.result), canonical(compact));
 });
 
 test("model info keeps interaction bits separate from the geometry height and cull plane", () => {

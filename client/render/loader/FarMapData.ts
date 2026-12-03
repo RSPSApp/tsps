@@ -4,7 +4,7 @@ import { VertexBuffer } from "../buffer/VertexBuffer";
 
 /** Retain only vertices and indices addressed by the far draw lists. Offsets are byte offsets. */
 export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
-    lists: readonly DrawRange[][], stride = VertexBuffer.STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
+    lists: readonly DrawRange[][], stride = VertexBuffer.STOCK_STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
     const sourceVertices: number[] = [], packedIndices: number[] = [];
     const remap = new Map<number, number>();
     const ranges = lists.map(list => list.map(range => {
@@ -28,7 +28,7 @@ export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
 }
 
 function compactGroup(group: LocGeometryData): void {
-    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha]);
+    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha], group.vertexStride);
     group.vertices = packed.vertices;
     group.indices = packed.indices;
     group.drawRanges = group.drawRangesLod = packed.ranges[0];

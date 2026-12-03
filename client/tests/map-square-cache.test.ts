@@ -16,6 +16,8 @@ assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, { ...input, mapX: 51 
 assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, { ...input, smoothTerrain: false }, "a"));
 assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, input, "b"));
 const visualKey = cacheKey(info, input, "a", "", "bundle-sha256:models1-textures1-animations1");
+assert.notEqual(visualKey, cacheKey(info, input, "a", "", "bundle-sha256:models1-textures1-animations1", true),
+    "native geometry cannot reuse compact squares for the same visual assets");
 assert.notEqual(visualKey, cacheKey(info, input, "a"), "native visual geometry cannot reuse base OSRS squares");
 assert.notEqual(visualKey, cacheKey(info, input, "a", "", "bundle-sha256:models0-textures1-animations1"),
     "switching model replacements must rebuild the geometry");

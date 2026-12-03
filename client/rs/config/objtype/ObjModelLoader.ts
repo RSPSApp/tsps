@@ -17,6 +17,7 @@ export class ObjModelLoader {
         readonly modelLoader: ModelLoader,
         readonly textureLoader: TextureLoader,
         presentation: "world" | "software" = "world",
+        private readonly nativeWorldLighting?: () => boolean,
     ) {
         this.objTypeLoader = objTypeLoader;
         this.modelLoader = modelLoader;
@@ -98,6 +99,7 @@ export class ObjModelLoader {
             -50,
             -10,
             -50,
+            this.nativeWorldLighting?.() ? "world" : false,
         );
         this.modelCache.set(key, model);
         while(this.modelCache.size>256)this.modelCache.delete(this.modelCache.keys().next().value!);

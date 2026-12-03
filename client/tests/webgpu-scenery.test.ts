@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { Frustum } from "../game/Frustum";
 import { newDrawRange, type DrawRange } from "../render/DrawRange";
+import { VertexBuffer } from "../render/buffer/VertexBuffer";
 import { MAP_UNIFORMS_GROUP } from "../render/webgpu/bindings";
 import { WebGPUMapSquare, type SceneryDrawContext } from "../render/webgpu/WebGPUMapSquare";
 
@@ -40,24 +41,32 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
     // Scene and loc groups use the same fixture ranges; make scene empty for draw assertions.
     data.drawRanges = [];
     data.drawRangesLod = [];
-    const resources = { depthPipelines: [{}, {}], depthTextureBindGroup: {} };
+    const nativeColor = {}, nativeDepth = {};
+    const resources = {
+        opaquePipeline: {}, alphaPipeline: {}, depthPipelines: [{}, {}], depthTextureBindGroup: {},
+        nativeSceneryPipeline: (_alpha: boolean, mode?: string) => mode === "depth" ? nativeDepth : nativeColor,
+    };
     const square = WebGPUMapSquare.load(device as any, resources as any, data as any, 0, 0);
     const draws: { count: number; first: number; uniform: number }[] = [];
+    const drawPipelines: object[] = [];
+    let pipeline: object;
     let uniform = -1;
     const pass = {
-        setPipeline() {}, setVertexBuffer() {}, setIndexBuffer() {},
+        setPipeline(value: object) { pipeline = value; },
+        setVertexBuffer() {}, setIndexBuffer() {},
         setBindGroup(group: number, _binding: unknown, offsets?: number[]) {
             if (group === MAP_UNIFORMS_GROUP) uniform = offsets![0];
         },
         drawIndexed(count: number, _instances: number, first: number) {
             draws.push({ count, first, uniform });
+            drawPipelines.push(pipeline);
         },
     } as unknown as GPURenderPassEncoder;
     const context: SceneryDrawContext = {
         tileX: 0, tileZ: 0, distance: 40, lodDistance: 8,
         camera: { intersectsBox: (box: number[][]) => box[0][0] < 40 } as Frustum,
     };
-    return { square, draws, pass, context, data, device, resources };
+    return { square, draws, drawPipelines, pass, context, data, device, resources, nativeColor, nativeDepth };
 }
 
 test("WebGPU editor previews load and draw without collision metadata", () => {
@@ -100,6 +109,24 @@ test("WebGPU shadows use full geometry and the light frustum, including off-scre
     f.square.drawDepth(f.pass, 3, { ...f.context,
         shadow: { intersectsBox: (box: number[][]) => box[1][0] >= 64 } as Frustum });
     assert.deepEqual(f.draws.map(d => [d.first, d.count]), [[6, 12]]);
+    f.square.delete();
+});
+
+test("WebGPU draws compact and native geometry together after a partial map rebuild", () => {
+    const full = [range(0, 3, 0)];
+    const f = fixture(full, []);
+    const data = { ...f.data, drawRanges: full, vertexStride: VertexBuffer.STOCK_STRIDE };
+    const square = WebGPUMapSquare.load(f.device as any, f.resources as any, data as any, 0, 0);
+    const loc = { ...data.loc, vertices: new Uint8Array(3 * VertexBuffer.NATIVE_STRIDE), vertexStride: VertexBuffer.NATIVE_STRIDE };
+    square.refreshPartial({ ...data, loc, locOnly: true } as any, {} as any, 1);
+
+    square.drawOpaque(f.pass, 3, f.context);
+    square.drawDepth(f.pass, 3, f.context);
+    assert.deepEqual(f.drawPipelines.map(pipeline => [
+        f.resources.opaquePipeline, f.nativeColor, f.resources.depthPipelines[0], f.nativeDepth,
+    ].indexOf(pipeline)), [0, 1, 2, 3]);
+
+    square.delete();
     f.square.delete();
 });
 

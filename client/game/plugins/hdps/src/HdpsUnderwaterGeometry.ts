@@ -46,7 +46,7 @@ export function buildHdpsUnderwaterGeometry(input: HdpsUnderwaterGeometryInput):
     const { data, mapX, mapZ, factory, textureIdIndexMap } = input;
     const originX = mapX * 64, originZ = mapZ * 64;
     const textureLoader = factory.getTextureLoader();
-    const scene = new SceneBuffer(textureLoader, textureIdIndexMap, 4096);
+    const scene = new SceneBuffer(textureLoader, textureIdIndexMap, 4096, false, true);
     const underlays = new Map([...data.underlays].map(([id, row]) => [id, floorType(row, false)]));
     const overlays = new Map([...data.overlays].map(([id, row]) => [id, floorType(row, true)]));
     const heights = (x: number, z: number) => data.heightAt(x, z, input.surfaceHeight);
@@ -136,7 +136,7 @@ export function buildHdpsUnderwaterGeometry(input: HdpsUnderwaterGeometryInput):
                 let model = loader.getModel(type, modelShape, modelRotation, { type: type.contourGroundType, param: type.contourGroundParam,
                     heightMap: bed, heightMapAbove: surface, entityX: cx + border * 128, entityY: height, entityZ: cz + border * 128 });
                 if (!model) { missingModels++; continue; }
-                if (model instanceof ModelData) model = model.light(textureLoader, type.ambient + 64, type.contrast + 768, -50, -10, -50);
+                if (model instanceof ModelData) model = model.light(textureLoader, type.ambient + 64, type.contrast + 768, -50, -10, -50, "world");
                 const faces = getModelFaces(model), opaque = faces.filter(face => !isModelFaceTransparent(textureLoader, face));
                 const transparent = faces.filter(face => isModelFaceTransparent(textureLoader, face));
                 const offset: [number, number, number] = [cx, height, cz];

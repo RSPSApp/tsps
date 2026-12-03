@@ -9,7 +9,7 @@ import { VertexBuffer } from "../render/buffer/VertexBuffer";
 import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET,
     ACTOR_NATIVE_LIGHTING_VALID } from "../render/buffer/ActorNormals";
 
-function triangle(ambient: number, contrast: number, flat = true, nativeActorLighting = false): Model {
+function triangle(ambient: number, contrast: number, flat = true, nativeLighting: "world" | "actor" | false = "world"): Model {
     const source = new ModelData();
     source.verticesCount = source.usedVertexCount = 3;
     source.faceCount = 1;
@@ -19,8 +19,25 @@ function triangle(ambient: number, contrast: number, flat = true, nativeActorLig
     source.indices1 = Int32Array.of(0); source.indices2 = Int32Array.of(1); source.indices3 = Int32Array.of(2);
     source.faceRenderTypes = Int8Array.of(flat ? 1 : 0);
     source.faceColors = Uint16Array.of(0x3456);
-    return source.light({} as any, ambient, contrast, -50, -10, -50, nativeActorLighting);
+    return source.light({} as any, ambient, contrast, -50, -10, -50, nativeLighting);
 }
+
+test("stock scenery packs three words and skips native lighting", () => {
+    const stock = triangle(89, 893, true, false);
+    const native = triangle(89, 893);
+    assert.equal(stock.nativeLighting, undefined);
+    const compact = new SceneBuffer({} as any, new Map(), 3);
+    const wide = new SceneBuffer({} as any, new Map(), 3, false, true);
+    compact.addModel(stock, getModelFaces(stock));
+    wide.addModel(native, getModelFaces(native));
+    assert.equal(compact.vertexBuf.byteArray().length, 3 * 12);
+    assert.equal(wide.vertexBuf.byteArray().length, 3 * 20);
+    assert.deepEqual(compact.indices, wide.indices);
+    for (let i = 0; i < 3; i++) {
+        assert.deepEqual(compact.vertexBuf.byteArray().subarray(i * 12, (i + 1) * 12),
+            wide.vertexBuf.byteArray().subarray(i * 20, i * 20 + 12));
+    }
+});
 
 test("native normals preserve smooth averages, flat contrast and non-unit magnitude", () => {
     for (const vector of [[0, 0, 0], [0.5, -0.25, 0.75], [-3.2, 0.4, 1.1]]) {
@@ -45,7 +62,7 @@ test("static mesh lighting survives copies, merges, vertex reuse and persistent 
     assert.deepEqual(copy.nativeLighting, original.nativeLighting);
     const combined = Model.merge([original, other], 2);
     assert.deepEqual(Array.from(combined.nativeLighting!.ambient), [89, 64]);
-    const scene = new SceneBuffer({} as any, new Map(), 6);
+    const scene = new SceneBuffer({} as any, new Map(), 6, false, true);
     scene.addModel(combined, getModelFaces(combined));
     assert.equal(scene.vertexBuf.layout, "world");
     assert.equal(scene.vertexCount(), 6, "identical positions with different native lighting must stay distinct");
@@ -75,10 +92,10 @@ test("actor native corner lighting appends to the unchanged position and depth p
         "a coincident native corner with a different normal cannot reuse the vertex");
     assert.notEqual(native.addVertex(...args, normal, 11, 64 | ACTOR_NATIVE_LIGHTING_VALID), first,
         "a coincident native corner with different ambient cannot reuse the vertex");
-    const world = new VertexBuffer(1);
+    const world = new VertexBuffer(1, VertexBuffer.NATIVE_STRIDE);
     world.addVertex(...args, normal);
     assert.equal(world.stride, 20);
-    assert.equal(world.view.getUint32(16, true), normal, "world normals remain in their separate20-byte layout");
+    assert.equal(world.view.getUint32(16, true), normal, "world normals remain in their 20-byte layout");
 });
 
 test("only imported actor corners carry native flags, including a valid zero normal", () => {
@@ -109,8 +126,8 @@ test("only imported actor corners carry native flags, including a valid zero nor
 });
 
 test("native actor lighting can follow a stock model's pose without changing priority", () => {
-    const stock = triangle(89, 850);
-    const hd = triangle(89, 850, true, true);
+    const stock = triangle(89, 850, true, false);
+    const hd = triangle(89, 850, true, "actor");
     const build = (rest: Model) => {
         const posed = Model.copyAnimated(rest, false, true);
         posed.rotate(512);

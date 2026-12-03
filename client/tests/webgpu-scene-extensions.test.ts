@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { test } from "node:test";
 import type { WebGPUSceneExtension, WgslSceneSlots } from "../render/webgpu/sceneExtension";
 import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../render/buffer/ActorNormals";
+import { VertexBuffer } from "../render/buffer/VertexBuffer";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
 for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
@@ -74,6 +75,10 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         }
         assert.deepEqual(factories, [1, 1], "disabled providers must both be retained for later enablement");
         const baseWorld = world.opaquePipeline;
+        const mapPipelines = descriptors.filter(descriptor => descriptor.label?.startsWith("webgpu main"));
+        assert.ok(mapPipelines.length > 0);
+        assert.ok(mapPipelines.every(pipeline => Array.from(pipeline.vertex.buffers!)[0]!.arrayStride === VertexBuffer.STOCK_STRIDE),
+            "default initialization only builds compact world pipelines");
         const baseActor = actors.pipelines.get("player")[0];
         actors.frameMaps.push({
             opaque: [{ pipeline: baseActor, geometry: { vertices: {}, indices: {}, labels: {}, indexCount: 3 }, entry: 0 }],
@@ -121,6 +126,16 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
             return selected;
         };
         const first = checkProvider(0);
+        const nativeColor = world.nativeSceneryPipeline(false);
+        const nativeDepth = world.nativeSceneryPipeline(false, "depth");
+        assert.equal(nativeColor.descriptor.vertex.buffers[0].arrayStride, VertexBuffer.NATIVE_STRIDE);
+        assert.equal(nativeDepth.descriptor.vertex.buffers[0].arrayStride, VertexBuffer.NATIVE_STRIDE);
+        assert.equal(nativeColor.descriptor.layout.descriptor.bindGroupLayouts[1], world.extensionResources[0].texturesLayout);
+        assert.equal(nativeDepth.descriptor.layout, nativeColor.descriptor.layout);
+        const nativeBuilds = descriptors.length;
+        assert.equal(world.nativeSceneryPipeline(false), nativeColor);
+        assert.equal(world.nativeSceneryPipeline(false, "depth"), nativeDepth);
+        assert.equal(descriptors.length, nativeBuilds, "native pipelines are compiled once per provider when needed");
         const second = checkProvider(1);
         assert.notEqual(first, second, "the second provider must not reuse the first provider's shader");
         assert.equal(world.depthPipelines, undefined, "a provider without shadows cannot inherit another's depth passes");

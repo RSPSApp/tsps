@@ -128,6 +128,7 @@ out vec3 v_hdpsWaterColor;
 out vec2 v_hdpsWaterDepth;
 flat out float v_hdpsEffect;
 flat out int v_hdpsTextureLayer;
+${terrain ? "uniform bool u_hdpsNativeGeometry;" : ""}
 uniform bool u_hdEnabled;
 uniform mat4 u_hdInverseView;
 uniform highp sampler2D u_hdpsMaterialColors;
@@ -149,15 +150,17 @@ vec3 hdpsTint(vec4 material, int hsl, float light, vec3 fallback, float gamma) {
     return min(floor(tint * material.b), vec3(255.0)) / 255.0;
 }
 void main()`);
-    const hsl = `applyHslOverride(${actor ? `applyHslOverride(int(a_vertex.w & 0xffffu), ${actor}.hslOverride)` : "int(a_vertex.w & 0xffffu)"}, u_sceneHslOverride)`;
+    const packedHsl = terrain ? "int(hdpsVertexData & 0xffffu)" : "int(a_vertex.w & 0xffffu)";
+    const hsl = `applyHslOverride(${actor ? `applyHslOverride(${packedHsl}, ${actor}.hslOverride)` : packedHsl}, u_sceneHslOverride)`;
     const end = vertex.lastIndexOf("}");
     vertex = vertex.slice(0, end) + `
-    ${terrain ? `if (u_hdEnabled && modelInfo.contourGround == 3.0 && modelInfo.priority == 0u && vertex.priority == 1u) {
+    ${terrain ? `uint hdpsVertexData = u_hdpsNativeGeometry ? a_vertex.w : (a_vertex.y >> 15u) & 0xffffu;
+    if (u_hdEnabled && u_hdpsNativeGeometry && modelInfo.contourGround == 3.0 && modelInfo.priority == 0u && vertex.priority == 1u) {
         viewPos = hdpsTerrainViewPos;
         gl_Position = u_projectionMatrix * viewPos;
         gl_Position.z = hdpsTerrainBlendDepth(gl_Position.z, viewPos.z, gl_Position.w, u_projectionMatrix[3].z);
     } else if (u_hdEnabled && modelInfo.contourGround != 3.0 &&
-        vertex.textureId == 0u && vertex.color.a == 1.0 && (a_vertex.w & 0x0b000000u) == 0u) {
+        vertex.textureId == 0u && vertex.color.a == 1.0 && (hdpsVertexData & 0x0b000000u) == 0u) {
         gl_Position.z += hdpsFallbackSceneryOffset(gl_Position.w, u_projectionMatrix);
     }` : ""}
     v_hdPosition = ${terrain ? "isWorldEntityDraw ? (u_hdInverseView * viewPos).xyz : localPos" : "(u_hdInverseView * viewPos).xyz"};
@@ -168,7 +171,7 @@ void main()`);
     v_hdpsEffect = hdpsMaterial.a;
     v_hdpsTextureLayer = int(hdpsMaterial.r) - 2;
     if (u_hdEnabled && (int(hdpsMaterial.a) & ${HDPS_FILTERED_ALPHA_CUTOUT}) != 0) v_alphaCutOff = 0.000001;
-    ${terrain ? `uint visualPass = (a_vertex.w >> 24u) & 3u;
+    ${terrain ? `uint visualPass = (hdpsVertexData >> 24u) & 3u;
     v_hdpsEffect += float(visualPass * 16384u);
     if (visualPass != 0u) {
         vec4 column = hdpsWaterColumn(v_hdPosition);
@@ -180,15 +183,15 @@ void main()`);
     float hdpsBaseLight = floor(vertex.color.r * 255.0);
     float hdpsGamma = u_brightness;
     ${terrain ? `if (modelInfo.contourGround == 3.0) v_hdNormal = vec4(hdpsTerrainNormal(localPos.xz - u_mapPos * 64.0, modelInfo.plane), 2.0);
-    if ((a_vertex.w & 0x04000000u) != 0u) {
+    if ((hdpsVertexData & 0x04000000u) != 0u) {
         v_hdpsEffect += ${VISUAL_FLOOR_TINT}.0;
         hdpsGamma = ${HDOS_PALETTE_GAMMA};
-        hdpsBaseLight = min(float((a_vertex.w >> 16u) & 255u) * 2.0, 255.0);
+        hdpsBaseLight = min(float((hdpsVertexData >> 16u) & 255u) * 2.0, 255.0);
     }
-    if (a_nativeNormal != 0u) {
+    if (u_hdpsNativeGeometry && a_nativeNormal != 0u) {
         v_hdNormal = vec4(mat3(u_hdInverseView * u_worldEntityTransform * u_viewMatrix) * hdpsNativeNormal(a_nativeNormal),
             modelInfo.contourGround == 3.0 ? 2.0 : 1.0);
-        int ambient = int((a_vertex.w >> 16u) & 255u);
+        int ambient = int((hdpsVertexData >> 16u) & 255u);
         hdpsHsl = hdpsAmbientHsl(hdpsHsl, ambient, true);
         hdpsBaseLight = min(float(ambient) * 2.0, 255.0);
         hdpsGamma = ${HDOS_PALETTE_GAMMA};

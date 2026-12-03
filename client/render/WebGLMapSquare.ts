@@ -47,6 +47,22 @@ function takePreparedBuffer(prepared: Map<ArrayBufferView, VertexBuffer> | undef
     return buffer;
 }
 
+function createWorldVertexArray(
+    app: PicoApp, vertices: GpuInterleavedBuffer, indices: GpuIndexBuffer, stride: number,
+): VertexArray {
+    const native = stride === PackedVertexBuffer.NATIVE_STRIDE;
+    return app.createVertexArray()
+        .vertexAttributeBuffer(0, vertices, {
+            type: PicoGL.UNSIGNED_INT, size: native ? 4 : 3, stride, integer: true as any,
+        })
+        // A compact map can remain visible during HDPS activation. Keep the integer input
+        // bound to an in-range word while HDPS bypasses native shading for these draws.
+        .vertexAttributeBuffer(1, vertices, {
+            type: PicoGL.UNSIGNED_INT, size: 1, stride, offset: native ? 16 : 0, integer: true as any,
+        })
+        .indexBuffer(indices);
+}
+
 function createModelInfoTexture(app: PicoApp, data: Uint16Array): Texture {
     return app.createTexture2D(data, 16, Math.max(Math.ceil(data.length / 16 / 4), 1), {
         internalFormat: PicoGL.RGBA16UI,
@@ -259,18 +275,10 @@ function createLocGeometryResources(
         return undefined;
     }
 
-    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, geometry.vertices);
+    const stride = geometry.vertexStride ?? PackedVertexBuffer.STOCK_STRIDE;
+    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(stride, geometry.vertices);
     const indexBuffer = takePreparedBuffer(prepared, geometry.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, geometry.indices);
-    const vertexArray = app
-        .createVertexArray()
-        .vertexAttributeBuffer(0, interleavedBuffer, {
-            type: PicoGL.UNSIGNED_INT,
-            size: 4,
-            stride: PackedVertexBuffer.STRIDE,
-            integer: true as any,
-        })
-        .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-        .indexBuffer(indexBuffer);
+    const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, stride);
 
     const modelInfoTexture = createModelInfoTexture(app, geometry.modelTextureData);
     const modelInfoTextureAlpha = createModelInfoTexture(app, geometry.modelTextureDataAlpha);
@@ -298,6 +306,7 @@ function createLocGeometryResources(
         const drawCall = app
             .createDrawCall(program, vertexArray)
             .uniformBlock("SceneUniforms", sceneUniformBuffer)
+            .uniform("u_hdpsNativeGeometry", stride === PackedVertexBuffer.NATIVE_STRIDE)
             .uniform("u_timeLoaded", timeLoaded)
             .uniform("u_mapPos", mapPos)
             .uniform("u_roofPlaneLimit", 3.0)
@@ -501,20 +510,11 @@ export class WebGLMapSquare {
         }
         const mapPos = vec2.fromValues(usedRenderX, usedRenderY);
 
-        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
+        const stride = mapData.vertexStride ?? PackedVertexBuffer.STOCK_STRIDE;
+        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(stride, mapData.vertices);
         const indexBuffer = takePreparedBuffer(prepared, mapData.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
 
-        const vertexArray = app
-            .createVertexArray()
-            // v0, v1, v2, full face HSL
-            .vertexAttributeBuffer(0, interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: PackedVertexBuffer.STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-            .indexBuffer(indexBuffer);
+        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, stride);
 
         const modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
         const modelInfoTextureAlpha = createModelInfoTexture(app, mapData.modelTextureDataAlpha);
@@ -585,6 +585,7 @@ export class WebGLMapSquare {
             const drawCall = app
                 .createDrawCall(program, vao)
                 .uniformBlock("SceneUniforms", sceneUniformBuffer)
+                .uniform("u_hdpsNativeGeometry", stride === PackedVertexBuffer.NATIVE_STRIDE)
                 .uniform("u_timeLoaded", time)
                 .uniform("u_mapPos", mapPos)
                 .uniform("u_roofPlaneLimit", 3.0)
@@ -646,18 +647,9 @@ export class WebGLMapSquare {
 
         let doorResources: DoorGeometryResources | undefined;
         if (mapData.doorVertices.length > 0 && mapData.doorIndices.length > 0) {
-            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
+            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(stride, mapData.doorVertices);
             const doorIndexBuffer = takePreparedBuffer(prepared, mapData.doorIndices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
-            const doorVertexArray = app
-                .createVertexArray()
-                .vertexAttributeBuffer(0, doorInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT,
-                    size: 4,
-                    stride: PackedVertexBuffer.STRIDE,
-                    integer: true as any,
-                })
-                .vertexAttributeBuffer(1, doorInterleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-                .indexBuffer(doorIndexBuffer);
+            const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer, stride);
 
             const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
             const doorModelInfoTextureAlpha = createModelInfoTexture(
@@ -2147,18 +2139,10 @@ export class WebGLMapSquare {
             return;
         }
 
-        const doorInterleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
+        const stride = mapData.vertexStride ?? PackedVertexBuffer.STOCK_STRIDE;
+        const doorInterleavedBuffer = app.createInterleavedBuffer(stride, mapData.doorVertices);
         const doorIndexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
-        const doorVertexArray = app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, doorInterleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: PackedVertexBuffer.STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(1, doorInterleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-            .indexBuffer(doorIndexBuffer);
+        const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer, stride);
 
         const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
         const doorModelInfoTextureAlpha = createModelInfoTexture(
@@ -2203,6 +2187,7 @@ export class WebGLMapSquare {
             const drawCall = app
                 .createDrawCall(program, doorVertexArray)
                 .uniformBlock("SceneUniforms", sceneUniformBuffer)
+                .uniform("u_hdpsNativeGeometry", stride === PackedVertexBuffer.NATIVE_STRIDE)
                 .uniform("u_timeLoaded", loadTime)
                 .uniform("u_mapPos", mapPos)
                 .uniform("u_roofPlaneLimit", 3.0)
@@ -2409,18 +2394,10 @@ export class WebGLMapSquare {
         this.modelInfoTextureInteractLod.delete();
         this.modelInfoTextureInteractLodAlpha.delete();
 
-        this.interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
+        const stride = mapData.vertexStride ?? PackedVertexBuffer.STOCK_STRIDE;
+        this.interleavedBuffer = app.createInterleavedBuffer(stride, mapData.vertices);
         this.indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
-        this.vertexArray = app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, this.interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: PackedVertexBuffer.STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(1, this.interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-            .indexBuffer(this.indexBuffer);
+        this.vertexArray = createWorldVertexArray(app, this.interleavedBuffer, this.indexBuffer, stride);
 
         this.modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
         this.modelInfoTextureAlpha = createModelInfoTexture(app, mapData.modelTextureDataAlpha);
@@ -2457,6 +2434,7 @@ export class WebGLMapSquare {
             const drawCall = app
                 .createDrawCall(program, vao)
                 .uniformBlock("SceneUniforms", sceneUniformBuffer)
+                .uniform("u_hdpsNativeGeometry", stride === PackedVertexBuffer.NATIVE_STRIDE)
                 .uniform("u_timeLoaded", loadTime)
                 .uniform("u_mapPos", mapPos)
                 .uniform("u_roofPlaneLimit", 3.0)
@@ -2627,18 +2605,10 @@ export class WebGLMapSquare {
             return;
         }
 
-        const interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, data.vertices);
+        const stride = data.vertexStride ?? PackedVertexBuffer.STOCK_STRIDE;
+        const interleavedBuffer = app.createInterleavedBuffer(stride, data.vertices);
         const indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, data.indices);
-        const vertexArray = app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, interleavedBuffer, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: PackedVertexBuffer.STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
-            .indexBuffer(indexBuffer);
+        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, stride);
 
         const mapPos = vec2.fromValues(this.renderPosX, this.renderPosY);
         // Use -1 to skip the fog fade-in animation for ground items
@@ -2653,6 +2623,7 @@ export class WebGLMapSquare {
             const drawCall = app
                 .createDrawCall(program, vertexArray)
                 .uniformBlock("SceneUniforms", sceneUniformBuffer)
+                .uniform("u_hdpsNativeGeometry", stride === PackedVertexBuffer.NATIVE_STRIDE)
                 .uniform("u_timeLoaded", loadTime)
                 .uniform("u_mapPos", mapPos)
                 .uniform("u_roofPlaneLimit", 3.0)

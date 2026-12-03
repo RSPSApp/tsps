@@ -35,6 +35,7 @@ export class LocModelLoader {
         readonly seqTypeLoader: SeqTypeLoader,
         readonly seqFrameLoader: SeqFrameLoader,
         readonly skeletalSeqLoader: SkeletalSeqLoader | undefined,
+        readonly nativeWorldLighting = false,
     ) {
         this.modelDataCache = new Map();
         this.entityCache = new Map();
@@ -228,6 +229,7 @@ export class LocModelLoader {
                     -50,
                     -10,
                     -50,
+                    this.nativeWorldLighting ? "world" : false,
                 );
             } else {
                 let ambient = 64;
@@ -298,6 +300,7 @@ export class LocModelLoader {
                 -50,
                 -10,
                 -50,
+                this.nativeWorldLighting ? "world" : false,
             );
 
             // ModelData.light() aliases vertex buffers. Detach before caching so later

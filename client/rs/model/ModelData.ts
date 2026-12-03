@@ -2895,7 +2895,7 @@ export class ModelData extends Entity {
         lightX: number,
         lightY: number,
         lightZ: number,
-        nativeActorLighting = false,
+        nativeLighting: "world" | "actor" | false = false,
     ): Model {
         this.calculateVertexNormals();
         if (!this.normals) {
@@ -2910,9 +2910,11 @@ export class ModelData extends Entity {
         model.faceColors = this.faceColors;
 
         model.uvs = computeTextureCoords(textureLoader, this);
-        model.nativeLighting = bakeNativeModelLighting(ambient, contrast, [this.indices1, this.indices2, this.indices3],
-            this.faceRenderTypes, this.normals, this.mergedNormals, this.faceNormals);
-        if (nativeActorLighting) model.nativeLighting.trackActorPose = true;
+        if (nativeLighting || this.faceDepthPriorities) {
+            model.nativeLighting = bakeNativeModelLighting(ambient, contrast, [this.indices1, this.indices2, this.indices3],
+                this.faceRenderTypes, this.normals, this.mergedNormals, this.faceNormals);
+            if (nativeLighting === "actor") model.nativeLighting.trackActorPose = true;
+        }
         if (this.faceTextures) {
             model.faceTextures = new Int16Array(this.faceCount);
             for (let i = 0; i < this.faceCount; i++) {

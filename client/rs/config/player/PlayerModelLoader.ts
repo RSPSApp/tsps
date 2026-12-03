@@ -264,7 +264,7 @@ export class PlayerModelLoader {
                 );
             }
         }
-        const model = merged.light(this.textureLoader, 64, 850, -30, -50, -30, this.modelLoader.nativeActorLighting);
+        const model = merged.light(this.textureLoader, 64, 850, -30, -50, -30, this.modelLoader.nativeActorLighting ? "actor" : false);
         model.faceRenderLayers = new Uint8Array(merged.faceCount);
         // Default every face to the priority it came out of the cache with, then override the
         // parts/equipment that use an explicit render layer. The torso keeps its cache

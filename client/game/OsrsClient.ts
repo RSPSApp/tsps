@@ -7319,6 +7319,8 @@ export class OsrsClient {
                 this.objTypeLoader,
                 this.modelLoader,
                 this.textureLoader,
+                "world",
+                () => this.loadedCache?.pluginCaches?.has("hdps") === true,
             );
             this.groundItems.setMetadataResolver((itemId) => {
                 try {

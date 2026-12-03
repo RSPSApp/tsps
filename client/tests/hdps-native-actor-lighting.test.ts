@@ -63,9 +63,8 @@ test("native actor upload retains flat/smooth corner strength, ambient, valid ze
     close(unpackNativeNormal(scene.vertexBuf.view.getUint32(scene.indices[0] * ACTOR_VERTEX_STRIDE + 20, true)),
         [0, 0, 256 * 3 / 1275], "flat source normal");
     const fallback = actor(false);
-    const before = fallback.nativeLighting!.normals.slice();
     fallback.rotate90(); fallback.scale(256, 128, 64);
-    assert.deepEqual(fallback.nativeLighting!.normals, before);
+    assert.equal(fallback.nativeLighting, undefined);
     const baseScene = new SceneBuffer({} as any, new Map(), 6, true);
     baseScene.addModel(fallback, getModelFaces(fallback));
     for (const index of baseScene.indices) {

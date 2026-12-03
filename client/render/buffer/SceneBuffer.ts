@@ -82,6 +82,7 @@ const SCENE_COMMAND_LISTS = [
 
 export type SceneFragment = {
     vertexBytes: Uint8Array;
+    vertexStride: number;
     vertexCount: number;
     indices: Int32Array;
     usedTextureIds: number[];
@@ -122,8 +123,10 @@ export class SceneBuffer {
         readonly textureIdIndexMap: Map<number, number>,
         initVertexCount: number,
         readonly smoothActor: boolean = false,
+        readonly nativeWorldLighting: boolean = false,
     ) {
-        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : VertexBuffer.STRIDE,
+        const worldStride = nativeWorldLighting ? VertexBuffer.NATIVE_STRIDE : VertexBuffer.STOCK_STRIDE;
+        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride,
             smoothActor ? "actor" : "world");
     }
 
@@ -300,6 +303,7 @@ export class SceneBuffer {
         }));
         return {
             vertexBytes,
+            vertexStride: this.vertexBuf.stride,
             vertexCount: this.vertexCount(),
             indices,
             usedTextureIds: Array.from(this.usedTextureIds),
@@ -310,6 +314,7 @@ export class SceneBuffer {
 
     /** Adds a fragment after what this buffer holds, rebasing its indices and draw commands. */
     appendFragment(fragment: SceneFragment): void {
+        if (fragment.vertexStride !== this.vertexBuf.stride) throw new Error("Scene fragment vertex layout mismatch");
         const vertexOffset = this.vertexCount(), indexOffset = this.indexByteOffset();
         this.vertexBuf.ensureSize(fragment.vertexCount);
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
@@ -332,6 +337,7 @@ export class SceneBuffer {
     }
 
     appendFarScenery(far: SceneBuffer): void {
+        if (far.vertexBuf.stride !== this.vertexBuf.stride) throw new Error("Far scenery vertex layout mismatch");
         const vertexOffset = this.vertexCount(), indexOffset = this.indexByteOffset();
         this.vertexBuf.ensureSize(far.vertexCount());
         this.vertexBuf.bytes.set(far.vertexBuf.byteArray(), this.vertexBuf.byteOffset());
@@ -718,7 +724,7 @@ export class SceneBuffer {
             let baseHsl = model.faceColors?.[index] ?? (hslA & 0xffff);
             if (model.overrideAmount !== 0) baseHsl = this.applyColorOverride(baseHsl, model);
             baseHsl &= 0xffff;
-            const nativeLight = this.smoothActor ? undefined : model.nativeLighting;
+            const nativeLight = !this.smoothActor && this.nativeWorldLighting ? model.nativeLighting : undefined;
             const depthPriority = model.faceDepthPriorities?.[index] ?? -1;
             const nativeActor = this.smoothActor && (model.nativeLighting?.trackActorPose || depthPriority >= 0);
             // World word four keeps compact-cache provenance independently of baked normals.

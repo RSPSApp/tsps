@@ -54,8 +54,8 @@ test("shared, quantized cosmetic poses have independent world coordinates", () =
 });
 
 function geometryGroup() {
-    const vertices = new Uint8Array(6 * VertexBuffer.STRIDE);
-    for (let i = 0; i < 6; i++) vertices.fill(i, i * VertexBuffer.STRIDE, (i + 1) * VertexBuffer.STRIDE);
+    const vertices = new Uint8Array(6 * VertexBuffer.STOCK_STRIDE);
+    for (let i = 0; i < 6; i++) vertices.fill(i, i * VertexBuffer.STOCK_STRIDE, (i + 1) * VertexBuffer.STOCK_STRIDE);
     const far = newDrawRange(12, 3, 2); far.chunk = [8, 16]; far.bounds = [8, 0, 16, 16, 5, 24];
     const alpha = newDrawRange(24, 3);
     return { vertices, indices: new Int32Array([0, 1, 2, 3, 4, 3, 5, 4, 3]),
@@ -68,9 +68,9 @@ function geometryGroup() {
 test("far compaction preserves byte offsets, instances, bounds and shared vertices", () => {
     const g = geometryGroup();
     const packed = compactFarGeometry(g.vertices, g.indices, [g.drawRangesLod, g.drawRangesLodAlpha]);
-    assert.equal(packed.vertices.byteLength, 3 * VertexBuffer.STRIDE, "unused full-detail vertices are dropped");
+    assert.equal(packed.vertices.byteLength, 3 * VertexBuffer.STOCK_STRIDE, "unused full-detail vertices are dropped");
     assert.deepEqual([...packed.indices], [0, 1, 0, 2, 1, 0]);
-    assert.deepEqual([...packed.vertices], [...new Array(VertexBuffer.STRIDE).fill(3), ...new Array(VertexBuffer.STRIDE).fill(4), ...new Array(VertexBuffer.STRIDE).fill(5)]);
+    assert.deepEqual([...packed.vertices], [...new Array(VertexBuffer.STOCK_STRIDE).fill(3), ...new Array(VertexBuffer.STOCK_STRIDE).fill(4), ...new Array(VertexBuffer.STOCK_STRIDE).fill(5)]);
     assert.equal(packed.ranges[0][0][0], 0);
     assert.equal(packed.ranges[1][0][0], 12);
     assert.equal(packed.ranges[0][0][2], 2);
@@ -89,15 +89,15 @@ test("far map drops pick meshes and authoritative actors and transfers aliased b
         minimapBlobs: [], minimapIcons: [], worldMapIcons: [], heightMapTextureData: new Int16Array([3, 4]) };
     compactFarMap(data);
     assert.equal(data.farOnly, true);
-    assert.equal(data.vertices.byteLength, 3 * VertexBuffer.STRIDE);
-    assert.equal(data.loc.vertices.byteLength, 3 * VertexBuffer.STRIDE);
+    assert.equal(data.vertices.byteLength, 3 * VertexBuffer.STOCK_STRIDE);
+    assert.equal(data.loc.vertices.byteLength, 3 * VertexBuffer.STOCK_STRIDE);
     assert.equal(data.drawRanges, data.drawRangesLod);
     assert.equal(data.modelTextureData, data.modelTextureDataLod);
     assert.equal(data.npcs.length + data.locsAnimated.length + data.terrainPickVertices.length + data.doorVertices.length, 0);
     const transfers = mapTransferables(data);
     assert.equal(new Set(transfers).size, transfers.length);
     const clone = structuredClone(data, { transfer: transfers });
-    assert.equal(clone.vertices.byteLength, 3 * VertexBuffer.STRIDE);
+    assert.equal(clone.vertices.byteLength, 3 * VertexBuffer.STOCK_STRIDE);
     assert.deepEqual([...clone.heightMapTextureData], [3, 4]);
 });
 

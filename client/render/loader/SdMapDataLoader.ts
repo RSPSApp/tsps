@@ -878,7 +878,7 @@ export function* addSceneModelsByChunk(
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}`;
+    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -912,7 +912,7 @@ export function* addSceneModelsByChunk(
         const stored = previous?.get(key);
         let fragment = stored?.signature === signature ? stored.fragment : undefined;
         if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024);
+            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.nativeWorldLighting);
             yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
             fragment = chunkBuf.toFragment();
         }
@@ -931,6 +931,7 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
         );
 
     return {
+        vertexStride: sceneBuf.vertexBuf.stride,
         vertices: sceneBuf.vertexBuf.byteArray().slice(),
         indices: new Int32Array(sceneBuf.indices),
 
@@ -988,7 +989,7 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
         if (!mesh) { mesh = simplifyFarModel(model.model); simplified.set(model.model, mesh); }
         return { ...model, model: mesh, forceMerge: true };
     });
-    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024);
+    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.nativeWorldLighting);
     yield* addSceneModels(modelHashBuf, textureLoader, farBuffer, farModels, true, true);
     sceneBuf.appendFarScenery(farBuffer);
 }
@@ -1787,7 +1788,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             // Dynamic locs are added after SceneBuilder's normal lighting pass.
             // Light them before extracting render geometry so merge-normal locs
             // are converted from ModelData to Model.
-            if (!minimapOnly) scene.light(textureLoader, -50, -10, -50);
+            if (!minimapOnly) scene.light(textureLoader, -50, -10, -50, locModelLoader.nativeWorldLighting);
         }
         if (mapProfileEnabled) console.timeEnd(`build scene ${mapX},${mapY}`);
         // Sparse model misses return undefined; wait before packing a scene we'll discard.
@@ -1815,7 +1816,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
         // primary mesh and put mutable non-door locs in their own mesh.
-        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
+        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, locModelLoader.nativeWorldLighting);
         let underwater: SdMapData["underwater"];
         const underwaterTextureIds = new Set<number>();
         if (!isInstance && !shouldLoadPartial && state.cache.visualAssets?.underwater) {
@@ -1824,7 +1825,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 state.cacheLoaderFactory, textureIdIndexMap);
             if (native) {
                 const convert = (fragment: SceneFragment) => {
-                    const buffer = new SceneBuffer(textureLoader, textureIdIndexMap, fragment.vertexCount);
+                    const buffer = new SceneBuffer(textureLoader, textureIdIndexMap, fragment.vertexCount, false, true);
                     buffer.appendFragment(fragment);
                     for (const id of fragment.usedTextureIds) underwaterTextureIds.add(id);
                     return buildLocGeometryData(buffer);
@@ -1833,8 +1834,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     columns: native.columns, columnSize: native.columnSize };
             }
         }
-        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
-        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000);
+        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, locModelLoader.nativeWorldLighting);
+        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, locModelLoader.nativeWorldLighting);
         locSceneBuf.setHeightBounds(scene);
         doorSceneBuf.setHeightBounds(scene);
         const coreSize = isInstance ? INSTANCE_SIZE : Scene.MAP_SQUARE_SIZE;
@@ -2517,6 +2518,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
                 underwater,
                 terrainShadow,
+                vertexStride: sceneBuf.vertexBuf.stride,
                 vertices,
                 indices,
                 loc: locGeometry,

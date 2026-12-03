@@ -117,7 +117,7 @@ export class NpcModelLoader {
                 -50,
                 -30,
                 // Sampled animations move vertices directly without supplying a normal transform.
-                this.modelLoader.nativeActorLighting && !sampledMesh,
+                this.modelLoader.nativeActorLighting && !sampledMesh ? "actor" : false,
             );
 
             this.modelCache.set(npcType.id, model);

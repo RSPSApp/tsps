@@ -102,13 +102,14 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     const ropeReload = await loader.load(state, { ...castleInput, locOnly: true }, immediate);
     // A loc-only reload packs the scenery chunk by chunk, so its vertices are numbered and
     // ordered differently from a whole build's: compare the lit triangles they draw.
-    const litTriangles = (loc: { vertices: Uint8Array; indices: Int32Array }) => {
+    const litTriangles = (loc: { vertices: Uint8Array; indices: Int32Array; vertexStride?: number }) => {
         const words = new Int32Array(loc.vertices.buffer, loc.vertices.byteOffset, loc.vertices.byteLength >> 2);
+        const stride = (loc.vertexStride ?? VertexBuffer.STOCK_STRIDE) / 4;
         const out: string[] = [];
         for (let i = 0; i < loc.indices.length; i += 3) {
             out.push([0, 1, 2].map((corner) => {
-                const at = loc.indices[i + corner] * (VertexBuffer.STRIDE / 4);
-                return `${words[at]},${words[at + 1]},${words[at + 2]},${words[at + 3]}`;
+                const at = loc.indices[i + corner] * stride;
+                return words.subarray(at, at + stride).join(",");
             }).join("|"));
         }
         return out.sort();

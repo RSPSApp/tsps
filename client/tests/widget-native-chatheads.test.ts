@@ -68,7 +68,7 @@ test("software widget textures preserve full-HSL tint, source alpha semantics an
 
 test("NPC portrait light and geometry do not inherit world-body scale or ambient settings", () => {
     const data = new ModelData();
-    const source = triangle();
+    const source = triangle(true);
     Object.assign(data, source, { textureFaceCount: 0, faceColors: Uint16Array.of(0x3456) });
     const factory = new ChatheadFactory({ getModel: () => data } as any, {} as any);
     const head = factory.get({ id: 1, chatheadModelIds: [1], widthScale: 256, heightScale: 256,

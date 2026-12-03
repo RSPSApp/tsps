@@ -3,15 +3,15 @@ import { clamp } from "../../common/utils/MathUtil";
 import { DataBuffer } from "../../game/buffer/DataBuffer";
 
 export class VertexBuffer extends DataBuffer {
-    static readonly PACKED_STRIDE = 12;
+    static readonly STOCK_STRIDE = 12;
     // The first three words keep vanilla position, UV, shaded colour and priority.
     // Static meshes retain original face HSL/ambient in word4 and native normals in word5.
-    static readonly STRIDE = 20;
+    static readonly NATIVE_STRIDE = 20;
 
     // Hashes locate candidates; all packed words must match before reusing a vertex.
     vertexIndices: Map<number, number>;
 
-    constructor(count: number, stride: number = VertexBuffer.STRIDE, readonly layout: "world" | "actor" = "world") {
+    constructor(count: number, stride: number = VertexBuffer.STOCK_STRIDE, readonly layout: "world" | "actor" = "world") {
         super(stride, count);
         this.vertexIndices = new Map();
     }
@@ -93,7 +93,7 @@ export class VertexBuffer extends DataBuffer {
         if (reuseVertex) {
             let key = Math.imul(v0, 0x85ebca6b) ^ Math.imul(v1, 0xc2b2ae35);
             key = Math.imul(key ^ (key >>> 16) ^ v2, 0x85ebca6b);
-            if (this.stride > VertexBuffer.PACKED_STRIDE) {
+            if (this.stride > VertexBuffer.STOCK_STRIDE) {
                 key = Math.imul(key ^ actorData, 0xc2b2ae35) ^ extraWord;
             }
             if (this.stride >= 28) key = Math.imul(key ^ actorNormalWord, 0x85ebca6b) ^ actorAmbientWord;
@@ -108,7 +108,7 @@ export class VertexBuffer extends DataBuffer {
                 if (this.view.getInt32(at, true) === v0 &&
                     this.view.getInt32(at + 4, true) === v1 &&
                     this.view.getInt32(at + 8, true) === v2 &&
-                    (this.stride <= VertexBuffer.PACKED_STRIDE || this.view.getInt32(at + 12, true) === (actorData | 0)) &&
+                    (this.stride <= VertexBuffer.STOCK_STRIDE || this.view.getInt32(at + 12, true) === (actorData | 0)) &&
                     (this.stride < 20 || this.view.getInt32(at + 16, true) === (extraWord | 0)) &&
                     (this.stride < 28 || (this.view.getInt32(at + 20, true) === (actorNormalWord | 0) &&
                         this.view.getInt32(at + 24, true) === (actorAmbientWord | 0)))) {
@@ -124,7 +124,7 @@ export class VertexBuffer extends DataBuffer {
         this.view.setUint32(byteOffset, v0, true);
         this.view.setUint32(byteOffset + 4, v1, true);
         this.view.setUint32(byteOffset + 8, v2, true);
-        if (this.stride > VertexBuffer.PACKED_STRIDE) this.view.setUint32(byteOffset + 12, actorData, true);
+        if (this.stride > VertexBuffer.STOCK_STRIDE) this.view.setUint32(byteOffset + 12, actorData, true);
 
         if (this.stride >= 20) this.view.setUint32(byteOffset + 16, extraWord, true);
         if (this.stride >= 28) {

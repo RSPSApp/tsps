@@ -17,7 +17,7 @@ export function buildHdpsUnderwaterMap(bundle: VisualAssetBundle, scene: Scene, 
     const waves = new Set(bundle.textures.filter(row => row.color?.effect === 4).map(row => row.id));
     const size = scene.sizeX;
     const columns = new Float32Array(size * size * 4);
-    const background = new SceneBuffer(factory.getTextureLoader(), textureIdIndexMap, 256);
+    const background = new SceneBuffer(factory.getTextureLoader(), textureIdIndexMap, 256, false, true);
     const overlayLoader = factory.getOverlayTypeLoader();
     for (let x = 0; x < size; x++) for (let z = 0; z < scene.sizeY; z++) {
         const tile = scene.tiles[0]?.[x]?.[z]?.tileModel;
@@ -50,7 +50,7 @@ export function buildHdpsUnderwaterMap(bundle: VisualAssetBundle, scene: Scene, 
     const built = buildHdpsUnderwaterGeometry({ data, mapX, mapZ, surfaceHeight, factory, textureIdIndexMap });
     const view = new DataView(built.fragment.vertexBytes.buffer, built.fragment.vertexBytes.byteOffset, built.fragment.vertexBytes.byteLength);
     for (let vertex = 0; vertex < built.fragment.vertexCount; vertex++) {
-        const at = vertex * 20 + 12;
+        const at = vertex * built.fragment.vertexStride + 12;
         view.setUint32(at, view.getUint32(at, true) | (1 << 24), true);
     }
     return { bed: built.fragment, background: background.toFragment(), columns, columnSize: size };

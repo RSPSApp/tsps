@@ -72,7 +72,7 @@ export class CameraPlugin extends Plugin implements ClientPlugin, InputKeyHandle
     private invertYaw = false;
     private invertPitch = false;
     private rightClickMovesCamera = false;
-    private easingEnabled = true;
+    private easingEnabled = false;
     private easeIn = 30;
     private easeOut = 30;
     private easeFrom: EaseFromValue = EaseFrom.BOTH;

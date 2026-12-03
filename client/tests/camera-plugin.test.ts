@@ -141,7 +141,9 @@ const plugin = new CameraPlugin(client);
 
 async function main(): Promise<void> {
     await plugin.start();
-    set("easing", false); // on by default; the options before the easing checks are tested alone
+    // Off by default: turns already ramp and glide as natively, the easing is extra smoothing.
+    assert.equal(config.getConfig(CameraConfig).easing(), false);
+    set("easing", false);
 
     // camera_set_zoom_limits(128, 896, 128, 896) ran: the defaults are kept, then widened.
     for (const id of [CAMERA_ZOOM_SMALL_MIN, CAMERA_ZOOM_BIG_MIN]) varcs.set(id, 128);

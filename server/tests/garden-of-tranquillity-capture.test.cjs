@@ -51,7 +51,7 @@ function fixture(t, [x, y, z]) {
   const tick = () => log.tick ?? 0;
   const sender = p.getPacketSender();
   for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
-    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState']) {
+    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
@@ -898,3 +898,39 @@ test('a finale cut short plays again when the player talks to Roald', async (t) 
   f.step(4);
   assert.equal(f.varbit(542), 1, 'the finale, not a conversation');
 });
+
+test('Eat on the White Tree fruit: live\'s line, human_eat and the eat sound (tick 8332)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 60);
+  f.p.getInventory().add(new core.Item(6469, 1));
+  const at = f.tick();
+  await f.itemOption(6469, 'Eat');
+  f.step(2);
+  assert.deepEqual(f.spam(at), ['You eat the White Tree fruit.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [829]);
+  assert.deepEqual(f.since(at).filter((e) => e[1] === 'sendSoundEffect').map((e) => e[2]), [2393]);
+  assert.equal(f.amount(6469), 0);
+});
+
+for (const [name, id, note, tick] of [
+  ['List', 6479, 'You can get another list from Queen Ellamaria in Varrock.', 1788],
+  ['trolley', 6478, 'You can get another trolley from Queen Ellamaria in Varrock.', 1795],
+]) {
+  test(`Destroy on the ${name}: confirmdestroy with live's note, Yes removes it with destroy_object (tick ${tick})`, async (t) => {
+    const f = fixture(t, [3228, 3476, 0]);
+    setStage(f, 10);
+    f.p.getInventory().add(new core.Item(id, 1));
+    const at = f.tick();
+    await f.itemOption(id, 'Destroy');
+    f.step();
+    assert.ok(f.since(at).some((e) => e[1] === 'sendChatboxInterface' && e[2] === 584));
+    const init = f.since(at).find((e) => e[1] === 'sendClientScript' && e[2] === 814);
+    assert.ok(init, 'confirmdestroy_init');
+    assert.ok(JSON.stringify(init).includes(note), JSON.stringify(init));
+    const yes = f.tick();
+    await f.send({ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 1 });
+    f.step();
+    assert.equal(f.amount(id), 0);
+    assert.deepEqual(f.since(yes).filter((e) => e[1] === 'sendSound').map((e) => e[2]), [2381]);
+  });
+}

@@ -149,6 +149,26 @@ test("packing by chunk draws what packing everything at once draws, cold and reu
     assert.deepEqual(Array.from(warm.result.usedTextureIds), Array.from(cold.result.usedTextureIds));
 });
 
+test("upper-plane scenery ranges keep a single placement tile for roof culling", () => {
+    const model = models[4];
+    const scene = Array.from({ length: 40 }, (_, i) => sceneModel(model, (i % 5) * 128 + 64, (i % 8) * 128 + 64, {
+        level: 1, planeCullLevel: 1, priority: 1, forceMerge: false, lowDetail: false, sceneHeight: 0,
+    }));
+    const buffer = direct(scene);
+    for (const list of [buffer.drawCommands, buffer.drawCommandsLod]) {
+        for (const command of list) {
+            const range = buffer.createDrawRange(command);
+            assert.ok(range.roofTile, "the native cutoff needs the placement of every upper-plane range");
+            const [x, y] = range.roofTile!;
+            if (!command.roofTile) {
+                assert.ok(command.instances.every(instance => (instance.sceneX >> 7) === x && (instance.sceneZ >> 7) === y),
+                    "a shared model may only be drawn in a batch whose instances share the same cutoff");
+            }
+        }
+        assert.ok(new Set(list.map(command => buffer.createDrawRange(command).roofTile?.join(","))).size > 1);
+    }
+});
+
 test("a changed model repacks only its own chunk", () => {
     const scene = makeScene();
     const cache = new SceneChunkCache();

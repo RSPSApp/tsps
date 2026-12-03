@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { Camera } from "../game/Camera";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import { RoofCutaway } from "../render/RoofCutaway";
 import { SceneFrameHold } from "../render/SceneFrameHold";
 import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
 
@@ -72,6 +73,7 @@ Object.assign(renderer, {
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
+    roofCutaway: new RoofCutaway(),
     sceneBuilds: new Map(), mapLoadEpoch: 0,
     instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
     cameraShakeEnabled: Array(5).fill(false),

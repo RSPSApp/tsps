@@ -13,8 +13,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
+ * 27: upper-plane ranges retain their placement tile for local roof culling.
  */
-export const CACHE_FORMAT = 26;
+export const CACHE_FORMAT = 27;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

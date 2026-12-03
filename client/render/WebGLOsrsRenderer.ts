@@ -172,6 +172,7 @@ import { resolveFogRange } from "./RenderDistancePolicy";
 import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
+import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
 import { WorldEntityAnimator } from "./WorldEntityAnimator";
 import { SceneBuffer } from "./buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "./buffer/SceneBuffer";
@@ -389,6 +390,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     hoverLineProgram?: Program;
 
     public roofPlaneLimit?: number;
+    readonly roofCutaway = new RoofCutaway<WebGLMapSquare>();
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
@@ -2460,8 +2462,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         lod: boolean = false,
         alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset, roofMask);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

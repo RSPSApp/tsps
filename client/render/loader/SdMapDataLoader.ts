@@ -626,7 +626,9 @@ function createModelGroups(
         const isLoc = hdMaterials && sceneModel.interactType === InteractType.LOC;
         const hdVoidDense = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const hdLocVisibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, sceneModel.hdFaceProfile) : 0;
-        const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}`;
+        // The native draw filter needs one placement tile per upper-plane range.
+        const tileKey = planeCullLevel > 0 ? `:${sceneModel.sceneX >> 7}:${sceneModel.sceneZ >> 7}` : "";
+        const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}${tileKey}`;
         const group = modelGroupMap.get(chunkKey);
         if (group) {
             group.models.push(sceneModel);
@@ -654,12 +656,13 @@ function createModelGroups(
  */
 const MERGE_INSTANCED_FACES = 3000;
 
-/** Instances by level and plane-cull level (key: level | planeCull << 8), one draw per group. */
-function groupByLevelAndPlane(models: SceneModel[]): Map<number, SceneModel[]> {
-    const groups = new Map<number, SceneModel[]>();
+/** Instances share the native plane cutoff, and optionally the tile-local cutoff. */
+function groupByLevelAndPlane(models: SceneModel[], splitRoofTiles = false): Map<string, SceneModel[]> {
+    const groups = new Map<string, SceneModel[]>();
     for (const sm of models) {
         const planeCull = sm.planeCullLevel ?? sm.level;
-        const key = sm.level | (planeCull << 8);
+        const tile = splitRoofTiles && planeCull > 0 ? `:${sm.sceneX >> 7}:${sm.sceneZ >> 7}` : "";
+        const key = `${sm.level}:${planeCull}${tile}`;
         const list = groups.get(key);
         if (list) list.push(sm);
         else groups.set(key, [sm]);
@@ -679,7 +682,7 @@ function addWindModels(sceneBuf: SceneBuffer, models: SceneModel[], opaque: Mode
     const first = models[0];
     first.model.calculateBoundsCylinder();
     const wind = { flags, modelHeight: Math.max(1, first.model.height, first.model.bottomY) };
-    const groups = groupByLevelAndPlane(models);
+    const groups = groupByLevelAndPlane(models, true);
     for (const alpha of [false, true]) {
         const faces = alpha ? transparent : opaque;
         if (!faces.length) continue;
@@ -811,32 +814,16 @@ export function* addSceneModels(
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
-            // Group instanced models by level AND planeCullLevel to keep CPU plane-culling accurate per draw range
-            // Key format: level | (planeCullLevel << 8)
-            const byLevelAndPlane = new Map<number, SceneModel[]>();
-            for (const sm of instancedModels) {
-                const planeCull = sm.planeCullLevel ?? sm.level;
-                const key = sm.level | (planeCull << 8);
-                const list = byLevelAndPlane.get(key);
-                if (list) list.push(sm);
-                else byLevelAndPlane.set(key, [sm]);
-            }
-            const byLevelAndPlaneLod = new Map<number, SceneModel[]>();
-            for (const sm of lodModels) {
-                const planeCull = sm.planeCullLevel ?? sm.level;
-                const key = sm.level | (planeCull << 8);
-                const list = byLevelAndPlaneLod.get(key);
-                if (list) list.push(sm);
-                else byLevelAndPlaneLod.set(key, [sm]);
-            }
+            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, true);
+            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, true);
 
             for (const [key, models] of byLevelAndPlane.entries()) {
-                // One copy on this level/plane: merged, it's no extra geometry and no extra draw.
-                if (models.length === 1) {
+                // Keep single upper-plane instances on the shared model mesh; grouping
+                // them by tile made each instance a separate native culling decision.
+                if (models.length === 1 && (models[0].planeCullLevel ?? models[0].level) === 0) {
                     singleOpaque.push(models[0]);
                     continue;
                 }
-                const lvl = key & 0xff;
                 const drawCommand: DrawCommand = {
                     offset: indexOffset,
                     elements: elementCount,
@@ -865,31 +852,14 @@ export function* addSceneModels(
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
-            // Group instanced models by level AND planeCullLevel for transparent path as well
-            // Key format: level | (planeCullLevel << 8)
-            const byLevelAndPlane = new Map<number, SceneModel[]>();
-            for (const sm of instancedModels) {
-                const planeCull = sm.planeCullLevel ?? sm.level;
-                const key = sm.level | (planeCull << 8);
-                const list = byLevelAndPlane.get(key);
-                if (list) list.push(sm);
-                else byLevelAndPlane.set(key, [sm]);
-            }
-            const byLevelAndPlaneLod = new Map<number, SceneModel[]>();
-            for (const sm of lodModels) {
-                const planeCull = sm.planeCullLevel ?? sm.level;
-                const key = sm.level | (planeCull << 8);
-                const list = byLevelAndPlaneLod.get(key);
-                if (list) list.push(sm);
-                else byLevelAndPlaneLod.set(key, [sm]);
-            }
+            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, true);
+            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, true);
 
             for (const [key, models] of byLevelAndPlane.entries()) {
-                if (models.length === 1) {
+                if (models.length === 1 && (models[0].planeCullLevel ?? models[0].level) === 0) {
                     singleTransparent.push(models[0]);
                     continue;
                 }
-                const lvl = key & 0xff;
                 const drawCommand: DrawCommand = {
                     offset: indexOffset,
                     elements: elementCount,

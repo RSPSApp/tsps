@@ -2148,6 +2148,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   Grape Barrel for the Foreman" (`vineyard:barrel-handed-in`); Raging Echoes shares the buffalo, Oli
   and the barrel.
   "Unlock Free Use of the Blast Furnace" (all three leagues) is the Foreman's "A human has level 60 smithing? How extraordinary!" (`npc-dialogue:line`; 1757 ticks 22778-22780, the task two ticks on, ours: the line plays), with 60 real Smithing (Wiki requirement; our line plays at any level).
+  Trailblazer Reloaded's seven "Receive a Slayer Task" tasks are deeds on `slayer:task-assigned` { master } (Turael or Spria 1/9, Mazchna 2, Vannaka 3, Duradel 5, Nieve/Steve 6, Konar 8).
   "Check a grown Cactus / Potato Cactus / Calquat / Palm / Mahogany / Magic Tree" are `check-health` on the crop. Calquat "on Karamja", Potato Cactus "in Al Kharid" and Mahogany "on Fossil Island" carry the Karamja, Desert and Misthalin areas (ours: each holds only the named patch of that crop; calquats, hardwoods and cacti have others elsewhere). The Cactus counts in any patch (the Wiki's note); the Magic Tree "in Lumbridge" has no trigger, since no Lumbridge place bounds it.
   Shop purchases are deeds on `shop:purchase` { shopName, itemId }: "Purchase a Reward From the Hallowed Sepulchre" (any item of Mysterious Hallowed Goods; 1862 tick 22483), and in Trailblazer Reloaded the Ash Covered Tome (Petrified Pete's Ore Shop) and a Saradomin, Zamorak or Guthix halo (Castle Wars Ticket Exchange): those two from the Wiki, no recording. The Ectoplasmator is Soul Wars' own purchase (`soul-wars:bought`), whose shop is not a ShopManager one.
   Trailblazer Reloaded's and Raging Echoes' "10 Skotizo Kills"-style names read as "Kill 10 Skotizo" for the kill rules, and their "subdue the Wintertodt / Tempoross" wording as the minigame completions.
@@ -2172,6 +2173,14 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   tasks (Leagues IV and V), the scythe's result id, charged or uncharged (Holy 25736/25738, Sanguine 25739/25741; the Holy kit also
   fits the Ghrazi rapier and Sanguinesti staff); "Recolour a piece of the Ancestral robes" (IV, V, VI) is the Twisted ancestral colour kit (Wiki:
   Twisted ancestral colour kit, Holy ornament kit, Sanguine ornament kit; no recording of these three tasks found).
+- **Fossil Island and Tears of Guthix deeds** (Leagues IV and V), from their content's events:
+  `woodcutting:success` now carries `itemId` (the yield), so "Chop a Sulliuscep Cap" is a `deed` with
+  `items` ["Sulliuscep cap"] (rsprox 1843 tick 10833, the cap lands with the mushroom line);
+  `birdhouse:placed` { player, itemId } when a birdhouse is set up (Yew, Magic: 1835 tick 7139);
+  `birdhouse:emptied` { player } for a filled one dismantled for its catch, counted to 20 (1851 tick 18056;
+  Ours: the plain "Dismantle my trap" of an empty house is no filled one); `strange-machine:fed` { player, itemId }
+  as an enriched bone is consumed (1862 tick 9263); `tears-of-guthix:drank` { player } as the drink starts with
+  tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
     number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6").

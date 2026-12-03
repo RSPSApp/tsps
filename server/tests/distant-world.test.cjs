@@ -57,6 +57,26 @@ test('instances, private areas and boat decks return no overworld proxies', () =
   }
 });
 
+test('zero radius reports live range without scanning spawns and revokes old preview keys', t => {
+  const clock = t.mock.method(Date, 'now', () => 1000);
+  const f = fixture();
+  f.catalog();
+  const { key } = f.sent[0].spawns[0];
+  const spawnIndex = t.mock.method(f.core.NpcSpawnDefinition, 'all');
+
+  clock.mock.mockImplementation(() => 4000);
+  f.receive({ type: 'catalog', request: 2, revision: f.sent[0].revision, radius: 0 }, false);
+  assert.deepEqual(f.sent[1], { type: 'catalog', request: 2, spawns: [], links: [], viewDistance: 15, supported: true });
+  assert.equal(spawnIndex.mock.callCount(), 0);
+  f.receive({ type: 'resolve', request: 3, key }, false);
+  assert.equal(f.sent.length, 2);
+
+  clock.mock.mockImplementation(() => 7000);
+  f.receive({ type: 'catalog', request: 4, radius: 384 }, false);
+  assert.equal(f.sent[2].spawns[0].key, key);
+  assert.equal(spawnIndex.mock.callCount(), 1);
+});
+
 test('resolving requires a previously advertised key and a unique, still-visible local object', () => {
   const f = fixture(), npc = f.npc(); f.local.push(npc); f.npcs.set(4, npc);
   f.catalog(); const key = f.sent[0].spawns[0].key;

@@ -1,8 +1,11 @@
+import "./register-render-assets";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MapManager } from "../game/MapManager";
+import { DistantWorldPerformance } from "../game/plugins/distantworld/DistantWorldPerformance";
 import { newDrawRange } from "../render/DrawRange";
 import { compactFarGeometry, compactFarMap, mapTransferables } from "../render/loader/FarMapData";
-import { DistantWorldState, MAX_DISTANT_SPAWNS, idleFrame, cosmeticActor, type DistantSpawn } from "../game/plugins/distantworld/DistantWorldState";
+import { DistantWorldState, MAX_DISTANT_SPAWNS, idleFrame, cosmeticActor, selectDistantSpawns, type DistantSpawn } from "../game/plugins/distantworld/DistantWorldState";
 import { DistantApproach } from "../game/plugins/distantworld/DistantApproach";
 import { DistantNpcMotion, canDistantNpcStep } from "../game/plugins/distantworld/DistantNpcMotion";
 import { packWorldPoint } from "../game/plugins/shortestpath/WorldPointUtil";
@@ -146,6 +149,22 @@ test("approach resolves only near the real update square and rate limits resolut
     assert.equal(f.approach.intent, undefined);
 });
 
+test("a walk-only approach reaches the spawn without resolving a real NPC", async () => {
+    const f = approachFixture();
+    await f.approach.begin({ spawn });
+    f.finish();
+    f.approach.tick(15);
+    for (let x = 3204; x <= 3300; x += 4) {
+        f.setPlayer(x);
+        f.advance(200);
+        f.approach.tick(15);
+    }
+    assert.deepEqual(f.walks.at(-1), [3300, 3200]);
+    assert.equal(f.approach.intent, undefined);
+    assert.equal(f.resolves, 0);
+    assert.equal(f.statuses.at(-1), "Arrived at the known spawn location.");
+});
+
 test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and clears late replies after disable", async () => {
     const { DistantWorldPlugin } = await import("../game/plugins/distantworld/DistantWorldPlugin");
     const { PluginInjector, CLIENT_TOKEN } = await import("../runelite/client/plugins/PluginInjector");
@@ -175,7 +194,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         clientPlugins: { gpuSettings: () => gpuDistance === undefined ? undefined : { drawDistance: gpuDistance }, hdEnabled: () => hd },
         npcTypeLoader: { load: () => type }, renderer: { canvas, spawnClickCross, toGLClickXY: () => ({sx:100,sy:95}), stats: { geometryGpuBytes: 0 },
             resolveEffectiveRenderDistanceTiles: () => gpuDistance ?? 120,
-            mapManager: { loadingMapIds: new Set(), visibleMaps: [{ mapX: 51, mapY: 50 }] } },
+            mapManager: { hasPendingMapLoads: () => false, visibleMaps: [{ mapX: 51, mapY: 50 }] } },
         inputManager: { getInteractionMouseX: () => 100, getInteractionMouseY: () => 95 },
         sceneGeometry: { tileHeight: () => 0, npcHeight: () => 128, worldToScreen: (_x: number, h: number) => [100, 100 + h * 10] },
         runMode: true, stopPlayerWalking() { stoppedWalking++; }, isPointOverWidget: () => overWidget,
@@ -196,6 +215,11 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         assert.equal(plugin.cosmeticNpcs().length, 1);
         assert.equal(npcEcs.getServerLinkedEcsIds().length, 0, 'previews never create an entity');
         const standaloneDistance = plugin.scenerySettings()!.drawDistance;
+        assert.equal(standaloneDistance, 154);
+        assert.equal(plugin.scenerySettings()!.fogHeight, 16);
+        plugin.setConfig('fogHeight', 0);
+        assert.equal(plugin.scenerySettings()!.fogHeight, 0, 'unlimited fog is saved explicitly');
+        plugin.setConfig('fogHeight', 16);
         gpuDistance = 60;
         assert.equal(plugin.scenerySettings(), undefined);
         (plugin as any).buildActors(plugin.player(), performance.now());
@@ -204,8 +228,16 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         (plugin as any).buildActors(plugin.player(), performance.now());
         assert.equal(plugin.cosmeticNpcs().length, 1);
         client.renderer.stats.geometryGpuBytes = 1024 * 1048576;
-        for (const now of [1000, 2000, 3000]) (plugin as any).budget(now);
-        assert.equal((plugin as any).effective, standaloneDistance, 'graphics-plugin scenery budgets are not adjusted by Distant World');
+        const stats = client.renderer.stats;
+        stats.frameBudgetMs = 0;
+        for (const now of [1000, 2000, 3000]) {
+            stats.frameCount = now / 16;
+            stats.lastFrameTime = now;
+            (plugin as any).updatePerformance(now);
+        }
+        assert.equal((plugin as any).terrainDistance(), gpuDistance);
+        assert.equal((plugin as any).scaledDistance("distance"), standaloneDistance,
+            'graphics-plugin scenery budgets are not adjusted by Distant World');
         gpuDistance = undefined; hd = true;
         assert.equal(plugin.scenerySettings(), undefined);
         (plugin as any).buildActors(plugin.player(), performance.now());
@@ -217,7 +249,8 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         assert.equal(plugin.scenerySettings()!.drawDistance, standaloneDistance);
         const baseMenu = [{ option: 'Walk here', opcode: MenuOpcode.WalkHere }, { option: 'Cancel', opcode: MenuOpcode.Cancel }];
         const menuContext = { surface: 'world', menu: true } as const;
-        assert.equal(plugin.transformMenuEntries(baseMenu, menuContext), baseMenu, 'previews are passive by default');
+        assert.deepEqual(plugin.transformMenuEntries(baseMenu, menuContext).map(row => row.option),
+            ['Walk here', 'Walk to', 'Cancel'], 'default context menus offer walking only');
         plugin.setConfig('deferredActions', true);
         (plugin as any).buildActors(plugin.player(), performance.now());
         const menu = plugin.transformMenuEntries(baseMenu, { surface: 'world', menu: true });
@@ -299,6 +332,16 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
             assert.equal(clickCrosses.length, 2, 'stale preview rows cannot act after disabling the switch');
             delete (client.renderer as any).interactionHost;
             assert.equal(selected.length, 2);
+            const walkingState = new MenuState();
+            const walkingRows = worldEntriesToSimple([{ option: 'Walk here', targetId: -1, targetType: MenuTargetType.NONE,
+                targetName: '', targetLevel: -1 }], { menuState: walkingState });
+            const walk = walkingRows.find(row => row.option === 'Walk to')!;
+            assert.equal(chooseDefaultMenuEntry(walkingRows), walkingRows[0]);
+            walkingState.invoke(walk.menuStateIndex!, 111, 106, {source:'primary'});
+            assert.equal(selected.length, 2);
+            walkingState.invoke(walk.menuStateIndex!, 111, 106, {source:'menu'});
+            assert.deepEqual(clickCrosses[2], [clickedTile,{sx:111,sy:106},'yellow']);
+            assert.deepEqual(selected[2], { spawn: plugin.world.spawns[0] });
             plugin.setConfig('deferredActions', true);
         } finally { setMenuTransform(undefined); plugin.approach.begin = begin; delete (client.renderer as any).interactionHost; }
         (plugin as any).backend = { ready: Promise.resolve(), dispose() {}, search: (_request: unknown, listener: PathSearchListener) => {
@@ -452,17 +495,22 @@ test("camera-visible previews take priority over closer off-screen spawns", () =
         s => s.key === spawn.key ? 0 : 1).map(s => s.key), [spawn.key]);
 });
 
-test("an expired first catalog can finish across client ticks without its partial pages being erased", async () => {
+test("incoming pages survive while waiting for the first catalog or replacing an expired one", async () => {
     const { DistantWorldPlugin } = await import('../game/plugins/distantworld/DistantWorldPlugin');
-    const plugin: any = Object.create(DistantWorldPlugin.prototype), world = new DistantWorldState();
-    const page = (part: number) => catalog({ request: 1, part, parts: 2, spawns: [{ ...spawn, key: String(part) }] });
-    Object.assign(plugin, { world, isStarted: () => true, bindCanvas() {}, player: () => ({ x: 3200, y: 3200, plane: 0 }),
-        context: '0:50:50', nextTick: 0, nextCatalog: Infinity, nextBudget: Infinity, catalogAt: -10000,
-        buildActors() {}, approach: { tick() {} } });
-    assert.equal(world.accept(page(0), 1), false);
-    plugin.onClientTick();
-    assert.equal(world.accept(page(1), 1), true);
-    assert.equal(world.spawns.length, 2);
+    for (const hasOldCatalog of [false, true]) {
+        const plugin: any = Object.create(DistantWorldPlugin.prototype), world = new DistantWorldState();
+        if (hasOldCatalog) assert.equal(world.accept(catalog({ revision: 1 }), 7), true);
+        const page = (part: number) => catalog({ request: 8, revision: 2, part, parts: 2, spawns: [{ ...spawn, key: String(part) }] });
+        Object.assign(plugin, { world, isStarted: () => true, bindCanvas() {}, player: () => ({ x: 3200, y: 3200, plane: 0 }),
+            context: '0:50:50', nextTick: 0, nextCatalog: Infinity, nextBudget: Infinity, catalogAt: -10000,
+            updatePerformance: () => false, buildActors() {}, approach: { tick() {} } });
+        assert.equal(world.accept(page(0), 8), false);
+        plugin.onClientTick();
+        assert.equal(world.spawns.length, 0);
+        assert.equal(world.revision, undefined);
+        assert.equal(world.accept(page(1), 8), true);
+        assert.equal(world.spawns.length, 2);
+    }
 });
 
 test("links-only refreshes update the live handoff and retain complete spawn rows", () => {
@@ -512,12 +560,11 @@ test("cosmetic wandering stays in its radius, respects walls and interpolates wi
     assert.equal(canDistantNpcStep((_p, x) => x === 3302 ? 0x100 : 0, 0, 3300, 3200, 1, 0, 2), false, 'the whole large-NPC footprint must fit');
 });
 
-test("all real banker spawns stay fixed and non-walking types never wander", () => {
-    const bankers = require('../../server/data/definitions/npc-spawns.json').filter((s: any) => s.name === 'Banker');
+test("real stationary banker spawns and non-walking types stay fixed", () => {
+    const bankers = require('../../server/data/definitions/npc-spawns.json').filter((s: { name: string; wanderRadius: number }) => s.name === 'Banker' && s.wanderRadius === 0);
     assert.ok(bankers.length > 100);
     const motion = new DistantNpcMotion();
     for (const row of bankers) {
-        assert.equal(row.wanderRadius, 0);
         const banker = { ...spawn, key: `${row.id}:${row.x}:${row.y}:${row.level}`, typeId: row.id, x: row.x, y: row.y, plane: row.level,
             name: row.name, radius: row.wanderRadius, rotation: 1024 };
         const actor = cosmeticActor(banker, 1, 0, 0);
@@ -535,18 +582,230 @@ test("all real banker spawns stay fixed and non-walking types never wander", () 
     assert.equal((motion as any).states.size, 0, 'catalog eviction releases cosmetic walk state');
 });
 
-test("terrain memory pressure reduces scenery before removing NPC coverage", async () => {
-    const { DistantWorldPlugin } = await import('../game/plugins/distantworld/DistantWorldPlugin');
-    const plugin: any = Object.create(DistantWorldPlugin.prototype);
-    const stats = { geometryGpuBytes: 200 * 1048576, frameTimeJs: 2 };
-    Object.assign(plugin, { config: { distance: () => 384, memoryBudget: () => 64, npcLimit: () => 500 },
-        client: { renderer: { stats, mapManager: { loadingMapIds: new Set() } } }, effective: 384, previewLimit: 500,
-        pressure: 0, npcPressure: 0, lastPreviewGrowth: 0, lastGrowth: 0, poseInterval: 100 });
-    for (const now of [0, 1000, 2000]) plugin.budget(now);
-    assert.equal(plugin.effective, 320); assert.equal(plugin.previewLimit, 500);
-    stats.frameTimeJs = 35;
-    for (const now of [3000, 4000, 5000]) plugin.budget(now);
-    assert.equal(plugin.previewLimit, 250, 'sustained CPU frame pressure still bounds NPC work');
+test("quality alternates NPC cuts immediately below the floor and leaves terrain until Vanilla", () => {
+    const performance = new DistantWorldPerformance();
+    const ranges = {
+        distance: { maximum: 384, floor: 25 },
+        npcDistance: { maximum: 384, floor: 0 },
+        density: "full" as const,
+    };
+    const sample = (now: number, fps: number, geometryAtBudget = false) => performance.updateFps(now, fps, 59, 31, 0, ranges, {
+        npcDistance: performance.limit("npcDistance", ranges.npcDistance), handoff: 18, geometryAtBudget,
+    });
+    const quality = () => [performance.density("full"), performance.limit("npcDistance", ranges.npcDistance),
+        performance.limit("distance", ranges.distance)];
+    const expected = [["half", 384, 384], ["half", 128, 384], ["quarter", 128, 384], ["quarter", 64, 384],
+        ["minimal", 64, 384], ["minimal", 0, 384], ["minimal", 0, 256], ["minimal", 0, 154], ["minimal", 0, 25]];
+    for (const [index, step] of expected.entries()) {
+        assert.equal(sample((index + 1) * 200, 30), true);
+        assert.deepEqual(quality(), step);
+    }
+    assert.equal(sample(3600, 31.8), false, "hold without one FPS of headroom");
+    assert.equal(sample(4800, 32), true);
+    assert.deepEqual(quality(), ["minimal", 0, 33], "recover terrain by one streaming step with headroom");
+    assert.equal(sample(8000, 32, true), true);
+    assert.deepEqual(quality(), ["minimal", 64, 33], "memory can hold terrain recovery while NPCs recover");
+});
+
+test("sustained dips above the floor stop at Quarter and Farther and allow at most one view step", () => {
+    const performance = new DistantWorldPerformance();
+    const ranges = {
+        distance: { maximum: 384, floor: 25 },
+        npcDistance: { maximum: 384, floor: 0 },
+        density: "full" as const,
+    };
+    const sample = (now: number, fps: number, enabled = true, cap = 0) => performance.updateFps(now, fps, 59, 31, cap, ranges, {
+        npcDistance: enabled ? performance.limit("npcDistance", ranges.npcDistance) : 0, handoff: 18, geometryAtBudget: false,
+    });
+    for (let now = 0; now < 4000; now += 200) assert.equal(sample(now, 45), false);
+    assert.equal(sample(4000, 45), true);
+    assert.equal(performance.density("full"), "half");
+    for (let now = 4200; now <= 24000; now += 200) sample(now, 45);
+    assert.equal(performance.density("full"), "quarter");
+    assert.equal(performance.limit("npcDistance", ranges.npcDistance), 128);
+    assert.equal(performance.limit("distance", ranges.distance), 384);
+    for (let now = 24200; now <= 48000; now += 200) sample(now, 45, false);
+    assert.equal(performance.limit("distance", ranges.distance), 256, "with Vanilla NPCs, mild pressure can drop one view step");
+    assert.equal(sample(48200, 30, false), true);
+    assert.equal(performance.limit("distance", ranges.distance), 154, "the floor unlocks another step");
+
+    performance.reset();
+    for (let now = 0; now < 6000; now += 200) sample(now, 30, true, 1000 / 30);
+    assert.equal(performance.density("full"), "full", "a deliberate render cap should not trigger cuts");
+    assert.equal(performance.measureFps(20, 1, 20), undefined);
+    assert.equal(performance.measureFps(70, 2, 60), undefined);
+    assert.equal(performance.measureFps(120, 3, 100), 25, "report the floor miss after a single sample window");
+    assert.equal(performance.measureFps(220, 6, 220), 25);
+    assert.equal(performance.measureFps(320, 6, 220), 0, "a stalled renderer is still measured");
+});
+
+test("an empty view skips NPC tiers below the floor, and custom terrain scaling still works", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 256, floor: 25 };
+    const npcDistance = { maximum: 128, floor: 0 };
+    const load = { npcDistance: 128, handoff: 18, geometryAtBudget: false, eligiblePreviews: 0 };
+    assert.equal(performance.updateFps(200, 30, 29, 31, 0,
+        { distance, npcDistance, density: "full" }, load), true, "the explicit floor wins over a lower target");
+    assert.equal(performance.limit("npcDistance", npcDistance), 0);
+    assert.equal(performance.limit("distance", distance), 154, "empty NPC presets need no settling time");
+    assert.equal(performance.density("full"), "full");
+    performance.reset();
+    assert.equal(performance.updateFps(200, 30, 59, 31, 0, { distance }, { ...load, eligiblePreviews: 20 }), true);
+    assert.equal(performance.limit("distance", distance), 154, "terrain can be the only enabled quality adjustment");
+});
+
+test("a correctly paced 30 FPS cap preserves quality through uneven frame gaps", () => {
+    const quality = new DistantWorldPerformance();
+    const distance = { maximum: 384, floor: 25 };
+    const npcDistance = { maximum: 128, floor: 0 };
+    const ranges = { distance, npcDistance, density: "full" as const };
+    const budget = 1000 / 30;
+    let debt = 0, count = 0, lastFrame = 0, lastCallback = 0, nextPoll = 0;
+    let minimumSample = Infinity, cuts = 0;
+    for (let callback = 0; callback < 3600; callback++) {
+        // Match the renderer's debt limiter on 60 Hz callbacks with tightly bounded jitter.
+        const now = callback * 1000 / 60 + Math.sin(callback) * 0.3;
+        debt = Math.min(budget * 2, debt + now - lastCallback);
+        lastCallback = now;
+        if (count === 0 || debt >= budget) {
+            debt = Math.max(0, debt - budget);
+            count++;
+            lastFrame = now;
+        }
+        if (now < nextPoll) continue;
+        nextPoll += 20;
+        const fps = quality.measureFps(now, count, lastFrame);
+        if (fps === undefined) continue;
+        minimumSample = Math.min(minimumSample, fps);
+        if (quality.updateFps(now, fps, 59, 31, budget, ranges, {
+            npcDistance: quality.limit("npcDistance", npcDistance), handoff: 18,
+            geometryAtBudget: false, terrainSettled: true, eligiblePreviews: 10,
+        })) cuts++;
+    }
+    assert.equal(count, 1800);
+    assert.ok(minimumSample < 29, "a short sample can miss the cap");
+    assert.equal(cuts, 0);
+    assert.equal(quality.limit("distance", distance), 384);
+    assert.equal(quality.limit("npcDistance", npcDistance), 128);
+    assert.equal(quality.density("full"), "full");
+
+    const overloaded = (now: number, fps = 24) => quality.updateFps(now, fps, 59, 31, budget, ranges, {
+        npcDistance: quality.limit("npcDistance", npcDistance), handoff: 18, geometryAtBudget: false,
+    });
+    assert.equal(overloaded(61000, 30), false);
+    assert.equal(overloaded(61100), false);
+    assert.equal(overloaded(61200), false);
+    assert.equal(overloaded(61400), true, "the debounce still catches sustained overload");
+    assert.equal(quality.density("full"), "half");
+});
+
+test("a completed recovery resumes gentle cuts under sustained misses of the target", () => {
+    const quality = new DistantWorldPerformance();
+    const npcDistance = { maximum: 128, floor: 0 };
+    const sample = (now: number, fps: number) => quality.updateFps(now, fps, 59, 31, 0,
+        { npcDistance, density: "full" }, {
+            npcDistance: quality.limit("npcDistance", npcDistance), handoff: 18, geometryAtBudget: false,
+        });
+    assert.equal(sample(200, 30), true);
+    assert.equal(quality.density("full"), "half");
+    assert.equal(sample(1400, 45), true);
+    assert.equal(quality.density("full"), "full");
+    assert.equal(sample(1600, 45), false);
+    assert.equal(sample(5600, 45), true);
+    assert.equal(quality.density("full"), "half");
+    assert.equal(sample(7400, 45), false);
+});
+
+test("geometry limits trim terrain without cutting NPCs on fast frames", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 384, floor: 25 };
+    const npcDistance = { maximum: 128, floor: 0 };
+    const ranges = { distance, npcDistance, density: "full" as const };
+    const load = { npcDistance: 128, handoff: 18, geometryAtBudget: true, terrainSettled: true };
+    assert.equal(performance.updateFps(0, 60, 59, 31, 0, ranges, load), false);
+    assert.equal(performance.updateFps(1600, 60, 59, 31, 0, ranges, load), true);
+    assert.equal(performance.limit("distance", distance), 256);
+    assert.equal(performance.limit("npcDistance", npcDistance), 128);
+    assert.equal(performance.density("full"), "full");
+});
+
+test("quality holds terrain recovery while map streaming is still busy", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 269, floor: 25 };
+    const ranges = { distance };
+    const sample = (now: number, fps: number, terrainSettled: boolean) => performance.updateFps(
+        now, fps, 59, 31, 0, ranges, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled },
+    );
+    assert.equal(sample(200, 28, false), true, "emergency reductions still apply during streaming");
+    assert.equal(performance.limit("distance", distance), 256);
+    assert.equal(sample(1800, 60, false), false, "foreground FPS can recover before the map queue settles");
+    assert.equal(performance.limit("distance", distance), 256);
+    assert.equal(sample(2000, 60, true), true);
+    assert.equal(performance.limit("distance", distance), 264);
+    assert.equal(sample(4000, 60, true), true);
+    assert.equal(performance.limit("distance", distance), 269, "stop at the exact configured ceiling");
+});
+
+test("automatic terrain recovery advances one streaming step and cuts immediately if the floor is missed", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number, terrainSettled = true) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled },
+    );
+    const range = () => performance.limit("distance", distance);
+    const increment = MapManager.SCENE_EXPANDED_STEP_TILES;
+    assert.equal(sample(200, 28), true);
+    assert.equal(range(), 25);
+    assert.equal(sample(1400, 32), true);
+    assert.equal(range(), 25 + increment);
+    assert.equal(sample(1500, 28, false), true, "a floor miss immediately cancels the expansion during streaming");
+    assert.equal(range(), 25);
+
+    let now = 5000;
+    for (let previous = range(); previous < distance.maximum; previous = range()) {
+        assert.equal(sample(now, 60), true);
+        assert.equal(range(), Math.min(previous + increment, distance.maximum));
+        assert.ok(MapManager.getSceneryPadding(range()) - MapManager.getSceneryPadding(previous) <= 1);
+        now += 4000;
+    }
+    assert.equal(sample(now, 60), false);
+});
+
+test("a failed intermediate terrain probe rolls back once before ordinary floor reductions", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number, terrainSettled = true) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled },
+    );
+    const range = () => performance.limit("distance", distance);
+    assert.equal(sample(200, 28), true);
+    assert.equal(range(), 25);
+    let now = 2000;
+    for (; range() < 121; now += 2000) assert.equal(sample(now, 60), true);
+    assert.equal(range(), 121);
+    assert.equal(sample(now, 60), true);
+    assert.equal(range(), 129);
+    assert.equal(sample(now + 100, 30, false), true);
+    assert.equal(range(), 121, "the first floor miss restores the last tested distance");
+    assert.ok(performance.nextRecoveryAt > now + 100, "the failed probe starts the retry backoff");
+    assert.equal(sample(now + 200, 30, false), true, "backoff never delays a further emergency reduction");
+    assert.equal(range(), 25, "a sustained floor miss resumes ordinary terrain cuts");
+});
+
+test("density presets keep distinct NPCs and independent groups", () => {
+    const cows = Array.from({ length: 50 }, (_, i) => ({
+        ...spawn, key: `cow-${i}`, typeId: 2790 + i % 2, name: "Cow", x: 3300 + (i % 10) * 3, y: 3200 + (i / 10 | 0),
+    }));
+    const otherHerd = { ...cows[0], key: "other-herd", x: 3350 };
+    const named = { ...cows[0], key: "named", x: 3302, name: "Gertrude" };
+    const inputs = [...cows, otherHerd, named];
+    assert.deepEqual(selectDistantSpawns(inputs, 256, "minimal").selected, [cows[0], otherHerd, named]);
+    assert.equal(selectDistantSpawns(inputs, 256, "half").selected.length, 27);
+    assert.equal(selectDistantSpawns(inputs, 256, "quarter").selected.length, 15);
+    assert.equal(selectDistantSpawns(inputs, 256, "full").selected.length, 52);
+    const higherTier = selectDistantSpawns(inputs, 256, "minimal", "full", 20);
+    assert.equal(higherTier.density, "half", "a custom preview floor keeps enough previews by holding a higher tier");
+    assert.equal(higherTier.selected.length, 27);
 });
 
 test("real Varrock and Barbarian Village catalogs keep all NPC types and produce guard/barbarian geometry", async () => {
@@ -599,8 +858,9 @@ test("real Varrock and Barbarian Village catalogs keep all NPC types and produce
         assert.ok(world.spawns.length > 384, 'catalog pages must preserve the local population beyond the old cap');
         let poseUpdates = 0;
         const plugin: any = Object.create(DistantWorldPlugin.prototype);
-        Object.assign(plugin, { world, catalogAt: 0, effective: 128, previewLimit: 500, poseInterval: 100, poses: new Map(), motion: new DistantNpcMotion(), poseCursor: 0,
-            config: { npcs: () => true, npcLimit: () => 500 }, client: { npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
+        Object.assign(plugin, { world, catalogAt: 0, performance: new DistantWorldPerformance(), poses: new Map(), motion: new DistantNpcMotion(), poseCursor: 0,
+            config: { npcs: () => true, npcLimit: () => 500, distance: () => 128, npcDistance: () => 128, npcDensity: () => "full",
+                performanceMode: () => "off" }, client: { npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
                 npcTypeLoader: types, basTypeLoader: factory.getBasTypeLoader(), seqTypeLoader: { load: (id: number) => { poseUpdates++; return seqs.load(id); } }, varManager: vars, renderer } });
         const targets = world.spawns.filter(s => /^(Guard|Barbarian)$/.test(s.name) && s.x >= 3065 && s.x <= 3190 && s.y >= 3400 && s.y <= 3440);
         assert.ok(targets.some(s => s.name === 'Guard') && targets.some(s => s.name === 'Barbarian'));

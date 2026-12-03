@@ -25,6 +25,7 @@ const NOT_ASKED = new Map([
   ["plugins/items/RingOfLife.plugin.js", "the ring's save fires on a hit, not on a click"],
   ["plugins/minigames/castlewars/Cloaks.CastleWars.js", "Surrender, inside the game"],
   ["plugins/objects/Levers.plugin.js", "levers"],
+  ["plugins/quests/quests/LandOfTheGoblins.Quest.js", "Oldak's trips, an NPC's teleport"],
   ["plugins/quests/quests/LostCity.Quest.js", "the shed into Zanaris"],
   ["plugins/quests/quests/MyArmsBigAdventure.Quest.js", "the quest's boat trip"],
   ["plugins/quests/quests/Pandemonium.Quest.js", "the quest's own moves"],

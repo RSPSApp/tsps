@@ -865,7 +865,13 @@ module.exports = function registerTroubledTortugansQuest(api) {
   /** Floopa's varbit: shown in Raley's house while the quest needs them there. */
   function floopaHouseValue(player, completing) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) return completing ? 2 : 0; // gone the next time the player logs in
+    if (quest.isComplete(player)) {
+      if (completing) return 2; // gone the next time the player logs in
+      // The Red Reef brings her home again (floopa_conch_vis 2 from its Red Rock docking on).
+      const request = { player, value: 0 };
+      api.emitCustomEvent("troubled-tortugans:floopa-house", request);
+      return request.value;
+    }
     if (stage < STAGE_KOREL_SENT) return 0;
     return stage < STAGE_REPAIRS_DONE ? 1 : 2;
   }

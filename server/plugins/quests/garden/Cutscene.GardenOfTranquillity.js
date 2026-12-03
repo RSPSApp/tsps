@@ -26,6 +26,8 @@ const CHAT_WIDTH = 380;
 /** chat_left/chat_right line heights by drawn lines (two 28, three 20, else 16), as Dialogue sends them. */
 const LINE_HEIGHTS = { 2: 28, 3: 20 };
 const LINE_HEIGHT = 16;
+/** The camera rates of every cut to a speaker (cam_moveto/cam_lookat rate 232, rate2 232). */
+const CUT_RATES = [232, 232];
 /** Ticks between a line's overhead parts. */
 const SAY_GAP = 2;
 const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
@@ -200,7 +202,7 @@ function createCutscene(api, Scenes) {
       const headId = own ? null : step.speaker_ids?.[0];
       Scenes.later(key, row.t - base, () => {
         const speaker = own ? player : Object.values(cast).find((mobile) => mobile?.getId?.() === headId);
-        if (row.camera) camera(player, cameras[row.camera].move, cameras[row.camera].look, [232, 232]);
+        if (row.camera) camera(player, cameras[row.camera].move, cameras[row.camera].look, CUT_RATES);
         heldLine(player, { npcId: headId, name: own ? player.getDisplayName() : step.speaker, anim: seq(row.anim), text: chatText(parts) });
         parts.forEach((part, n) => {
           const say = () => speaker?.forceChat?.(part);
@@ -209,6 +211,21 @@ function createCutscene(api, Scenes) {
         });
       });
     });
+  }
+
+  /**
+   * Silence, then the scene's jingle, as live starts both scenes (6516, 7834). The scene's area plays silence
+   * (`rules.musicTrack`), so the area music does not start over it; leaving the copy brings the area's own back.
+   */
+  function music(player, silence, jingle) {
+    const session = player.getSession?.();
+    if (typeof session?.setCurrentMusicTrack === "function") {
+      // The jingle goes out after the current track with no fades: that track is now silence.
+      session.setCurrentMusicTrack(silence);
+      player.getPacketSender().sendJingle(jingle);
+      return;
+    }
+    player.getPacketSender().sendSong(silence).sendJingle(jingle);
   }
 
   /** The cutscene state comes off behind the fade: settings, minimap, menus, tabs, camera and chat, then the fade in. */
@@ -221,7 +238,7 @@ function createCutscene(api, Scenes) {
     Scenes.fade(player, false);
   }
 
-  return { seq, npc, sceneVars, hold, heldLine, heldThought, heldBox, closeChat, camera, schedule, speak, release };
+  return { seq, npc, sceneVars, music, hold, heldLine, heldThought, heldBox, closeChat, camera, schedule, speak, release };
 }
 
 module.exports = { DATA, PAGE, SAY_GAP, stepsBetween, overheadParts, chatText, createCutscene };

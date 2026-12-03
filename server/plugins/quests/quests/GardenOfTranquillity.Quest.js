@@ -94,6 +94,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createStatues = require("../garden/Statues.GardenOfTranquillity");
   const createWell = require("../garden/Well.GardenOfTranquillity");
   const createCures = require("../garden/Cures.GardenOfTranquillity");
+  const createFaladorScene = require("../garden/Falador.GardenOfTranquillity");
+  const createFinaleScene = require("../garden/Finale.GardenOfTranquillity");
 
   // ==========================================================================
   // Ids
@@ -116,6 +118,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const VARBIT_KING_STATUE = 964;
   const VARBIT_TROLLEY = 965;
   const VARBIT_RING_IN_WELL = 966;
+  const VARBIT_CUTSCENE_SEEN = 962; // garden_cutscene_billybob
   const VARBIT_ELSTAN = 967;
   const VARBIT_LYRA = 968;
   const VARBIT_LYRA_PATCH_WEST = 969;
@@ -351,7 +354,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     plinthObject: GARDEN_SARADOMIN_STATUE,
     plinth: { x: 3229, y: 3479 },
     stop: { x: 3229, y: 3480 },
-    useVariant: "pushing-the-statues-statue-of-saradomin-falador",
   };
   const STATUE_KING = {
     varbit: VARBIT_KING_STATUE,
@@ -396,12 +398,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     "xkbmtS", "xx4rzY", "xxLtip", "y15w5H", "yb-ee9", "ykJrJ-", "zPDfLG", "zxpkbw",
   ]);
 
-  // Action steps whose text the page marks as prose (the runtime only speaks
-  // "message" steps): the guard cutscene and the palace finale.
-  const SPOKEN_ACTION_IDS = new Set([
-    "4QExCc", "T9Jhnk", "BlJddi", // finale
-    "ddEalu", "uwyKbH", "_y6evL", "hFKwLa", // Falador guard cutscene
-  ]);
   // Wiki annotations that should not surface in game.
   const SILENT_ACTION_IDS = new Set(["SOKMDa", "ASuVin"]);
   const SHOOT_CUT_STEP = "VrMQkw";
@@ -511,6 +507,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   let statues;
   let well;
   let cures;
+  let falador;
+  let finale;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -1226,8 +1224,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return text;
   }
 
+  /** Roald's last line of the Charm branch: its continue starts the finale (recording tick 7831). */
+  const ROALD_LEAD_ON = "Now that's a different matter. Lead on, peasant";
+
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    if (KING_ROALD_NPC_IDS.has(event.npcId) && String(event.text).startsWith(ROALD_LEAD_ON) && stage(event.player) === STAGE_FETCH_ROALD) {
+      const { player } = event;
+      event.after = () => finale.play(player, finishQuest);
+      return;
+    }
     if (!WISE_OLD_MAN_NPC_IDS.has(event.npcId)) return;
     const { player, npcId, npc } = event;
     if (event.text === RETAKE_LINE) {
@@ -1298,11 +1304,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     const { player, stepId, kind } = event;
     if (kind === "message" && event.step) {
       event.step.text = fillPlaceholders(player, event.step.text);
-    }
-    if (SPOKEN_ACTION_IDS.has(stepId)) {
-      event.handled = true;
-      if (event.text) player.sendMessage(String(event.text));
-      return;
     }
     if (SILENT_ACTION_IDS.has(stepId) || TEST_QUESTION_IDS.has(stepId)) {
       event.handled = true;
@@ -1425,6 +1426,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleNpcInteraction(event) {
     const { player, npcId, npc } = event;
     const click = Number(event.clickType) | 0;
+    // A finale cut short (a logout in it) plays again when the player talks to Roald.
+    if (click === 1 && KING_ROALD_NPC_IDS.has(npcId) && flag(player, "roald") && stage(player) === STAGE_FETCH_ROALD
+      && !finale.isPlaying(player)) {
+      event.handled = true;
+      finale.play(player, finishQuest);
+      return;
+    }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
 
     if (TROLLEY_CONTENT_IDS.has(npcId)) {
@@ -1465,6 +1473,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (stage(player) < STAGE_BUILDING) return;
     if (vget(player, site.varbit) !== 0 || vget(player, VARBIT_TROLLEY) !== 0) return;
     if (!held(player, TROLLEY)) return;
+    // The first time at Falador's statue the guards' cutscene plays and loads the trolley itself (recording ticks
+    // 6513-6672); varbit 962 records it was seen, and a later load is the plain sequence (not recorded).
+    if (site === STATUE_SARADOMIN && vget(player, VARBIT_CUTSCENE_SEEN) === 0) {
+      falador.play(player, (loaded) => statues.loaded(loaded, site));
+      return;
+    }
     statues.load(player, site);
   }
 
@@ -1925,6 +1939,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     ];
   }
 
+  /** The finale's end: live completes the quest on the continue of the Queen's fourth line (recording tick 8032). */
+  function finishQuest(player) {
+    if (!quest.isComplete(player)) quest.complete(player);
+  }
+
   function grantReward(player) {
     activateRing(player);
     // The tree is bare at completion; fruit starts on the next growth tick (capture ticks 8032, 8181).
@@ -1945,6 +1964,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   quiz = createQuiz(api, { onFinish: finishTest });
   createList(api, { isDone: listLineDone });
+  falador = createFaladorScene(api, {
+    onSeen: (player) => vset(player, VARBIT_CUTSCENE_SEEN, 1),
+    onTrolley: (player) => {
+      player.getInventory().deleteNumber(TROLLEY, 1);
+      spawnTrolley(player, STATUE_SARADOMIN.source.x, STATUE_SARADOMIN.source.y);
+    },
+    // Cut short (a logout or death): the trolley NPC goes; Ellamaria hands out another trolley.
+    onAbort: (player) => removeTrolley(player),
+  });
+  finale = createFinaleScene(api, {});
   cures = createCures(api, {
     vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
     items: {

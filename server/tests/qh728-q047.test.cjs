@@ -396,6 +396,8 @@ function plantNinePatches(h, p) {
 
 /** The trolley used on a statue from the tile beside it (the capture's tick 6243), then the load played out. */
 function loadStatue(h, p, objectId, x, y) {
+  // The guards' scene at Falador is in garden-of-tranquillity-scenes.test.cjs; marked seen, this is the plain load.
+  if (objectId === 9250) require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.vset(p, 962, 1);
   p.moveTo(new core.Location(x, y + 1, 0));
   h.itemOnObject(p, I.TROLLEY, objectId, x, y);
   flush(h);

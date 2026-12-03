@@ -53,6 +53,14 @@ function login(t, [x, y, z]) {
   const session = new PlayerSession(channel);
   const p = new Player(session);
   session.setPlayer(p);
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const connection = new ClientConnection(channel);
+  connection.player = p;
+  /** The player's click on the chatbox's "Click here to continue". */
+  const cont = async () => {
+    await connection.dispatch([{ type: 'dialogue_continue', widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 }]);
+    connection.processTurnPackets();
+  };
   p.setUsername(`gardenscene${next++}`);
   p.setAttribute('bot-skip-persistence', true);
   p.setLocation(new core.Location(x, y, z));
@@ -79,7 +87,9 @@ function login(t, [x, y, z]) {
   wrap('sendCameraLookAt', (cx, cy, h, r) => log.push([clock.now, 'look', ...source(cx, cy), h, r.rate, r.rate2]));
   wrap('sendCameraReset', () => log.push([clock.now, 'camera-reset']));
   wrap('sendSong', (id) => log.push([clock.now, 'song', id]));
-  wrap('sendJingle', (id) => log.push([clock.now, 'jingle', id]));
+  // With the track the jingle goes out after (sendJingle sends the current track first).
+  wrap('sendJingle', (id) => log.push([clock.now, 'jingle', id, p.getSession().getCurrentMusicTrack()]));
+  wrap('closeSubInterfaceMount', () => log.push([clock.now, 'fade-close']));
   wrap('sendSoundEffect', (id) => log.push([clock.now, 'sound', id]));
   wrap('sendTypedMessage', (type, text) => log.push([clock.now, 'history', text]));
   wrap('mountSubInterface', (target, group, type, options) => {
@@ -140,7 +150,7 @@ function login(t, [x, y, z]) {
     const at = area?.toSource ? area.toSource(npc.getLocation()) : npc.getLocation();
     return [at.getX(), at.getY()];
   };
-  return { p, log, tick, where, cast, npcAt };
+  return { p, log, tick, where, cast, npcAt, cont };
 }
 
 function logout(p) {
@@ -154,7 +164,7 @@ const lastContinueFlags = (log) => [...new Map(of(log, 'continue').map(([tick, f
 const of = (log, kind) => log.filter((entry) => entry[1] === kind).map(([tick, , ...rest]) => [tick, ...rest]);
 const C = { chatneu1: 588, chatneu2: 589, chatneu3: 590, chatneu4: 591, chatquiz2: 555, chatquiz3: 556, chatlaugh1: 605,
   chatcon1: 575, chatshock1: 571, chatshock2: 572, chatang1: 614, chatang2: 615, chatang3: 616, chatsad1: 610, chatsad2: 611,
-  chatscared1: 596, chatscared2: 597, chathap1: 567, chathap2: 568, chatshifty2: 593 };
+  chatscared1: 596, chatscared2: 597, chathap1: 567, chathap2: 568, chatshifty2: 593, chatquiz1: 554, chatlaugh2: 606 };
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Falador guards (capture ticks 6513-6672; 0 = 6513)
@@ -252,8 +262,8 @@ test('the Falador guards scene plays on the capture timeline (6513-6657)', (t) =
   assert.equal(p.getPacketSender().getVarbit(varbit('draw_distance_max_override')), 1);
   assert.equal(p.getPacketSender().getVarp(varp('option_areasounds_override')), 56);
   assert.equal(p.getPacketSender().getVarp(varp('areasounds_override')), 1);
-  assert.deepEqual(of(log, 'jingle'), [[3, 26]], 'tranquility cutscene');
-  assert.ok(of(log, 'song').some(([tick, id]) => tick === 3 && id === 147), 'silence first');
+  assert.deepEqual(of(log, 'jingle'), [[3, 26, 147]], 'tranquility cutscene, after silence');
+  assert.deepEqual(of(log, 'song'), [], 'silence goes out once, with the jingle');
   const guards = cast().map((npc) => [npc.getId(), ...npcAt(npc)]).sort((a, b) => a[0] - b[0]);
   assert.deepEqual(guards, [[BILLY, 2964, 3396], [BOB, 2967, 3396]], 'Billy and Bob at the north gate');
   for (const npc of cast()) {
@@ -311,6 +321,7 @@ test('the Falador guards scene plays on the capture timeline (6513-6657)', (t) =
   assert.deepEqual(of(log, 'camera-reset').map(([tick]) => tick), [144], 'the camera reset at 6657');
   assert.ok(of(log, 'tab').some(([tick, , group]) => tick === 144 && group === 149), 'the inventory tab back');
   assert.deepEqual(of(log, 'fade').at(-1), [144, 0, 0, 0, 255, 50], 'the fade in');
+  assert.deepEqual(of(log, 'fade-close').map(([tick]) => tick), [7], 'the overlay went 3 ticks after the first fade in');
   assert.equal(p.getDialogueManager().isActive(), false, 'the held line is gone');
   assert.equal(sender.getChatboxGroupId?.() ?? -1, -1, 'chat_left closed');
 
@@ -328,6 +339,7 @@ test('the Falador guards scene plays on the capture timeline (6513-6657)', (t) =
   assert.deepEqual(of(log, 'sound').slice(1), [[152, 1130]], 'gt_statue');
   assert.deepEqual(p.getPositionToFace() && [p.getPositionToFace().getX(), p.getPositionToFace().getY()], [2965, 3381], 'facing the statue');
   assert.deepEqual(done.map(([, at]) => at), [159], '6672: loaded (onDone)');
+  assert.deepEqual(of(log, 'fade-close').map(([tick]) => tick), [7, 147], 'the overlay goes 3 ticks after each fade in (live: 6672)');
   assert.equal(p.getMovementQueue().isMovementBlocked(), false, 'free to push the trolley');
   assert.equal(falador.isPlaying(p), false);
 });
@@ -453,14 +465,15 @@ function playFinale(t) {
 
 const changes = (rows) => rows.filter((row, i) => i === 0 || rows[i - 1][1] !== row[1] || rows[i - 1][2] !== row[2]);
 
-test('the finale plays in a copy of the garden on the capture timeline (7831-8020)', (t) => {
-  const { p, log, tick, where, cast, npcAt, done } = playFinale(t);
+test('the finale plays in a copy of the garden on the capture timeline (7831-8032)', async (t) => {
+  const { p, log, tick, where, cast, npcAt, done, cont } = playFinale(t);
   assert.deepEqual(of(log, 'fade'), [[0, 0, 255, 0, 0, 50]], '7831: the fade out on the continue');
   tick(3);
   assert.ok(p.getArea() instanceof core.TemplatedInstanceArea, '7834: the copy');
   assert.equal(p.getPacketSender().getVarbit(542), 1);
   assert.equal(p.getPacketSender().getVarbit(6719), 2);
-  assert.deepEqual(of(log, 'jingle'), [[3, 8]], 'farming final cutscene');
+  assert.deepEqual(of(log, 'jingle'), [[3, 8, 147]], 'farming final cutscene, after silence');
+  assert.deepEqual(of(log, 'song'), []);
   const paths = { player: [[3, ...where().slice(0, 2)]], [KING]: [], [QUEEN]: [] };
   for (const npc of cast()) paths[npc.getId()].push([3, ...npcAt(npc)]);
   assert.deepEqual(Object.keys(paths).sort(), [String(QUEEN), String(KING), 'player'].sort());
@@ -503,11 +516,53 @@ test('the finale plays in a copy of the garden on the capture timeline (7831-802
   assert.deepEqual(of(log, 'camera-reset').map(([tick]) => tick), [187]);
   assert.deepEqual(of(log, 'fade').at(-1), [187, 0, 0, 0, 255, 50]);
   assert.ok(of(log, 'tab').some(([tick, , group]) => tick === 187 && group === 149));
-  assert.equal(done.length, 0);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, 'busy until the completion');
   tick(2); // 189
-  assert.deepEqual(done.map(([, at]) => at), [189], "8020: the Queen's lines (onDone)");
+  // The Queen's lines after the scene, clicked through (8020, 8029-8032); the capture's chat_left text breaks the
+  // last after "help", which the client's own wrap does here.
+  const talk = [];
+  const shown = () => of(log, 'chat').filter(([tick]) => tick >= 189).at(-1);
+  talk.push(shown());
+  for (let n = 0; n < 3; n++) {
+    assert.equal(done.length, 0, 'not complete before the fourth continue');
+    await cont();
+    tick();
+    talk.push(shown());
+  }
+  assert.deepEqual(talk.map(([, head, anim, text]) => [head, anim, text]), [
+    [QUEEN, C.chatneu1, 'Excuse my husband, he can be so rude sometimes.'],
+    ['player', C.chatquiz1, 'Only sometimes?'],
+    [QUEEN, C.chatneu1, 'Are you being rude again ... ?'],
+    [QUEEN, C.chatlaugh2, "Yes, and that's all he deserves! Here you go, your help here has proved invaluable."],
+  ]);
+  assert.equal(talk[0][0], 189, '8020');
+  assert.deepEqual(of(log, 'history').map(([, text]) => text.replace(/^[^|]*\|/, '')), talk.map(([, , , text]) => text),
+    'each goes to the chat history, as live writes them');
+  assert.deepEqual(of(log, 'continue').filter(([tick]) => tick >= 189).map(([, flags]) => flags), [1, 1, 1, 1], 'clicked lines');
+  const facing = p.getPositionToFace();
+  assert.deepEqual([facing.getX(), facing.getY()], [3230, 3478], "facing the Queen's tile (no Queen in this world)");
+  assert.equal(done.length, 0);
+  assert.equal(finale.isPlaying(p), true);
+  await cont();
+  assert.equal(done.length, 1, '8032: the fourth continue completes (onDone)');
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
   assert.equal(finale.isPlaying(p), false);
+  assert.deepEqual(of(log, 'fade-close').map(([tick]) => tick), [7, 190], 'the overlay goes 3 ticks after each fade in (live: 8036)');
+});
+
+test("the finale's first steps land on the same ticks under the world's own tick (areas, NPCs, players)", (t) => {
+  const { p, where, cast, npcAt } = playFinale(t);
+  const paths = { player: [], [KING]: [], [QUEEN]: [] };
+  for (let at = 1; at <= 14; at++) {
+    clock.now = at;
+    core.World.process();
+    if (at < 3) continue;
+    paths.player.push([at, ...where().slice(0, 2)]);
+    for (const npc of cast()) paths[npc.getId()].push([at, ...npcAt(npc)]);
+  }
+  assert.deepEqual(changes(paths.player), FINALE_PLAYER_PATH.filter(([tick]) => tick <= 14));
+  assert.deepEqual(changes(paths[KING]), FINALE_KING_PATH.filter(([tick]) => tick <= 14));
+  assert.deepEqual(changes(paths[QUEEN]), FINALE_QUEEN_PATH.filter(([tick]) => tick <= 14));
 });
 
 test("the finale's tail is the transcript after the scene: four lines, the completion and the reward", () => {

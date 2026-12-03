@@ -75,12 +75,12 @@ module.exports = function createFaladorScene(api, deps = {}) {
 
   function open(player, state, words) {
     if (playing.get(player) !== state) return;
-    const scene = Scenes.open(player, SCENE, D.bounds, {}, { instance: D.instance, at: D.at, exit: D.back });
+    const scene = Scenes.open(player, SCENE, D.bounds, { musicTrack: D.song }, { instance: D.instance, at: D.at, exit: D.back });
     state.scene = scene;
     Scenes.controls(player, true, true);
     cut.sceneVars(player, true);
     Scenes.hideTabs(player);
-    player.getPacketSender().sendSong(D.song).sendJingle(D.jingle);
+    cut.music(player, D.song, D.jingle);
     for (const [key, actor] of Object.entries(D.actors)) {
       if (actor.spawn) continue;
       state.cast[key] = Scenes.actor(scene, cut.npc(actor.npc), actor.tile, actor.face);

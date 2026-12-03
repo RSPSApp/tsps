@@ -567,6 +567,7 @@ test('five minutes after loading the guards take the statue of Saradomin back, a
   setStage(f, 40);
   f.p.getInventory().add(new core.Item(6478, 1));
   const g = garden();
+  g.vset(f.p, 962, 1); // the guards' scene already seen: the plain load
   await f.useOnLoc(6478, 9250, 2965, 3381);
   f.step(14);
   assert.equal(f.varbit(963), 1);
@@ -824,4 +825,76 @@ test('strong cure on the vines: "blossom with new found life!" 6 ticks later, th
     [0, 'You treat the diseased grapevines with strong plant cure ...'], [6, '... and they blossom with new found life!']]);
   assert.deepEqual(f.varbitLog(988, begun).map(([tick, value]) => [tick - begun, value]), [[6, 4]]);
   assert.equal(f.amount(229), 1);
+});
+
+test('the trolley on Falador\'s statue plays the guards\' scene, which loads it: 962, then 963/965 and the arrow 13 ticks later (ticks 6659-6672)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const click = f.tick();
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(165);
+  const rel = (id) => f.varbitLog(id, click).map(([tick, value]) => [tick - click, value]);
+  // The scene's own timeline (from play) is pinned in garden-of-tranquillity-scenes.test.cjs; through the packet
+  // path the loc op runs a tick after the click, so these count from the seen marker (+146).
+  assert.equal(rel(962).length, 1);
+  const seen = rel(962)[0][0];
+  assert.ok(seen === 146 || seen === 147, `seen at +${seen}`);
+  const from = (list) => list.map(([tick, value]) => [tick - seen, value]);
+  assert.deepEqual(from(rel(965)), [[13, 1]], 'Saradomin on the trolley at +159');
+  assert.deepEqual(from(rel(963)), [[13, 1]]);
+  assert.deepEqual(from(rel(14192)).at(-1), [13, 7], 'the hint arrow');
+  const trolley = garden().trolleyOf(f.p);
+  assert.ok(trolley);
+  assert.deepEqual(at(trolley), [2965, 3382]);
+  assert.equal(f.amount(6478), 0);
+  assert.equal(f.varbit(542), 0, 'the cutscene is over');
+});
+
+test('once seen, the trolley on Falador\'s statue loads without the scene (not recorded)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 962, 1);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const click = f.tick();
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(15);
+  assert.equal(f.varbitLog(542, click).length, 0, 'no cutscene');
+  assert.equal(f.varbit(965), 1);
+  assert.ok(garden().trolleyOf(f.p));
+});
+
+test('Roald\'s "Lead on, peasant" continues into the finale; the quest completes on the Queen\'s fourth line (ticks 7815-8032)', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  const lines = await f.talk([1, 2, 2], { stop: (line) => /Lead on, peasant/.test(line[2] ?? '') });
+  assert.match(texts(lines).at(-1), /^Now that's a different matter\. Lead on, peasant/);
+  const lead = f.tick();
+  await f.cont();
+  f.step(3);
+  assert.equal(f.varbit(542), 1, 'the finale is playing');
+  f.step(190);
+  assert.equal(quest.isComplete(f.p), false, 'not before her lines are clicked');
+  const after = await f.talk();
+  assert.equal(after.length, 4, 'her four lines after the scene (one is the player\'s)');
+  assert.equal(after[0][1], npcId('queen_ellamaria'));
+  f.step(2);
+  assert.equal(quest.isComplete(f.p), true);
+  assert.equal(f.varbit(542), 0);
+  void lead;
+});
+
+test('a finale cut short plays again when the player talks to Roald', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  const state = JSON.parse(f.p.getAttribute(STATE) ?? '{}');
+  state.f = { ...(state.f ?? {}), roald: true };
+  f.p.setAttribute(STATE, JSON.stringify(state));
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  f.step(4);
+  assert.equal(f.varbit(542), 1, 'the finale, not a conversation');
 });

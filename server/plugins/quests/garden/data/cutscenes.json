@@ -106,6 +106,8 @@
     "steps": { "from": "4QExCc", "to": "BlJddi" },
     "T": { "fadeOut": 0, "open": 3, "endFade": 175, "back": 178, "release": 187, "tail": 189 },
     "slapHit": { "t": 117, "splat": 17, "damage": 1, "sound": 520 },
+    "queenFace": [3230, 3478],
+    "tail": [{ "anim": "chatneu1" }, { "anim": "chatquiz1" }, { "anim": "chatneu1" }, { "anim": "chatlaugh2" }],
     "lines": [
       { "t": 8, "anim": "chatneu2", "say": [6, 3] },
       { "t": 12, "anim": "chathap1", "say": [4] },
@@ -160,7 +162,7 @@
       [6, "step", "queen", [3231, 3483]],
       [7, "step", "queen", [3231, 3484]],
       [12, "face", "queen", [3230, 3485]],
-      [14, "anim", "queen", "emote_beckon", 1],
+      [14, "anim", "queen", "emote_beckon"],
       [22, "anim", "player", "emote_bow"],
       [30, "step", "player", [3229, 3485]],
       [31, "face", "player", [3229, 3486]],

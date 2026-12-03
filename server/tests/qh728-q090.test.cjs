@@ -388,6 +388,37 @@ test('Robert names his price straight from stage 1, as the recorded run did', ()
   assert.equal(wireValue(p), 3, 'capture: 1 then 3');
 });
 
+test('declining Devan still sets the Conrad task, so Conrad shows', () => {
+  const p = makePlayer();
+  h.quest.setStage(p, 4);
+  line(p, core.NpcIdentifiers.DEVAN_RUTTER,
+    "Well then we have nothing to discuss. If you change your mind, you'll find Conrad King south of the Piscarilius Foodhall. News travels fast around here so we'll know when the deed is done.").before?.();
+  assert.equal(h.quest.getStage(p), 5);
+  assert.equal(wireValue(p), 6, 'Conrad only shows at 6');
+});
+
+test('quest NPCs move nobody who has not reached their step', () => {
+  const p = makePlayer();
+  assert.deepEqual(h.variants[0]({ player: p, npcId: core.NpcIdentifiers.ROBERT_OREILLY }),
+    { page: "Robert O'Reilly", variant: 'after-queen-of-thieves' }, 'before the start Robert plays his own page');
+  const price = "It's been too long since I've eaten some proper food. All we get around here is fish. Bring me a nice stew and I'll help you out.";
+  line(p, core.NpcIdentifiers.ROBERT_OREILLY, price).before?.();
+  assert.equal(h.quest.getStage(p), 0, 'the price line does not start the quest');
+  p.items.set(core.ItemIdentifiers.STEW, 1);
+  h.events['npc-dialogue:action'].forEach(handler => handler({ player: p, npcId: core.NpcIdentifiers.ROBERT_OREILLY, stepId: 'SuV2zA', handled: false }));
+  assert.equal(h.quest.getStage(p), 0, 'nor does handing over a stew');
+  assert.equal(p.items.get(core.ItemIdentifiers.STEW), 1, 'and the stew is kept');
+  const accept = "Good. You'll find Conrad King south of the Piscarilius Foodhall. News travels fast around here so we'll know when the deed is done.";
+  for (const stage of [0, 1, 3]) {
+    h.quest.setStage(p, stage);
+    line(p, core.NpcIdentifiers.DEVAN_RUTTER, accept).before?.();
+    assert.equal(h.quest.getStage(p), stage, `Devan's task needs Robert's directions (stage ${stage})`);
+  }
+  h.quest.setStage(p, 6);
+  line(p, core.NpcIdentifiers.DEVAN_RUTTER, accept).before?.();
+  assert.equal(h.quest.getStage(p), 6, 'and never moves a player back');
+});
+
 test('login and bootstrap replay the canonical wire value without changing the durable save', () => {
   const p = makePlayer();
   completeClientOfKourend(p);

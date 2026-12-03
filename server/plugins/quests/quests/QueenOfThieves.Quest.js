@@ -219,8 +219,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
     deathTicks: 2, deathAnimation: 836, deathSound: 512,
     stageTicks: 4, boxTicks: 5,
   };
-  // The capture has "Oh wow!"; the other three are the Wiki's (Conrad King, Trivia).
-  const CONRAD_LAST_WORDS = ["I'm coming Elizabeth!", "Here I go!", "Not like this!", "Oh wow!"];
+  // The Wiki's four (Conrad King, Trivia). The capture's one shout reads "Oh wow!" (tick 4037).
+  const CONRAD_LAST_WORDS = ["I'm coming Elizabeth!", "Here I go!", "Not like this!", "Oh, wow!"];
   const COMPLETION_JINGLE = 152; // capture tick 4759
   // The scroll shows the letter, placed by if_setposition (capture tick 4759).
   const SCROLL_ITEM_POSITION = [78, 128];
@@ -236,6 +236,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const POOR_LOOKING_AGAIN_VARIANT = "questioning-the-locals-talking-to-the-poor-looking-man-woman-again";
   const ROBERT_PREFIX = "i-ll-stew-over-it-talking-to-robert";
   const ROBERT_FIRST_VARIANT = ROBERT_PREFIX;
+  const ROBERT_OWN_PAGE = { page: "Robert O'Reilly", variant: "after-queen-of-thieves" };
   const ROBERT_AGAIN_VARIANT = `${ROBERT_PREFIX}-again-before-giving-him-stew`;
   const ROBERT_AFTER_VARIANT = `${ROBERT_PREFIX}-again-after-giving-him-stew`;
   const DEVAN_PREFIX = "stewing-in-the-sewers-talking-to-devan";
@@ -322,6 +323,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
     }
     if (npcId === ROBERT_OREILLY_NPC_ID) {
       if (quest.isComplete(player)) return null; // "Robert O'Reilly" post-quest page
+      // Before the quest he has nothing to sell: his own page's brush-off, not the stew talk.
+      if (stage < STAGE_STARTED) return ROBERT_OWN_PAGE;
       if (stage >= STAGE_STEW_GIVEN) return ROBERT_AFTER_VARIANT;
       if (stage >= STAGE_TOLD_STEW) return ROBERT_AGAIN_VARIANT;
       return ROBERT_FIRST_VARIANT;
@@ -384,13 +387,22 @@ module.exports = function registerQueenOfThievesQuest(api) {
     }
     if (event.npcId === ROBERT_OREILLY_NPC_ID) {
       // Capture tick 3783: varbit 3 as Robert names his price, stew in the inventory or not.
-      if (/Bring me a nice stew/i.test(text)) chain(event, "before", () => advance(player, STAGE_TOLD_STEW));
+      if (/Bring me a nice stew/i.test(text)) {
+        chain(event, "before", () => {
+          const stage = quest.getStage(player);
+          if (stage === STAGE_STARTED || stage === STAGE_ASKED_LOCALS) quest.setStage(player, STAGE_TOLD_STEW);
+        });
+      }
       return;
     }
     if (event.npcId === DEVAN_RUTTER_NPC_ID) {
-      if (/^Good\. You'll find Conrad King/.test(text)) {
-        // Capture tick 3949.
-        chain(event, "before", () => advance(player, STAGE_CONRAD_TASK));
+      // Both answers name Conrad: "Good. You'll find..." (capture tick 3949) and, after "I don't
+      // think I can do it.", "If you change your mind, you'll find..." (Wiki). Either way Conrad
+      // is there to be found, so both set the task; only from Robert's directions.
+      if (/you'll find Conrad King south of the Piscarilius Foodhall/i.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) === STAGE_STEW_GIVEN) quest.setStage(player, STAGE_CONRAD_TASK);
+        });
         return;
       }
       if (/queen is impressed/i.test(text)) {
@@ -429,7 +441,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
   function handleDialogueAction(event) {
     const { player, stepId } = event;
     if (stepId === STEW_GIVEN_MESSAGE_ID) {
-      if (!hasStew(player)) return;
+      const stage = quest.getStage(player);
+      if (!hasStew(player) || stage < STAGE_STARTED || stage >= STAGE_STEW_GIVEN) return;
       // Capture tick 3804: the stew goes, varbit 4, and the words are an object box of the stew.
       event.box = { items: [STEW_ITEM_ID] };
       takeStew(player);

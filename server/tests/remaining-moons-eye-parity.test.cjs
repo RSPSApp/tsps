@@ -875,7 +875,12 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   h.tick(7);
   assert.ok(p.log.some(row => row[0] === 'mountSubInterface' && row[2] === 174), 'Neypotzli entrance fades');
   assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1448 && row[2] === 9580), 'the forge camera is the blacksmith scene, not the entrance');
+  // A murals talk closed before Attala's "fool priest" line leaves her walk to the next talk.
+  const muralAttala = h.npcs.find(npc => npc.id === N.ATTALA && !npc.removed && npc.x > 6400); // the antechamber copy's
+  h.talk(p, N.ATTALA); p.manager.reset();
+  assert.equal(muralAttala.walkingTo, undefined, 'no walk before her line');
   h.talk(p, N.ATTALA); finish();
+  assert.ok(muralAttala.walkingTo, 'she walks over to Zuma on the replayed line');
   h.talk(p, N.ZUMA_2); finish();
   h.talk(p, N.JESSAMINE); finish();
   assert.equal(stage(), 10);
@@ -1006,9 +1011,10 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.equal(stage(), 29);
   h.tick(2);
   const said = p.log.filter(row => row[0] === 'sendTypedMessage');
-  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth..."));
+  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth."));
   assert.ok(said.some(row => row[1] === core.ChatType.NPC_SAY && row[2] === 'Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.'));
   assert.ok(!p.manager.getCurrent(), 'no conversation for a Moon');
+  assert.ok(h.quest.buildJournal(p, h.quest).join(' ').includes('speak to Jessamine and Zuma'), 'the journal moves on at 29 once all three are down');
 
   h.talk(p, N.JESSAMINE); finish();
   assert.equal(stage(), 30, "Jessamine's finishing talk is the 30 boundary (rec 1693 tick 3483)");

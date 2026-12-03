@@ -514,8 +514,9 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
   sound 1678.
 - **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
-  surrounding earth..." and Eyatlalli's overhead line for that Moon (another once all three are
-  dead). The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  surrounding earth." as a game message and Eyatlalli's overhead line for that Moon (another once
+  all three are dead). The words are the Wiki transcript's; rec 1693 ends the message "..."
+  instead. The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
   been heard it is 31.
   Completion fades out and in before the scroll.
 

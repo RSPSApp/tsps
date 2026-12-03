@@ -24,6 +24,10 @@ finishing talks were not played in game this time (the unit tests in
 
 Newest first. Issue #5161 items 5-7 were fixed by #5199 and #6948.
 
+- **fixed** Review of #7278: the journal showed no next step at stage 29 once all three Moons were
+  down; Attala's murals walk was lost when the first talk closed before her line; the kill
+  message now uses the Wiki's "...surrounding earth." (rec 1693 has "...").
+
 - **fixed** The quest's Zumas (13363, 13364, 13365, shown as 12860) played his own page, his
   post-quest talk, at every stage: the generated dialogue index lists him only as 13347. At the
   murals he said "A lot less stressful up here" instead of "Incredible...".

@@ -384,7 +384,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_GLYPHS = "Whilst you fight them, look for my glyphs. They will protect and guide you. If the Moons become too enraged, I will transport you out of their chambers.";
   // Rec 1693 ticks 2814, 3046, 3350: two ticks after each landing at a camp, Eyatlalli speaks.
   const MOON_VOICE_TICKS = 2;
-  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth...";
+  // The Wiki transcript's words; rec 1693 (rev 226) ends it "..." instead (docs/moons-of-peril.md).
+  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth.";
   const MOONS_DONE_SAY = "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.";
   // Rec 1693 ticks 3505-3511: the last line fades the screen; the quest completes as it fades back.
   const COMPLETE_FADE_TICKS = 4;
@@ -981,6 +982,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const attalaFace = atJessamine ? NEY_TRIO_FACE : attalaWalked ? [NEY_ZUMA_TILE.x, NEY_ZUMA_TILE.y] : [NEY_ATTALA_TILE.x - 1, NEY_ATTALA_TILE.y];
     const zumaFace = atJessamine ? NEY_TRIO_FACE : [NEY_ZUMA_TILE.x + 1, NEY_ZUMA_TILE.y];
     scene.attala = Scenes.actor(scene, ATTALA_NPC_ID, [attalaTile.x, attalaTile.y, attalaTile.z], attalaFace);
+    // Whether this copy's Attala has left her mural: the walk belongs to the copy, not the save, so a
+    // murals talk closed before her line still walks her when the line plays again.
+    scene.attalaWalked = atJessamine || attalaWalked;
     scene.zuma = Scenes.actor(scene, ZUMA_NEY_RAW_NPC_ID, [zumaTile.x, zumaTile.y, zumaTile.z], zumaFace);
   }
 
@@ -1688,13 +1692,13 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_IN_NEY || stage >= STAGE_CAMPS) return;
     if (stage === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
-    const first = !hasMaskBit(player, MURALS_ATTRIBUTE, MURAL_BIT_ATTALA);
     addMaskBit(player, MURALS_ATTRIBUTE, MURAL_BIT_ATTALA);
     whenShown(event, () => {
       player.getPacketSender().sendVarbit(MURALS_VARBIT, muralCount(player));
       const scene = antechamberScene(player);
       const attala = scene?.attala;
-      if (!first || !attala) return;
+      if (!attala || scene.attalaWalked) return;
+      scene.attalaWalked = true;
       for (const [x, y] of ATTALA_TO_ZUMA_PATH) Scenes.walk(attala, [x, y, 1]);
       Scenes.later(scene, ATTALA_TO_ZUMA_TICKS, () => Scenes.face(attala, [NEY_ZUMA_TILE.x, NEY_ZUMA_TILE.y]));
     });
@@ -1713,6 +1717,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   function playTrioWalk(player) {
     const scene = antechamberScene(player);
     if (!scene) return;
+    scene.attalaWalked = true;
     for (const [npc, tile] of [[scene.attala, NEY_ATTALA_CAMPS_TILE], [scene.zuma, NEY_ZUMA_CAMPS_TILE]]) {
       if (!npc) continue;
       Scenes.walk(npc, [tile.x, tile.y, tile.z]);
@@ -2692,7 +2697,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
         "I should finish speaking to <col=800000>Eyatlalli</col>.",
       ];
     }
-    if (stage >= STAGE_MOONS_DONE) {
+    // The stage stays 29 after the last kill (rec 1693); the journal moves on with the kills.
+    if (stage >= STAGE_MOONS_DONE || (stage >= STAGE_RITUAL && allMoonsDead(player))) {
       return [
         ...history,
         "<str>I gathered the ritual items and distracted all three Moons of Peril while</str>",

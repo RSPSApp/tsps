@@ -28,28 +28,11 @@
  * already posed on the CPU.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
 import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 const ACTOR_COMMON_WGSL = `
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-    u_brightness: f32,
-    u_colorBanding: f32,
-    u_isNewTextureAnim: f32,
-    u_fogHeight: f32,
-    u_fogBaseHeight: f32,
-};
-
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
+${SCENE_UNIFORMS_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -313,6 +296,7 @@ fn decodeSignedU16(value: u32) -> f32 {
 }
 
 struct ActorInfo {
+    elevation: f32,
     tilePos: vec2<f32>,
     plane: u32,
     rotation: u32,
@@ -327,6 +311,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
     let data1 = textureLoad(u_actorData, getDataTexCoordFromIndex(baseTexel + 1), 0);
 
     var info: ActorInfo;
+    info.elevation = decodeSignedU16(data1.a);
     info.tilePos = vec2<f32>(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
     info.rotation = data.b >> 2u;
@@ -594,7 +579,8 @@ ${info}${pose}
     ) + vec4<f32>(info.tilePos.x, 0.0, info.tilePos.y, 0.0);
 
     localPos.y -= getActorHeightInterp(info.tilePos, info.plane);
-    localPos.y ${player ? "+=" : "-="} actorU.u_modelYOffset;${sinks ? `
+    localPos.y ${player ? "+=" : "-="} actorU.u_modelYOffset;${!projectile ? `
+    localPos.y -= info.elevation;` : ""}${sinks ? `
     let groundedPos = localPos;` : ""}
 
     localPos /= vec4<f32>(128.0, 128.0, 128.0, 1.0);
@@ -604,15 +590,18 @@ ${info}${pose}
     viewPos.z += f32(info.plane) * PLANE_LAYER_EPSILON;${clip}`;
 }
 
-function vertexParams(kind: ActorKind): string {
+function vertexParams(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     const wide = WIDE_KINDS.has(kind);
-    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${wide ? ", @location(3) a_positionFraction: u32" : ""}${kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : ""}`;
+    const fraction = wide ? ", @location(3) a_positionFraction: u32" : "";
+    const pose = kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : "";
+    const material = ext?.actor.materialAttribute ? ", @location(4) a_hdMaterial: u32" : "";
+    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${fraction}${pose}${material}`;
 }
 
 function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}(${vertexParams(kind)}) -> ActorVertexOutput {${placement(kind)}
+fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${placement(kind)}
     let extraWord = ${WIDE_KINDS.has(kind) ? "a_vertex.w" : "0u"};
 
     var out: ActorVertexOutput;
@@ -630,15 +619,17 @@ ${ext?.actor.vertex ?? ""}
 `;
 }
 
-function depthVertexEntry(kind: ActorKind): string {
+function depthVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}_depth(${vertexParams(kind)}) -> DepthVertexOutput {${placement(kind)}
+fn vs_${kind}_depth(${vertexParams(kind, ext)}) -> DepthVertexOutput {${placement(kind)}
     var out: DepthVertexOutput;
     out.position = sceneDepthPosition(viewPos);
     out.v_color = vertex.color;
     out.v_texCoord = actorTextureAnimation(vertex);
     out.v_texId = vertex.textureId;
+    out.v_terrain = 0u;
+${ext?.actor.depthVertex ?? ""}
     return out;
 }
 `;
@@ -646,13 +637,13 @@ fn vs_${kind}_depth(${vertexParams(kind)}) -> DepthVertexOutput {${placement(kin
 
 function fragmentWgsl(alpha: boolean, ext?: WebGPUSceneShaders): string {
     const slots = ext?.actor;
-    const discardBlock = alpha
-        ? `
-    if ((input.v_texId == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)) {
-        discard;
-    }
-`
-        : "";
+    const textureId = slots?.textureId ?? "input.v_texId";
+    const textureUv = slots?.textureUv ?? "input.v_texCoord";
+    const textureAlpha = slots?.textureAlpha ?? "textureColor.a * input.v_color.a";
+    const alphaTest = alpha
+        ? slots?.transparentAlphaTest ?? `(${textureId} == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)`
+        : slots?.opaqueAlphaTest;
+    const discardBlock = alphaTest ? `    if (${alphaTest}) { discard; }` : "";
 
     return `
 // brightness.glsl: textures are uploaded at gamma 1.0; apply native gamma once,
@@ -706,20 +697,20 @@ fn fs_actor(input: ActorVertexOutput, @builtin(front_facing) front_facing: bool)
     }
     var textureColor = vec4<f32>(1.0);
 ${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
-    var alpha = textureColor.a * input.v_color.a;
+    var alpha = ${textureAlpha};
 ${discardBlock}
-    let material = getMaterial(input.v_texId);
+    let material = getMaterial(${textureId});
     let frameCount = max(material.frameCount, 1);
-    if (input.v_texId != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
+    if (${textureId} != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
         let frameSpeed = f32(max(material.animSpeed, 1));
         let frameT = glslMod(scene.u_currentTime * frameSpeed, f32(frameCount));
         let frame0 = floor(frameT);
         let frame1 = glslMod(frame0 + 1.0, f32(frameCount));
         let tMix = fract(frameT);
-        let tex0 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame0)).bgra;
-        let tex1 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame1)).bgra;
+        let tex0 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame0)).bgra;
+        let tex1 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame1)).bgra;
         textureColor = mix(tex0, tex1, tMix);
-        alpha = textureColor.a * input.v_color.a;
+        alpha = ${textureAlpha};
     }
 
     let banding = max(scene.u_colorBanding, 1.0);
@@ -801,10 +792,12 @@ struct DepthVertexOutput {
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
     @location(2) @interpolate(flat) v_texId: u32,
+    @location(3) @interpolate(flat) v_terrain: u32,
+${ext?.actor.depthVaryings ?? ""}
 };
 `;
     const entries = depth
-        ? ACTOR_KINDS.map(depthVertexEntry).join("") + ext!.depth!(options.alpha)
+        ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, ext)).join("") + ext!.depth!(options.alpha)
         : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, ext)).join("");
     const code =
         (ext?.actor.declarations ?? "") +

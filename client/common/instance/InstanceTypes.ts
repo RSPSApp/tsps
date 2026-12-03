@@ -87,6 +87,24 @@ export function rotateChunkY(x: number, y: number, rotation: number): number {
     return x;
 }
 
+/** Map an instance's render tile back to the cache tile copied into it. */
+export function resolveInstanceSourceTile(
+    templateChunks: number[][][],
+    x: number,
+    y: number,
+    plane: number,
+): [number, number, number] | undefined {
+    const packed = templateChunks[plane]?.[x >> 3]?.[y >> 3] ?? -1;
+    if (packed < 0) return undefined;
+    const source = unpackTemplateChunk(packed);
+    const rotation = -source.rotation & 3;
+    return [
+        source.chunkX * CHUNK_SIZE + rotateChunkX(x & 7, y & 7, rotation),
+        source.chunkY * CHUNK_SIZE + rotateChunkY(x & 7, y & 7, rotation),
+        source.plane,
+    ];
+}
+
 /**
  * Rotate an object's X coordinate within an 8×8 chunk,
  * accounting for object dimensions and orientation.

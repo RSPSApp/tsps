@@ -332,6 +332,7 @@ module.exports = function registerKnightsSwordQuest(api) {
     if (quest.getStage(player) !== STAGE_FIND_IMCANDO_DWARF || !hasItem(player, REDBERRY_PIE_ITEM_ID)) { event.end = true; return; }
     player.getInventory().deleteNumber(REDBERRY_PIE_ITEM_ID, 1);
     quest.setStage(player, STAGE_GAVE_THURGO_PIE);
+    api.emitCustomEvent("knights-sword:pie-given", { player });
     const manager = player.getDialogueManager(), chain = new DialogueChainBuilder();
     chain.add(new ItemStatementDialogue(0, REDBERRY_PIE_ITEM_ID, "You hand over the pie.<br> <br> "));
     manager.startDialogues(chain);

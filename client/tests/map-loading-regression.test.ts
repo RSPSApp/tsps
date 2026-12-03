@@ -96,7 +96,7 @@ async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
     const host: any = {
         osrsClient: {
             loadedCache: {},
-            clientPlugins: { objectSettings: () => ({}) },
+            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false },
             workerPool: { queueLoad: () => new Promise((resolve) => builds.push(resolve)) },
             clearMinimapImageUrls() {},
             rehomeNpcs(refreshMapId?: number) { host.rehomed = (host.rehomed ?? 0) + 1; host.refreshedMapId = refreshMapId; },
@@ -198,7 +198,7 @@ function lowEndGridDropsOutOfRangeSquares(): void {
         assert.equal(low.gridMapIds[0], own, "the player's own square is first");
         // Walking far enough re-culls the grid (the squares ahead enter range).
         const before = new Set(low.gridMapIds.slice(0, low.gridMapCount));
-        low.update(3205 + 40, 3205, cam, 2, 1, 3200, 3200, 0, 10);
+        low.update(3205 + 48, 3205, cam, 2, 1, 3200, 3200, 0, 10);
         assert.notDeepEqual(new Set(low.gridMapIds.slice(0, low.gridMapCount)), before);
     } finally {
         MapManager.lowEnd = false;

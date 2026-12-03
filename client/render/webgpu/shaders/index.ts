@@ -17,6 +17,8 @@ export interface MainShaderOptions {
     ext?: WebGPUSceneShaders;
     /** Emits the depth entries instead of using the scene entries; needs `ext.depth`. */
     depth?: boolean;
+    /** Compact map vertices supply zero for the optional authored material word. */
+    compact?: boolean;
 }
 
 export const MAIN_VERTEX_ENTRY = "vs_main";
@@ -30,7 +32,7 @@ export function createMainShaderModule(
 ): GPUShaderModule {
     const depth = !!options.depth && !!options.ext?.depth;
     const code =
-        createMainVertexWgsl(options.ext, depth) + "\n" +
+        createMainVertexWgsl(options.ext, depth, options.compact) + "\n" +
         createMainFragmentWgsl(options.alpha, options.ext, depth);
     const base = options.alpha ? "main-alpha" : "main";
     return device.createShaderModule({

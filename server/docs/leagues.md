@@ -2409,6 +2409,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
   "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
   version and emits no table (fix belongs in osrsreboxed-db).
+- **Overlay-only places** (generator `PLACE_DEFS`): Auburn Valley (the Wiki's highlighted area, less Auburnvale), the Deep Wilderness and
+  Wilderness God Wars Dungeons and Ungael (map squares), Hosidius and Kourend Castle (boxes of ours). Used by: a cup
+  of tea in Auburn Valley (rsprox 1104 tick 1286), exactly 14 Prayer at a Hosidius altar, steel smithed at the castle
+  anvil, and 15 Vorkath without leaving Ungael. The dungeon entry and Golovanova theft rows are the generator's own.
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is

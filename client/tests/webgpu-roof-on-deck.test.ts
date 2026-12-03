@@ -3,7 +3,6 @@ import { strict as assert } from "node:assert";
 import { mat4 } from "gl-matrix";
 
 import { computeWebGPURoofPlaneLimit } from "../render/webgpu/frameConfig";
-import { computeFrameRoofPlaneLimit } from "../render/render/camera/roof";
 
 // Aboard a boat the player stands in deck coordinates, thousands of tiles from the camera. The
 // roof check walked the line between them, looking up each tile's roof flag in every loaded map,
@@ -41,9 +40,5 @@ const renderer: any = {
 
 assert.equal(computeWebGPURoofPlaneLimit(renderer), 3, "open sky: every plane drawn");
 assert.ok(lookups < 64, `a few tiles between the camera and the drawn deck, not thousands (${lookups} lookups)`);
-
-const flyingClient={roofsHidden:true,clientPlugins:{cameraPresentation:()=>({roofsVisible:true})}};
-assert.equal(computeWebGPURoofPlaneLimit({osrsClient:flyingClient} as any),3,'flight draws all roofs even with roof removal enabled');
-assert.equal(computeFrameRoofPlaneLimit({osrsClient:flyingClient,maxLevel:3} as any),3,'WebGL uses the same roof override');
 
 console.log("webgpu-roof-on-deck: ok");

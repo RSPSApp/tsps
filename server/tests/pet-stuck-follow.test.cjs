@@ -149,11 +149,19 @@ test('a pet follows immediately on short same-region teleports (<= 15 tiles, e.g
   assert.equal(n.getFollowing(),f.p);
 });
 
-test('a pet follows into a PrivateArea (e.g. PoH) and survives instance destroy on exit to rejoin outside',async t=>{
+test('a pet following into a PrivateArea stays out of instance membership so subclass destroy() loops do not despawn it',async t=>{
   const f=actor(t,3222,3218),n=await follower(f);
   const inside=new core.Location(1817,4515,0);
   const outside=new core.Location(3245,3210,0);
-  const area=new class extends core.PrivateArea { allowSummonPet(){return true;} }([new core.Boundary(1792,1855,4480,4543,0)]);
+  const area=new class extends core.PrivateArea {
+    allowSummonPet(){return true;}
+    destroy(){
+      for(const e of [...this.entities]){
+        if(e.isNpc?.())core.World.getRemoveNPCQueue().push(e);
+      }
+      super.destroy();
+    }
+  }([new core.Boundary(1792,1855,4480,4543,0)]);
   t.after(()=>area.destroy());
   // Enter PoH / PrivateArea
   area.enter(f.p);
@@ -161,11 +169,13 @@ test('a pet follows into a PrivateArea (e.g. PoH) and survives instance destroy 
   cycles(n,3);
   assert.ok(distance(f,n)<=1,`pet did not enter PrivateArea: ${n.getLocation()}`);
   assert.equal(n.getPrivateArea(),area);
-  // Exit PoH / PrivateArea — triggers area.destroy() when last player leaves.
+  assert.equal(area.entities.includes(n),false);
+  assert.equal(area.getNpcs().includes(n),false);
+  // Exit PoH / PrivateArea — triggers subclass destroy() when last player leaves.
   area.leave(f.p,false);
   f.p.moveTo(outside);
   assert.equal(area.isDestroyed(),true);
-  assert.equal(core.World.getRemoveNPCQueue().includes(n),false,'PrivateArea.destroy() must not despawn an online player follower pet');
+  assert.equal(core.World.getRemoveNPCQueue().includes(n),false,'PrivateArea subclass destroy() must not despawn an online player follower pet');
   assert.equal(n.isRegistered(),true);
   cycles(n,3);
   assert.ok(distance(f,n)<=1,`pet did not follow outside after PoH exit: ${n.getLocation()}`);

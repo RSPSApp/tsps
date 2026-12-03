@@ -1198,21 +1198,10 @@ export class MovementQueue {
                 ? tiles[Misc.getRandom(tiles.length - 1)]
                 : targetLocation.clone();
 
-        const previousPrivateArea = npc.getPrivateArea();
-        if (previousPrivateArea != null && previousPrivateArea !== targetPrivateArea) {
-            previousPrivateArea.remove(npc);
-        }
-
         npc.setVisible(false);
         npc.moveTo(destination);
         npc.setVisible(true);
-        if (targetPrivateArea != null) {
-            if (npc.getPrivateArea() !== targetPrivateArea) {
-                targetPrivateArea.enter(npc);
-            }
-        } else {
-            npc.setArea(following.getArea());
-        }
+        npc.setArea(targetPrivateArea ?? following.getArea());
         npc.syncFollowedTeleportSerial(following);
         npc.setPositionToFace(targetLocation);
         npc.setMobileInteraction(following);

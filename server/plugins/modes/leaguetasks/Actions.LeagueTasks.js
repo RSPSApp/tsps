@@ -852,6 +852,8 @@ function didDeed(name, event) {
     && Object.entries(task.trigger.atLeast ?? {}).every(([field, value]) => Number(event[field]) >= Number(value))
     && Object.entries(task.trigger.atMost ?? {}).every(([field, value]) => Number(event[field]) <= Number(value))
     && Object.entries(task.trigger.where ?? {}).every(([field, value]) => (Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase()))
+    // `level`: the skill's real (unboosted) level, for a line that plays whatever the level is.
+    && (!task.trigger.level || player.getSkillManager().getMaxLevel(Common.core.Skill[task.trigger.level.skill]) >= task.trigger.level.level)
     // `notWhere`: none of those values ("Smith a Runite Item": rune dart tips and the like don't count).
     && Object.entries(task.trigger.notWhere ?? {}).every(([field, value]) => !(Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase())));
   // `sum`: the event's field adds that much ("Steal 25 Valuables": a shiny object is 14), else one per event.

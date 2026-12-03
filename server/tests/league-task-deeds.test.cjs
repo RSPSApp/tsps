@@ -252,7 +252,7 @@ test("deed: Elsie's story, Aggie's insult and Ali's tea are credited at their re
   for (const league of [4, 5, 6]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", league);
-    const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });
+    const emit = (payload) => { const line = { player: f.player, step: { player: f.player }, ...payload }; PM.emitCustomEvent("npc-dialogue:line", line); line.after?.(); }; // continued past
     const elsie = { npcId: 2900, text: "Thank you. I'll leave you to your knitting now." };
     const aggie = { npcId: 120, text: "You mad old witch, you can't help me." };
     const ali = { npcId: 12102, text: "Of course! I'll get the water boiling at once. Is there anything else I can do for you while you wait?" };
@@ -269,9 +269,28 @@ test("deed: Elsie's story, Aggie's insult and Ali's tea are credited at their re
   }
 });
 
+test("deed: Elsie takes the tea through a real Talk-to, and the task waits for her story to be continued past", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const tea = core.ItemIdentifiers.CUP_OF_TEA_2;
+  f.player.getInventory().add(new core.Item(tea, 1), true);
+  const npc = core.NPC.create(2900, f.player.getLocation().clone());
+  const clickType = npc.getDefinition().getActions().indexOf("Talk-to") + 1;
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: 2900, definition: npc.getDefinition(), clickType, handled: false });
+  const manager = f.player.getDialogueManager();
+  const advance = () => { for (let i = 0; i < 40 && manager.isActive() && !core.MultiChatboxPrompt.getPending(f.player); i++) manager.advance(); };
+  advance();
+  assert.ok(core.MultiChatboxPrompt.getPending(f.player), "her tea offer");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
+  assert.equal(done(f, "have-elsie-tell-you-a-story"), false, "not as the story is queued");
+  advance();
+  assert.equal(f.player.getInventory().getAmount(tea), 0, "the tea is taken");
+  assert.ok(done(f, "have-elsie-tell-you-a-story"), `${f.messages}`);
+});
+
 test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1757 tick 22778-22780)", (t) => {
   const f = pactsCharacter(t);
-  const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });
+  const emit = (payload) => { const line = { player: f.player, step: { player: f.player }, ...payload }; PM.emitCustomEvent("npc-dialogue:line", line); line.after?.(); }; // continued past
   emit({ npcId: 2923, text: "You! Get to work!" });
   emit({ npcId: 1, text: "A human has level 60 smithing? How extraordinary!" });
   assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "another line, another NPC");

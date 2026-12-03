@@ -178,8 +178,6 @@
   "5": {
     "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
     "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
-    "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
-    "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
     "harvest-an-irit-leaf": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "IRIT"}, "count": 1},
     "harvest-some-sweetcorn-in-prifddinas": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "SWEETCORN", "region": 13151}, "count": 1},
     "chop-a-sulliuscep-cap": {"kind": "deed", "event": "woodcutting:success", "items": ["Sulliuscep cap"], "count": 1},

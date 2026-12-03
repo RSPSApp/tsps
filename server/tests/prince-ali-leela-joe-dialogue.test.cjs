@@ -197,4 +197,26 @@ test("after Dragon Slayer I, Ned takes four balls of wool for rope; the task lan
   assert.deepEqual(tasks, [], "not while the hand-over box is up");
   spoken(player);
   assert.deepEqual(tasks, ["have-ned-make-you-some-rope"]);
+
+  // Coins buy rope without the task, and 3 wool is not offered as a hand-in.
+  tasks.length = 0;
+  player.getDialogueManager().reset();
+  player.getInventory().adds(I.COINS, 15);
+  player.getInventory().adds(I.BALL_OF_WOOL, 3);
+  talk(player, N.NED, new core.Location(3097, 3257, 0));
+  choose(/some rope/);
+  spoken(player);
+  assert.ok(!pending(player).options.some((option) => /I have some balls of wool/i.test(option)), JSON.stringify(pending(player).options));
+  choose(/sell me some rope/i);
+  for (let i = 0; i < 20 && player.getDialogueManager().isActive(); i++) player.getDialogueManager().advance();
+  assert.equal(player.getInventory().getAmount(I.ROPE), 2);
+  assert.equal(player.getInventory().getAmount(I.BALL_OF_WOOL), 3);
+  assert.deepEqual(tasks, []);
+
+  // Captain Ned keeps the standard page: no hand-over he can't honour.
+  player.getDialogueManager().reset();
+  core.MultiChatboxPrompt.close?.(player);
+  talk(player, N.CAPTAIN_NED_2, new core.Location(3048, 3208, 1));
+  const captain = spoken(player);
+  assert.ok(!captain.some((line) => line.startsWith("Hello again")), captain.join("\n"));
 });

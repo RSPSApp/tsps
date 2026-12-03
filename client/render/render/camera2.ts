@@ -322,11 +322,11 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         );
 
         // OSRS pitch -> distance mapping, with viewport-dependent zoom scaling
-        // zoom = (zoomWidth - zoomHeight) * clamp(viewportHeight - 334, 0..100) / 100 + zoomHeight
+        // zoom = (max - min) * clamp(viewportHeight - 334, 0..100) / 100 + min, the range being
+        // the one viewport_setzoom sets (256 to 320 unless a script changes it).
         const v = clamp(effectiveViewportHeight - 334, 0, 100);
-        const zoom =
-            (host.osrsClient.zoomWidth - host.osrsClient.zoomHeight) * (v / 100) +
-            host.osrsClient.zoomHeight;
+        const zoomRange = camera.getViewportZoomRange();
+        const zoom = (zoomRange.max - zoomRange.min) * (v / 100) + zoomRange.min;
         // Higher ground nearby and an active pitch shake raise the minimum camera angle.
         const camAngleX = followPitchFloor(
             camera.getControlPitchAngle(),

@@ -59,7 +59,6 @@ import { updateFollowCamera } from "../render/webgpu/camera";
             osrsClient: {
                 camera, followPlayerCamera: true, controlledPlayerServerId: 7,
                 getCameraTargetPosition: () => undefined,
-                zoomWidth: 256, zoomHeight: 256,
                 playerEcs: {
                     getIndexForServerId: () => 0, size: () => 1,
                     getX: () => 32 * 128 + 64, getY: () => 32 * 128 + 64, getLevel: () => 0, getWorldViewId: () => -1,

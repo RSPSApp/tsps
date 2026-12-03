@@ -307,8 +307,8 @@ export function updateFollowCamera(
     );
 
     const v = clamp(effectiveViewportHeight - 334, 0, 100);
-    const zoom =
-        (osrsClient.zoomWidth - osrsClient.zoomHeight) * (v / 100) + osrsClient.zoomHeight;
+    const zoomRange = camera.getViewportZoomRange();
+    const zoom = (zoomRange.max - zoomRange.min) * (v / 100) + zoomRange.min;
     const camAngleX = hdCameraFeel ? camera.getScenePitchAngle() : pitchFloor(renderer, camera.getControlPitchAngle());
 
     const yawRad = (camera.yaw - 1024) * RS_TO_RADIANS;

@@ -69,7 +69,8 @@ relog restoration are implemented and covered by the focused test.
 | 46 -> 48 -> 50 | Peek through the heavy door, final cutscene, Hazelmere, complete | heavy door, captured multi-move camera/fade track, actions `5N6PuB`/`Lv5xyo`, four lamps |
 
 Checks: monolith pushes/reset, one-time chests, disc conversion, strongroom gate,
-owned NPC recovery on relog and lamp recovery from Hazelmere are implemented. The
+owned NPC recovery on relog and missing/unspent lamp recovery from Hazelmere are implemented.
+Used lamps are marked redeemed and cannot be reclaimed for duplicate XP. The
 focused test drives the mandatory stage route, puzzle gates, sewer/bird/final
 cutscene order, camera/fade packets, logout interruption, relog restoration and
 completion/reward-once.

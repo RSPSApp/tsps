@@ -3734,8 +3734,9 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("blast mining: excavate, load, light, deposit, collect; runite only from 75 Mining", (t) => {
-  const f = pactsCharacter(t, [1490, 3866, 0], [20]);
+test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
+  core.RegionManager.loadMapFiles(1471, 3870);
+  const f = pactsCharacter(t, [1470, 3870, 0], [20]);
   const { rollOre } = require("../plugins/areas/BlastMine.plugin")._test;
   t.mock.method(Math, "random", () => 0.999);
   assert.equal(rollOre(74).id, 450);
@@ -3744,21 +3745,34 @@ test("blast mining: excavate, load, light, deposit, collect; runite only from 75
   skills.setCurrentLevel(core.Skill.MINING, 75);
   const inventory = f.player.getInventory();
   for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
-  const at = new core.Location(1491, 3866, 0);
-  const use = (objectId) => PM.emitObjectInteraction({ player: f.player, objectId, option: "x", clickType: 1, location: at, object: new core.GameObject(objectId, at, 10, 0, null), handled: false });
-  use(28579);
-  use(28581);
+  const at = new core.Location(1471, 3870, 0);
+  const rock = core.MapObjects.get(28579, at, null);
+  assert.ok(rock, "the map's hard rock");
+  let standing = rock;
+  const interact = (object, option) => PM.emitObjectInteraction({ player: f.player, objectId: object.getId(), option, clickType: 1, location: at,
+    object, definition: core.CacheDefinitions.getObject(object.getId()) && { id: object.getId(), getName: () => core.CacheDefinitions.getObject(object.getId()).name, getInteractions: () => [option] }, handled: false });
+  const use = (id, option) => { standing = core.MapObjects.get(id, at, null) ?? standing; interact(standing, option); };
+  use(28579, "Excavate");
+  assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
+  use(28581, "Load");
   assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
   const dropped = t.mock.method(core.ItemOnGroundManager, "registerNonGlobals");
-  use(28583);
+  use(28583, "Light");
+  assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
   for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls[0]?.arguments[1].getId(), 13575, "the blast leaves ore");
+  assert.equal(dropped.mock.calls.length, 1);
+  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
+  skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
   inventory.adds(13575, 2);
-  use(28592);
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
   assert.equal(inventory.getAmount(13575), 0);
-  PM.emitNpcInteraction({ player: f.player, npc: {}, npcId: 7073, definition: { getName: () => "Operator" }, clickType: 1, handled: false });
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
   assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
   assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
+  inventory.adds(13575, 3);
+  for (let i = 0; i < 300; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(13575), 0, "disintegrated");
 });
 
 test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {

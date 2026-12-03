@@ -81,6 +81,17 @@ async function main(): Promise<void> {
 
     const drag = (dragYaw: number) =>
         plugin.transformCameraRotation({ camera, deltaTime: 16, keyYaw: 0, keyPitch: 0, dragYaw, dragPitch: 0 });
+    // A mouse drag turns 2 units per pixel, a finger 0.9: both take about 180 pixels a turn.
+    client.inputManager.mouseWheelDown = true;
+    drag(-350);
+    assert.equal(target(), start, "175 pixels of mouse drag doesn't turn yet");
+    drag(-10);
+    assert.equal(target(), start - 512, "180 pixels does");
+    drag(360);
+    assert.equal(target(), start);
+    client.inputManager.mouseWheelDown = false;
+    drag(0);
+    client.inputManager.isTouch = true;
     client.inputManager.mouseWheelDown = true; // a one-finger touch drag holds the virtual middle button
     drag(-100);
     assert.equal(target(), start, "a short drag doesn't turn");

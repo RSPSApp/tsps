@@ -35,10 +35,12 @@ const FOLLOW_RATE = 16;
 /** Further than this in one frame is a teleport: jump instead of gliding across the map. */
 const SNAP_DISTANCE = 6;
 /**
- * A sideways drag this far (RS angle units the drag would have turned the classic camera,
- * about 180 pixels) turns a quarter turn: middle mouse, or one finger on a touch screen.
+ * A sideways drag of about 180 pixels turns a quarter turn: middle mouse, or one finger on a
+ * touch screen. Counted in the RS angle units the drag would have turned the classic camera:
+ * 2 per pixel with a mouse (the native drag), 0.9 with a finger.
  */
-const DRAG_TURN = 160;
+const DRAG_TURN = 360;
+const TOUCH_DRAG_TURN = 160;
 /** Controller (standard mapping): the bumpers, and how far a right-stick flick must go. */
 const PAD_LB = 4;
 const PAD_RB = 5;
@@ -195,11 +197,12 @@ export class IsometricCameraPlugin extends Plugin implements ClientPlugin {
             return;
         }
         if (!this.rotateKeys) return;
+        const turnAt = this.client.inputManager?.isTouch ? TOUCH_DRAG_TURN : DRAG_TURN;
         this.dragTravel += dragYaw;
-        while (Math.abs(this.dragTravel) >= DRAG_TURN) {
+        while (Math.abs(this.dragTravel) >= turnAt) {
             const direction = Math.sign(this.dragTravel);
             this.targetYaw += direction * QUARTER_TURN;
-            this.dragTravel -= direction * DRAG_TURN;
+            this.dragTravel -= direction * turnAt;
         }
     }
 

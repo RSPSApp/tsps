@@ -530,6 +530,8 @@ function reward(player, contract) {
   // spent in the shop are not captured between two completions).
   player.sendMessage(`You have completed <col=ef1020>${completed.toLocaleString("en-US")}</col> contract${completed === 1 ? "" : "s"} with a total of <col=ef1020>${points.toLocaleString("en-US")}</col> points.`);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, tier.contractXp));
+  // `mahogany-homes:completed` { player, tier, completed }: a contract handed in (its tier's name, the total so far).
+  api.emitCustomEvent("mahogany-homes:completed", { player, tier: tier.name, completed });
 }
 
 function drinkTea(player) {

@@ -803,6 +803,10 @@ const PLACE_DEFS: PlaceDef[] = [
   // The Mage Arena bank cave (deep Wilderness, reached by the lever): the page's pin is the surface
   // building; the room itself is the cave, where Gundai the banker stands among the crates.
   { key: "mage-arena-bank", names: ["Mage Arena bank", "Mage Arena"], page: "Mage_Arena_bank", server: { rects: [[2526, 4705, 2546, 4730]], from: "the Mage Arena bank cave's room" }, spawns: ["Gundai#1600"] },
+  // The Port Sarim jail's cells (its prisoners), and the ground round the Colossal Wyrm's remains in the
+  // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
+  { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
+  { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
   // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
   // round the page's own pin (it has no polygon).
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },

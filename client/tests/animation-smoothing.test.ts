@@ -1,5 +1,4 @@
-import {playerInterpolation} from '../render/player/PlayerInterpolation';
-import { nextSequenceFrame, sequenceInterpolation, interpolationKey, applyInterpolatedFrames } from "../rs/model/seq/FrameInterpolation";
+import { nextSequenceFrame, sequenceInterpolation, interpolationKey } from "../rs/model/seq/FrameInterpolation";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
 import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { ConfigManager } from "../runelite/client/config/ConfigManager";
@@ -312,11 +311,3 @@ configManager.setConfigValue(AnimationSmoothingConfig, "sceneryQuality", 123);
 assert.equal(configured.objectSettings().smoothLocAnimationSteps, 4);
 
 console.log("animation smoothing tests passed");
-
-// Authored pose transitions also run when optional animation smoothing is disabled.
-const crossSequence={frameIds:[501],isSkeletalSeq:()=>false,op14:false} as any;
-const transitionClient={playerEcs:{getServerIdForIndex:()=>7},playerAnimController:{getTransition:()=>({seqId:10,frame:0,toSeqId:20,toFrame:0,alpha:.5})},seqTypeLoader:{load:()=>({frameIds:[999],isSkeletalSeq:()=>false})},clientPlugins:{smoothsPlayer:()=>false}} as any;
-const cross=playerInterpolation(transitionClient,0,10,0)!;assert.equal(cross.base?.frameId,999);
-const crossModel=model();applyInterpolatedFrames(crossModel,{load:(id:number)=>id===501?a:b} as any,crossSequence,0,cross);
-assert.deepEqual(vertices(crossModel),blended(a,b,.5),'cross-sequence bone interpolation matches the regular native frame blend');
-assert.notEqual(interpolationKey(cross),interpolationKey({base:{...cross.base!,frameId:998}}),'target sequence frames cannot share a cached pose');

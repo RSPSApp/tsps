@@ -3666,6 +3666,34 @@ test("near a loc: Sit by Outer Fortis' stolen cabbage (RSProx 237/1098 tick 1564
   assert.ok(done(f, "sit-near-a-stolen-cabbage"), `sat beside it: ${f.messages}`);
 });
 
+test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
+  const task = "fletch-250-redwood-logs-into-arrow-shafts";
+  const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });
+  const four = pactsCharacter(t);
+  four.player.setAttribute("league:type", 4);
+  for (let i = 0; i < 250; i++) fletch(four, "Magic logs");
+  for (let i = 0; i < 249; i++) fletch(four, "Redwood logs");
+  assert.equal(done(four, task), false, "249 logs, and other logs do not count");
+  fletch(four, "Redwood logs");
+  assert.ok(done(four, task));
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:areas", [1, 2]);
+  fletch(f, "Magic logs");
+  fletch(f, "Redwood logs");
+  fletch(f, "Redwood logs");
+  assert.equal(done(f, task), false, "210 shafts");
+  fletch(f, "Redwood logs");
+  assert.ok(done(f, task), "315 shafts");
+
+  const check = () => PM.emitCustomEvent("farming:check-health", { player: f.player, crop: "SPIRIT_TREE", type: "SPIRIT_TREE" });
+  check(); // in Yama's Lair, no Karamja
+  assert.equal(done(f, "grow-a-spirit-tree-on-karamja"), false);
+  f.player.moveTo(new core.Location(2802, 3204, 0)); // the Brimhaven patch
+  check();
+  assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
+});
+
 test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
   for (const type of [4, 5, 6]) {
     const f = pactsCharacter(t);

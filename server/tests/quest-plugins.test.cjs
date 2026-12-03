@@ -17675,9 +17675,15 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     attrs.set('quest.dragon_slayer_ii.stage', 14);
     pool();
     assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [1633, 5734, 2]);
+    const drop = { player, shouldDrop: true };
+    register._test.keepRematchItems(drop);
+    assert.equal(drop.shouldDrop, false, 'a rematch death keeps every item');
     const death = { player, handled: false };
     register._test.onPlayerDeath(death);
     assert.equal(death.handled, true, 'a safe death');
+    const after = { player, shouldDrop: true };
+    register._test.keepRematchItems(after);
+    assert.equal(after.shouldDrop, true, 'an ordinary death once the rematch is over');
     pool();
     register._test.handleNpcDeath({ killer: player, npc: created.at(-1) });
     assert.ok(heard.includes('dragon-slayer-ii:galvek-defeated-again'));

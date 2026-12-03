@@ -368,7 +368,10 @@ module.exports = function registerDragonSlayerII(api) {
       postLeave(mobile, logout) {
         if (mobile?.isPlayer?.()) {
           const player = mobile.getAsPlayer();
-          if (player.getAttribute(ATTR_AREA) === this) player.setAttribute(ATTR_AREA, null);
+          if (player.getAttribute(ATTR_AREA) === this) {
+            player.setAttribute(ATTR_AREA, null);
+            player.setAttribute(ATTR_REMATCH, false); // left the deck by any way: the rematch is over
+          }
           player.setAttribute(ATTR_BOSS, null);
         }
         super.postLeave(mobile, logout);
@@ -2547,10 +2550,23 @@ module.exports = function registerDragonSlayerII(api) {
         p.moveTo(TORFINN_FLEET);
       }
     }
+    // Saved mid-rematch (the logout hook never ran): back to the pool.
+    if (stage(p) >= S.COMPLETE && !(p.getAttribute(ATTR_AREA) instanceof QuestArea)
+      && FLEET_BOUNDARIES.some((boundary) => boundary.inside(p.getLocation()))) {
+      p.moveTo(REMATCH_RETURN);
+    }
     if (stage(p) === S.LEADERS && p.getAttribute(ATTR_VAULT_SCENE_ACTIVE)
       && !p.getAttribute(ATTR_VAULT_SCENE_COMPLETE)) {
       enterDeepLithkrenVault(p, { resume: true });
     }
+  }
+  const inRematch = (p) => Boolean(p?.getAttribute?.(ATTR_REMATCH)) && p.getAttribute(ATTR_AREA) instanceof QuestArea;
+  /** The rematch's death is safe (Wiki): nothing drops, no bones. */
+  function keepRematchItems(event) {
+    if (inRematch(event.player)) event.shouldDrop = false;
+  }
+  function noRematchBones(event) {
+    if (inRematch(event.player)) event.allow = false;
   }
   function endRematch(p) {
     p.setAttribute(ATTR_REMATCH, false);
@@ -2568,7 +2584,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function onPlayerDeath(event) {
     const { player: p } = event;
-    if (p.getAttribute(ATTR_REMATCH)) {
+    if (inRematch(p)) {
       endRematch(p);
       event.handled = true;
       return;
@@ -2582,7 +2598,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function onPlayerLogout({ player: p }) {
     clearVeosTravel({ player: p });
-    if (p.getAttribute(ATTR_REMATCH)) return endRematch(p);
+    if (inRematch(p)) return endRematch(p);
     if (p.getAttribute(ATTR_AREA) instanceof QuestArea) {
       leaveArea(p);
       p.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
@@ -2857,6 +2873,8 @@ module.exports = function registerDragonSlayerII(api) {
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onPlayerLogout);
   api.onPlayerDeath(onPlayerDeath);
+  api.onShouldDropItemsOnDeath(keepRematchItems);
+  api.onCustomEvent("player:death-bones", noRematchBones);
   api.onObjectInteraction(reminisce);
   module.exports._test.cryptPuzzle = {
     createArea: (owner) => new KourendCryptArea(owner),
@@ -2880,7 +2898,7 @@ module.exports = function registerDragonSlayerII(api) {
   };
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
-  Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath });
+  Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));
 };
 

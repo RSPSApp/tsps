@@ -13,8 +13,13 @@ function resolver(api) {
       const hits = super.hits(character, target);
       if (!core.CombatFactory.areaAttackSpreads(character, target)) return hits;
       const origin = character.getLocation();
-      // Use the actor's attack facing, including its retained heading while overlapping.
-      const facing = directions.indexOf(character.getFacingDirection());
+      const primary = target.getLocation();
+      const size = target.isNpc() ? target.getAsNpc().getSize() : 1;
+      // Face the nearest footprint tile, rather than a large NPC's south-west corner.
+      const heading = core.Direction.fromDeltas(
+        Math.min(Math.max(origin.getX(), primary.getX()), primary.getX() + size - 1) - origin.getX(),
+        Math.min(Math.max(origin.getY(), primary.getY()), primary.getY() + size - 1) - origin.getY());
+      const facing = directions.indexOf(heading === core.Direction.NONE ? character.getFacingDirection() : heading);
       if (facing < 0) return hits;
       const arc = [-2, -1, 0, 1, 2].map(offset => directions[(facing + offset + 8) % 8]);
       const candidates = [];

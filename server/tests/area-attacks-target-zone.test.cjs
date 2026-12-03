@@ -31,7 +31,7 @@ const MULTI_BESIDE = [3280, 3156];
 const SINGLE_BESIDE = [3277, 3156];
 
 let next = 9610;
-function scene(t, weapon, amount, at, targetAt, bystanderAt, forceAccurate = true) {
+function scene(t, weapon, amount, at, targetAt, bystanderAt, forceAccurate = true, targetId = core.NpcIdentifiers.GIANT_BAT) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername("zone" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
@@ -39,7 +39,7 @@ function scene(t, weapon, amount, at, targetAt, bystanderAt, forceAccurate = tru
   t.after(() => { core.TaskManager.cancelTasks(p.getIndex()); p.setRegistered(false); });
   p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, amount));
   core.WeaponInterfaceManager.assign(p);
-  const target = core.NPC.create(core.NpcIdentifiers.GIANT_BAT, new core.Location(targetAt[0], targetAt[1], 0));
+  const target = core.NPC.create(targetId, new core.Location(targetAt[0], targetAt[1], 0));
   const bystander = core.NPC.create(core.NpcIdentifiers.GIANT_BAT, new core.Location(bystanderAt[0], bystanderAt[1], 0));
   for (const npc of [target, bystander]) {
     World.getNpcs().add(npc, true);
@@ -84,7 +84,7 @@ test("Chainhit from a single-way tile at a target in multi bounces to the bystan
 const ARC = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
 function hallowScene(t, direction = 0) {
   const at = [3290, 3166], [dx, dy] = ARC[direction];
-  const f = scene(t, I.HALLOWFELL, 1, at, [at[0] + dx, at[1] + dy], [at[0], at[1]], false);
+  const f = scene(t, I.HALLOWFELL, 1, at, [at[0] + dx, at[1] + dy], [at[0], at[1]], false, core.NpcIdentifiers.CHICKEN);
   World.getNpcs().remove(f.bystander);
   const others = [];
   for (const [x, y] of ARC) {
@@ -132,6 +132,28 @@ test('Hallowfell: each of eight facings reaches exactly the forward five tiles a
     const targets = core.CombatFactory.getMethod(p).hits(p, target).map(hit => hit.getTarget());
     assert.equal(targets.length, 3); assert.equal(new Set(targets).size, 3); assert.equal(targets[0], target);
     for (const npc of [target, ...others]) { npc.setRegistered(true); World.getNpcs().remove(npc); }
+  }
+});
+
+test('Hallowfell: the middle of every side of a large primary faces its footprint, not its corner', t => {
+  for (const [facing, offset] of [[0, [-1, 1]], [2, [1, -1]], [4, [-1, -3]], [6, [-3, -1]]]) {
+    const { p, target, others, at } = hallowScene(t, facing);
+    World.getNpcs().remove(target);
+    const big = core.NPC.create(core.NpcIdentifiers.GREATER_DEMON, new core.Location(at[0] + offset[0], at[1] + offset[1]));
+    assert.equal(big.getSize(), 3);
+    World.getNpcs().add(big, true); big.setNeedsPlacement(false);
+    t.after(() => World.getNpcs().remove(big));
+    p.setMobileInteraction(big);
+    const reached = [];
+    for (let i = 0; i < others.length; i++) {
+      others.forEach((npc, j) => npc.setRegistered(i === j));
+      const hits = core.CombatFactory.getMethod(p).hits(p, big);
+      assert.equal(hits.filter(hit => hit.getTarget() === big).length, 1);
+      if (struck(hits).has(others[i])) reached.push(i);
+    }
+    assert.deepEqual(reached.sort(), [-2, -1, 0, 1, 2].map(d => (facing + d + 8) % 8).sort(), 'side ' + facing);
+    for (const npc of others) { npc.setRegistered(true); World.getNpcs().remove(npc); }
+    World.getNpcs().remove(big);
   }
 });
 

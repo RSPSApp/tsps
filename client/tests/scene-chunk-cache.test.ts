@@ -207,3 +207,24 @@ test("squares are cached apart and the oldest are dropped past the limit", () =>
     byChunk(tiny, scene, 1);
     assert.ok(countPacking(() => byChunk(tiny, scene, 1)).packed > 0, "a square over the byte limit is not kept");
 });
+
+test("weather-off trees keep normal batching and weather toggles invalidate chunk fragments", () => {
+    const trees = Array.from({ length: 30 }, (_, i) => sceneModel(makeModel(60), i * 16, 0, {
+        interactId: 1276, weatherCanopy: true, level: 0, priority: 0, lowDetail: false, forceMerge: false,
+    }));
+    const build = (weather: boolean, minimize: boolean, cache?: SceneChunkCache) => {
+        const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+        finishBuild(cache
+            ? addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather)
+            : addSceneModels(hashBuf, textureLoader, buffer, trees, minimize, false, false, weather));
+        return buffer;
+    };
+    assert.equal(build(false, false).drawCommands.length, 1);
+    assert.equal(build(false, true).drawCommands.length, 1);
+    assert.equal(build(true, false).drawCommands.length, 30);
+    assert.equal(build(true, true).drawCommands.length, 1, "the low draw-call preset keeps batching");
+    const cache = new SceneChunkCache(2, 1 << 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+    assert.equal(build(true, false, cache).drawCommands.length, 30);
+    assert.equal(build(false, false, cache).drawCommands.length, 1);
+});

@@ -713,6 +713,7 @@ export function* addSceneModels(
     minimizeDrawCalls: boolean,
     far: boolean = false,
     farOnly: boolean = false,
+    weatherGround: boolean = false,
 ): Generator<void> {
     if (farOnly) {
         yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
@@ -722,7 +723,7 @@ export function* addSceneModels(
     for (const sceneModel of sceneModels) {
         const model = sceneModel.model;
         const lightId = HD_OBJECT_LIGHTS_BY_ID[sceneModel.interactId] ? sceneModel.interactId : -1;
-        const wind = !far && !sceneModel.forceMerge
+        const wind = weatherGround && !minimizeDrawCalls && !far && !sceneModel.forceMerge
             ? weatherLocWindFlags(sceneModel.interactId, !!sceneModel.weatherCanopy) : 0;
         const hash = `${getModelHash(modelHashBuf, model)}:${lightId}:${wind}:${Number(!!sceneModel.doubleSided)}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}`;
         const locs = groupedModels.get(hash);
@@ -751,7 +752,7 @@ export function* addSceneModels(
         }
 
         const first = sceneModels[0];
-        const wind = !far && !first.forceMerge
+        const wind = weatherGround && !minimizeDrawCalls && !far && !first.forceMerge
             ? weatherLocWindFlags(first.interactId, !!first.weatherCanopy) : 0;
         if (wind) {
             addWindModels(sceneBuf, sceneModels, opaqueFaces, transparentFaces, wind);
@@ -772,9 +773,9 @@ export function* addSceneModels(
             }
         }
 
-        createModelGroups(modelGroupMap, mergeModels, false, !far);
+        createModelGroups(modelGroupMap, mergeModels, false, weatherGround && !far);
         if (transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, mergeModels, true, !far);
+            createModelGroups(modelGroupMap, mergeModels, true, weatherGround && !far);
         }
 
         const instanceCount = instancedModels.length;
@@ -927,11 +928,12 @@ export function* addSceneModelsByChunk(
     minimizeDrawCalls: boolean,
     cache: SceneChunkCache,
     squareId: number,
+    weatherGround: boolean = false,
 ): Generator<void> {
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}`;
+    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${Number(weatherGround)}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -958,7 +960,7 @@ export function* addSceneModelsByChunk(
                 `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
                 `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
                 `${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
-                `${sm.groundConforming ? 1 : 0},${sm.contourGround}`,
+                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${Number(!!sm.weatherCanopy)}`,
             );
         }
         const signature = parts.join(";");
@@ -966,7 +968,7 @@ export function* addSceneModelsByChunk(
         let fragment = stored?.signature === signature ? stored.fragment : undefined;
         if (!fragment) {
             const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024);
-            yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
+            yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls, false, false, weatherGround);
             fragment = chunkBuf.toFragment();
         }
         next.set(key, { signature, fragment });
@@ -1999,6 +2001,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     minimizeDrawCalls,
                     chunkCache,
                     getMapSquareId(mapX, mapY),
+                    weatherGround,
                 )
                 : addSceneModels(
                     this.modelHashBuf!,
@@ -2008,6 +2011,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     minimizeDrawCalls,
                     false,
                     farOnly,
+                    weatherGround,
                 ));
         }
         if (!shouldLoadLocOnly && !farOnly) {
@@ -2017,6 +2021,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 doorSceneBuf,
                 doorSceneModels,
                 minimizeDrawCalls,
+                false,
+                false,
+                weatherGround,
             ));
         }
 

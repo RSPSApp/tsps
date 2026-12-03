@@ -20,6 +20,7 @@ const logoutHooks = [];
 const deathHooks = [];
 const collectionLogObtains = [];
 const prompts = [];
+const dialogues = [];
 const npcApi = {};
 let processCycle = 0;
 const world = {
@@ -39,8 +40,14 @@ npcApi[Symbol.iterator] = function* () {
 };
 
 const Pets = require("../plugins/npcs/Pets.plugin");
+class PlayerDialogue {
+  constructor(index, text) { this.index = index; this.text = text; }
+}
+class DialogueChainBuilder {
+  add(entry) { this.entry = entry; return this; }
+}
 Pets.register({
-  core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions },
+  core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions, PlayerDialogue, DialogueChainBuilder },
   getWorld: () => world,
   getRegionManager: () => ({ blocked: () => true }),
   getItemOnGroundManager: () => ({ registerNonGlobal() {}, registerLocation() {} }),
@@ -106,8 +113,12 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
   const attributes = new Map([["pets:current", { isRegistered: () => true, getId: () => -1 }]]);
   const inventory = [];
   const messages = [];
+  const chats = [];
+  const sounds = [];
   return {
     messages,
+    chats,
+    sounds,
     inventory,
     getUsername: () => "Tester", getDisplayName: () => "Tester",
     getIndex: () => 1,
@@ -128,8 +139,10 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getBank: () => ({ adds: () => true, contains: () => false }),
     getPacketSender: () => ({
       sendConfig() {},
-      sendSoundEffect() {},
+      sendSoundEffect(id) { sounds.push(id); },
     }),
+    getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain?.entry?.text ?? null) }),
+    forceChat: (message) => chats.push(message),
     getArea: () => null,
     getPrivateArea: () => null,
     outterTiles: () => [new Location(1, 1, 0)],
@@ -145,6 +158,7 @@ function createPetNpc(player, npcId) {
   return {
     id: npcId,
     transformed: undefined,
+    chats: [],
     isRegistered: () => true,
     isPet: () => true,
     getId() {
@@ -164,6 +178,9 @@ function createPetNpc(player, npcId) {
     performAnimation(anim) {
       this.animations.push(anim.getId());
     },
+    forceChat(message) {
+      this.chats.push(message);
+    },
   };
 }
 
@@ -173,6 +190,7 @@ beforeEach(() => {
   broadcasts.length = 0;
   collectionLogObtains.length = 0;
   prompts.length = 0;
+  dialogues.length = 0;
   npcApi.npcs.length = 0;
   npcApi.addQueue.length = 0;
   npcApi.removeQueue.length = 0;
@@ -585,7 +603,9 @@ test("feeding resets hunger and milk reverts a hell-kitten to its colour", () =>
   Pets.__internals.handleItemOnCat({ player, target: kittenNpc, itemId: ItemIdentifiers.RAW_SARDINE });
   assert.equal(state.hungerStage, 0);
   assert.deepEqual(player.inventory, []);
-  assert.match(player.messages.at(-1), /eats the raw sardine/);
+  assert.equal(player.messages.at(-1), "The kitten gobbles up the fish.");
+  assert.equal(kittenNpc.chats.at(-1), "Purr!");
+  assert.equal(player.sounds.at(-1), 340);
 
   const hellNpc = createPetNpc(player, 5597);
   player.setAttribute("pets:current", hellNpc);
@@ -597,7 +617,39 @@ test("feeding resets hunger and milk reverts a hell-kitten to its colour", () =>
   assert.equal(reverted.getId(), 5593);
   assert.equal(player.getAttribute("pets:cat").stage, "kitten");
   assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET]);
+  assert.equal(player.messages.at(-2), "The kitten laps up the milk.");
+  assert.equal(hellNpc.chats.at(-1), "Purpurr");
+  assert.equal(player.sounds.at(-1), 340);
   assert.equal(player.messages.at(-1), "Your cat returns to its original colour.");
+});
+
+test("a ball of wool plays with the kitten, keeps the wool and resets attention for 51 minutes", () => {
+  const player = createPlayer();
+  const kittenNpc = createPetNpc(player, 5591);
+  player.setAttribute("pets:current", kittenNpc);
+  Pets.__internals.trackCatFollower(player, kittenNpc, Pets.__internals.PET_BY_ID.get(5591));
+  const state = player.getAttribute("pets:cat");
+  state.attentionStage = 2;
+  state.attentionAt = 0;
+  player.inventory.push(ItemIdentifiers.BALL_OF_WOOL);
+  const before = Date.now();
+  Pets.__internals.handleItemOnCat({ player, target: kittenNpc, itemId: ItemIdentifiers.BALL_OF_WOOL });
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BALL_OF_WOOL], "the wool is not used up");
+  assert.equal(state.attentionStage, 0);
+  assert.ok(state.attentionAt >= before + 50 * 60 * 1000, "attention is pushed back 51 minutes");
+  assert.ok(state.attentionAt <= Date.now() + 51 * 60 * 1000);
+  assert.equal(kittenNpc.chats.at(-1), "Purr!");
+  assert.equal(player.sounds.at(-1), 340);
+  assert.match(dialogues.at(-1), /loves to play with that ball of wool/);
+
+  // Adult cats no longer need attention, so the wool does nothing for them.
+  const adult = createPetNpc(player, 1619);
+  player.setAttribute("pets:current", adult);
+  Pets.__internals.trackCatFollower(player, adult, Pets.__internals.PET_BY_ID.get(1619));
+  const beforeAdult = player.chats.length;
+  Pets.__internals.handleItemOnCat({ player, target: adult, itemId: ItemIdentifiers.BALL_OF_WOOL });
+  assert.equal(adult.chats.length, 0);
+  assert.equal(player.chats.length, beforeAdult);
 });
 
 test("an adult cat's Interact menu has no Guess age, and Shoo away asks first (rsprox.net 3216, 3219)", () => {

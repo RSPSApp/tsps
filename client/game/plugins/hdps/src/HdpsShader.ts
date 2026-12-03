@@ -418,7 +418,7 @@ export const HDPS_SCENE_SHADERS: WebGPUSceneShaders = {
         let terrainDepth = hdpsTerrainBlendDepth(terrainClip.z, viewPos.z, terrainClip.w, scene.u_projectionMatrix[3].z);
         out.position = vec4<f32>(terrainClip.xy, (terrainDepth + terrainClip.w) * 0.5, terrainClip.w);
     } else if (modelInfo.contourGround != 3.0 &&
-        vertex.textureId == 0u && vertex.color.a == 1.0 && (a_vertex.w & 0x0b000000u) == 0u) {
+        vertex.textureId == 0u && vertex.color.a == 1.0 && (a_nativeData & 0x0b000000u) == 0u) {
         out.position.z += hdpsFallbackSceneryOffset(out.position.w, scene.u_projectionMatrix) * 0.5;
     }
     out.v_hdPosition = select(localPos, (hd.u_hdInverseView * viewPos).xyz, mapU.u_isWorldEntity != 0u);
@@ -429,7 +429,7 @@ export const HDPS_SCENE_SHADERS: WebGPUSceneShaders = {
     if ((i32(hdpsMaterial.a) & ${HDPS_FILTERED_ALPHA_CUTOUT}) != 0) { out.v_alphaCutOff = 0.000001; }
     out.v_hdpsWaterColor = vec3<f32>(0.0);
     out.v_hdpsWaterDepth = vec2<f32>(0.0);
-    let visualPass = (a_vertex.w >> 24u) & 3u;
+    let visualPass = (a_nativeData >> 24u) & 3u;
     out.v_hdpsEffect += f32(visualPass * 16384u);
     if (visualPass != 0u) {
         let column = hdpsWaterColumn(out.v_hdPosition);
@@ -438,19 +438,19 @@ export const HDPS_SCENE_SHADERS: WebGPUSceneShaders = {
         out.v_hdpsWaterDepth = vec2<f32>(f32((packedWater >> 16) & 65535), f32(packedWater & 65535) * 8.0);
     }
     if (modelInfo.contourGround == 3.0) { out.v_hdNormal = vec4<f32>(hdpsTerrainNormal(localPos.xz - mapU.u_mapPos * 64.0, modelInfo.plane), 2.0); }
-    var hdpsHsl = applyHslOverride(i32(a_vertex.w & 0xffffu), scene.u_sceneHslOverride);
+    var hdpsHsl = applyHslOverride(i32(a_nativeData & 0xffffu), scene.u_sceneHslOverride);
     var hdpsBaseLight = floor(vertex.color.r * 255.0);
     var hdpsGamma = scene.u_brightness;
-    if ((a_vertex.w & 0x04000000u) != 0u) {
+    if ((a_nativeData & 0x04000000u) != 0u) {
         out.v_hdpsEffect += ${VISUAL_FLOOR_TINT}.0;
         hdpsGamma = ${HDOS_PALETTE_GAMMA};
-        hdpsBaseLight = min(f32((a_vertex.w >> 16u) & 255u) * 2.0, 255.0);
+        hdpsBaseLight = min(f32((a_nativeData >> 16u) & 255u) * 2.0, 255.0);
     }
     if (a_nativeNormal != 0u) {
         let matrix = hd.u_hdInverseView * mapU.u_worldEntityTransform * scene.u_viewMatrix;
         out.v_hdNormal = vec4<f32>(mat3x3<f32>(matrix[0].xyz, matrix[1].xyz, matrix[2].xyz) * hdpsNativeNormal(a_nativeNormal),
             select(1.0, 2.0, modelInfo.contourGround == 3.0));
-        let ambient = i32((a_vertex.w >> 16u) & 255u);
+        let ambient = i32((a_nativeData >> 16u) & 255u);
         hdpsHsl = hdpsAmbientHsl(hdpsHsl, ambient, true);
         hdpsBaseLight = min(f32(ambient) * 2.0, 255.0);
         hdpsGamma = ${HDOS_PALETTE_GAMMA};

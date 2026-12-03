@@ -10,7 +10,9 @@
  * `ext` fills the scene-extension slots (declarations, varyings, end of vs_main); see
  * ../sceneExtension.ts. `depth` appends vs_main_depth for the extension's depth pipelines.
  */
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
 import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 /**
@@ -18,29 +20,36 @@ import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const NATIVE_VERTEX_INPUT = `@location(0) a_vertex: vec4<u32>,
-    @location(1) a_nativeNormal: u32,`;
-const COMPACT_VERTEX_INPUT = "@location(0) packedVertex: vec3<u32>,";
-// Legacy HSL is sufficient while compact maps are being replaced after enabling HDPS.
-const EXPAND_COMPACT_VERTEX = `
-    let hsl = (packedVertex.y >> 15u) & 0xffffu;
-    let a_vertex = vec4<u32>(packedVertex, hsl);
-    let a_nativeNormal = 0u;`;
+function worldVertexLayout(stride: number, ext?: WebGPUSceneShaders): { inputs: string; defaults: string } {
+    const native = stride === VertexBuffer.NATIVE_STRIDE;
+    const authored = stride === VertexBuffer.HD_STRIDE && ext?.world.materialAttribute;
+    return {
+        inputs: native ? "@location(1) a_nativeData: u32, @location(2) a_nativeNormal: u32,"
+            : authored ? "@location(1) a_hdMaterial: u32," : "",
+        defaults: (native ? "" : "let a_nativeData = (a_vertex.y >> 15u) & 0xffffu; let a_nativeNormal = 0u;") +
+            (ext?.world.materialAttribute && !authored ? "let a_hdMaterial = 0u;" : ""),
+    };
+}
 
-const depthVertexWgsl = (vertexInput: string, expandVertex: string) => `
+const depthVertexWgsl = (ext: WebGPUSceneShaders | undefined, { inputs, defaults }: ReturnType<typeof worldVertexLayout>) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
     @location(2) @interpolate(flat) v_texId: u32,
+    @location(3) @interpolate(flat) v_terrain: u32,
+${ext?.world.depthVaryings ?? ""}
 };
 
 @vertex
 fn vs_main_depth(
-    ${vertexInput}
+    @location(0) a_vertex: vec3<u32>,
+    ${inputs}
     @builtin(instance_index) instance_index: u32,
-) -> DepthVertexOutput {${expandVertex}
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+) -> DepthVertexOutput {
+    ${defaults}
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -65,7 +74,8 @@ fn vs_main_depth(
     out.v_texId = vertex.textureId;
 
     let modelInfo = decodeModelInfo(offset, instance_index);
-    if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
+    out.v_terrain = select(0u, 1u, modelInfo.contourGround == 3.0);
+    if (f32(modelInfo.planeCullLevel) > (${ext?.shadowRoofLimit ?? "mapU.u_roofPlaneLimit"}) + 0.5) {
         out.position = vec4<f32>(0.0, 0.0, 0.0, 0.0);
         return out;
     }
@@ -86,6 +96,7 @@ fn vs_main_depth(
 
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
+${ext?.world.deformPosition ?? ""}
 
     var viewPos = worldViewPosition(localPos);
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -100,36 +111,17 @@ fn vs_main_depth(
     }
 
     out.position = sceneDepthPosition(viewPos);
+${ext?.world.depthVertex ?? ""}
     return out;
 }
 `;
 
-export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth = false, compact = false): string {
-    const vertexInput = compact ? COMPACT_VERTEX_INPUT : NATIVE_VERTEX_INPUT;
-    const expandVertex = compact ? EXPAND_COMPACT_VERTEX : "";
+export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth = false, stride = VertexBuffer.STRIDE): string {
+    const { inputs, defaults } = worldVertexLayout(stride, ext);
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-    u_brightness: f32,
-    u_colorBanding: f32,
-    u_isNewTextureAnim: f32,
-    u_fogHeight: f32,
-    u_fogBaseHeight: f32,
-    u_cameraHeight: f32,
-};
-
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
+${SCENE_UNIFORMS_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -512,7 +504,6 @@ struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
-    @location(2) v_worldUv: vec2<f32>,
     @location(3) v_worldPos: vec3<f32>,
     @location(4) @interpolate(flat) v_texId: u32,
     @location(5) @interpolate(flat) v_alphaCutOff: f32,
@@ -522,10 +513,14 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(
-    ${vertexInput}
+    @location(0) a_vertex: vec3<u32>,
+    ${inputs}
     @builtin(instance_index) instance_index: u32,
-) -> VertexOutput {${expandVertex}
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    ${ext?.world.vertexIndex ? '@builtin(vertex_index) vertex_index: u32,' : ''}
+) -> VertexOutput {
+    ${defaults}
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -559,7 +554,6 @@ fn vs_main(
     if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
         out.v_color = vec4<f32>(0.0);
         out.v_texCoord = vec2<f32>(0.0);
-        out.v_worldUv = vec2<f32>(0.0);
         out.v_worldPos = vec3<f32>(0.0);
         out.v_texId = 0u;
         out.v_alphaCutOff = 1.0;
@@ -587,7 +581,7 @@ fn vs_main(
     localPos /= 128.0;
 
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
-    out.v_worldUv = localPos.xz;
+${ext?.world.deformPosition ?? ""}
     out.v_worldPos = localPos;
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));
@@ -626,5 +620,5 @@ fn vs_main(
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? depthVertexWgsl(vertexInput, expandVertex) : "");
+` + (depth ? depthVertexWgsl(ext, { inputs, defaults }) : "");
 }

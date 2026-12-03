@@ -35,6 +35,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
     const enabled = [false, false];
     const disposed = [0, 0];
     const factories = [0, 0];
+    const bindingsChanged = [false, false];
     const slots: WgslSceneSlots = {
         declarations: "", varyings: "", vertex: "", textureSample: "textureColor = vec4<f32>(1.0);",
         animateTexture: "true", palette: "", shade: "",
@@ -49,6 +50,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         bindGroupEntries: [{ binding: 6, resource: { buffer: {} as GPUBuffer } }],
         sceneColorFormat: "rgba16float",
         isActive: () => enabled[index],
+        updateBindings: () => bindingsChanged[index],
         dispose: () => { disposed[index]++; },
     }));
     const manager = new ClientPluginManager();
@@ -77,7 +79,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         const baseWorld = world.opaquePipeline;
         const mapPipelines = descriptors.filter(descriptor => descriptor.label?.startsWith("webgpu main"));
         assert.ok(mapPipelines.length > 0);
-        assert.ok(mapPipelines.every(pipeline => Array.from(pipeline.vertex.buffers!)[0]!.arrayStride === VertexBuffer.STOCK_STRIDE),
+        assert.ok(mapPipelines.every(pipeline => Array.from(pipeline.vertex.buffers!)[0]!.arrayStride === VertexBuffer.STRIDE),
             "default initialization only builds compact world pipelines");
         const baseActor = actors.pipelines.get("player")[0];
         actors.frameMaps.push({
@@ -126,15 +128,31 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
             return selected;
         };
         const first = checkProvider(0);
-        const nativeColor = world.nativeSceneryPipeline(false);
-        const nativeDepth = world.nativeSceneryPipeline(false, "depth");
+        const colorGroup = world.mapWorldTextureBindGroup, depthGroup = world.depthTextureBindGroup;
+        bindingsChanged[0] = true;
+        const entries = [{ binding: 6, resource: { buffer: {} as GPUBuffer } }];
+        extensions[0].bindGroupEntries = entries;
+        extensions[0].depthBindGroupEntries = entries.slice();
+        world.selectExtension();
+        assert.notEqual(world.mapWorldTextureBindGroup, colorGroup);
+        assert.notEqual(world.depthTextureBindGroup, depthGroup);
+        assert.equal(world.mapWorldTextureBindGroup.descriptor.entries.at(-1), entries[0]);
+        assert.equal(world.depthTextureBindGroup.descriptor.entries.at(-1), entries[0]);
+        const refreshedGroup = world.mapWorldTextureBindGroup;
+        bindingsChanged[0] = false;
+        world.selectExtension();
+        assert.equal(world.mapWorldTextureBindGroup, refreshedGroup);
+        assert.equal(world.mapPipeline(VertexBuffer.STRIDE, false), world.opaquePipeline);
+        assert.equal(world.mapPipeline(VertexBuffer.HD_STRIDE, false).descriptor.vertex.buffers[0].arrayStride, VertexBuffer.HD_STRIDE);
+        const nativeColor = world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false);
+        const nativeDepth = world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false, true);
         assert.equal(nativeColor.descriptor.vertex.buffers[0].arrayStride, VertexBuffer.NATIVE_STRIDE);
         assert.equal(nativeDepth.descriptor.vertex.buffers[0].arrayStride, VertexBuffer.NATIVE_STRIDE);
         assert.equal(nativeColor.descriptor.layout.descriptor.bindGroupLayouts[1], world.extensionResources[0].texturesLayout);
         assert.equal(nativeDepth.descriptor.layout, nativeColor.descriptor.layout);
         const nativeBuilds = descriptors.length;
-        assert.equal(world.nativeSceneryPipeline(false), nativeColor);
-        assert.equal(world.nativeSceneryPipeline(false, "depth"), nativeDepth);
+        assert.equal(world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false), nativeColor);
+        assert.equal(world.mapPipeline(VertexBuffer.NATIVE_STRIDE, false, true), nativeDepth);
         assert.equal(descriptors.length, nativeBuilds, "native pipelines are compiled once per provider when needed");
         const second = checkProvider(1);
         assert.notEqual(first, second, "the second provider must not reuse the first provider's shader");

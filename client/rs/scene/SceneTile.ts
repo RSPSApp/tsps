@@ -19,6 +19,8 @@ export class SceneTile {
     isBridgeSurface?: boolean;
     // When true, this tile is kept for metadata (locs/walls) but should not emit terrain geometry.
     skipRender?: boolean;
+    /** A basin model occupies the omitted floor here. Keep synthetic terrain out of its water. */
+    waterFillsFloorHole?: boolean;
 
     tileModel?: SceneTileModel;
     floorDecoration?: FloorDecoration;

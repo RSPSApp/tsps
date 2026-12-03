@@ -53,7 +53,7 @@ test("native actor upload retains flat/smooth corner strength, ambient, valid ze
     const scene = new SceneBuffer({} as any, new Map(), 6, true);
     const faces = getModelFaces(model);
     scene.addModel(model, faces, undefined, false);
-    assert.equal(scene.vertexBuf.stride, 28);
+    assert.equal(scene.vertexBuf.stride, ACTOR_VERTEX_STRIDE);
     for (let face = 0; face < faces.length; face++) for (let corner = 0; corner < 3; corner++) {
         const at = scene.indices[face * 3 + corner] * ACTOR_VERTEX_STRIDE;
         assert.equal(scene.vertexBuf.view.getUint32(at + 20, true), model.getNativeNormal(faces[face].index, corner));

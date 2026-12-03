@@ -17,7 +17,7 @@ export function buildHdpsUnderwaterMap(bundle: VisualAssetBundle, scene: Scene, 
     const waves = new Set(bundle.textures.filter(row => row.color?.effect === 4).map(row => row.id));
     const size = scene.sizeX;
     const columns = new Float32Array(size * size * 4);
-    const background = new SceneBuffer(factory.getTextureLoader(), textureIdIndexMap, 256, false, true);
+    const background = new SceneBuffer(factory.getTextureLoader(), textureIdIndexMap, 256, false, false, true);
     const overlayLoader = factory.getOverlayTypeLoader();
     for (let x = 0; x < size; x++) for (let z = 0; z < scene.sizeY; z++) {
         const tile = scene.tiles[0]?.[x]?.[z]?.tileModel;

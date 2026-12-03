@@ -141,17 +141,21 @@ export class HdpsWebGPUExtension implements WebGPUSceneExtension {
     isActive(): boolean { return !this.disposed && this.enabled(); }
     underwaterEnabled(): boolean { return this.isActive() && this.options().water !== false && !!this.water(); }
 
-    drawSceneBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void {
-        if (!this.isActive() || this.skyFailed || !this.skyFrame) return;
+    drawBackground(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): boolean {
+        if (!this.isActive() || this.skyFailed || !this.skyFrame) return false;
         const frame = this.skyFrame(renderer);
-        if (!frame.handled || !frame.resources || frame.environment.skybox?.id === -1) { this.releaseSky(); return; }
+        if (!frame.handled || !frame.resources || frame.environment.skybox?.id === -1) {
+            this.releaseSky();
+            return frame.handled;
+        }
         try {
             this.sky ??= new HdpsSkyWebGPU(this.context.device, this.sceneColorFormat);
-            this.sky.draw(pass, sampleCount, frame.resources, renderer.osrsClient.camera, frame.environment,
+            return this.sky.draw(pass, sampleCount, frame.resources, renderer.osrsClient.camera, frame.environment,
                 frame.options, performance.now() / 1000, this.options().bloom);
         } catch (error) {
             this.sky?.dispose(); this.sky = undefined; this.skyFailed = true;
             console.error("HDPS: native WebGPU sky draw failed", error);
+            return false;
         }
     }
 

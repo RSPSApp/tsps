@@ -25,7 +25,7 @@ test("native floor surfaces retain separate scales, geometry and full vertex tin
         assert.ok(vertex.u >= 0 && vertex.u <= 2 && vertex.v >= 0 && vertex.v <= 2,
             "tiles anywhere in the map square must fit the packed UV range");
     }
-    const scene = new SceneBuffer({} as any, new Map([[10000, 1], [10001, 2]]), 6, false, true);
+    const scene = new SceneBuffer({} as any, new Map([[10000, 1], [10001, 2]]), 6, false, false, true);
     scene.addTerrainTile({ tileModel: tile } as any, 0, 0);
     tile.faces.flatMap(face => face.vertices).forEach((vertex, index) => {
         assert.equal(scene.vertexBuf.view.getUint32(scene.indices[index] * scene.vertexBuf.stride + 12, true), vertex.hsl,
@@ -46,7 +46,7 @@ test("native textured paving preserves its authored HSL and corner shadows besid
         const builder = new SceneBuilder(cache, {} as any, {} as any, overlays as any,
             {} as any, { textureLoader: { isSd: () => true, getAverageHsl: () => 7248 } } as any, new Map());
         builder.addTileModels(scene, false);
-        const buffer = new SceneBuffer({} as any, new Map([[textureId, 1]]), 6, false, true);
+        const buffer = new SceneBuffer({} as any, new Map([[textureId, 1]]), 6, false, false, true);
         buffer.addTerrainTile(scene.tiles[0][2][2]!, 0, 0);
         return buffer;
     };
@@ -90,7 +90,7 @@ test("translated underlay textures carry the native palette independently of an 
     builder.addTileModels(scene, false);
 
     const tile = scene.tiles[0][2][2]!;
-    const buffer = new SceneBuffer({} as any, new Map([[10000, 1], [7, 2]]), 6, false, true);
+    const buffer = new SceneBuffer({} as any, new Map([[10000, 1], [7, 2]]), 6, false, false, true);
     buffer.addTerrainTile(tile, 0, 0);
     const cornerLights = new Map([["256,256", 62], ["256,384", 68], ["384,256", 68], ["384,384", 74]]);
     let index = 0;
@@ -119,7 +119,7 @@ test("static vertices preserve full textured face HSL without changing vanilla p
     model.faceColors3 = new Int32Array([-1, -1]);
     model.faceTextures = new Int16Array([1, 1]);
     model.uvs = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
-    const scene = new SceneBuffer({} as any, new Map([[1, 1]]), 6, false, true);
+    const scene = new SceneBuffer({} as any, new Map([[1, 1]]), 6, false, false, true);
     scene.addModel(model, [{ index: 0, alpha: 255, priority: 0, textureId: 1 },
         { index: 1, alpha: 255, priority: 0, textureId: 1 }]);
 

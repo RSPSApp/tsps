@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mat4 } from "gl-matrix";
 import { Frustum } from "../game/Frustum";
 import { actorBoundsVisible, packedActorBounds } from "../render/ActorVisibility";
-import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 
 function frustum(x = 0): Frustum {
     const f = new Frustum();
@@ -18,6 +18,9 @@ function vertex(x: number, y: number, z: number): Uint8Array {
     view.setUint32(4, Math.floor(y) + 16384, true);
     view.setUint32(8, (Math.floor(z) + 16384) << 17, true);
     view.setUint32(16, fraction(x) | (fraction(y) << 10) | (fraction(z) << 20), true);
+    view.setUint32(ACTOR_NATIVE_NORMAL_OFFSET, 0x8111a549, true);
+    view.setUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, 0xc0000109, true);
+    view.setUint32(ACTOR_AUTHORED_MATERIAL_OFFSET, 0xe1b94090, true);
     return bytes;
 }
 

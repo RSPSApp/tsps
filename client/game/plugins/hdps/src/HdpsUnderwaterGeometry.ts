@@ -46,7 +46,7 @@ export function buildHdpsUnderwaterGeometry(input: HdpsUnderwaterGeometryInput):
     const { data, mapX, mapZ, factory, textureIdIndexMap } = input;
     const originX = mapX * 64, originZ = mapZ * 64;
     const textureLoader = factory.getTextureLoader();
-    const scene = new SceneBuffer(textureLoader, textureIdIndexMap, 4096, false, true);
+    const scene = new SceneBuffer(textureLoader, textureIdIndexMap, 4096, false, false, true);
     const underlays = new Map([...data.underlays].map(([id, row]) => [id, floorType(row, false)]));
     const overlays = new Map([...data.overlays].map(([id, row]) => [id, floorType(row, true)]));
     const heights = (x: number, z: number) => data.heightAt(x, z, input.surfaceHeight);
@@ -97,7 +97,8 @@ export function buildHdpsUnderwaterGeometry(input: HdpsUnderwaterGeometryInput):
             const length = Math.hypot(dx, 256, dz);
             const index = scene.vertexBuf.addVertex(vertex.x, vertex.y, vertex.z, vertex.hsl, 255, vertex.u, vertex.v,
                 textureIdIndexMap.get(vertex.textureId) ?? -1, true, 0, false,
-                (vertex.hsl & 65535) | (128 << 16), packNativeNormal(dx / length, -256 / length, dz / length));
+                (vertex.hsl & 65535) | (128 << 16), undefined, 0, false, false, false, 0,
+                packNativeNormal(dx / length, -256 / length, dz / length));
             scene.indices.push(index);
             if (vertex.textureId >= 0) scene.usedTextureIds.add(vertex.textureId);
         }

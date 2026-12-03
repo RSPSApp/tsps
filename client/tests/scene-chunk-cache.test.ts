@@ -106,7 +106,7 @@ function direct(sceneModels: SceneModel[]): SceneBuffer {
 }
 
 function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, nativeLighting = false): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, nativeLighting);
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, nativeLighting);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }

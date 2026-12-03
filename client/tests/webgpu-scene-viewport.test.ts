@@ -25,12 +25,15 @@ const scissors: number[][] = [];
 let scale = 1;
 // The player's square can be drawn; a teleport to an unbuilt square clears it.
 let squareReady = true;
+let geometryReloads = 0;
 // Texture copies, as "from>to" by label: the held world (heldScene.ts) goes in and out of the canvas.
 const copies: string[] = [];
 const canvasTexture = { label: "canvas", width: 1466, height: 763, format: "bgra8unorm", createView: () => ({}) };
 Object.assign(renderer, {
     canvas: { width: 1466, height: 763, style: { clipPath: "" } },
     depthView: {},
+    depthWidth: 1466,
+    depthHeight: 763,
     skyColor: [0.5, 0.7, 1, 1],
     context: { getCurrentTexture: () => canvasTexture },
     device: {
@@ -41,9 +44,10 @@ Object.assign(renderer, {
             copyTextureToTexture: (from: any, to: any) => copies.push(`${from.texture.label}>${to.texture.label}`),
             finish: noop,
         }),
-        createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], destroy: noop }),
+        createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], createView: () => ({}), destroy: noop }),
         queue: { submit: noop },
     },
+    hdMapMaterials: false,
     world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
@@ -60,13 +64,16 @@ Object.assign(renderer, {
         lodDistance: 0,
     },
     mapManager: {
-        visibleMaps: [], mapSquares: new Map(), worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
+        mapSquares: new Map(), cleanUp: () => geometryReloads++,
+        setStreamingPolicy: noop,
+        visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
         isSquareReadyAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
-    sceneBuilds: new Map(),
+    sceneBuilds: new Map(), mapLoadEpoch: 0,
+    instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
     titleSceneryActive: false,
     cameraShakeEnabled: Array(5).fill(false),
     cameraShakeRandomAmplitude: Array(5).fill(0),
@@ -139,6 +146,126 @@ assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [0, 0], "Fo
 delete scenePlugins.scenerySettings;
 delete renderer.sampleHeightAtExactPlane;
 delete renderer.osrsClient.getCameraTargetPosition;
+
+const fullResolutionSelectExtension = renderer.world.selectExtension;
+let hdFrameSize: number[] | undefined;
+let hdSkyDraws = 0;
+let hdActive = false;
+renderer.world.extension = {
+    isActive: () => hdActive,
+    shaders: {},
+    sceneColorFormat: "rgba16float",
+    drawBackground: () => {
+        if (renderer.shouldDrawScriptedSkybox()) return false;
+        hdSkyDraws++;
+        return true;
+    },
+    afterScene: (_host: unknown, _encoder: unknown, frame: { colorTexture: GPUTexture; depthTexture: GPUTexture }) => {
+        hdFrameSize = [frame.colorTexture.width, frame.colorTexture.height, frame.depthTexture.width, frame.depthTexture.height];
+    },
+};
+renderer.world.selectExtension = () => { renderer.world.extensionActive = hdActive; };
+renderer.osrsClient.clientPlugins.hdSettings = () => ({ sceneResolutionScale: 50, antiAliasingMode: "DISABLED" });
+renderer.onResize(1466, 763);
+assert.equal(renderer.sceneColorTexture, undefined, "Resizing with HD disabled does not allocate an HDR target");
+hdActive = true;
+render();
+assert.deepEqual(hdFrameSize, [733, 382, 733, 382], "WebGPU HD renders color and depth at the selected scale");
+assert.deepEqual(scissors, [[177, 2, 256, 168]], "World clipping follows the scaled render target");
+assert.equal(renderer.osrsClient.camera.viewportWidth, 512, "Input and UI retain the native viewport");
+assert.equal(canvasTexture.width, 1466);
+
+const fogRenderer = Object.create(WebGPURenderer.prototype);
+let targetPlane: number | undefined = 1;
+let fogMode = "custom";
+const sampledPlanes: number[] = [];
+Object.assign(fogRenderer, {
+    canvas: renderer.canvas, skyColor: renderer.skyColor, cameraPosUni: new Float32Array(2),
+    playerPosUni: new Float32Array([3211.5, 3423.5]), sceneHslOverride: new Float32Array(4),
+    world: { sceneData: new Float32Array(SCENE_UNIFORM_FLOATS), flushSceneUniforms: noop },
+    osrsClient: {
+        camera: renderer.osrsClient.camera, renderDistance: 25,
+        getCameraTargetPosition: () => targetPlane === undefined ? undefined : { level: targetPlane },
+        clientPlugins: {
+            gpuSettings: () => undefined,
+            hdEnabled: () => true,
+            hdSettings: () => ({ drawDistance: 60, fogDepthMode: "DYNAMIC", fogHeight: 16 }),
+            scenerySettings: () => ({
+                drawDistance: 80, detailDistance: 40, fogHeight: 24, fog: { mode: fogMode, start: 30, end: 60 },
+            }),
+        },
+    },
+    mapManager: { getMapForWorldTile: () => ({ mapX: 50, mapY: 53, getTileRenderFlag: (plane: number) => plane === 2 ? 2 : 0 }) },
+    getPlayerRawPlane: () => 0,
+    sampleHeightAtExactPlane: (_x: number, _z: number, plane: number) => { sampledPlanes.push(plane); return -2 - plane; },
+});
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(60, 62)], [60, 30]);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [24, -4], "The ring follows the spectator's bridge surface");
+targetPlane = undefined;
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [24, -2], "Leaving spectator mode restores the controlled player's floor");
+fogMode = "off";
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [0, 0]);
+assert.deepEqual(sampledPlanes, [2, 0], "Off disables sampling and clears the previous ring height");
+
+let replaceVanillaSkyboxes = true;
+const scriptedDraws: Array<[GPUTextureFormat, number, boolean]> = [];
+renderer.osrsClient.clientPlugins.hdSettings = () => ({
+    sceneResolutionScale: 50, antiAliasingMode: "DISABLED", replaceVanillaSkyboxes,
+});
+renderer.scriptedSkybox = {
+    setModel: noop,
+    draw: (_pass: unknown, _camera: unknown, format: GPUTextureFormat, samples: number, linear: boolean) => scriptedDraws.push([format, samples, linear]),
+};
+const previousRawPlane = renderer.getPlayerRawPlane;
+const previousPlayerPos = renderer.playerPosUni.slice();
+renderer.getPlayerRawPlane = () => 0;
+renderer.setSkybox(61359);
+renderer.playerPosUni.set([3211, 3423]);
+render();
+assert.deepEqual(scriptedDraws, [["rgba16float", 1, true]], "An ordinary area keeps the scripted sky in the active HDR world pass");
+assert.equal(hdSkyDraws, 1, "A retained scripted sky takes precedence over the procedural layer");
+renderer.playerPosUni.set([2996, 7850]);
+render();
+assert.equal(scriptedDraws.length, 1, "An authored area can replace the scripted sky");
+assert.equal(hdSkyDraws, 2);
+replaceVanillaSkyboxes = false;
+render();
+assert.equal(scriptedDraws.length, 2, "Disabling replacement keeps the scripted model in that area");
+const drawHdSky = renderer.world.extension.drawBackground;
+renderer.world.extension.sceneColorEncoding = "display";
+renderer.world.extension.drawBackground = () => true;
+render();
+assert.equal(scriptedDraws.length, 2, "HDPS can supply its own sky in a scripted area");
+renderer.world.extension.drawBackground = () => false;
+render();
+assert.deepEqual(scriptedDraws.at(-1), ["rgba16float", 1, false],
+    "an HDPS fallback sky uses display colors in the float target");
+renderer.world.extension.drawBackground = drawHdSky;
+delete renderer.world.extension.sceneColorEncoding;
+renderer.setSkybox(-1);
+renderer.scriptedSkybox = undefined;
+renderer.getPlayerRawPlane = previousRawPlane;
+renderer.playerPosUni.set(previousPlayerPos);
+const hdrTexture = renderer.sceneColorTexture;
+let hdrDestroyed = false;
+hdrTexture.destroy = () => { hdrDestroyed = true; };
+hdActive = false;
+render();
+assert.equal(renderer.sceneColorTexture, undefined, "Disabling HD releases its HDR target");
+assert.equal(hdrDestroyed, true);
+hdActive = true;
+render();
+assert.notEqual(renderer.sceneColorTexture, hdrTexture, "Re-enabling HD creates a usable target again");
+assert.deepEqual(hdFrameSize, [733, 382, 733, 382]);
+renderer.world.extension = undefined;
+renderer.world.extensionActive = false;
+renderer.world.selectExtension = fullResolutionSelectExtension;
+delete renderer.osrsClient.clientPlugins.hdSettings;
+render();
+assert.equal(renderer.depthWidth, 1466, "Disabling HD restores full-size world depth");
 
 renderer.osrsClient.followPlayerCamera = false;
 renderer.osrsClient.camera.setScriptedPosition(10, 0, 0, 6, 0);
@@ -275,6 +402,9 @@ renderer.mapManager.visibleMaps = [];
 renderer.osrsClient.followPlayerCamera = true;
 renderer.osrsClient.camera.setViewPitchOverride(undefined);
 renderer.osrsClient.clientPlugins.hdEnabled = () => true;
+renderer.osrsClient.clientPlugins.hdSettings = () => ({});
+const geometryReloadsBeforeHD = geometryReloads;
+const mapLoadEpochBeforeHD = renderer.mapLoadEpoch;
 const wheelInput = new InputManager();
 Object.assign(wheelInput, { wheelDeltaY: 120, mouseX: 100, mouseY: 100 });
 renderer.osrsClient.inputManager = wheelInput;
@@ -287,12 +417,15 @@ renderer.handleInput = () => processWidgetScrollWheelInput(
 );
 renderer.followCamWheel = 0;
 render();
+assert.equal(geometryReloads, geometryReloadsBeforeHD + 1, "switching HD geometry reloads the active scene");
+assert.equal(renderer.mapLoadEpoch, mapLoadEpochBeforeHD + 2, "a worker build from the old layout cannot enter the new scene");
 assert.equal(wheelInput.wheelDeltaY, 0, "Settings owns the native wheel");
 assert.equal(renderer.followCamWheel, 0, "WebGPU HD must not capture wheel before Settings consumes it");
 handler = 39;
 wheelInput.wheelDeltaY = 120;
 render();
 assert.equal(renderer.followCamWheel, 120, "native viewport zoom still forwards the original delta to HD");
+assert.equal(geometryReloads, geometryReloadsBeforeHD + 1, "continued HD frames keep the new scene");
 renderer.followCamWheel = 0;
 wheelInput.wheelDeltaY = 0;
 wheelInput.pinchZoomDelta = 0.25;
@@ -354,4 +487,5 @@ copies.length = 0;
 render();
 assert.deepEqual(copies, [], "a new session holds nothing from the last one");
 squareReady = true;
+
 console.log("WebGPU scene viewport and editor preview tests passed");

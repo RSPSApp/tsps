@@ -14,7 +14,9 @@ uniform vec2 u_resolution;
 out vec4 fragColor;
 
 #include "./includes/fxaa/fxaa.glsl";
+#include "./includes/hd-color-grade.glsl";
 
 void main() {
     fragColor = fxaa(u_frame, gl_FragCoord.xy, u_resolution, v_rgbNW, v_rgbNE, v_rgbSW, v_rgbSE, v_rgbM);
+    fragColor.rgb = hdColorGrade(fragColor.rgb);
 }

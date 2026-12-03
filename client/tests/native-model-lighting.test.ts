@@ -27,7 +27,7 @@ test("stock scenery packs three words and skips native lighting", () => {
     const native = triangle(89, 893);
     assert.equal(stock.nativeLighting, undefined);
     const compact = new SceneBuffer({} as any, new Map(), 3);
-    const wide = new SceneBuffer({} as any, new Map(), 3, false, true);
+    const wide = new SceneBuffer({} as any, new Map(), 3, false, false, true);
     compact.addModel(stock, getModelFaces(stock));
     wide.addModel(native, getModelFaces(native));
     assert.equal(compact.vertexBuf.byteArray().length, 3 * 12);
@@ -62,7 +62,7 @@ test("static mesh lighting survives copies, merges, vertex reuse and persistent 
     assert.deepEqual(copy.nativeLighting, original.nativeLighting);
     const combined = Model.merge([original, other], 2);
     assert.deepEqual(Array.from(combined.nativeLighting!.ambient), [89, 64]);
-    const scene = new SceneBuffer({} as any, new Map(), 6, false, true);
+    const scene = new SceneBuffer({} as any, new Map(), 6, false, false, true);
     scene.addModel(combined, getModelFaces(combined));
     assert.equal(scene.vertexBuf.layout, "world");
     assert.equal(scene.vertexCount(), 6, "identical positions with different native lighting must stay distinct");
@@ -81,19 +81,19 @@ test("actor native corner lighting appends to the unchanged position and depth p
     const baseline = new VertexBuffer(1, 20, "actor"), native = new VertexBuffer(3, ACTOR_VERTEX_STRIDE, "actor");
     const args = [1.25, -2.5, 3.75, 1234, 255, 0.5, 0.75, -1, true, 7, true, 0x12345678] as const;
     const normal = packNativeNormal(0.5, -0.25, 1.5), ambient = 89 | ACTOR_NATIVE_LIGHTING_VALID;
-    baseline.addVertex(...args, 0, 11);
-    const first = native.addVertex(...args, normal, 11, ambient);
+    baseline.addVertex(...args, undefined, 0, false, false, false, 0, 0, 11);
+    const first = native.addVertex(...args, undefined, 0, false, false, false, 0, normal, 11, ambient);
     assert.deepEqual(native.byteArray().subarray(0, 20), baseline.byteArray(),
         "fractional position, source priority and legacy normal/HSL retain every original bit");
     assert.equal(native.view.getUint32(ACTOR_NATIVE_NORMAL_OFFSET, true), normal);
     assert.equal(native.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), ambient);
-    assert.equal(native.addVertex(...args, normal, 11, ambient), first);
-    assert.notEqual(native.addVertex(...args, packNativeNormal(0, 0, 0), 11, ambient), first,
+    assert.equal(native.addVertex(...args, undefined, 0, false, false, false, 0, normal, 11, ambient), first);
+    assert.notEqual(native.addVertex(...args, undefined, 0, false, false, false, 0, packNativeNormal(0, 0, 0), 11, ambient), first,
         "a coincident native corner with a different normal cannot reuse the vertex");
-    assert.notEqual(native.addVertex(...args, normal, 11, 64 | ACTOR_NATIVE_LIGHTING_VALID), first,
+    assert.notEqual(native.addVertex(...args, undefined, 0, false, false, false, 0, normal, 11, 64 | ACTOR_NATIVE_LIGHTING_VALID), first,
         "a coincident native corner with different ambient cannot reuse the vertex");
     const world = new VertexBuffer(1, VertexBuffer.NATIVE_STRIDE);
-    world.addVertex(...args, normal);
+    world.addVertex(...args, undefined, 0, false, false, false, 0, normal);
     assert.equal(world.stride, 20);
     assert.equal(world.view.getUint32(16, true), normal, "world normals remain in their 20-byte layout");
 });

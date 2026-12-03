@@ -153,7 +153,7 @@ import { RAD_TO_RS_UNITS, computeFacingRotation } from "../../../game/utils/rota
 import { AnimationFrames } from "../../AnimationFrames";
 import { ChatheadFactory } from "../../ChatheadFactory";
 import { type DrawBackend, createDrawBackend } from "../../DrawBackend";
-import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../../DrawRange";
+import { DrawRange, NULL_DRAW_RANGE, hdSceneryPassMatches, newDrawRange } from "../../DrawRange";
 import { InteractType } from "../../InteractType";
 import { profiler } from "../../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../../PlayerChatheadFactory";
@@ -189,17 +189,23 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
+import { environmentAt } from "../environment";
 
 export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boolean): void {
-
-        const roofPlaneLimit = host.getRoofPlaneLimit();
+        const shadow = !!host.hdShadowFrustum;
+        const hd = shadow ? host.osrsClient.clientPlugins.hdSettings() : undefined;
+        const [x, z] = host.playerPosUni;
+        const roofPlaneLimit = hd?.roofShadows && environmentAt(host, x, z).allowRoofShadows !== false
+            ? 3 : host.getRoofPlaneLimit();
         const cullTile = host.getRenderCullTile();
 
-        const shadow = !!host.hdShadowFrustum;
         // Shadow casters use the light volume, including loaded off-screen maps.
-        const maps = shadow ? Array.from(host.mapManager.mapSquares.values()).filter(map =>
-            !host.mapManager.isRetainedSceneryMap(map.id) && map.canRender(host.stats.frameCount)) : host.mapManager.visibleMaps;
-        const count = shadow ? maps.length : host.mapManager.visibleMapCount;
+        const includeOffscreen = shadow && hd?.conservativeShadowCulling;
+        const maps = includeOffscreen
+            ? Array.from(host.mapManager.mapSquares.values()).filter(map =>
+                  !host.mapManager.isRetainedSceneryMap(map.id) && map.canRender(host.stats.frameCount))
+            : host.mapManager.visibleMaps;
+        const count = includeOffscreen ? maps.length : host.mapManager.visibleMapCount;
         if (count === 0) {
             if (!transparent && !shadow) {
                 host.lastLodVisibleMapCount = 0;
@@ -271,7 +277,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                 drawCall.uniform("u_worldEntityTransform", weTransform);
                 drawCall.uniform("u_worldEntityOpacity", 1.0);
 
-                host.drawWithRoofPlaneFilter(drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, isLod);
+                host.drawWithRoofPlaneFilter(drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, isLod, transparent);
 
                 const locBatch = map.getLocDrawCall(transparent, isInteract, isLod);
                 if (locBatch) {
@@ -287,7 +293,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         locBatch.drawCall,
                         locBatch.drawRanges,
                         locDrawRangePlanes,
-                        roofPlaneLimit, map, isLod,
+                        roofPlaneLimit, map, isLod, transparent,
                     );
                 }
 
@@ -305,7 +311,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         groundBatch.drawCall,
                         groundBatch.drawRanges,
                         groundDrawRangePlanes,
-                        roofPlaneLimit, map, isLod,
+                        roofPlaneLimit, map, isLod, transparent,
                         transparent ? map.getGroundItemGearTextures() : undefined,
                     );
                 }
@@ -323,7 +329,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         doorBatch.drawCall,
                         doorBatch.drawRanges,
                         doorDrawRangePlanes,
-                        roofPlaneLimit, map, isLod,
+                        roofPlaneLimit, map, isLod, transparent,
                     );
                 }
 
@@ -429,6 +435,9 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
         const lodThresholdTiles = Math.max(0, host.getFrameLodThresholdTiles() | 0);
         const renderDistanceTiles = Math.max(0, host.getFrameRenderDistanceTiles() | 0);
         const draws: { drawCall: DrawCall; drawRanges: DrawRange[]; indices: number[]; punchOnly: boolean }[] = [];
+        const hdBlendReady = (slot: number) => host.osrsClient.clientPlugins.hdAuthoredAlphaReady(host, slot);
+        let hdActive: boolean | undefined;
+        const hdEnabled = () => hdActive ??= host.osrsClient.clientPlugins.hdEnabled();
         for (let i = 0; i < count; i++) {
             const map = maps[i];
             if (!hasSunkenLocs(map.locsAnimated) || host.mapManager.worldEntityMapIds.has(map.id)) continue;
@@ -438,8 +447,11 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
                 const batch = map.getLocDrawCall(alpha, false, false);
                 if (!batch) continue;
                 const planes = map.getLocDrawRangesPlanes(alpha, false, false);
-                const indices = sunkenRangeIndices(map.locsAnimated, alpha).filter((index) =>
-                    !(roofPlaneLimit < 3 && planes && index < planes.length && planes[index] > roofPlaneLimit));
+                const indices = sunkenRangeIndices(map.locsAnimated, alpha).filter((index) => {
+                    const range = batch.drawRanges[index];
+                    return !!range && hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
+                        !(roofPlaneLimit < 3 && planes && index < planes.length && planes[index] > roofPlaneLimit);
+                });
                 if (indices.length === 0) continue;
                 if (alpha) {
                     batch.drawCall.uniform("u_roofPlaneLimit", roofPlaneLimit);

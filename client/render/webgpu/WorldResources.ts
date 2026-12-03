@@ -53,7 +53,8 @@ export interface SceneExtensionResources extends MapPipelines {
     texturesLayout: GPUBindGroupLayout;
     textureBindGroup: GPUBindGroup;
     depthTextureBindGroup?: GPUBindGroup;
-    nativeMapPipelines: MapPipelines;
+    mapPipelinesForStride(stride: number): MapPipelines;
+    refreshBindings(): void;
 }
 
 function collectWaterOverlayColors(osrsClient: OsrsClient): Map<number, WaterRgb> {
@@ -417,7 +418,15 @@ export class WorldResources {
             format: "rgba8unorm",
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
         });
-        ownedTextures.push(waterMaskPlaceholder);
+        const emptyWaterColumns = device.createTexture({
+            label: "webgpu empty water columns", size: [1, 1], format: "rgba32float",
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+        });
+        const emptyTerrainShadow = device.createTexture({
+            label: "webgpu empty terrain shadow", size: [1, 1], format: "r8unorm",
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+        });
+        ownedTextures.push(waterMaskPlaceholder, emptyWaterColumns, emptyTerrainShadow);
 
         const sampler = device.createSampler({
             addressModeU: "repeat",
@@ -473,29 +482,37 @@ export class WorldResources {
             alpha: boolean,
             mode: "base" | "extended" | "depth",
             punch: boolean,
-            native: boolean,
+            stride: number,
             extension?: WebGPUSceneExtension,
             extendedPipelineLayout?: GPUPipelineLayout,
         ): GPURenderPipeline => {
             const depth = mode === "depth";
+            const ext = mode === "base" ? undefined : extension!.shaders;
+            const attributes: GPUVertexAttribute[] = [{ shaderLocation: 0, offset: 0, format: "uint32x3" }];
+            if (stride === VertexBuffer.NATIVE_STRIDE) {
+                attributes.push(
+                    { shaderLocation: 1, offset: VertexBuffer.NATIVE_COLOR_OFFSET, format: "uint32" },
+                    { shaderLocation: 2, offset: VertexBuffer.NATIVE_NORMAL_OFFSET, format: "uint32" },
+                );
+            } else if (stride === VertexBuffer.HD_STRIDE && ext?.world.materialAttribute) {
+                attributes.push({ shaderLocation: 1, offset: VertexBuffer.AUTHORED_MATERIAL_OFFSET, format: "uint32" });
+            }
             const module = createMainShaderModule(device, {
                 alpha,
-                ext: mode === "base" ? undefined : extension!.shaders,
+                ext,
                 depth,
-                compact: !native,
+                vertexStride: stride,
             });
             return createScenePipeline(device, {
-                label: `webgpu main${alpha ? " alpha" : ""}${punch ? " punch" : ""} pipeline${mode === "base" ? "" : ` ${mode}`}${native ? " native" : ""}`,
+                label: `webgpu main${alpha ? " alpha" : ""}${punch ? " punch" : ""} pipeline${mode === "base" ? "" : ` ${mode}`}${stride === VertexBuffer.STRIDE ? "" : ` stride ${stride}`}`,
                 layout: mode === "base" ? pipelineLayout : extendedPipelineLayout!,
                 vertex: {
                     module,
                     entryPoint: depth ? MAIN_DEPTH_VERTEX_ENTRY : MAIN_VERTEX_ENTRY,
                     buffers: [
                         {
-                            arrayStride: native ? VertexBuffer.NATIVE_STRIDE : VertexBuffer.STOCK_STRIDE,
-                            attributes: native ? [{ shaderLocation: 0, offset: 0, format: "uint32x4" },
-                                { shaderLocation: 1, offset: 16, format: "uint32" }]
-                                : [{ shaderLocation: 0, offset: 0, format: "uint32x3" }],
+                            arrayStride: stride,
+                            attributes,
                         },
                     ],
                 },
@@ -539,16 +556,28 @@ export class WorldResources {
             });
         };
 
-        const mapPipelines = (native: boolean, extension?: WebGPUSceneExtension,
+        const mapPipelines = (stride: number, extension?: WebGPUSceneExtension,
             extendedPipelineLayout?: GPUPipelineLayout): MapPipelines => {
             const render = (alpha: boolean, punch = false) => createMainPipeline(
-                alpha, extension ? "extended" : "base", punch, native, extension, extendedPipelineLayout);
+                alpha, extension ? "extended" : "base", punch, stride, extension, extendedPipelineLayout);
             const depth = (alpha: boolean) => createMainPipeline(
-                alpha, "depth", false, native, extension, extendedPipelineLayout);
+                alpha, "depth", false, stride, extension, extendedPipelineLayout);
             return {
                 pipelines: [render(false), render(true)],
                 punchPipelines: [render(false, true), render(true, true)],
                 depthPipelines: extension?.shaders.depth ? [depth(false), depth(true)] : undefined,
+            };
+        };
+
+        const cacheMapPipelines = (create: (stride: number) => MapPipelines) => {
+            const byStride = new Map([[VertexBuffer.STRIDE, create(VertexBuffer.STRIDE)]]);
+            return (stride: number): MapPipelines => {
+                let pipelines = byStride.get(stride);
+                if (!pipelines) {
+                    pipelines = create(stride);
+                    byStride.set(stride, pipelines);
+                }
+                return pipelines;
             };
         };
 
@@ -567,7 +596,7 @@ export class WorldResources {
             });
             let textureGroup: GPUBindGroup | undefined;
             let depthGroup: GPUBindGroup | undefined;
-            let nativePipelines: MapPipelines | undefined;
+            const mapPipelinesForStride = cacheMapPipelines(stride => mapPipelines(stride, extension, extendedPipelineLayout));
             return {
                 extension,
                 texturesLayout,
@@ -578,9 +607,13 @@ export class WorldResources {
                     if (!extension.shaders.depth) return undefined;
                     return depthGroup ??= extendedGroup("webgpu world textures depth pass", extension.depthBindGroupEntries ?? extension.bindGroupEntries);
                 },
-                ...mapPipelines(false, extension, extendedPipelineLayout),
-                get nativeMapPipelines() {
-                    return nativePipelines ??= mapPipelines(true, extension, extendedPipelineLayout);
+                ...mapPipelinesForStride(VertexBuffer.STRIDE),
+                mapPipelinesForStride,
+                refreshBindings() {
+                    if (extension.updateBindings?.()) {
+                        textureGroup = undefined;
+                        depthGroup = undefined;
+                    }
                 },
             };
         });
@@ -590,8 +623,7 @@ export class WorldResources {
             canvasFormat,
             sceneData,
             sceneUniformBuffer,
-            baseMapPipelines: mapPipelines(false),
-            createNativeBaseMapPipelines: () => mapPipelines(true),
+            baseMapPipelines: cacheMapPipelines(mapPipelines),
             extensionResources,
             sceneBindGroup,
             worldTextureBindGroup,
@@ -599,6 +631,8 @@ export class WorldResources {
             mapTexturesLayout,
             sceneUniformsLayout: sceneLayout,
             ownedTextures,
+            emptyWaterColumns,
+            emptyTerrainShadow,
             textureArray,
             textureLayerCount: layerCount,
             textureIdIndexMap,
@@ -646,7 +680,7 @@ export class WorldResources {
         return (this.selectedExtension ?? this.extensionResources[0])?.depthPipelines;
     }
     get depthTextureBindGroup(): GPUBindGroup | undefined {
-        return (this.selectedExtension ?? this.extensionResources[0])?.depthTextureBindGroup;
+        return this.selectedExtension?.depthTextureBindGroup;
     }
     readonly sceneBindGroup: GPUBindGroup;
     /** Base group(1) bind group, also used by the base actor pipelines. */
@@ -657,6 +691,8 @@ export class WorldResources {
     /** Layouts for the per-map group(2) uniform and group(3) textures. */
     readonly mapUniformsLayout: GPUBindGroupLayout;
     readonly mapTexturesLayout: GPUBindGroupLayout;
+    readonly emptyWaterColumns: GPUTexture;
+    readonly emptyTerrainShadow: GPUTexture;
     /** Texture ids already present in the atlas (preloaded or streamed). */
     readonly loadedTextureIds: Set<number>;
 
@@ -664,8 +700,7 @@ export class WorldResources {
     private readonly sceneUniformBuffer: GPUBuffer;
     private readonly basePipelines: [GPURenderPipeline, GPURenderPipeline];
     private readonly basePunchPipelines: [GPURenderPipeline, GPURenderPipeline];
-    private readonly createNativeBaseMapPipelines: () => MapPipelines;
-    private nativeBaseMapPipelines?: MapPipelines;
+    private readonly baseMapPipelines: (stride: number) => MapPipelines;
     private readonly ownedTextures: GPUTexture[];
     private readonly textureArray: GPUTexture;
     private readonly textureLayerCount: number;
@@ -677,8 +712,7 @@ export class WorldResources {
         canvasFormat: GPUTextureFormat;
         sceneData: Float32Array;
         sceneUniformBuffer: GPUBuffer;
-        baseMapPipelines: MapPipelines;
-        createNativeBaseMapPipelines: () => MapPipelines;
+        baseMapPipelines: (stride: number) => MapPipelines;
         extensionResources: SceneExtensionResources[];
         sceneBindGroup: GPUBindGroup;
         worldTextureBindGroup: GPUBindGroup;
@@ -686,6 +720,8 @@ export class WorldResources {
         mapTexturesLayout: GPUBindGroupLayout;
         sceneUniformsLayout: GPUBindGroupLayout;
         ownedTextures: GPUTexture[];
+        emptyWaterColumns: GPUTexture;
+        emptyTerrainShadow: GPUTexture;
         textureArray: GPUTexture;
         textureLayerCount: number;
         textureIdIndexMap: Map<number, number>;
@@ -695,9 +731,10 @@ export class WorldResources {
         this.canvasFormat = parts.canvasFormat;
         this.sceneData = parts.sceneData;
         this.sceneUniformBuffer = parts.sceneUniformBuffer;
-        this.basePipelines = parts.baseMapPipelines.pipelines;
-        this.basePunchPipelines = parts.baseMapPipelines.punchPipelines;
-        this.createNativeBaseMapPipelines = parts.createNativeBaseMapPipelines;
+        this.baseMapPipelines = parts.baseMapPipelines;
+        const basePipelines = this.baseMapPipelines(VertexBuffer.STRIDE);
+        this.basePipelines = basePipelines.pipelines;
+        this.basePunchPipelines = basePipelines.punchPipelines;
         this.punchPipelines = this.basePunchPipelines;
         [this.opaquePipeline, this.alphaPipeline] = this.basePipelines;
         this.extensionResources = parts.extensionResources;
@@ -708,6 +745,8 @@ export class WorldResources {
         this.mapTexturesLayout = parts.mapTexturesLayout;
         this.sceneUniformsLayout = parts.sceneUniformsLayout;
         this.ownedTextures = parts.ownedTextures;
+        this.emptyWaterColumns = parts.emptyWaterColumns;
+        this.emptyTerrainShadow = parts.emptyTerrainShadow;
         this.textureArray = parts.textureArray;
         this.textureLayerCount = parts.textureLayerCount;
         this.textureIdIndexMap = parts.textureIdIndexMap;
@@ -747,6 +786,7 @@ export class WorldResources {
         const selected = active === false ? undefined
             : this.extensionResources.find(resource => resource.extension.isActive())
                 ?? (active === true ? this.extensionResources[0] : undefined);
+        selected?.refreshBindings();
         this.selectedExtension = selected;
         this.extensionActive = !!selected;
         this.underwaterActive = !!selected?.extension.underwaterEnabled?.();
@@ -759,19 +799,15 @@ export class WorldResources {
         this.mapWorldTextureBindGroup = selected?.textureBindGroup ?? this.worldTextureBindGroup;
     }
 
-    /** Native and compact groups coexist until a visual-cache change finishes rebuilding maps. */
-    nativeSceneryPipeline(alpha: boolean, mode?: "color" | "punch"): GPURenderPipeline;
-    nativeSceneryPipeline(alpha: boolean, mode: "depth"): GPURenderPipeline | undefined;
-    nativeSceneryPipeline(alpha: boolean, mode: "color" | "punch" | "depth" = "color"): GPURenderPipeline | undefined {
+    /** Resident map batches can retain their previous format while new geometry loads. */
+    mapPipeline(stride: number, alpha: boolean, depth = false, punch = false): GPURenderPipeline | undefined {
         const index = alpha ? 1 : 0;
-        if (mode === "depth") {
-            const selected = this.selectedExtension ?? this.extensionResources[0];
-            return selected?.nativeMapPipelines.depthPipelines?.[index];
+        if (depth) return this.selectedExtension?.mapPipelinesForStride(stride).depthPipelines?.[index];
+        if (stride === VertexBuffer.STRIDE) {
+            return punch ? this.punchPipelines[index] : alpha ? this.alphaPipeline : this.opaquePipeline;
         }
-        const pipelines = this.selectedExtension?.nativeMapPipelines
-            ?? (this.nativeBaseMapPipelines ??= this.createNativeBaseMapPipelines());
-        const pipeline = mode === "punch" ? pipelines.punchPipelines[index] : pipelines.pipelines[index];
-        return withSampleCount(pipeline, this.sampleCount);
+        const pipelines = this.selectedExtension?.mapPipelinesForStride(stride) ?? this.baseMapPipelines(stride);
+        return withSampleCount((punch ? pipelines.punchPipelines : pipelines.pipelines)[index], this.sampleCount);
     }
 
     destroy(): void {

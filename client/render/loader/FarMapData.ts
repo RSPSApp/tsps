@@ -1,15 +1,20 @@
 import type { DrawRange } from "../DrawRange";
-import type { LocGeometryData, SdMapData } from "./SdMapData";
 import { VertexBuffer } from "../buffer/VertexBuffer";
+import type { LocGeometryData, SdMapData } from "./SdMapData";
 
 /** Retain only vertices and indices addressed by the far draw lists. Offsets are byte offsets. */
 export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
-    lists: readonly DrawRange[][], stride = VertexBuffer.STOCK_STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
+    lists: readonly DrawRange[][], stride = VertexBuffer.STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
     const sourceVertices: number[] = [], packedIndices: number[] = [];
     const remap = new Map<number, number>();
+    const blendedOffsets = new Map<string, number>();
     const ranges = lists.map(list => list.map(range => {
-        const next = Object.assign([packedIndices.length * 4, range[1], range[2]], range) as DrawRange;
-        next[0] = packedIndices.length * 4;
+        const next = Object.assign([0, range[1], range[2]], range) as DrawRange;
+        const key = range.hdBlendSlot === undefined ? undefined : `${range[0]}:${range[1]}`;
+        const previous = key === undefined ? undefined : blendedOffsets.get(key);
+        next[0] = previous ?? packedIndices.length * 4;
+        if (previous !== undefined) return next;
+        if (key !== undefined) blendedOffsets.set(key, next[0]);
         for (let i = range[0] / 4; i < range[0] / 4 + range[1]; i++) {
             const source = indices[i];
             let target = remap.get(source);

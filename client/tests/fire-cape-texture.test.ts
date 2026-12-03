@@ -227,7 +227,7 @@ test("visible gear uploads mip levels without rebuilding the world atlas", async
     const planes = Uint8Array.of(1);
     const draw = (roofPlaneLimit: number) => {
         GearVisualRegistry.setTime(time);
-        drawWithRoofPlaneFilter(host, {} as any, range, planes, roofPlaneLimit, undefined, false, texturesByOffset);
+        drawWithRoofPlaneFilter(host, {} as any, range, planes, roofPlaneLimit, undefined, false, true, texturesByOffset);
     };
     for (; time < 10000; time += 16) {
         draw(1);

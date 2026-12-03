@@ -112,7 +112,7 @@ function fixture() {
     ]);
     const builder = new SceneBuilder(cacheInfo, mapFileLoader as unknown as MapFileLoader, new DatTypeLoader([baseUnderlay]),
         new DatTypeLoader([makeOverlay(0, 0x827b53), makeOverlay(1, 0x996342, 77), cutout]), new DatTypeLoader([plainLoc, decoration]),
-        { textureLoader, getModel } as unknown as LocModelLoader, new Map(), appearance, undefined, (_x, _y, original) => {
+        { textureLoader, getModel, getModelAnimated: () => undefined } as unknown as LocModelLoader, new Map(), appearance, undefined, (_x, _y, original) => {
             assert.equal(original, originalLocs);
             return [painted, edited, solidFloor, missingFloor].map(position => ({ id: 1, position, rotation: 1 }));
         });

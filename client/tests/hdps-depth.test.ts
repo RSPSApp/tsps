@@ -70,13 +70,13 @@ test("imported raw priorities survive the actual factory, mixed merge, lighting,
 
 test("the depth carrier preserves fractional coordinates and ordinary actor bytes", () => {
     const plain = new VertexBuffer(1, 20, "actor"), native = new VertexBuffer(1, 20, "actor");
-    const args = [1.25, -2.5, 3.75, 1234, 255, 0, 0, -1, false, 7, true, 0x10203040, 0] as const;
-    plain.addVertex(...args); native.addVertex(...args, 11);
+    const args = [1.25, -2.5, 3.75, 1234, 255, 0, 0, -1, false, 7, true, 0x10203040] as const;
+    plain.addVertex(...args); native.addVertex(...args, undefined, 0, false, false, false, 0, 0, 11);
     assert.deepEqual(plain.byteArray().subarray(0, 8), native.byteArray().subarray(0, 8));
     assert.equal(plain.view.getUint32(16, true) >>> 30, 0);
     assert.equal(native.view.getUint32(16, true) & 0x3fffffff, plain.view.getUint32(16, true));
     assert.equal(native.view.getUint32(16, true) >>> 30, 3);
-    assert.throws(() => new VertexBuffer(1, 20, "actor").addVertex(...args, 16), /depth priority/);
+    assert.throws(() => new VertexBuffer(1, 20, "actor").addVertex(...args, undefined, 0, false, false, false, 0, 0, 16), /depth priority/);
 });
 
 function productionDepth(source: string): (clipZ: number, viewZ: number, priority: number, projectionTranslation: number) => number {

@@ -77,7 +77,9 @@ const resourceDevice: any = {
     createBuffer: () => ({ destroy() {} }),
     createBindGroup(descriptor: any) { groups.push(descriptor); return descriptor; },
 };
-const world = { mapTexturesLayout: {}, mapUniformsLayout: {} };
+const emptyWaterColumns = { createView: () => "shared empty water columns" };
+const emptyTerrainShadow = { createView: () => "shared empty terrain shadow" };
+const world = { mapTexturesLayout: {}, mapUniformsLayout: {}, emptyWaterColumns, emptyTerrainShadow };
 const resources = new GroundItemMeshes({ ...renderer, world } as any, resourceDevice) as any;
 resources.createMapResources(getMapSquareId(50, 50), { mapX: 50, mapY: 50, borderSize: 0 }, {
     vertices: new Uint8Array(0), indices: new Int32Array(0), modelTextureData: new Uint16Array(0),
@@ -85,8 +87,12 @@ resources.createMapResources(getMapSquareId(50, 50), { mapX: 50, mapY: 50, borde
 });
 for (const group of groups.filter(group => group.layout === world.mapTexturesLayout)) {
     assert.deepEqual(group.entries.map((entry: any) => entry.binding), Object.values(MAP_TEXTURE_BINDINGS));
+    assert.equal(group.entries.find((entry: any) => entry.binding === MAP_TEXTURE_BINDINGS.waterColumns).resource,
+        emptyWaterColumns.createView());
+    assert.equal(group.entries.find((entry: any) => entry.binding === MAP_TEXTURE_BINDINGS.terrainShadow).resource,
+        emptyTerrainShadow.createView());
 }
 assert.equal(groups.filter(group => group.layout === world.mapTexturesLayout).length, 2);
-assert.ok(textures.some(texture => texture.descriptor.format === "rgba32float"));
+assert.ok(!textures.some(texture => texture.descriptor.format === "rgba32float"));
 
 console.log("webgpu-deck-ground-items: ok");

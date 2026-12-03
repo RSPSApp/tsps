@@ -873,6 +873,11 @@ export class WidgetsOverlay implements Overlay {
 
         // A plugin may supply an alternate gameframe (e.g. the classic 317 frame).
         const plugins = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins;
+        const uiScalingMode = plugins?.hdSettings?.()?.uiScalingMode ?? "HYBRID";
+        if (this.glRenderer.setUiScalingMode(uiScalingMode)) {
+            this.hasPresentedFrame = false;
+            this.rootSetChanged = true;
+        }
         const gameFrame = plugins?.activeGameFrame?.();
         const widgetAppearance = plugins?.widgetAppearance?.();
         const spriteRevision = spriteOverrideRevision();

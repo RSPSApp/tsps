@@ -20,6 +20,7 @@ import {
 } from "picogl";
 
 import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { resolveLiveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import {
     getClientCycle,
     getCurrentTick,
@@ -177,6 +178,7 @@ import {
     DynamicNpcAnimLoader,
     DynamicNpcFrameGeometry,
     DynamicNpcSequenceMeta,
+    type NpcFrameRequest,
 } from "../../npc/DynamicNpcAnimLoader";
 import { PlayerRenderer } from "../../player/PlayerRenderer";
 import { ProjectileManager } from "../../projectiles/ProjectileManager";
@@ -416,9 +418,22 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
     
 }
 
+export function resolveRenderNpcFrameGeometry(
+    host: WebGLOsrsRendererHost,
+    request: NpcFrameRequest,
+    fallbackToBase = request[6] !== undefined,
+): DynamicNpcFrameGeometry | undefined {
+    const loader = host.dynamicNpcAnimLoader;
+    const [npcTypeId, , , , , , faceProfile] = request;
+    const pose = usesNpcPriorityPass(npcTypeId) ? undefined : host.npcPoseRenderer?.resolve(request);
+    return pose ?? loader?.getFrameGeometry(...request)
+        ?? (fallbackToBase ? loader?.getBaseGeometry(npcTypeId, faceProfile) : undefined);
+}
+
 export function resolveUnbatchedNpcGeometry(
         host: WebGLOsrsRendererHost,
         ecsId: number,
+        map?: WebGLMapSquare,
     ): DynamicNpcFrameGeometry | undefined {
 
         const loader = host.dynamicNpcAnimLoader;
@@ -446,28 +461,24 @@ export function resolveUnbatchedNpcGeometry(
             overlaySeqId >= 0 ? ecs.getMovementFrameIndex?.(ecsId) | 0 : -1;
 
         let geometry: DynamicNpcFrameGeometry | undefined;
+        let faceProfile: number | undefined;
         try {
+            if (map) faceProfile = resolveLiveNpcFaceProfile(loader, host, map, ecsId);
             if (renderSeqId >= 0) {
-                geometry = (!usesNpcPriorityPass(npcTypeId) ? host.npcPoseRenderer?.resolve([
+                const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [
                     npcTypeId, renderSeqId, frameId, overlaySeqId, overlayFrameId,
-                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId),
-                ]) : undefined) ?? loader.getFrameGeometry(
-                    npcTypeId,
-                    renderSeqId,
-                    frameId,
-                    overlaySeqId,
-                    overlayFrameId,
-                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId),
-                );
+                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId), faceProfile,
+                ];
+                geometry = resolveRenderNpcFrameGeometry(host, request, false);
             }
             const hasGraphics =
                 !!geometry &&
                 ((geometry.opaqueVertices.length > 0 && geometry.opaqueIndices.length > 0) ||
                     (geometry.alphaVertices.length > 0 && geometry.alphaIndices.length > 0));
-            if (!hasGraphics) geometry = loader.getBaseGeometry(npcTypeId);
+            if (!hasGraphics) geometry = loader.getBaseGeometry(npcTypeId, faceProfile);
         } catch {
             try {
-                geometry = loader.getBaseGeometry(npcTypeId);
+                geometry = loader.getBaseGeometry(npcTypeId, faceProfile);
             } catch {
                 geometry = undefined;
             }

@@ -20,6 +20,7 @@ export class ModelData extends Entity {
     version: number;
     /** Optional authored version, independent of the decoder layout; -1 is the legacy coordinate system. */
     sourceVersion = -1;
+    hdUvOrientation = 0;
 
     verticesCount: number;
     usedVertexCount: number;
@@ -2191,6 +2192,7 @@ export class ModelData extends Entity {
         this.sourceVersion = model.sourceVersion;
         this.verticesCount = model.verticesCount;
         this.usedVertexCount = model.usedVertexCount;
+        this.hdUvOrientation = model.hdUvOrientation;
         this.faceCount = model.faceCount;
         this.textureFaceCount = model.textureFaceCount;
 
@@ -2290,6 +2292,7 @@ export class ModelData extends Entity {
 
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -2384,6 +2387,7 @@ export class ModelData extends Entity {
         model.sourceVersion = this.sourceVersion;
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -3109,6 +3113,7 @@ export class ModelData extends Entity {
         this.computeAnimationTables();
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.verticesX = this.verticesX;
         model.verticesY = this.verticesY;
         model.verticesZ = this.verticesZ;
@@ -3117,6 +3122,7 @@ export class ModelData extends Entity {
         model.indices1 = this.indices1;
         model.indices2 = this.indices2;
         model.indices3 = this.indices3;
+        model.faceRenderTypes = this.faceRenderTypes;
         model.faceRenderPriorities = this.faceRenderPriorities;
         model.faceDepthPriorities = this.faceDepthPriorities;
         model.faceAlphas = this.faceAlphas;

@@ -72,6 +72,9 @@ Matches the WebGL `main`/`mainAlpha` programs. Changes here need both a shader a
 | 3 | 0 | `u_modelInfoTexture` | `texture_2d<u32>`, `rgba16uint` |
 | 3 | 1 | `u_heightMap` (per map) | `texture_2d_array<i32>`, `r16sint` |
 | 3 | 2 | `u_waterMask` (per map) | `texture_2d_array<f32>`, `rgba8unorm` |
+| 3 | 3 | `u_mapGroundMaterial` (117 HD) | `texture_2d_array<u32>`, `rgba8uint` |
+| 3 | 4 | HDPS water columns | `texture_2d<f32>`, `rgba32float` |
+| 3 | 5 | HDPS terrain shadow | `texture_2d<f32>`, `r8unorm` |
 
 Chrome's WebGPU adapter caps `maxBindGroups` at 4, so a scene extension extends group(1) instead
 of taking a fifth bind group: its pipelines use an extended group(1) layout, and
@@ -112,8 +115,11 @@ of taking a fifth bind group: its pipelines use an extended group(1) layout, and
 | 88 | `u_drawId: u32` (the draw-range index, replaces WebGL `u_drawIdOverride`) |
 | 92 | `u_isWorldEntity: u32` (`u_worldEntityTransform != identity` in WebGL) |
 
-Vertex layout is identical to WebGL: attribute 0 = `uint32x3` at offset 0, stride 12, integer
-(`a_vertex`), indices `uint32`. `instance_index` replaces `gl_InstanceID`. `DrawRange[0]` is a
+World vertices start with three packed `uint32` words at offset 0. Stock maps use a
+12-byte stride. 117 HD maps use 16 bytes and place the material and UV word at offset 12.
+HDPS maps use 20 bytes with color and ambient lighting at offset 12 and the native normal
+at offset 16. Each resident draw batch selects a pipeline for its stride.
+`instance_index` replaces `gl_InstanceID`. `DrawRange[0]` is a
 byte offset into the index buffer; WebGPU `drawIndexed` needs `DrawRange[0] / 4` as its
 first-index. Clip space differs (GL z ∈ [-w, w], WebGPU z ∈ [0, w]) so the vertex shader remaps
 `z = (z + w) * 0.5` before output.
@@ -176,8 +182,8 @@ Scope is the pass `renderOpaquePass` + `renderTransparentPass` covers for terrai
 - Not in this stage: static per-map NPC frame baking (WebGPU map streaming loads with
   `loadNpcs: false`), instances/world entities, first-person arms, actor frame sounds.
 - Exit met: players, NPCs, GFX and projectiles visible at correct scale and positions under
-  `?renderer=webgpu`, validation-clean. Note: vertex stride differs per pipeline (16 bytes for
-  NPC/player, 12 for GFX/projectile) — keep this in mind when adding actor geometry.
+  `?renderer=webgpu`, validation-clean. Actors share a 32-byte stride. The native normal, ambient and flags,
+  and 117 HD material and UV words are at offsets 20, 24, and 28.
 
 ### Stage 4 — in-world overlays (done)
 

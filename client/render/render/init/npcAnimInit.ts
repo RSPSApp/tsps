@@ -254,6 +254,8 @@ export function initDynamicNpcAnimLoader(host: WebGLOsrsRendererHost, ): void {
                 host.osrsClient.seqFrameLoader,
                 host.osrsClient.skeletalSeqLoader,
                 host.osrsClient.varManager,
+                undefined,
+                () => host.osrsClient.clientPlugins.hdSettings?.(),
             );
             host.dynamicNpcAnimLoader.setTextureIdIndexMap(host.textureIdIndexMap);
             host.npcPoseRenderer = new WebGLNpcPoses(host, host.dynamicNpcAnimLoader);

@@ -2,33 +2,39 @@ import { Model } from "../../rs/model/Model";
 import { Hasher } from "../../common/utils/Hasher";
 import { DataBuffer } from "../../game/buffer/DataBuffer";
 
-export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model): number {
-    const textureIds =
-        (model.faceTextures && new Int32Array(model.faceTextures)) || new Int32Array(0);
-
+export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, authoredUvs = false): number {
     const datas = [
         model.faceColors ?? new Uint16Array(0),
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
+        model.faceAlphas,
         model.verticesX,
         model.verticesY,
         model.verticesZ,
-        textureIds,
+        model.faceTextures,
         model.nativeLighting?.normals ?? new Uint32Array(0),
         model.nativeLighting?.ambient ?? new Uint8Array(0),
         model.faceDepthPriorities ?? new Int8Array(0),
     ];
-    let dataLength = 0;
+    if (authoredUvs) {
+        const uvs = model.uvs;
+        // Retain fractional UV coordinates when adding them to the integer key.
+        const uvBits = uvs && new Int32Array(uvs.buffer, uvs.byteOffset, uvs.length);
+        datas.push(model.indices1, model.indices2, model.indices3, model.textureCoords, uvBits);
+    }
+    let dataLength = authoredUvs ? 1 : 0;
     for (const data of datas) {
-        dataLength += data.length;
+        dataLength += data?.length ?? 0;
     }
 
     const stockActorLighting = model.nativeLighting?.trackActorPose === true;
     modelHashBuf.ensureSize(dataLength + Number(stockActorLighting));
 
-    let modelDataOffset = 0;
+    let modelDataOffset = authoredUvs ? 1 : 0;
+    if (authoredUvs) modelHashBuf.ints[0] = model.hdUvOrientation;
     for (const data of datas) {
+        if (!data) continue;
         modelHashBuf.ints.set(data, modelDataOffset);
         modelDataOffset += data.length;
     }
@@ -60,6 +66,7 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         model.faceRenderPriorities,
         model.faceRenderLayers,
         model.faceTextures,
+        model.textureCoords,
         model.nativeLighting?.normals,
         model.nativeLighting?.ambient,
         model.faceDepthPriorities,
@@ -67,9 +74,10 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
     let length = model.uvs?.length ?? 0;
     for (const data of ints) length += data?.length ?? 0;
     const stockActorLighting = model.nativeLighting?.trackActorPose === true;
-    modelHashBuf.ensureSize(length + ints.length + Number(stockActorLighting));
+    modelHashBuf.ensureSize(length + ints.length + 1 + Number(stockActorLighting));
 
     let offset = 0;
+    modelHashBuf.ints[offset++] = model.hdUvOrientation;
     for (const data of ints) {
         // Each array's length leads it, so equal bytes split differently don't collide.
         modelHashBuf.ints[offset++] = data ? data.length : -1;

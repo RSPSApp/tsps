@@ -25,6 +25,7 @@ test("WebGL underwater refresh replaces map columns and releases every geometry 
         return value;
     };
     const app = {
+        gl: { vertexAttribI4ui() {} },
         createTexture2D: () => resource(),
         createInterleavedBuffer: (_stride: number, data: Uint8Array) => resource(data.byteLength),
         createIndexBuffer: (_type: number, data: Uint32Array) => resource(data.byteLength),

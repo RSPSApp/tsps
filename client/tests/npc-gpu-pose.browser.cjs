@@ -39,7 +39,14 @@ async function probe(cases, codes, sceneUniformBytes) {
             const info = await module.getCompilationInfo();
             if (info.messages.some(m => m.type === 'error'))
                 throw Error(info.messages.map(m => m.message).join(';'));
-            const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: entry, buffers: [{ arrayStride: test.stride, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32x4' }, { shaderLocation: 3, offset: 16, format: 'uint32' }, { shaderLocation: 4, offset: 20, format: 'uint32' }, { shaderLocation: 5, offset: 24, format: 'uint32' }] }, { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: 'uint32' }] }] }, fragment: { module, entryPoint: 'fs_probe', targets: [{ format: 'rgba32float' }] }, primitive: { topology: 'point-list' } });
+            const attributes = [
+                { shaderLocation: 0, offset: 0, format: 'uint32x4' },
+                { shaderLocation: 3, offset: 16, format: 'uint32' },
+            ];
+            if (signature.includes('a_nativeNormal')) attributes.push({ shaderLocation: 4, offset: test.nativeNormalOffset, format: 'uint32' });
+            if (signature.includes('a_nativeAmbientFlags')) attributes.push({ shaderLocation: 5, offset: test.nativeAmbientFlagsOffset, format: 'uint32' });
+            if (signature.includes('a_hdMaterial')) attributes.push({ shaderLocation: 7, offset: test.authoredOffset, format: 'uint32' });
+            const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: entry, buffers: [{ arrayStride: test.stride, attributes }, { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: 'uint32' }] }] }, fragment: { module, entryPoint: 'fs_probe', targets: [{ format: 'rgba32float' }] }, primitive: { topology: 'point-list' } });
             const scene = buffer(new Uint8Array(sceneUniformBytes), GPUBufferUsage.UNIFORM), rows = buffer(new Uint8Array(128), GPUBufferUsage.STORAGE), vbo = buffer(vertices, GPUBufferUsage.VERTEX), lbo = buffer(labels, GPUBufferUsage.VERTEX);
             const actor = device.createTexture({ size: [16, 1], format: 'rgba16uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
             device.queue.writeTexture({ texture: actor }, new Uint8Array(128), { bytesPerRow: 128 }, [16, 1]);
@@ -84,7 +91,28 @@ async function probe(cases, codes, sceneUniformBytes) {
     const out = cp.execFileSync(process.execPath, [root + '/client/node_modules/tsx/dist/cli.mjs', root + '/client/tests/npc-gpu-pose.test.ts'], { env: { ...process.env, NPC_GPU_CAPTURE: '1' }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     const cases = JSON.parse(out.split('\n').find(x => x.startsWith('NPC_GPU_CAPTURE=')).slice(16));
     assert.equal(cases.length, 4, 'Capture scaled and unscaled idle/walk NPC meshes');
-    const bundled = esbuild.buildSync({ stdin: { contents: `import {createActorShaderModule} from '${root}/client/render/webgpu/shaders/actor.wgsl.ts';import {HD_SCENE_SHADERS} from '${root}/client/game/plugins/hd/webgpu/hdSceneShaders.ts';const d={createShaderModule:(x:any)=>x};export { SCENE_UNIFORM_BYTES } from '${root}/client/render/webgpu/bindings.ts';export const codes={scene:createActorShaderModule(d as any,{alpha:false}).code,alpha:createActorShaderModule(d as any,{alpha:true}).code,hd:createActorShaderModule(d as any,{alpha:false,ext:HD_SCENE_SHADERS}).code,hdAlpha:createActorShaderModule(d as any,{alpha:true,ext:HD_SCENE_SHADERS}).code,depth:createActorShaderModule(d as any,{alpha:false,ext:HD_SCENE_SHADERS,depth:true}).code,depthAlpha:createActorShaderModule(d as any,{alpha:true,ext:HD_SCENE_SHADERS,depth:true}).code};`, loader: 'ts', resolveDir: root }, bundle: true, format: 'cjs', write: false }).outputFiles[0].text;
+    const sources = `
+        import { createActorShaderModule } from './client/render/webgpu/shaders/actor.wgsl';
+        import { HD_SCENE_SHADERS } from './client/game/plugins/hd/webgpu/hdSceneShaders';
+        import { HDPS_SCENE_SHADERS } from './client/game/plugins/hdps/src/HdpsShader';
+        export { SCENE_UNIFORM_BYTES } from './client/render/webgpu/bindings';
+
+        const device = { createShaderModule: (options: any) => options };
+        const build = (alpha: boolean, ext?: typeof HD_SCENE_SHADERS, depth = false) =>
+            createActorShaderModule(device as any, { alpha, ext, depth }).code;
+        export const codes = {
+            scene: build(false),
+            alpha: build(true),
+            hd: build(false, HD_SCENE_SHADERS),
+            hdAlpha: build(true, HD_SCENE_SHADERS),
+            depth: build(false, HD_SCENE_SHADERS, true),
+            depthAlpha: build(true, HD_SCENE_SHADERS, true),
+            hdps: build(false, HDPS_SCENE_SHADERS),
+            hdpsAlpha: build(true, HDPS_SCENE_SHADERS),
+        };
+    `;
+    const bundled = esbuild.buildSync({ stdin: { contents: sources, loader: 'ts', resolveDir: root },
+        bundle: true, format: 'cjs', write: false }).outputFiles[0].text;
     const module = { exports: {} };
     new Function('module', 'exports', bundled)(module, module.exports);
     const codes = module.exports.codes;

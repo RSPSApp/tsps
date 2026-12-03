@@ -10,7 +10,9 @@ test("identical NPC appearances share posed geometry without sharing their ident
     const base = {
         modelIds: [100], widthScale: 128, heightScale: 128, ambient: 0, contrast: 0,
     };
-    for (let id = 1; id <= 59; id++) {
+    // Keep the synthetic identities outside the authored HD override tables.
+    const firstId = 100_001;
+    for (let id = firstId; id < firstId + 59; id++) {
         types.set(id, { ...base, id, modelIds: [100 + id % 5] });
     }
     const seq = new SeqType(1, { game: "oldschool", revision: 241 } as any);
@@ -43,15 +45,15 @@ test("identical NPC appearances share posed geometry without sharing their ident
     const poses = Array.from(types.keys(), (id) => loader.getFrameGeometry(id, 1, 0)!);
     assert.equal(loader.getStats().geometryEntries, 5, "59 types only pack five identical poses");
     for (let i = 0; i < poses.length; i++) {
-        assert.equal(poses[i].npcTypeId, i + 1, "NPC IDs remain distinct");
+        assert.equal(poses[i].npcTypeId, firstId + i, "NPC IDs remain distinct");
         assert.ok(poses[i].opaqueIndices.length > 0);
         if (i >= 5) {
             assert.equal(poses[i].key, poses[i - 5].key, "GPU buffers can share the same key");
             assert.equal(poses[i].opaqueVertices, poses[i - 5].opaqueVertices);
         }
     }
-    assert.notEqual(loader.getFrameGeometry(1, 1, 1)!.key, poses[0].key, "frames remain distinct");
-    assert.notEqual(loader.getFrameGeometry(1, 1, 0, 2, 1)!.key, poses[0].key, "overlay poses remain distinct");
+    assert.notEqual(loader.getFrameGeometry(firstId, 1, 1)!.key, poses[0].key, "frames remain distinct");
+    assert.notEqual(loader.getFrameGeometry(firstId, 1, 0, 2, 1)!.key, poses[0].key, "overlay poses remain distinct");
 
     for (const changes of [
         { modelIds: [999] }, { widthScale: 140 }, { heightScale: 140 },
@@ -59,15 +61,15 @@ test("identical NPC appearances share posed geometry without sharing their ident
         { recolorFrom: [100], recolorTo: [200] },
         { retextureFrom: [1], retextureTo: [2] },
     ]) {
-        const id = types.size + 1;
-        types.set(id, { ...types.get(1), ...changes, id });
+        const id = firstId + types.size;
+        types.set(id, { ...types.get(firstId), ...changes, id });
         assert.notEqual(loader.getFrameGeometry(id, 1, 0)!.key, poses[0].key,
             "different models, scales, lighting and recolors must not share a pose");
     }
-    const baseA = loader.getBaseGeometry(1)!;
-    const baseB = loader.getBaseGeometry(6)!;
+    const baseA = loader.getBaseGeometry(firstId)!;
+    const baseB = loader.getBaseGeometry(firstId + 5)!;
     assert.equal(baseA.opaqueVertices, baseB.opaqueVertices);
-    assert.equal(baseB.npcTypeId, 6);
+    assert.equal(baseB.npcTypeId, firstId + 5);
     loader.clear();
     assert.equal(loader.getStats().geometryEntries, 0);
 });

@@ -27,8 +27,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 19: native cutouts write depth and authored paint preserves below-floor openings.
  * 20: preserve shaped openings and store compact-cache face provenance.
  * 34: use separate stock and HDPS world vertex layouts.
+ * 35: distinguish stock, 117 HD and HDPS world layouts and store both actor formats in a single vertex.
  */
-export const CACHE_FORMAT = 34;
+export const CACHE_FORMAT = 35;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -121,6 +122,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.loadNpcs,
         input.smoothTerrain,
         input.minimizeDrawCalls,
+        ...(input.hdMaterials ? ["hdMaterials"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),

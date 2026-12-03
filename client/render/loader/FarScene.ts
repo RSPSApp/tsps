@@ -2,19 +2,29 @@ import { Model } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
 import { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { getBridgeLinkedBelow, isBridgeSurfaceTile } from "../../game/scene/BridgeTiles";
+import { TILE_FLAG_FORCE_LOWEST_PLANE } from "../../game/scene/TileRenderFlags";
 import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import type { SceneBuffer } from "../buffer/SceneBuffer";
 
 export const SCENERY_CHUNK_SIZE = 8;
 
-export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number, blendOnly = false): void {
-    if (level === 0 && (scene.tileRenderFlags[1][x][y] & 8) !== 0) {
-        const upper = scene.tiles[1][x][y];
-        if (upper) buffer.addTerrainTile(upper, offset, offset, blendOnly);
+export function getForcedGroundTerrainTile(scene: Scene, level: number, x: number, y: number) {
+    if (level === 0 && (scene.tileRenderFlags[1][x][y] & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0) {
+        return scene.tiles[1][x][y];
     }
+}
+
+export function getRenderableTerrainTile(scene: Scene, level: number, x: number, y: number, maxLevel: number) {
     const tile = scene.tiles[level][x][y];
-    if (!tile || tile.skipRender || !scene.isPlayerLevel(level, x, y, maxLevel)) return;
-    if (level === 1 && (scene.tileRenderFlags[1][x][y] & 8) !== 0) return;
+    if (level === 1 && (scene.tileRenderFlags[1][x][y] & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0) return;
+    if (tile && !tile.skipRender && scene.isPlayerLevel(level, x, y, maxLevel)) return tile;
+}
+
+export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number, blendOnly = false): void {
+    const forcedGround = getForcedGroundTerrainTile(scene, level, x, y);
+    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blendOnly);
+    const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
+    if (!tile) return;
     buffer.addTerrainTile(tile, offset, offset, blendOnly);
     if (level === 0) {
         const linked = getBridgeLinkedBelow(tile);

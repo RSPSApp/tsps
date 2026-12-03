@@ -53,7 +53,7 @@ test("PicoGL actor integer attributes read native lighting without changing the 
     const packed = new VertexBuffer(2, ACTOR_VERTEX_STRIDE, "actor");
     const values = [[0x11223344, 173 | ACTOR_NATIVE_LIGHTING_VALID], [0x55667788, 41 | ACTOR_NATIVE_LIGHTING_VALID]];
     for (const [normal, ambient] of values) packed.addVertex(1.25, -2.5, 3.75, 1234, 255, 0, 0, -1,
-        false, 11, false, 0xabc, normal, 11, ambient);
+        false, 11, false, 0xabc, undefined, 0, false, false, false, 0xfedcba98, normal, 11, ambient);
     const bytes = packed.byteArray();
     const f = fixture(), buffer = f.buffer(bytes), array = f.app.createVertexArray();
     bindActorVertexBuffer(array as any, buffer as any);
@@ -61,14 +61,15 @@ test("PicoGL actor integer attributes read native lighting without changing the 
     const read = (location: number, vertex: number) => {
         const entry = attributes.get(location)!;
         assert.equal(entry.integer, true);
-        assert.equal(entry.stride, 28);
+        assert.equal(entry.stride, ACTOR_VERTEX_STRIDE);
         return new DataView(entry.buffer.bytes.buffer, entry.buffer.bytes.byteOffset).getUint32(vertex * entry.stride + entry.offset, true);
     };
     for (let i = 0; i < values.length; i++) {
+        assert.equal(read(VertexBuffer.AUTHORED_MATERIAL_LOCATION, i), 0xfedcba98);
         assert.equal(read(4, i), values[i][0]);
         assert.equal(read(5, i), values[i][1]);
         assert.equal(read(3, i) >>> 30, 3, "fraction word still contains native depth priority flags");
-        assert.equal(read(0, i), new DataView(bytes.buffer, bytes.byteOffset).getUint32(i * 28, true));
+        assert.equal(read(0, i), new DataView(bytes.buffer, bytes.byteOffset).getUint32(i * ACTOR_VERTEX_STRIDE, true));
     }
     assert.equal(attributes.get(0)!.size, 4);
     assert.equal(array.numElements, 2);
@@ -85,7 +86,7 @@ test("growing either player vertex buffer rebinds every actor attribute before r
         const old = f.buffer(ACTOR_VERTEX_STRIDE), array = f.app.createVertexArray();
         bindActorVertexBuffer(array as any, old as any);
         old.delete = () => {
-            for (const location of [0, 3, 4, 5]) assert.notEqual(f.attributes(array).get(location)!.buffer, old,
+            for (const location of [0, 3, 4, 5, VertexBuffer.AUTHORED_MATERIAL_LOCATION]) assert.notEqual(f.attributes(array).get(location)!.buffer, old,
                 `attribute ${location} must move before its old storage is released`);
             old.deleted = true;
         };
@@ -96,12 +97,12 @@ test("growing either player vertex buffer rebinds every actor attribute before r
         player[grow](new Uint8Array(ACTOR_VERTEX_STRIDE * 3), new Int32Array(3));
         const replacement = renderer[`playerInterleavedBuffer${suffix}`];
         assert.notEqual(replacement, old);
-        assert.equal(replacement.byteLength % 28, 0);
+        assert.equal(replacement.byteLength % ACTOR_VERTEX_STRIDE, 0);
         assert.equal(old.deleted, true);
-        for (const location of [0, 3, 4, 5]) {
+        for (const location of [0, 3, 4, 5, VertexBuffer.AUTHORED_MATERIAL_LOCATION]) {
             const pointer = f.attributes(array).get(location)!;
             assert.equal(pointer.buffer, replacement, `attribute ${location} must not retain deleted storage`);
-            assert.equal(pointer.stride, 28);
+            assert.equal(pointer.stride, ACTOR_VERTEX_STRIDE);
         }
         player[grow](new Uint8Array(ACTOR_VERTEX_STRIDE * 3), new Int32Array(3));
         assert.equal(renderer[`playerInterleavedBuffer${suffix}`], replacement, "stable sizes reuse the complete layout");

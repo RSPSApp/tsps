@@ -2,7 +2,8 @@ import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResolver";
 import type { Frustum } from "../../../game/Frustum";
 import { actorBoundsVisible, type ActorBounds } from "../../ActorVisibility";
-import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../../buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import type { IProjectileManager } from "../../../game/interfaces/IProjectileManager";
 import type { OsrsClient } from "../../../game/OsrsClient";
 import type { ActorMutation } from "../../../game/ecs/ActorMutation";
@@ -51,16 +52,19 @@ import {
     packPlayerActorData,
     packProjectileActorData,
     packWorldGfxActorData,
+    resolveUnbatchedNpcGeometry,
     updateNpcClientAnimations,
     updateDeckNpcClientAnimations,
 } from "./actorPacking";
 import { PlayerPoseGeometry, type PosedActorGeometry } from "./actorPlayers";
 import { NpcPoseGeometry } from "./actorNpcs";
-import { DynamicNpcAnimLoader } from "../../npc/DynamicNpcAnimLoader";
+import { DynamicNpcAnimLoader, type NpcFrameRequest } from "../../npc/DynamicNpcAnimLoader";
 import { AsyncNpcPoseCache } from "../../npc/AsyncNpcPoseCache";
 import { getNpcPriorityGeometry, getPainterIndices, hasMixedPriorities, usesNpcPriorityPass } from "../../npc/NpcPriorityPass";
 import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } from "../../gfx/GfxManager";
 import type { GfxCache } from "../../gfx/GfxCache";
+import { resolveGfxFaceProfile, type GfxAttachment } from "../../gfx/GfxFaceScope";
+import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
 const ACTOR_GROUND_CLEARANCE_MODEL_UNITS = -10;
@@ -286,10 +290,8 @@ export class WebGPUActors {
             color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
             alpha: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
         };
-        // DynamicNpcAnimLoader poses NPCs (and the CPU player path) into ACTOR_VERTEX_STRIDE
-        // SceneBuffers: fallback normal/HSL in word4, fractions/depth in word5,
-        // native corner normal in word6 and native ambient/valid flags in word7.
-        // Players also take a per-vertex GPU pose label at @location(1).
+        // Actor geometry shares the fallback normal/HSL, position and depth fractions, native
+        // lighting and authored material words. Player and NPC poses also use a label buffer.
         const KINDS: { kind: ActorKind; stride: number; cullMode: GPUCullMode }[] = [
             { kind: "npc", stride: ACTOR_VERTEX_STRIDE, cullMode: "back" },
             { kind: "gfx", stride: ACTOR_VERTEX_STRIDE, cullMode: "none" },
@@ -321,6 +323,11 @@ export class WebGPUActors {
                                 { shaderLocation: 4, offset: ACTOR_NATIVE_NORMAL_OFFSET, format: "uint32" as GPUVertexFormat },
                                 { shaderLocation: 5, offset: ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, format: "uint32" as GPUVertexFormat },
                             ] : []),
+                            ...(mode !== "base" && extension?.shaders.actor.materialAttribute ? [{
+                                shaderLocation: VertexBuffer.AUTHORED_MATERIAL_LOCATION,
+                                offset: ACTOR_AUTHORED_MATERIAL_OFFSET,
+                                format: "uint32" as GPUVertexFormat,
+                            }] : []),
                         ],
                     },
                 ];
@@ -424,11 +431,12 @@ export class WebGPUActors {
             client.seqFrameLoader,
             client.loaderFactory?.getSkeletalSeqLoader?.(),
             client.varManager,
+            undefined,
+            () => client.clientPlugins.hdSettings?.(),
         );
         loader.setTextureIdIndexMap(this.textureIdIndexMap);
         this.dynamicNpcLoader = loader;
         this.npcPose = new NpcPoseGeometry(client, loader, this.textureIdIndexMap);
-        this.asyncNpcPoses = new AsyncNpcPoseCache(loader, client.workerPool, key => this.hasResidentNpcPose(key));
         client.npcEcs.mutationListeners.add(this.npcPoseMutation);
 
         this.gfx = new ActorGfxRuntime(
@@ -470,6 +478,8 @@ export class WebGPUActors {
     update(timeSec: number, shadow?: Frustum | null): void {
         const world = this.world;
         if (!world) return;
+        const client = this.renderer.osrsClient;
+        this.setNpcPoseWorkerEnabled(client.clientPlugins.hdSettings?.()?.asyncModelProcessing !== false);
         this.shadow = shadow;
         const stats = this.stats;
         stats.npcCandidates = stats.npcBoundsTests = stats.npcsCulled = 0;
@@ -505,7 +515,6 @@ export class WebGPUActors {
 
         this.gfx?.manager.resetWorldBindings();
 
-        const client = this.renderer.osrsClient;
         const cullTile = this.getCullTile();
         const renderDistanceTiles = this.resolveRenderDistanceTiles();
 
@@ -980,8 +989,11 @@ export class WebGPUActors {
         let alpha: GpuGeometry | null | undefined;
         let poseRow = -1;
         let priorityPass = false;
+        let faceProfile: number | undefined;
         try {
+            faceProfile = resolveLiveNpcFaceProfile(loader, this.renderer, map, ecsId);
             request = getNpcGeometryRequest(client, ecsId);
+            if (faceProfile !== undefined) request[6] = faceProfile;
             if (usesNpcPriorityPass(request[0]) && client.npcEcs.getWorldViewId(ecsId) < 0) {
                 const geometry = loader.getFrameGeometry(...request);
                 if (geometry) {
@@ -998,7 +1010,7 @@ export class WebGPUActors {
                 opaque = this.geometry?.getOrCreate(posed.key + "|o", posed.opaqueVertices, posed.opaqueIndices, posed.opaqueLabels) ?? null;
                 alpha = this.geometry?.getOrCreate(posed.key + "|a", posed.alphaVertices, posed.alphaIndices, posed.alphaLabels) ?? null;
             } else if (!priorityPass) {
-                const key = this.asyncNpcPoses?.getKey(request, ecsId);
+                const key = this.getNpcCpuKey(request, ecsId);
                 if (key) {
                     const bounds = this.npcBounds.get(key);
                     if (bounds) {
@@ -1014,13 +1026,16 @@ export class WebGPUActors {
                 }
             }
         } catch {
-            request ??= [client.npcEcs.getNpcTypeId(ecsId) | 0, -1, 0];
+            if (!request) {
+                request = [client.npcEcs.getNpcTypeId(ecsId) | 0, -1, 0];
+                if (faceProfile !== undefined) request[6] = faceProfile;
+            }
         }
         // The smaller CPU pose cache may evict a mesh whose two GPU passes are still resident.
         if (opaque === undefined || alpha === undefined || (!opaque && !alpha)) {
             poseRow = -1;
             if (!request) return;
-            const geometry = this.asyncNpcPoses?.get(request, ecsId);
+            const geometry = this.getNpcCpuGeometry(request, ecsId);
             if (geometry) {
                 if (geometry.bounds) {
                     this.npcBounds.delete(geometry.key);
@@ -1083,15 +1098,18 @@ export class WebGPUActors {
         npc: import("../../../game/plugins/ScenePresentation").CosmeticNpc): void {
         if (this.writer.count >= ACTOR_MAX) return;
         const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [npc.typeId, npc.seqId, npc.frameId];
+        const faceProfile = resolveNpcFaceProfile(this.dynamicNpcLoader, this.renderer, map,
+            npc.typeId, Math.floor(npc.x), Math.floor(npc.y), npc.plane);
+        if (faceProfile !== undefined) request[6] = faceProfile;
         let posed: ReturnType<NpcPoseGeometry["resolve"]>, poseRow = -1;
         // Eligible classic animations keep one rest mesh on the GPU and update shared label matrices.
         // Unsupported animations and HD normals use the existing asynchronous mesh fallback.
         if (npc.seqId >= 0) try {
             posed = this.npcPose?.resolve([npc.typeId, npc.seqId, npc.frameId, -1, 0,
-                { base: { next: npc.frameId, alpha: 0 } }], !!this.world?.extensionActive);
+                { base: { next: npc.frameId, alpha: 0 } }, faceProfile], !!this.world?.extensionActive);
             if (posed?.matrices) poseRow = this.poseRowFor(posed.poseKey!, posed.matrices);
         } catch {}
-        const geometry = poseRow >= 0 ? posed! : this.asyncNpcPoses?.get(request);
+        const geometry = poseRow >= 0 ? posed! : this.getNpcCpuGeometry(request);
         const fallbackKey = !geometry ? this.asyncNpcPoses?.getFallbackKey(request) : undefined;
         if (!geometry && !fallbackKey) return;
         const dataIndex = this.writer.alloc();
@@ -1118,6 +1136,33 @@ export class WebGPUActors {
         const opaque = this.geometry?.get(`${key}|o`);
         const alpha = this.geometry?.get(`${key}|a`);
         return opaque !== undefined && alpha !== undefined && !!(opaque || alpha);
+    }
+
+    private setNpcPoseWorkerEnabled(enabled: boolean): void {
+        const loader = this.dynamicNpcLoader;
+        if (!loader) return;
+        if (enabled) {
+            this.asyncNpcPoses ??= new AsyncNpcPoseCache(loader, this.renderer.osrsClient.workerPool,
+                key => this.hasResidentNpcPose(key));
+        } else if (this.asyncNpcPoses) {
+            this.asyncNpcPoses.dispose();
+            this.asyncNpcPoses = undefined;
+        }
+    }
+
+    private getNpcCpuKey(request: NpcFrameRequest, ecsId: number): string | undefined {
+        if (this.asyncNpcPoses) return this.asyncNpcPoses.getKey(request, ecsId);
+        const loader = this.dynamicNpcLoader;
+        const pose = loader?.getAsyncPoseRequest(...request);
+        return loader && pose ? `sync-npc:${loader.revision}:${pose.key}` : undefined;
+    }
+
+    private getNpcCpuGeometry(request: NpcFrameRequest, ecsId?: number) {
+        if (this.asyncNpcPoses) return this.asyncNpcPoses.get(request, ecsId);
+        const loader = this.dynamicNpcLoader;
+        if (!loader) return undefined;
+        const geometry = resolveUnbatchedNpcGeometry(loader, request);
+        return geometry && { ...geometry, key: `sync-npc:${loader.revision}:${geometry.key}` };
     }
 
     private packMapPlayers(state: MapActorState, map: WebGPUMapSquare): void {
@@ -1317,7 +1362,7 @@ export class WebGPUActors {
             for (const entry of entries) {
                 const dataIndex = state.npcByEcsId.get(entry.ecsId);
                 if (dataIndex === undefined) continue;
-                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, { ecsId: entry.ecsId });
+                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, entry);
             }
         }
         const playerEntries = runtime.manager.getAttachedPlayersForMap(
@@ -1326,7 +1371,7 @@ export class WebGPUActors {
         for (const entry of playerEntries) {
             const dataIndex = state.playerByPid.get(entry.pid);
             if (dataIndex === undefined) continue;
-            this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, { pid: entry.pid });
+            this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, entry);
         }
     }
 
@@ -1336,7 +1381,7 @@ export class WebGPUActors {
         inst: GfxInstance,
         dataIndex: number,
         liftUnits = 0,
-        owner: GfxSoundOwner = {},
+        attachment: GfxAttachment & GfxSoundOwner = {},
     ): void {
         const runtime = this.gfx;
         if (!runtime || inst.startTimeMs == null) return;
@@ -1344,7 +1389,7 @@ export class WebGPUActors {
         const ageMs = graphicAgeMs(inst,nowMs);
         const frameIdx = runtime.frameIndexByAge(inst.spotId, Math.floor(ageMs));
         // Its frame sounds, as the WebGL renderer plays them (11428 on the Demonic Pacts reflect).
-        dispatchGfxFrameSounds(this.renderer.osrsClient, inst, frameIdx, owner);
+        dispatchGfxFrameSounds(this.renderer.osrsClient, inst, frameIdx, attachment);
         const frameCycle = runtime.frameCycleFor(inst.spotId, frameIdx, ageMs);
         const tiles =
             inst.anchor === "offset"
@@ -1364,6 +1409,7 @@ export class WebGPUActors {
             0,
             "gfx",
             inst.hueShift ?? 0,
+            resolveGfxFaceProfile(this.renderer, map, inst, attachment),
         );
     }
 
@@ -1380,17 +1426,15 @@ export class WebGPUActors {
         subY: number,
         kind: "gfx" | "projectile" = "gfx",
         hueShift: number = 0,
+        faceProfile?: number,
     ): void {
         const cache = this.gfx?.cache;
         if (!cache) return;
         let entry: number | undefined;
-        // Projectiles keep the faces a graphic leaves out, so each use has its own mesh.
-        const projectile = kind === "projectile";
-        const meshKey = `s:${spotId}|${frameIdx}|${frameCycle}${projectile ? "|p" : ""}`;
-        const opaqueGeometry = cache.ensureFrameGeometry(spotId, frameIdx, false, frameCycle, projectile);
+        const opaqueGeometry = cache.ensureFrameGeometry(spotId, frameIdx, false, frameCycle, kind, faceProfile);
         if (opaqueGeometry && this.pipelines.get(kind)?.[0]) {
             const gpu = this.geometry?.getOrCreate(
-                `${meshKey}|o`,
+                `s:${opaqueGeometry.key}`,
                 opaqueGeometry.vertices,
                 opaqueGeometry.indices,
             );
@@ -1413,9 +1457,9 @@ export class WebGPUActors {
                 });
             }
         }
-        const alphaGeometry = cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle, projectile);
+        const alphaGeometry = cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle, kind, faceProfile);
         if (alphaGeometry && this.pipelines.get(kind)?.[1]) {
-            const alphaKey = `${meshKey}|a`;
+            const alphaKey = `s:${alphaGeometry.key}`;
             // Translucent layers of several priorities (the Echo Amoxliatl icicle's black, dark red
             // and bright red shells) are painted in the OSRS painter's order. Projectiles also
             // pitch and roll, so they keep the static priority order.
@@ -1487,6 +1531,7 @@ export class WebGPUActors {
         // Deck transforms are applied in view space; their local tiles are not world positions.
         if (worldEntity || !map.heightMapData || !this.renderer.osrsClient.camera) return true;
         const offset = dataIndex * 8;
+        modelYOffset -= (this.writer.data[offset + 7] << 16) >> 16;
         const localX = (this.writer.data[offset] << 16) >> 16;
         const localZ = (this.writer.data[offset + 1] << 16) >> 16;
         const plane = this.writer.data[offset + 2] & 3;

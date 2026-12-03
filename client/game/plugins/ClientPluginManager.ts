@@ -28,6 +28,8 @@ import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings, ScenerySettingsPolicy } from "./ScenePresentation";
+import type { HdOptions } from "./hd/HdConfig";
+import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
 import type { InteractHighlightPluginConfig } from "./interacthighlight/InteractHighlightConfig";
 import type { FixedStretch } from "./stretchedmode/StretchedModePlugin";
@@ -284,6 +286,7 @@ export interface ClientPlugin {
     /** Draws over the finished scene (depth test and blending still active). */
     afterSceneRender?(renderer: WebGLOsrsRenderer): void;
     configureSceneDrawCall?(renderer: WebGLOsrsRenderer, drawCall: DrawCall): void;
+    hdAuthoredAlphaReady?(renderer: WebGLOsrsRenderer, slot: number): boolean;
     /** Depth writes for translucent world colour draws; undefined preserves the base policy. Actors and shadow passes are separate. */
     transparentWorldDepthWrite?(): boolean | undefined;
     disposeRenderer?(renderer: WebGLOsrsRenderer): void;
@@ -371,8 +374,10 @@ export interface ClientPlugin {
     gpuSettings?(): GpuSettings | undefined;
     /** Screen shader effects for the WebGPU post chain (first answer wins). */
     shaderFx?(): ShaderFxRuntime | undefined;
-    /** Whether HD lighting is on, which widens draw distance and fog. */
+    /** Whether HD lighting is on. */
     hdEnabled?(): boolean;
+    hdSettings?(): Readonly<HdOptions> | undefined;
+    hdColorGrade?(): Readonly<HdColorGradeOptions> | undefined;
     /** Whether a rendering plugin currently consumes optional native underwater fragments. */
     underwaterEnabled?(): boolean;
     /** A rendering plugin's sky tint, independent of the client's default environment table. */
@@ -445,8 +450,7 @@ export class ClientPluginManager {
             graphics ??= policy;
         }
         if (graphics) return graphics.mode === "exclusive" ? graphics.owner : undefined;
-        if (this.gpuSettings()) return "GPU";
-        if (this.hdEnabled()) return "117 HD";
+        if (this.gpuSettings() && !this.hdEnabled()) return "GPU";
         return undefined;
     }
 
@@ -746,6 +750,27 @@ export class ClientPluginManager {
     hdEnabled(): boolean {
         for (const plugin of this.implementing("hdEnabled")) if (plugin.hdEnabled!()) return true;
         return false;
+    }
+
+    hdAuthoredAlphaReady(renderer: WebGLOsrsRenderer, slot: number): boolean {
+        for (const plugin of this.implementing("hdAuthoredAlphaReady")) {
+            if (plugin.hdAuthoredAlphaReady!(renderer, slot)) return true;
+        }
+        return false;
+    }
+
+    hdSettings(): Readonly<HdOptions> | undefined {
+        for (const plugin of this.implementing("hdSettings")) {
+            const settings = plugin.hdSettings!();
+            if (settings) return settings;
+        }
+    }
+
+    hdColorGrade(): Readonly<HdColorGradeOptions> | undefined {
+        for (const plugin of this.implementing("hdColorGrade")) {
+            const grade = plugin.hdColorGrade!();
+            if (grade) return grade;
+        }
     }
 
     underwaterEnabled(): boolean {

@@ -14,7 +14,6 @@ import {
     type DrawCommand,
     type ModelInfo,
     SceneBuffer,
-    createModelInfoTextureData,
     getModelFacesFiltered,
 } from "../buffer/SceneBuffer";
 
@@ -100,6 +99,7 @@ export function buildGroundItemGeometry(
     textureLoader: TextureLoader,
     textureIdIndexMap: Map<number, number>,
     nativeWorldLighting = false,
+    hdMaterials = false,
 ): GroundItemGeometryBuildData | undefined {
     if (!stacks || stacks.length === 0) {
         return undefined;
@@ -111,7 +111,7 @@ export function buildGroundItemGeometry(
         return undefined;
     }
 
-    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64, false, nativeWorldLighting);
+    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64, false, hdMaterials && !nativeWorldLighting, nativeWorldLighting);
     let gearTexturesByOffset: Map<number, readonly number[]> | undefined;
     // Relative to where the map is drawn (an instance scene's base), matching u_mapPos.
     const mapBaseX = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
@@ -241,16 +241,16 @@ export function buildGroundItemGeometry(
             interactLod: drawRangesInteractLodPlanes,
             interactLodAlpha: drawRangesInteractLodAlphaPlanes,
         },
-        modelTextureData: createModelInfoTextureData(sceneBuf.drawCommands),
-        modelTextureDataAlpha: createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
-        modelTextureDataLod: createModelInfoTextureData(sceneBuf.drawCommandsLod),
-        modelTextureDataLodAlpha: createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha),
-        modelTextureDataInteract: createModelInfoTextureData(sceneBuf.drawCommandsInteract),
-        modelTextureDataInteractAlpha: createModelInfoTextureData(
+        modelTextureData: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands),
+        modelTextureDataAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
+        modelTextureDataLod: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLod),
+        modelTextureDataLodAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha),
+        modelTextureDataInteract: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteract),
+        modelTextureDataInteractAlpha: sceneBuf.createModelInfoTextureData(
             sceneBuf.drawCommandsInteractAlpha,
         ),
-        modelTextureDataInteractLod: createModelInfoTextureData(sceneBuf.drawCommandsInteractLod),
-        modelTextureDataInteractLodAlpha: createModelInfoTextureData(
+        modelTextureDataInteractLod: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteractLod),
+        modelTextureDataInteractLodAlpha: sceneBuf.createModelInfoTextureData(
             sceneBuf.drawCommandsInteractLodAlpha,
         ),
         usedTextureIds: new Set(sceneBuf.usedTextureIds),

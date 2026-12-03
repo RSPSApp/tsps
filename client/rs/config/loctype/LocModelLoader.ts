@@ -159,6 +159,8 @@ export class LocModelLoader {
             copy.translate(45, 0, -45);
         }
 
+        copy.hdUvOrientation = (rotation & 3) * 512 +
+            (type === LocModelType.WALL_DECORATION_INSIDE && rotation > 3 ? 256 : 0);
         rotation &= 3;
         if (rotation === 1) {
             copy.rotate90();
@@ -219,6 +221,7 @@ export class LocModelLoader {
             const isDiagonal = type === LocModelType.NORMAL && rotation > 3;
             if (isDiagonal) {
                 modelData.rotate(256);
+                modelData.hdUvOrientation += 256;
             }
 
             if (!locType.mergeNormals) {
@@ -326,6 +329,7 @@ export class LocModelLoader {
                 model = Model.copyAnimated(model, true, true);
             }
             model.rotate(256);
+            model.hdUvOrientation += 256;
         }
 
         if (locType.contourGroundType !== 0 && contourGroundInfo) {

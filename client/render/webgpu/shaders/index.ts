@@ -6,6 +6,7 @@
  * source appends the water shading and the fragment entry point. `options.alpha` selects the
  * `DISCARD_ALPHA` behaviour of the WebGL mainAlphaProgram.
  */
+import { VertexBuffer } from "../../buffer/VertexBuffer";
 import type { WebGPUSceneShaders } from "../sceneExtension";
 import { createMainFragmentWgsl } from "./main.frag.wgsl";
 import { createMainVertexWgsl } from "./main.vert.wgsl";
@@ -17,8 +18,7 @@ export interface MainShaderOptions {
     ext?: WebGPUSceneShaders;
     /** Emits the depth entries instead of using the scene entries; needs `ext.depth`. */
     depth?: boolean;
-    /** Supplies the legacy three-word geometry layout. */
-    compact?: boolean;
+    vertexStride?: number;
 }
 
 export const MAIN_VERTEX_ENTRY = "vs_main";
@@ -32,7 +32,7 @@ export function createMainShaderModule(
 ): GPUShaderModule {
     const depth = !!options.depth && !!options.ext?.depth;
     const code =
-        createMainVertexWgsl(options.ext, depth, options.compact) + "\n" +
+        createMainVertexWgsl(options.ext, depth, options.vertexStride ?? VertexBuffer.STRIDE) + "\n" +
         createMainFragmentWgsl(options.alpha, options.ext, depth);
     const base = options.alpha ? "main-alpha" : "main";
     return device.createShaderModule({

@@ -52,7 +52,6 @@ class MultiDrawBackend implements DrawBackend {
     readonly supportsMultiDraw: boolean = true;
 
     private app?: PicoApp;
-    private gl?: WebGL2RenderingContext;
     private drawIdRemapData?: Int32Array;
     private drawIdRemapTexture?: Texture;
     private multiDrawOffsets?: Int32Array;
@@ -60,11 +59,10 @@ class MultiDrawBackend implements DrawBackend {
     private multiDrawInstances?: Int32Array;
     private drawIdRemapCapacity: number = 0;
 
-    init(app: PicoApp, gl: WebGL2RenderingContext): void {
+    init(app: PicoApp): void {
         this.dispose();
 
         this.app = app;
-        this.gl = gl;
 
         const initialCapacity = 256;
         this.drawIdRemapCapacity = initialCapacity;
@@ -88,6 +86,8 @@ class MultiDrawBackend implements DrawBackend {
             this.drawIdRemapData[i] = i;
         }
 
+        // PicoGL tracks the active unit and each bound texture. A direct GL bind would leave that
+        // cache pointing at the texture this integer upload displaced (such as the HD light grid).
         this.drawIdRemapTexture.data(this.drawIdRemapData);
     }
 
@@ -99,11 +99,10 @@ class MultiDrawBackend implements DrawBackend {
     }
 
     draw(drawCall: DrawCall, drawRanges: DrawRange[], drawIndices?: number[]): void {
+        this.configureDrawCall(drawCall);
+
         if (drawIndices && drawIndices.length > 0) {
             this.ensureDrawIdRemap(drawIndices, drawRanges);
-            // Growing the remap replaces its texture. Bind the replacement only
-            // after allocation, so this draw never keeps the deleted texture.
-            this.configureDrawCall(drawCall);
 
             drawCall.uniform("u_useDrawIdRemap", true);
             drawCall.uniform("u_drawIdOverride", -1);
@@ -128,7 +127,7 @@ class MultiDrawBackend implements DrawBackend {
             return;
         }
 
-        this.configureDrawCall(drawCall).draw();
+        drawCall.draw();
     }
 
     dispose(): void {
@@ -140,13 +139,11 @@ class MultiDrawBackend implements DrawBackend {
         this.multiDrawInstances = undefined;
         this.drawIdRemapCapacity = 0;
         this.app = undefined;
-        this.gl = undefined;
     }
 
     private ensureDrawIdRemap(filteredIndices: number[], drawRanges: DrawRange[]): void {
         const app = this.app;
-        const gl = this.gl;
-        if (!app || !gl) {
+        if (!app) {
             return;
         }
 
@@ -157,11 +154,12 @@ class MultiDrawBackend implements DrawBackend {
             !this.multiDrawCounts ||
             !this.multiDrawInstances
         ) {
-            this.init(app, gl);
+            this.init(app);
         }
 
         if (
             !this.drawIdRemapData ||
+            !this.drawIdRemapTexture ||
             !this.multiDrawOffsets ||
             !this.multiDrawCounts ||
             !this.multiDrawInstances
@@ -181,18 +179,10 @@ class MultiDrawBackend implements DrawBackend {
             this.multiDrawCounts = new Int32Array(newCapacity);
             this.multiDrawInstances = new Int32Array(newCapacity);
 
-            this.drawIdRemapTexture?.delete();
-
             const texWidth = 16;
             const texHeight = Math.ceil(newCapacity / texWidth);
-            this.drawIdRemapTexture = app.createTexture2D(texWidth, texHeight, {
-                internalFormat: PicoGL.R32I,
-                type: PicoGL.INT,
-                minFilter: PicoGL.NEAREST,
-                magFilter: PicoGL.NEAREST,
-                wrapS: PicoGL.CLAMP_TO_EDGE,
-                wrapT: PicoGL.CLAMP_TO_EDGE,
-            });
+            // Keep the wrapper already referenced by prepared draw calls.
+            this.drawIdRemapTexture.resize(texWidth, texHeight);
         }
 
         for (let i = 0; i < filteredIndices.length; i++) {
@@ -205,9 +195,7 @@ class MultiDrawBackend implements DrawBackend {
             this.multiDrawInstances![i] = range?.[2] ?? 1;
         }
 
-        // Texture.data binds through PicoGL, keeping its active unit and binding
-        // cache consistent with GL when different scene programs use other samplers.
-        this.drawIdRemapTexture?.data(this.drawIdRemapData);
+        this.drawIdRemapTexture.data(this.drawIdRemapData);
     }
 }
 

@@ -8,7 +8,7 @@ import { Model } from "../rs/model/Model";
 import { Scene } from "../rs/scene/Scene";
 import { SceneTile } from "../rs/scene/SceneTile";
 import { SceneTileModel } from "../rs/scene/SceneTileModel";
-import { resolveFogRange } from "../render/RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveHdFogDensity, resolveMapLoadingPadding, resolveTerrainCutoff } from "../render/RenderDistancePolicy";
 
 (globalThis as any).self = globalThis;
 const { SceneBuffer } = require("../render/buffer/SceneBuffer");
@@ -83,6 +83,68 @@ assert.deepEqual(resolveFogRange({ renderDistance: 90, autoFogDepth: true,
     autoFogDepthFactor: 0.85, manualFogDepth: 24 }), { fogEnd: 90, fogDepth: 76.5 });
 assert.equal(resolveFogRange({ renderDistance: 160, autoFogDepth: false,
     autoFogDepthFactor: 0.85, manualFogDepth: 60, hd: true }).fogDepth, 60);
+
+let sceneryFog: NonNullable<ReturnType<typeof fogSettings>["sceneryFog"]> = { mode: "custom", start: 40, end: 70 };
+edgeHost.osrsClient.clientPlugins.scenerySettings = () => ({ drawDistance: 100, detailDistance: 40, fog: sceneryFog });
+const fogFor = (renderDistance: number, hd = false) => resolveFogRange({ renderDistance, hd, ...fogSettings(edgeHost) });
+assert.deepEqual(fogFor(100), { fogDepth: 40, fogEnd: 70 });
+assert.deepEqual(fogFor(30), { fogDepth: 29, fogEnd: 30 }, "adaptive distance retains a positive fog transition");
+sceneryFog = { mode: "relative", endFraction: 0.8, fadeFraction: 0.3 };
+assert.deepEqual(fogFor(200), { fogDepth: 112, fogEnd: 160 });
+assert.deepEqual(fogFor(100), { fogDepth: 56, fogEnd: 80 }, "fog start and full density follow the active terrain preset");
+sceneryFog = { ...sceneryFog, fadeFraction: 0.05 };
+assert.deepEqual(fogFor(100), { fogDepth: 76, fogEnd: 80 }, "fade rate changes the start while keeping the full density point");
+assert.deepEqual(fogFor(100, true), { fogDepth: 76, fogEnd: 80 }, "HD uses Distant World's fog range while both run");
+edgeHost.osrsClient.editorRenderDistance = 100;
+assert.deepEqual(fogFor(100), { fogDepth: 85, fogEnd: 100 });
+delete edgeHost.osrsClient.editorRenderDistance;
+edgeHost.osrsClient.clientPlugins.gpuSettings = () => ({ autoFogDepth: false, fogDepth: 55 });
+assert.deepEqual(fogFor(100), { fogDepth: 55, fogEnd: 100 });
+edgeHost.osrsClient.clientPlugins.gpuSettings = () => undefined;
+sceneryFog = { mode: "off" };
+assert.deepEqual(fogFor(100), { fogDepth: 0, fogEnd: -1 });
+assert.equal(resolveTerrainCutoff(100, fogFor(100).fogEnd), 100);
+assert.equal(resolveTerrainCutoff(100, 80), 80);
+assert.equal(resolveTerrainCutoff(100, 80, 16), 100, "Scenery above the fog ring stays drawable past full density");
+edgeHost.frameFogEnd = -1;
+edgeDraws = 0;
+edgeHost.draw = () => edgeDraws++;
+drawWithRoofPlaneFilter(edgeHost, {}, [edgeRange], undefined, 3, edgeMap);
+assert.equal(edgeDraws, 1, "disabling fog must keep terrain inside the render distance visible");
+
+let hdMode = "DYNAMIC";
+let lowMemoryMode = false;
+edgeHost.osrsClient.clientPlugins.hdSettings = () => ({ fogDepthMode: hdMode, fogDepth: 9, fogHeight: 24, expandedMapLoadingChunks: 3, lowMemoryMode });
+edgeHost.osrsClient.clientPlugins.scenerySettings = () => undefined;
+assert.equal(resolveMapLoadingPadding(edgeHost.osrsClient, 15), 3);
+lowMemoryMode = true;
+assert.equal(resolveMapLoadingPadding(edgeHost.osrsClient, 15), 0, "HD low memory disables native HD map expansion");
+const hdFogOptions = () => ({ renderDistance: 184, hd: true, ...fogSettings(edgeHost, 4) });
+assert.deepEqual(resolveFogRange(hdFogOptions()), { fogDepth: 179, fogEnd: 184 });
+assert.equal(resolveHdFogDensity(hdFogOptions()), 36, "Dynamic fog scales regional density up to 90 tiles");
+hdMode = "USER_DEFINED";
+assert.equal(resolveHdFogDensity(hdFogOptions()), 81, "Static fog uses the HD setting");
+hdMode = "NONE";
+assert.deepEqual(resolveFogRange(hdFogOptions()), { fogDepth: 0, fogEnd: -1 });
+edgeHost.osrsClient.clientPlugins.scenerySettings = () => ({ drawDistance: 184, detailDistance: 70, fog: sceneryFog, fogHeight: 16 });
+assert.equal(resolveMapLoadingPadding(edgeHost.osrsClient, 15), 15);
+assert.equal(resolveHdFogDensity(hdFogOptions()), 0, "Distant World Off disables HD atmospheric haze");
+assert.equal(fogSettings(edgeHost, 4, true).sceneryFog?.mode, "off", "Fog Off must reach HD ground fog on a retained scripted sky");
+assert.equal(fogSettings(edgeHost, 4, true).fogHeight, 0);
+hdMode = "DYNAMIC";
+sceneryFog = { mode: "custom", start: 40, end: 70 };
+const scriptedFog = { renderDistance: 184, ...fogSettings(edgeHost, 4, true) };
+assert.deepEqual(resolveFogRange(scriptedFog), { fogDepth: 40, fogEnd: 70 }, "The custom ring applies in front of the scripted skybox");
+assert.equal(resolveHdFogDensity(scriptedFog), 0);
+assert.equal(scriptedFog.fogHeight, 16);
+assert.deepEqual(resolveFogRange(hdFogOptions()), { fogDepth: 40, fogEnd: 70 });
+edgeHost.osrsClient.editorRenderDistance = 100;
+assert.equal(fogSettings(edgeHost, 4, true).sceneryFog, undefined);
+assert.equal(fogSettings(edgeHost, 4).fogHeight, 24, "The editor defers fog to 117 HD");
+delete edgeHost.osrsClient.editorRenderDistance;
+edgeHost.osrsClient.clientPlugins.scenerySettings = () => ({ drawDistance: 184, detailDistance: 70 });
+assert.equal(fogSettings(edgeHost, 4).fogHeight, 24, "A distance-only scenery provider leaves the HD fog settings intact");
+
 const scene = new Scene(4, 8, 8);
 for (let x = 0; x <= 8; x++) for (let z = 0; z <= 8; z++) scene.tileHeights[0][x][z] = -(x * x + z * z);
 for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) {
@@ -232,6 +294,32 @@ assert.deepEqual(draws, [{ id: 0, range: [0, 18, 1] }], "Single-draw devices mus
 draws.length = 0;
 backend.draw(drawCall, chunks, [0, 2]);
 assert.deepEqual(draws, [{ id: 0, range: [0, 6, 1] }, { id: 2, range: [48, 6, 1] }], "Culling must never draw an excluded gap or change model IDs");
+
+const remapBackend = createDrawBackend(true);
+let rawTextureBinds = 0;
+let allocatedTextures = 0;
+let uploadedIds: Int32Array;
+const remapTexture = {
+    height: 16,
+    resize(_width: number, height: number) { this.height = height; },
+    data(data: Int32Array) { uploadedIds = data.slice(); },
+    delete() {},
+};
+remapBackend.init({ createTexture2D: () => { allocatedTextures++; return remapTexture; } },
+    { bindTexture: () => rawTextureBinds++, texSubImage2D() {} });
+assert.equal(rawTextureBinds, 0, "Remap uploads must keep PicoGL's texture-unit cache in sync");
+const ranges = Array.from({ length: 300 }, (_, i) => newDrawRange(i * 24, 6));
+const selection = Array.from({ length: 300 }, (_, i) => 299 - i);
+const remappedDraw = {
+    texture(name: string, texture: unknown) { assert.equal(name, "u_drawIdRemap"); assert.equal(texture, remapTexture); return this; },
+    uniform() { return this; },
+    draw() { assert.deepEqual(Array.from(uploadedIds.slice(0, 300)), selection); },
+};
+remapBackend.draw(remappedDraw, ranges, selection);
+assert.equal(allocatedTextures, 1, "Growing a remap must preserve the texture object held by draw calls");
+assert.equal(remapTexture.height, 32);
+assert.equal(rawTextureBinds, 0);
+remapBackend.dispose();
 console.log("Scenery distance checks passed: 128 → 80 terrain triangles, joined chunk/mixed-detail edges, exact open meshes, exclusive LODs and light-volume culling");
 
 // Animated commands start empty, but every baked pose must contribute to their culling bounds.

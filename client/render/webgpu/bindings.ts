@@ -2,7 +2,7 @@
  * Frozen bind group layout for the WebGPU main world pass. Must stay in lockstep with
  * client/render/webgpu/shaders/index.ts and docs/webgpu-renderer.md.
  *
- * group(0) SceneUniforms uniform        288 bytes aligned, see SCENE_UNIFORM_FLOATS
+ * group(0) SceneUniforms uniform        SCENE_UNIFORM_BYTES bytes
  * group(1) world textures               u_textures, u_textureMaterials, u_waterTextures,
  *                                       u_heightMap, u_waterMask, filtering sampler; a scene
  *                                       extension's pipelines also get its bindings from 6

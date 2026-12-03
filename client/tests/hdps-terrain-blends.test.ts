@@ -76,7 +76,7 @@ test("a north neighbor uses the authored edge mask and follows a sloped host flo
     assert.ok(vertices.every(v => v.textureId === 10003 && v.visualLight === 74));
     assert.equal(target.faces.length, 2);
 
-    const buffer = new SceneBuffer({} as TextureLoader, new Map([[10003, 17]]), 32, false, true);
+    const buffer = new SceneBuffer({} as TextureLoader, new Map([[10003, 17]]), 32, false, false, true);
     buffer.addTerrain(scene, 1, 0, 4);
     const elements = vertices.length + 3 * source.visualBlendFaces!.length;
     assert.ok(buffer.drawCommandsAlpha.some(command => command.elements === elements));
@@ -126,7 +126,7 @@ test("clipped fades stay on nonplanar shaped floor triangles after integer verte
             add(2, 3, overlay(3, 8), 9, 1);
             add(3, 2, overlay(3, 8), 6, 2);
             addHdosTerrainBlends(scene, paintAt);
-            const buffer = new SceneBuffer({} as TextureLoader, new Map(), 64, false, true);
+            const buffer = new SceneBuffer({} as TextureLoader, new Map(), 64, false, false, true);
             buffer.addTerrainTile(scene.tiles[0][2][2]!, 0, 0, true);
             const packedPositions = buffer.indices.map(index => {
                 const at = index * buffer.vertexBuf.stride;
@@ -161,7 +161,7 @@ test("packed terrain fade layers retain native depth separation through the full
     add(2, 2, undefined, 0, 0, texturedUnderlay(10009));
     add(3, 2, undefined, 0, 0, texturedUnderlay(10001));
     addHdosTerrainBlends(scene, paintAt);
-    const buffer = new SceneBuffer({} as TextureLoader, new Map([[10001, 1], [10009, 2]]), 64, false, true);
+    const buffer = new SceneBuffer({} as TextureLoader, new Map([[10001, 1], [10009, 2]]), 64, false, false, true);
     buffer.addTerrain(scene, 1, 0, 4);
     const alpha = buffer.drawCommandsAlpha[0];
     assert.ok(alpha?.elements, "exercise the real terrain fade upload");

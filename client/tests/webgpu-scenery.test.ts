@@ -41,10 +41,15 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
     // Scene and loc groups use the same fixture ranges; make scene empty for draw assertions.
     data.drawRanges = [];
     data.drawRangesLod = [];
-    const nativeColor = {}, nativeDepth = {};
+    const nativeColor = {}, nativeDepth = {}, authoredColor = {}, authoredDepth = {};
     const resources = {
+        emptyWaterColumns: device.createTexture(), emptyTerrainShadow: device.createTexture(),
         opaquePipeline: {}, alphaPipeline: {}, depthPipelines: [{}, {}], depthTextureBindGroup: {},
-        nativeSceneryPipeline: (_alpha: boolean, mode?: string) => mode === "depth" ? nativeDepth : nativeColor,
+        mapPipeline(stride: number, alpha: boolean, depth = false) {
+            if (stride === VertexBuffer.NATIVE_STRIDE) return depth ? nativeDepth : nativeColor;
+            if (stride === VertexBuffer.HD_STRIDE) return depth ? authoredDepth : authoredColor;
+            return depth ? this.depthPipelines[Number(alpha)] : alpha ? this.alphaPipeline : this.opaquePipeline;
+        },
     };
     const square = WebGPUMapSquare.load(device as any, resources as any, data as any, 0, 0);
     const draws: { count: number; first: number; uniform: number }[] = [];
@@ -66,7 +71,7 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
         tileX: 0, tileZ: 0, distance: 40, lodDistance: 8,
         camera: { intersectsBox: (box: number[][]) => box[0][0] < 40 } as Frustum,
     };
-    return { square, draws, drawPipelines, pass, context, data, device, resources, nativeColor, nativeDepth };
+    return { square, draws, drawPipelines, pass, context, data, device, resources, nativeColor, nativeDepth, authoredColor, authoredDepth };
 }
 
 test("WebGPU editor previews load and draw without collision metadata", () => {
@@ -112,21 +117,46 @@ test("WebGPU shadows use full geometry and the light frustum, including off-scre
     f.square.delete();
 });
 
-test("WebGPU draws compact and native geometry together after a partial map rebuild", () => {
+test("WebGPU draws all resident layouts together after a partial map rebuild", () => {
     const full = [range(0, 3, 0)];
     const f = fixture(full, []);
-    const data = { ...f.data, drawRanges: full, vertexStride: VertexBuffer.STOCK_STRIDE };
+    const data = { ...f.data, drawRanges: full, vertexStride: VertexBuffer.STRIDE };
     const square = WebGPUMapSquare.load(f.device as any, f.resources as any, data as any, 0, 0);
-    const loc = { ...data.loc, vertices: new Uint8Array(3 * VertexBuffer.NATIVE_STRIDE), vertexStride: VertexBuffer.NATIVE_STRIDE };
-    square.refreshPartial({ ...data, loc, locOnly: true } as any, {} as any, 1);
-
-    square.drawOpaque(f.pass, 3, f.context);
-    square.drawDepth(f.pass, 3, f.context);
-    assert.deepEqual(f.drawPipelines.map(pipeline => [
-        f.resources.opaquePipeline, f.nativeColor, f.resources.depthPipelines[0], f.nativeDepth,
-    ].indexOf(pipeline)), [0, 1, 2, 3]);
+    for (const [stride, color, depth] of [
+        [VertexBuffer.HD_STRIDE, f.authoredColor, f.authoredDepth],
+        [VertexBuffer.NATIVE_STRIDE, f.nativeColor, f.nativeDepth],
+    ] as const) {
+        const loc = { ...data.loc, vertices: new Uint8Array(3 * stride), vertexStride: stride };
+        square.refreshPartial({ ...data, loc, locOnly: true } as any, {} as any, 1);
+        square.drawOpaque(f.pass, 3, f.context);
+        square.drawDepth(f.pass, 3, f.context);
+        assert.deepEqual(f.drawPipelines.splice(0), [f.resources.opaquePipeline, color, f.resources.depthPipelines[0], depth]);
+    }
 
     square.delete();
+    f.square.delete();
+});
+
+test("WebGPU gap caps toggle independently for scene color and shadow passes", () => {
+    const fullGap = range(24, 6, 0);
+    fullGap.hdTerrainGap = true;
+    const farGap = range(48, 6, 24);
+    farGap.hdTerrainGap = true;
+    const f = fixture([range(0, 6, 0), fullGap], [farGap]);
+    const offsets = () => f.draws.splice(0).map(draw => draw.first);
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.deepEqual(offsets(), [0]);
+    const enabled = { ...f.context, fillTerrainGaps: true };
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0, 6, 12]);
+    const shadow = { ...enabled, shadow: f.context.camera };
+    f.square.drawDepth(f.pass, 3, shadow);
+    assert.deepEqual(offsets(), [0, 6]);
+    f.square.drawDepth(f.pass, 3, { ...shadow, fillTerrainGaps: false });
+    assert.deepEqual(offsets(), [0]);
+    f.square.setWorldEntityTransform(new Float32Array(16));
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0]);
     f.square.delete();
 });
 

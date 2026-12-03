@@ -105,7 +105,9 @@ test("WebGPU consumes prepared buffers without uploading their geometry a second
     const f = gpu(), d = data();
     while (!WebGPUMapSquare.prepareLoad(f.device, d)) {}
     const vertexBuffer = f.buffers[0], copies = f.writes.filter((w) => w.buffer === vertexBuffer).length;
-    const square = WebGPUMapSquare.load(f.device, { mapUniformsLayout: {}, mapTexturesLayout: {} } as any, d, -1, 0);
+    const placeholder = { createView: () => ({}), destroy: () => assert.fail("the renderer owns its shared map textures") };
+    const square = WebGPUMapSquare.load(f.device, { mapUniformsLayout: {}, mapTexturesLayout: {},
+        emptyWaterColumns: placeholder, emptyTerrainShadow: placeholder } as any, d, -1, 0);
     assert.equal(f.writes.filter((w) => w.buffer === vertexBuffer).length, copies);
     assert.deepEqual(vertexBuffer.bytes, d.vertices);
     square.delete();
@@ -126,7 +128,8 @@ test("native underwater uploads stay outside ordinary batches and release every 
         assert.ok(sources.some(source => source.data === view), "each native geometry buffer joins bounded staging");
     }
     while (!WebGPUMapSquare.prepareLoad(f.device, d)) {}
-    const resources = { mapUniformsLayout: {}, mapTexturesLayout: {}, underwaterActive: false } as any;
+    const resources = { mapUniformsLayout: {}, mapTexturesLayout: {}, underwaterActive: false,
+        emptyTerrainShadow: { createView: () => ({}) } } as any;
     const square = WebGPUMapSquare.load(f.device, resources, d, -1, 0);
     assert.equal((square as any).opaqueBatches.length, 1);
     assert.equal((square as any).alphaBatches.length, 0, "the bed and background never leak into the surface alpha pass");

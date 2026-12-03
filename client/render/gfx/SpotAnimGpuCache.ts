@@ -21,8 +21,6 @@ type SpotAnimGpuEntry = {
     drawCalls: Map<string, DrawCall>;
 };
 
-const SPOT_ANIM_GPU_CACHE_VERSION = 2;
-
 export class SpotAnimGpuCache {
     private entries: Map<string, SpotAnimGpuEntry> = new Map();
 
@@ -39,15 +37,12 @@ export class SpotAnimGpuCache {
         programKey: string,
         program: any,
         frameCycle: number = 0,
-        projectile: boolean = false,
+        kind: "gfx" | "projectile" = "gfx",
+        faceProfile?: number,
     ): SpotAnimGpuRecord | undefined {
         if (!program) return undefined;
 
-        const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
-        const frame = `${frameIdx | 0}${cycleKey}`;
-        const pass = transparent ? 1 : 0;
-        const use = projectile ? "|p" : "";
-        const key = `${spotId | 0}|${frame}|${pass}|${SPOT_ANIM_GPU_CACHE_VERSION}${use}`;
+        const key = this.cache.getFrameGeometryKey(spotId, frameIdx, transparent, frameCycle, kind, faceProfile);
         let entry = this.entries.get(key);
         if (entry) {
             this.entries.delete(key);
@@ -58,7 +53,8 @@ export class SpotAnimGpuCache {
                 frameIdx | 0,
                 transparent,
                 frameCycle | 0,
-                projectile,
+                kind,
+                faceProfile,
             );
             if (!geom || (geom.indices.length | 0) <= 0) return undefined;
 

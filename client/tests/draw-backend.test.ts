@@ -81,13 +81,16 @@ test("filtered draws keep PicoGL texture bindings synchronized across sampler ch
 test("the first filtered draw that grows the remap samples the replacement texture", () => {
     const f = fixture();
     try {
-        const original = f.textures[0];
+        const remap = f.textures[0];
+        const original = remap.texture;
         const ranges = Array.from({ length: 300 }, (_, index) => newDrawRange(index * 12, 3, index % 4 + 1));
         const selected = Array.from({ length: 300 }, (_, index) => 299 - index);
         const offsets = f.drawCall.offsets, counts = f.drawCall.numElements, instances = f.drawCall.numInstances;
         f.backend.draw(f.drawCall as any, ranges, selected);
-        assert.equal(original.texture, null, "growth releases the old allocation");
-        assert.equal(f.draws[0].texture, f.textures[1]);
+        assert.equal(f.textures.length, 1, "prepared draw calls keep the same texture wrapper");
+        assert.notEqual(remap.texture, original, "growth replaces the underlying texture allocation");
+        assert.equal(f.draws[0].texture, remap);
+        assert.equal(f.uploads.at(-1)!.texture, remap.texture);
         assert.deepEqual(f.draws[0].offsets, selected.map(index => index * 12));
         assert.deepEqual(f.draws[0].instances, selected.map(index => index % 4 + 1));
         assert.deepEqual(Array.from(f.uploads.at(-1)!.pixels.subarray(0, 300)), selected);

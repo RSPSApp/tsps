@@ -7,7 +7,7 @@ type GeometrySource = { data: Uint8Array | Int32Array; stride: number; index: bo
 /** Geometry only: textures and publication still finish together after these copies complete. */
 export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): GeometrySource[] {
     const sources: GeometrySource[] = [];
-    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = VertexBuffer.STOCK_STRIDE) => {
+    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = VertexBuffer.STRIDE) => {
         if (!vertices?.byteLength || !indices?.byteLength) return;
         sources.push({ data: vertices, stride, index: false }, { data: indices, stride: 4, index: true });
     };

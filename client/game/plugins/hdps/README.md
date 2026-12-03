@@ -97,3 +97,36 @@ node --test game/plugins/hdps/tools/prepare-cache.test.mjs
 
 Supported behavior and known visual differences are listed in the
 [porting notes](PORTING.md).
+
+## Default world-geometry cost (review measurement, 3 December 2026)
+
+This branch changes the world vertex layout even when the graphics plugin is off.
+This cost needs maintainer acceptance before merge; the measurements below do not
+establish that it is acceptable on handhelds or fix the default-path regression.
+
+Measured with the same local latest cache, against main `b2270159d1`, using
+`SceneBuilder.buildScene(x - 6, y - 6, 76, 76, true, LocLoadType.MODELS)`,
+`getSceneLocs(..., 6, 3)` and `addSceneModels(..., minimizeDrawCalls=true)`.
+No graphics plugin was instantiated: these are the default/off scenery builds,
+excluding terrain, actors, texture storage and GPU driver overhead. The used
+vertex bytes are `vertexBuf.offset * vertexBuf.stride`; draw commands include
+opaque, alpha and both LOD lists. MB below means decimal bytes / 1,000,000.
+
+| Scene origin | Main vertex MB | Branch vertex MB | Increase | Main / branch draw commands |
+| --- | ---: | ---: | ---: | ---: |
+| Lumbridge | 4.87 | 8.22 | 68.6% | 689 / 689 |
+| Varrock | 14.69 | 25.17 | 71.3% | 1031 / 1031 |
+| Falador | 15.63 | 27.36 | 75.0% | 783 / 783 |
+
+The same fixed world layout is used when the plugin is enabled; enabling it does
+not remove this allocation. An enabled full-scene rendering comparison was not
+measured. The default/off figures above include any changed vertex sharing and
+batching, rather than assuming that the stride ratio alone predicts scene cost.
+Transferred/cache vertex payloads and uploaded GPU vertex data carry these bytes;
+this is not a measurement of total browser RAM or total GPU memory.
+
+The isolated packing runs took Lumbridge: 533 / 808 ms, Varrock: 1021 / 1582 ms, Falador: 912 / 1271 ms (main / branch). These were single runs in
+concurrent processes, including scene construction, so their timing is noisy and
+cannot establish a frame-rate or latency regression. No browser frame time was
+measured. A production acceptance decision still needs target-device profiling,
+or a separate change that keeps the 12-byte layout while this plugin is off.

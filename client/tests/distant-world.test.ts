@@ -879,7 +879,7 @@ test("real Varrock and Barbarian Village catalogs keep all NPC types and produce
         const plugin: any = Object.create(DistantWorldPlugin.prototype);
         Object.assign(plugin, { world, catalogAt: 0, performance: new DistantWorldPerformance(), poses: new Map(), motion: new DistantNpcMotion(), poseCursor: 0,
             config: { npcs: () => true, npcLimit: () => 500, distance: () => 128, npcDistance: () => 128, npcDensity: () => "full",
-                performanceMode: () => "off" }, client: { npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
+                performanceMode: () => "off" }, client: { clientPlugins: { scenerySettingsOwner: () => undefined }, npcEcs: { getEcsIdForServer: () => undefined, getServerLinkedEcsIds: () => [] },
                 npcTypeLoader: types, basTypeLoader: factory.getBasTypeLoader(), seqTypeLoader: { load: (id: number) => { poseUpdates++; return seqs.load(id); } }, varManager: vars, renderer } });
         const targets = world.spawns.filter(s => /^(Guard|Barbarian)$/.test(s.name) && s.x >= 3065 && s.x <= 3190 && s.y >= 3400 && s.y <= 3440);
         assert.ok(targets.some(s => s.name === 'Guard') && targets.some(s => s.name === 'Barbarian'));

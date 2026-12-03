@@ -1,6 +1,16 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "build-a-bank-on-fossil-island": {"kind": "deed", "event": "museum-camp:built", "where": {"key": "bank-chest"}, "count": 1},
+    "pet-the-museum-camp-dog": {"kind": "deed", "event": "museum-camp:dog-petted", "count": 1},
+    "fully-unlock-the-mycelium-transportation-system": {"kind": "deed", "event": "magic-mushtrees:discovered", "where": {"all": "true"}, "count": 1},
+    "travel-to-fossil-island": {"kind": "deed", "event": "ferries:arrived", "where": {"route": ["fossil-island", "fossil-barge-island"]}, "count": 1},
+    "use-a-digsite-pendant-to-teleport-to-fossil-island": {"kind": "deed", "event": "jewellery:teleport-arrival", "where": {"key": "digsite", "label": "Fossil Island"}, "count": 1},
+    "defeat-a-fossil-island-wyvern": {"kind": "kill", "npcs": ["Spitting wyvern", "Taloned wyvern", "Long-tailed wyvern", "Ancient wyvern"], "count": 1},
+    "catch-a-herbiboar-50-times": {"kind": "deed", "event": "hunter:success", "where": {"method": "herbiboar"}, "count": 50},
+    "catch-a-herbiboar-150-times": {"kind": "deed", "event": "hunter:success", "where": {"method": "herbiboar"}, "count": 150},
+    "receive-a-torstol-from-a-herbiboar": {"kind": "deed", "event": "hunter:herbiboar-herb", "items": ["Grimy torstol"], "count": 1},
+    "defeat-an-ancient-wyvern": {"kind": "kill", "npcs": ["Ancient wyvern"], "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
@@ -140,6 +150,14 @@
     "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
   },
   "5": {
+    "build-a-bank-on-fossil-island": {"kind": "deed", "event": "museum-camp:built", "where": {"key": "bank-chest"}, "count": 1},
+    "pet-the-museum-camp-dog": {"kind": "deed", "event": "museum-camp:dog-petted", "count": 1},
+    "fully-unlock-the-mycelium-transportation-system": {"kind": "deed", "event": "magic-mushtrees:discovered", "where": {"all": "true"}, "count": 1},
+    "travel-to-fossil-island": {"kind": "deed", "event": "ferries:arrived", "where": {"route": ["fossil-island", "fossil-barge-island"]}, "count": 1},
+    "use-a-digsite-pendant-to-teleport-to-fossil-island": {"kind": "deed", "event": "jewellery:teleport-arrival", "where": {"key": "digsite", "label": "Fossil Island"}, "count": 1},
+    "defeat-a-fossil-island-wyvern": {"kind": "kill", "npcs": ["Spitting wyvern", "Taloned wyvern", "Long-tailed wyvern", "Ancient wyvern"], "count": 1},
+    "catch-a-herbiboar-50-times": {"kind": "deed", "event": "hunter:success", "where": {"method": "herbiboar"}, "count": 50},
+    "catch-a-herbiboar-150-times": {"kind": "deed", "event": "hunter:success", "where": {"method": "herbiboar"}, "count": 150},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},

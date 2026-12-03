@@ -630,6 +630,18 @@ function notedBox(player, itemId, amount) {
 function isGardenerPayment(action) {
     return /^pay(?:$| \()/i.test(action ?? "");
 }
+/** Wiki (Overgrown): "Talk to a leprechaun to disable the auto-harvest." The choices' and lines' wording is ours. */
+function offerAutoSwitch(player, npc) {
+    const farm = Patches.farmFor(player), off = farm.autoHarvestOff === true;
+    const near = () => player.getLocation().isWithinDistance(npc.getLocation(), 5);
+    Patches.choose(player, [["Use the tool store.", () => {
+        if (near()) Tools.open(player, npc);
+    }], [`Turn automatic harvesting ${off ? "on" : "off"}.`, () => {
+        if (!near()) return;
+        farm.autoHarvestOff = !off;
+        player.sendMessage(`Automatic harvesting is now ${off ? "on" : "off"}.`);
+    }]]);
+}
 function farmingNpc(event) {
     const { player, npc, definition } = event;
     const name = definition?.getName() ?? npc.getDefinition()?.getName() ?? "";
@@ -680,7 +692,8 @@ function farmingNpc(event) {
             for (let slot = 0; slot < player.getInventory().capacity(); slot++) storeTool(player, slot);
             return;
         }
-        Tools.open(player, npc);
+        if (action === "talk-to" && Patches.autoOffered(player)) offerAutoSwitch(player, npc);
+        else Tools.open(player, npc);
         return;
     }
     if (!isGardenerPayment(action) && action !== "pay-fare" && action !== "talk-to") return;

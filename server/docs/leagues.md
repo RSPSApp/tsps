@@ -2227,9 +2227,15 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
     `atLeast` 2 burners for the dagannoth bone).
 - **Morytania and Desert deeds**, from their content's events:
   - The Sorceress's Garden: `sorceress-garden:picked` { player, season } on a sq'irk picked, `where` season;
-    `sorceress-garden:juice-handed-in` { player, season, amount } on a glass given to Osman or Selim. The winter
-    juice and the 50 summer ones (summed over hand-ins; its description has no "in one go") are mapped. The
-    10 spring and 25 autumn tasks say "in one go", and this server hands in one glass per talk, so they aren't.
+    `sorceress-garden:juice-handed-in` { player, season, amount } on the glasses given to Osman or Selim (every
+    glass carried goes at once; ours, from the "in one go" tasks and the transcript's single [amount] box). The
+    winter juice, the 50 summer ones (summed over hand-ins) and the 10 spring and 25 autumn ones (`atLeast`
+    that many in one hand-in) are mapped.
+  - Also by deed: "Pick Wheat in Catherby" (`world:picked` { plant, region }, the field's map square 11318),
+    "Take a Carpet Ride from Pollnivneach to Sophanem" (`magic-carpets:arrived` { player, from, to } at the
+    step-off; rsprox rec 1858 tick 9080), "Redeem 50 Wilderness Agility Tickets"
+    (`agility-dispenser:tickets-redeemed` { player, count }) and "Turn in 100 Mole Claws to Wyson"
+    (`wyson:mole-claws-traded` { player, amount }, summed).
   - Simon Templeton: `pyramid-plunder:pyramid-tops-sold` { player, amount }.
   - The Taxidermist: `taxidermist:stuffed` { player, itemId }.
   - The Necropolis obelisk: `pharaohs-sceptre:communed` { player } on Commune with a sceptre in the pack (league 4

@@ -344,7 +344,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     objectTile: { x: 2965, y: 3381 },
     source: { x: 2965, y: 3382 },
     plinthObject: GARDEN_SARADOMIN_STATUE,
-    plinth: { x: 3229, y: 3479 },
+    plinth: { x: 3229, y: 3479, width: 2 }, // 2x1 (dump:loc 9253)
     stop: { x: 3229, y: 3480 },
   };
   const STATUE_KING = {
@@ -989,8 +989,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "wUCFpU": return meetRequirements(player);
       case "wakmKJ": return inventory.isFull();
       case "Sgr3kt": return !inventory.isFull();
-      case "1Jm_e8": return current >= STAGE_BUILDING && inventory.isFull();
-      case "rPj9J0": return current >= STAGE_BUILDING && !inventory.isFull();
+      // The trolley comes as soon as the quest is under way: live gave it at stage 10 (recording tick 159).
+      case "1Jm_e8": return current >= STAGE_SENT_TO_WOM && inventory.isFull();
+      case "rPj9J0": return current >= STAGE_SENT_TO_WOM && !inventory.isFull();
       case "cvWn-w": case "CEvbLN": return !hasList(player);
       case "gtHasL": return hasList(player);
       case "gtDRem": return vget(player, VARBIT_DANTAERA) === 1;
@@ -1069,8 +1070,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "-O8CtU": return hasWhiteTreeShoot(player);
 
       // Brother Althric / the well.
-      case "pg3jbd": return !wearingCharosA(player);
-      case "zPDfLG": return wearingCharosA(player);
+      case "pg3jbd": return ctx.kind === "althric-ask" || !wearingCharosA(player);
+      case "zPDfLG": return ctx.kind !== "althric-ask" && wearingCharosA(player);
       case "HszfnZ": return ctx.kind === "althric-talk";
       case "fmSO5r": return ctx.kind === "althric-pick" && carriesRing(player);
       case "Ks4RFG": return ctx.kind === "althric-pick" && !carriesRing(player);
@@ -1185,9 +1186,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "vIsD1i": case "vNPoP6":
         if (current === STAGE_SENT_TO_WOM) quest.setStage(player, STAGE_RING_WANTED);
         return;
-      case "zPDfLG":
-        if (vget(player, VARBIT_ALTHRIC) < 1) vset(player, VARBIT_ALTHRIC, 1);
-        return;
       case "PZVJvu":
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
         vset(player, VARBIT_DANTAERA, 2);
@@ -1201,8 +1199,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
   }
 
-  function handleDialogueChoice({ player, npcId, option }) {
+  function handleDialogueChoice(choice) {
+    const { player, npcId, option } = choice;
     const text = String(option ?? "").toLowerCase();
+    // With the ring worn, "Can I have some rosebush seeds, please?" is the same as without it (the Wiki's lost "same
+    // as above"): the question, his refusal, and the talk ends (recording ticks 2552-2553).
+    if (npcId === BROTHER_ALTHRIC_NPC_ID && text === "can i have some rosebush seeds, please?" && vget(player, VARBIT_ALTHRIC) < 1) {
+      choice.end = true;
+      setCtx(player, { kind: "althric-ask" });
+      startTranscript(api, player, npcId, PAGE, "talking-to-brother-althric", undefined, choice.npc);
+      return;
+    }
     if (npcId === BERNALD_NPC_ID && text.includes("i accept the deal")) {
       if (vget(player, VARBIT_BERNALD) === 0) vset(player, VARBIT_BERNALD, 1);
       return;
@@ -1233,6 +1240,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   const PLANT_NAME_LINE = /\[plant name\]/;
+  const ALTHRIC_NONSENSE = "Nonsense, you reek of this evil power!";
 
   /** Fills the wiki's bracketed blanks with the player's actual state. */
   function fillPlaceholders(player, raw) {
@@ -1267,6 +1275,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    // Brother Althric's varbit goes to 1 as his Charm answer shows (recording tick 2560).
+    if (event.npcId === BROTHER_ALTHRIC_NPC_ID && String(event.text).startsWith(ALTHRIC_NONSENSE) && vget(event.player, VARBIT_ALTHRIC) < 1) {
+      vset(event.player, VARBIT_ALTHRIC, 1);
+      return;
+    }
     if (KING_ROALD_NPC_IDS.has(event.npcId) && String(event.text).startsWith(ROALD_LEAD_ON) && stage(event.player) === STAGE_FETCH_ROALD) {
       const { player } = event;
       event.after = () => finale.play(player, finishQuest);
@@ -2119,6 +2132,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer, scheduleCropNotice, cropNotices,
-    trolleyOf: (player) => trolleys.get(player), statues: () => statues, well: () => well,
+    trolleyOf: (player) => trolleys.get(player), spawnTrolley, statues: () => statues, well: () => well,
   };
 };

@@ -70419,40 +70419,24 @@
         },
         {
           "type": "choice",
-          "options": []
-        },
-        {
-          "type": "condition",
-          "text": "Before completing Pirate's Treasure:",
-          "steps": [
-            {
-              "type": "choice",
-              "options": [
-                {
-                  "text": "I'm looking for Redbeard Frank.",
-                  "steps": [
-                    {
-                      "player": "I'm looking for Redbeard Frank."
-                    },
-                    {
-                      "npc": "Redbeard Frank ye say? He be outside. Says he likes the feel of the wind on his cheeks."
-                    },
-                    {
-                      "player": "Thanks."
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "bvfuyI"
-        },
-        {
-          "type": "choice",
           "options": [
+            {
+              "text": "I'm looking for Redbeard Frank.",
+              "steps": [
+                {
+                  "player": "I'm looking for Redbeard Frank."
+                },
+                {
+                  "npc": "Redbeard Frank ye say? He be outside. Says he likes the feel of the wind on his cheeks."
+                },
+                {
+                  "player": "Thanks."
+                }
+              ],
+              "id": "HicMJS",
+              "condition": "Before completing Pirate's Treasure:",
+              "condition_id": "bvfuyI"
+            },
             {
               "text": "Arrr!",
               "steps": [
@@ -506056,49 +506040,36 @@
       "starting-off-talking-to-queen-ellamaria-again": [
         {
           "type": "choice",
-          "options": []
-        },
-        {
-          "type": "condition",
-          "text": "If the player does not have a list:",
-          "steps": [
-            {
-              "type": "choice",
-              "options": [
-                {
-                  "text": "Can I have another list?",
-                  "steps": [
-                    {
-                      "player": "Can I have another list?"
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Queen Ellamaria",
-                      "text": "Take better care with this one.",
-                      "speaker_ids": [
-                        1390,
-                        11025
-                      ]
-                    },
-                    {
-                      "type": "action",
-                      "action": "receive",
-                      "text": "another List",
-                      "id": "uPDn0-"
-                    },
-                    {
-                      "type": "end"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "cvWn-w"
-        },
-        {
-          "type": "choice",
           "options": [
+            {
+              "text": "Can I have another list?",
+              "steps": [
+                {
+                  "player": "Can I have another list?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Queen Ellamaria",
+                  "text": "Take better care with this one.",
+                  "speaker_ids": [
+                    1390,
+                    11025
+                  ]
+                },
+                {
+                  "type": "action",
+                  "action": "receive",
+                  "text": "another List",
+                  "id": "uPDn0-"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "Vp3f-P",
+              "condition": "If the player does not have a list:",
+              "condition_id": "cvWn-w"
+            },
             {
               "text": "How am I supposed to move statues all the way here?",
               "steps": [
@@ -551046,39 +551017,23 @@
             },
             {
               "type": "choice",
-              "options": []
-            },
-            {
-              "type": "condition",
-              "text": "If the player has at least 25 ectotokens in their inventory:",
-              "steps": [
-                {
-                  "type": "choice",
-                  "options": [
-                    {
-                      "text": "Okay, here's 25 ectotokens. Let's go.",
-                      "steps": [
-                        {
-                          "player": "Okay, here's 25 ectotokens. Let's go."
-                        },
-                        {
-                          "type": "action",
-                          "text": "After a long boat trip you arrive at Dragontooth Island.",
-                          "id": "Ct4wPs"
-                        },
-                        {
-                          "type": "end"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ],
-              "id": "fHTbpw"
-            },
-            {
-              "type": "choice",
               "options": [
+                {
+                  "text": "Okay, here's 25 ectotokens. Let's go.",
+                  "steps": [
+                    {
+                      "player": "Okay, here's 25 ectotokens. Let's go."
+                    },
+                    {
+                      "type": "action",
+                      "text": "After a long boat trip you arrive at Dragontooth Island.",
+                      "id": "Ct4wPs"
+                    }
+                  ],
+                  "id": "nXXV6v",
+                  "condition": "If the player has at least 25 ectotokens in their inventory:",
+                  "condition_id": "fHTbpw"
+                },
                 {
                   "text": "If I pay 500 ectotokens, can I get unlimited trips?",
                   "steps": [

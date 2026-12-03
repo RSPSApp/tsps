@@ -228,7 +228,9 @@ module.exports = function createStatues(api, g) {
     const site = g.sites.byCargo(g.vget(player, g.VARBIT_TROLLEY));
     if (!site) return;
     const location = npc.getLocation();
-    const distance = (target) => Math.max(Math.abs(location.getX() - target.x), Math.abs(location.getY() - target.y));
+    // To the plinth's nearest tile: the Saradomin plinth is 2x1, and live placed from beside its east tile (6848).
+    const gap = (at, from, size) => Math.max(0, from - at, at - (from + size - 1));
+    const distance = (target) => Math.max(gap(location.getX(), target.x, target.width ?? 1), gap(location.getY(), target.y, target.height ?? 1));
     if (distance(site.plinth) > 1) {
       const other = site === g.sites.saradomin ? g.sites.king : g.sites.saradomin;
       player.sendMessage(distance(other.plinth) <= 1

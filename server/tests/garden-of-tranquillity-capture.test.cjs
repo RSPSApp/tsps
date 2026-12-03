@@ -1241,3 +1241,63 @@ test('Place with a full pack drops the trolley on the ground; a logout after the
     ItemOnGroundManager.deregister(dropped);
   }
 });
+
+test('Brother Althric with the ring worn: the seeds question gets his refusal and ends; the Charm sets 977 on "Nonsense..." (ticks 2546-2560)', async (t) => {
+  for (const pick of [1, 2]) {
+    const f = fixture(t, [3054, 3497, 0]);
+    setStage(f, 40);
+    f.p.getEquipment().setItem(12, new core.Item(6465, 1));
+    f.p.getEquipment().refreshItems();
+    const althric = f.npc(npcId('brother_althric'), [3054, 3496, 0]);
+    await f.clickNpc(althric, 1);
+    const lines = await f.talk([pick]);
+    const said = lines.filter((line) => line[0] !== 'options').map((line) => line[2]);
+    if (pick === 1) {
+      assert.deepEqual(said, ['Can I have some rosebush seeds, please?',
+        'No, I think not. These bushes are my pride and joy, and I will not give them away so cheaply.']);
+      assert.equal(garden().vget(f.p, 977), 0);
+    } else {
+      assert.equal(said.length, 4);
+      assert.match(said[3], /^Nonsense, you reek of this evil power!/);
+      assert.equal(garden().vget(f.p, 977), 1);
+    }
+    assert.ok(lines.every((line) => line[1] === 'player' || line[1] === npcId('brother_althric') || line[0] === 'options'), 'only Althric speaks');
+  }
+});
+
+test('Place beside the east tile of the 2x1 Saradomin plinth: the trolley at 3231,3479 places, as live did (tick 6848)', async (t) => {
+  const f = fixture(t, [3231, 3480, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 965, 1);
+  garden().spawnTrolley(f.p, 3231, 3479);
+  const click = f.tick();
+  await f.clickNpc(garden().trolleyOf(f.p), 5);
+  f.step(5);
+  assert.deepEqual(f.messages(click), ['You place the statue of Saradomin on the plinth.']);
+  assert.equal(garden().vget(f.p, 963), 2);
+});
+
+test('the trolley at stage 10: "How am I supposed to move statues...", "Push?", then the trolley (ticks 144-159)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(6479, 1); // the List
+  const queen = f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1]);
+  assert.deepEqual(lines[0], ['options', ['How am I supposed to move statues all the way here?',
+    'What I am supposed to be getting again?', 'Will these patches need much in the way of watering?']]);
+  assert.equal(f.amount(6478), 1);
+  assert.match(lines.at(-1)[2], /^Yes peasant, push\. Here - take this trolley\./);
+});
+
+test('without the List, "Can I have another list?" leads the Queen\'s usual menu, four options (tick 6191)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const queen = f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1]);
+  assert.deepEqual(lines[0], ['options', ['Can I have another list?', 'How am I supposed to move statues all the way here?',
+    'What I am supposed to be getting again?', 'Will these patches need much in the way of watering?']]);
+  assert.deepEqual(lines.slice(1).map((line) => line[2]), ['Can I have another list?', 'Take better care with this one.']);
+  assert.equal(f.amount(6479), 1);
+});

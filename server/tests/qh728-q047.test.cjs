@@ -77,6 +77,11 @@ function harness() {
       (events['npc-dialogue:action'] ?? []).forEach(fn => fn(event));
       return event;
     },
+    line(p, npcId, text) {
+      const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] };
+      (events['npc-dialogue:line'] ?? []).forEach(fn => fn(event));
+      return event;
+    },
     choice(p, npcId, option) {
       const event = { player: p, npcId, option, text: option, pages: [{ page: h.quest.name }] };
       (events['npc-dialogue:choice'] ?? []).forEach(fn => fn(event));
@@ -282,7 +287,8 @@ function plantRoute(h, p) {
 
   p.inventory.clear();
   h.choice(p, N.BROTHER_ALTHRIC, 'These are the most beautiful rosebushes I\'ve ever seen.');
-  h.condition(p, 'zPDfLG', N.BROTHER_ALTHRIC); // he tells the player about the well (varbit 977 = 1)
+  // He tells the player about the well; varbit 977 = 1 as his answer shows (capture tick 2560).
+  h.line(p, N.BROTHER_ALTHRIC, 'Nonsense, you reek of this evil power! I suggest that you throw whatever dark talisman it is that you are using down the Edgeville well, and never think of it again! Either that or just simply destroy it!');
   p.inventory.adds(I.RING_OF_CHAROS_A_, 1);
   h.itemOnObject(p, I.RING_OF_CHAROS_A_, 884, 3085, 3503);
   flush(h);

@@ -408,7 +408,8 @@ struct Vertex {
 };
 
 fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
-    if (hslOverride.w <= 0.0) {
+    // Native: a signed byte amount, and -1 components (127 once packed in 7 bits) are left alone.
+    if (hslOverride.w <= 0.0 || hslOverride.w > 127.0) {
         return hsl;
     }
 
@@ -417,13 +418,13 @@ fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
     var lum = hsl & 127;
     let iAmount = i32(hslOverride.w);
 
-    if (hslOverride.x >= 0.0) {
+    if (hslOverride.x >= 0.0 && hslOverride.x < 127.0) {
         hue += (iAmount * (i32(hslOverride.x) - hue)) >> 7;
     }
-    if (hslOverride.y >= 0.0) {
+    if (hslOverride.y >= 0.0 && hslOverride.y < 127.0) {
         sat += (iAmount * (i32(hslOverride.y) - sat)) >> 7;
     }
-    if (hslOverride.z >= 0.0) {
+    if (hslOverride.z >= 0.0 && hslOverride.z < 127.0) {
         lum += (iAmount * (i32(hslOverride.z) - lum)) >> 7;
     }
 
@@ -442,15 +443,21 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let textureId = f32((hsl >> 7) | i32(((v2 >> 5u) & 0x1u) << 9u)) * isTextured;
 
     // Actor override first, then scene override, then hslToRgb (OSRS order).
-    hsl = applyHslOverride(hsl, actorHslOverride);
-    hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    // Textured faces are never overridden natively, and one override applies, not both.
+    let texturedLight = hsl & 0x7F;
+    let sceneOverride = scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
+    if (sceneOverride) {
+        hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    } else {
+        hsl = applyHslOverride(hsl, actorHslOverride);
+    }
 
     let z = f32(i32((v2 >> 17u) & 0x7FFFu) - 0x4000);
     let alpha = f32((v2 >> 9u) & 0xFFu) / 255.0;
     let priority = (v2 >> 6u) & 0x7u;
 
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
-        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 128.0), alpha);
+        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(texturedLight) / 128.0), alpha);
 
     return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }

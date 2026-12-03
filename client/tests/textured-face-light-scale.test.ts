@@ -14,7 +14,7 @@ for (const file of [
     "render/webgpu/shaders/actor.wgsl.ts",
 ]) {
     const source = fs.readFileSync(path.resolve(__dirname, "..", file), "utf8");
-    const match = /(?:float|f32)\(hsl & 0x7F\) \/ ([\d.]+)/.exec(source);
+    const match = /(?:float|f32)\(texturedLight\) \/ ([\d.]+)/.exec(source);
     assert.ok(match, `${file} scales textured faces by the vertex lightness`);
     const divisor = Number(match[1]);
     assert.equal(divisor, 128, `${file} divides the lightness by 128`);

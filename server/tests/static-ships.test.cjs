@@ -612,6 +612,23 @@ test("the static ship plugin attaches core and boards/disembarks on op1", () => 
     handler({ player, entityIndex: ship.boat.entityIndex, clickType: 1, handled: false });
     assert.equal(BoatManager.getBoatAboard(player), undefined);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2870, 2506]);
+    // The ship's owner plugin hears the boarding first and can refuse it, then hears the arrival.
+    const emit = core.PluginManager.emitCustomEvent, heard = [];
+    core.PluginManager.emitCustomEvent = (name, payload) => {
+      if (!name.startsWith("sailing:static-ship-")) return;
+      heard.push([name, payload.ship]);
+      if (name === "sailing:static-ship-boarding") payload.cancel = heard.length === 1;
+    };
+    try {
+      handler({ player, entityIndex: ship.boat.entityIndex, clickType: 1, handled: false });
+      assert.equal(BoatManager.getBoatAboard(player), undefined, "a refused boarding leaves the player where they were");
+      handler({ player, entityIndex: ship.boat.entityIndex, clickType: 1, handled: false });
+      assert.equal(BoatManager.getBoatAboard(player), ship.boat);
+      assert.deepEqual(heard, [["sailing:static-ship-boarding", ship], ["sailing:static-ship-boarding", ship], ["sailing:static-ship-boarded", ship]]);
+      handler({ player, entityIndex: ship.boat.entityIndex, clickType: 1, handled: false });
+    } finally {
+      core.PluginManager.emitCustomEvent = emit;
+    }
   } finally {
     StaticShips.dispose(ship);
   }

@@ -21,7 +21,7 @@ your own player. Bots and other world profiles are excluded.
 | Player editor | Skills, Quests, Staff, Inventory, Equipment, Bank, Character |
 | Cheats | Resources/combat, temporary modes, self-only bank |
 | Spawn | NPCs and Items searches with native previews, Spawn 1 under me, Spawn X, Clear my NPCs |
-| Bots | Built-in spawn behaviors, routines, activity launchers, self-bot toggle and active bot management |
+| Bots | Bot and activity spawning, routine presets, saved setups, deployment plans, self-bot toggle and active bot management |
 
 Teleport to map location opens the world map above the panel. Use the map's dungeon
 and submap navigation, pan or zoom, then click a tile to teleport the selected
@@ -32,9 +32,14 @@ also cancel it, and the click rechecks permissions and the target's live session
 The Character section contains all four spellbooks and the Preserve, Rigour and
 Augury unlocks. These actions affect and save the selected player.
 
-The Bots tab uses the same routine catalogue and deployment limits as the standalone
-browser. `::bots` opens the tab. Use `::bots browser` to open the standalone browser
-and access saved setups and deployment plans. Bare `::bots` also opens that browser
+`::bots` opens the Bots tab. Click **Routines and plans** to browse **Saved** setups,
+**Routines**, and **Deployment plans**. Choose **Deploy** to use the listed defaults,
+or **Configure** to edit the count and allowed overrides. Deployment plans show
+each row's routine and count. **Save as...** saves a copy for later. **Back to Bots**
+returns to the main tab, as does a successful deployment. These controls require
+permission to use both `::admin` and `::bots`.
+
+`::bots browser` opens the deployment browser directly. Bare `::bots` also opens it
 when AdminPanel is disabled.
 
 Under Spawn bots, select a routine or activity and click Configure. Set the quantity

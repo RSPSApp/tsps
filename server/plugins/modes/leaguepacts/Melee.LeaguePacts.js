@@ -61,7 +61,7 @@
  *   VI, 237/01104, 237/04057, 237/04099, 238/04142: 194 of 194 Thorns hits on idle players paid
  *   it; a rune pickaxe or dragon dagger on Strength, then an earth battlestaff, and a tentacle on
  *   Controlled, then a shadowflame quadrant, all paid Attack). The second hit's XP is ours: no
- *   capture shows it.
+ *   capture on real stats shows it.
  * - 23 talent_shield_reflect: with a shield, 0.1% per Defence level (current, with
  *   talent_defence_boost's visible boost) that an NPC's hit is
  *   reflected whole: the player takes 0 and the attacker the damage (`onPlayerHitModify`, after

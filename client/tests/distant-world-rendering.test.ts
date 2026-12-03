@@ -54,7 +54,7 @@ test("distant sheep hover resolves its cosmetic identity rather than falling bac
     assert.equal(resolveNpcHighlightTargetFromEntry(host, entry), undefined, 'direct native-NPC resolution must also reject cosmetic keys');
 });
 
-test("GPU and 117 HD own scenery settings while cosmetic NPCs remain available", () => {
+test("Distant World scenery works with 117 HD and defers to the standalone GPU plugin", () => {
     const plugins = new ClientPluginManager();
     let gpu: any, hd = false;
     plugins.add({ scenerySettings: () => ({ drawDistance: 384, detailDistance: 40 }),
@@ -64,24 +64,24 @@ test("GPU and 117 HD own scenery settings while cosmetic NPCs remain available",
     assert.equal(plugins.scenerySettings(), undefined);
     assert.deepEqual(plugins.cosmeticNpcs(), [actor]);
     gpu = undefined; hd = true;
-    assert.equal(plugins.scenerySettings(), undefined);
+    assert.equal(plugins.scenerySettings()?.drawDistance, 384);
     assert.deepEqual(plugins.cosmeticNpcs(), [actor]);
     hd = false;
-    assert.equal(plugins.scenerySettings().drawDistance, 384, 'disabling graphics plugins restores the standalone scenery setting');
+    assert.equal(plugins.scenerySettings().drawDistance, 384, 'the same scenery setting applies with HD off');
     const host: any = { osrsClient: { clientPlugins: plugins, renderDistance: 120, lodDistance: 35 },
         syncBrowserQualityProfile: () => ({ renderDistanceCap: 160, lodThresholdCap: 160 }) };
     let frame = 0;
     host.getFrameRenderDistanceTiles = () => resolveEffectiveRenderDistanceTiles(host, ++frame);
     for (const settings of [{ gpu: { drawDistance: 60, overrideDeviceCaps: true }, hd: false, distance: 60, lod: 58 },
-        { gpu: undefined, hd: true, distance: 120, lod: 35 },
-        { gpu: { drawDistance: 140, overrideDeviceCaps: true }, hd: true, distance: 140, lod: 48 }]) {
+        { gpu: undefined, hd: true, distance: 384, lod: 40 },
+        { gpu: { drawDistance: 140, overrideDeviceCaps: true }, hd: true, distance: 384, lod: 40 }]) {
         gpu = settings.gpu; hd = settings.hd;
         assert.equal(resolveEffectiveRenderDistanceTiles(host, ++frame), settings.distance);
         assert.equal(resolveWebGPURenderDistance(host), settings.distance);
         assert.equal(resolveEffectiveLodThresholdTiles(host, ++frame), settings.lod);
         assert.equal(resolveWebGPULodDistance(host), settings.lod);
-        assert.equal(sceneryBuildOptions({ ...clientAt(3200, 3200), clientPlugins: plugins }, 54, 50).farOnly, false,
-            'Distant World must not compact scenery managed by a graphics plugin');
+        assert.equal(sceneryBuildOptions({ ...clientAt(3200, 3200), clientPlugins: plugins }, 54, 50).farOnly, settings.hd,
+            'only the provider of the current draw distance controls far scenery');
     }
 });
 
@@ -219,7 +219,7 @@ test("streamed far squares keep a playable margin and upgrade ahead of optional 
     ClientState.inInstance = false;
     const loaded = new Map([[1, { mapX: 60, mapY: 50, farOnly: false }], [2, { mapX: 50, mapY: 50, farOnly: true }]]);
     const loads: number[][] = [];
-    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(), loadMap: (...args: number[]) => loads.push(args) } };
+    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(), isMapInTargetGrid: () => true, loadMap: (...args: number[]) => loads.push(args) } };
     syncSceneryDetail(renderer);
     assert.deepEqual(loads, [[50, 50, true]], 'the near map upgrade precedes a distant downgrade');
 });

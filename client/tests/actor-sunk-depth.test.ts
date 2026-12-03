@@ -250,15 +250,15 @@ test("WebGL actor shaders take sunk vertices' depth from actorFloorViewPos", () 
     assert.ok(helper.includes("const float ACTOR_FLOOR_MARCH_STEP = 8.0;\nconst int ACTOR_FLOOR_MARCH_STEPS = 128;\nconst int ACTOR_FLOOR_BISECTIONS = 6;"));
     assert.ok(helper.includes("return -getHeightInterp(xz, plane) + groundOffset;"));
     assert.ok(helper.includes("transpose(mat3(worldToView)) * towardEye * 128.0"));
-    for (const [name, step, args] of [
+    for (const [name, step, info, args] of [
         // FloorOffset is -u_modelYOffset, or the clearance for a spot animation drawn on the
         // floor itself (tests/gfx-floor-depth.test.ts).
-        ["npc.vert.glsl", "-=", "npcInfo.plane, floorOffset"],
-        ["player.vert.glsl", "+=", "playerInfo.plane, u_modelYOffset"],
+        ["npc.vert.glsl", "-=", "npcInfo", "npcInfo.plane, floorOffset"],
+        ["player.vert.glsl", "+=", "playerInfo", "playerInfo.plane, u_modelYOffset"],
     ]) {
         const source = shaderSource(name);
-        // Taken after the tile height and ground offset, in local units.
-        assert.ok(source.includes(`localPos.y ${step} u_modelYOffset;\n    vec4 groundedPos = localPos;`), name);
+        // Taken after the ground offset and actor elevation, in local units.
+        assert.ok(source.includes(`localPos.y ${step} u_modelYOffset;\n    localPos.y -= ${info}.elevation;\n    vec4 groundedPos = localPos;`), name);
         assert.ok(source.includes(`actorFloorViewPos(viewPos, groundedPos, ${args},\n        u_worldEntityTransform * u_viewMatrix, u_projectionMatrix)`), name);
         // Only depth is replaced, so the vertex keeps its screen position.
         assert.match(source, /gl_Position = u_projectionMatrix \* viewPos;\s*gl_Position\.z = /, name);
@@ -287,7 +287,7 @@ test("WebGPU npc and player entries take sunk vertices' depth from actorFloorVie
             if (kind === "npc" || kind === "player" || kind === "gfx") {
                 const offset = kind === "npc" ? "-actorU.u_modelYOffset"
                     : kind === "gfx" ? "gfxGroundOffset(actorU.u_modelYOffset)" : "actorU.u_modelYOffset";
-                assert.ok(body.includes(`actorU.u_modelYOffset;\n    let groundedPos = localPos;`), kind);
+                assert.ok(body.includes(`actorU.u_modelYOffset;\n    localPos.y -= info.elevation;\n    let groundedPos = localPos;`), kind);
                 assert.ok(body.includes(`actorFloorViewPos(viewPos, groundedPos, info.plane, ${offset},`), kind);
                 assert.match(body, /clipPosition = vec4<f32>\(clip\.x, clip\.y, \((floorZ|playerZ) \+ clip\.w\)/, kind);
             } else {

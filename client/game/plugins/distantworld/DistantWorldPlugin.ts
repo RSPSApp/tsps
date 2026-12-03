@@ -138,7 +138,8 @@ export class DistantWorldPlugin extends Plugin {
     }
     private requestedPreviewLimit(): number { return Math.trunc(clamp(Number(this.config.npcLimit()), 16, MAX_DISTANT_SPAWNS)); }
     private sceneryOwner(): string | undefined {
-        if (this.client.clientPlugins?.hdEnabled?.()) return "117 HD";
+        if (this.client.editorRenderDistance !== undefined) return "Scene editor";
+        if (this.client.clientPlugins?.hdEnabled?.()) return undefined;
         if (this.client.clientPlugins?.gpuSettings?.()) return "GPU";
         return undefined;
     }
@@ -162,7 +163,8 @@ export class DistantWorldPlugin extends Plugin {
     }
     scenerySettings(): ScenerySettings | undefined {
         if (!this.player() || !this.world.supported || this.sceneryOwner()) return;
-        return { drawDistance: this.effective, detailDistance: Math.max(40, this.world.viewDistance + 8) };
+        const hd = this.client.clientPlugins?.hdSettings?.();
+        return { drawDistance: this.effective, detailDistance: hd?.detailDistance ?? Math.max(40, this.world.viewDistance + 8) };
     }
     cosmeticNpcs(): readonly CosmeticNpc[] {
         if (!this.isStarted() || !this.player()) return [];
@@ -234,7 +236,9 @@ export class DistantWorldPlugin extends Plugin {
         this.approach.tick(this.world.viewDistance);
     }
     private budget(now: number): void {
-        const stats = this.client.renderer?.stats;
+        const renderer = this.client.renderer;
+        if (renderer?.shouldPauseAdaptiveQuality?.(now)) return;
+        const stats = renderer?.stats;
         const frame = stats?.frameTimeJs ?? 0;
         // Scenery memory pressure must not silently erase NPCs on otherwise fast frames.
         this.npcPressure = frame > 28 ? this.npcPressure + 1 : 0;
@@ -245,7 +249,7 @@ export class DistantWorldPlugin extends Plugin {
             this.previewLimit = Math.min(this.requestedPreviewLimit(), this.previewLimit + 32);
             this.poseInterval = 100; this.lastPreviewGrowth = now;
         }
-        // External graphics plugins own distance, LOD, fog and scenery memory decisions.
+        // The standalone GPU plugin and the scene editor own their scenery settings.
         if (this.sceneryOwner()) { this.pressure = 0; return; }
         const requested = clamp(Number(this.config.distance()), 128, 1024);
         const bytes = clamp(Number(this.config.memoryBudget()), 64, 512) * 1048576;

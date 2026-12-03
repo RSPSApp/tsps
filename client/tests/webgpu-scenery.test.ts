@@ -103,6 +103,29 @@ test("WebGPU shadows use full geometry and the light frustum, including off-scre
     f.square.delete();
 });
 
+test("WebGPU gap caps toggle independently for scene color and shadow passes", () => {
+    const fullGap = range(24, 6, 0);
+    fullGap.hdTerrainGap = true;
+    const farGap = range(48, 6, 24);
+    farGap.hdTerrainGap = true;
+    const f = fixture([range(0, 6, 0), fullGap], [farGap]);
+    const offsets = () => f.draws.splice(0).map(draw => draw.first);
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.deepEqual(offsets(), [0]);
+    const enabled = { ...f.context, fillTerrainGaps: true };
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0, 6, 12]);
+    const shadow = { ...enabled, shadow: f.context.camera };
+    f.square.drawDepth(f.pass, 3, shadow);
+    assert.deepEqual(offsets(), [0, 6]);
+    f.square.drawDepth(f.pass, 3, { ...shadow, fillTerrainGaps: false });
+    assert.deepEqual(offsets(), [0]);
+    f.square.setWorldEntityTransform(new Float32Array(16));
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0]);
+    f.square.delete();
+});
+
 test("WebGPU rejects an off-screen batch without testing each range", () => {
     const f = fixture(Array.from({ length: 200 }, (_, i) => range(i * 24, 6, 80 + i)), []);
     let tests = 0;

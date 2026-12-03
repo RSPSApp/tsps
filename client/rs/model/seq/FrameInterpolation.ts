@@ -27,6 +27,8 @@ export function nextSequenceFrame(
 export interface FrameInterpolation {
     next: number | undefined;
     alpha: number;
+    /** Explicit cache frame for a compatible cross-sequence transition. */
+    frameId?: number;
 }
 
 export interface ActorInterpolation {
@@ -54,7 +56,7 @@ export function sequenceInterpolation(
 export function interpolationKey(interpolation?: ActorInterpolation): string {
     if (!interpolation) return "";
     const key = (blend?: FrameInterpolation) =>
-        blend ? `${blend.next ?? "end"}:${blend.alpha}` : "off";
+        blend ? `${blend.frameId === undefined ? blend.next ?? "end" : `frame:${blend.frameId}`}:${blend.alpha}` : "off";
     return `~${key(interpolation.base)}~${key(interpolation.overlay)}`;
 }
 
@@ -63,6 +65,7 @@ export function interpolationFrame(
     blend: FrameInterpolation | undefined,
     loader: SeqFrameLoader,
 ): SeqFrame | undefined {
+    if(blend?.frameId!==undefined)return loader.load(blend.frameId);
     return blend?.next === undefined ? undefined : loader.load(seq.frameIds[blend.next]);
 }
 

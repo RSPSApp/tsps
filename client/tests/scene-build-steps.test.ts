@@ -5,6 +5,7 @@ import { Scene } from "../rs/scene/Scene";
 import { SceneTile } from "../rs/scene/SceneTile";
 import { SceneTileModel } from "../rs/scene/SceneTileModel";
 import { SceneBuffer } from "../render/buffer/SceneBuffer";
+import { VertexBuffer } from "../render/buffer/VertexBuffer";
 
 test("worker steps accept cancellation between units and release unfinished state", async (t) => {
     let clock = 0, units = 0, released = false;
@@ -106,7 +107,7 @@ test("warm complete square builds preserve every geometry byte and scene metadat
         const out: string[] = [];
         for (let i = 0; i < loc.indices.length; i += 3) {
             out.push([0, 1, 2].map((corner) => {
-                const at = loc.indices[i + corner] * 3;
+                const at = loc.indices[i + corner] * (VertexBuffer.STRIDE / 4);
                 return `${words[at]},${words[at + 1]},${words[at + 2]}`;
             }).join("|"));
         }

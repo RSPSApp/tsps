@@ -1,4 +1,5 @@
 import type { OsrsClient } from "../../game/OsrsClient";
+import { VertexBuffer } from "../buffer/VertexBuffer";
 import { GEAR_TEXTURE_START } from "../../custom/items/GearVisualRegistry";
 import {
     DEFAULT_WATER_MATERIAL,
@@ -21,6 +22,7 @@ import {
     GPU_TEXTURE_USAGE,
     MAP_TEXTURE_BINDINGS,
     SCENE_DEPTH_FORMAT,
+    SCENE_UNIFORM_BYTES,
     SCENE_UNIFORM_FLOATS,
     WORLD_TEXTURE_BINDINGS,
 } from "./bindings";
@@ -34,8 +36,6 @@ import {
     createMainShaderModule,
 } from "./shaders";
 
-const SCENE_UNIFORM_BYTES =
-    Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 const MAP_UNIFORM_MIN_BINDING_SIZE = 96;
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 
@@ -504,8 +504,13 @@ export class WorldResources {
                     entryPoint: depth ? MAIN_DEPTH_VERTEX_ENTRY : MAIN_VERTEX_ENTRY,
                     buffers: [
                         {
-                            arrayStride: 12,
-                            attributes: [{ shaderLocation: 0, offset: 0, format: "uint32x3" }],
+                            arrayStride: VertexBuffer.STRIDE,
+                            attributes: mode === "base"
+                                ? [{ shaderLocation: 0, offset: 0, format: "uint32x3" }]
+                                : [
+                                    { shaderLocation: 0, offset: 0, format: "uint32x3" },
+                                    { shaderLocation: 1, offset: 12, format: "uint32" },
+                                ],
                         },
                     ],
                 },
@@ -568,6 +573,7 @@ export class WorldResources {
             extension,
             sceneBindGroup,
             worldTextureBindGroup,
+            createExtensionBindGroup: extendedGroup,
             extensionTextureBindGroup,
             extensionTexturesLayout,
             depthTextureBindGroup,
@@ -607,10 +613,10 @@ export class WorldResources {
     readonly canvasFormat: GPUTextureFormat;
     /** The extension's group(1) layout and bind group; extended actor pipelines use these. */
     readonly extensionTexturesLayout?: GPUBindGroupLayout;
-    readonly extensionTextureBindGroup?: GPUBindGroup;
+    extensionTextureBindGroup?: GPUBindGroup;
     /** Depth pipelines (opaque, alpha) and their group(1), when the extension has a depth shader. */
     readonly depthPipelines?: [GPURenderPipeline, GPURenderPipeline];
-    readonly depthTextureBindGroup?: GPUBindGroup;
+    depthTextureBindGroup?: GPUBindGroup;
     readonly sceneBindGroup: GPUBindGroup;
     /** Base group(1) bind group, also used by the base actor pipelines. */
     readonly worldTextureBindGroup: GPUBindGroup;
@@ -633,6 +639,7 @@ export class WorldResources {
     private readonly textureArray: GPUTexture;
     private readonly textureLayerCount: number;
     private readonly textureIdIndexMap: Map<number, number>;
+    private readonly createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
     private destroyed = false;
 
     private constructor(parts: {
@@ -648,6 +655,7 @@ export class WorldResources {
         extension?: WebGPUSceneExtension;
         sceneBindGroup: GPUBindGroup;
         worldTextureBindGroup: GPUBindGroup;
+        createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
         extensionTextureBindGroup?: GPUBindGroup;
         extensionTexturesLayout?: GPUBindGroupLayout;
         depthTextureBindGroup?: GPUBindGroup;
@@ -674,6 +682,7 @@ export class WorldResources {
         this.extension = parts.extension;
         this.sceneBindGroup = parts.sceneBindGroup;
         this.worldTextureBindGroup = parts.worldTextureBindGroup;
+        this.createExtensionBindGroup = parts.createExtensionBindGroup;
         this.mapWorldTextureBindGroup = parts.worldTextureBindGroup;
         this.extensionTextureBindGroup = parts.extensionTextureBindGroup;
         this.extensionTexturesLayout = parts.extensionTexturesLayout;
@@ -719,6 +728,17 @@ export class WorldResources {
      */
     selectExtension(active: boolean, sampleCount: number = 1): void {
         const extended = active ? this.extendedPipelines : undefined;
+        const extension = this.extension;
+        if (extended && extension?.updateBindings?.()) {
+            this.extensionTextureBindGroup = this.createExtensionBindGroup(
+                "webgpu world textures extended", extension.bindGroupEntries,
+            );
+            if (this.depthPipelines) {
+                this.depthTextureBindGroup = this.createExtensionBindGroup(
+                    "webgpu world textures depth pass", extension.depthBindGroupEntries ?? extension.bindGroupEntries,
+                );
+            }
+        }
         this.extensionActive = !!extended;
         this.sampleCount = sampleCount;
         const [opaque, alpha] = extended ?? this.basePipelines;

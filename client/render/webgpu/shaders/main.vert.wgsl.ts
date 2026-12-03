@@ -11,26 +11,32 @@
  * ../sceneExtension.ts. `depth` appends vs_main_depth for the extension's depth pipelines.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
+import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 /**
  * Depth-pass vertex entry (scene extensions with a `depth` shader). The view-space position is
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const DEPTH_VERTEX_WGSL = `
+const depthVertexWgsl = (ext?: WebGPUSceneShaders) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
     @location(2) @interpolate(flat) v_texId: u32,
+    @location(3) @interpolate(flat) v_terrain: u32,
+${ext?.world.depthVaryings ?? ""}
 };
 
 @vertex
 fn vs_main_depth(
     @location(0) a_vertex: vec3<u32>,
+    ${ext?.world.materialAttribute ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -55,7 +61,8 @@ fn vs_main_depth(
     out.v_texId = vertex.textureId;
 
     let modelInfo = decodeModelInfo(offset, instance_index);
-    if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
+    out.v_terrain = select(0u, 1u, modelInfo.contourGround == 3.0);
+    if (f32(modelInfo.planeCullLevel) > (${ext?.shadowRoofLimit ?? "mapU.u_roofPlaneLimit"}) + 0.5) {
         out.position = vec4<f32>(0.0, 0.0, 0.0, 0.0);
         return out;
     }
@@ -76,6 +83,7 @@ fn vs_main_depth(
 
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
+${ext?.world.deformPosition ?? ""}
 
     var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -90,6 +98,7 @@ fn vs_main_depth(
     }
 
     out.position = sceneDepthPosition(viewPos);
+${ext?.world.depthVertex ?? ""}
     return out;
 }
 `;
@@ -98,23 +107,7 @@ export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = 
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-    u_brightness: f32,
-    u_colorBanding: f32,
-    u_isNewTextureAnim: f32,
-};
-
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
+${SCENE_UNIFORMS_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -389,22 +382,7 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
 }
 
 // fog.glsl
-fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
-}
-
-fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
-    let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
-    let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
-    let rounding = min(FOG_CORNER_ROUNDING, fogEnd);
-    let d = sdRoundedBox(playerOffset, vec2<f32>(fogEnd), rounding);
-    return clamp(d / (fogEnd - fogStart) + 1.0, 0.0, 1.0);
-}
-
-fn fogFactorLinear(dist: f32, start: f32, end: f32) -> f32 {
-    return 1.0 - clamp((dist - start) / (end - start), 0.0, 1.0);
-}
+${SCENE_FOG_WGSL}
 
 // vertex.glsl
 struct Vertex {
@@ -505,7 +483,6 @@ struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
-    @location(2) v_worldUv: vec2<f32>,
     @location(3) v_worldPos: vec3<f32>,
     @location(4) @interpolate(flat) v_texId: u32,
     @location(5) @interpolate(flat) v_alphaCutOff: f32,
@@ -516,9 +493,12 @@ struct VertexOutput {
 @vertex
 fn vs_main(
     @location(0) a_vertex: vec3<u32>,
+    ${ext?.world.materialAttribute ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
+    ${ext?.world.vertexIndex ? '@builtin(vertex_index) vertex_index: u32,' : ''}
 ) -> VertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -552,7 +532,6 @@ fn vs_main(
     if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
         out.v_color = vec4<f32>(0.0);
         out.v_texCoord = vec2<f32>(0.0);
-        out.v_worldUv = vec2<f32>(0.0);
         out.v_worldPos = vec3<f32>(0.0);
         out.v_texId = 0u;
         out.v_alphaCutOff = 1.0;
@@ -580,19 +559,17 @@ fn vs_main(
     localPos /= 128.0;
 
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
-    out.v_worldUv = localPos.xz;
+${ext?.world.deformPosition ?? ""}
     out.v_worldPos = localPos;
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    let playerOffset = vec2<f32>(localPos.x - scene.u_playerPos.x, localPos.z - scene.u_playerPos.y);
 
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     let isWorldEntityDraw = mapU.u_isWorldEntity != 0u;
-    var fogAmount = select(fogFactorOSRS(playerOffset), 0.0, isWorldEntityDraw);
+    var fogAmount = select(sceneFogFactor(localPos), 0.0, isWorldEntityDraw);
     fogAmount = isLoading * max(1.0 - loadAlpha, fogAmount)
         + (1.0 - isLoading) * fogAmount;
     out.v_fogAmount = fogAmount;
@@ -622,5 +599,5 @@ fn vs_main(
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? DEPTH_VERTEX_WGSL : "");
+` + (depth ? depthVertexWgsl(ext) : "");
 }

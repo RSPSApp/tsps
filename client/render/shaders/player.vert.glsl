@@ -71,6 +71,7 @@ flat out uint v_priority;
 #include "./includes/vertex.glsl";
 
 struct PlayerInfo {
+    float elevation;
     vec2 tilePos;
     uint plane;
     uint rotation;
@@ -92,6 +93,7 @@ PlayerInfo decodePlayerInfo(int offset) {
     uvec4 data1 = texelFetch(u_npcDataTexture, getDataTexCoordFromIndex(baseTexel + 1), 0);
 
     PlayerInfo info;
+    info.elevation = decodeSignedU16(data1.a);
 
     info.tilePos = vec2(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
@@ -147,6 +149,7 @@ void main() {
 
     localPos.y -= getActorHeightInterp(playerInfo.tilePos, playerInfo.plane);
     localPos.y += u_modelYOffset;
+    localPos.y -= playerInfo.elevation;
     vec4 groundedPos = localPos;
 
     localPos /= vec4(vec3(128.0), 1.0);
@@ -156,13 +159,10 @@ void main() {
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));
     float isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    vec2 playerOffset = vec2(localPos.x - u_playerPos.x, localPos.z - u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
-    v_fogAmount = isWorldEntityDraw ? 0.0 : fogFactorOSRS(playerOffset);
+    v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos.xyz);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 

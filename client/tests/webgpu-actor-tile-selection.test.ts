@@ -321,4 +321,25 @@ assert.notEqual(
     assert.equal(selection.shouldRenderPlayer(client, 2), false, "same frame reuses the winner map");
 }
 
+// Elevated actors can share a ground tile without suppressing each other's models.
+{
+    const client=makeClient({players:[{serverId:1,tileX:10,tileY:10},{serverId:2,tileX:10,tileY:10}],npcs:[{id:100,tileX:10,tileY:10}],controlledServerId:1});
+    client.playerEcs.getServerIdForIndex=(id:number)=>id;
+    client.clientPlugins={playerElevation:(id:number)=>id===1?240:0};
+    client.npcEcs.getPresentationElevation=()=>136;
+    const selection=new ActorTileSelection();selection.ensureForFrame(client,1,MAPS);
+    assert.equal(selection.shouldRenderPlayer(client,1),true,'the elevated rider renders');
+    assert.equal(selection.shouldRenderNpc(client,MAPS[0],100),true,'the elevated creature renders beneath its rider');
+    assert.equal(selection.shouldRenderPlayer(client,2),true,'an actor on the ground remains visible below them');
+}
+
+// Authored companions remain visible when landing or following onto an occupied ground tile.
+{
+    const client=makeClient({players:[{serverId:1,tileX:10,tileY:10}],npcs:[{id:100,tileX:10,tileY:10}],controlledServerId:1});
+    const load=client.npcTypeLoader.load;
+    client.npcTypeLoader.load=(id:number)=>({...load(id),allowTileOverlap:true});
+    const selection=new ActorTileSelection();selection.ensureForFrame(client,1,MAPS);
+    assert.equal(selection.shouldRenderNpc(client,MAPS[0],100),true,'landing and following never hide an authored companion behind its owner');
+}
+
 console.log("WebGPU actor tile selection test passed");

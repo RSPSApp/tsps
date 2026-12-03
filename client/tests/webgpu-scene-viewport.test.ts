@@ -6,6 +6,7 @@ import { Camera } from "../game/Camera";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { SceneFrameHold } from "../render/SceneFrameHold";
+import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
 
 // The renderer shares the client shell; only its bundled assets need Node loaders.
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -14,6 +15,7 @@ for (const ext of [".png", ".jpg", ".webp"]) {
 }
 (globalThis as any).self = globalThis;
 const { WebGPURenderer } = require("../render/webgpu/WebGPURenderer");
+const { WorldResources } = require("../render/webgpu/WorldResources");
 const { WebgpuUiPresentation } = require("../render/webgpu/ui/presentation");
 
 const noop = () => {};
@@ -30,6 +32,8 @@ const canvasTexture = { label: "canvas", width: 1466, height: 763, format: "bgra
 Object.assign(renderer, {
     canvas: { width: 1466, height: 763, style: { clipPath: "" } },
     depthView: {},
+    depthWidth: 1466,
+    depthHeight: 763,
     skyColor: [0.5, 0.7, 1, 1],
     context: { getCurrentTexture: () => canvasTexture },
     device: {
@@ -40,10 +44,10 @@ Object.assign(renderer, {
             copyTextureToTexture: (from: any, to: any) => copies.push(`${from.texture.label}>${to.texture.label}`),
             finish: noop,
         }),
-        createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], destroy: noop }),
+        createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], createView: () => ({}), destroy: noop }),
         queue: { submit: noop },
     },
-    world: { selectExtension: noop, sceneData: new Float32Array(66) },
+    world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
         isLoggedIn: () => loggedIn,
@@ -58,6 +62,8 @@ Object.assign(renderer, {
         lodDistance: 0,
     },
     mapManager: {
+        mapSquares: new Map(),
+        setStreamingPolicy: noop,
         visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
         isSquareReadyAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
@@ -118,6 +124,111 @@ assert.deepEqual(fills, [[0, 0, 1466, 763]], "Sky and post-processing outside th
 assert.deepEqual(clears.at(-1), [354, 4, 512, 334], "The mask leaves the scene visible");
 assert.equal(hudCanvas.style.display, "");
 assert.equal(renderer.canvas.style.clipPath, "", "Canvas input must still reach the gameframe controls");
+
+const fullResolutionSelectExtension = renderer.world.selectExtension;
+let hdFrameSize: number[] | undefined;
+let hdSkyDraws = 0;
+let hdActive = false;
+renderer.world.extension = {
+    isActive: () => hdActive,
+    shaders: {},
+    sceneColorFormat: "rgba16float",
+    drawBackground: () => { hdSkyDraws++; },
+    afterScene: (_host: unknown, _encoder: unknown, frame: { colorTexture: GPUTexture; depthTexture: GPUTexture }) => {
+        hdFrameSize = [frame.colorTexture.width, frame.colorTexture.height, frame.depthTexture.width, frame.depthTexture.height];
+    },
+};
+renderer.world.selectExtension = (active: boolean) => { renderer.world.extensionActive = active; };
+renderer.osrsClient.clientPlugins.hdSettings = () => ({ sceneResolutionScale: 50, antiAliasingMode: "DISABLED" });
+renderer.onResize(1466, 763);
+assert.equal(renderer.sceneColorTexture, undefined, "Resizing with HD disabled does not allocate an HDR target");
+hdActive = true;
+render();
+assert.deepEqual(hdFrameSize, [733, 382, 733, 382], "WebGPU HD renders color and depth at the selected scale");
+assert.deepEqual(scissors, [[177, 2, 256, 168]], "World clipping follows the scaled render target");
+assert.equal(renderer.osrsClient.camera.viewportWidth, 512, "Input and UI retain the native viewport");
+assert.equal(canvasTexture.width, 1466);
+
+const fogRenderer = Object.create(WebGPURenderer.prototype);
+let targetPlane: number | undefined = 1;
+let fogMode = "custom";
+const sampledPlanes: number[] = [];
+Object.assign(fogRenderer, {
+    canvas: renderer.canvas, skyColor: renderer.skyColor, cameraPosUni: new Float32Array(2),
+    playerPosUni: new Float32Array([3211.5, 3423.5]), sceneHslOverride: new Float32Array(4),
+    world: { sceneData: new Float32Array(SCENE_UNIFORM_FLOATS), flushSceneUniforms: noop },
+    osrsClient: {
+        camera: renderer.osrsClient.camera, renderDistance: 25,
+        getCameraTargetPosition: () => targetPlane === undefined ? undefined : { level: targetPlane },
+        clientPlugins: {
+            gpuSettings: () => undefined,
+            hdEnabled: () => true,
+            hdSettings: () => ({ drawDistance: 60, fogDepthMode: "DYNAMIC", fogHeight: 16 }),
+            scenerySettings: () => ({
+                drawDistance: 80, detailDistance: 40, fogHeight: 24, fog: { mode: fogMode, start: 30, end: 60 },
+            }),
+        },
+    },
+    mapManager: { getMapForWorldTile: () => ({ mapX: 50, mapY: 53, getTileRenderFlag: (plane: number) => plane === 2 ? 2 : 0 }) },
+    getPlayerRawPlane: () => 0,
+    sampleHeightAtExactPlane: (_x: number, _z: number, plane: number) => { sampledPlanes.push(plane); return -2 - plane; },
+});
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(60, 62)], [60, 30]);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [24, -4], "The ring follows the spectator's bridge surface");
+targetPlane = undefined;
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [24, -2], "Leaving spectator mode restores the controlled player's floor");
+fogMode = "off";
+fogRenderer.writeSceneUniforms(0);
+assert.deepEqual([...fogRenderer.world.sceneData.slice(66, 68)], [0, 0]);
+assert.deepEqual(sampledPlanes, [2, 0], "Off disables sampling and clears the previous ring height");
+
+let replaceVanillaSkyboxes = true;
+const scriptedDraws: Array<[GPUTextureFormat, number]> = [];
+renderer.osrsClient.clientPlugins.hdSettings = () => ({
+    sceneResolutionScale: 50, antiAliasingMode: "DISABLED", replaceVanillaSkyboxes,
+});
+renderer.scriptedSkybox = {
+    setModel: noop,
+    draw: (_pass: unknown, _camera: unknown, format: GPUTextureFormat, samples: number) => scriptedDraws.push([format, samples]),
+};
+const previousRawPlane = renderer.getPlayerRawPlane;
+const previousPlayerPos = renderer.playerPosUni.slice();
+renderer.getPlayerRawPlane = () => 0;
+renderer.setSkybox(61359);
+renderer.playerPosUni.set([3211, 3423]);
+render();
+assert.deepEqual(scriptedDraws, [["rgba16float", 1]], "An ordinary area keeps the scripted sky in the active HDR world pass");
+assert.equal(hdSkyDraws, 1, "A retained scripted sky takes precedence over the procedural layer");
+renderer.playerPosUni.set([2996, 7850]);
+render();
+assert.equal(scriptedDraws.length, 1, "An authored area can replace the scripted sky");
+assert.equal(hdSkyDraws, 2);
+replaceVanillaSkyboxes = false;
+render();
+assert.equal(scriptedDraws.length, 2, "Disabling replacement keeps the scripted model in that area");
+renderer.setSkybox(-1);
+renderer.scriptedSkybox = undefined;
+renderer.getPlayerRawPlane = previousRawPlane;
+renderer.playerPosUni.set(previousPlayerPos);
+const hdrTexture = renderer.sceneColorTexture;
+let hdrDestroyed = false;
+hdrTexture.destroy = () => { hdrDestroyed = true; };
+hdActive = false;
+render();
+assert.equal(renderer.sceneColorTexture, undefined, "Disabling HD releases its HDR target");
+assert.equal(hdrDestroyed, true);
+hdActive = true;
+render();
+assert.notEqual(renderer.sceneColorTexture, hdrTexture, "Re-enabling HD creates a usable target again");
+assert.deepEqual(hdFrameSize, [733, 382, 733, 382]);
+renderer.world.extension = undefined;
+renderer.world.extensionActive = false;
+renderer.world.selectExtension = fullResolutionSelectExtension;
+delete renderer.osrsClient.clientPlugins.hdSettings;
+render();
+assert.equal(renderer.depthWidth, 1466, "Disabling HD restores full-size world depth");
 
 renderer.osrsClient.followPlayerCamera = false;
 renderer.osrsClient.camera.setScriptedPosition(10, 0, 0, 6, 0);
@@ -333,4 +444,28 @@ copies.length = 0;
 render();
 assert.deepEqual(copies, [], "a new session holds nothing from the last one");
 squareReady = true;
+
+// Changing an extension's sampler or shadow texture refreshes both groups without recreating its layouts.
+const worldResources = Object.create(WorldResources.prototype);
+const normalEntries = [{ binding: 9, resource: "new shadow texture" }];
+const depthEntries = [{ binding: 9, resource: "depth placeholder" }];
+let bindingsChanged = true;
+let bindGroupBuilds = 0;
+const pipelinePair = [{}, {}];
+Object.assign(worldResources, {
+    extension: {
+        bindGroupEntries: normalEntries, depthBindGroupEntries: depthEntries,
+        updateBindings: () => bindingsChanged,
+    },
+    basePipelines: pipelinePair, extendedPipelines: pipelinePair,
+    basePunchPipelines: pipelinePair, extendedPunchPipelines: pipelinePair, depthPipelines: pipelinePair,
+    createExtensionBindGroup: (_label: string, entries: unknown) => ({ entries, build: ++bindGroupBuilds }),
+});
+worldResources.selectExtension(true);
+assert.deepEqual(worldResources.mapWorldTextureBindGroup, { entries: normalEntries, build: 1 });
+assert.deepEqual(worldResources.depthTextureBindGroup, { entries: depthEntries, build: 2 });
+bindingsChanged = false;
+worldResources.selectExtension(true);
+assert.equal(bindGroupBuilds, 2, "resource bindings are reused until another setting changes");
+
 console.log("WebGPU scene viewport and editor preview tests passed");

@@ -531,8 +531,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public healthBarOverlay?: HealthBarOverlay;
     public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
+    frameFogEnd = -1;
+    frameFogHeight = 0;
 
-    /** Draws the cam_skybox model, if any, into the freshly cleared scene framebuffer. */
+    /** Draws the server-scripted skybox before the world. */
     public drawSkybox(camera: { viewProjMatrix: unknown; getPosX(): number; getPosY(): number; getPosZ(): number }): void {
         if (this.skyboxModel < 0) return;
         this.skyboxRenderer ??= new SkyboxRenderer(this.app, () => ({
@@ -541,6 +543,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         }));
         this.skyboxRenderer.setModel(this.skyboxModel);
         this.skyboxRenderer.draw(camera.viewProjMatrix as Float32Array, camera.getPosX(), camera.getPosY(), camera.getPosZ());
+    }
+    public disposeSkyboxes(): void {
+        this.skyboxRenderer?.dispose();
+        this.skyboxRenderer = undefined;
     }
     public tileTextOverlay?: TileTextOverlay;
     public tileMarkerOverlay?: TileMarkerOverlay;
@@ -1446,8 +1452,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.uploadDynamicNpcGeometry(this, geometry, transparent);
     }
 
-    public resolveUnbatchedNpcGeometry(ecsId: number): DynamicNpcFrameGeometry | undefined {
-        return render.resolveUnbatchedNpcGeometry(this, ecsId);
+    public resolveUnbatchedNpcGeometry(ecsId: number, map?: WebGLMapSquare): DynamicNpcFrameGeometry | undefined {
+        return render.resolveUnbatchedNpcGeometry(this, ecsId, map);
     }
 
     /** Animation smoothing draws this NPC via the unbatched path, not the map's baked frames. */
@@ -2439,9 +2445,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         roofPlaneLimit: number,
         map?: WebGLMapSquare,
         lod: boolean = false,
+        alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

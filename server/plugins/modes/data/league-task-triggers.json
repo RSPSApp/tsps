@@ -349,6 +349,7 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
+    "sit-near-a-stolen-cabbage": {"kind": "emote", "slots": [54], "near": {"objects": ["Stolen cabbage"], "distance": 2}, "count": 1, "area": 21},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

@@ -72,6 +72,7 @@ class Challenge {
     this.infinite = number === Common.INFINITE;
     /** The Infinite Challenge's Jads to come: { at: cycle, index: tile in the layout }. */
     this.respawns = [];
+    this.waves = [];
   }
 
   /** The challenge's tiles: the Infinite Challenge uses the Sixth's. */
@@ -83,27 +84,19 @@ class Challenge {
     this.startTick = Common.cycle();
     const layout = this.layout();
     for (let index = 0; index < layout.length; index++) this.spawnJad(index, layout[index][3]);
-    if (this.number === Common.SPECIAL && this.jads.length) this.spawnWave(0, this.jads[0].npc);
+    if (this.number === Common.SPECIAL && this.jads.length) this.spawnWave(0);
   }
 
-  /**
-   * One of the League-only Challenge's Inferno waves, round the Jad that brings it.
-   * ponytail: the tiles are random ones round that Jad and the wave is immediate; the recorded
-   * tiles, delays and the prayer-disabling puddles are not modelled.
-   */
-  spawnWave(number, near) {
-    const { api, core, data } = Common;
-    const tiles = this.healerTiles(near);
-    for (const [name, count] of data.special.waves[number] ?? []) {
-      for (let i = 0; i < count && tiles.length > 0; i++) {
-        const [tile] = tiles.splice(Common.randomInt(0, tiles.length - 1), 1);
-        const npc = api.spawnNpc({ id: core.NpcIdentifiers[name], x: tile.getX(), y: tile.getY(), z: 0, owner: this.player, wanderRadius: 0 });
-        if (!npc) continue;
-        npc.__skipDefaultRespawn = true;
-        this.spawned.push(npc);
-        this.area.add(npc);
-        npc.getCombat().attack(this.player);
-      }
+  /** Fixed corner spawns from rsprox237/1161; these are not the Jad's healer tiles. */
+  spawnWave(number) {
+    const { api, data, ids } = Common;
+    for (const [name, x, y, face] of data.special.waves[number] ?? []) {
+      const npc = api.spawnNpc({ id: ids.npcs[name], x, y, z: 0, face, owner: this.player, wanderRadius: 0 });
+      if (!npc) continue;
+      npc.__skipDefaultRespawn = true;
+      this.spawned.push(npc);
+      this.area.add(npc);
+      npc.getCombat().attack(this.player);
     }
   }
 
@@ -209,7 +202,7 @@ class Challenge {
         entry.healers.forEach((healer) => removeNpc(healer));
         this.jads = this.jads.filter((other) => other !== entry);
         this.kills++;
-        if (this.number === Common.SPECIAL) this.unboundDeath(entry.npc);
+        if (this.number === Common.SPECIAL) this.unboundDeath();
         if (this.infinite) this.respawns.push({ at: Common.cycle() + Common.data.infinite.respawnTicks, index: entry.index });
         continue;
       }
@@ -219,6 +212,9 @@ class Challenge {
       entry.npc.getCombat().getLastAttack().reset();
       this.tendHealers(entry);
     }
+    const dueWaves = this.waves.filter((wave) => Common.cycle() >= wave.at);
+    this.waves = this.waves.filter((wave) => Common.cycle() < wave.at);
+    for (const wave of dueWaves) this.spawnWave(wave.number);
     if (this.infinite) {
       const now = Common.cycle();
       const due = this.respawns.filter((respawn) => now >= respawn.at);
@@ -235,8 +231,8 @@ class Challenge {
     if (this.endAt !== -1 && Common.cycle() >= this.endAt) complete(player);
   }
 
-  unboundDeath(dead) {
-    this.spawnWave(this.kills, dead);
+  unboundDeath() {
+    if (this.kills <= 5) this.waves.push({ number: this.kills, at: Common.cycle() + Common.data.special.waveDelayTicks });
     if (this.kills !== 5 || this.jads.length !== 1) return;
     const [{ npc }] = this.jads;
     npc.setHitpoints(Common.data.special.hitpoints);
@@ -266,6 +262,7 @@ class Challenge {
 
   /** Every Jad and healer it spawned, its hits still in flight cancelled with it. */
   destroy() {
+    this.waves = [];
     this.over = true;
     const { TaskManager } = Common.core;
     for (const npc of this.spawned) TaskManager.cancelTasks(npc);
@@ -309,6 +306,7 @@ function defineArea() {
     }
 
     destroy() {
+    this.waves = [];
       if (this.isDestroyed?.() === true) return;
       const { World } = Common.core;
       const addQueue = World.getAddNPCQueue();

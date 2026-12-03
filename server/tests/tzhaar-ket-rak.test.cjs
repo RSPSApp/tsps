@@ -866,7 +866,8 @@ test('the Leagues-only Challenge: offered to a league character after the Sixth,
   tick(challenge);
   assert.equal(last.hp, 700, 'the fifth death heals the last Jad');
   assert.equal(last.override.attackSpeed, 4);
-  assert.ok(creatures() > 5 + 4, 'each death brings a wave');
+  atCycle(Common.cycle() + 6, () => tick(challenge));
+  assert.ok(creatures() > 5 + 4, 'each death brings a wave after six ticks');
   player.messages = [];
   events.length = 0;
   last.hp = 0;
@@ -875,4 +876,40 @@ test('the Leagues-only Challenge: offered to a league character after the Sixth,
   assert.deepEqual(events.filter(([name]) => name === 'tzhaar-ket-rak:challenge-completed').map(([, e]) => e.number), [8]);
   assert.equal(challenge.result.tokkul, Common.data.rewards[5]);
   Challenge.end(player);
+});
+
+// rsprox237/1161:26980 initial wave,27070 death ->27076 ImKot,27160 ->27166 Xil.
+test('Leagues-only waves use recorded corners, small ImKots and six-tick delays, cancelled on exit', () => {
+  const player = fakePlayer({ zuk: true });
+  setCompleted(player, Common.SIX);
+  const challenge = atCycle(1000, () => begin(player, Common.SPECIAL));
+  const waveNpcs = () => challenge.spawned.filter((npc) => npc.getId() !== Common.ids.npcs.jad && npc.getId() !== Common.ids.npcs.healer);
+  const geometry = (npcs) => npcs.map((npc) => [npc.getId(), npc.tile.getX(), npc.tile.getY(), npc.face]);
+  assert.deepEqual(geometry(waveNpcs()), [[7692,2274,5347,6],[7692,2267,5347,6],[7692,2267,5339,6],[7692,2274,5339,6]]);
+  const expected = [
+    [[12594,2274,5347,5],[12594,2267,5347,7],[12594,2267,5339,2],[12594,2274,5339,0]],
+    [[7698,2274,5349,5],[7698,2266,5349,7],[7698,2266,5335,2],[7698,2274,5335,0]],
+    [[12594,2274,5347,5],[12594,2267,5347,7],[12594,2267,5339,2],[12594,2274,5339,0]],
+    [[7699,2274,5349,5],[7698,2265,5349,7],[7699,2265,5334,2],[7698,2274,5334,0]],
+    [[12594,2274,5347,5],[12594,2267,5347,7],[12594,2267,5339,2],[12594,2274,5339,0]],
+  ];
+  expected.forEach((wave, index) => {
+    const death = 1010 + index * 20;
+    challenge.jads[0].npc.hp = 0;
+    atCycle(death, () => tick(challenge));
+    atCycle(death + 5, () => tick(challenge));
+    assert.equal(waveNpcs().length, 4 + index * 4, 'no immediate or early wave');
+    atCycle(death + 6, () => tick(challenge));
+    assert.deepEqual(geometry(waveNpcs().slice(-4)), wave);
+  });
+  Challenge.end(player);
+  const next = atCycle(1200, () => begin(player, Common.SPECIAL));
+  next.jads[0].npc.hp = 0;
+  atCycle(1210, () => tick(next));
+  assert.equal(next.waves.length, 1);
+  Challenge.end(player);
+  const count = spawned.length;
+  atCycle(1220, () => tick(next));
+  assert.equal(spawned.length, count, 'an exited challenge cannot spawn its pending wave');
+  assert.deepEqual(next.waves, []);
 });

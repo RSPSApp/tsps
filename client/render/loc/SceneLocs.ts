@@ -187,8 +187,8 @@ export function createSceneModel(
         planeCullLevel,
         contourGround: contourGroundType,
         priority,
-        interactType: InteractType.LOC,
-        interactId: id,
+        interactType: locType.visualOnly ? InteractType.NONE : InteractType.LOC,
+        interactId: locType.visualOnly ? 0xffff : id,
     };
 }
 
@@ -224,8 +224,8 @@ export function createSceneLocEntity(
         planeCullLevel,
         contourGround: contourGroundType,
         priority,
-        interactType: InteractType.LOC,
-        interactId: id,
+        interactType: locType.visualOnly ? InteractType.NONE : InteractType.LOC,
+        interactId: locType.visualOnly ? 0xffff : id,
     };
 }
 
@@ -305,7 +305,7 @@ export function getSceneLocs(
             (isBlocked && startLocs.length > 0) ||
             !!tile.wall ||
             !!tile.wallDecoration ||
-            !!tile.floorDecoration;
+            !!tile.renderFloorDecoration;
 
         // Ensure walls/decoration anchored to blocked planes still render even when the plane
         // is not strictly accessible (matches OSRS bridge parapet behavior).
@@ -335,14 +335,15 @@ export function getSceneLocs(
                 !scene.tileUnderlays[renderLevel][tileX][tileY] &&
                 !scene.tileOverlays[renderLevel][tileX][tileY];
 
-            if (sourceTile.floorDecoration && !floorlessUpperPlane) {
-                if (sourceTile.floorDecoration.entity instanceof Model) {
+            const floorDecoration = sourceTile.renderFloorDecoration;
+            if (floorDecoration && !floorlessUpperPlane) {
+                if (floorDecoration.entity instanceof Model) {
                     locs.push(
                         createSceneModel(
                             locTypeLoader,
                             scene,
-                            sourceTile.floorDecoration.entity,
-                            sourceTile.floorDecoration,
+                            floorDecoration.entity,
+                            floorDecoration,
                             sceneOffset,
                             sceneOffset,
                             renderLevel,
@@ -352,12 +353,12 @@ export function getSceneLocs(
                             planeCullLevel,
                         ),
                     );
-                } else if (sourceTile.floorDecoration.entity instanceof LocEntity) {
+                } else if (floorDecoration.entity instanceof LocEntity) {
                     locEntities.push(
                         createSceneLocEntity(
                             locTypeLoader,
-                            sourceTile.floorDecoration.entity,
-                            sourceTile.floorDecoration,
+                            floorDecoration.entity,
+                            floorDecoration,
                             sceneOffset,
                             sceneOffset,
                             renderLevel,

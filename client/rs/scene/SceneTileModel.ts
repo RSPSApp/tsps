@@ -4,6 +4,9 @@ import {
     adjustUnderlayLight,
     mixHsl,
     packHsl,
+    unpackHue,
+    unpackLuminance,
+    unpackSaturation,
 } from "../util/ColorUtil";
 
 const TILE_SIZE = 128;
@@ -48,15 +51,37 @@ type SceneTileFace = {
     vertices: [SceneTileVertex, SceneTileVertex, SceneTileVertex];
 };
 
-type SceneTileVertex = {
+export type SceneTileVertex = {
     x: number;
     y: number;
     z: number;
     hsl: number;
+    visualHsl?: number;
+    visualLight?: number;
     u: number;
     v: number;
     textureId: number;
 };
+
+type SceneTileBlendVertex = SceneTileVertex & { alpha: number };
+export type SceneTileBlendFace = [SceneTileBlendVertex, SceneTileBlendVertex, SceneTileBlendVertex];
+
+export type TileCorners = readonly [number, number, number, number];
+
+export function interpolateTileCorners([sw, se, ne, nw]: TileCorners, x: number, z: number): number {
+    const south = sw + (se - sw) * x;
+    const north = nw + (ne - nw) * x;
+    return south + (north - south) * z;
+}
+
+function interpolateTileHsl([sw, se, ne, nw]: TileCorners, x: number, z: number): number {
+    const hue = unpackHue(sw);
+    const hueOffset = (hsl: number) => ((unpackHue(hsl) - hue + 32) & 63) - 32;
+    const hueAtVertex = Math.trunc(hue + interpolateTileCorners([0, hueOffset(se), hueOffset(ne), hueOffset(nw)], x, z));
+    const saturation = interpolateTileCorners([unpackSaturation(sw), unpackSaturation(se), unpackSaturation(ne), unpackSaturation(nw)], x, z);
+    const luminance = interpolateTileCorners([unpackLuminance(sw), unpackLuminance(se), unpackLuminance(ne), unpackLuminance(nw)], x, z);
+    return ((hueAtVertex & 63) << 10) | (Math.trunc(saturation) << 7) | Math.trunc(luminance);
+}
 
 export class SceneTileModel {
     underlayId = 0;
@@ -98,12 +123,57 @@ export class SceneTileModel {
     faceTextures?: Int32Array;
 
     faces: SceneTileFace[] = [];
+    /** Presentation-only material transitions. Terrain picking uses the original faces. */
+    visualBlendFaces?: SceneTileBlendFace[];
+    visualUnderlayHsls?: TileCorners;
     // Faces with an invisible overlay colour and no texture. They are never
     // rendered, but stay click-testable like every face of a drawn tile model
     // (invisible bridge decks rely on this).
     hiddenFaces: SceneTileFace[] = [];
     // This can be less than faces.length due to hidden faces
     normalFaceCount: number;
+
+    /** Apply optional cache-provided textures to each surface without changing tile geometry or picking. */
+    applySurfaceTextures(underlay?: { id: number; size: number }, overlay?: { id: number; size: number }): void {
+        if (!underlay && !overlay) return;
+        const originX = Math.min(...this.vertexX), originZ = Math.min(...this.vertexZ);
+        this.faceTextures ??= new Int32Array(this.facesA.length).fill(-1);
+        const shapeFaces = tileShapeFaces[this.shape];
+        for (let i = 0; i < this.facesA.length; i++) {
+            const surface = shapeFaces[i * 4] === 1 ? overlay : underlay;
+            if (surface && this.faceColorsA[i] !== INVALID_HSL_COLOR) this.faceTextures[i] = surface.id;
+        }
+        // Hidden faces stay hidden. Their cutouts and invisible bridge picking are gameplay data.
+        for (const face of this.faces) {
+            const surface = face.isOverlay ? overlay : underlay;
+            if (!surface) continue;
+            for (const vertex of face.vertices) {
+                vertex.textureId = surface.id;
+                // Preserve world-stable phase, but keep each triangle in the packed UV range.
+                // Wrapping each vertex separately would interpolate across the wrong texture seam.
+                vertex.u = vertex.x / surface.size - Math.floor(originX / surface.size);
+                vertex.v = vertex.z / surface.size - Math.floor(originZ / surface.size);
+            }
+        }
+    }
+
+    /** Preserve the imported floor palette alongside the ordinary textured-face light. */
+    applyVisualFloorTint(lights: TileCorners, underlayHsls?: TileCorners, overlayHsl?: number): void {
+        if (underlayHsls) this.visualUnderlayHsls = underlayHsls;
+        const originX = this.vertexX[0], originZ = this.vertexZ[0];
+        for (const face of this.faces) {
+            const tint = face.isOverlay ? overlayHsl : underlayHsls;
+            if (tint === undefined) continue;
+            for (const vertex of face.vertices) {
+                const x = (vertex.x - originX) / TILE_SIZE, z = (vertex.z - originZ) / TILE_SIZE;
+                const light = Math.max(0, Math.trunc(interpolateTileCorners(lights, x, z)));
+                // Interior shape vertices use the same packed HSL carrier as the corners.
+                const hsl = typeof tint === "number" ? tint : interpolateTileHsl(tint, x, z);
+                vertex.visualHsl = adjustOverlayLight(hsl, light);
+                vertex.visualLight = light;
+            }
+        }
+    }
 
     constructor(
         readonly shape: number,

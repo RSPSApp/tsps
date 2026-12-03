@@ -1,3 +1,4 @@
+import { bindActorVertexBuffer } from "../ActorVertexArray";
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
 import { playerInterpolation } from "./PlayerInterpolation";
@@ -330,6 +331,17 @@ export class PlayerRenderer {
         this.lastRenderableAppearance.clear();
         this.geomCache.clear();
         this.clearPlayerGpuGeometryCache();
+        this.poseCache.clear();
+        this.skeletalDurationCache.clear();
+        this.variantCache.clear();
+        for (const entry of this.spotRenderCache.values()) {
+            entry.vao?.delete?.();
+            entry.vb?.delete?.();
+            entry.ib?.delete?.();
+            (entry.drawCall as any)?.delete?.();
+        }
+        this.spotRenderCache.clear();
+        this.spotRenderGroups.clear();
         this.uploadedPoseTexture = undefined;
         this.uploadedPoseKeys.length = 0;
         this.uploadedPoseMatrices.length = 0;
@@ -517,18 +529,7 @@ export class PlayerRenderer {
             indices,
             PicoGL.STATIC_DRAW,
         );
-        const vao = r.app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, vb, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: ACTOR_VERTEX_STRIDE,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, vb, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                offset: 16, integer: true as any,
-            })
+        const vao = bindActorVertexBuffer(r.app.createVertexArray(), vb)
             .instanceAttributeBuffer(1, r.playerSlotBuffer, {
                 type: PicoGL.INT,
                 size: 1,
@@ -1010,16 +1011,9 @@ export class PlayerRenderer {
         const rAny: any = this.renderer as any;
         const app = rAny.app;
         const program = transparent ? rAny.npcProgram : (rAny.npcProgramOpaque ?? rAny.npcProgram);
-        const vb = app.createInterleavedBuffer(12, vertices);
+        const vb = app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices);
         const ib = app.createIndexBuffer(PicoGL.UNSIGNED_INT as number, indices);
-        const vao = app
-            .createVertexArray()
-            .vertexAttributeBuffer(0, vb, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
-                integer: true as any,
-            })
+        const vao = bindActorVertexBuffer(app.createVertexArray(), vb)
             .indexBuffer(ib);
         const drawCall = app.createDrawCall(program, vao);
 
@@ -1080,6 +1074,7 @@ export class PlayerRenderer {
             textureLoader,
             textureIdIndexMap,
             model.verticesCount + 16,
+            true,
         );
         const facesAll = getFaces(model);
         const faces = facesAll.filter((f: any) =>
@@ -1513,8 +1508,8 @@ export class PlayerRenderer {
         if (!r.playerInterleavedBuffer || !r.playerIndexBuffer)
             return { countOpaque: 0, countAlpha: 0 };
         const controlled = this.isControlledPid(pid);
-        // Opaque, alpha and shadow passes must share the same resampled pose.
-        if (cacheKey) cacheKey += interpolationKey(interpolation);
+        // Render groups already include interpolation in cacheKey. CPU builds and GPU
+        // lookups must use that exact key so all passes share the completed pose.
         const uploadOpaque = uploadTarget === "both" || uploadTarget === "opaqueOnly";
         const uploadAlpha = uploadTarget === "both" || uploadTarget === "alphaOnly";
         const opaqueUploadKey = cacheKey && uploadOpaque ? `opaque:${cacheKey}` : undefined;
@@ -1869,17 +1864,8 @@ export class PlayerRenderer {
             const pow2Bytes = nextPow2(requiredBytes);
             const capBytes = Math.ceil(pow2Bytes / strideBytes) * strideBytes;
             const newBuf = app.createInterleavedBuffer(strideBytes, capBytes);
-            // Rebind VAO attribute 0 to new buffer
-            r.playerVertexArray = vao.vertexAttributeBuffer(0, newBuf, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: strideBytes,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: 16, integer: true as any,
-            });
+            // Rebind every actor attribute before deleting the previous buffer
+            r.playerVertexArray = bindActorVertexBuffer(vao, newBuf);
             r.playerInterleavedBuffer = newBuf;
             oldBuf?.delete();
             this.interleavedBuffer = newBuf;
@@ -1954,16 +1940,7 @@ export class PlayerRenderer {
             const pow2Bytes = nextPow2(requiredBytes);
             const capBytes = Math.ceil(pow2Bytes / strideBytes) * strideBytes;
             const newBuf = app.createInterleavedBuffer(strideBytes, capBytes);
-            r.playerVertexArrayAlpha = vao.vertexAttributeBuffer(0, newBuf, {
-                type: PicoGL.UNSIGNED_INT,
-                size: 4,
-                stride: strideBytes,
-                integer: true as any,
-            })
-            .vertexAttributeBuffer(3, newBuf, {
-                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
-                offset: 16, integer: true as any,
-            });
+            r.playerVertexArrayAlpha = bindActorVertexBuffer(vao, newBuf);
             r.playerInterleavedBufferAlpha = newBuf;
             oldBuf?.delete();
             this.lastUploadedAlphaGeomKey = undefined;

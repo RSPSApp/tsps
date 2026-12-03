@@ -46,6 +46,7 @@ Object.assign(renderer, {
     world: { selectExtension: noop, sceneData: new Float32Array(66) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
+        loginState: {},
         isLoggedIn: () => loggedIn,
         camera: new Camera(0, 0, 0, 256, 0),
         inputManager: new InputManager(),
@@ -58,6 +59,7 @@ Object.assign(renderer, {
         lodDistance: 0,
     },
     mapManager: {
+        mapSquares: new Map(),
         visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
         isSquareReadyAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
@@ -65,6 +67,7 @@ Object.assign(renderer, {
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
     sceneBuilds: new Map(),
+    titleSceneryActive: false,
     cameraShakeEnabled: Array(5).fill(false),
     cameraShakeRandomAmplitude: Array(5).fill(0),
     cameraShakeWaveAmplitude: Array(5).fill(0),

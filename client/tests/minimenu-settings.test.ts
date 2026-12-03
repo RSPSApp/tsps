@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ContextMenuPaint } from "../widgets/WidgetAppearance";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { worldEntriesToSimple } from "../ui/menu/MenuBridge";
 import {
@@ -105,6 +106,49 @@ const narrow = getChooseOptionMenuRect(fontLoader, tall, 800, 600)!.w;
 setChooseOptionMenuLayout({ startEntry: 0, spacing: 0, scrollbar: true });
 assert.equal(getChooseOptionMenuRect(fontLoader, tall, 800, 600)!.w, narrow + 3, "the scrollbar gets its own column");
 assert.equal(getChooseOptionMenuRect(fontLoader, menu, 800, 600)!.w, plain.w, "a menu that fits needs none");
+setChooseOptionMenuLayout(undefined);
+
+// Skinning a scrolling menu should preserve its row targets and submenu placement.
+const paint: ContextMenuPaint = {
+    border: 0x605c4f, insetBorder: 0x4a4437, padding: 0x292622, background: 0x2a261b,
+    header: [0x302c20, 0x090a04], text: 0xc7ba96,
+    hoverOverlay: { color: 0xffffff, opacity: 0.3125 }, scrollbar: 0x8b826d,
+};
+const drawSkinnedMenu = (menuPaint?: ContextMenuPaint) => {
+    const entries = Array.from({ length: 60 }, (_, i) => ({ option: `Option ${i}`, target: "NPC",
+        subEntries: i === 1 ? [{ option: "Examine" }] : undefined }));
+    const ui: any = { menu: { open: true, x: 100, y: 0, entries }, mouseX: 100, mouseY: 26 };
+    const rows = new Map<string, unknown>();
+    const canvas = { __ui: ui, __osrsClient: { minimenuScrollEnabled: true },
+        __clicks: { register: ({ id, rect }: { id: string; rect: unknown }) => rows.set(id, rect) },
+        clientWidth: 800, clientHeight: 600 };
+    const saw = { gradients: 0, highlights: 0, scrollbar: 0 };
+    const glr = { canvas, width: 800, height: 600,
+        drawRectGradientVertical() { saw.gradients++; },
+        drawRect(_x: number, _y: number, _w: number, _h: number, c: number[]) {
+            if (c[3] === paint.hoverOverlay!.opacity) saw.highlights++;
+            if (Math.round(c[0] * 255) === 0x8b && Math.round(c[1] * 255) === 0x82) saw.scrollbar++;
+        } };
+    const draw = () => drawChooseOptionMenu(glr as any,
+        { fontLoader: () => undefined, requestRender: () => undefined, paint: menuPaint });
+    draw();
+    ui.__menuRt.menuScroll = 1;
+    ui.__menuRt.openSubMenuIndex = 1;
+    rows.clear();
+    saw.gradients = saw.highlights = saw.scrollbar = 0;
+    draw();
+    return { rows, saw, mainRect: ui.__menuRt.mainRect, subRect: ui.__menuRt.subRect };
+};
+const unpainted = drawSkinnedMenu();
+const skinned = drawSkinnedMenu(paint);
+assert.deepEqual(skinned.rows, unpainted.rows);
+assert.deepEqual(skinned.mainRect, unpainted.mainRect);
+assert.deepEqual(skinned.subRect, unpainted.subRect);
+assert.ok(skinned.rows.has("__menu_sub_0"));
+assert.ok(skinned.rows.has("__menu_opt_1"));
+assert.ok(!skinned.rows.has("__menu_opt_0"), "the scrolled-out row is not drawn");
+assert.deepEqual(unpainted.saw, { gradients: 0, highlights: 0, scrollbar: 0 });
+assert.deepEqual(skinned.saw, { gradients: 2, highlights: 1, scrollbar: 1 });
 setChooseOptionMenuLayout(undefined);
 
 console.log("minimenu settings tests passed");

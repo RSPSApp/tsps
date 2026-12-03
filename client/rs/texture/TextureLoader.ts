@@ -9,7 +9,12 @@ export interface TextureLoader {
 
     isSd(id: number): boolean;
 
+    /** Override texture availability for software item rendering. */
+    isSoftwareTexture?(id: number): boolean;
+
     isTransparent(id: number): boolean;
+    /** True for binary coverage textures that can write depth after an alpha test. */
+    isAlphaMasked?(id: number): boolean;
 
     // TODO: move to TextureMaterial
     getAverageHsl(id: number): number;

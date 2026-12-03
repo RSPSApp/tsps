@@ -88,18 +88,7 @@ class MultiDrawBackend implements DrawBackend {
             this.drawIdRemapData[i] = i;
         }
 
-        gl.bindTexture(gl.TEXTURE_2D, (this.drawIdRemapTexture as any).texture);
-        gl.texSubImage2D(
-            gl.TEXTURE_2D,
-            0,
-            0,
-            0,
-            texWidth,
-            texHeight,
-            gl.RED_INTEGER,
-            gl.INT,
-            this.drawIdRemapData,
-        );
+        this.drawIdRemapTexture.data(this.drawIdRemapData);
     }
 
     configureDrawCall(drawCall: DrawCall): DrawCall {
@@ -110,10 +99,11 @@ class MultiDrawBackend implements DrawBackend {
     }
 
     draw(drawCall: DrawCall, drawRanges: DrawRange[], drawIndices?: number[]): void {
-        this.configureDrawCall(drawCall);
-
         if (drawIndices && drawIndices.length > 0) {
             this.ensureDrawIdRemap(drawIndices, drawRanges);
+            // Growing the remap replaces its texture. Bind the replacement only
+            // after allocation, so this draw never keeps the deleted texture.
+            this.configureDrawCall(drawCall);
 
             drawCall.uniform("u_useDrawIdRemap", true);
             drawCall.uniform("u_drawIdOverride", -1);
@@ -138,7 +128,7 @@ class MultiDrawBackend implements DrawBackend {
             return;
         }
 
-        drawCall.draw();
+        this.configureDrawCall(drawCall).draw();
     }
 
     dispose(): void {
@@ -215,22 +205,9 @@ class MultiDrawBackend implements DrawBackend {
             this.multiDrawInstances![i] = range?.[2] ?? 1;
         }
 
-        if (this.drawIdRemapTexture) {
-            const texWidth = 16;
-            const texHeight = Math.ceil(this.drawIdRemapCapacity / texWidth);
-            gl.bindTexture(gl.TEXTURE_2D, (this.drawIdRemapTexture as any).texture);
-            gl.texSubImage2D(
-                gl.TEXTURE_2D,
-                0,
-                0,
-                0,
-                texWidth,
-                texHeight,
-                gl.RED_INTEGER,
-                gl.INT,
-                this.drawIdRemapData,
-            );
-        }
+        // Texture.data binds through PicoGL, keeping its active unit and binding
+        // cache consistent with GL when different scene programs use other samplers.
+        this.drawIdRemapTexture?.data(this.drawIdRemapData);
     }
 }
 

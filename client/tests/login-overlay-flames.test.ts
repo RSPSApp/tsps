@@ -44,8 +44,9 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
         let programCount = 0;
         let fireDraws = 0;
         let uiDraws = 0;
+        let blendCalls = 0;
         const app = {
-            gl: { blendFunc() {} }, enable() {}, disable() {},
+            gl: { blendFunc() { blendCalls++; } }, enable() {}, disable() {},
             createProgram: () => ++programCount,
             createVertexBuffer: () => ({ data() {} }),
             createVertexArray() { return { vertexAttributeBuffer() { return this; } }; },
@@ -85,6 +86,15 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
         fireDraws = 0;
         update(); draw();
         assert.equal(fireDraws, 2, "the independent logo flag does not hide flames");
+        Object.assign(owner, { loadedCache: {}, gameState: GameState.LOGIN_SCREEN, scenePreviewEnabled: false });
+        state.presentation = { hash: () => "live-native", drawPanel: () => true, liveScene: true, hideFlames: true };
+        fireDraws = 0; blendCalls = 0;
+        update(); draw();
+        assert.equal(fireDraws, 0, "live login style suppresses the separately uploaded classic fire");
+        assert.equal(blendCalls, 1, "the transparent login surface composites over the rendered world");
+        state.presentation = undefined;
+        update(); draw();
+        assert.equal(fireDraws, 2, "removing the login style restores the original flame policy");
         overlay.dispose();
     } finally {
         if (previous.self === undefined) delete (globalThis as any).self;

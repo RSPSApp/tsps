@@ -12,8 +12,22 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 7: rev 242 multilocs (loc opcodes 97/98) are built. Until #4007/#4135 the browser decoded them
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
+ * 8: static vertices retain full face HSL in a fourth word (16 bytes, previously 12).
+ *    Old packed geometry cannot be uploaded with the new vertex layout.
+ * 9: optional floor textures retain phase within packed UV limits instead of clamping distant tiles.
+ * 10: static vertices retain native ambient and a separate scaled-normal word at 20 bytes.
+ * 11: cached NPC vertices retain raw native depth priorities and the projection-mode flag.
+ * 12: optional native underwater terrain, scenery, background and column parameters.
+ * 13: actors retain source corner normals and ambient flags at 28 bytes, independently of world vertices.
+ * 14: native floor tint data and correct openings above below-floor scenery.
+ * 15: native tint data on textured underlay faces.
+ * 16: authored floor paint, feather geometry, and title scenery.
+ * 17: preserve gameplay floor coverage and isolate cosmetic models' normals.
+ * 18: interaction IDs can no longer overwrite the packed geometry height and roof plane.
+ * 19: native cutouts write depth and authored paint preserves below-floor openings.
+ * 20: preserve shaped openings and store compact-cache face provenance.
  */
-export const CACHE_FORMAT = 7;
+export const CACHE_FORMAT = 20;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -96,7 +110,8 @@ export function fnv(text: string): string {
 }
 
 /** "<cache identity>|<hash of every input that changes the output>". */
-export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = ""): string {
+export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = "",
+    visualAssetKey = ""): string {
     const prefix = `${info.game}/${info.environment}/${info.name}/${info.revision}/${info.timestamp}/${info.size}/v${CACHE_FORMAT}`;
     const fields = [
         input.mapX,
@@ -109,6 +124,9 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),
+        ...(visualAssetKey ? [`visualAssets:${visualAssetKey}`] : []),
+        ...(input.titleScenery ? ["titleScenery"] : []),
+        ...(input.sceneryDecorations ? ["sceneryDecorations"] : []),
         // Only when on, so squares cached before this option keep their keys.
         ...(input.smoothLocAnimations ? [`smoothLocAnimations:${input.smoothLocAnimationSteps ?? 4}`] : []),
     ];

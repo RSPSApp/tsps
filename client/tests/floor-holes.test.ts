@@ -33,6 +33,10 @@ function floorHolesDrawDark(): void {
     }
     scene.tileUnderlays[0][6][6] = 0; // enclosed floor hole
     scene.tileUnderlays[0][0][6] = 0; // unloaded map edge
+    scene.tileUnderlays[0][9][6] = 0; // opening for the nearby basin model
+    const basin = new ModelData();
+    basin.verticesY = Int32Array.of(0, 8, 8);
+    scene.newLoc(0, 8, 5, 0, 2, 2, basin, 0, 0n, 0);
 
     const floorType = {
         getHueBlend: () => 0,
@@ -45,7 +49,7 @@ function floorHolesDrawDark(): void {
         {} as any,
         { load: () => floorType } as any,
         {} as any,
-        {} as any,
+        { load: () => ({ actions: [] }) } as any,
         {} as any,
         new Map(),
     );
@@ -61,6 +65,8 @@ function floorHolesDrawDark(): void {
 
     const edge = scene.tiles[0][0][6]?.tileModel;
     assert.equal(edge, undefined, "an unloaded map edge stays open");
+    assert.ok(!scene.tiles[0][9][6]?.tileModel,
+        "an enclosed missing floor stays open for a model extending below it");
 
     const floor = scene.tiles[0][5][6]?.tileModel;
     assert.ok(floor, "normal floor tiles still build");

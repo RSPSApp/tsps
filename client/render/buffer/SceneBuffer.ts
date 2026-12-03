@@ -4,20 +4,21 @@ import { vec3 } from "gl-matrix";
 import { Model, computeTextureCoords } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
 import { SceneTile } from "../../rs/scene/SceneTile";
+import type { SceneTileVertex } from "../../rs/scene/SceneTileModel";
 import { TextureLoader } from "../../rs/texture/TextureLoader";
 import { HSL_RGB_MAP, INVALID_HSL_COLOR, packHsl } from "../../rs/util/ColorUtil";
 import { clamp } from "../../common/utils/MathUtil";
 import { addTerrainCell, addFarTerrainChunk, SCENERY_CHUNK_SIZE } from "../loader/FarScene";
 import type { AnimationFrames } from "../AnimationFrames";
 import { DrawRange, newDrawRange } from "../DrawRange";
-import { InteractType } from "../InteractType";
+import { InteractType, NO_INTERACT_ID } from "../InteractType";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
 import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "./ActorNormals";
+import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_LIGHTING_VALID, buildActorNormals } from "./ActorNormals";
 
 export enum ContourGroundType {
     CENTER_TILE = 0,
@@ -122,7 +123,8 @@ export class SceneBuffer {
         initVertexCount: number,
         readonly smoothActor: boolean = false,
     ) {
-        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : VertexBuffer.STRIDE);
+        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : VertexBuffer.STRIDE,
+            smoothActor ? "actor" : "world");
     }
 
     vertexCount(): number {
@@ -182,9 +184,15 @@ export class SceneBuffer {
         return (finalHue << 10) + (finalSat << 7) + finalLum;
     }
 
-    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number): void {
+    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number, blendOnly = false): void {
         const tileModel = tile.tileModel;
         if (!tileModel) {
+            return;
+        }
+        if (blendOnly) {
+            for (const face of tileModel.visualBlendFaces ?? []) {
+                for (const vertex of face) this.addTerrainVertex(vertex, offsetX, offsetY, 0, vertex.alpha, 1);
+            }
             return;
         }
         for (const face of tileModel.faces) {
@@ -193,29 +201,26 @@ export class SceneBuffer {
                 face.isOverlay,
                 face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
             );
-            for (const vertex of face.vertices) {
-                const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
-
-                if (textureIndex !== -1) {
-                    this.usedTextureIds.add(vertex.textureId);
-                }
-
-                const index = this.vertexBuf.addVertex(
-                    vertex.x + offsetX,
-                    vertex.y,
-                    vertex.z + offsetY,
-                    vertex.hsl,
-                    0xff,
-                    // Untextured terrain never samples its cache UVs. Negative
-                    // U encodes the HD recipe without changing HSL or priorities.
-                    vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
-                    vertex.v,
-                    textureIndex,
-                );
-
-                this.indices.push(index);
-            }
+            for (const vertex of face.vertices) this.addTerrainVertex(vertex, offsetX, offsetY, groundMaterial, 255, 0);
         }
+    }
+
+    private addTerrainVertex(vertex: SceneTileVertex, offsetX: number, offsetY: number,
+        groundMaterial: number, alpha: number, priority: number): void {
+        const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
+        if (textureIndex !== -1) this.usedTextureIds.add(vertex.textureId);
+
+        // Word 4 stores the visual floor HSL and light when bit 26 is present.
+        // Bits 24–25 remain reserved for the optional surface draw passes.
+        const visualColor = textureIndex !== -1 && vertex.visualHsl !== undefined && vertex.visualLight !== undefined
+            ? (1 << 26) | ((vertex.visualLight & 255) << 16) | (vertex.visualHsl & 0xffff)
+            : vertex.hsl;
+        this.indices.push(this.vertexBuf.addVertex(
+            vertex.x + offsetX, vertex.y, vertex.z + offsetY, vertex.hsl, alpha,
+            // Untextured terrain uses negative U for the HD ground recipe.
+            vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
+            vertex.v, textureIndex, true, priority, false, visualColor,
+        ));
     }
 
     private heightBounds: number[][] = [];
@@ -355,7 +360,7 @@ export class SceneBuffer {
                 yield;
                 const ex = Math.min(cx + SCENERY_CHUNK_SIZE, endX), ey = Math.min(cy + SCENERY_CHUNK_SIZE, endY);
                 const instance: ModelInfo = { sceneX: 0, sceneZ: 0, heightOffset: 0, level,
-                    contourGround: ContourGroundType.TERRAIN, priority: 0, interactType: InteractType.NONE, interactId: 0xffff };
+                    contourGround: ContourGroundType.TERRAIN, priority: 0, interactType: InteractType.NONE, interactId: NO_INTERACT_ID };
                 const chunk: [number, number] = [cx - worldTileOffset, cy - worldTileOffset];
                 const start = this.indexByteOffset();
                 if (detail === 0) {
@@ -370,6 +375,17 @@ export class SceneBuffer {
                 } else {
                     this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
                 }
+                if (scene.hasTerrainBlends) {
+                    const blendStart = this.indexByteOffset();
+                    for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) {
+                        addTerrainCell(this, scene, level, x, y, maxLevel, offset, true);
+                    }
+                    const elements = (this.indexByteOffset() - blendStart) / 4;
+                    if (elements > 0) {
+                        const target = detail === 0 ? this.drawCommandsAlpha : this.drawCommandsLodAlpha;
+                        target.push({ offset: blendStart, elements, instances: [instance], chunk });
+                    }
+                }
             }
         }
         return this.vertexCount() - before;
@@ -383,7 +399,7 @@ export class SceneBuffer {
         locId: number = -1,
     ): DrawRange {
         // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-        const faces = getModelFacesFiltered(model, this.textureLoader, transparent);
+        const faces = getModelFacesFiltered(model, this.textureLoader, transparent, locId >= 0);
 
         const offset = this.indexByteOffset();
         this.addModel(model, faces, undefined, true, actorNormals, doubleSided, locId);
@@ -523,7 +539,7 @@ export class SceneBuffer {
             const model = sceneModel.model;
 
             // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent);
+            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent, true);
 
             const vertexOffset: vec3 = [
                 sceneModel.sceneX,
@@ -585,7 +601,7 @@ export class SceneBuffer {
                         contourGround: ContourGroundType.NONE,
                         priority: group.priority,
                         interactType: InteractType.NONE,
-                        interactId: 0xffff,
+                        interactId: NO_INTERACT_ID,
                     },
                 ],
             };
@@ -697,11 +713,21 @@ export class SceneBuffer {
             const fa = facesA[index];
             const fb = facesB[index];
             const fc = facesC[index];
-            // Keep vanilla shaded colours in the original words. HD actors use
-            // the unshaded colour in the fourth word, with live tint overrides.
+            // Keep vanilla shaded colours in the original words. The fourth word
+            // preserves full face HSL, including colour on textured static meshes.
             let baseHsl = model.faceColors?.[index] ?? (hslA & 0xffff);
             if (model.overrideAmount !== 0) baseHsl = this.applyColorOverride(baseHsl, model);
             baseHsl &= 0xffff;
+            const nativeLight = this.smoothActor ? undefined : model.nativeLighting;
+            const depthPriority = model.faceDepthPriorities?.[index] ?? -1;
+            const nativeActor = this.smoothActor && (model.nativeLighting?.trackActorPose || depthPriority >= 0);
+            // World word four keeps compact-cache provenance independently of baked normals.
+            const vertexColor = baseHsl | (!this.smoothActor && depthPriority >= 0 ? 0x08000000 : 0);
+            const colorWord = vertexColor | ((nativeLight?.ambient[index] ?? 0) << 16);
+            const normalA = nativeActor ? model.getNativeNormal(index, 0) : nativeLight?.normals[index * 3] ?? 0;
+            const normalB = nativeActor ? model.getNativeNormal(index, 1) : nativeLight?.normals[index * 3 + 1] ?? 0;
+            const normalC = nativeActor ? model.getNativeNormal(index, 2) : nativeLight?.normals[index * 3 + 2] ?? 0;
+            const nativeAmbient = (model.nativeLighting?.ambient[index] ?? 0) | ACTOR_NATIVE_LIGHTING_VALID;
 
             const vxa = sceneX + verticesX[fa];
             const vxb = sceneX + verticesX[fb];
@@ -731,7 +757,10 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fa] << 16) | baseHsl : 0,
+                normals ? (normals[fa] << 16) | vertexColor : colorWord,
+                normalA,
+                this.smoothActor ? depthPriority : -1,
+                nativeActor && normalA !== 0 ? nativeAmbient : 0,
             );
             const index1 = this.vertexBuf.addVertex(
                 vxb,
@@ -745,7 +774,10 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fb] << 16) | baseHsl : 0,
+                normals ? (normals[fb] << 16) | vertexColor : colorWord,
+                normalB,
+                this.smoothActor ? depthPriority : -1,
+                nativeActor && normalB !== 0 ? nativeAmbient : 0,
             );
             const index2 = this.vertexBuf.addVertex(
                 vxc,
@@ -759,7 +791,10 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fc] << 16) | baseHsl : 0,
+                normals ? (normals[fc] << 16) | vertexColor : colorWord,
+                normalC,
+                this.smoothActor ? depthPriority : -1,
+                nativeActor && normalC !== 0 ? nativeAmbient : 0,
             );
 
             this.indices.push(index0, index1, index2);
@@ -855,10 +890,14 @@ export type ModelFace = {
     textureId: number;
 };
 
-export function isModelFaceTransparent(textureLoader: TextureLoader, face: ModelFace): boolean {
-    return (
-        face.alpha < 0xff || (face.textureId !== -1 && textureLoader.isTransparent(face.textureId))
-    );
+function isFaceBlended(textureLoader: TextureLoader, alpha: number, textureId: number, world: boolean): boolean {
+    if (alpha < 0xff) return true;
+    return textureId !== -1 && textureLoader.isTransparent(textureId) &&
+        !(world && textureLoader.isAlphaMasked?.(textureId));
+}
+
+export function isModelFaceTransparent(textureLoader: TextureLoader, face: ModelFace, world = false): boolean {
+    return isFaceBlended(textureLoader, face.alpha, face.textureId, world);
 }
 
 function faceTransparencyToAlpha(transparency: number): number {
@@ -921,6 +960,7 @@ export function getModelFacesFiltered(
     model: Model,
     textureLoader: TextureLoader,
     transparent: boolean,
+    world = false,
 ): ModelFace[] {
     const faces: ModelFace[] = [];
 
@@ -951,8 +991,7 @@ export function getModelFacesFiltered(
         }
 
         // Check transparency and filter in one pass
-        const isTransparent =
-            alpha < 0xff || (textureId !== -1 && textureLoader.isTransparent(textureId));
+        const isTransparent = isFaceBlended(textureLoader, alpha, textureId, world);
         if (isTransparent !== transparent) {
             continue;
         }
@@ -1005,16 +1044,17 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16A
 
         const height = data.heightOffset;
         const planeCullLevel = data.planeCullLevel ?? data.level;
+        const interactId = data.interactId < 0 ? NO_INTERACT_ID : data.interactId;
 
         textureData[offset++] = data.sceneX | (data.level << 14);
         textureData[offset++] = data.sceneZ | (contourGround << 14);
         textureData[offset++] =
             (data.priority & 0x7) |
-            ((data.interactId >> 16) << 3) |
+            (((interactId >>> 16) & 1) << 3) |
             (data.interactType << 4) |
             (planeCullLevel << 6) |
             (Math.round(height / 8) << 8);
-        textureData[offset++] = data.interactId;
+        textureData[offset++] = interactId;
     });
 
     return textureData;

@@ -6,7 +6,7 @@ import { IndexType } from "../../rs/cache/IndexType";
 import { BasTypeLoader } from "../../rs/config/bastype/BasTypeLoader";
 import { ContourGroundInfo, LocModelLoader } from "../../rs/config/loctype/LocModelLoader";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
-import { LocType } from "../../rs/config/loctype/LocType";
+import { defaultLocSequence, LocType } from "../../rs/config/loctype/LocType";
 import { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
 import { ArchiveMapElementTypeLoader } from "../../rs/config/meltype/MapElementTypeLoader";
 import { NpcModelLoader } from "../../rs/config/npctype/NpcModelLoader";
@@ -64,6 +64,8 @@ import { type LocGeometryData, type MinimapIcon, SdMapData } from "./SdMapData";
 import { SdMapLoaderInput } from "./SdMapLoaderInput";
 import { simplifyFarModel } from "./FarScene";
 import { compactFarMap, mapTransferables } from "./FarMapData";
+import { buildHdpsTerrainShadow } from "../../game/plugins/hdps/src/HdpsTerrainShadow";
+import { buildHdpsUnderwaterMap } from "../../game/plugins/hdps/src/HdpsUnderwaterMap";
 
 function loadHeightMapTextureData(scene: Scene): Int16Array {
     const heightMapTextureData = new Int16Array(Scene.MAX_LEVELS * scene.sizeX * scene.sizeY);
@@ -696,7 +698,7 @@ export function* addSceneModels(
         const opaqueFaces: ModelFace[] = [];
         const transparentFaces: ModelFace[] = [];
         for (const face of faces) {
-            if (isModelFaceTransparent(textureLoader, face)) {
+            if (isModelFaceTransparent(textureLoader, face, true)) {
                 transparentFaces.push(face);
             } else {
                 opaqueFaces.push(face);
@@ -1087,11 +1089,6 @@ function addLocAnimationFrames(
         frameStarts,
         baseFrame,
     };
-}
-
-/** A loc type's own default sequence: its seq, else the first of its random ones, else -1. */
-function defaultLocSequence(locType: LocType): number {
-    return locType.seqId !== -1 ? locType.seqId : locType.randomSeqIds?.[0] ?? -1;
 }
 
 export function addLocEntities(
@@ -1510,6 +1507,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             maxLevel,
             loadNpcs,
             smoothTerrain,
+            titleScenery = false,
+            sceneryDecorations = false,
             smoothLocAnimations = false,
             smoothLocAnimationSteps = SMOOTHED_STEPS_PER_FRAME,
             minimizeDrawCalls,
@@ -1752,6 +1751,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 mapSize,
                 smoothTerrain,
                 locLoadType,
+                titleScenery && !shouldLoadPartial && !minimapOnly ? "title" :
+                    sceneryDecorations && !doorOnly && !minimapOnly ? "decorations" : undefined,
+                extraLocsInput,
             ));
         }
         // Inject extra locs (from LOC_ADD_CHANGE) into the built scene
@@ -1814,11 +1816,31 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
         // primary mesh and put mutable non-door locs in their own mesh.
         const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
+        let underwater: SdMapData["underwater"];
+        const underwaterTextureIds = new Set<number>();
+        if (!isInstance && !shouldLoadPartial && state.cache.visualAssets?.underwater) {
+            build.check();
+            const native = buildHdpsUnderwaterMap(state.cache.visualAssets, scene, mapX, mapY, usedBorderSize,
+                state.cacheLoaderFactory, textureIdIndexMap);
+            if (native) {
+                const convert = (fragment: SceneFragment) => {
+                    const buffer = new SceneBuffer(textureLoader, textureIdIndexMap, fragment.vertexCount);
+                    buffer.appendFragment(fragment);
+                    for (const id of fragment.usedTextureIds) underwaterTextureIds.add(id);
+                    return buildLocGeometryData(buffer);
+                };
+                underwater = { geometry: convert(native.bed), background: convert(native.background),
+                    columns: native.columns, columnSize: native.columnSize };
+            }
+        }
         const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
         const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000);
         locSceneBuf.setHeightBounds(scene);
         doorSceneBuf.setHeightBounds(scene);
         const coreSize = isInstance ? INSTANCE_SIZE : Scene.MAP_SQUARE_SIZE;
+        const terrainShadow = !isInstance && !shouldLoadPartial && state.cache.visualAssets
+            ? buildHdpsTerrainShadow(state.cache.visualAssets, scene, mapX, mapY, usedBorderSize, coreSize, maxLevel)
+            : undefined;
 
         const sceneLocs = getSceneLocs(
             locTypeLoader,
@@ -1976,7 +1998,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                     const pushLoc = (id: number, flags: number): void => {
                         const locId = id | 0;
                         // Loc id 0 is a real loc (a multiloc, rebuilt when its varp changes).
-                        if (!(locId >= 0)) return;
+                        if (!(locId >= 0) || scene.visualSceneryIds.has(locId)) return;
                         const packedTypeRot =
                             ((((flags | 0) >> 6) & 0x3) << 6) | ((flags | 0) & 0x3f);
                         const packed = packedTypeRot & 0xff;
@@ -2019,6 +2041,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                                 } catch {}
                             }
                         }
+                    }
+                    for (const { id, attributes } of scene.scenerySourcesAt(lvl, sceneX, sceneY) ?? []) {
+                        pushLoc(id, ((attributes & 3) << 6) | (attributes >> 2));
                     }
                     const idx = ty * TILE_SIZE + tx;
                     perTileIds[idx] = ids;
@@ -2360,7 +2385,15 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const objSurfaceHeights = collectObjSurfaceHeights(scene);
 
+        for (const textureId of underwaterTextureIds) if (!loadedTextureIds.has(textureId) && !loadedTextures.has(textureId)) {
+            loadedTextures.set(textureId, textureLoader.getPixelsArgb(textureId, 128, true, 1.0));
+        }
+
         const transferables = [
+            ...(terrainShadow ? [terrainShadow.coverage.buffer] : []),
+            ...(underwater ? [underwater.columns.buffer,
+                ...Object.values(underwater.geometry).flatMap(row => ArrayBuffer.isView(row) ? [row.buffer] : []),
+                ...Object.values(underwater.background).flatMap(row => ArrayBuffer.isView(row) ? [row.buffer] : [])] : []),
             ...objSurfaceHeights.flat().map((buf) => buf.buffer),
             ...scene.tileRenderFlags.flat().map((buf) => buf.buffer),
             ...scene.tileOverlays.flat().map((buf) => buf.buffer),
@@ -2482,6 +2515,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 minimapIcons,
                 worldMapIcons,
 
+                underwater,
+                terrainShadow,
                 vertices,
                 indices,
                 loc: locGeometry,

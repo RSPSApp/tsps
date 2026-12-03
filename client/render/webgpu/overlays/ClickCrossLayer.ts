@@ -1,6 +1,7 @@
 import { IndexType } from "../../../rs/cache/IndexType";
 import { IndexedSprite } from "../../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../../rs/sprite/SpriteLoader";
+import { SpriteOverrideTextures } from "../../../widgets/gl/spriteOverrides";
 import type { OverlayHost } from "./OverlayHost";
 import type { ScreenLayer, ScreenTexture } from "./ScreenLayer";
 import { indexedSpriteToPixels } from "./textTextures";
@@ -25,6 +26,10 @@ export class ClickCrossLayer {
     private readonly screen: ScreenLayer;
 
     private frames?: Array<{ texture: ScreenTexture; w: number; h: number }>;
+    private readonly overrideTextures = new SpriteOverrideTextures(
+        (pixels, width, height) => this.screen.createPixelTexture(pixels, width, height),
+        texture => this.screen.releaseTexture(texture),
+    );
     private queue: CrossAnim[] = [];
     private lastTimeMs = 0;
 
@@ -80,7 +85,7 @@ export class ClickCrossLayer {
     }
 
     draw(): void {
-        if (!this.frames || this.frames.length === 0 || this.queue.length === 0) return;
+        if (this.queue.length === 0) return;
         const args = this.host.buildUpdateArgs();
         const helpers = args.helpers;
         const now = this.lastTimeMs | 0;
@@ -91,7 +96,10 @@ export class ClickCrossLayer {
             const baseIndex = Math.floor(elapsed / fdur) | 0;
             if (baseIndex < 0 || baseIndex > 3) continue;
             const index = (anim.frameOffset | 0) + baseIndex;
-            const frame = this.frames[index];
+            const replacement = this.overrideTextures.get(this.spriteId, index);
+            const frame = replacement
+                ? { texture: replacement.texture, w: replacement.width, h: replacement.height }
+                : this.frames?.[index];
             if (!frame) continue;
 
             const effPlane =
@@ -124,6 +132,7 @@ export class ClickCrossLayer {
     }
 
     dispose(): void {
+        this.overrideTextures.clear();
         if (this.frames) {
             for (const frame of this.frames) this.screen.releaseTexture(frame.texture);
         }

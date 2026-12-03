@@ -30,7 +30,7 @@ for (const id of [196, 205]) {
         else buffer.addModel(model, getModelFaces(model), undefined, true, undefined, false, id);
         let marked = 0;
         for (let v = 0; v < buffer.vertexCount(); v++) {
-            const word = buffer.vertexBuf.view.getUint32(v * 12, true);
+            const word = buffer.vertexBuf.view.getUint32(v * buffer.vertexBuf.stride, true);
             if (FloatUtil.unpackFloat11(word & 0x7ff) === -1) marked++;
         }
         assert.ok(marked > 0 && marked < buffer.vertexCount(), "source marker survives packed static/animated geometry");
@@ -39,8 +39,8 @@ for (const id of [196, 205]) {
             vanilla.addModel(model, getModelFaces(model));
             assert.equal(vanilla.indices.length, buffer.indices.length);
             for (let i = 0; i < buffer.indices.length; i++) {
-                const litWord = buffer.vertexBuf.view.getUint32(buffer.indices[i] * 12 + 4, true);
-                const vanillaWord = vanilla.vertexBuf.view.getUint32(vanilla.indices[i] * 12 + 4, true);
+                const litWord = buffer.vertexBuf.view.getUint32(buffer.indices[i] * buffer.vertexBuf.stride + 4, true);
+                const vanillaWord = vanilla.vertexBuf.view.getUint32(vanilla.indices[i] * vanilla.vertexBuf.stride + 4, true);
                 assert.equal(litWord, vanillaWord, "vanilla colours, alpha and geometry are preserved");
             }
         }

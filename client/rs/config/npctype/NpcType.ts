@@ -40,6 +40,9 @@ export class NpcType extends Type {
     size: number;
 
     modelIds!: number[];
+    visualIdleSequenceId?: number;
+    visualWalkSequenceId?: number;
+    modelOffsets?: Array<[number, number, number] | null>;
     chatheadModelIds!: number[];
     idleSeqId: number;
     turnLeftSeqId: number;
@@ -415,11 +418,12 @@ export class NpcType extends Type {
         } else if (opcode === 119) {
             this.loginScreenProps = buffer.readByte();
         } else if (opcode === 121) {
-            const modelOffsets = new Array<number[]>(this.modelIds.length);
+            this.modelOffsets = new Array(this.modelIds.length).fill(null);
             const count = buffer.readUnsignedByte();
             for (let i = 0; i < count; i++) {
                 const index = buffer.readUnsignedByte();
-                const offsets = (modelOffsets[index] = new Array(3));
+                if (index >= this.modelIds.length) throw new Error("NPC model offset index is out of range");
+                const offsets = (this.modelOffsets[index] = [0, 0, 0]);
                 offsets[0] = buffer.readByte();
                 offsets[1] = buffer.readByte();
                 offsets[2] = buffer.readByte();
@@ -683,4 +687,19 @@ export function getNpcMovementSeqSet(
         return own;
     }
     return parent.getMovementSeqSet(basTypeLoader);
+}
+
+/** Native visual poses belong to the visible mesh. A morph can inherit canonical movement
+ * from its parent, while the parent's native rig only applies when the parent is visible. */
+export function getNpcRenderMovementSeqSet(
+    visible: NpcType,
+    parent: NpcType | undefined,
+    basTypeLoader: BasTypeLoader,
+): NpcMovementSeqSet {
+    const movement = getNpcMovementSeqSet(visible, parent, basTypeLoader);
+    return {
+        ...movement,
+        idle: visible.visualIdleSequenceId ?? movement.idle,
+        walk: visible.visualWalkSequenceId ?? movement.walk,
+    };
 }

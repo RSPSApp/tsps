@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { NpcEcs } from "../game/ecs/NpcEcs";
+import { visualSequenceId } from "../common/cache/VisualAssetBundle";
+import { NpcType } from "../rs/config/npctype/NpcType";
 import { SeqType } from "../rs/config/seqtype/SeqType";
 import { updateDeckNpcClientAnimations, updateNpcClientAnimations } from "../render/webgpu/actors/actorPacking";
 
@@ -146,4 +148,45 @@ test("a morph with no idle or walk animates from the parent the server spawned",
     const ecs = { getNpcTypeId: () => 3500, getMovementOverrides: () => ({}), getPathLengthLike: () => 1, getCurrentStepRot: () => undefined } as any;
     assert.equal(webgl(host, ecs, 1).movementSeqId, 819, "Gertrude walks with the parent's sequence");
     assert.equal(webgpu(client, ecs, 1).movementSeqId, 819, "Gertrude walks with the parent's sequence");
+});
+
+test("both gameplay renderers animate each visible native mesh with its own idle and walk", async () => {
+    const { resolveNpcMovementSequenceIds: webgl } = await import("../render/render/anim/npc");
+    const { resolveNpcMovementSequenceIds: webgpu } = await import("../render/webgpu/actors/actorPacking");
+    const info = { game: "oldschool", revision: 242 } as any;
+    const hand = new NpcType(448, info), child = new NpcType(3501, info), plainMorph = new NpcType(3502, info);
+    hand.idleSeqId = 1588;
+    hand.walkSeqId = 1589;
+    hand.visualIdleSequenceId = visualSequenceId(9128);
+    hand.visualWalkSequenceId = visualSequenceId(9129);
+    child.idleSeqId = 2331;
+    child.walkSeqId = 12042;
+    child.visualIdleSequenceId = visualSequenceId(7158);
+    child.visualWalkSequenceId = visualSequenceId(7160);
+    let visible = hand, spawned = hand, steps = 0, overrides: Record<string, number> = {};
+    hand.transforms = [child.id];
+    hand.transform = () => visible;
+    const client = { npcTypeLoader: { load: () => spawned }, basTypeLoader: {} } as any;
+    const host = { osrsClient: client, getEffectiveNpcType: () => visible } as any;
+    const ecs = {
+        getNpcTypeId: () => spawned.id, getMovementOverrides: () => overrides,
+        getPathLengthLike: () => steps, getCurrentStepRot: () => undefined,
+        getRotation: () => 0, getTargetRot: () => 0,
+    } as any;
+    for (const resolve of [() => webgl(host, ecs, 1), () => webgpu(client, ecs, 1)]) {
+        visible = spawned = hand;
+        steps = 0; overrides = {};
+        assert.equal(resolve().movementSeqId, visualSequenceId(9128));
+        visible = child; // A visible morph selects its own translated rig rather than the spawn rig.
+        assert.equal(resolve().movementSeqId, visualSequenceId(7158));
+        steps = 1;
+        assert.equal(resolve().movementSeqId, visualSequenceId(7160));
+        overrides = { walk: 3210 };
+        assert.equal(resolve().movementSeqId, 3210, "a packet movement override keeps its explicit sequence");
+        overrides = {};
+        visible = plainMorph;
+        assert.equal(resolve().movementSeqId, 1589, "a vanilla morph inherits only the canonical spawn movement");
+    }
+    assert.equal(hand.idleSeqId, 1588);
+    assert.equal(child.walkSeqId, 12042);
 });

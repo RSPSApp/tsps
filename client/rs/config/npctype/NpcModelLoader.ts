@@ -69,8 +69,15 @@ export class NpcModelLoader {
             const missesBefore = this.modelLoader.missCount ?? 0;
             const models = new Array<ModelData>(npcType.modelIds.length);
             for (let i = 0; i < models.length; i++) {
-                const modelData = this.modelLoader.getModel(npcType.modelIds[i]);
+                let modelData = this.modelLoader.getModel(npcType.modelIds[i]);
                 if (modelData) {
+                    const offset = npcType.modelOffsets?.[i];
+                    if (offset && offset.some(value => value !== 0)) {
+                        // Per-component offsets precede merging and animation. Do not
+                        // move a cached source mesh that another NPC may also use.
+                        modelData = ModelData.copyFrom(modelData, true, false, true, true);
+                        modelData.translate(offset[0], offset[1], offset[2]);
+                    }
                     models[i] = modelData;
                 }
             }
@@ -80,7 +87,8 @@ export class NpcModelLoader {
             }
 
             // A sampled model owns its exact vertex order, including coincident vertices.
-            const merged = models.length === 1 && models[0] && SampledAnimationRegistry.hasModel(npcType.modelIds[0])
+            const sampledMesh = models.length === 1 && SampledAnimationRegistry.hasModel(npcType.modelIds[0]);
+            const merged = sampledMesh && models[0]
                 ? models[0]
                 : ModelData.merge(models, models.length);
 
@@ -108,6 +116,8 @@ export class NpcModelLoader {
                 -30,
                 -50,
                 -30,
+                // Sampled animations move vertices directly without supplying a normal transform.
+                this.modelLoader.nativeActorLighting && !sampledMesh,
             );
 
             this.modelCache.set(npcType.id, model);

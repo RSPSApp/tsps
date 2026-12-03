@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NpcPoseGeometry } from "../render/webgpu/actors/actorNpcs";
 import { DynamicNpcAnimLoader } from "../render/npc/DynamicNpcAnimLoader";
 import { SceneBuffer, getModelFacesFiltered } from "../render/buffer/SceneBuffer";
-import { buildActorNormals } from "../render/buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "../render/buffer/ActorNormals";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
@@ -13,6 +13,9 @@ import { SeqFrame } from "../rs/model/seq/SeqFrame";
 import { SeqTransformType } from "../rs/model/seq/SeqTransformType";
 import { SeqType } from "../rs/config/seqtype/SeqType";
 import { CustomModelRegistry } from "../custom/items/CustomModelRegistry";
+import { NpcVertexPoses } from "../render/npc/NpcVertexPoses";
+import { nativeNormalMatrix } from "../rs/model/NativeNormalPose";
+import { unpackNativeNormal } from "../rs/model/NativeModelLighting";
 
 const info = loadCacheList(loadCacheInfos()).latest;
 const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, loadCache(info).files));
@@ -48,18 +51,18 @@ function comparePose(id: number, sequence: number, frame: number, alpha: number,
                 });
             }
             const encode = (data: ArrayBufferView) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("base64");
-            gpuReadbackCases.push({ id, sequence, vertices: encode(vertices), labels: encode(labels), matrices: encode(gpu.matrices!), expected: encode(expected) });
+            gpuReadbackCases.push({ id, sequence, stride: ACTOR_VERTEX_STRIDE, vertices: encode(vertices), labels: encode(labels), matrices: encode(gpu.matrices!), expected: encode(expected) });
         }
-        assert.equal(vertices.byteLength, faces.length * 3 * 20);
+        assert.equal(vertices.byteLength, faces.length * 3 * ACTOR_VERTEX_STRIDE);
         const words = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.byteLength / 4);
         const reference = new SceneBuffer(textureLoader, textureIds, faces.length * 3, true);
         reference.addModel(cpu, faces, undefined, false, buildActorNormals(cpu));
-        const packed = new Uint32Array(reference.vertexBuf.byteArray().buffer, 0, faces.length * 3 * 5);
+        const packed = new Uint32Array(reference.vertexBuf.byteArray().buffer, 0, faces.length * 3 * (ACTOR_VERTEX_STRIDE / 4));
         for (let face = 0; face < faces.length; face++) {
             const index = faces[face].index;
             const corners = [cpu.indices1[index], cpu.indices2[index], cpu.indices3[index]];
             for (let corner = 0; corner < 3; corner++) {
-                const vertex = face * 3 + corner, word = vertex * 5, fraction = words[word + 4];
+                const vertex = face * 3 + corner, word = vertex * (ACTOR_VERTEX_STRIDE / 4), fraction = words[word + 4];
                 const rest = [((words[word] >>> 17) & 32767) - 16384 + (fraction & 1023) / 1024,
                     -((words[word + 1] & 32767) - 16384) - ((fraction >>> 10) & 1023) / 1024,
                     ((words[word + 2] >>> 17) & 32767) - 16384 + ((fraction >>> 20) & 1023) / 1024];
@@ -145,7 +148,7 @@ loader.setTextureIdIndexMap(remapped);
 const retextured = poses.resolve([2702, 808, 0, -1, -1, { base: { next: 1, alpha: 0.5 } }], false)!;
 const retextureWords = new Uint32Array(retextured.opaqueVertices.buffer, retextured.opaqueVertices.byteOffset, retextured.opaqueVertices.byteLength / 4);
 let mappedTexture = false;
-for (let i = 0; i < retextureWords.length; i += 5) if (retextureWords[i + 1] >>> 31) {
+for (let i = 0; i < retextureWords.length; i += ACTOR_VERTEX_STRIDE / 4) if (retextureWords[i + 1] >>> 31) {
     assert.equal(((retextureWords[i + 1] >>> 22) & 511) | (((retextureWords[i + 2] >>> 5) & 1) << 9), remapped.get(0));
     mappedTexture = true;
 }
@@ -215,4 +218,66 @@ try {
 } finally { (shared as any).seqFrameLoader = saved; }
 
 console.log(`NPC GPU positions: ${checked} poses, maximum error${largestPositionError.toFixed(7)} model units; HD rigid-eligible${hdEligible}`);
+
+// Native integer keyframes must keep every intermediate CPU truncation. Their resident meshes
+// use exact coordinate rows, while their native corner normals follow the GPU label matrices.
+const nativeModels = factory.getModelLoader(), savedNativeLighting = nativeModels.nativeActorLighting;
+nativeModels.nativeActorLighting = true;
+const nativeLoader = new DynamicNpcAnimLoader(types, nativeModels, textureLoader, seqs, frames, factory.getSkeletalSeqLoader(), {} as any);
+nativeLoader.setTextureIdIndexMap(textureIds);
+const nativePoses = new NpcVertexPoses({ ...client, clientPlugins: { hdEnabled: () => true } }, nativeLoader, textureIds, 4096);
+let exactPoses = 0, exactVertices = 0;
+try {
+    for (const id of [1, 8, 9, 13, 19, 26, 3106, 3110, 388]) {
+        const type = types.load(id), movement = type.getMovementSeqSet(factory.getBasTypeLoader());
+        for (const sequence of [movement.idle, movement.walk]) {
+            if (sequence < 0) continue;
+            const seq = seqs.load(sequence);
+            if (seq.isSkeletalSeq() || !seq.frameIds?.length) continue;
+            for (let frame = 0; frame < Math.min(4, seq.frameIds.length); frame++) {
+                const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [id, sequence, frame];
+                const source = nativeLoader.getGpuPoseSource(...request)!;
+                const posed = nativePoses.resolve(request);
+                if (!posed) continue;
+                const cpu = nativeLoader.getModelLoader()!.getModel(type, sequence, frame)!;
+                assert.ok(posed.positions, "integer keyframes must not silently become fractional matrix poses");
+                for (let v = 0; v < cpu.verticesCount; v++) {
+                    assert.deepEqual(Array.from(posed.positions.subarray(v * 4, v * 4 + 3)),
+                        [cpu.verticesX[v], cpu.verticesY[v], cpu.verticesZ[v]], `exact integer pose ${id}/${sequence}/${frame}/${v}`);
+                    exactVertices++;
+                }
+                for (const alpha of [false, true]) {
+                    const ids = alpha ? posed.alphaVertexIds! : posed.opaqueVertexIds!;
+                    const labels = alpha ? posed.rest.alphaLabels! : posed.rest.opaqueLabels!;
+                    const words = new Uint32Array((alpha ? posed.rest.alphaVertices : posed.rest.opaqueVertices).buffer);
+                    const faces = getModelFacesFiltered(cpu, textureLoader, alpha);
+                    for (let f = 0; f < faces.length; f++) for (let corner = 0; corner < 3; corner++) {
+                        const face = faces[f].index, vertex = [cpu.indices1, cpu.indices2, cpu.indices3][corner][face], at = f * 3 + corner;
+                        assert.equal(ids[at], vertex, "rest corner identities address the original coordinate row");
+                        const normal = unpackNativeNormal(words[at * (ACTOR_VERTEX_STRIDE / 4) + 5]);
+                        const label = labels[at] - 1;
+                        if (label >= 0) {
+                            const m = posed.matrices, o = label * 12;
+                            const n = nativeNormalMatrix([m[o],m[o+1],m[o+2],m[o+4],m[o+5],m[o+6],m[o+8],m[o+9],m[o+10]]);
+                            const result = [0,1,2].map(row => n[row*3]*normal[0]+n[row*3+1]*normal[1]+n[row*3+2]*normal[2]);
+                            const scale = Math.hypot(...normal) / (Math.hypot(...result) || 1);
+                            const expected = unpackNativeNormal(cpu.getNativeNormal(face, corner));
+                            result.forEach((value, axis) => assert.ok(Math.abs(value * scale - expected[axis]) < .012,
+                                `native corner normal ${id}/${sequence}/${frame}/${face}/${corner}`));
+                        }
+                    }
+                }
+                assert.equal(nativePoses.resolve(request), posed, "repeated actors and alpha passes share immutable pose data");
+                assert.equal(source.baseModel, nativeLoader.peekBaseModel(id), "posing never replaces the immutable source model");
+                exactPoses++;
+            }
+        }
+    }
+    assert.ok(exactPoses >= 30, `integer native coverage: ${exactPoses}`);
+    const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [3106, movement.walk, 0];
+    const before = nativePoses.resolve(request)!;
+    nativeLoader.clear(); nativeLoader.getGpuPoseSource(...request);
+    assert.notEqual(nativePoses.resolve(request)!.geometry, before.geometry, "loader revisions discard old coordinate/rest identities");
+    console.log(`Native NPC integer poses: ${exactPoses} poses, ${exactVertices} exact vertex coordinates; native corner normals matched`);
+} finally { nativeModels.nativeActorLighting = savedNativeLighting; }
 if (process.env.NPC_GPU_CAPTURE) console.log(`NPC_GPU_CAPTURE=${JSON.stringify(gpuReadbackCases)}`);

@@ -22,9 +22,15 @@ export class SceneTile {
 
     tileModel?: SceneTileModel;
     floorDecoration?: FloorDecoration;
+    /** Render-only decoration. Gameplay and minimaps read floorDecoration directly. */
+    visualFloorDecoration?: FloorDecoration;
     wall?: Wall;
     wallDecoration?: WallDecoration;
     locs: Loc[];
+
+    get renderFloorDecoration(): FloorDecoration | undefined {
+        return this.floorDecoration ?? this.visualFloorDecoration;
+    }
 
     constructor(level: number, x: number, y: number) {
         this.originalLevel = this.level = level;

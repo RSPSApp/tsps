@@ -283,7 +283,7 @@ const sceneBuffer = new SceneBuffer({} as any, new Map(), 16);
 sceneBuffer.addTerrainTile(tile, 0, 0);
 let index = 0;
 for (const face of tile.tileModel.faces) for (const vertex of face.vertices) {
-    const offset = sceneBuffer.indices[index++] * 12;
+    const offset = sceneBuffer.indices[index++] * sceneBuffer.vertexBuf.stride;
     const v0 = sceneBuffer.vertexBuf.view.getUint32(offset, true);
     const v2 = sceneBuffer.vertexBuf.view.getUint32(offset + 8, true);
     const material = Math.round(-FloatUtil.unpackFloat11((v0 >>> 11 & 63) | (v2 & 31) << 6) * 64);

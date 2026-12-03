@@ -5,6 +5,7 @@ import { SpritePixels } from "../../rs/sprite/SpritePixels";
 import type { GLRenderer } from "./renderer";
 import { getSpriteOverride, hasSpriteOverride } from "./spriteOverrides";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
+import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { requestServerSprite } from "../../custom/sprites/ServerSprites";
@@ -205,6 +206,8 @@ function buildSpriteMask(texture: Texture, canvas: HTMLCanvasElement): SpriteMas
 const ITEM_ICON_TEXTURE_MAX = 2048;
 
 export class TextureCache {
+    private readonly spriteOverrideKeys = new Map<number, string>();
+    private readonly spriteOverrideMasks = new Map<number, { version: number; mask: SpriteMaskData }>();
     private glr: GLRenderer;
     /** Item icon texture keys, least recently drawn first. */
     private itemIconKeys = new Set<string>();
@@ -255,8 +258,16 @@ export class TextureCache {
 
     getSpriteById(id: number) {
         const override = getSpriteOverride(id);
+        const overrideKey = override ? `spro:${id}:${override.version}` : undefined;
+        const previousKey = this.spriteOverrideKeys.get(id);
+        if (previousKey && previousKey !== overrideKey) {
+            this.glr.deleteTexture(previousKey);
+            this.spriteOverrideKeys.delete(id);
+            this.spriteOverrideMasks.delete(id);
+        }
         if (override) {
-            const key = `spro:${id}:${override.version}`;
+            const key = overrideKey!;
+            this.spriteOverrideKeys.set(id, key);
             return this.glr.getTexture(key) ?? this.glr.createTextureFromCanvas(key, override.canvas);
         }
         const key = `spr:${id}`;
@@ -321,6 +332,20 @@ export class TextureCache {
             flipV?: boolean;
         },
     ): SpriteMaskData | undefined {
+        const override = getSpriteOverride(id);
+        if (override && !override.preserveMask) {
+            const cached = this.spriteOverrideMasks.get(id);
+            if (cached?.version === override.version) return cached.mask;
+            const texture = this.getSpriteById(id);
+            if (texture) try {
+                const mask = buildSpriteMask(texture, override.canvas);
+                this.spriteOverrideMasks.set(id, { version: override.version, mask });
+                return mask;
+            } catch {
+                // Cross-origin plugin images can be displayed but cannot be read as masks.
+            }
+        }
+        if (this.spriteOverrideMasks.has(id)) this.getSpriteById(id);
         const borderType = options?.borderType ?? 0;
         const shadowColor = options?.shadowColor ?? 0;
         const flipH = options?.flipH === true;
@@ -434,7 +459,7 @@ export class TextureCache {
         height: number = 32,
     ) {
         // key matches UserComparator7.getItemSprite var6 packing.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getVisualAssetRevision()}`;
         if (contentKey !== this.itemContentKey) {
             for (const key of this.itemIconKeys) this.glr.deleteTexture(key);
             this.itemIconKeys.clear();

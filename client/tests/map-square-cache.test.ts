@@ -15,6 +15,18 @@ assert.equal(cacheKey(info, input, "a"), cacheKey(info, { ...input, mapProfileEn
 assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, { ...input, mapX: 51 }, "a"));
 assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, { ...input, smoothTerrain: false }, "a"));
 assert.notEqual(cacheKey(info, input, "a"), cacheKey(info, input, "b"));
+const visualKey = cacheKey(info, input, "a", "", "bundle-sha256:models1-textures1-animations1");
+assert.notEqual(visualKey, cacheKey(info, input, "a"), "native visual geometry cannot reuse base OSRS squares");
+assert.notEqual(visualKey, cacheKey(info, input, "a", "", "bundle-sha256:models0-textures1-animations1"),
+    "switching model replacements must rebuild the geometry");
+assert.notEqual(visualKey, cacheKey(info, input, "a", "", "bundle-sha256:models1-textures0-animations1"),
+    "switching texture replacements changes packed texture layers");
+assert.notEqual(visualKey, cacheKey(info, input, "a", "", "bundle-sha256:models1-textures1-animations0"),
+    "switching animation replacements changes baked scenery frames");
+assert.notEqual(visualKey, cacheKey(info, input, "a", "", "updated-bundle-sha256:models1-textures1-animations1"),
+    "a regenerated visual bundle cannot reuse earlier geometry");
+assert.equal(cachePrefix(visualKey), cachePrefix(cacheKey(info, input, "a")),
+    "supported visual variants share the cache revision and retain separate square entries");
 assert.notEqual(cacheKey(info, input, "a"), cacheKey({ ...info, revision: 231 }, input, "a"));
 assert.notEqual(cachePrefix(cacheKey(info, input, "a")), cachePrefix(cacheKey({ ...info, revision: 231 }, input, "a")));
 assert.equal(cacheKey(info, { ...input, minimapLevel: 0 }, "a"), cacheKey(info, { ...input, minimapLevel: 1 }, "a"),

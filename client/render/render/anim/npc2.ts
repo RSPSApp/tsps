@@ -1,4 +1,6 @@
+import { bindActorVertexBuffer } from "../../ActorVertexArray";
 import { npcInterpolation } from "../../npc/NpcInterpolation";
+import { usesNpcPriorityPass } from "../../npc/NpcPriorityPass";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -351,6 +353,9 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
     ): number {
 
         if (!host.npcProgram) return 0;
+        const posedCount = host.npcPoseRenderer?.upload(geometry, transparent);
+        if (posedCount !== undefined) return posedCount;
+        host.dynamicNpcDrawCall = host.dynamicNpcCpuDrawCall;
 
         const vertices = transparent ? geometry.alphaVertices : geometry.opaqueVertices;
         const indices = transparent ? geometry.alphaIndices : geometry.opaqueIndices;
@@ -377,18 +382,7 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
             host.dynamicNpcBufferIndexSize = indices.length;
             host.dynamicNpcUploadedGeometryKey = undefined;
 
-            host.dynamicNpcVertexArray = host.app
-                .createVertexArray()
-                .vertexAttributeBuffer(0, host.dynamicNpcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT,
-                    size: 4,
-                    stride: ACTOR_VERTEX_STRIDE,
-                    integer: true as any,
-                })
-                .vertexAttributeBuffer(3, host.dynamicNpcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                    offset: 16, integer: true as any,
-                })
+            host.dynamicNpcVertexArray = bindActorVertexBuffer(host.app.createVertexArray(), host.dynamicNpcInterleavedBuffer)
                 .indexBuffer(host.dynamicNpcIndexBuffer);
 
             if (host.dynamicNpcVertexArray && host.sceneUniformBuffer) {
@@ -396,8 +390,10 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                     host.app
                         .createDrawCall(host.npcProgram, host.dynamicNpcVertexArray)
                         .uniformBlock("SceneUniforms", host.sceneUniformBuffer)
+                        .uniform("u_worldEntityOpacity", 1.0)
                         .drawRanges(host.dynamicNpcSingleDrawRange),
                 );
+                host.dynamicNpcCpuDrawCall = host.dynamicNpcDrawCall;
                 if (host.textureArray) {
                     host.dynamicNpcDrawCall.texture("u_textures", host.textureArray);
                 }
@@ -452,7 +448,10 @@ export function resolveUnbatchedNpcGeometry(
         let geometry: DynamicNpcFrameGeometry | undefined;
         try {
             if (renderSeqId >= 0) {
-                geometry = loader.getFrameGeometry(
+                geometry = (!usesNpcPriorityPass(npcTypeId) ? host.npcPoseRenderer?.resolve([
+                    npcTypeId, renderSeqId, frameId, overlaySeqId, overlayFrameId,
+                    npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId),
+                ]) : undefined) ?? loader.getFrameGeometry(
                     npcTypeId,
                     renderSeqId,
                     frameId,

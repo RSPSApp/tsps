@@ -24,7 +24,9 @@ export const ACTOR_EXTENSION_FIRST_LOCATION = 5;
  * WGSL for one shader family. Vertex slot scope: world `vertex`, `modelInfo`, `localPos`,
  * `viewPos`, `out`; actor `vertex`, `localPos`, `viewPos`, `out`, `actorRotation`,
  * `actorHslOverride`, `extraWord` (the 4th u32 of actor vertices) and
- * `poseLinear` (the GPU pose's rotation, identity when posed on the CPU). Fragment slot scope:
+ * `poseLinear` (the GPU pose's rotation, identity when posed on the CPU). Actor projection
+ * overrides receive `unlayeredViewPos`, `unlayeredDepthViewPos` (including the floor clamp),
+ * and `a_positionFraction` with the packed depth-priority mode. Fragment slot scope:
  * `input`, `front_facing`, `textureColor`, `alpha`, `material`, `paletteColor`, `surface`, `fog`,
  * `fogColor` (and, in the world shader, `isFloorWater`).
  */
@@ -77,6 +79,8 @@ export interface WebGPUSceneFrameTargets {
 
 export interface WebGPUSceneExtension {
     shaders: WebGPUSceneShaders;
+    /** Translucent world colour pipeline depth writes. Defaults to true; opaque, actor and depth-only pipelines keep their own policy. */
+    transparentWorldDepthWrite?: boolean;
     layoutEntries: GPUBindGroupLayoutEntry[];
     bindGroupEntries: GPUBindGroupEntry[];
     /** group(1) entries while drawing depth: a pass cannot sample its own depth attachment. */
@@ -88,12 +92,18 @@ export interface WebGPUSceneExtension {
      * extension's extended pipelines are compiled against it.
      */
     sceneColorFormat?: GPUTextureFormat;
+    /** Transfer used by the offscreen scene, including its sky clear. Defaults to linear. */
+    sceneColorEncoding?: "linear" | "display";
     /** Checked once per frame; the base pipelines draw while false. */
     isActive(): boolean;
+    /** Optional native underworld/background geometry drawn before the ordinary world. */
+    underwaterEnabled?(): boolean;
     /** Prepare the current shadow volume before actor poses; absent volumes disable actor culling. */
     prepareActorVisibility?(renderer: WebGPURenderer): Frustum | undefined;
     /** Runs on active, logged-in frames before the scene pass, in the frame's encoder. */
     beforeScene?(renderer: WebGPURenderer, encoder: GPUCommandEncoder): void;
+    /** Runs inside the active scene/MSAA pass, before all opaque and alpha geometry. */
+    drawSceneBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void;
     /**
      * Runs on active frames after the world pass ended and before the screen/HUD pass, in the
      * frame's encoder. With `sceneColorFormat` set, `frame` carries the HDR scene and depth.

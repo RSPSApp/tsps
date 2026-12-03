@@ -27,7 +27,8 @@ struct DepthVertexOutput {
 
 @vertex
 fn vs_main_depth(
-    @location(0) a_vertex: vec3<u32>,
+    @location(0) a_vertex: vec4<u32>,
+    @location(1) a_nativeNormal: u32,
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
     let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
@@ -77,7 +78,7 @@ fn vs_main_depth(
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 
-    var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
+    var viewPos = worldViewPosition(localPos);
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
 
     let mp = modelInfo.priority & 0x7u;
@@ -112,6 +113,7 @@ struct SceneUniforms {
     u_brightness: f32,
     u_colorBanding: f32,
     u_isNewTextureAnim: f32,
+    u_cameraHeight: f32,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
@@ -134,6 +136,13 @@ struct MapUniforms {
 
 @group(2) @binding(0) var<uniform> mapU: MapUniforms;
 
+fn worldViewPosition(localPos: vec3<f32>) -> vec4<f32> {
+    let cameraPos = vec3<f32>(scene.u_cameraPos.x, scene.u_cameraHeight, scene.u_cameraPos.y);
+    let view = scene.u_viewMatrix;
+    let rotation = mat3x3<f32>(view[0].xyz, view[1].xyz, view[2].xyz);
+    return mapU.u_worldEntityTransform * vec4<f32>(rotation * (localPos - cameraPos), 1.0);
+}
+
 @group(3) @binding(0) var u_modelInfoTexture: texture_2d<u32>;
 // The main pass reads the map square's own height map / water mask / HD ground recipes
 // (group 3), matching WebGLMapSquare's per-map .texture("u_heightMap"/"u_waterMask") bindings.
@@ -153,6 +162,7 @@ const CONTOUR_GROUND_NONE: f32 = 2.0;
 const FOG_CORNER_ROUNDING: f32 = 0.0;
 
 const MATERIAL_FLAG_WATER: i32 = 1;
+const MATERIAL_FLAG_ALPHA_MASK: i32 = 2;
 const WATER_FLAG_HAS_FOAM: u32 = 1u;
 const WATER_FLAG_NORMAL_MAP_2: u32 = 2u;
 
@@ -515,7 +525,8 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(
-    @location(0) a_vertex: vec3<u32>,
+    @location(0) a_vertex: vec4<u32>,
+    @location(1) a_nativeNormal: u32,
     @builtin(instance_index) instance_index: u32,
 ) -> VertexOutput {
     let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
@@ -599,7 +610,7 @@ fn vs_main(
 
     // World entity bobbing: applied in view/camera space, matching OSRS where
     // Scene_cameraPitchSine is multiplied after the camera transform in drawInternal.
-    var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
+    var viewPos = worldViewPosition(localPos);
 
     // If camera looks along -Z, closer = more negative Z.
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;

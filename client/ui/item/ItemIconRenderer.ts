@@ -3,6 +3,7 @@ import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
 import type { CacheSystem } from "../../rs/cache/CacheSystem";
+import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
 import { ObjModelLoader } from "../../rs/config/objtype/ObjModelLoader";
 import { ObjStackability } from "../../rs/config/objtype/ObjStackability";
 import type { ObjType } from "../../rs/config/objtype/ObjType";
@@ -54,7 +55,7 @@ export class ItemIconRenderer {
         cacheSystem?: CacheSystem,
     ) {
         this.objLoader = objLoader;
-        this.objModel = new ObjModelLoader(objLoader, modelLoader, textureLoader);
+        this.objModel = new ObjModelLoader(objLoader, modelLoader, textureLoader, "software");
         this.textureLoader = textureLoader;
         this.cacheSystem = cacheSystem;
     }
@@ -253,10 +254,11 @@ export class ItemIconRenderer {
         const standardSize = sw === ItemIconRenderer.OSRS_SPRITE_W && sh === ItemIconRenderer.OSRS_SPRITE_H;
         // Widgets and the plugin createSprite API share this boundary. The
         // private model loader also holds same-id models across content swaps.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getVisualAssetRevision()}`;
         if (contentKey !== this.contentKey) {
             this.itemSpriteCache.clear();
             this.objModel.clearCache();
+            this.texCache.clear();
             this.contentKey = contentKey;
         }
         const key = this.getItemSpriteKey(itemId, quantity, outline, shadow, quantityMode);

@@ -34,6 +34,8 @@ uniform mat4 u_worldEntityTransform;
 
 layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
+layout(location = 4) in uint a_nativeNormal;
+layout(location = 5) in uint a_nativeAmbientFlags;
 layout(location = 1) in int a_playerSlot;
 // GPU-animated geometry: the vertex's label (vertex group) + 1, or 0 for geometry posed on the
 // CPU. Float so geometry without the attribute reads the default 0.

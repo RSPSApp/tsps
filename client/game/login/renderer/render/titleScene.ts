@@ -7,6 +7,7 @@ import { updateLayout } from "../layout/updateLayout";
 import { getLogicalFirePositions, getServerListButtonPosition, withContentTransform } from "../layout/geometry";
 import { drawTitleBackgroundToCtx } from "./background";
 import { drawLoadingBarToCtx } from "./loadingBars";
+import { drawDownload, drawInitial } from "./sceneEntry";
 import { drawLoginScreenToCtx } from "./loginScreensRouter";
 import { drawServerListOverlay } from "./serverListOverlay";
 import { drawWorldSelectGridOnly } from "../world/worldSelectGridDraw";
@@ -25,9 +26,9 @@ export function computeTitleStateHash(
     skipFire: boolean,
 ): string {
 
-        return `${gameState}|${state.loginIndex}|${state.username.length}|${
+        return `${gameState}|${state.loginIndex}|${state.isUsernameHidden ? state.username.length : state.username}|${
             state.password.length
-        }|${state.otp.length}|${state.currentLoginField}|${state.onMobile}|${
+        }|${state.response0}|${state.response1}|${state.response2}|${state.response3}|${state.otp.length}|${state.currentLoginField}|${state.onMobile}|${
             state.virtualKeyboardVisible
         }|${state.serverListOpen}|${state.hoveredServerIndex}|${state.serverSwitchConfirm?.name ?? ""}|${state.serverName}|${state.serverWorldFlags}|${host.probing}|${
             host.probed
@@ -35,17 +36,23 @@ export function computeTitleStateHash(
             state.worldSelectPage
         }|${state.loadingPercent}|${state.rememberUsername}|${state.isUsernameHidden}|${state.displayName}|${
             state.trustComputer
-        }|${state.titleMusicDisabled}|${
+        }|${state.titleMusicDisabled}|${state.titleMusicVolume}|${
             state.worldId
         }|${width}|${height}|${layoutWidth}|${layoutHeight}|${skipFire}|${host.showLoginFlames}|${host.showClientLogo}|${host.worldSortOption}|${
             host.worldSortDirection
         }|${isCaretVisible(host)}|${getViewportTransformStateHash(host)}|${getTitleAssetStateHash(host)}|${
             state.extension?.hash() ?? ""
+        }|${state.presentation?.hideTitleControls}|${state.presentation?.hash() ?? ""
         }`;
     
 }
 
 export function drawTitle(host: LoginRendererHost, state: LoginState, gameState: GameState, width: number, height: number, skipFire = false, hoverOnly = false, layoutWidth = width, layoutHeight = height) {
+
+        if (state.loadingPresentation?.hideTitleArt) {
+            if (gameState === GameState.DOWNLOADING) return drawDownload(host, state, width, height, layoutWidth, layoutHeight);
+            if (gameState === GameState.LOADING) return drawInitial(host, state, width, height, layoutWidth, layoutHeight);
+        }
 
         const canvas = getCanvas(host, width, height);
         const ctx = getContext(host);
@@ -72,6 +79,7 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
         // Fast path: if only hover changed and cache is valid, skip full redraw
         if (hoverOnly && cacheValid && state.worldSelectOpen) {
             // Blit cached title to main canvas
+            ctx.clearRect(0, 0, width, height);
             ctx.drawImage(host.titleCache!, 0, 0);
             // Draw only hover overlay
             withRenderTransform(host, ctx, () => {
@@ -95,11 +103,15 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
             if (host.titleCacheCtx) {
                 const cacheCtx = host.titleCacheCtx;
 
-                cacheCtx.fillStyle = "#000000";
-                cacheCtx.fillRect(0, 0, width, height);
+                cacheCtx.clearRect(0, 0, width, height);
+                if (!state.presentation?.liveScene) {
+                    cacheCtx.fillStyle = "#000000";
+                    cacheCtx.fillRect(0, 0, width, height);
+                }
                 withRenderTransform(host, cacheCtx, () => {
                     // Draw title background
-                    drawTitleBackgroundToCtx(host, cacheCtx);
+                    if (!state.presentation?.liveScene) drawTitleBackgroundToCtx(host, cacheCtx);
+                    else state.presentation.drawSceneOverlay?.(host, cacheCtx);
 
                     if (!state.serverListOpen) {
                         // Loading state (gameState 0) - shows progress bar
@@ -120,7 +132,7 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
                     // Rune animations (only on login screen - gameState >= 10)
                     // Skip if using separate fire texture
                     if (
-                        !skipFire && host.showLoginFlames !== false &&
+                        !skipFire && host.showLoginFlames !== false && !state.presentation?.hideFlames &&
                         gameState >= GameState.LOGIN_SCREEN &&
                         host.loginScreenRunesAnimation
                     ) {
@@ -151,17 +163,17 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
 
                     if (!state.serverListOpen) {
                         // Logo
-                        drawLogoToCtx(host, cacheCtx, state.serverWorldFlags);
+                        if (!state.presentation?.hideLogo) drawLogoToCtx(host, cacheCtx, state.serverWorldFlags);
 
                         // Mute button (only when gameState >= 10)
-                        if (gameState >= GameState.LOGIN_SCREEN) {
+                        if (gameState >= GameState.LOGIN_SCREEN && !state.presentation?.hideTitleControls) {
                             drawTitleMuteButton(host, cacheCtx, state.titleMusicDisabled);
                         }
                     }
 
                     // Server list button (bottom left) — same baseline as mute button
                     if (
-                        gameState >= GameState.LOGIN_SCREEN &&
+                        gameState >= GameState.LOGIN_SCREEN && !state.presentation?.hideTitleControls &&
                         host.worldSelectButtonSprite &&
                         host.fontPlain11
                     ) {
@@ -207,6 +219,7 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
 
         // Blit cached title to main canvas
         if (host.titleCache) {
+            ctx.clearRect(0, 0, width, height);
             ctx.drawImage(host.titleCache, 0, 0);
         }
 

@@ -15,6 +15,7 @@ const MiB = 1024 * 1024;
 
 function gpu() {
     const buffers: any[] = [], writes: { buffer: any; bytes: number; offset: number }[] = [];
+    const textures: any[] = [];
     const device = {
         queue: {
             writeBuffer(buffer: any, offset: number, source: ArrayBufferView | ArrayBuffer) {
@@ -29,10 +30,14 @@ function gpu() {
             buffers.push(buffer);
             return buffer;
         },
-        createTexture: () => ({ createView: () => ({}), destroy() {} }),
+        createTexture: (descriptor: unknown) => {
+            const texture = { descriptor, released: false, createView: () => ({}), destroy() { this.released = true; } };
+            textures.push(texture);
+            return texture;
+        },
         createBindGroup: () => ({}),
     };
-    return { device: device as any, buffers, writes };
+    return { device: device as any, buffers, writes, textures };
 }
 
 function data() {
@@ -106,6 +111,36 @@ test("WebGPU consumes prepared buffers without uploading their geometry a second
     square.delete();
     assert.equal(vertexBuffer.released, true);
     assert.equal((WebGPUMapSquare as any).pendingGeometry.size, 0);
+});
+
+test("native underwater uploads stay outside ordinary batches and release every map resource", (t) => {
+    t.mock.method(performance, "now", () => 0);
+    const f = gpu(), d = data();
+    const geometry = { ...data(), vertices: new Uint8Array(60), indices: new Int32Array([0, 1, 2]),
+        drawRangesAlpha: [{ offset: 0, elements: 3 }], drawRangesPlanes: new Uint8Array([0]),
+        drawRangesAlphaPlanes: new Uint8Array([0]) };
+    const background = { ...geometry, vertices: new Uint8Array(60), indices: new Int32Array([0, 1, 2]), drawRanges: [] };
+    d.underwater = { geometry, background, columns: new Float32Array(16), columnSize: 2 };
+    const sources = mapGeometrySources(d);
+    for (const view of [geometry.vertices, geometry.indices, background.vertices, background.indices]) {
+        assert.ok(sources.some(source => source.data === view), "each native geometry buffer joins bounded staging");
+    }
+    while (!WebGPUMapSquare.prepareLoad(f.device, d)) {}
+    const resources = { mapUniformsLayout: {}, mapTexturesLayout: {}, underwaterActive: false } as any;
+    const square = WebGPUMapSquare.load(f.device, resources, d, -1, 0);
+    assert.equal((square as any).opaqueBatches.length, 1);
+    assert.equal((square as any).alphaBatches.length, 0, "the bed and background never leak into the surface alpha pass");
+    assert.ok(f.textures.some(texture => texture.descriptor.format === "rgba32float" && texture.descriptor.size[0] === 2));
+    const passes: boolean[] = [];
+    (square as any).drawBatches = (_pass: unknown, _batches: unknown, _roof: unknown, alpha: boolean) => passes.push(alpha);
+    square.drawUnderwater({} as any, 3, {} as any);
+    assert.deepEqual(passes, [], "disabled native water suppresses both native groups");
+    resources.underwaterActive = true;
+    square.drawUnderwater({} as any, 3, {} as any);
+    assert.deepEqual(passes, [true, false, true], "background precedes opaque and transparent bed scenery");
+    square.delete();
+    assert.ok(f.buffers.every(buffer => buffer.released));
+    assert.ok(f.textures.every(texture => texture.released));
 });
 
 test("superseded uploads release their buffers and cancellation respects device ownership", () => {

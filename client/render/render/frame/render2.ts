@@ -381,9 +381,38 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
 
 export function renderOpaquePass(host: WebGLOsrsRendererHost, ): void {
 
+        if (!host.hdShadowFrustum && host.osrsClient.clientPlugins.underwaterEnabled()) renderUnderwater(host);
         host.renderGeometryPass(false);
         if (!host.hdShadowFrustum) renderSunkenLocs(host);
     
+}
+
+/** Native water backgrounds and riverbeds precede the ordinary opaque world. */
+function renderUnderwater(host: WebGLOsrsRendererHost): void {
+        const maps = host.mapManager.visibleMaps;
+        const roofPlaneLimit = host.getRoofPlaneLimit();
+        const cullTile = host.getRenderCullTile();
+        const renderDistanceTiles = Math.max(0, host.getFrameRenderDistanceTiles() | 0);
+        try {
+            for (let i = 0; i < host.mapManager.visibleMapCount; i++) {
+                const map = maps[i];
+                if (!map.canRender(host.stats.frameCount) || host.mapManager.worldEntityMapIds.has(map.id)) continue;
+                if (!host.isMapWithinRenderDistance(map, cullTile.x, cullTile.y, renderDistanceTiles, 0)) continue;
+                for (const { batch, planes, alpha } of map.getUnderwaterDraws() ?? []) {
+                    if (batch.drawRanges.length === 0) continue;
+                    if (alpha) host.app.enable(PicoGL.BLEND);
+                    else host.app.disable(PicoGL.BLEND);
+                    host.app.depthMask(!alpha);
+                    batch.drawCall.uniform("u_roofPlaneLimit", roofPlaneLimit);
+                    batch.drawCall.uniform("u_worldEntityTransform", WebGLMapSquare.IDENTITY_MAT4);
+                    batch.drawCall.uniform("u_worldEntityOpacity", 1.0);
+                    host.drawWithRoofPlaneFilter(batch.drawCall, batch.drawRanges, planes, roofPlaneLimit, map);
+                }
+            }
+        } finally {
+            host.app.depthMask(true);
+            host.app.disable(PicoGL.BLEND);
+        }
 }
 
 /**
@@ -433,7 +462,17 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
 }
 
 export function renderTransparentPass(host: WebGLOsrsRendererHost, ): void {
-
+    if (host.hdShadowFrustum || (host.osrsClient.clientPlugins.transparentWorldDepthWrite?.() ?? true)) {
         host.renderGeometryPass(true);
-    
+        return;
+    }
+    // Coplanar material layers must all test against the opaque scene, rather
+    // than the depth left by an earlier translucent material on the same floor.
+    const previous = host.gl.getParameter(host.gl.DEPTH_WRITEMASK) as boolean;
+    host.app.depthMask(false);
+    try {
+        host.renderGeometryPass(true);
+    } finally {
+        host.app.depthMask(previous);
+    }
 }

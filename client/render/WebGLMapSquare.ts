@@ -1,3 +1,4 @@
+import { bindActorVertexBuffer } from "./ActorVertexArray";
 import { mat4, vec2 } from "gl-matrix";
 import { objSurfaceHeightAt } from "../rs/scene/ObjSurfaceHeights";
 import PicoGL, {
@@ -11,6 +12,7 @@ import PicoGL, {
 } from "picogl";
 
 import { ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
+import { VertexBuffer as PackedVertexBuffer } from "./buffer/VertexBuffer";
 import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
 import { NpcTypeLoader } from "../rs/config/npctype/NpcTypeLoader";
@@ -28,6 +30,9 @@ import { NpcGeometryData } from "./loader/NpcGeometryData";
 import { type LocGeometryData, SdMapData } from "./loader/SdMapData";
 import { LocAnimated, type LocFrameSoundHandler } from "./loc/LocAnimated";
 import { LocAnimationUpdater } from "./loc/LocAnimationUpdater";
+import { clearWaterColumnTexture, setWaterColumnTexture } from "./water/WaterColumnTextures";
+import { expandTerrainShadowMask } from "./loader/TerrainShadowMask";
+import { setTerrainShadowTexture } from "./TerrainShadowTextures";
 
 const FRAME_RENDER_DELAY = 0;
 
@@ -57,6 +62,7 @@ export type DrawCallRange = {
 
 function releaseDrawCallRange(drawCallRange: DrawCallRange | undefined): void {
     if (!drawCallRange) return;
+    clearWaterColumnTexture(drawCallRange.drawCall);
     drawCallRange.drawRanges.length = 0;
 }
 
@@ -218,6 +224,21 @@ type GroundItemGeometryResources = {
     };
 };
 
+type UnderwaterDraw = {
+    batch: DrawCallRange;
+    planes?: Uint8Array;
+    alpha: boolean;
+    background: boolean;
+};
+
+type UnderwaterGeometryResources = {
+    bed?: DoorGeometryResources;
+    background?: DoorGeometryResources;
+    columns: Texture;
+    columnBytes: number;
+    draws: UnderwaterDraw[];
+};
+
 function createLocGeometryResources(
     app: PicoApp,
     mainProgram: Program,
@@ -238,16 +259,17 @@ function createLocGeometryResources(
         return undefined;
     }
 
-    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(12, geometry.vertices);
+    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, geometry.vertices);
     const indexBuffer = takePreparedBuffer(prepared, geometry.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, geometry.indices);
     const vertexArray = app
         .createVertexArray()
         .vertexAttributeBuffer(0, interleavedBuffer, {
             type: PicoGL.UNSIGNED_INT,
-            size: 3,
-            stride: 12,
+            size: 4,
+            stride: PackedVertexBuffer.STRIDE,
             integer: true as any,
         })
+        .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
         .indexBuffer(indexBuffer);
 
     const modelInfoTexture = createModelInfoTexture(app, geometry.modelTextureData);
@@ -361,6 +383,10 @@ export class WebGLMapSquare {
         for (const group of [this.loc, this.door, this.groundItems]) {
             if (group) bytes += group.interleavedBuffer.byteLength + group.indexBuffer.byteLength;
         }
+        for (const group of [this.underwater?.bed, this.underwater?.background]) {
+            if (group) bytes += group.interleavedBuffer.byteLength + group.indexBuffer.byteLength;
+        }
+        bytes += this.underwater?.columnBytes ?? 0;
         return bytes + (this.npcInterleavedBuffer?.byteLength ?? 0) + (this.npcIndexBuffer?.byteLength ?? 0);
     }
     private static readonly pendingGeometry = new Map<SdMapData,
@@ -424,6 +450,7 @@ export class WebGLMapSquare {
     private doorDrawRangePlanes?: NonNullable<DoorGeometryResources["planes"]>;
     private groundItems?: GroundItemGeometryResources;
     private groundItemDrawRangePlanes?: NonNullable<GroundItemGeometryResources["planes"]>;
+    private underwater?: UnderwaterGeometryResources;
 
     private npcInterleavedBuffer?: GpuInterleavedBuffer;
     private npcIndexBuffer?: GpuIndexBuffer;
@@ -474,18 +501,19 @@ export class WebGLMapSquare {
         }
         const mapPos = vec2.fromValues(usedRenderX, usedRenderY);
 
-        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(12, mapData.vertices);
+        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
         const indexBuffer = takePreparedBuffer(prepared, mapData.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
 
         const vertexArray = app
             .createVertexArray()
-            // v0, v1, v2
+            // v0, v1, v2, full face HSL
             .vertexAttributeBuffer(0, interleavedBuffer, {
                 type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
+                size: 4,
+                stride: PackedVertexBuffer.STRIDE,
                 integer: true as any,
             })
+            .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
             .indexBuffer(indexBuffer);
 
         const modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
@@ -618,16 +646,17 @@ export class WebGLMapSquare {
 
         let doorResources: DoorGeometryResources | undefined;
         if (mapData.doorVertices.length > 0 && mapData.doorIndices.length > 0) {
-            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(12, mapData.doorVertices);
+            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
             const doorIndexBuffer = takePreparedBuffer(prepared, mapData.doorIndices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
             const doorVertexArray = app
                 .createVertexArray()
                 .vertexAttributeBuffer(0, doorInterleavedBuffer, {
                     type: PicoGL.UNSIGNED_INT,
-                    size: 3,
-                    stride: 12,
+                    size: 4,
+                    stride: PackedVertexBuffer.STRIDE,
                     integer: true as any,
                 })
+                .vertexAttributeBuffer(1, doorInterleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
                 .indexBuffer(doorIndexBuffer);
 
             const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
@@ -774,18 +803,7 @@ export class WebGLMapSquare {
         if (mapData.npcVertices.length > 0 && mapData.npcIndices.length > 0) {
             npcInterleavedBuffer = takePreparedBuffer(prepared, mapData.npcVertices) ?? app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, mapData.npcVertices);
             npcIndexBuffer = takePreparedBuffer(prepared, mapData.npcIndices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.npcIndices);
-            npcVertexArray = app
-                .createVertexArray()
-                .vertexAttributeBuffer(0, npcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT,
-                    size: 4,
-                    stride: ACTOR_VERTEX_STRIDE,
-                    integer: true as any,
-                })
-                .vertexAttributeBuffer(3, npcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                    offset: 16, integer: true as any,
-                })
+            npcVertexArray = bindActorVertexBuffer(app.createVertexArray(), npcInterleavedBuffer)
                 .indexBuffer(npcIndexBuffer);
         }
 
@@ -1067,6 +1085,9 @@ export class WebGLMapSquare {
         );
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
         mapSquare.tileOverlays = mapData.tileOverlays;
+        mapSquare.setTerrainShadow(app, mapData.terrainShadow);
+        mapSquare.refreshUnderwaterGeometry(app, mainProgram, mainAlphaProgram, textureArray,
+            textureMaterials, waterTextures, sceneUniformBuffer, mapData, time, prepared);
         // Initialize occupancy counters to match initial flags
         for (const c of occInit) {
             mapSquare.incNpcOcc(c.plane, c.x, c.y);
@@ -1399,7 +1420,22 @@ export class WebGLMapSquare {
         return cm.getFlag(x, y) | 0;
     }
 
+    private terrainShadow?: Texture;
+
+    private setTerrainShadow(app: PicoApp, source: SdMapData["terrainShadow"]): void {
+        this.terrainShadow?.delete();
+        this.terrainShadow = source ? app.createTexture2D(expandTerrainShadowMask(source), source.size, source.size, {
+            internalFormat: PicoGL.R8, minFilter: PicoGL.LINEAR, magFilter: PicoGL.LINEAR,
+            wrapS: PicoGL.CLAMP_TO_EDGE, wrapT: PicoGL.CLAMP_TO_EDGE,
+        }) : undefined;
+        for (const group of [this.drawCall, this.drawCallAlpha, this.drawCallLod, this.drawCallLodAlpha,
+            this.drawCallInteract, this.drawCallInteractAlpha, this.drawCallInteractLod, this.drawCallInteractLodAlpha]) {
+            setTerrainShadowTexture(group.drawCall, this.terrainShadow);
+        }
+    }
+
     delete() {
+        this.terrainShadow?.delete();
         // An instance scene or a boat deck is drawn away from its square's corner and is only
         // ever replaced by a rebuilt copy of itself: its server NPCs live on into the copy (the
         // server still has them in view and removes them itself). A world square is unloaded
@@ -1442,6 +1478,7 @@ export class WebGLMapSquare {
 
         this.clearGroundItemGeometry();
         this.clearLocGeometry();
+        this.clearUnderwaterGeometry();
 
         const door = this.door;
         if (door) {
@@ -1504,6 +1541,76 @@ export class WebGLMapSquare {
         loc.modelInfoTextureInteractLodAlpha.delete();
         this.loc = undefined;
         this.locDrawRangePlanes = undefined;
+    }
+
+    getUnderwaterDraws(): readonly UnderwaterDraw[] | undefined {
+        return this.underwater?.draws;
+    }
+
+    private clearUnderwaterGeometry(): void {
+        const underwater = this.underwater;
+        if (!underwater) return;
+        this.underwater = undefined;
+        for (const group of [underwater.bed, underwater.background]) {
+            if (!group) continue;
+            for (const key of ["drawCall", "drawCallAlpha", "drawCallLod", "drawCallLodAlpha",
+                "drawCallInteract", "drawCallInteractAlpha", "drawCallInteractLod", "drawCallInteractLodAlpha"] as const) {
+                releaseDrawCallRange(group[key]);
+            }
+            for (const key of ["vertexArray", "interleavedBuffer", "indexBuffer", "modelInfoTexture",
+                "modelInfoTextureAlpha", "modelInfoTextureLod", "modelInfoTextureLodAlpha",
+                "modelInfoTextureInteract", "modelInfoTextureInteractAlpha", "modelInfoTextureInteractLod",
+                "modelInfoTextureInteractLodAlpha"] as const) {
+                deleteMapSquareResource(this.mapX, this.mapY, `underwater.${key}`, group[key]);
+            }
+        }
+        deleteMapSquareResource(this.mapX, this.mapY, "underwater.columns", underwater.columns);
+        underwater.draws.length = 0;
+    }
+
+    private refreshUnderwaterGeometry(
+        app: PicoApp, mainProgram: Program, mainAlphaProgram: Program, textureArray: Texture,
+        textureMaterials: Texture, waterTextures: Texture, sceneUniformBuffer: UniformBuffer,
+        mapData: SdMapData, time: number, prepared?: Map<ArrayBufferView, VertexBuffer>,
+    ): void {
+        this.clearUnderwaterGeometry();
+        const source = mapData.underwater;
+        if (!source) return;
+        const columns = app.createTexture2D(source.columns, source.columnSize, source.columnSize, {
+            internalFormat: PicoGL.RGBA32F, type: PicoGL.FLOAT,
+            minFilter: PicoGL.NEAREST, magFilter: PicoGL.NEAREST,
+            wrapS: PicoGL.CLAMP_TO_EDGE, wrapT: PicoGL.CLAMP_TO_EDGE,
+        });
+        const resources: UnderwaterGeometryResources = {
+            columns, columnBytes: source.columns.byteLength, draws: [],
+        };
+        this.underwater = resources;
+        const create = (geometry: LocGeometryData) => createLocGeometryResources(app, mainProgram,
+            mainAlphaProgram, textureArray, textureMaterials, waterTextures, sceneUniformBuffer,
+            this.heightMapTexture, this.waterMaskTexture, vec2.fromValues(this.renderPosX, this.renderPosY),
+            this.borderSize, time, geometry, prepared);
+        try {
+            resources.bed = create(source.geometry);
+            resources.background = create(source.background);
+            for (const group of [resources.bed, resources.background]) {
+                if (!group) continue;
+                for (const key of ["drawCall", "drawCallAlpha", "drawCallLod", "drawCallLodAlpha",
+                    "drawCallInteract", "drawCallInteractAlpha", "drawCallInteractLod", "drawCallInteractLodAlpha"] as const) {
+                    setWaterColumnTexture(group[key].drawCall, columns);
+                }
+            }
+            if (resources.background) resources.draws.push({ batch: resources.background.drawCallAlpha,
+                planes: resources.background.planes?.alpha, alpha: true, background: true });
+            if (resources.bed) {
+                resources.draws.push({ batch: resources.bed.drawCall, planes: resources.bed.planes?.main,
+                    alpha: false, background: false });
+                resources.draws.push({ batch: resources.bed.drawCallAlpha, planes: resources.bed.planes?.alpha,
+                    alpha: true, background: false });
+            }
+        } catch (error) {
+            this.clearUnderwaterGeometry();
+            throw error;
+        }
     }
 
     // Increment/decrement NPC occupancy at local map tile coordinates (0..63), bridge-aware plane provided by caller.
@@ -1621,18 +1728,7 @@ export class WebGLMapSquare {
         if (npcGeometry.vertices.length > 0 && npcGeometry.indices.length > 0) {
             this.npcInterleavedBuffer = app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, npcGeometry.vertices);
             this.npcIndexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, npcGeometry.indices);
-            this.npcVertexArray = app
-                .createVertexArray()
-                .vertexAttributeBuffer(0, this.npcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT,
-                    size: 4,
-                    stride: ACTOR_VERTEX_STRIDE,
-                    integer: true as any,
-                })
-                .vertexAttributeBuffer(3, this.npcInterleavedBuffer, {
-                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
-                    offset: 16, integer: true as any,
-                })
+            this.npcVertexArray = bindActorVertexBuffer(app.createVertexArray(), this.npcInterleavedBuffer)
                 .indexBuffer(this.npcIndexBuffer);
 
             const drawRangesNpc = new Array(npcGeometry.npcs.length)
@@ -2051,16 +2147,17 @@ export class WebGLMapSquare {
             return;
         }
 
-        const doorInterleavedBuffer = app.createInterleavedBuffer(12, mapData.doorVertices);
+        const doorInterleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
         const doorIndexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
         const doorVertexArray = app
             .createVertexArray()
             .vertexAttributeBuffer(0, doorInterleavedBuffer, {
                 type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
+                size: 4,
+                stride: PackedVertexBuffer.STRIDE,
                 integer: true as any,
             })
+            .vertexAttributeBuffer(1, doorInterleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
             .indexBuffer(doorIndexBuffer);
 
         const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
@@ -2235,6 +2332,8 @@ export class WebGLMapSquare {
         this.heightMapData.set(mapData.heightMapTextureData);
         this.heightMapTexture.data(mapData.heightMapTextureData);
         this.waterMaskTexture.data(mapData.waterMaskTextureData);
+        this.refreshUnderwaterGeometry(app, mainProgram, mainAlphaProgram, textureArray,
+            textureMaterials, waterTextures, sceneUniformBuffer, mapData, time ?? this.timeLoaded);
         this.tileOverlays = mapData.tileOverlays;
         this.terrainPickTileOffsets = mapData.terrainPickTileOffsets;
         this.terrainPickVertices = mapData.terrainPickVertices;
@@ -2310,16 +2409,17 @@ export class WebGLMapSquare {
         this.modelInfoTextureInteractLod.delete();
         this.modelInfoTextureInteractLodAlpha.delete();
 
-        this.interleavedBuffer = app.createInterleavedBuffer(12, mapData.vertices);
+        this.interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
         this.indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
         this.vertexArray = app
             .createVertexArray()
             .vertexAttributeBuffer(0, this.interleavedBuffer, {
                 type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
+                size: 4,
+                stride: PackedVertexBuffer.STRIDE,
                 integer: true as any,
             })
+            .vertexAttributeBuffer(1, this.interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
             .indexBuffer(this.indexBuffer);
 
         this.modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
@@ -2411,6 +2511,7 @@ export class WebGLMapSquare {
             this.modelInfoTextureInteractLodAlpha,
             mapData.drawRangesInteractLodAlpha,
         );
+        this.setTerrainShadow(app, mapData.terrainShadow);
 
         this.drawRangePlanes = {
             main: mapData.drawRangesPlanes,
@@ -2526,16 +2627,17 @@ export class WebGLMapSquare {
             return;
         }
 
-        const interleavedBuffer = app.createInterleavedBuffer(12, data.vertices);
+        const interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, data.vertices);
         const indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, data.indices);
         const vertexArray = app
             .createVertexArray()
             .vertexAttributeBuffer(0, interleavedBuffer, {
                 type: PicoGL.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
+                size: 4,
+                stride: PackedVertexBuffer.STRIDE,
                 integer: true as any,
             })
+            .vertexAttributeBuffer(1, interleavedBuffer, { type: PicoGL.UNSIGNED_INT, size: 1, stride: PackedVertexBuffer.STRIDE, offset: 16, integer: true as any })
             .indexBuffer(indexBuffer);
 
         const mapPos = vec2.fromValues(this.renderPosX, this.renderPosY);

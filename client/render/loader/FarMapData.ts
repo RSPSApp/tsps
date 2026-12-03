@@ -1,9 +1,10 @@
 import type { DrawRange } from "../DrawRange";
 import type { LocGeometryData, SdMapData } from "./SdMapData";
+import { VertexBuffer } from "../buffer/VertexBuffer";
 
 /** Retain only vertices and indices addressed by the far draw lists. Offsets are byte offsets. */
 export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
-    lists: readonly DrawRange[][], stride = 12): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
+    lists: readonly DrawRange[][], stride = VertexBuffer.STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
     const sourceVertices: number[] = [], packedIndices: number[] = [];
     const remap = new Map<number, number>();
     const ranges = lists.map(list => list.map(range => {

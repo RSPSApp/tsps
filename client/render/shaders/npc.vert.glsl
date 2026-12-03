@@ -34,6 +34,18 @@ uniform mat4 u_worldEntityTransform;
 
 layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
+layout(location = 4) in uint a_nativeNormal;
+layout(location = 5) in uint a_nativeAmbientFlags;
+// Baked NPCs and effects omit these attributes. Float inputs retain their default zero;
+// disabled integer inputs would instead require matching vertexAttribI4ui state.
+layout(location = 2) in float a_label;
+layout(location = 6) in float a_poseVertex;
+uniform highp sampler2D u_poseTexture;
+uniform highp sampler2D u_npcVertexPoses;
+uniform int u_poseRow;
+uniform bool u_npcVertexPose;
+mat3 g_skinLinear = mat3(1.0);
+vec3 skinNormal(vec3 normal) { return normalize(g_skinLinear * normal); }
 
 out vec4 v_color;
 out vec2 v_texCoord;
@@ -109,6 +121,19 @@ void main() {
     NpcInfo npcInfo = decodeNpcInfo(getDrawId() + u_npcDataOffset);
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, npcInfo.hslOverride);
     vertex.pos += vec3(float(a_positionFraction & 1023u), -float((a_positionFraction >> 10u) & 1023u), float((a_positionFraction >> 20u) & 1023u)) / 1024.0;
+    if (a_label > 0.5) {
+        int texel = (int(a_label + 0.5) - 1) * 3;
+        vec4 r0 = texelFetch(u_poseTexture, ivec2(texel, u_poseRow), 0);
+        vec4 r1 = texelFetch(u_poseTexture, ivec2(texel + 1, u_poseRow), 0);
+        vec4 r2 = texelFetch(u_poseTexture, ivec2(texel + 2, u_poseRow), 0);
+        g_skinLinear = transpose(mat3(r0.xyz, r1.xyz, r2.xyz));
+        if (u_npcVertexPose) {
+            vertex.pos = texelFetch(u_npcVertexPoses, ivec2(int(a_poseVertex), u_poseRow), 0).xyz;
+        } else {
+            vec3 p = vertex.pos;
+            vertex.pos = vec3(dot(r0.xyz, p) + r0.w, dot(r1.xyz, p) + r1.w, dot(r2.xyz, p) + r2.w);
+        }
+    }
 
     v_color = vertex.color;
 

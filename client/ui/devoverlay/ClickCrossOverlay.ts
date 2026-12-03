@@ -13,6 +13,7 @@ import {
 import { IndexType } from "../../rs/cache/IndexType";
 import { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
+import { SpriteOverrideTextures } from "../../widgets/gl/spriteOverrides";
 import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Overlay";
 
 export interface ClickCrossContext {
@@ -51,6 +52,10 @@ export class ClickCrossOverlay implements Overlay {
 
     // Assets: 4-frame cross animation (sprite id 299 frames 0..3)
     private frames?: Array<{ tex: Texture; w: number; h: number }>;
+    private readonly overrideTextures = new SpriteOverrideTextures(
+        (pixels, width, height) => this.createPixelTexture(pixels, width, height),
+        texture => texture.delete(),
+    );
 
     // Runtime
     private lastArgs?: OverlayUpdateArgs;
@@ -105,7 +110,7 @@ export class ClickCrossOverlay implements Overlay {
 
     draw(phase: RenderPhase): void {
         if (phase !== RenderPhase.ToFrameTexture) return;
-        if (!this.drawCall || !this.positions || !this.frames || this.frames.length === 0) return;
+        if (!this.drawCall || !this.positions || this.queue.length === 0) return;
         const args = this.lastArgs;
         if (!args) return;
 
@@ -123,7 +128,10 @@ export class ClickCrossOverlay implements Overlay {
             let baseIndex = Math.floor(elapsed / fdur) | 0;
             if (baseIndex < 0 || baseIndex > 3) continue;
             const index = (anim.frameOffset | 0) + baseIndex;
-            const f = this.frames[index];
+            const replacement = this.overrideTextures.get(this.spriteId, index);
+            const f = replacement
+                ? { tex: replacement.texture, w: replacement.width, h: replacement.height }
+                : this.frames?.[index];
             if (!f) continue;
 
             // Resolve world anchor on the visible terrain surface, not just interaction plane.
@@ -252,6 +260,7 @@ export class ClickCrossOverlay implements Overlay {
     }
 
     private destroyFrames(): void {
+        this.overrideTextures.clear();
         if (!this.frames) return;
         for (const f of this.frames) {
             try {
@@ -279,7 +288,11 @@ export class ClickCrossOverlay implements Overlay {
                 out[di + 3] = 255;
             }
         }
-        return this.app.createTexture2D(out, w, h, {
+        return this.createPixelTexture(out, w, h);
+    }
+
+    private createPixelTexture(pixels: Uint8Array, width: number, height: number): Texture {
+        return this.app.createTexture2D(pixels, width, height, {
             internalFormat: PicoGL.RGBA8,
             type: PicoGL.UNSIGNED_BYTE,
             minFilter: PicoGL.NEAREST,

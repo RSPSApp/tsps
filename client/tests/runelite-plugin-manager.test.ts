@@ -100,6 +100,21 @@ async function main(): Promise<void> {
     assert.equal(manager.getState(FailingPlugin), "failed");
     assert.equal(manager.getFailure(FailingPlugin), "nope");
 
+    let assetsReady = false;
+    class RequiresPack extends Plugin {
+        static descriptor = { name: "Requires pack", configKey: "requirespack", requiresAssets: true, assetsReady: () => assetsReady };
+    }
+    const packConfig = new ConfigManager(undefined, new MemoryStorage());
+    packConfig.setConfiguration("runelite", "requirespack", true);
+    const packManager = new PluginManager(new EventBus(), packConfig);
+    packManager.loadCorePlugins([RequiresPack]);
+    assert.equal(packManager.isEnabled(RequiresPack), false, "a saved enablement cannot start a plugin without its required pack");
+    await packManager.setPluginEnabled(RequiresPack, true);
+    assert.equal(packManager.getPlugin(RequiresPack)?.isStarted(), false);
+    assetsReady = true;
+    await packManager.setPluginEnabled(RequiresPack, true);
+    assert.equal(packManager.getPlugin(RequiresPack)?.isStarted(), true);
+
     const itemStatsStorage = new MemoryStorage();
     const itemStatsBus = new EventBus();
     const itemStatsConfig = new ConfigManager(itemStatsBus, itemStatsStorage);
@@ -143,6 +158,27 @@ async function main(): Promise<void> {
     await manager.setPluginEnabled(SlowPlugin, false);
     bus.post(new ClientTick());
     assert.equal(ticks, 1, "disable removes all event handlers");
+
+    class RendererA extends Plugin {
+        static descriptor = { name: "Renderer A", configKey: "renderera", enabledByDefault: false };
+    }
+    class RendererB extends Plugin {
+        static descriptor = { name: "Renderer B", configKey: "rendererb", enabledByDefault: false, conflicts: ["Renderer A"] };
+    }
+    manager.loadCorePlugins([RendererA, RendererB]);
+    await manager.setPluginEnabled(RendererA, true);
+    await manager.setPluginEnabled(RendererB, true);
+    assert.equal(manager.isEnabled(RendererA), false, "one-sided conflicts stop the previous renderer");
+    assert.equal(manager.isEnabled(RendererB), true);
+    await manager.setPluginEnabled(RendererA, true);
+    assert.equal(manager.isEnabled(RendererB), false, "conflicts are symmetric when switching back");
+    configManager.setConfiguration("runelite", "renderera", "true");
+    configManager.setConfiguration("runelite", "rendererb", "true");
+    const restored = new PluginManager(new EventBus(), configManager);
+    restored.loadCorePlugins([RendererA, RendererB]);
+    assert.equal(restored.isEnabled(RendererA), false, "stale simultaneous preferences resolve before renderer startup");
+    assert.equal(restored.getPlugin(RendererA)!.isStarted(), false);
+    assert.equal(restored.isEnabled(RendererB), true);
 
     console.log("runelite plugin manager tests passed");
 }

@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 
 import { getMapSquareId } from "../rs/map/MapFileIndex";
 import { GroundItemMeshes } from "../render/webgpu/overlays/GroundItemMeshes";
+import { MAP_TEXTURE_BINDINGS } from "../render/webgpu/bindings";
 
 // WebGPU: an item dropped on a boat's deck is drawn on that boat's own scene square and moves
 // with the boat, as WebGL does. It used to look for a main-world map square under the deck's
@@ -63,5 +64,29 @@ assert.deepEqual(
     [[0, matrix], [92, flag], [256, matrix], [348, flag]],
     "every draw range's entry gets the matrix and the placement flag",
 );
+
+// Ground-item meshes share the world layout, including optional water inputs.
+// A missing entry makes the bind group invalid and blanks the entire WebGPU frame.
+const textures: any[] = [], groups: any[] = [];
+const resourceDevice: any = {
+    queue: { writeBuffer() {}, writeTexture() {} },
+    createTexture(descriptor: any) {
+        const texture = { descriptor, createView: (view: any) => ({ texture, view }), destroy() {} };
+        textures.push(texture); return texture;
+    },
+    createBuffer: () => ({ destroy() {} }),
+    createBindGroup(descriptor: any) { groups.push(descriptor); return descriptor; },
+};
+const world = { mapTexturesLayout: {}, mapUniformsLayout: {} };
+const resources = new GroundItemMeshes({ ...renderer, world } as any, resourceDevice) as any;
+resources.createMapResources(getMapSquareId(50, 50), { mapX: 50, mapY: 50, borderSize: 0 }, {
+    vertices: new Uint8Array(0), indices: new Int32Array(0), modelTextureData: new Uint16Array(0),
+    modelTextureDataAlpha: new Uint16Array(0), drawRanges: [], drawRangesAlpha: [],
+});
+for (const group of groups.filter(group => group.layout === world.mapTexturesLayout)) {
+    assert.deepEqual(group.entries.map((entry: any) => entry.binding), Object.values(MAP_TEXTURE_BINDINGS));
+}
+assert.equal(groups.filter(group => group.layout === world.mapTexturesLayout).length, 2);
+assert.ok(textures.some(texture => texture.descriptor.format === "rgba32float"));
 
 console.log("webgpu-deck-ground-items: ok");

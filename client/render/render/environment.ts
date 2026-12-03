@@ -43,7 +43,7 @@ export function environmentAt(host: EnvironmentHost, tileX: number, tileY: numbe
  */
 export function updateSkyColor(host: WebGLOsrsRendererHost): void {
     if (host.skyColorOverride) return;
-    const target = environmentAt(host, host.playerPosUni[0], host.playerPosUni[1]).fogColor;
+    const target = host.osrsClient.clientPlugins.sceneSkyColor() ?? environmentAt(host, host.playerPosUni[0], host.playerPosUni[1]).fogColor;
     for (let i = 0; i < 3; i++) {
         const delta = target[i] - host.skyColor[i];
         host.skyColor[i] = Math.abs(delta) < 1 / 512 ? target[i] : host.skyColor[i] + delta * SKY_BLEND_PER_FRAME;

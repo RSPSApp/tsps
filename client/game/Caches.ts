@@ -12,6 +12,8 @@ import { Sector } from "../rs/cache/store/Sector";
 import { SectorCluster } from "../rs/cache/store/SectorCluster";
 import { SparseDat2 } from "../rs/cache/store/SparseDat2";
 import { SparseMemoryStore, computeIndexRegion } from "../rs/cache/store/SparseMemoryStore";
+import type { VisualAssetBundle } from "../common/cache/VisualAssetBundle";
+import type { PluginCacheMount } from "../rs/cache/PluginCacheMount";
 
 const CACHE_PATH = getCacheBaseUrl();
 
@@ -93,6 +95,8 @@ export type SparseCacheState = {
 };
 
 export type LoadedCache = {
+    pluginCaches?: Map<string, PluginCacheMount>;
+    visualAssets?: VisualAssetBundle;
     info: CacheInfo;
     type: CacheType;
     files: CacheFiles;

@@ -52,6 +52,15 @@ assert.equal(ComponentConstants.STANDARD_BORDER, 4);
     const shadows = g.strings.filter((s) => s.color === (Color.BLACK.getRGB() >>> 0));
     assert.equal(shadows.length, 4, "each text gets a black shadow at (+1, +1)");
     assert.deepEqual([shadows[0].x, shadows[0].y], [texts[0].x + 1, texts[0].y + 1]);
+
+    const themed = new RecordingGraphics2D(font);
+    panel.setPaint({ background: 0x80204060 });
+    assert.deepEqual(panel.render(themed), size);
+    assert.deepEqual(themed.shapes.slice(0, 3).map(shape => shape.color), [0x80204060, 0xff306090, 0xff306090]);
+    panel.setBackgroundColor(Color.RED);
+    const preferred = new RecordingGraphics2D(font);
+    panel.render(preferred);
+    assert.equal(preferred.shapes[0].color, Color.RED.getRGB() >>> 0);
 }
 
 // --- A long line wraps into the inner width -------------------------------------------------------

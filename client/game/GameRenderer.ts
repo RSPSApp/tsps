@@ -78,6 +78,16 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     widgetsOverlay?: WidgetsOverlay;
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
+    private titleSceneryActive = false;
+
+    setTitleSceneryActive(liveTitle: boolean): void {
+        const active = liveTitle && !!this.osrsClient.loadedCache?.visualAssets;
+        if (active === this.titleSceneryActive) return;
+        this.titleSceneryActive = active;
+        // Map coordinates can overlap when switching between the title and another scene.
+        this.clearMaps();
+        this.clearMinimapSources();
+    }
 
     registerMinimapSource(data: SdMapData): void {
         const input = data.minimapInput;
@@ -350,6 +360,11 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
      * are only played by actors and graphics, never baked into the map, so the map is kept.
      */
     invalidateAnimationCaches(): void {}
+
+    visualAssetsRefreshing = false;
+
+    /** Rebuild renderer-owned resources after optional asset loaders change. */
+    async refreshVisualAssets(): Promise<void> { this.initCache(); }
 
     /** Content definitions changed without replacing the cache or renderer. */
     invalidateDefinitionCaches(): void {

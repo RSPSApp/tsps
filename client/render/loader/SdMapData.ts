@@ -3,6 +3,7 @@ import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { NpcData } from "../npc/NpcData";
 import type { SdMapLoaderInput } from "./SdMapLoaderInput";
+import type { TerrainShadowMask } from "./TerrainShadowMask";
 
 /**
  * Minimap icon entry: position + sprite ID for dynamic rendering
@@ -64,6 +65,9 @@ export type LocGeometryData = {
 };
 
 export type SdMapData = {
+    terrainShadow?: TerrainShadowMask;
+    /** Native visual underworld, drawn separately before ordinary world geometry. */
+    underwater?: { geometry: LocGeometryData; background: LocGeometryData; columns: Float32Array; columnSize: number };
     farOnly?: boolean;
     mapX: number;
     mapY: number;

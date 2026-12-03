@@ -32,6 +32,8 @@ export type ClientPreferences = {
     version: number;
     /** Login / title-screen music muted. */
     titleMusicDisabled: boolean;
+    /** Last nonzero title-screen music level, between 0 and 1. */
+    titleMusicVolume: number;
     /** User dismissed the iOS “Add to Home Screen” hint. */
     iosInstallHintDismissed: boolean;
     /** User dismissed the Chrome/Android install prompt. */
@@ -47,6 +49,7 @@ export type ClientPreferences = {
 const DEFAULTS: ClientPreferences = {
     version: PREFS_VERSION,
     titleMusicDisabled: false,
+    titleMusicVolume: 1,
     iosInstallHintDismissed: false,
     installPromptDismissed: false,
     rememberedLogins: {},
@@ -94,6 +97,8 @@ function normalize(raw: Partial<ClientPreferences> | undefined): ClientPreferenc
     return {
         version: PREFS_VERSION,
         titleMusicDisabled: Boolean(raw?.titleMusicDisabled ?? DEFAULTS.titleMusicDisabled),
+        titleMusicVolume: typeof raw?.titleMusicVolume === "number" && raw.titleMusicVolume > 0 && raw.titleMusicVolume <= 1
+            ? raw.titleMusicVolume : DEFAULTS.titleMusicVolume,
         iosInstallHintDismissed: Boolean(
             raw?.iosInstallHintDismissed ?? DEFAULTS.iosInstallHintDismissed,
         ),

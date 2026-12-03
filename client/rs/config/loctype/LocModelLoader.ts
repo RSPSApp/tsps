@@ -42,10 +42,8 @@ export class LocModelLoader {
     }
 
     getModelData(id: number, mirrored: boolean): ModelData | undefined {
-        let key = id;
-        if (mirrored) {
-            key += 0x10000;
-        }
+        // Model ids may exceed 16 bits, including imported visual aliases.
+        const key = id * 2 + Number(mirrored);
         let model = this.modelDataCache.get(key);
         if (!model) {
             model = this.modelLoader.getModel(id);

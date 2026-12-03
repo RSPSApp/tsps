@@ -13,6 +13,7 @@ import { hasSunkenLocs, sunkenRangeIndices } from "../loc/SunkenLocs";
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
 import type { SdMapData } from "../loader/SdMapData";
+import { expandTerrainShadowMask } from "../loader/TerrainShadowMask";
 import {
     DRAW_RANGE_INDEX_BYTES,
     GPU_BUFFER_USAGE,
@@ -57,8 +58,8 @@ type MapDrawBatch = {
  * The three geometry groups of a map square (SdMapData's scene, door and loc buffers), each with
  * its own GPU resources so a door-only or loc-only rebuild replaces just that group.
  */
-type GeometryGroupKind = "scene" | "door" | "loc";
-const GROUP_ORDER: GeometryGroupKind[] = ["scene", "door", "loc"];
+type GeometryGroupKind = "scene" | "door" | "loc" | "underwater" | "underwaterBackground";
+const GROUP_ORDER: GeometryGroupKind[] = ["scene", "door", "loc", "underwater", "underwaterBackground"];
 
 type GeometryGroup = {
     opaque?: MapDrawBatch;
@@ -272,7 +273,8 @@ function createGroundMaterialTexture(
 
 function createMapTextureBindGroup(
     device: GPUDevice, resources: WorldResources, modelInfo: GPUTexture,
-    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture, groundMaterialTexture: GPUTexture,
+    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture, groundMaterialTexture: GPUTexture, waterColumnsTexture: GPUTexture,
+    terrainShadowTexture: GPUTexture,
 ): GPUBindGroup {
     return device.createBindGroup({
         layout: resources.mapTexturesLayout,
@@ -290,6 +292,8 @@ function createMapTextureBindGroup(
                 binding: MAP_TEXTURE_BINDINGS.groundMaterial,
                 resource: groundMaterialTexture.createView({ dimension: "2d-array" }),
             },
+            { binding: MAP_TEXTURE_BINDINGS.waterColumns, resource: waterColumnsTexture.createView() },
+            { binding: MAP_TEXTURE_BINDINGS.terrainShadow, resource: terrainShadowTexture.createView() },
         ],
     });
 }
@@ -300,6 +304,8 @@ function createPendingGeometry(
     heightMapTexture: GPUTexture,
     waterMaskTexture: GPUTexture,
     groundMaterialTexture: GPUTexture,
+    waterColumnsTexture: GPUTexture,
+    terrainShadowTexture: GPUTexture,
     input: GeometryInput,
     prepared?: Map<ArrayBufferView, GPUBuffer>,
 ): PendingGeometry | undefined {
@@ -327,8 +333,8 @@ function createPendingGeometry(
         indexBuffer,
         opaqueTexture,
         alphaTexture,
-        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
-        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
+        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture, waterColumnsTexture, terrainShadowTexture),
+        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture, waterColumnsTexture, terrainShadowTexture),
         opaqueRanges: input.opaqueRanges,
         opaquePlanes: input.opaquePlanes,
         alphaRanges: input.alphaRanges,
@@ -457,6 +463,8 @@ export class WebGPUMapSquare implements MapSquare {
     private readonly heightMapTexture: GPUTexture;
     private readonly waterMaskTexture: GPUTexture;
     private readonly groundMaterialTexture: GPUTexture;
+    private readonly waterColumnsTexture: GPUTexture;
+    private readonly terrainShadowTexture: GPUTexture;
     private readonly opaqueBatches: MapDrawBatch[] = [];
     private readonly alphaBatches: MapDrawBatch[] = [];
     private readonly groups = new Map<GeometryGroupKind, GeometryGroup>();
@@ -486,6 +494,8 @@ export class WebGPUMapSquare implements MapSquare {
         heightMapTexture: GPUTexture,
         waterMaskTexture: GPUTexture,
         groundMaterialTexture: GPUTexture,
+        waterColumnsTexture: GPUTexture,
+        terrainShadowTexture: GPUTexture,
     ) {
         this.device = device;
         this.resources = resources;
@@ -501,6 +511,8 @@ export class WebGPUMapSquare implements MapSquare {
         this.heightMapTexture = heightMapTexture;
         this.waterMaskTexture = waterMaskTexture;
         this.groundMaterialTexture = groundMaterialTexture;
+        this.waterColumnsTexture = waterColumnsTexture;
+        this.terrainShadowTexture = terrainShadowTexture;
     }
 
     static load(
@@ -533,6 +545,18 @@ export class WebGPUMapSquare implements MapSquare {
             heightMapSize,
         );
 
+        const columnSize = mapData.underwater?.columnSize ?? 1;
+        const waterColumnsTexture = device.createTexture({ label: "native water columns", size: [columnSize, columnSize],
+            format: "rgba32float", usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST });
+        device.queue.writeTexture({ texture: waterColumnsTexture }, mapData.underwater?.columns ?? new Float32Array(4),
+            { bytesPerRow: columnSize * 16 }, [columnSize, columnSize]);
+
+        const shadowSize = mapData.terrainShadow?.size ?? 1;
+        const terrainShadowTexture = device.createTexture({ label: "terrain shadow opacity", size: [shadowSize, shadowSize],
+            format: "r8unorm", usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST });
+        if (mapData.terrainShadow) device.queue.writeTexture({ texture: terrainShadowTexture },
+            expandTerrainShadowMask(mapData.terrainShadow), { bytesPerRow: shadowSize }, [shadowSize, shadowSize]);
+
         const square = new WebGPUMapSquare(
             device,
             resources,
@@ -547,6 +571,8 @@ export class WebGPUMapSquare implements MapSquare {
             heightMapTexture,
             waterMaskTexture,
             groundMaterialTexture,
+            waterColumnsTexture,
+            terrainShadowTexture,
         );
         for (const kind of GROUP_ORDER) square.setGroup(kind, mapData, prepared);
         for (const unused of prepared?.values() ?? []) unused.destroy();
@@ -608,7 +634,8 @@ export class WebGPUMapSquare implements MapSquare {
                 alphaLodPlanes: mapData.doorDrawRangesLodAlphaPlanes,
             };
         }
-        const loc = mapData.loc;
+        const loc = kind === "underwater" ? mapData.underwater?.geometry
+            : kind === "underwaterBackground" ? mapData.underwater?.background : mapData.loc;
         if (!loc) return undefined;
         return {
             vertices: loc.vertices,
@@ -643,6 +670,8 @@ export class WebGPUMapSquare implements MapSquare {
                   this.heightMapTexture,
                   this.waterMaskTexture,
                   this.groundMaterialTexture,
+                  this.waterColumnsTexture,
+                  this.terrainShadowTexture,
                   input,
                   prepared,
               )
@@ -669,7 +698,7 @@ export class WebGPUMapSquare implements MapSquare {
                     key: alpha ? "alphaLod" : "opaqueLod", ranges,
                     planes: alpha ? input!.alphaLodPlanes : input!.opaqueLodPlanes,
                     bindGroup: createMapTextureBindGroup(this.device, this.resources, texture,
-                        this.heightMapTexture, this.waterMaskTexture, this.groundMaterialTexture),
+                        this.heightMapTexture, this.waterMaskTexture, this.groundMaterialTexture, this.waterColumnsTexture, this.terrainShadowTexture),
                     lod: true,
                 });
             }
@@ -733,6 +762,7 @@ export class WebGPUMapSquare implements MapSquare {
         this.opaqueBatches.length = 0;
         this.alphaBatches.length = 0;
         for (const k of GROUP_ORDER) {
+            if (k === "underwater" || k === "underwaterBackground") continue;
             const group = this.groups.get(k);
             if (group?.opaque) this.opaqueBatches.push(group.opaque);
             if (group?.opaqueLod) this.opaqueBatches.push(group.opaqueLod);
@@ -1044,6 +1074,14 @@ export class WebGPUMapSquare implements MapSquare {
         this.drawBatches(pass, this.opaqueBatches, roofPlaneLimit, false, visibility);
     }
 
+    drawUnderwater(pass: GPURenderPassEncoder, roofPlaneLimit: number, visibility: SceneryDrawContext): void {
+        if (!this.resources.underwaterActive || this.worldEntity) return;
+        const background = this.groups.get("underwaterBackground"), bed = this.groups.get("underwater");
+        if (background?.alpha) this.drawBatches(pass, [background.alpha], roofPlaneLimit, true, visibility);
+        if (bed?.opaque) this.drawBatches(pass, [bed.opaque], roofPlaneLimit, false, visibility);
+        if (bed?.alpha) this.drawBatches(pass, [bed.alpha], roofPlaneLimit, true, visibility);
+    }
+
     drawAlpha(pass: GPURenderPassEncoder, roofPlaneLimit: number, visibility: SceneryDrawContext): void {
         this.drawBatches(pass, this.alphaBatches, roofPlaneLimit, true, visibility);
     }
@@ -1101,6 +1139,8 @@ export class WebGPUMapSquare implements MapSquare {
         this.heightMapTexture.destroy();
         this.waterMaskTexture.destroy();
         this.groundMaterialTexture.destroy();
+        this.waterColumnsTexture.destroy();
+        this.terrainShadowTexture.destroy();
         this.opaqueBatches.length = 0;
         this.alphaBatches.length = 0;
     }

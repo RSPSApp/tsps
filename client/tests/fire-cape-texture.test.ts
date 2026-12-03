@@ -33,7 +33,7 @@ buffer.addModel(litModel, getModelFaces(litModel));
 
 const packed = new DataView(buffer.vertexBuf.byteArray().buffer);
 let textureLayerFromVertex = -1;
-for (let offset = 0; offset < packed.byteLength; offset += 12) {
+for (let offset = 0; offset < packed.byteLength; offset += buffer.vertexBuf.stride) {
     const v1 = packed.getUint32(offset + 4, true);
     if ((v1 >>> 31) === 0) continue;
     const hsl = (v1 >>> 15) & 0xffff;
@@ -98,7 +98,7 @@ test("renderers can use map textures before worker preloads finish", async (t) =
             getTextureIds: () => [1, 2, 3], isSd: () => true,
             getMaterial: (id: number) => textureLoader.getMaterial(id === 1 ? 40 : 59),
         },
-        clientPlugins: { createWebGPUSceneExtension: () => undefined },
+        clientPlugins: { createWebGPUSceneExtensions: () => [] },
     };
     let materialBytes: Uint8Array | undefined;
     const device = {

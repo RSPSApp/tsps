@@ -7,18 +7,18 @@ import type { SceneBuffer } from "../buffer/SceneBuffer";
 
 export const SCENERY_CHUNK_SIZE = 8;
 
-export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number): void {
+export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number, blendOnly = false): void {
     if (level === 0 && (scene.tileRenderFlags[1][x][y] & 8) !== 0) {
         const upper = scene.tiles[1][x][y];
-        if (upper) buffer.addTerrainTile(upper, offset, offset);
+        if (upper) buffer.addTerrainTile(upper, offset, offset, blendOnly);
     }
     const tile = scene.tiles[level][x][y];
     if (!tile || tile.skipRender || !scene.isPlayerLevel(level, x, y, maxLevel)) return;
     if (level === 1 && (scene.tileRenderFlags[1][x][y] & 8) !== 0) return;
-    buffer.addTerrainTile(tile, offset, offset);
+    buffer.addTerrainTile(tile, offset, offset, blendOnly);
     if (level === 0) {
         const linked = getBridgeLinkedBelow(tile);
-        if (linked) buffer.addTerrainTile(linked, offset, offset);
+        if (linked) buffer.addTerrainTile(linked, offset, offset, blendOnly);
     }
 }
 
@@ -43,9 +43,9 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             const tx = x + (i & 1), ty = y + (i >> 1), model = tile?.tileModel;
             return tile && !tile.skipRender && !isBridgeSurfaceTile(tile) && !getBridgeLinkedBelow(tile) &&
                 // Keep the ground profile under scenery: its mesh was fitted to the original terrain.
-                !tile.floorDecoration && !tile.wall && !tile.wallDecoration && tile.locs.length === 0 &&
+                !tile.renderFloorDecoration && !tile.wall && !tile.wallDecoration && tile.locs.length === 0 &&
                 scene.isPlayerLevel(level, tx, ty, maxLevel) && (scene.tileRenderFlags[1][tx][ty] & 8) === 0 &&
-                model && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
+                model && !model.visualBlendFaces && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
                 model.overlayId === first.overlayId && model.faces.every(face =>
                     face.isOverlay === first.faces[0].isOverlay && face.vertices.every(v => v.textureId === -1 && v.hsl >= 0));
         }));

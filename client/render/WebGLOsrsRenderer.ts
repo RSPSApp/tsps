@@ -187,6 +187,7 @@ import {
     DynamicNpcFrameGeometry,
     DynamicNpcSequenceMeta,
 } from "./npc/DynamicNpcAnimLoader";
+import { WebGLNpcPoses } from "./npc/WebGLNpcPoses";
 import { PlayerRenderer } from "./player/PlayerRenderer";
 import { ProjectileManager } from "./projectiles/ProjectileManager";
 import { ProjectileRenderer } from "./projectiles/ProjectileRenderer";
@@ -745,12 +746,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     // Dynamic NPC current-frame geometry (OSRS applies NPC sequences at render time)
     public dynamicNpcAnimLoader?: DynamicNpcAnimLoader;
+    public npcPoseRenderer?: WebGLNpcPoses;
     public interactLocModelLoader?: LocModelLoader;
     public interactNpcModelLoader?: NpcModelLoader;
     public dynamicNpcInterleavedBuffer?: VertexBuffer;
     public dynamicNpcIndexBuffer?: VertexBuffer;
     public dynamicNpcVertexArray?: VertexArray;
     public dynamicNpcDrawCall?: DrawCall;
+    public dynamicNpcCpuDrawCall?: DrawCall;
     public dynamicNpcBufferVertexSize = 0;
     public dynamicNpcBufferIndexSize = 0;
     public dynamicNpcUploadedGeometryKey: string | undefined;
@@ -1472,6 +1475,17 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     override initCache(): void {
         return render.initCache(this);
+    }
+
+    override async refreshVisualAssets(): Promise<void> {
+        this.playerRenderer.cleanupAppearanceCache();
+        this.playerChatheadFactory?.clear();
+        this.itemIconRenderer?.clearModelCache();
+        this.itemIconRenderer?.clearSpriteCache();
+        this.initTextures();
+        this.initDynamicNpcAnimLoader();
+        await this.playerRenderer.initGeometry();
+        super.initCache();
     }
 
     override invalidateAnimationCaches(): void {

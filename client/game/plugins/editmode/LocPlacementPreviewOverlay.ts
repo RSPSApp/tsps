@@ -16,6 +16,7 @@ import {
     getModelFacesFiltered,
     SceneBuffer,
 } from "../../../render/buffer/SceneBuffer";
+import { VertexBuffer } from "../../../render/buffer/VertexBuffer";
 import { prependDefines } from "../../../render/shaders/ShaderUtil";
 import type { Overlay, OverlayInitArgs, OverlayUpdateArgs } from "../../../ui/devoverlay/Overlay";
 import { RenderPhase } from "../../../ui/devoverlay/Overlay";
@@ -308,14 +309,14 @@ export class LocPlacementPreviewOverlay implements Overlay {
         }
         if (textures.size > 0) renderer.updateTextureArray(textures);
 
-        const vertexBuffer = this.app.createInterleavedBuffer(12, vertices);
+        const vertexBuffer = this.app.createInterleavedBuffer(VertexBuffer.STRIDE, vertices);
         const indexBuffer = this.app.createIndexBuffer(this.gl.UNSIGNED_INT, indices);
         const array = this.app
             .createVertexArray()
             .vertexAttributeBuffer(0, vertexBuffer, {
                 type: this.gl.UNSIGNED_INT,
-                size: 3,
-                stride: 12,
+                size: 4,
+                stride: VertexBuffer.STRIDE,
                 integer: true as never,
             })
             .indexBuffer(indexBuffer);

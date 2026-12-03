@@ -44,6 +44,7 @@ struct SceneUniforms {
     u_brightness: f32,
     u_colorBanding: f32,
     u_isNewTextureAnim: f32,
+    u_cameraHeight: f32,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
@@ -611,12 +612,14 @@ ${info}${pose}
     localPos += vec4<f32>(actorU.u_mapPos.x * 64.0, 0.0, actorU.u_mapPos.y * 64.0, 0.0);
 
     var viewPos = actorU.u_worldEntityTransform * (scene.u_viewMatrix * localPos);
-    viewPos.z += f32(info.plane) * PLANE_LAYER_EPSILON;${clip}`;
+    viewPos.z += f32(info.plane) * PLANE_LAYER_EPSILON;
+    let unlayeredViewPos = viewPos;
+    let unlayeredDepthViewPos = ${sinks ? floorView("viewPos") : "viewPos"};${clip}`;
 }
 
 function vertexParams(kind: ActorKind): string {
     const wide = WIDE_KINDS.has(kind);
-    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${wide ? ", @location(3) a_positionFraction: u32" : ""}${kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : ""}`;
+    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${wide ? ", @location(3) a_positionFraction: u32, @location(4) a_nativeNormal: u32, @location(5) a_nativeAmbientFlags: u32" : ""}${kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : ""}`;
 }
 
 function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {

@@ -6,6 +6,7 @@ import { HealthBarDefinition } from "../../../rs/config/healthbar/HealthBarDefin
 import { ArchiveHealthBarDefinitionLoader } from "../../../rs/config/healthbar/HealthBarDefinitionLoader";
 import { IndexedSprite } from "../../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../../rs/sprite/SpriteLoader";
+import { SpriteOverrideTextures } from "../../../widgets/gl/spriteOverrides";
 import type { OverlayHost } from "./OverlayHost";
 import type { ScreenLayer, ScreenTexture } from "./ScreenLayer";
 import { indexedSpriteToPixels } from "./textTextures";
@@ -23,6 +24,10 @@ export class HealthBarLayer {
     private defaultDefId = 0;
 
     private spriteTextures = new Map<number, ScreenTexture>();
+    private readonly overrideTextures = new SpriteOverrideTextures(
+        (pixels, width, height) => this.screen.createPixelTexture(pixels, width, height),
+        texture => this.screen.releaseTexture(texture),
+    );
     private fallbackTexture?: ScreenTexture;
 
     private stackOffsets = new Map<number, number>();
@@ -74,8 +79,11 @@ export class HealthBarLayer {
             }
 
             const definition = this.resolveDefinition(entry.defId);
-            const back = this.textureFromSprite(definition?.backSpriteId);
-            const front = this.textureFromSprite(definition?.frontSpriteId);
+            const backOverride = this.overrideTextures.get(definition?.backSpriteId);
+            const frontOverride = this.overrideTextures.get(definition?.frontSpriteId);
+            const texturedPair = backOverride && frontOverride;
+            const back = texturedPair ? backOverride.texture : this.textureFromSprite(definition?.backSpriteId);
+            const front = texturedPair ? frontOverride.texture : this.textureFromSprite(definition?.frontSpriteId);
             const groupKey = typeof entry.groupKey === "number" ? entry.groupKey | 0 : undefined;
             let var18 = (groupKey !== undefined ? stacks.get(groupKey) : undefined) ?? -2;
 
@@ -91,7 +99,7 @@ export class HealthBarLayer {
             let pad = 0;
             let usable: number;
             if (back && front) {
-                const padding = (definition?.widthPadding ?? 0) | 0;
+                const padding = ((texturedPair ? frontOverride.healthBarPadding : undefined) ?? definition?.widthPadding ?? 0) | 0;
                 if (padding * 2 < front.width) {
                     pad = padding;
                 }
@@ -209,6 +217,7 @@ export class HealthBarLayer {
     }
 
     dispose(): void {
+        this.overrideTextures.clear();
         for (const sprite of this.spriteTextures.values()) this.screen.releaseTexture(sprite);
         this.spriteTextures.clear();
         if (this.fallbackTexture) this.screen.releaseTexture(this.fallbackTexture);

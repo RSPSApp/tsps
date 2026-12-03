@@ -7,6 +7,7 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model): numbe
         (model.faceTextures && new Int32Array(model.faceTextures)) || new Int32Array(0);
 
     const datas = [
+        model.faceColors ?? new Uint16Array(0),
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
@@ -14,19 +15,24 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model): numbe
         model.verticesY,
         model.verticesZ,
         textureIds,
+        model.nativeLighting?.normals ?? new Uint32Array(0),
+        model.nativeLighting?.ambient ?? new Uint8Array(0),
+        model.faceDepthPriorities ?? new Int8Array(0),
     ];
     let dataLength = 0;
     for (const data of datas) {
         dataLength += data.length;
     }
 
-    modelHashBuf.ensureSize(dataLength);
+    const stockActorLighting = model.nativeLighting?.trackActorPose === true;
+    modelHashBuf.ensureSize(dataLength + Number(stockActorLighting));
 
     let modelDataOffset = 0;
     for (const data of datas) {
         modelHashBuf.ints.set(data, modelDataOffset);
         modelDataOffset += data.length;
     }
+    if (stockActorLighting) modelHashBuf.ints[modelDataOffset++] = 1;
 
     const hashData = modelHashBuf.bytes.subarray(0, modelDataOffset * 4);
     return Hasher.hash32(hashData);
@@ -39,6 +45,7 @@ export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model): numbe
  */
 export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): number {
     const ints = [
+        model.faceColors,
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
@@ -53,10 +60,14 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         model.faceRenderPriorities,
         model.faceRenderLayers,
         model.faceTextures,
+        model.nativeLighting?.normals,
+        model.nativeLighting?.ambient,
+        model.faceDepthPriorities,
     ];
     let length = model.uvs?.length ?? 0;
     for (const data of ints) length += data?.length ?? 0;
-    modelHashBuf.ensureSize(length + ints.length);
+    const stockActorLighting = model.nativeLighting?.trackActorPose === true;
+    modelHashBuf.ensureSize(length + ints.length + Number(stockActorLighting));
 
     let offset = 0;
     for (const data of ints) {
@@ -71,6 +82,7 @@ export function getModelSignature(modelHashBuf: ModelHashBuffer, model: Model): 
         new Float32Array(modelHashBuf.bytes.buffer, offset * 4, model.uvs.length).set(model.uvs);
         offset += model.uvs.length;
     }
+    if (stockActorLighting) modelHashBuf.ints[offset++] = 1;
     return Hasher.hash32(modelHashBuf.bytes.subarray(0, offset * 4));
 }
 

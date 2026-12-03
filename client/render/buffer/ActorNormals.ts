@@ -1,7 +1,11 @@
 import type { Model } from "../../rs/model/Model";
 
-// Extra words carry the normal/colour and 10 fractional bits per position coordinate.
-export const ACTOR_VERTEX_STRIDE = 20;
+// The first20 bytes retain vanilla shading, fallback normals and position/depth fractions.
+// Separate native corner normals retain their source magnitude and ambient lighting.
+export const ACTOR_VERTEX_STRIDE = 28;
+export const ACTOR_NATIVE_NORMAL_OFFSET = 20;
+export const ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET = 24;
+export const ACTOR_NATIVE_LIGHTING_VALID = 1 << 8;
 
 export function packActorNormal(x: number, y: number, z: number): number {
     const length = Math.abs(x) + Math.abs(y) + Math.abs(z);

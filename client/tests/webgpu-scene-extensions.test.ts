@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import type { WebGPUSceneExtension, WgslSceneSlots } from "../render/webgpu/sceneExtension";
+import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../render/buffer/ActorNormals";
+
+require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
+for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
+(globalThis as any).self = globalThis;
+const { ClientPluginManager } = require("../game/plugins/ClientPluginManager");
+const { WorldResources } = require("../render/webgpu/WorldResources");
+const { WebGPUActors } = require("../render/webgpu/actors/WebGPUActors");
+
+test("WebGPU switches complete world and actor providers without rebuilding or combining draws", async (t) => {
+    // The GPU boundary records pipeline layouts and bindings. This catches selecting a new
+    // shader with the previous provider's group(1), even when their bindings use the same ids.
+    t.mock.method(console, "log", () => {});
+    const descriptors: GPURenderPipelineDescriptor[] = [];
+    const device = {
+        limits: { maxTextureArrayLayers: 2048 },
+        createBuffer: () => ({ destroy() {} }),
+        createTexture: () => ({ createView: () => ({}), destroy() {} }),
+        createBindGroupLayout: (descriptor: unknown) => ({ descriptor }),
+        createBindGroup: (descriptor: unknown) => ({ descriptor }),
+        createSampler: () => ({}),
+        createPipelineLayout: (descriptor: unknown) => ({ descriptor }),
+        createShaderModule: (descriptor: unknown) => ({ descriptor }),
+        createRenderPipeline(descriptor: GPURenderPipelineDescriptor) {
+            descriptors.push(descriptor);
+            return { descriptor };
+        },
+        queue: { writeTexture() {}, writeBuffer() {} },
+    };
+    const enabled = [false, false];
+    const disposed = [0, 0];
+    const factories = [0, 0];
+    const slots: WgslSceneSlots = {
+        declarations: "", varyings: "", vertex: "", textureSample: "textureColor = vec4<f32>(1.0);",
+        animateTexture: "true", palette: "", shade: "",
+    };
+    const extensions = enabled.map((_, index): WebGPUSceneExtension => ({
+        ...(index === 0 ? { transparentWorldDepthWrite: false } : {}),
+        shaders: {
+            world: { ...slots, floorWater: "false" }, actor: slots,
+            ...(index === 0 ? { depth: () => "fn sceneDepthPosition(viewPos: vec4<f32>) -> vec4<f32> { return viewPos; }" } : {}),
+        },
+        layoutEntries: [{ binding: 6, visibility: 3, buffer: { type: "uniform" } }],
+        bindGroupEntries: [{ binding: 6, resource: { buffer: {} as GPUBuffer } }],
+        sceneColorFormat: "rgba16float",
+        isActive: () => enabled[index],
+        dispose: () => { disposed[index]++; },
+    }));
+    const manager = new ClientPluginManager();
+    extensions.forEach((extension, index) => manager.add({
+        createWebGPUSceneExtension() { factories[index]++; return extension; },
+    }));
+    const client = {
+        clientPlugins: manager,
+        npcEcs: { mutationListeners: new Set() },
+        workerPool: { preloadWorldTextures: async () => new Map() },
+    };
+    const world = await WorldResources.create(device, client, "rgba8unorm");
+    const actors = new WebGPUActors({ world, device, osrsClient: client, format: "rgba8unorm" });
+    try {
+        await actors.init();
+        const actorPipelines = descriptors.filter(descriptor => descriptor.label?.startsWith("webgpu actor "));
+        assert.ok(actorPipelines.length > 0);
+        for (const descriptor of actorPipelines) {
+            const vertices = Array.from(descriptor.vertex.buffers!)[0]!;
+            assert.equal(vertices.arrayStride, ACTOR_VERTEX_STRIDE, descriptor.label);
+            const attributes = Array.from(vertices.attributes);
+            assert.ok(attributes.some(attribute => attribute.shaderLocation === 4 && attribute.offset === ACTOR_NATIVE_NORMAL_OFFSET && attribute.format === "uint32"));
+            assert.ok(attributes.some(attribute => attribute.shaderLocation === 5 && attribute.offset === ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET && attribute.format === "uint32"));
+        }
+        assert.deepEqual(factories, [1, 1], "disabled providers must both be retained for later enablement");
+        const baseWorld = world.opaquePipeline;
+        const baseActor = actors.pipelines.get("player")[0];
+        actors.frameMaps.push({
+            opaque: [{ pipeline: baseActor, geometry: { vertices: {}, indices: {}, labels: {}, indexCount: 3 }, entry: 0 }],
+            alpha: [], uniforms: { bindGroupFor: () => ({}) },
+        });
+        let pipeline: any;
+        let group: any;
+        const draws: any[] = [];
+        const pass = {
+            setPipeline(value: unknown) { pipeline = value; },
+            setBindGroup(index: number, value: unknown) { if (index === 1) group = value; },
+            setVertexBuffer() {}, setIndexBuffer() {},
+            drawIndexed() {
+                if (world.extensionActive) assert.equal(pipeline.descriptor.layout.descriptor.bindGroupLayouts[1], group.descriptor.layout);
+                draws.push(pipeline);
+            },
+        };
+        world.selectExtension();
+        assert.equal(world.extensionActive, false);
+        actors.drawOpaque(pass);
+        assert.equal(draws.pop(), baseActor);
+
+        const checkProvider = (index: number, samples = 1) => {
+            enabled[0] = index === 0;
+            enabled[1] = index === 1;
+            world.selectExtension(undefined, samples);
+            const resource = world.extensionResources[index];
+            assert.equal(world.extension, extensions[index]);
+            assert.equal(world.extensionTextureBindGroup, resource.textureBindGroup);
+            assert.equal(world.mapWorldTextureBindGroup, resource.textureBindGroup);
+            assert.equal(world.depthPipelines, resource.depthPipelines);
+            assert.equal(world.opaquePipeline.descriptor.layout.descriptor.bindGroupLayouts[1], resource.texturesLayout);
+            assert.equal(world.opaquePipeline.descriptor.depthStencil.depthWriteEnabled, true);
+            assert.equal(world.alphaPipeline.descriptor.depthStencil.depthWriteEnabled, index !== 0,
+                "only the provider opting out may disable translucent world depth writes");
+            assert.equal(world.alphaPipeline.descriptor.depthStencil.depthCompare, "less-equal");
+            for (const pipeline of [...resource.punchPipelines, ...resource.depthPipelines ?? []]) {
+                assert.equal(pipeline.descriptor.depthStencil.depthWriteEnabled, true, "depth-only and floor-punch passes still update depth");
+            }
+            actors.drawOpaque(pass);
+            assert.equal(draws.length, 1, "one provider draws each actor exactly once");
+            const selected = draws.pop();
+            assert.notEqual(selected, baseActor);
+            assert.equal(selected.descriptor.multisample?.count ?? 1, samples);
+            return selected;
+        };
+        const first = checkProvider(0);
+        const second = checkProvider(1);
+        assert.notEqual(first, second, "the second provider must not reuse the first provider's shader");
+        assert.equal(world.depthPipelines, undefined, "a provider without shadows cannot inherit another's depth passes");
+        const player = actors.frameMaps[0].opaque[0];
+        const { usesNpcPriorityPass } = require("../render/npc/NpcPriorityPass");
+        for (const provider of [0, 1]) for (const samples of [1, 4]) {
+            enabled[0] = provider === 0; enabled[1] = provider === 1;
+            world.selectExtension(undefined, samples);
+            actors.frameMaps[0].opaque[0] = { ...player, pipeline: actors.pipelines.get("npc")[0], priorityPass: usesNpcPriorityPass(5037) };
+            actors.drawOpaque(pass);
+            assert.equal(draws.length, 1, "ordinary opaque NPCs keep depth writes so their own body occludes flowers and capes");
+            assert.equal(draws[0].descriptor.depthStencil.depthWriteEnabled, true);
+            assert.equal(draws[0].descriptor.multisample?.count ?? 1, samples);
+            draws.length = 0;
+            actors.frameMaps[0].opaque[0] = { ...player, pipeline: actors.pipelines.get("npc")[0], priorityPass: usesNpcPriorityPass(6011) };
+            actors.drawOpaque(pass);
+            assert.equal(draws.length, 2, "the designated museum NPC retains its painter colour pass and depth update on each provider");
+            assert.deepEqual(draws.map(draw => draw.descriptor.depthStencil.depthWriteEnabled), [false, true]);
+            assert.ok(draws.every(draw => draw.descriptor.fragment.targets[0].format === "rgba16float"));
+            assert.ok(draws.every(draw => (draw.descriptor.multisample?.count ?? 1) === samples));
+            draws.length = 0;
+        }
+        actors.frameMaps[0].opaque[0] = player;
+        assert.equal(checkProvider(0), first, "switching back reuses the compiled pipeline");
+        checkProvider(1, 4);
+        const builds = descriptors.length;
+        checkProvider(1, 4);
+        assert.equal(descriptors.length, builds, "unchanged frames reuse both world and actor MSAA pipelines");
+
+        enabled.fill(false);
+        world.selectExtension();
+        assert.equal(world.opaquePipeline, baseWorld);
+        assert.equal(world.alphaPipeline.descriptor.depthStencil.depthWriteEnabled, true);
+        assert.equal(world.mapWorldTextureBindGroup, world.worldTextureBindGroup);
+        actors.drawOpaque(pass);
+        assert.equal(draws.pop(), baseActor, "disabling the renderer returns actors to their base pipeline");
+    } finally {
+        actors.dispose();
+        world.destroy();
+        world.destroy();
+    }
+    assert.deepEqual(disposed, [1, 1], "all providers release their resources exactly once");
+});

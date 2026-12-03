@@ -2,7 +2,7 @@ import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResolver";
 import type { Frustum } from "../../../game/Frustum";
 import { actorBoundsVisible, type ActorBounds } from "../../ActorVisibility";
-import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../../buffer/ActorNormals";
 import type { IProjectileManager } from "../../../game/interfaces/IProjectileManager";
 import type { OsrsClient } from "../../../game/OsrsClient";
 import type { ActorMutation } from "../../../game/ecs/ActorMutation";
@@ -14,12 +14,13 @@ import { sampleActorHeightForWorldTile } from "../../../game/scene/BridgeHeightS
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { SdMapData } from "../../loader/SdMapData";
 import { MAX_TEXTURES, RENDER_CONSTANTS } from "../../render/constants";
-import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT } from "../bindings";
+import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT, SCENE_UNIFORM_FLOATS } from "../bindings";
 import { resolveWebGPURenderDistance } from "../frameConfig";
 import { createScenePipeline, withSampleCount } from "../multisample";
 import type { WebGPUMapSquare } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import type { WorldResources } from "../WorldResources";
+import type { WebGPUSceneExtension } from "../sceneExtension";
 import {
     ACTOR_DEPTH_FRAGMENT_ENTRY,
     ACTOR_FRAGMENT_ENTRY,
@@ -62,11 +63,10 @@ import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } 
 import type { GfxCache } from "../../gfx/GfxCache";
 
 /**
- * SceneUniforms is 66 f32 = 264 bytes, padded to 272 by the uniform buffer binding in
- * WorldResources; the actor pipeline layout's group(0) must match it exactly to stay
+ * Match the uniform buffer binding in WorldResources so the actor pipeline stays
  * group-equivalent with the bind group the renderer already owns.
  */
-const SCENE_UNIFORM_BYTES = Math.ceil((66 * 4) / 16) * 16;
+const SCENE_UNIFORM_BYTES = Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
 const ACTOR_GROUND_CLEARANCE_MODEL_UNITS = -10;
@@ -75,6 +75,9 @@ const PLAYER_MODEL_Y_OFFSET = ACTOR_GROUND_CLEARANCE_MODEL_UNITS;
 
 /** Actor geometry LRU: several hundred animated frames fit this budget. */
 const ACTOR_GEOMETRY_CACHE_ENTRIES = 2048;
+
+type ActorPipelineVariant = { extended: GPURenderPipeline; depth?: GPURenderPipeline };
+type PipelinePair = [GPURenderPipeline, GPURenderPipeline];
 
 interface ActorDrawItem {
     /** The base pipeline; extended/depth twins are looked up from it. */
@@ -145,10 +148,9 @@ export class WebGPUActors {
     /** Base pipelines per kind: [opaque, alpha]. Draw items record the base pipeline. */
     private readonly pipelines = new Map<ActorKind, [GPURenderPipeline, GPURenderPipeline]>();
     /** Base pipeline -> its scene-extension twin and depth twin (see ../sceneExtension.ts). */
-    private readonly variants = new Map<
-        GPURenderPipeline,
-        { extended: GPURenderPipeline; depth?: GPURenderPipeline }
-    >();
+    private readonly variants = new Map<GPURenderPipeline, ActorPipelineVariant>();
+    private readonly providerVariants = new Map<WebGPUSceneExtension, Map<GPURenderPipeline, ActorPipelineVariant>>();
+    private readonly providerPriorityPasses = new Map<WebGPUSceneExtension, Map<GPURenderPipeline, PipelinePair>>();
     private posePipelines = new Set<GPURenderPipeline>();
     /** Base player pipeline -> the same vertex stage writing a coverage mask (Shader Effects aura). */
     private readonly maskPipelines = new Map<GPURenderPipeline, GPURenderPipeline>();
@@ -275,28 +277,24 @@ export class WebGPUActors {
             ],
         });
 
-        // A scene extension (117 HD) gets a twin of every base pipeline with its WGSL and the
-        // extended group(1) (WorldResources.extensionTexturesLayout), plus a depth twin that
-        // replays the frame's draws into the extension's depth pass.
-        const extension = world.extension;
-        const extendedPipelineLayout = world.extensionTexturesLayout
-            ? device.createPipelineLayout({
-                  label: "webgpu actor extended pipeline layout",
-                  bindGroupLayouts: [
-                      sceneCompatLayout,
-                      world.extensionTexturesLayout,
-                      this.actorUniformLayout,
-                      this.actorDataLayout,
-                  ],
-              })
-            : undefined;
+        // Every provider gets compatible actor pipelines. Draw items retain the shared base
+        // pipeline, so changing the active provider does not rebuild actor geometry or rows.
+        const providers = world.extensionResources.map(resource => ({
+            extension: resource.extension,
+            depthPipelines: resource.depthPipelines,
+            pipelineLayout: device.createPipelineLayout({
+                label: "webgpu actor extended pipeline layout",
+                bindGroupLayouts: [sceneCompatLayout, resource.texturesLayout, this.actorUniformLayout!, this.actorDataLayout!],
+            }),
+        }));
         type Mode = "base" | "extended" | "depth";
         const blend: GPUBlendState = {
             color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
             alpha: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
         };
         // DynamicNpcAnimLoader poses NPCs (and the CPU player path) into ACTOR_VERTEX_STRIDE
-        // SceneBuffers: normal/base HSL in word 4 and position fractions in word 5.
+        // SceneBuffers: fallback normal/HSL in word4, fractions/depth in word5,
+        // native corner normal in word6 and native ambient/valid flags in word7.
         // Players also take a per-vertex GPU pose label at @location(1).
         const KINDS: { kind: ActorKind; stride: number; cullMode: GPUCullMode }[] = [
             { kind: "npc", stride: ACTOR_VERTEX_STRIDE, cullMode: "back" },
@@ -304,7 +302,10 @@ export class WebGPUActors {
             { kind: "projectile", stride: ACTOR_VERTEX_STRIDE, cullMode: "none" },
             { kind: "player", stride: ACTOR_VERTEX_STRIDE, cullMode: "back" },
         ];
-        const createPipelines = (alpha: boolean, mode: Mode, priorityPass?: "color" | "depth") => {
+        const createPipelines = (
+            alpha: boolean, mode: Mode, priorityPass?: "color" | "depth", provider?: typeof providers[number],
+        ) => {
+            const extension = provider?.extension;
             const depth = mode === "depth";
             const module = createActorShaderModule(device, {
                 alpha,
@@ -321,7 +322,11 @@ export class WebGPUActors {
                         arrayStride: stride,
                         attributes: [
                             { shaderLocation: 0, offset: 0, format: stride === ACTOR_VERTEX_STRIDE ? "uint32x4" : "uint32x3" },
-                            ...(stride === ACTOR_VERTEX_STRIDE ? [{ shaderLocation: 3, offset: 16, format: "uint32" as GPUVertexFormat }] : []),
+                            ...(stride === ACTOR_VERTEX_STRIDE ? [
+                                { shaderLocation: 3, offset: 16, format: "uint32" as GPUVertexFormat },
+                                { shaderLocation: 4, offset: ACTOR_NATIVE_NORMAL_OFFSET, format: "uint32" as GPUVertexFormat },
+                                { shaderLocation: 5, offset: ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, format: "uint32" as GPUVertexFormat },
+                            ] : []),
                         ],
                     },
                 ];
@@ -333,7 +338,7 @@ export class WebGPUActors {
                 }
                 out.set(kind, createScenePipeline(device, {
                     label: `webgpu actor ${kind}${alpha ? " alpha" : ""} ${mode}${priorityPass ? ` priority ${priorityPass}` : ""}`,
-                    layout: mode === "base" ? pipelineLayout : extendedPipelineLayout!,
+                    layout: mode === "base" ? pipelineLayout : provider!.pipelineLayout,
                     vertex: { module, entryPoint: actorVertexEntry(kind, depth), buffers },
                     fragment: depth
                         ? { module, entryPoint: ACTOR_DEPTH_FRAGMENT_ENTRY, targets: [] }
@@ -367,37 +372,54 @@ export class WebGPUActors {
             return out;
         };
 
+        this.pipelines.clear();
+        this.variants.clear();
+        this.providerVariants.clear();
+        this.providerPriorityPasses.clear();
+        this.posePipelines.clear();
         for (const alpha of [false, true]) {
-            const base = createPipelines(alpha, "base");
-            const extended = extendedPipelineLayout ? createPipelines(alpha, "extended") : undefined;
-            const depth = extendedPipelineLayout && world.depthPipelines ? createPipelines(alpha, "depth") : undefined;
-            for (const [kind, pipeline] of base) {
-                const pair = this.pipelines.get(kind) ?? ([] as unknown as [GPURenderPipeline, GPURenderPipeline]);
+            for (const [kind, pipeline] of createPipelines(alpha, "base")) {
+                const pair = this.pipelines.get(kind) ?? ([] as unknown as PipelinePair);
                 pair[alpha ? 1 : 0] = pipeline;
                 this.pipelines.set(kind, pair);
-                if (extended) this.variants.set(pipeline, { extended: extended.get(kind)!, depth: depth?.get(kind) });
-                if (kind === "player" || kind === "npc") {
-                    this.posePipelines.add(pipeline);
-                    if (extended) this.posePipelines.add(extended.get(kind)!);
-                    if (depth) this.posePipelines.add(depth.get(kind)!);
+                if (kind === "player" || kind === "npc") this.posePipelines.add(pipeline);
+            }
+        }
+        for (const [index, provider] of providers.entries()) {
+            const variants = index === 0 ? this.variants : new Map<GPURenderPipeline, ActorPipelineVariant>();
+            this.providerVariants.set(provider.extension, variants);
+            for (const alpha of [false, true]) {
+                const extended = createPipelines(alpha, "extended", undefined, provider);
+                const depth = provider.depthPipelines ? createPipelines(alpha, "depth", undefined, provider) : undefined;
+                for (const [kind, pair] of this.pipelines) {
+                    variants.set(pair[alpha ? 1 : 0], { extended: extended.get(kind)!, depth: depth?.get(kind) });
+                    if (kind === "player" || kind === "npc") {
+                        this.posePipelines.add(extended.get(kind)!);
+                        if (depth) this.posePipelines.add(depth.get(kind)!);
+                    }
                 }
             }
         }
 
-        // The prayer aura's silhouette pipelines are built on first use (createMaskPipelines), so a
-        // player who never uses the aura pays nothing for them.
+        // The prayer aura's silhouette pipelines are built on first use (createMaskPipelines).
         this.maskPipelineLayout = pipelineLayout;
 
         this.priorityPasses.clear();
         for (const [kind, alpha] of [["npc", false], ["gfx", true]] as const) {
-            const passes = (mode: "base" | "extended"): [GPURenderPipeline, GPURenderPipeline] => [
-                createPipelines(alpha, mode, "color").get(kind)!,
-                createPipelines(alpha, mode, "depth").get(kind)!,
+            const passes = (provider?: typeof providers[number]): PipelinePair => [
+                createPipelines(alpha, provider ? "extended" : "base", "color", provider).get(kind)!,
+                createPipelines(alpha, provider ? "extended" : "base", "depth", provider).get(kind)!,
             ];
-            this.priorityPasses.set(this.pipelines.get(kind)![alpha ? 1 : 0], {
-                base: passes("base"),
-                extended: extendedPipelineLayout ? passes("extended") : undefined,
-            });
+            const pipeline = this.pipelines.get(kind)![alpha ? 1 : 0];
+            const basePasses = { base: passes(), extended: undefined as PipelinePair | undefined };
+            this.priorityPasses.set(pipeline, basePasses);
+            for (const [index, provider] of providers.entries()) {
+                const byPipeline = this.providerPriorityPasses.get(provider.extension) ?? new Map<GPURenderPipeline, PipelinePair>();
+                const pair = passes(provider);
+                byPipeline.set(pipeline, pair);
+                this.providerPriorityPasses.set(provider.extension, byPipeline);
+                if (index === 0) basePasses.extended = pair;
+            }
         }
 
         const loader = new DynamicNpcAnimLoader(
@@ -624,6 +646,8 @@ export class WebGPUActors {
                             attributes: [
                                 { shaderLocation: 0, offset: 0, format: "uint32x4" },
                                 { shaderLocation: 3, offset: 16, format: "uint32" },
+                                { shaderLocation: 4, offset: ACTOR_NATIVE_NORMAL_OFFSET, format: "uint32" },
+                                { shaderLocation: 5, offset: ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, format: "uint32" },
                             ],
                         },
                         { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: "uint32" }] },
@@ -652,6 +676,8 @@ export class WebGPUActors {
         if (!world || !this.actorData) return;
         pass.setBindGroup(0, world.sceneBindGroup);
         const extended = depth || world.extensionActive;
+        const providerVariants = this.providerVariants?.get(world.extension!) ?? this.variants;
+        const providerPriorityPasses = this.providerPriorityPasses?.get(world.extension!);
         if (!depth) {
             pass.setBindGroup(1, extended ? world.extensionTextureBindGroup! : world.worldTextureBindGroup);
         }
@@ -670,7 +696,7 @@ export class WebGPUActors {
             for (let i = 0; i < items.length; i++) {
                 const item = items[i];
                 if (depth && item.cosmetic) continue;
-                const variants = extended ? this.variants.get(item.pipeline) : undefined;
+                const variants = extended ? providerVariants.get(item.pipeline) : undefined;
                 const pipeline = depth ? variants?.depth : variants?.extended ?? item.pipeline;
                 if (!pipeline) continue;
                 let instances = 1;
@@ -685,7 +711,9 @@ export class WebGPUActors {
                     }
                 }
                 const painter = !depth && item.priorityPass ? this.priorityPasses.get(item.pipeline) : undefined;
-                const priorityPasses = extended ? painter?.extended : painter?.base;
+                const priorityPasses = painter
+                    ? extended ? providerPriorityPasses?.get(item.pipeline) ?? painter.extended : painter.base
+                    : undefined;
                 const selected = withSampleCount(priorityPasses?.[0] ?? pipeline, depth ? 1 : world.sampleCount);
                 if (selected !== boundPipeline) {
                     pass.setPipeline(selected);
@@ -864,6 +892,12 @@ export class WebGPUActors {
         this.gfx?.projectiles.clear();
         this.gfx = undefined;
         this.maskPipelines.clear();
+        this.pipelines.clear();
+        this.variants.clear();
+        this.providerVariants.clear();
+        this.providerPriorityPasses.clear();
+        this.priorityPasses.clear();
+        this.posePipelines.clear();
         this.maskPipelineLayout = undefined;
         this.baseModules.fill(undefined);
         this.playerPose?.clear();

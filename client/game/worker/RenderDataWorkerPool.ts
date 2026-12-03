@@ -20,6 +20,7 @@ import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { MinimapData } from "./MinimapData";
 import type { WorldMapTileInput, WorldMapTileReply } from "./WorldMapTileJob";
 import type { NpcPoseInput, NpcPoseResult } from "./NpcPoseJob";
+import { visualGeometryAssets } from "../../common/cache/VisualAssetBundle";
 
 type RenderDataWorkerThread = ModuleThread<RenderDataWorker>;
 type PoseReservation = { worker: WorkerDescriptor<RenderDataWorkerThread>; task: Promise<void>; finish: () => void };
@@ -71,17 +72,18 @@ export class RenderDataWorkerPool {
         readonly size: number,
     ) {}
 
-    initCache(cache: LoadedCache, npcInstances: NpcInstance[]): void {
+    initCache(cache: LoadedCache, npcInstances: NpcInstance[]): Promise<void> {
+        const workerCache = cache.visualAssets ? { ...cache, visualAssets: visualGeometryAssets(cache.visualAssets) } : cache;
         this.npcPoseGeneration++;
         this.npcPoseModelsRevision = -1;
         for (const cancel of this.npcPoseRequests) cancel();
         for (const reservation of this.npcPoseWorkers.values()) this.releasePoseWorker(reservation, false);
-        void this.runAll(w => {
+        const initialized = this.runAll(w => {
             // Older worker modules (and test doubles) may predate the Performance policy hook.
             if (typeof (w as any).setPerformancePolicy === "function") {
                 (w as any).setPerformancePolicy(getWorkerPerformancePolicy());
             }
-            w.initCache(cache, npcInstances, getDefinitionArchives());
+            w.initCache(workerCache, npcInstances, getDefinitionArchives());
             return w.setCustomContent({ gamemodeId: "custom-items", datasets: [
                 { key: "customItems", rows: Array.from(CustomItemRegistry.getAll(), item => item.definition) },
                 { key: "customModels", rows: CustomModelRegistry.getAll() },
@@ -93,6 +95,7 @@ export class RenderDataWorkerPool {
         void this.setSampledAnimationContent().catch(error => console.error("Sampled worker content failed", error));
         this.cancelWorldMapTiles(true);
         queueMicrotask(() => { if (!this.disposed) (this.pool as any).scheduleWork?.(); });
+        return initialized;
     }
 
     /** A dat2 chunk the main thread created after initCache (sparse caches). */

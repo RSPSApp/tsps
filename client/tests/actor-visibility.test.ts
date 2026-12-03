@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { mat4 } from "gl-matrix";
 import { Frustum } from "../game/Frustum";
 import { actorBoundsVisible, packedActorBounds } from "../render/ActorVisibility";
+import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 
 function frustum(x = 0): Frustum {
     const f = new Frustum();
@@ -11,7 +12,7 @@ function frustum(x = 0): Frustum {
 }
 
 function vertex(x: number, y: number, z: number): Uint8Array {
-    const bytes = new Uint8Array(20), view = new DataView(bytes.buffer);
+    const bytes = new Uint8Array(ACTOR_VERTEX_STRIDE), view = new DataView(bytes.buffer);
     const fraction = (v: number) => Math.round((v - Math.floor(v)) * 1024);
     view.setUint32(0, (Math.floor(x) + 16384) << 17, true);
     view.setUint32(4, Math.floor(y) + 16384, true);

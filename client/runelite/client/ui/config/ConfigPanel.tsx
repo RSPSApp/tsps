@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import {
     type ConfigGroupDescriptor,
@@ -23,6 +23,12 @@ function toColorInput(value: unknown): string {
     const color = Number(value) >>> 0;
     const hex = (color & 0xffffff).toString(16).padStart(6, "0");
     return `#${hex}`;
+}
+
+function readValue(descriptor: ConfigGroupDescriptor, configManager: ConfigManager, property: string): unknown {
+    const item = descriptor.items[property];
+    if (!item) return undefined;
+    return parseConfigValue(item, configManager.getConfiguration(descriptor.group, item.keyName ?? property));
 }
 
 function orderItems(descriptor: ConfigGroupDescriptor): OrderedItem[] {
@@ -71,28 +77,34 @@ function ConfigField({
     item,
     configManager,
     onOpenFont,
+    locked,
 }: {
     descriptor: ConfigGroupDescriptor;
     property: string;
     item: ConfigItemDef;
     configManager: ConfigManager;
     onOpenFont: (property: string) => void;
+    locked?: boolean;
 }): JSX.Element {
-    const key = item.keyName ?? property;
-    const raw = configManager.getConfiguration(descriptor.group, key);
-    const value = parseConfigValue(item, raw ?? null);
+    const value = locked && typeof item.default === "boolean" ? false : readValue(descriptor, configManager, property);
     const update = (next: unknown) => configManager.setConfigValue(descriptor, property, next);
-    const disabled = item.disabled?.() === true;
+    const unmet = (item.requires ?? []).flatMap((dependency) => {
+        const required = descriptor.items[dependency];
+        if (!required) return [];
+        return readValue(descriptor, configManager, dependency) === true ? [] : [required.name];
+    });
+    const unavailable = item.disabled?.() === true;
+    const disabled = !!locked || unmet.length > 0 || unavailable;
+    const unavailableReason = unavailable
+        ? typeof item.disabledReason === "function" ? item.disabledReason() : item.disabledReason
+        : undefined;
+    const disabledReason = locked ? undefined : unmet.length > 0 ? `Turn on ${unmet.join(" and ")}.` : unavailableReason;
     const label = (
         <span className="rl-config-label">
             <span>{item.name}</span>
-            {item.description ? (
-                <span className="rl-config-description">{item.description}</span>
-            ) : null}
-            {disabled && item.disabledReason ? (
-                <span className="rl-config-warning">{item.disabledReason}</span>
-            ) : null}
-            {item.warning ? <span className="rl-config-warning">{item.warning}</span> : null}
+            {item.description && <span className="rl-config-description">{item.description}</span>}
+            {disabledReason && <span className="rl-config-warning">{disabledReason}</span>}
+            {item.warning && <span className="rl-config-warning">{item.warning}</span>}
         </span>
     );
 
@@ -104,7 +116,7 @@ function ConfigField({
                     enumValue === value || String(enumValue) === String(value),
             )?.[0] ?? String(value);
         return (
-            <label className="rl-sidebar-field">
+            <label className="rl-sidebar-field" aria-disabled={disabled || undefined}>
                 {label}
                 <select
                     value={selectedName}
@@ -114,11 +126,12 @@ function ConfigField({
                         update(entry ? entry[1] : event.target.value);
                     }}
                 >
-                    {enumEntries.map(([name]) => (
-                        <option key={name} value={name}>
-                            {item.enumLabels?.[name] ?? name}
-                        </option>
-                    ))}
+                    {enumEntries.map(([name]) => {
+                        const reason = item.enumOptionUnavailable?.(name);
+                        return <option key={name} value={name} disabled={!!reason}>
+                            {item.enumLabels?.[name] ?? name}{reason ? ` (${reason})` : ""}
+                        </option>;
+                    })}
                 </select>
             </label>
         );
@@ -126,9 +139,9 @@ function ConfigField({
 
     if (item.keybind) {
         return (
-            <label className="rl-sidebar-field">
+            <label className="rl-sidebar-field" aria-disabled={disabled || undefined}>
                 {label}
-                <KeybindButton value={value instanceof Keybind ? value : Keybind.NOT_SET} onChange={update} />
+                <KeybindButton value={value instanceof Keybind ? value : Keybind.NOT_SET} onChange={update} disabled={disabled} />
             </label>
         );
     }
@@ -142,6 +155,7 @@ function ConfigField({
                     type="button"
                     className="rl-config-font-button"
                     onClick={() => onOpenFont(property)}
+                    disabled={disabled}
                     aria-label={`${item.name} settings`}
                     title="Edit font"
                 >
@@ -153,9 +167,10 @@ function ConfigField({
 
     if (typeof item.default === "boolean") {
         return (
-            <label className="rl-sidebar-check">
+            <label className="rl-sidebar-check" aria-disabled={disabled || undefined}>
                 <input
                     type="checkbox"
+                    disabled={disabled}
                     checked={value === true}
                     onChange={(event) => update(event.target.checked)}
                 />
@@ -177,6 +192,7 @@ function ConfigField({
                     className="rl-sidebar-color-input"
                     type="color"
                     value={toColorInput(argb & 0xffffff)}
+                    disabled={disabled}
                     onChange={(event) => {
                         const color = parseInt(event.target.value.slice(1), 16) || 0;
                         update(withAlpha(color, alpha));
@@ -188,9 +204,10 @@ function ConfigField({
                         type="range"
                         min={1}
                         max={255}
-                        aria-label={`${label} alpha`}
+                        aria-label={`${item.name} alpha`}
                         title={`Alpha ${alpha}`}
                         value={alpha}
+                        disabled={disabled}
                         onChange={(event) => update(withAlpha(argb, Number(event.target.value)))}
                     />
                 )}
@@ -200,7 +217,7 @@ function ConfigField({
 
     if (typeof item.default === "number") {
         return (
-            <label className="rl-sidebar-field">
+            <label className="rl-sidebar-field" aria-disabled={disabled || undefined}>
                 {label}
                 <input
                     type="number"
@@ -227,6 +244,7 @@ function ConfigField({
                     className="rl-sidebar-textarea"
                     rows={3}
                     value={String(value)}
+                    disabled={disabled}
                     onChange={(event) => update(event.target.value)}
                 />
             </label>
@@ -239,6 +257,7 @@ function ConfigField({
             <input
                 type={item.secret ? "password" : "text"}
                 value={String(value)}
+                disabled={disabled}
                 onChange={(event) => update(event.target.value)}
             />
         </label>
@@ -325,12 +344,17 @@ function FontPanel({
  * RuneLite's HotkeyButton: click, then press the key (with any modifiers) to bind it. Escape
  * cancels; Backspace or Delete clears it to "Not set".
  */
-function KeybindButton({ value, onChange }: { value: Keybind; onChange: (next: Keybind) => void }): JSX.Element {
+function KeybindButton({ value, onChange, disabled }: {
+    value: Keybind;
+    onChange: (next: Keybind) => void;
+    disabled: boolean;
+}): JSX.Element {
     const [listening, setListening] = useState(false);
     return (
         <button
             type="button"
             className="rl-sidebar-keybind"
+            disabled={disabled}
             onClick={() => setListening(true)}
             onBlur={() => setListening(false)}
             onKeyDown={(event) => {
@@ -358,20 +382,33 @@ export function ConfigPanel({
     descriptor,
     configManager,
     title,
+    locked = false,
 }: {
     descriptor: ConfigGroupDescriptor;
     configManager: ConfigManager;
     title?: string;
+    locked?: boolean;
 }): JSX.Element {
+    const sectionId = useId();
     const [, setVersion] = useState(0);
 
     useEffect(() => {
-        return configManager.addListener((event) => {
-            if (event.getGroup() === descriptor.group) setVersion((version) => version + 1);
+        const notify = () => setVersion((version) => version + 1);
+        const unsubscribeConfig = configManager.addListener((event) => {
+            if (event.getGroup() === descriptor.group) notify();
         });
+        const unsubscribeView = descriptor.subscribeView?.(notify);
+        return () => {
+            unsubscribeConfig();
+            unsubscribeView?.();
+        };
     }, [configManager, descriptor]);
 
-    const groups = useMemo(() => groupBySection(descriptor, orderItems(descriptor)), [descriptor]);
+    const orderedItems = useMemo(() => orderItems(descriptor), [descriptor]);
+    const groups = groupBySection(descriptor, orderedItems.filter(({ item }) => {
+        const condition = item.visibleWhen;
+        return !condition || readValue(descriptor, configManager, condition.property) === condition.value;
+    }));
     // Sections fold like RuneLite's: closed at first when `closedByDefault`.
     const [closed, setClosed] = useState<ReadonlySet<string>>(() => {
         const sections = Object.entries(descriptor.sections ?? {});
@@ -405,7 +442,7 @@ export function ConfigPanel({
         <div className="rl-config-panel">
             {title ? <div className="rl-sidebar-panel-title">{title}</div> : null}
             {groups.map((group, index) => (
-                <div key={group.id || `section-${index}`}>
+                <div key={group.id || `section-${index}`} className="rl-config-section">
                     {group.section ? (
                         <button
                             type="button"
@@ -414,22 +451,26 @@ export function ConfigPanel({
                                     ? "rl-config-section-title closed"
                                     : "rl-config-section-title"
                             }
+                            aria-controls={`${sectionId}-${index}`}
                             aria-expanded={!closed.has(group.id)}
                             onClick={() => toggleSection(group.id)}
                         >
                             {group.section.name}
                         </button>
                     ) : null}
-                    {(group.section && closed.has(group.id) ? [] : group.items).map((entry) => (
-                        <ConfigField
-                            key={entry.property}
-                            descriptor={descriptor}
-                            property={entry.property}
-                            item={entry.item}
-                            configManager={configManager}
-                            onOpenFont={setFontProperty}
-                        />
-                    ))}
+                    <div id={`${sectionId}-${index}`} className="rl-config-section-fields" hidden={closed.has(group.id)}>
+                        {(closed.has(group.id) ? [] : group.items).map((entry) => (
+                            <ConfigField
+                                key={entry.property}
+                                descriptor={descriptor}
+                                property={entry.property}
+                                item={entry.item}
+                                configManager={configManager}
+                                onOpenFont={setFontProperty}
+                                locked={locked}
+                            />
+                        ))}
+                    </div>
                 </div>
             ))}
             {groups.length === 0 ? (

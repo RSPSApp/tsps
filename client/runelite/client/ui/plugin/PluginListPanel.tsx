@@ -13,7 +13,8 @@ import { onConfigurationRequest, takePendingConfiguration } from "@runelite/clie
 /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
 const CLIENT_NAME = "RSPS.app";
 
-type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
+type View = { kind: "list" } | { kind: "client" }
+    | { kind: "plugin"; pluginClass: PluginClass; enableAfterDownload?: boolean };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
     if (!needle) return true;
@@ -52,10 +53,18 @@ export function PluginListPanel({
         setView({ kind: "plugin", pluginClass });
     }), []);
     const back = (): void => setView({ kind: "list" });
+    const toggle = (pluginClass: PluginClass, enabled: boolean): void => {
+        if (enabled && !pluginManager.canEnable(pluginClass)) {
+            setView({ kind: "plugin", pluginClass, enableAfterDownload: true });
+            return;
+        }
+        void pluginManager.setPluginEnabled(pluginClass, enabled);
+    };
 
     if (view.kind === "client") {
         return (
             <PluginConfigView
+                key="client"
                 name={CLIENT_NAME}
                 descriptor={RuneLiteConfig}
                 configManager={configManager}
@@ -65,13 +74,25 @@ export function PluginListPanel({
     }
     if (view.kind === "plugin" && view.pluginClass.config) {
         const { pluginClass } = view;
+        const { name, assetPackId, assetPack, requiresAssets } = pluginClass.descriptor;
         return (
             <PluginConfigView
-                name={pluginClass.descriptor.name}
+                key={`plugin:${pluginManager.keyOf(pluginClass)}`}
+                name={name}
                 descriptor={pluginClass.config!}
                 configManager={configManager}
                 onBack={back}
                 onReset={() => pluginManager.getPlugin(pluginClass)?.resetConfiguration()}
+                assetPackId={assetPackId}
+                assetPack={assetPack}
+                requiresAssets={requiresAssets}
+                checkAssetsReady={pluginClass.descriptor.assetsReady}
+                onAssetsDownloaded={view.enableAfterDownload || requiresAssets ? async () => {
+                    await pluginManager.setPluginEnabled(pluginClass, true);
+                    setView(current => current.kind === "plugin" && current.pluginClass === pluginClass
+                        ? { kind: "plugin", pluginClass } : current);
+                } : undefined}
+                onAssetsRemoved={requiresAssets ? () => pluginManager.setPluginEnabled(pluginClass, false) : undefined}
             />
         );
     }
@@ -146,7 +167,7 @@ export function PluginListPanel({
                         }
                         enabled={pluginManager.isEnabled(pluginClass)}
                         onToggle={pluginClass.descriptor.toggleable === false ? undefined : (enabled) =>
-                            void pluginManager.setPluginEnabled(pluginClass, enabled)
+                            toggle(pluginClass, enabled)
                         }
                         onOpenConfig={
                             pluginClass.config

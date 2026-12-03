@@ -247,3 +247,21 @@ button.rl-plugin-item-name {
     min-height: 0;
     padding: 4px 10px 10px;
 }
+.rl-plugin-assets {
+    margin: 8px;
+    padding: 10px;
+    border: 1px solid #55514b;
+    background: #252321;
+    color: #ddd;
+}
+.rl-plugin-assets p { margin: 8px 0; font-size: 12px; }
+.rl-plugin-assets progress { width: 100%; }
+.rl-plugin-assets-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.rl-plugin-cache-locked-notice {
+    margin: 8px 10px;
+    padding: 10px;
+    border: 1px solid var(--rl-orange);
+    color: var(--rl-orange);
+    line-height: 1.35;
+}

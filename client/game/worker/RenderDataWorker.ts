@@ -1,3 +1,6 @@
+import { createHdpsSceneryAppearance } from "../plugins/hdps/src/HdpsSceneryAppearance";
+import { createHdpsSceneryDecorations, createHdpsTitleScenery } from "../plugins/hdps/src/HdpsTitleScenery";
+import { createHdpsTerrainAppearance } from "../plugins/hdps/src/HdpsTerrainAppearance";
 import { SampledAnimationRegistry } from "../../custom/animations/SampledAnimationRegistry";
 import { WorkerInputUpdates } from "./WorkerInputUpdates";
 import { BuildSteps } from "../../common/utils/BuildSteps";
@@ -25,6 +28,7 @@ import { registerSerializer } from "threads";
 import { Transfer, expose } from "threads/worker";
 
 import { CacheSystem } from "../../rs/cache/CacheSystem";
+import { openPluginCaches } from "../../rs/cache/PluginCacheMount";
 import { ConfigType } from "../../rs/cache/ConfigType";
 import { IndexType } from "../../rs/cache/IndexType";
 import { Js5RangeClient } from "../../rs/cache/js5/Js5RangeClient";
@@ -206,7 +210,8 @@ async function initWorker(cache: LoadedCache, npcInstances: NpcInstance[]): Prom
         }
     }
 
-    const loaderFactory = getCacheLoaderFactory(cache.info, cacheSystem);
+    const pluginCaches = openPluginCaches(cache.pluginCaches);
+    const loaderFactory = getCacheLoaderFactory(cache.info, cacheSystem, cache.visualAssets, pluginCaches?.readFile);
     const underlayTypeLoader = loaderFactory.getUnderlayTypeLoader();
     const overlayTypeLoader = loaderFactory.getOverlayTypeLoader();
 
@@ -263,6 +268,10 @@ async function initWorker(cache: LoadedCache, npcInstances: NpcInstance[]): Prom
         locTypeLoader,
         locModelLoader,
         cache.xteas,
+        cache.visualAssets && pluginCaches ? createHdpsTerrainAppearance(cache.visualAssets, pluginCaches, loaderFactory) : undefined,
+        cache.visualAssets && pluginCaches ? createHdpsTitleScenery(cache.visualAssets, pluginCaches, loaderFactory) : undefined,
+        cache.visualAssets && pluginCaches ? createHdpsSceneryDecorations(cache.visualAssets, pluginCaches, loaderFactory) : undefined,
+        cache.visualAssets && pluginCaches ? createHdpsSceneryAppearance(cache.visualAssets, pluginCaches, loaderFactory) : undefined,
     );
 
     const minimapImageRenderer = new MinimapImageRenderer(
@@ -430,7 +439,13 @@ const worker = {
             const mapInput = input as { mapProfileEnabled?: boolean; mapX?: number; mapY?: number };
             const sdInput = input as SdMapLoaderInput;
             // Built map squares are kept in IndexedDB; see MapSquareCache for what is keyed.
-            const cacheable = dataLoader.__type === "sdMapDataLoader" && isCacheable(sdInput);
+            const visualAssetKey = workerState.cache.visualAssets?.contentHash;
+            const visual = workerState.cache.visualAssets;
+            const hasVisualGeometry = !!(visual && (visual.models.length || visual.sequences.length || visual.textures.length ||
+                visual.objects?.length || visual.kits?.length || visual.npcs?.length || visual.underlays?.length || visual.overlays?.length));
+            // Older local packs without a content identity cannot share base-game geometry.
+            const cacheable = dataLoader.__type === "sdMapDataLoader" && isCacheable(sdInput) &&
+                (!hasVisualGeometry || !!visualAssetKey);
             let key = "";
             let squareNpcs: NpcInstance[] = [];
             if (cacheable) {
@@ -443,7 +458,7 @@ const worker = {
                 const npcsHash = sdInput.loadNpcs
                     ? fnv(JSON.stringify([...new Set(squareNpcs.map((npc) => npc.typeId))].sort((a, b) => a - b)))
                     : "";
-                key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey());
+                key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey(), visualAssetKey);
                 const hit = await readSquare(key);
                 build.check();
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);

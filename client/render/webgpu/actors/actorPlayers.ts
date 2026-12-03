@@ -113,7 +113,7 @@ export class PlayerPoseGeometry {
         private readonly updateTextureArray: (textures: Map<number, Int32Array>) => void,
     ) {
         const textureLoader = client.textureLoader as TextureLoader;
-        // smoothActor=true -> ACTOR_VERTEX_STRIDE (20-byte) vertices, the layout the WebGL
+        // smoothActor=true uses the shared actor stride, the layout the WebGL
         // player CPU path and the WebGPU player pipeline use.
         this.opaqueSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);
         this.alphaSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);

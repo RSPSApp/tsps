@@ -215,7 +215,17 @@ type LinkedProgram = Program & {
  * adds, like 117 HD on toggle, calls this). Every draw call holds its Program object, so the
  * objects stay and only their GL programs are swapped.
  */
+const sceneRebuilds = new WeakMap<WebGLOsrsRendererHost, Promise<void>>();
+
 export async function rebuildScenePrograms(host: WebGLOsrsRendererHost): Promise<void> {
+    const pending = sceneRebuilds.get(host);
+    if (pending) return pending;
+    const rebuild = rebuildSceneProgramsOnce(host);
+    sceneRebuilds.set(host, rebuild);
+    try { await rebuild; } finally { sceneRebuilds.delete(host); }
+}
+
+async function rebuildSceneProgramsOnce(host: WebGLOsrsRendererHost): Promise<void> {
         const targets = [
             host.mainProgram, host.mainAlphaProgram, host.npcProgram, host.npcProgramOpaque,
             host.projectileProgram, host.projectileProgramOpaque, host.playerProgram, host.playerProgramOpaque,

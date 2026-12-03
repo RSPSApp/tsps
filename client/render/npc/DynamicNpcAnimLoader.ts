@@ -58,6 +58,8 @@ export function npcAppearanceKey(type: NpcType): string {
 const CACHE_CONFIG = {
     /** Cap dynamic current-frame geometry cache to a bounded CPU budget. */
     MAX_GEOMETRY_BYTES: 16 * 1024 * 1024,
+    MAX_WORKING_SET_BYTES: 128 * 1024 * 1024,
+    EVICTION_HISTORY: 4096,
 } as const;
 
 export class DynamicNpcAnimLoader {
@@ -67,6 +69,8 @@ export class DynamicNpcAnimLoader {
     private seqMetaCache = new Map<string, DynamicNpcSequenceMeta>();
     private geomCache = new Map<string, DynamicNpcFrameGeometry>();
     private geomCacheBytes = 0;
+    private geomCacheBudget = CACHE_CONFIG.MAX_GEOMETRY_BYTES;
+    private readonly evictedGeometryKeys = new Set<string>();
     private geometryTypes = new Map<string, number>();
     private nextGeometryTypeId = 0;
     private geometryTypeCache = new WeakMap<NpcType, number>();
@@ -153,6 +157,12 @@ export class DynamicNpcAnimLoader {
     }
 
     adoptGeometry(geometry: DynamicNpcFrameGeometry): void {
+        // A recurring animation whose working set exceeds the initial budget
+        // otherwise rebuilds the same mesh on every loop. Grow only on measured
+        // eviction/rebuild cycles, retaining an absolute bound and exact poses.
+        if (this.evictedGeometryKeys.delete(geometry.key)) {
+            this.geomCacheBudget = Math.min(CACHE_CONFIG.MAX_WORKING_SET_BYTES, this.geomCacheBudget * 2);
+        }
         this.geomCacheBytes -= this.geomCache.get(geometry.key)?.approxBytes ?? 0;
         this.geomCache.set(geometry.key, geometry);
         this.geomCacheBytes += geometry.approxBytes;
@@ -411,9 +421,7 @@ export class DynamicNpcAnimLoader {
                 alpha.indices.byteLength,
         };
 
-        this.geomCache.set(key, entry);
-        this.geomCacheBytes += entry.approxBytes;
-        this.evictGeometryEntriesIfNeeded();
+        this.adoptGeometry(entry);
         return entry;
     }
 
@@ -424,6 +432,8 @@ export class DynamicNpcAnimLoader {
         this.seqMetaCache.clear();
         this.geomCache.clear();
         this.geomCacheBytes = 0;
+        this.geomCacheBudget = CACHE_CONFIG.MAX_GEOMETRY_BYTES;
+        this.evictedGeometryKeys.clear();
         this.geometryTypes.clear();
         this.geometryTypeCache = new WeakMap();
         this.opaqueSceneBuf = undefined;
@@ -434,12 +444,14 @@ export class DynamicNpcAnimLoader {
         sequenceMetaEntries: number;
         geometryEntries: number;
         geometryBytes: number;
+        geometryBudgetBytes: number;
         topEntries: Array<{ key: string; approxBytes: number }>;
     } {
         return {
             sequenceMetaEntries: this.seqMetaCache.size,
             geometryEntries: this.geomCache.size,
             geometryBytes: this.geomCacheBytes,
+            geometryBudgetBytes: this.geomCacheBudget,
             topEntries: Array.from(this.geomCache.values())
                 .sort((a, b) => b.approxBytes - a.approxBytes || a.key.localeCompare(b.key))
                 .slice(0, 8)
@@ -556,13 +568,17 @@ export class DynamicNpcAnimLoader {
     }
 
     private evictGeometryEntriesIfNeeded(): void {
-        while (this.geomCacheBytes > CACHE_CONFIG.MAX_GEOMETRY_BYTES && this.geomCache.size > 1) {
+        while (this.geomCacheBytes > this.geomCacheBudget && this.geomCache.size > 1) {
             const oldestKey = this.geomCache.keys().next().value as string | undefined;
             if (!oldestKey) {
                 break;
             }
             const oldest = this.geomCache.get(oldestKey);
             this.geomCache.delete(oldestKey);
+            this.evictedGeometryKeys.add(oldestKey);
+            if (this.evictedGeometryKeys.size > CACHE_CONFIG.EVICTION_HISTORY) {
+                this.evictedGeometryKeys.delete(this.evictedGeometryKeys.values().next().value!);
+            }
             if (!oldest) {
                 continue;
             }

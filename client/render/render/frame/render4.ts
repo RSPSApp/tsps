@@ -306,7 +306,8 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                                 : undefined;
 
                         if (dynamicMeta) {
-                            const geometry = host.dynamicNpcAnimLoader?.getFrameGeometry(
+                            const geometry = host.npcPoseRenderer?.resolve([npcTypeId, renderSeqId | 0, frameId, overlaySeqId | 0, overlayFrameId | 0]) ??
+                                host.dynamicNpcAnimLoader?.getFrameGeometry(
                                 npcTypeId,
                                 renderSeqId | 0,
                                 frameId,
@@ -447,8 +448,11 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
             ) {
                 continue;
             }
-            const geometry = entry.cosmetic
-                ? host.dynamicNpcAnimLoader?.getFrameGeometry(entry.cosmetic.typeId, entry.cosmetic.seqId, entry.cosmetic.frameId)
+            const cosmetic = entry.cosmetic;
+            const geometry = cosmetic
+                ? host.npcPoseRenderer?.resolve([cosmetic.typeId, cosmetic.seqId, cosmetic.frameId]) ??
+                    host.dynamicNpcAnimLoader?.getFrameGeometry(cosmetic.typeId, cosmetic.seqId, cosmetic.frameId) ??
+                    host.dynamicNpcAnimLoader?.getBaseGeometry(cosmetic.typeId)
                 : host.resolveUnbatchedNpcGeometry(entry.ecsId);
             if (!geometry) continue;
             dynamicNpcs.push({

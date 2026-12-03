@@ -408,7 +408,17 @@ export class GroundItemMeshes {
             format: "r8uint",
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
         });
-        this.ownedTextures.set(mapId, [heightTexture, waterTexture, groundMaterialTexture]);
+        const waterColumnsTexture = device.createTexture({
+            label: "webgpu ground item water columns placeholder",
+            size: [1, 1],
+            format: "rgba32float",
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+        });
+        const terrainShadowTexture = device.createTexture({
+            label: "webgpu ground item terrain shadow placeholder", size: [1, 1],
+            format: "r8unorm", usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+        });
+        this.ownedTextures.set(mapId, [heightTexture, waterTexture, groundMaterialTexture, waterColumnsTexture, terrainShadowTexture]);
 
         const createBatch = (
             modelInfoData: Uint16Array,
@@ -442,6 +452,8 @@ export class GroundItemMeshes {
                         binding: MAP_TEXTURE_BINDINGS.groundMaterial,
                         resource: groundMaterialTexture.createView({ dimension: "2d-array" }),
                     },
+                    { binding: MAP_TEXTURE_BINDINGS.waterColumns, resource: waterColumnsTexture.createView() },
+                    { binding: MAP_TEXTURE_BINDINGS.terrainShadow, resource: terrainShadowTexture.createView() },
                 ],
             });
             return { vertexBuffer, indexBuffer, modelInfoTexture: texture, bindGroup, ranges };

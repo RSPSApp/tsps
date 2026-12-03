@@ -23,6 +23,12 @@ import {
 // normalise them before comparing them with ModelData.faceColors.
 const asUnsignedHsl = (color: number): number => color & 0xffff;
 
+/** Native player assembly distinguishes optional source versions, not decoder formats. */
+function nativeComponentVersion(models: readonly ModelData[]): number | undefined {
+    if (!models.length || models.some(model => !model.faceDepthPriorities)) return undefined;
+    return models.reduce((version, model) => Math.max(version, model.sourceVersion), -1);
+}
+
 const compositionSlotToKitPart: Record<number, number> = {
     4: 2,
     6: 3,
@@ -93,6 +99,10 @@ export class PlayerModelLoader {
         readonly textureLoader: TextureLoader,
     ) {}
 
+    private loadWearable(id: number): ObjType {
+        return this.objTypeLoader.loadWearable?.(id) ?? this.objTypeLoader.load(id);
+    }
+
     buildStaticModel(
         appearance: PlayerAppearance,
         extraObjTypes?: ObjType[],
@@ -110,6 +120,7 @@ export class PlayerModelLoader {
     ): Model | undefined {
         const missesBefore = this.modelLoader.missCount ?? 0;
         const modelDatas: ModelData[] = [];
+        const compositionComponents: ModelData[][] = [];
         // null = keep the model's own per-face priorities (only the torso uses these; its
         // overlay/pocket faces carry higher priorities than the shirt and must win on ties).
         const modelRenderLayers: (number | null)[] = [];
@@ -123,6 +134,7 @@ export class PlayerModelLoader {
             try {
                 const kit = this.idkTypeLoader.load(kitId) as any;
                 const ids: number[] = kit.modelIds ?? [];
+                const component: ModelData[] = [];
                 for (let i = 0; i < ids.length; i++) {
                     const md = this.modelLoader.getModel(ids[i]);
                     if (!md) continue;
@@ -138,10 +150,12 @@ export class PlayerModelLoader {
                         }
                     }
                     modelDatas.push(md);
+                    component.push(md);
                     modelRenderLayers.push(
                         part === 2 ? null : part === 5 || part === 6 ? LEGS_RENDER_LAYER : 7,
                     );
                 }
+                if (component.length) compositionComponents.push(component);
             } catch {}
         }
 
@@ -150,6 +164,7 @@ export class PlayerModelLoader {
             const isFemale = appearance.gender === (1 as any);
             for (let objIndex = 0; objIndex < extraObjTypes.length; objIndex++) {
                 const obj = extraObjTypes[objIndex];
+                const component: ModelData[] = [];
                 const renderLayer = extraRenderLayers?.[objIndex] ?? 0;
                 const ids: number[] = [];
                 const wearModel0 = isFemale ? obj.femaleModel : obj.maleModel;
@@ -196,8 +211,16 @@ export class PlayerModelLoader {
                         capeModels.add(modelDatas.length);
                     }
                     modelDatas.push(md);
+                    component.push(md);
                     modelRenderLayers.push(renderLayer);
                 }
+                // HDOS hP.d aligns legacy subparts inside a versioned wearable.
+                // The completed item keeps the highest source version for the
+                // separate player-composition compatibility step below.
+                if ((nativeComponentVersion(component) ?? -1) >= 0) {
+                    for (const model of component) if (model.sourceVersion < 0) model.translate(0, -6, 0);
+                }
+                if (component.length) compositionComponents.push(component);
             }
         }
 
@@ -210,6 +233,16 @@ export class PlayerModelLoader {
             return undefined;
         }
 
+        // HDOS BT.U / FI4.g align versioned components by six units only when
+        // the appearance mixes legacy and versioned native coordinate systems.
+        // This runs before welding and skinning so shared joints remain shared.
+        const nativeComponents = compositionComponents.map(models => ({ models, version: nativeComponentVersion(models) }));
+        if (nativeComponents.some(component => component.version === -1) &&
+            nativeComponents.some(component => component.version !== undefined && component.version >= 0)) {
+            for (const { models, version } of nativeComponents) {
+                if (version !== undefined && version >= 0) for (const model of models) model.translate(0, 6, 0);
+            }
+        }
         const merged = ModelData.merge(modelDatas, modelDatas.length);
         // PlayerComposition body color recolors (hair/torso/legs/feet/skin) run on the merged
         // model, as in PlayerComposition.getModel, so worn items' bare skin (the default skin
@@ -231,7 +264,7 @@ export class PlayerModelLoader {
                 );
             }
         }
-        const model = merged.light(this.textureLoader, 64, 850, -30, -50, -30);
+        const model = merged.light(this.textureLoader, 64, 850, -30, -50, -30, this.modelLoader.nativeActorLighting);
         model.faceRenderLayers = new Uint8Array(merged.faceCount);
         // Default every face to the priority it came out of the cache with, then override the
         // parts/equipment that use an explicit render layer. The torso keeps its cache
@@ -279,6 +312,11 @@ export class PlayerModelLoader {
             } else if (layer !== null) model.faceRenderLayers.fill(layer, faceOffset, faceEnd);
             faceOffset = faceEnd;
         }
+        // Imported meshes can supply their own projection-depth order. Keep it
+        // through composition instead of assigning an equipment-wide layer.
+        if (model.faceDepthPriorities) for (let face = 0; face < model.faceCount; face++) {
+            if (model.faceDepthPriorities[face] >= 0) model.faceRenderLayers[face] = model.faceDepthPriorities[face];
+        }
         // do not baseline-align the merged player model (PlayerComposition.getModel
         // returns the lit model without translating it to force bottomY=0). Widget modelOffsetY
         // and modelZoom handle framing for UI renders.
@@ -321,7 +359,7 @@ export class PlayerModelLoader {
             if (typeof itemId !== "number" || itemId < 0) continue;
             let obj: ObjType | undefined;
             try {
-                obj = this.objTypeLoader.load(itemId);
+                obj = this.loadWearable(itemId);
             } catch {}
             const metaSlot = deriveEquipSlotFromParams(obj) ?? (slot as EquipmentSlot);
             if (metaSlot !== undefined) equippedSlots.add(metaSlot);
@@ -345,7 +383,7 @@ export class PlayerModelLoader {
         for(const [compositionSlot,itemId] of appearance.compositionItems) {
             const part=({6:3,8:0,11:1} as Record<number,number>)[compositionSlot];
             if(part!==undefined)kits[part]=-1;
-            extras.push({obj:this.objTypeLoader.load(itemId),slot:EquipmentSlot.HEAD2,compositionSlot});
+            extras.push({obj:this.loadWearable(itemId),slot:EquipmentSlot.HEAD2,compositionSlot});
         }
         if (equippedItemIdsBySlot && equippedItemIdsBySlot.length > 0) {
             // Walk the equipped items and apply coverage/suppression based on metadata when available
@@ -354,7 +392,7 @@ export class PlayerModelLoader {
                 if (id == null || id < 0) continue;
                 let obj: ObjType | undefined;
                 try {
-                    obj = this.objTypeLoader.load(id);
+                    obj = this.loadWearable(id);
                 } catch {}
                 if (!obj) continue;
 
@@ -435,7 +473,7 @@ export class PlayerModelLoader {
             const itemId = armAppearance.equip[slot] ?? -1;
             if (itemId < 0) continue;
             try {
-                const obj = this.objTypeLoader.load(itemId);
+                const obj = this.loadWearable(itemId);
                 if (obj) extras.push({ obj, slot });
             } catch {}
         }

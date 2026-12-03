@@ -79,6 +79,8 @@ function fakeNpc(id, x, y) {
     getMovementQueue: () => ({ reset() { npc.stops = (npc.stops ?? 0) + 1; } }),
     getSize: () => definition.getSize?.() ?? 1,
     getDefinition: () => definition,
+    setCombatOverride: (o) => { npc.override = o; },
+    setMaxHitpoints: (hp) => { npc.maxHp = hp; },
     getHitpoints: () => npc.hp,
     setHitpoints: (hp) => { npc.hp = hp; },
     heal: (amount) => { npc.heals.push(amount); npc.hp += amount; },
@@ -830,4 +832,36 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:30</col>. JalTok-Jads killed: <col=ff0000>0</col>. Personal best: <col=ff0000>7</col>');
   const board = Scoreboard.text(player);
   assert.match(board, /TzHaar-Ket-Rak's Infinite Challenge<br><br>Personal Best Kills: 7<br>Global Best Kills: [\d,]+<br><br>Personal Deaths: 3<br>Global Deaths: [\d,]+$/);
+});
+
+test('the Leagues-only Challenge: offered to a league character after the Sixth, six Unbound Jads, completion 8', () => {
+  const player = fakePlayer({ zuk: true });
+  assert.equal(Challenge.refusal(player, Common.SPECIAL), 'needPrevious');
+  player.attributes[Common.completionsAttribute(Common.SIX)] = 1;
+  assert.equal(Challenge.refusal(player, Common.SPECIAL), null);
+  Dialogue.openMenu(player);
+  assert.ok(!player.scripts.at(-1)[3].includes('League-only'), 'not outside a league');
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
+  try {
+    Dialogue.openMenu(player);
+  } finally {
+    Common.api.emitCustomEvent = emit;
+  }
+  assert.equal(player.scripts.at(-1)[3].split('|')[7], "TzHarr-Ket-Rak's League-only Challenge");
+  Dialogue.chooseOption({ player, groupId: Common.ids.menu, childId: 3, slot: 7, handled: false });
+  assert.equal(Challenge.challengeOf(player).number, Common.SPECIAL);
+  Challenge.end(player);
+  tasks = [];
+  const challenge = begin(player, Common.SPECIAL);
+  assert.equal(challenge.jads.length, 6);
+  assert.equal(challenge.jads[0].npc.hp, 700);
+  player.messages = [];
+  events.length = 0;
+  for (const { npc } of challenge.jads) npc.hp = 0;
+  tick(challenge);
+  assert.equal(player.messages[0], "Your completion count for TzHaar-Ket-Rak's League-Only Challenge is: <col=ff0000>1</col>.");
+  assert.deepEqual(events.filter(([name]) => name === 'tzhaar-ket-rak:challenge-completed').map(([, e]) => e.number), [8]);
+  assert.equal(challenge.result.tokkul, Common.data.rewards[5]);
+  Challenge.end(player);
 });

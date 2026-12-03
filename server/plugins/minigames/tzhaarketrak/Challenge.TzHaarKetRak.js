@@ -83,6 +83,14 @@ class Challenge {
     if (!npc) return;
     npc.__skipDefaultRespawn = true;
     npc.__tkrChallenge = this;
+    if (this.number === Common.SPECIAL) {
+      // ponytail: still named JalTok-Jad; live renames it "Unbound JalTok-Jad" (no NPC name override here).
+      const { hitpoints, stats, maxHit } = Common.data.special;
+      const base = npc.getDefinition().getStats();
+      npc.setCombatOverride({ stats: [...stats, ...base.slice(stats.length)], maxHit });
+      npc.setMaxHitpoints(hitpoints);
+      npc.setHitpoints(hitpoints);
+    }
     this.spawned.push(npc);
     this.area.add(npc);
     npc.getCombat().setAttackDelay(attackDelay);
@@ -133,7 +141,7 @@ class Challenge {
     const { core, data } = Common;
     const { npc: jad } = entry;
     entry.healers = entry.healers.filter((healer) => healer.getHitpoints() > 0 && healer.isRegistered());
-    const max = jad.getDefinition().getHitpoints();
+    const max = jad.getMaxHitpoints?.() ?? jad.getDefinition().getHitpoints();
     if (!entry.called && jad.getHitpoints() <= max / 2) {
       entry.called = true;
       this.spawnHealers(entry);
@@ -337,7 +345,8 @@ function fail(player, { logout = false, died = false } = {}) {
 
 /** Why the player can't take on challenge n (the Infinite Challenge, 7, needs the Sixth), or null. */
 function refusal(player, number) {
-  if (number > 1 && Common.completions(player, number - 1) === 0) return "needPrevious";
+  const previous = number === Common.SPECIAL ? Common.SIX : number - 1;
+  if (number > 1 && Common.completions(player, previous) === 0) return "needPrevious";
   if (number >= Common.data.infernoChallenge && !Common.defeatedZuk(player)) return "needZuk";
   return null;
 }

@@ -2074,7 +2074,7 @@
       "unverified": "the slip back down that the Wiki transcript mentions (no capture, no rate)",
       "note": "rsprox capture 3 (the rock at 2910,3686); the Wiki's Troll Stronghold transcript, \"Climbing the rocks north of the Death Plateau\"",
       "script": "trollheimRockStep",
-      "params": {"alongY":[[2856,3611],[2834,3628]],"delay":30,"speed":[30,94]}
+      "params": {"alongY":[[2856,3611],[2834,3628]],"delay":30,"speed":[30,94],"ticks":4}
     },
     {
       "name": "Rocks (Trollheim advanced)",

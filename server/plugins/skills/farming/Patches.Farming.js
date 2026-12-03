@@ -1259,7 +1259,8 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch, vines included.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED", "SPIRIT_TREE",
+    "FRUIT_TREE", "CALQUAT", "CELASTRUS"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
 const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);
@@ -1284,10 +1285,15 @@ function cancelAuto(player, patch) {
     if (!pending.size) AUTO_PENDING.delete(player);
 }
 
-function autoEnabled(player) {
+/** Whether content harvests this player's crops at all (a league relic), switched off or not. */
+function autoOffered(player) {
     const request = { player, enabled: false };
     core.PluginManager.emitCustomEvent("farming:auto-harvest-rules", request);
     return request.enabled === true;
+}
+
+function autoEnabled(player) {
+    return autoOffered(player) && farmFor(player).autoHarvestOff !== true;
 }
 
 function syncAutomaticPatch(player, patch) {
@@ -1300,7 +1306,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     if (!AUTO_TYPES.has(crop?.type) || WORK.get(player)?.patch === patch
         || !tracked.has(player) || AUTO_DISCONNECTED.has(player) || !autoEnabled(player)
         || farmFor(player) !== farm || farm.patches[key] !== state || state.status !== "grown" || state.lives !== expectedLives
-        || state.compost !== autoTreatment(crop) || crop.produce <= 0
+        || state.compost !== autoTreatment(crop) || (crop.produce <= 0 && crop.type !== "SPIRIT_TREE")
         || !Vault.eligible(crop.seed) || Vault.held(farm, crop.seed) < crop.seedCount) {
         cancelAuto(player, patch);
         return;
@@ -1316,6 +1322,14 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         }
         const level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
         const attas = Model.activeAnima(farm, Date.now()) === "ATTAS";
+        // Wiki (Overgrown): "Spirit trees will be automatically replanted if seeds are available." Nothing is picked.
+        // Harvesting it yourself is its health check, so the cycle pays that XP.
+        if (crop.type === "SPIRIT_TREE") {
+            credited = true;
+            if (crop.check && !state.checked) { state.checked = true; award(player, crop.check, patch); }
+            state.lives = 0;
+            break;
+        }
         const tab = player.getBank(core.Bank.getTabForItem(player, crop.produce));
         // Wiki (Overgrown): "The Belladonna patch will be replanted, but not yield Nightshade."
         if (crop.type === "BELLADONNA") {
@@ -1659,5 +1673,5 @@ function attach(api) {
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });
 }
 
-Object.assign(module.exports, { queryPatches, findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, attach, tick: farmingTick, retrievalItems, startBinWork,
+Object.assign(module.exports, { queryPatches, findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, autoOffered, attach, tick: farmingTick, retrievalItems, startBinWork,
     startClear, after, spam, sound, awardPendingPlantExperience });

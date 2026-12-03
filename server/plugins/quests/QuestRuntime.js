@@ -593,10 +593,12 @@ function registerQuestWidgets(api) {
   // Overview close / "Show on Map".
   api.onInterfaceActionButton([OVERVIEW_CLOSE], (event) => event.player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID));
   api.onInterfaceActionButton([OVERVIEW_CONTENT_INNER], showStartOnMap);
-  // Completion scroll close.
-  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) =>
-    event.player.getPacketSender().sendInterfaceRemoval()
-  );
+  // Completion scroll close. A quest with something to say once the scroll is gone (Lady
+  // Shauna's last line) listens for quest:completed-scroll-closed.
+  api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
+    event.player.getPacketSender().sendInterfaceRemoval();
+    api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player });
+  });
   // SideJournalDefaults asks for the list when it mounts the quest tab.
   api.onCustomEvent("quest:list-refresh", ({ player }) => refreshQuestList(player, true));
   api.onPlayerLevelUp?.(refreshQuestRequirements);

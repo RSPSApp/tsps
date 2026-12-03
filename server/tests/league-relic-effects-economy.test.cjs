@@ -728,8 +728,32 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
-for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
-  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"]]) {
+test("Overgrown: a grown spirit tree is replanted from the vault Spirit seed with ultracompost (Wiki: Overgrown)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "SPIRIT_TREE");
+  assert.ok(patch, "a spirit tree patch");
+  const { player, state } = onlineFarmer(t, "autospirit", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Spirit seed"), crop = Data.CROPS.get("SPIRIT_TREE");
+  depositSeeds(player, seed, 3);
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), key = Data.patchKey(patch), held = farm.vault[seed];
+  Object.assign(state, { crop: "SPIRIT_TREE", status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+  const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
+  Patches.advanceTime({ player, ms: 24 * 60 * 60 * 1000, handledBy: [] });
+  const next = farm.patches[key];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "SPIRIT_TREE");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
+  assert.ok(farm.vault[seed] <= held && farm.vault[seed] >= held - 1, "one seed from the vault (the relic may keep it)");
+});
+
+// A tree is planted by hand as a sapling, but the vault holds (and the relic replants from) the crop's seed.
+for (const [type, seedName, produceName, cropKey] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"],
+  ["FRUIT_TREE", "Apple tree seed", "Cooking apple", "APPLE"], ["CALQUAT", "Calquat tree seed", "Calquat fruit", "CALQUAT"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
     mockScenery(t);
     // The first three picks roll to keep their life, which only a variable-yield crop can.
@@ -744,7 +768,7 @@ for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberri
     farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
       itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
     for (let i = 0; i < 2; i++) Patches.tick();
-    plant(player, patch, seed);
+    plant(player, patch, cropKey ? Data.CROPS.get(cropKey).sapling : seed);
     assert.equal(state.status, "growing", "manual seed planting completed");
     const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
     const xp = player.getSkillManager().getExperience(Skill.FARMING);
@@ -792,6 +816,20 @@ test("Overgrown: a vine patch with saltpetre is harvested into the bank and repl
   assert.equal(amount(player, saltpetre) + bankAmount(player, saltpetre), 0, "no saltpetre taken from the bank or the pack");
   assert.deepEqual(awardCalls, [[Skill.FARMING, crop.check], ...[...Array(banked)].map(() => [Skill.FARMING, crop.harvest]), [Skill.FARMING, crop.plant]],
     "the health check once, one harvest award per grape banked, and the pending planting XP");
+});
+
+test("Overgrown: a tool leprechaun switches automatic harvesting off and on (Wiki)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const { player, state, herb, farm } = onlineHerb(t, "autooff", OVERGROWN, 1);
+  const npc = { getLocation: () => player.getLocation() };
+  require("../plugins/skills/farming/Services.Farming").farmingNpc({ player, npc, clickType: 1, definition: { getName: () => "Tool Leprechaun", getActions: () => ["Talk-to"] } });
+  farmingOptionHandler({ player, buttonId: core.OptionDialogue.OPTIONS_WIDGET_ID, action: 2, slot: -1 });
+  assert.equal(player.messages.at(-1), "Automatic harvesting is now off.");
+  matureHerb(player);
+  assert.equal(bankAmount(player, herb), 0, "nothing harvested");
+  assert.equal(state.status, "grown");
+  assert.equal(farm.autoHarvestOff, true);
 });
 
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {

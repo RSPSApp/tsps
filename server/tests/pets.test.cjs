@@ -651,6 +651,24 @@ test("feeding resets hunger and milk reverts a hell-kitten to its colour", () =>
   assert.equal(player.messages.at(-1), "Your cat returns to its original colour.");
 });
 
+for (const interrupt of ["walk", "logout", "pickup", "repeat"]) test(`milk reversion commits before delayed dialogue interrupted by ${interrupt}`, () => {
+  const player = createPlayer(), hellNpc = createPetNpc(player, 5597);
+  player.setAttribute("pets:current", hellNpc);
+  Pets.__internals.trackCatFollower(player, hellNpc, Pets.__internals.PET_BY_ID.get(5597));
+  player.setAttribute("pets:cat", { stage: "hellkitten", colour: 2, growth: 3, hungerAt: 0, attentionAt: 0 });
+  player.inventory.push(ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.BUCKET_OF_MILK);
+  Pets.__internals.handleItemOnCat({ player, target: hellNpc, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  assert.equal(player.getAttribute("pets:cat").stage, "kitten");
+  assert.equal(player.getAttribute("pets:current").getId(), 5593);
+  if (interrupt === "walk") player.setLocation(new Location(5, 5, 0));
+  if (interrupt === "logout") player.isRegistered = () => false;
+  if (interrupt === "pickup") player.setAttribute("pets:current", null);
+  if (interrupt === "repeat") Pets.__internals.handleItemOnCat({ player, target: hellNpc, itemId: ItemIdentifiers.BUCKET_OF_MILK });
+  advance(3);
+  assert.equal(player.getAttribute("pets:cat").stage, "kitten");
+  assert.deepEqual(player.inventory, [ItemIdentifiers.BUCKET_OF_MILK, ItemIdentifiers.BUCKET]);
+});
+
 test("milk on an adult hell-cat only transforms it, without the kitten's lap line or purr", () => {
   const player = createPlayer();
   const hellcat = createPetNpc(player, 1625);
@@ -713,6 +731,11 @@ test("a kitten's wool reaction stops when the player walks away, logs out or los
     Pets.__internals.handleItemOnCat({ player, target: npc, itemId: ItemIdentifiers.BALL_OF_WOOL });
     return { player, npc };
   };
+
+  const control = useWool();
+  advance(2);
+  assert.deepEqual(control.npc.chats, ["Purr!"], "the uninterrupted reaction plays");
+  control.player.isRegistered = () => false;
 
   const walked = useWool();
   advance(1);

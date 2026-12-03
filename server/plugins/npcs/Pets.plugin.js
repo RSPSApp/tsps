@@ -1480,14 +1480,13 @@ function startWoolLine(player) {
     new DialogueChainBuilder().add(new PlayerDialogue(0, CAT_WOOL_LINE, CAT_ITEM_LINE_HEAD)));
 }
 
-/** Reverts a hell-kitten to its original colour and purrs on the replacement, not the removed NPC. */
+/** Commit the colour and follower together with milk consumption. */
 function revertHellKitten(player, npc, state) {
   const baseStage = CAT_BASE_OF[state.stage];
   const { npcId, itemId: baseItemId } = stagePetIds(baseStage, state.colour);
   state.stage = baseStage;
   setCatState(player, state);
   replaceFollowerNpc(player, npc, npcId, baseItemId);
-  kittenPurr(player, player.getAttribute(CURRENT_PET_ATTRIBUTE), CAT_MILK_PURR);
 }
 
 function handleItemOnCat(event) {
@@ -1521,12 +1520,13 @@ function handleItemOnCat(event) {
       event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
       player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
-      // The lap and purr are the kitten's (Transcript:Kitten); the reversion follows them.
-      CatInteract.playItemResponse(player, npc, [{
+      revertHellKitten(player, npc, state);
+      const reverted = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+      CatInteract.playItemResponse(player, reverted, [{
         at: 1,
         run: () => {
           player.sendMessage(CAT_LAP);
-          revertHellKitten(player, npc, state);
+          kittenPurr(player, reverted, CAT_MILK_PURR);
           player.sendMessage("Your cat returns to its original colour.");
         },
       }]);

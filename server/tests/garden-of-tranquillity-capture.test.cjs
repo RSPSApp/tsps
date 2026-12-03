@@ -435,12 +435,41 @@ test('an old save\'s rosebush at 4 from picking Edgeville seeds is an empty patc
   assert.equal(garden().vget(f.p, 979), 0);
 });
 
-test('Inspect on a plantpot: Queen Ellamaria\'s line, from where the player stands (tick 5916)', async (t) => {
-  const f = fixture(t, [3229, 3485, 0]);
+for (const [id, x, y, line, tick] of [
+  [9197, 3229, 3486, 'I want you to grow pink orchids there.', 5916],
+  [9198, 3231, 3486, 'I want you to grow yellow orchids there.', 5924],
+  [9232, 3227, 3483, 'I want you to grow Burthorpe Vine there.', 5942],
+  [9223, 3232, 3483, 'I want you to grow snowdrops there.', 5979],
+  [9209, 3229, 3474, 'I want you to grow a White Tree there.', 6034],
+  [9165, 3226, 3477, 'I want you to grow delphiniums there.', 6091],
+  [9176, 3227, 3472, 'I want you to grow a pink rosebush there.', 6104],
+  [9175, 3229, 3472, 'I want you to grow a red rosebush there.', 6133],
+  [9174, 3232, 3472, 'I want you to grow a white rosebush there.', 6177],
+]) {
+  test(`Inspect on patch ${id}: Queen Ellamaria's line, from where the player stands (tick ${tick})`, async (t) => {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    await f.clickLoc(id, x, y, 2);
+    const lines = await f.talk();
+    assert.deepEqual(lines, [['npc', npcId('queen_ellamaria'), line]]);
+  });
+}
+
+test('the sapling in the White Tree patch: human_dig and digspade, a tick later 985 = 4, the spam line and the pot back (ticks 6061-6063)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
   setStage(f, 40);
-  await f.clickLoc(9197, 3229, 3486, 2);
-  const lines = await f.talk();
-  assert.deepEqual(lines[0], ['npc', npcId('queen_ellamaria'), 'I want you to grow pink orchids there.']);
+  garden().vset(f.p, 985, 3);
+  f.p.getInventory().add(new core.Item(6464, 1));
+  await f.useOnLoc(6464, 9209, 3229, 3474);
+  let dug;
+  for (let i = 0; i < 4 && dug === undefined; i++) { f.step(); dug = animsSince(f, 0).find(([, id]) => id === 830)?.[0]; }
+  assert.ok(dug !== undefined, 'human_dig');
+  f.step(3);
+  assert.ok(f.since(dug).some((e) => e[1] === 'sendSound' && e[2] === 1470 && e[0] === dug), 'digspade with the dig');
+  assert.deepEqual(f.varbitLog(985, dug).map(([tick, value]) => [tick - dug, value]), [[1, 4]]);
+  assert.deepEqual(f.spam(dug), ['You plant the plantpot in the white tree patch.']);
+  assert.equal(f.amount(6464), 0);
+  assert.equal(f.amount(5350), 1, 'the empty plantpot');
 });
 
 // ----------------------------------------------------------------------------

@@ -2265,9 +2265,10 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (!killer || killer.getAttribute(ATTR_BOSS) !== npc || !(killer.getAttribute(ATTR_AREA) instanceof QuestArea)) return;
     if (killer.getAttribute(ATTR_REMATCH)) {
-      endRematch(killer);
       killer.sendMessage("Galvek falls once more, and the memory fades.");
       api.emitCustomEvent("dragon-slayer-ii:galvek-defeated-again", { player: killer });
+      // A dying player stays in the rematch, so the death is still safe; onPlayerDeath returns them.
+      if (killer.getHitpoints() > 0) endRematch(killer);
       return;
     }
     const s = stage(killer);

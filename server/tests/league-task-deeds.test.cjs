@@ -3874,3 +3874,26 @@ test("Galvek's Pool of Dreams rematch keeps all items through a real player deat
   assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
 
 });
+
+test("Galvek's Pool of Dreams rematch keeps all items when Galvek dies during the death animation", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), true);
+  const names = ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"];
+  for (const name of names) f.player.getInventory().adds(item(name), 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  core.TaskManager.process();
+  const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
+  quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
+  assert.ok(f.messages.some((m) => String(m).includes("the memory fades")), "the kill landed mid-death");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  for (const name of names) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2466, 2845]);
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
+
+});

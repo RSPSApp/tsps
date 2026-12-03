@@ -16,7 +16,7 @@ import {
     WEATHER_LAND_COVERAGE,
     WEATHER_MAX_SNOW_DEPTH,
     WEATHER_SHELTER_MASK_LAYER,
-    WEATHER_WALL_MASK_LAYER,
+    WEATHER_HARD_SHELTER_LAYER,
     WEATHER_SURFACE_RESOLUTION,
     WEATHER_SURFACE_SIZE,
     WEATHER_TRACK_RESOLUTION,
@@ -189,7 +189,7 @@ test("moving players and NPCs compact snow, with no trail across teleports or ro
     ground.update(host, snowfall, MATURE_SNOW_AT + 1_500);
     assert.equal(nearbyFootprint(ground, 8.625, 5.5), 0);
 
-    host.playerPosUni[0] += 8;
+    host.playerPosUni[0] += 16;
     ground.update(host, snowfall, MATURE_SNOW_AT + 1_550);
     assert.ok(Math.max(...trail(5.5)) > 45);
     for (let elapsed = 2_000; elapsed <= 10_000; elapsed += 500) ground.update(host, snowfall, MATURE_SNOW_AT + elapsed);
@@ -1055,7 +1055,7 @@ test("roof edges retain sheltered ground heights separately from the roof's snow
         ...terrain.mapManager.visibleMaps[0],
         weatherObjectTops: build(2),
         getGroundMaterial: (plane: number) => plane === 0 || plane === 2 ? HdGroundMaterial.COBBLE : HdGroundMaterial.NONE,
-        getTileRenderFlag: () => 0,
+        getTileRenderFlag: (plane: number, i: number, j: number) => plane === 0 && i === x && j === z ? TILE_FLAG_UNDER_ROOF : 0,
     };
     map.heightMapData.fill(60, 2 * span ** 2, 3 * span ** 2);
     const ground = new WeatherGround();
@@ -1064,19 +1064,105 @@ test("roof edges retain sheltered ground heights separately from the roof's snow
     const tile = ((origin + z - ground.originZ) * WEATHER_GROUND_SIZE + origin + x - ground.originX) * 4;
     const deposition = WEATHER_DEPOSITION_LAYER * WEATHER_GROUND_SIZE * 4;
     const masks = WEATHER_SHELTER_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
-    const walls = WEATHER_WALL_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
+    const hard = WEATHER_HARD_SHELTER_LAYER * WEATHER_GROUND_SIZE * 4;
     assert.equal(ground.data[tile + 2 * WEATHER_GROUND_SIZE ** 2 * 4], -3.75, "the roof retains its own surface");
     assert.equal(ground.data[tile] + 0, 0, "the visible floor keeps its own height for the snow fade");
     assert.equal(ground.data[deposition + tile + 3] & 0xf, 0b0100, "buildup can reach the roof");
     assert.equal(ground.data[masks + tile + 4], 0, "outdoor land uses ordinary buildup");
     assert.equal(ground.data[masks + tile], WEATHER_FULL_SHELTER, "the upper ceiling shelters a passage across an empty storey");
-    assert.ok(ground.data[walls + tile] > 0 && ground.data[walls + tile + 4] > 0, "the facade blocks the edge fade across its wall");
-    assert.equal(ground.data[walls + tile] & 0x1111, 0, "the open side stays clear of wall markers");
+    const walls = map.weatherObjectTops.terrainWallCoverage!;
+    assert.ok(walls[z * span + x] > 0 && walls[z * span + x + 1] > 0, "the facade meets the floor on both sides of the tile boundary");
+    assert.equal(walls[z * span + x] & 0x1111, 0, "the open side stays clear of wall markers");
+    assert.equal(ground.data[hard + tile], WEATHER_FULL_SHELTER, "the sheltered interior rejects buildup");
 
     map.weatherObjectTops = build(0);
     ground.update(host, snowfall, 21_000);
     assert.equal(ground.data[deposition + tile + 3], 0, "hiding the roof doesn't expose the room");
     assert.equal(ground.data[masks + tile], WEATHER_FULL_SHELTER);
+});
+
+test("outdoor-connected eaves taper across the painted floor while a walled room stays dry", () => {
+    const ground = new WeatherGround();
+    const terrain = testTerrain();
+    const x = 7, z = 6;
+    const surfaces = new Uint8Array(span ** 2).fill(1);
+    const roofs = new Uint16Array(span ** 2 * Scene.MAX_LEVELS);
+    const walls = new Uint16Array(roofs.length);
+    let enclosed = true;
+    for (let row = z - 2; row <= z + 2; row++) {
+        roofs[row * span + x] = 0xcccc;
+        roofs[row * span + x + 1] = WEATHER_FULL_SHELTER;
+        walls[row * span + x] = 0x8888;
+        walls[row * span + x + 1] = 0x1111;
+    }
+    const map = {
+        ...terrain.mapManager.visibleMaps[0],
+        weatherObjectTops: { width: 0, cells: new Uint32Array(), samples: new Float32Array(),
+            terrainWaterTiles: new Uint8Array(roofs.length), terrainSurfacePlanes: surfaces,
+            terrainRoofCoverage: new Uint16Array(roofs.length), sceneryRoofCoverage: roofs, terrainWallCoverage: walls },
+        getTileRenderFlag: (plane: number, i: number, j: number) => enclosed && plane === 0 &&
+            (i === x || i === x + 1) && Math.abs(j - z) <= 2 ? TILE_FLAG_UNDER_ROOF : 0,
+    };
+    const host = { ...terrain, mapManager: { ...terrain.mapManager, visibleMaps: [map] } };
+    matureSnow(ground, host);
+    const at = (dx: number) => {
+        const col = Math.round((origin + x + dx - ground.originX) * WEATHER_SURFACE_RESOLUTION);
+        const row = (origin + z - ground.originZ) * WEATHER_SURFACE_RESOLUTION;
+        return ground.shelter.data[(row * WEATHER_SURFACE_SIZE + col) * 4];
+    };
+    const tile = (origin + z - ground.originZ) * WEATHER_GROUND_SIZE + origin + x - ground.originX;
+    assert.ok(at(-0.75) > at(0) && at(0) > at(0.5) && at(0.5) > at(0.75));
+    assert.ok(at(0.75) > 0 && coverage(ground, x + 0.75, z + 0.25, 1) > 80);
+    assert.equal(ground.shelter.hard[tile * 4] & 0x4444, 0, "outside an eave the old conservative mask cannot cut away a full quarter tile");
+    assert.equal(ground.shelter.hard[(tile + 1) * 4], WEATHER_FULL_SHELTER);
+
+    const exposure = at(0.75);
+    const atlasOrigin = ground.originX;
+    host.playerPosUni[0] += 8;
+    ground.update(host, snowfall, MATURE_SNOW_AT + 500);
+    assert.equal(ground.originX, atlasOrigin, "ordinary sprinting does not rebase at each grid line");
+    host.playerPosUni[0] += 8;
+    ground.update(host, snowfall, MATURE_SNOW_AT + 1000);
+    assert.notEqual(ground.originX, atlasOrigin);
+    assert.equal(at(0.75), exposure, "the field keeps its world position across atlas recenters");
+
+    roofs.fill(0);
+    enclosed = false;
+    ground.update(host, snowfall, MATURE_SNOW_AT + 1500);
+    assert.equal(at(0.75), 255, "the same facade beside a roofless surface leaves no snow shadow");
+});
+
+test("a roof across a map seam only tapers snow when the floors meet", () => {
+    const ground = new WeatherGround();
+    const terrain = testTerrain();
+    const first = terrain.mapManager.visibleMaps[0];
+    const roofs = new Uint16Array(span ** 2 * Scene.MAX_LEVELS);
+    const surfaces = new Uint8Array(span ** 2).fill(1);
+    for (let row = 0; row < span; row++) {
+        roofs[row * span] = WEATHER_FULL_SHELTER;
+        surfaces[row * span] |= 2;
+    }
+    const second = {
+        ...first,
+        id: 2,
+        getRenderBaseWorldX: () => origin + span,
+        heightMapData: new Int16Array(first.heightMapData.length),
+        weatherObjectTops: { width: 0, cells: new Uint32Array(), samples: new Float32Array(),
+            terrainWaterTiles: new Uint8Array(roofs.length), sceneryRoofCoverage: roofs, terrainSurfacePlanes: surfaces },
+    };
+    second.heightMapData.fill(60, span ** 2, 2 * span ** 2);
+    const host = { ...terrain, mapManager: { ...terrain.mapManager, visibleMaps: [first, second] } };
+    ground.update(host, snowfall, 0);
+    const col = (origin + span - 0.25 - ground.originX) * WEATHER_SURFACE_RESOLUTION;
+    const row = (origin + 8 - ground.originZ) * WEATHER_SURFACE_RESOLUTION;
+    const index = (row * WEATHER_SURFACE_SIZE + col) * 4;
+    const eave = (Math.floor(row / WEATHER_SURFACE_RESOLUTION) + WEATHER_DEPOSITION_LAYER) * WEATHER_GROUND_SIZE +
+        Math.floor(col / WEATHER_SURFACE_RESOLUTION) + 1;
+    assert.equal(ground.data[eave * 4 + 3], 0b0010, "the active floor under the upper storey owns ground tracks");
+    assert.ok(ground.shelter.data[index] < 190, "a continuous floor carries the drift across the map seam");
+    second.heightMapData.fill(-80);
+    ground.update(host, snowfall, 500);
+    assert.equal(ground.shelter.data[index], 255, "a roof above a floor on the other side of a step cannot shelter this ground");
 });
 
 test("translucent ripples identify untextured basin plates without masking adjacent stone", () => {

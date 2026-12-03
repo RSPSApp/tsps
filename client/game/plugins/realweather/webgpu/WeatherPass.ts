@@ -35,6 +35,7 @@ export class WeatherPass {
     private readonly groundMap: GPUTexture;
     private readonly climateMap: GPUTexture;
     private readonly coverageMap: GPUTexture;
+    private readonly shelterMap: GPUTexture;
     private readonly trackMap: GPUTexture;
     private readonly sceneryMap: GPUTexture;
     private readonly coverageSampler: GPUSampler;
@@ -48,6 +49,7 @@ export class WeatherPass {
     private instance: WebGPURenderer["instanceTemplateChunks"] = null;
     private sceneryRevision = -1;
     private climateRevision = 0;
+    private shelterRevision = 0;
     private trackRevision = 0;
 
     constructor(private readonly device: GPUDevice) {
@@ -74,6 +76,12 @@ export class WeatherPass {
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
             label: "Real Weather ground coverage",
         });
+        this.shelterMap = device.createTexture({
+            size: [WEATHER_SURFACE_SIZE, WEATHER_SURFACE_SIZE],
+            format: "rgba8unorm",
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
+            label: "Real Weather shelter distance",
+        });
         this.trackMap = device.createTexture({
             size: [WEATHER_TRACK_SIZE, WEATHER_TRACK_SIZE],
             format: "rg8unorm",
@@ -97,6 +105,7 @@ export class WeatherPass {
             { binding: 6, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
             { binding: 7, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "float" } },
             { binding: 8, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "float" } },
+            { binding: 9, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "float" } },
         ] });
         this.shader = device.createShaderModule({ code: WEATHER_COLOR_SHADER, label: "Real Weather scene color" });
     }
@@ -143,6 +152,7 @@ export class WeatherPass {
                 { binding: 6, resource: this.sceneryMap.createView() },
                 { binding: 7, resource: this.trackMap.createView() },
                 { binding: 8, resource: this.climateMap.createView() },
+                { binding: 9, resource: this.shelterMap.createView() },
             ] });
         }
         const [x, z] = renderer.playerPosUni;
@@ -162,6 +172,11 @@ export class WeatherPass {
             this.device.queue.writeTexture({ texture: this.climateMap }, this.ground.climate.data,
                 { bytesPerRow: WEATHER_CLIMATE_SIZE * WEATHER_CLIMATE_CHANNELS }, [WEATHER_CLIMATE_SIZE, WEATHER_CLIMATE_SIZE]);
             this.climateRevision = this.ground.climate.revision;
+        }
+        if (this.shelterRevision !== this.ground.shelter.revision) {
+            this.device.queue.writeTexture({ texture: this.shelterMap }, this.ground.shelter.data,
+                { bytesPerRow: WEATHER_SURFACE_SIZE * 4 }, [WEATHER_SURFACE_SIZE, WEATHER_SURFACE_SIZE]);
+            this.shelterRevision = this.ground.shelter.revision;
         }
         if (this.trackRevision !== this.ground.trackRevision) {
             const { x, y, width, height } = this.ground.trackUpload;
@@ -250,6 +265,7 @@ export class WeatherPass {
         this.groundMap.destroy();
         this.climateMap.destroy();
         this.coverageMap.destroy();
+        this.shelterMap.destroy();
         this.trackMap.destroy();
         this.sceneryMap.destroy();
         this.uniform.destroy();

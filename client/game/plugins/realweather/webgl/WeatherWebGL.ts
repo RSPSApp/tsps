@@ -57,10 +57,12 @@ export class WeatherWebGL {
     private groundMap?: Texture;
     private climateMap?: Texture;
     private coverageMap?: Texture;
+    private shelterMap?: Texture;
     private trackMap?: Texture;
     private objectMap?: Texture;
     private objectRevision = -1;
     private climateRevision = 0;
+    private shelterRevision = 0;
     private trackRevision = 0;
     private particles?: WeatherParticles;
     private sceneCopy?: SceneCopy;
@@ -133,6 +135,18 @@ export class WeatherWebGL {
             });
             this.climateMap.data(this.ground.climate.data);
             this.climateRevision = this.ground.climate.revision;
+        }
+        if (this.shelterRevision !== this.ground.shelter.revision) {
+            this.shelterMap ??= app.createTexture2D(WEATHER_SURFACE_SIZE, WEATHER_SURFACE_SIZE, {
+                internalFormat: PicoGL.RGBA8,
+                type: PicoGL.UNSIGNED_BYTE,
+                minFilter: PicoGL.LINEAR,
+                magFilter: PicoGL.LINEAR,
+                wrapS: PicoGL.CLAMP_TO_EDGE,
+                wrapT: PicoGL.CLAMP_TO_EDGE,
+            });
+            this.shelterMap.data(this.ground.shelter.data);
+            this.shelterRevision = this.ground.shelter.revision;
         }
         if (this.trackMap && this.trackRevision !== this.ground.trackRevision) {
             const { x, y, width, height } = this.ground.trackUpload;
@@ -243,6 +257,7 @@ export class WeatherWebGL {
             .texture("u_groundMap", this.groundMap ?? copy.color)
             .texture("u_climateMap", this.climateMap ?? copy.color)
             .texture("u_coverage", this.coverageMap ?? copy.color)
+            .texture("u_shelter", this.shelterMap ?? copy.color)
             .texture("u_trackMap", this.trackMap ?? copy.color)
             .texture("u_objectMap", this.objectMap ?? copy.color)
             .draw();
@@ -300,6 +315,7 @@ export class WeatherWebGL {
         this.groundMap?.delete();
         this.climateMap?.delete();
         this.coverageMap?.delete();
+        this.shelterMap?.delete();
         this.trackMap?.delete();
         this.objectMap?.delete();
         this.mist.dispose();

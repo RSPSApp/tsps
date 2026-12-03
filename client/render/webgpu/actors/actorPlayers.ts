@@ -8,7 +8,7 @@ import { withActionSeqHandItems } from "../../../rs/config/player/Equipment";
 import type { PlayerAppearance } from "../../../rs/config/player/PlayerAppearance";
 import { Model } from "../../../rs/model/Model";
 import type { TextureLoader } from "../../../rs/texture/TextureLoader";
-import { buildActorNormals } from "../../buffer/ActorNormals";
+import { buildActorNormalData } from "../../buffer/ActorNormals";
 import { SceneBuffer, getModelFacesFiltered } from "../../buffer/SceneBuffer";
 import { LabelPose, LabelRig } from "../../player/LabelPose";
 
@@ -50,13 +50,17 @@ export function buildLabelledActorRestMesh(
     rig: LabelRig,
     textureLoader: TextureLoader,
     textureIdIndexMap: Map<number, number>,
+    npcTypeId: number = -1,
+    preserveVanillaNormals = false,
+    bakedModel = baseModel,
+    faceProfile?: number,
 ): PosedActorGeometry {
     const vertexLabel = rig.vertexLabelOf();
-    const normals = buildActorNormals(baseModel);
+    const normals = buildActorNormalData(baseModel, bakedModel, preserveVanillaNormals);
     const build = (alpha: boolean) => {
         const faces = getModelFacesFiltered(baseModel, textureLoader, alpha);
         const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, faces.length * 3 + 16, true);
-        if (faces.length > 0) sceneBuf.addModel(baseModel, faces, undefined, false, normals);
+        if (faces.length > 0) sceneBuf.addModel(baseModel, faces, undefined, false, normals, false, npcTypeId, "npc", undefined, faceProfile);
         const labels = new Uint32Array(faces.length * 3);
         for (let i = 0; i < faces.length; i++) {
             const face = faces[i].index;
@@ -113,7 +117,7 @@ export class PlayerPoseGeometry {
         private readonly updateTextureArray: (textures: Map<number, Int32Array>) => void,
     ) {
         const textureLoader = client.textureLoader as TextureLoader;
-        // smoothActor=true -> ACTOR_VERTEX_STRIDE (20-byte) vertices, the layout the WebGL
+        // smoothActor=true selects the packed actor layout shared by the WebGL
         // player CPU path and the WebGPU player pipeline use.
         this.opaqueSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);
         this.alphaSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);
@@ -178,7 +182,12 @@ export class PlayerPoseGeometry {
                 ? `|${overlaySeqId | 0}|${overlayFrameIdx | 0}`
                 : "";
         const cycleKey = interpolationKey(interpolation);
-        const key =`${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}`;
+        const precisionKey = this.removeVertexSnapping === true ? ":precise" : "";
+        const preserveVanillaNormals = this.client.clientPlugins?.hdSettings?.()?.preserveVanillaNormals === true;
+        const normalKey = preserveVanillaNormals ? ":vanilla-normals" : "";
+        const key = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`;
+        // Joint poses need normals calculated from the final vertex positions.
+        allowGpu &&= !preserveVanillaNormals || !base.baseModel.faceColors3.includes(-1);
 
         const cpuPose = this.geomCache.get(key);
         // Only final CPU poses have bounds; rest meshes do not bound a GPU label animation.
@@ -203,7 +212,7 @@ export class PlayerPoseGeometry {
             interpolation,
             overlaySeqId,
             overlayFrameIdx,
-        });
+        }, preserveVanillaNormals);
         if (!built) return undefined;
         const [geometry, animated] = built;
         geometry.key = key;
@@ -225,12 +234,17 @@ export class PlayerPoseGeometry {
         this.restCache.clear();
     }
 
+    private get removeVertexSnapping(): boolean | undefined {
+        return this.client.clientPlugins?.hdSettings?.()?.removeVertexSnapping;
+    }
+
     /** Port of PlayerRenderer.poseFor: the pose's label matrices, or none if it needs the CPU. */
     private poseFor(
         key: string,
         base: BaseAppearance,
         anim: { seqId: number; frameIdx: number; interpolation?: ActorInterpolation; overlaySeqId?: number; overlayFrameIdx?: number },
     ): Float32Array | undefined {
+        if (this.removeVertexSnapping === false && !anim.interpolation?.base) return undefined;
         const cached = this.poseCache.get(key);
         if (cached !== undefined) {
             this.poseCache.delete(key);
@@ -250,6 +264,7 @@ export class PlayerPoseGeometry {
                     : undefined;
                 if (seqType && !seqType.isSkeletalSeq?.() && !overlayType?.isSkeletalSeq?.()) {
                     const pose = new LabelPose(rig);
+                    if (this.removeVertexSnapping) pose.enableFractionalAnimation();
                     keep = this.applySequenceToModel(
                         pose,
                         anim.seqId,
@@ -378,9 +393,10 @@ export class PlayerPoseGeometry {
             overlaySeqId?: number;
             overlayFrameIdx?: number;
         },
+        preserveVanillaNormals = false,
     ): [PosedActorGeometry, boolean] | undefined {
         try {
-            const model = Model.copyAnimated(baseModel, false, true);
+            const model = Model.copyAnimated(baseModel, false, true, this.removeVertexSnapping === true);
             const animated = this.applySequenceToModel(
                 model,
                 anim.seqId,
@@ -399,7 +415,7 @@ export class PlayerPoseGeometry {
 
             const textureLoader = this.client.textureLoader as TextureLoader;
             // CPU poses retain fractional positions alongside the normal and colour words.
-            const actorNormals = buildActorNormals(model, baseModel);
+            const actorNormals = buildActorNormalData(model, baseModel, preserveVanillaNormals);
             const opaqueFaces = getModelFacesFiltered(model, textureLoader, false);
             const alphaFaces = getModelFacesFiltered(model, textureLoader, true);
 

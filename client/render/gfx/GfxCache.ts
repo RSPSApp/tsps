@@ -3,12 +3,13 @@ import { ModelData } from "../../rs/model/ModelData";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
 import { getModelFacesFiltered, type ModelFace, SceneBuffer } from "../buffer/SceneBuffer";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
+import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
+import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
 
 /** One graphic frame's mesh. `facePriorities` holds each triangle's cache face priority (0-11). */
-export type GfxFrameGeometry = { vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
+export type GfxFrameGeometry = { key: string; vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
 
-type FrameKey = string; // `${spotId}|${frameIdx}|${pass}|${version}` where pass is 0=opaque,1=alpha; `|p` for projectiles
-const FRAME_GEOMETRY_VERSION = 3;
+const FRAME_GEOMETRY_VERSION = 4;
 const FISHING_CAPE_SPOT_ANIMATION = 819;
 
 /**
@@ -49,8 +50,12 @@ const MAX_FRAME_GEOMETRIES = 1024;
 
 export class GfxCache {
     private baseBySpot = new Map<number, Model>();
-    private frameGeom = new Map<FrameKey, GfxFrameGeometry>();
+    private frameGeom = new Map<string, GfxFrameGeometry>();
     constructor(private renderer: WebGLOsrsRenderer) {}
+
+    private get removeVertexSnapping(): boolean {
+        return this.renderer.osrsClient.clientPlugins?.hdSettings?.()?.removeVertexSnapping === true;
+    }
 
     /** Drops every graphic's model and frame geometry (custom graphics changed). */
     clear(): void {
@@ -188,19 +193,30 @@ export class GfxCache {
         } catch {}
         return model;
     }
-    /** `projectile` keeps every face: projectiles pitch, and can show an underside. */
+    getFrameGeometryKey(
+        spotId: number,
+        frameIdx: number,
+        transparent: boolean,
+        frameCycle: number,
+        kind: "gfx" | "projectile",
+        faceProfile?: number,
+    ): string {
+        const pass = transparent ? 1 : 0;
+        const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
+        const precisionKey = this.removeVertexSnapping ? ":precise" : "";
+        const profileKey = faceProfile === undefined ? "" : `|face:${faceProfile}`;
+        return `${kind}|${spotId | 0}|${frameIdx | 0}${cycleKey}|${pass}|${FRAME_GEOMETRY_VERSION}${precisionKey}${profileKey}`;
+    }
+
     ensureFrameGeometry(
         spotId: number,
         frameIdx: number,
         transparent: boolean,
         frameCycle: number = 0,
-        projectile: boolean = false,
+        kind: "gfx" | "projectile" = "gfx",
+        faceProfile?: number,
     ): GfxFrameGeometry | undefined {
-        const pass = transparent ? 1 : 0;
-        const cycleKey = frameCycle > 0 ? `~${frameCycle | 0}` : "";
-        const frame = `${frameIdx | 0}${cycleKey}`;
-        const use = projectile ? "|p" : "";
-        const key = `${spotId | 0}|${frame}|${pass}|${FRAME_GEOMETRY_VERSION}${use}` as FrameKey;
+        const key = this.getFrameGeometryKey(spotId, frameIdx, transparent, frameCycle, kind, faceProfile);
         const existing = this.frameGeom.get(key);
         if (existing) return existing;
 
@@ -209,33 +225,6 @@ export class GfxCache {
         const animated = this.applyFrame(base, spotId, frameIdx, frameCycle);
         if (!animated) return undefined;
         const model = this.placeAsSpot(animated, spotId);
-
-        // Collect textures to ensure on GPU
-        try {
-            const mv: any = this.renderer.osrsClient as any;
-            const used = new Set<number>();
-            if ((model as any).faceTextures) {
-                const texLoader = mv.textureLoader;
-                for (let i = 0; i < (model as any).faceCount; i++) {
-                    const tid = (model as any).faceTextures[i];
-                    if (tid !== -1 && texLoader.isSd?.(tid)) used.add(tid);
-                }
-            }
-            if (used.size > 0) {
-                const toUpload = new Map<number, Int32Array>();
-                for (const tid of used) {
-                    if (!(this.renderer as any).loadedTextureIds?.has?.(tid)) {
-                        try {
-                            const px = (
-                                this.renderer.osrsClient as any
-                            ).textureLoader.getPixelsArgb(tid, 128, true, 1.0);
-                            toUpload.set(tid, px);
-                        } catch {}
-                    }
-                }
-                if (toUpload.size > 0) (this.renderer as any).updateTextureArray?.(toUpload);
-            }
-        } catch {}
 
         // Convert to interleaved + index arrays using SceneBuffer
         const textureLoader = (this.renderer.osrsClient as any).textureLoader as TextureLoader;
@@ -249,14 +238,29 @@ export class GfxCache {
             true,
         );
         const passFaces = getModelFacesFiltered(model, textureLoader, transparent);
-        const faces = projectile ? passFaces : withoutGroundBackFaces(model, passFaces);
-        if (faces.length > 0) sceneBuf.addModel(model, faces, undefined, true, new Uint16Array(model.verticesCount));
-        const out: GfxFrameGeometry = {
+        const faces = kind === "projectile" ? passFaces : withoutGroundBackFaces(model, passFaces);
+        if (faces.length > 0) {
+            sceneBuf.addModel(model, faces, undefined, true, new Uint16Array(model.verticesCount), false, spotId, kind, undefined, faceProfile);
+        }
+        // The packed face can select a different stock layer from its cache texture.
+        const toUpload = new Map<number, Int32Array>();
+        for (const id of sceneBuf.usedTextureIds) {
+            if (this.renderer.loadedTextureIds?.has(id)) continue;
+            try { toUpload.set(id, textureLoader.getPixelsArgb(id, 128, true, 1.0)); }
+            catch {}
+        }
+        if (toUpload.size > 0) {
+            try { this.renderer.updateTextureArray?.(toUpload); }
+            catch {}
+        }
+        const out = {
+            key,
             vertices: sceneBuf.vertexBuf.byteArray(),
             indices: new Int32Array(sceneBuf.indices),
             // One triangle per face, in order: the cache priorities the vertex packing bands.
             facePriorities: Uint8Array.from(faces, (face) => face.renderLayer ?? face.priority),
         };
+        prepareTriangleCorners(out, ACTOR_VERTEX_STRIDE);
         this.frameGeom.set(key, out);
         // Smoothed frames add an entry per cycle: keep the oldest from piling up.
         while (this.frameGeom.size > MAX_FRAME_GEOMETRIES) {
@@ -302,7 +306,7 @@ export class GfxCache {
                 const clamped = (((frameIdx | 0) % duration) + duration) % duration;
                 const skeletal = mv.skeletalSeqLoader?.load?.(seq.skeletalId | 0);
                 if (!skeletal) return undefined;
-                const out = Model.copyAnimated(base, !skeletal.hasAlphaTransform, true);
+                const out = Model.copyAnimated(base, !skeletal.hasAlphaTransform, true, this.removeVertexSnapping);
                 out.animateSkeletal(skeletal, clamped | 0);
                 return out;
             }
@@ -317,6 +321,7 @@ export class GfxCache {
                         base,
                         !seqFrame.hasAlphaTransform,
                         !seqFrame.hasColorTransform,
+                        this.removeVertexSnapping || frameCycle > 0,
                     );
                     // Animation smoothing: blend `frameCycle` cycles toward the next frame.
                     const next =

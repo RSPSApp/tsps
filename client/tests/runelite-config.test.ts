@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 
-import { HdConfig } from "../game/plugins/hd/HdConfig";
+import { HdConfig, migrateHdConfig } from "../game/plugins/hd/HdConfig";
 import { ConfigChanged } from "@runelite/api/events";
 import { ConfigGroup, ConfigItem } from "@runelite/client/config/ConfigItem";
 import type { ConfigStorage } from "@runelite/client/config/ConfigStorage";
@@ -110,15 +110,31 @@ runLegacyConfigMigrations(
 assert.equal(notes.notes(), "remember the milk");
 
 const hd = manager.getConfig(HdConfig);
-for (const key of ["textureFiltering", "antiAliasing", "depthAwareAo"] as const) {
-    assert.equal(hd[key](), true, `${key} is on for existing and new installs`);
-    manager.setConfigValue(HdConfig, key, false);
-    assert.equal(hd[key](), false, `${key} can be disabled independently`);
-    const reloaded = new ConfigManager(undefined, storage);
-    assert.equal(reloaded.getConfig(HdConfig)[key](), false, `${key} survives reload`);
-    reloaded.destroy();
+assert.equal(hd.antiAliasingMode(), "MSAA_8");
+assert.equal(hd.anisotropicFilteringLevel(), 16);
+assert.equal(hd.depthAwareAo(), true);
+
+manager.setConfiguration(HdConfig.group, "antiAliasing", false);
+manager.setConfiguration(HdConfig.group, "textureFiltering", false);
+migrateHdConfig(manager);
+assert.equal(hd.antiAliasingMode(), "DISABLED", "Migrate disabled legacy anti-aliasing");
+assert.equal(hd.anisotropicFilteringLevel(), 0, "Migrate disabled legacy filtering");
+manager.setConfigValue(HdConfig, "depthAwareAo", false);
+assert.equal(hd.depthAwareAo(), false);
+
+const reloaded = new ConfigManager(undefined, storage);
+const reloadedHd = reloaded.getConfig(HdConfig);
+assert.equal(reloadedHd.antiAliasingMode(), "DISABLED");
+assert.equal(reloadedHd.anisotropicFilteringLevel(), 0);
+assert.equal(reloadedHd.depthAwareAo(), false);
+reloaded.destroy();
+
+for (const key of ["antiAliasingMode", "anisotropicFilteringLevel", "depthAwareAo"] as const) {
     manager.unsetConfiguration(HdConfig.group, key);
-    assert.equal(hd[key](), true, `${key} reset restores its default`);
 }
+migrateHdConfig(manager);
+assert.equal(hd.antiAliasingMode(), "MSAA_8", "Reset restores the default after migration");
+assert.equal(hd.anisotropicFilteringLevel(), 16);
+assert.equal(hd.depthAwareAo(), true);
 manager.destroy();
 console.log("runelite config tests passed");

@@ -3920,6 +3920,45 @@ test("Saradomin's light is spent once, after confirming", (t) => {
   assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
 });
 
+test("a Penguin Agility lap needs all four sections in order", (t) => {
+  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
+  const I = core.ObjectIdentifiers;
+  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
+  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+});
+
+test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
+  const f = pactsCharacter(t);
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  Trails.step(f.player, { parts: [{}], ent: {} }, 0);
+  assert.ok(done(f, "step-onto-an-ent-trail"), `${f.messages}`);
+  const inventory = f.player.getInventory();
+  const use = (spawnId) => {
+    const npc = core.NPC.create(spawnId, f.player.getLocation().clone());
+    if (spawnId === core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"))
+      assert.notEqual(npc.getContentId(f.player), spawnId, "the packet carries the resolved variant");
+    return PM.emitItemOnNpc({ player: f.player, target: npc, item: new core.Item(31018), itemId: 31018,
+      definition: npc.getCurrentDefinition(f.player), npcId: npc.getContentId(f.player), slot: 0, handled: false });
+  };
+  const ent = core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1");
+  inventory.adds(31018, 5);
+  use(7234); // the Woodcutting Guild's
+  assert.equal(inventory.getAmount(31018), 5, "only the Vale Totems ents");
+  for (let i = 0; i < 27; i++) inventory.adds(item("Logs"), 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 5, "no room for the nest");
+  assert.ok(!done(f, "exchange-an-ent-seed-with-an-ent"));
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.ok([5074, 22798, 5070, 5071, 5072].some((id) => inventory.getAmount(id) === 1));
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+});
+
 test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
   core.RegionManager.loadMapFiles(1437, 10094);
   core.RegionManager.loadMapFiles(1458, 10075);

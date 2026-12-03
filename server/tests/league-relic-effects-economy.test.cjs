@@ -727,7 +727,9 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
-for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"]]) {
+// A tree is planted by hand as a sapling, but the vault holds (and the relic replants from) the crop's seed.
+for (const [type, seedName, produceName, cropKey] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["FRUIT_TREE", "Apple tree seed", "Cooking apple", "APPLE"], ["CALQUAT", "Calquat tree seed", "Calquat fruit", "CALQUAT"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
     mockScenery(t);
     farmingRandom();
@@ -741,7 +743,7 @@ for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberri
     farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
       itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
     for (let i = 0; i < 2; i++) Patches.tick();
-    plant(player, patch, seed);
+    plant(player, patch, cropKey ? Data.CROPS.get(cropKey).sapling : seed);
     assert.equal(state.status, "growing", "manual seed planting completed");
     const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
     const xp = player.getSkillManager().getExperience(Skill.FARMING);

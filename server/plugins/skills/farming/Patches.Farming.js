@@ -827,6 +827,11 @@ function flowerYield(player, crop, level, attas) {
     return 3 + Math.floor(Math.floor(Math.random() * level) * (hasTool(player, "Magic secateurs") ? 1.1 : 1) * (attas ? 1.05 : 1) / 10);
 }
 
+/** Whether a pick can leave the patch's lives alone (variable yield), so the save-a-life roll applies. */
+function pickVariable(crop) {
+    return Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
+}
+
 function harvest(player, patch) {
     const state = stateFor(player, patch);
     const crop = Data.CROPS.get(state.crop);
@@ -857,10 +862,9 @@ function harvest(player, patch) {
     if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
     award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
-    const variable = Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
-    if (!variable || Math.random() >= chance) state.lives--;
+    if (!pickVariable(crop) || Math.random() >= chance) state.lives--;
     if (["FLOWER", "BELLADONNA", "CRYSTAL_TREE"].includes(crop.type)) state.lives = 0;
     if (state.lives === 0) {
         if (PICKS[crop.type]?.begin) player.sendMessage(`The ${patchNoun(patch)} is now empty.`);
@@ -1244,7 +1248,8 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch, vines included.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS",
+    "FRUIT_TREE", "CALQUAT", "CELASTRUS"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
 const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);
@@ -1335,7 +1340,8 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         }
         award(player, crop.harvest, patch);
         if (crop.type === "FLOWER") state.lives = 0;
-        else if (Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
+        // As by hand (harvest): only the variable-yield crops can save a life; a fruit tree's picks are fixed.
+        else if (!pickVariable(crop) || Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
     }
     cancelAuto(player, patch);
     const exhausted = () => farmFor(player) === farm && farm.patches[key] === state && state.crop === crop.key

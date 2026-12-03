@@ -1126,7 +1126,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
   while logged in, so a crop that matured offline is picked by hand. Bushes and cacti are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
-  health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
+  health-check XP as the vines have), and so are fruit trees, calquat and celastrus (a fruit
+  tree's picks are fixed, only the variable-yield crops can save a life, as by hand; the replant
+  is from the vault's seed). Not yet: wood trees and spirit
   trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full

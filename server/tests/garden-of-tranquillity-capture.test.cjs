@@ -599,3 +599,67 @@ test('the trellis after the quest: one tile each way between (3228,3471) and (32
   f.step(6);
   assert.deepEqual(at(f.p), [3228, 3471], 'back in, a tile, not two');
 });
+
+test('rose seeds: Althric talks once after the ring is gone, then garden_picking and 2 ticks later four seeds in an item box (ticks 2688-2732)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 966, 1);
+  await f.clickLoc(9262, 3055, 3505, 1);
+  const talk = await f.talk();
+  assert.equal(talk[0][1], npcId('brother_althric'));
+  assert.equal(talk.length, 7, 'his seven lines, no seeds');
+  assert.equal(f.amount(6453), 0);
+  for (const [loc, x, y, seed, colour] of [[9262, 3055, 3505, 6453, 'white'], [9261, 3051, 3506, 6455, 'pink'], [9260, 3048, 3505, 6454, 'red']]) {
+    f.place(x, y - 1);
+    const click = f.tick();
+    await f.clickLoc(loc, x, y, 1);
+    f.step(3);
+    const anims = animsSince(f, click);
+    assert.equal(anims.length, 1, colour);
+    assert.equal(anims[0][1], 2577, colour);
+    const picked = anims[0][0];
+    assert.deepEqual(soundsSince(f, click).map(([tick, id]) => [tick - picked, id]), [[2, 2581]], `${colour}: the pick 2 ticks after garden_picking`);
+    assert.equal(f.amount(seed), 4, colour);
+    assert.deepEqual(f.read(), ['item', seed, `You take some seeds from the ${colour} rosebush.`]);
+    await f.cont();
+    f.step();
+  }
+});
+
+test('the White Tree shoot: her line, then on continue garden_cut_shoot and the prune sound, 4 ticks later the message, varbit 976 and the shoot (ticks 2441-2449)', async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 976, 1);
+  f.p.getInventory().add(new core.Item(7409, 1));
+  await f.useOnLoc(7409, 9263, 3007, 3497);
+  for (let i = 0; i < 4 && !f.read(); i++) f.step();
+  assert.equal(f.read()?.[0], 'player');
+  assert.equal(f.varbit(976), 1, 'not cut before the line is continued');
+  const cont = f.tick();
+  await f.cont();
+  f.step(5);
+  assert.deepEqual(animsSince(f, cont), [[0, 2570]]);
+  assert.deepEqual(soundsSince(f, cont), [[0, 2440, 0]]);
+  assert.deepEqual(f.varbitLog(976, cont).map(([tick, value]) => [tick - cont, value]), [[4, 2]]);
+  assert.deepEqual(f.since(cont).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - cont, e[2]]), [[4, 'You cut a shoot from the White Tree.']]);
+  assert.equal(f.amount(6461), 1);
+});
+
+test('potting and watering the shoot: a spam line each, the can a charge lighter (ticks 2454, 2457)', async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  const inv = f.p.getInventory();
+  inv.add(new core.Item(6461, 1));
+  inv.add(new core.Item(5354, 1)); // plantpot_compost
+  inv.add(new core.Item(5340, 1)); // watering_can_8
+  const start = f.tick();
+  const useOn = (a, b) => f.send({ type: 'inventory_use_on', slot: f.slot(a), itemId: a, target: { kind: 'inventory', slot: f.slot(b) } });
+  await useOn(6461, 5354);
+  f.step();
+  assert.equal(f.amount(6462), 1);
+  await useOn(5340, 6462);
+  f.step();
+  assert.equal(f.amount(6463), 1, 'watered');
+  assert.equal(f.amount(5339), 1, 'watering can(7)');
+  assert.deepEqual(f.spam(start), ['You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.', 'You water the plantpot.']);
+});

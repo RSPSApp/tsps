@@ -73,9 +73,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     Bank,
     ChatType,
     CountdownTask,
+    DialogueChainBuilder,
     Equipment,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     MapObjects,
     NpcIdentifiers,
@@ -400,6 +402,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   ]);
   // Wiki annotations that should not surface in game.
   const SILENT_ACTION_IDS = new Set(["SOKMDa", "ASuVin"]);
+  const SHOOT_CUT_STEP = "VrMQkw";
+  const SHOOT_CUT_MESSAGE = "GsLa9l";
+  const SHOOT_CUT_SEQ = 2570; // garden_cut_shoot
+  const SHOOT_CUT_SOUND = 2440; // farming_prune
+  const SHOOT_CUT_TICKS = 4;
   /** The diplomacy test: the action before the questions opens the quiz interface; the seven question messages stay silent. */
   const TEST_STEP_ID = "O-3q6x";
   const TEST_QUESTION_IDS = new Set(["zEAosK", "c5NiR_", "CACnaY", "mgBrN7", "J_FIik", "k6bbrY", "vHnass"]);
@@ -1143,9 +1150,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         vset(player, VARBIT_BERNALD, 4);
         refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES);
         return;
-      case "cjBRaq":
-        vset(player, VARBIT_DANTAERA, 2);
-        return;
       case "PZVJvu":
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
         vset(player, VARBIT_DANTAERA, 2);
@@ -1312,6 +1316,25 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       activateForPass(event);
       return;
     }
+    // The White Tree's shoot (recording ticks 2441-2449): on continuing her line, garden_cut_shoot and
+    // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
+    if (stepId === SHOOT_CUT_STEP) {
+      event.handled = true;
+      event.wait = (resume) => {
+        player.performAnimation(new Animation(SHOOT_CUT_SEQ));
+        player.getPacketSender().sendSound(SHOOT_CUT_SOUND, 1, 0);
+        TaskManager.submit(new CountdownTask(player, SHOOT_CUT_TICKS, () => {
+          if (player.isRegistered?.() !== false) resume();
+        }));
+      };
+      return;
+    }
+    if (stepId === SHOOT_CUT_MESSAGE) {
+      event.handled = true;
+      player.sendMessage(String(event.text ?? event.step?.text ?? ""));
+      vset(player, VARBIT_DANTAERA, 2);
+      return;
+    }
     switch (stepId) {
       case "m-VVpe":
         event.handled = true;
@@ -1372,10 +1395,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         player.getInventory().adds(VINE_SEED, 4);
         vset(player, VARBIT_BERNALD, 5);
         return;
-      case "qr_hUI":
+      case "qr_hUI": // after GsLa9l, which sets varbit 976
         event.handled = true;
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
-        vset(player, VARBIT_DANTAERA, 2);
         return;
       case "eMqaFw":
         event.handled = true;
@@ -1642,11 +1664,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       craftPair(player, "dust", null);
       return;
     }
+    // Potting and watering the shoot: a spam line each, the item swapped on the same tick (recording ticks 2454, 2457).
     if (isPair(WHITE_TREE_SHOOT, FILLED_PLANT_POT)) {
       event.handled = true;
       player.getInventory().deleteNumber(WHITE_TREE_SHOOT, 1);
       player.getInventory().deleteNumber(FILLED_PLANT_POT, 1);
       player.getInventory().adds(WHITE_TREE_SHOOT_POTTED, 1);
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.");
       return;
     }
     const waterOnShoot =
@@ -1654,8 +1678,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       (usedWithItemId === WHITE_TREE_SHOOT_POTTED && WATERING_CANS.has(usedItemId));
     if (waterOnShoot) {
       event.handled = true;
+      // One charge from the can, as Farming pours it (watering_can_8 -> 7 at tick 2457).
+      const pour = { player, used: false };
+      api.emitCustomEvent("farming:use-water", pour);
+      if (!pour.used) {
+        player.sendMessage("You need a watering can containing water.");
+        return;
+      }
       player.getInventory().deleteNumber(WHITE_TREE_SHOOT_POTTED, 1);
       player.getInventory().adds(WHITE_TREE_SHOOT_WATERED, 1);
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You water the plantpot.");
       setTimer(player, "sapling", Date.now());
       return;
     }
@@ -1728,22 +1760,50 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
   }
 
+  /**
+   * Take-seed on the Monastery's rosebushes (recording ticks 2688-2732): Brother Althric stops the
+   * player while they still hold the ring (Wiki) and talks once after it has gone down the well;
+   * after that, garden_picking on arrival and 2 ticks later four seeds, the pick sound and an item
+   * box naming the bush's own colour (the Wiki transcript has red and pink swapped).
+   */
+  const ROSE_BUSHES = new Map([
+    [ROSES_RED, ["red", ROSE_RED_SEED]],
+    [ROSES_PINK, ["pink", ROSE_PINK_SEED]],
+    [ROSES_WHITE, ["white", ROSE_WHITE_SEED]],
+  ]);
+  const ROSE_PICK_SEQ = 2577; // garden_picking
+  const ROSE_PICK_SOUND = 2581; // pick
+  const ROSE_PICK_DELAY = 2;
+  const ROSE_SEEDS = 4;
+  const ALTHRIC_ROSES_FLAG = "althricRoses";
+  const roseTasks = new WeakMap();
+
   function pickRoseSeeds(player, objectId) {
-    if (stage(player) < STAGE_BUILDING) return;
-    const bush = objectId === ROSES_RED ? "red" : objectId === ROSES_PINK ? "pink" : "white";
-    if (vget(player, VARBIT_RING_IN_WELL) !== 1) {
+    if (stage(player) < STAGE_BUILDING || roseTasks.get(player)) return;
+    const [bush, seed] = ROSE_BUSHES.get(objectId);
+    const ringGone = vget(player, VARBIT_RING_IN_WELL) === 1;
+    if (!ringGone || !flag(player, ALTHRIC_ROSES_FLAG)) {
+      if (ringGone) setFlag(player, ALTHRIC_ROSES_FLAG, true);
       setCtx(player, { kind: "althric-pick" });
       startTranscript(api, player, BROTHER_ALTHRIC_NPC_ID, PAGE, "talking-to-brother-althric-talking-to-brother-althric-again");
       return;
     }
-    setCtx(player, { kind: "althric-pick", bush });
-    startTranscript(
-      api,
-      player,
-      BROTHER_ALTHRIC_NPC_ID,
-      PAGE,
-      "talking-to-brother-althric-talking-to-brother-althric-again-taking-seeds-from-the-roses"
-    );
+    const inventory = player.getInventory();
+    if (inventory.isFull() && inventory.getAmount(seed) === 0) {
+      player.sendMessage("You don't have enough inventory space to do that.");
+      return;
+    }
+    player.performAnimation(new Animation(ROSE_PICK_SEQ));
+    const task = new CountdownTask(player, ROSE_PICK_DELAY, () => {
+      roseTasks.delete(player);
+      if (player.isRegistered?.() === false) return;
+      inventory.adds(seed, ROSE_SEEDS);
+      player.getPacketSender().sendSound(ROSE_PICK_SOUND, 1, 0);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ItemStatementDialogue(0, seed, `You take some seeds from the ${bush} rosebush.`)));
+    });
+    roseTasks.set(player, task);
+    TaskManager.submit(task);
   }
 
   // ==========================================================================

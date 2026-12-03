@@ -183,6 +183,8 @@ function player() {
 function garden() {
   const h = harness(), p = player();
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'creature_of_fenkenstrain') event.complete = true; });
+  // Farming pours a charge for the shoot; it isn't loaded here.
+  (h.events['farming:use-water'] ??= []).push(event => { event.used = true; });
   return { h, p };
 }
 
@@ -253,6 +255,7 @@ function plantRoute(h, p) {
   h.choice(p, N.DANTAERA, 'Unless you allow me to do this she will die anyway.');
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   h.condition(p, 'cjBRaq', N.DANTAERA);
+  h.action(p, N.DANTAERA, 'GsLa9l'); // the cut message sets varbit 976
   h.action(p, N.DANTAERA, 'qr_hUI');
   assert.equal(p.varbits.get(976), 2);
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SHOOT), 1);

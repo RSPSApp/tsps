@@ -2392,6 +2392,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is
   `regicide:trap-passed` { player, trap } (a snagged tripwire is no hop; rsprox 1103); the moon
   chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is

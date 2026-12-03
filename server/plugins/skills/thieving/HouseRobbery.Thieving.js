@@ -542,6 +542,25 @@ function steal(player, visit, count, xp, line = true) {
   player.getSkillManager().addExperiences(core.Skill.THIEVING, xp);
 }
 
+/**
+ * "You find something extra valuable: X" (rsprox 1104 t11256, 1105 t10764 and t11058: a sapphire
+ * necklace, a gold ring, a blessed bone statuette). ponytail: 1 in 84 (3 of those recordings' 252
+ * finds), an equal third each, the three statuettes alike; the other jewellery is not rolled.
+ * "house-robbery:statuette" { player, itemId }.
+ */
+const EXTRA_CHANCE = 1 / 84;
+const STATUETTES = [29338, 29340, 29342];
+const EXTRAS = [[1635, "Gold ring"], [1656, "Sapphire necklace"], [null, "Blessed bone statuette"]];
+
+function extraValuable(player, rng = Math.random) {
+  if (rng() >= EXTRA_CHANCE || player.getInventory().getFreeSlots() <= 0) return;
+  const [id, name] = pick(EXTRAS, rng);
+  const itemId = id ?? pick(STATUETTES, rng);
+  player.getInventory().adds(itemId, 1);
+  player.sendMessage(`<col=229628>You find something extra valuable: ${name}`);
+  if (id === null) pluginApi.emitCustomEvent("house-robbery:statuette", { player, itemId });
+}
+
 /** Every 3 ticks: one roll off the object, the animation again, and a valuable on a success. */
 function searchTask(player, visit) {
   const task = new (class extends core.Task {
@@ -563,7 +582,10 @@ function searchTask(player, visit) {
       visit.progress -= 1;
       setVarbit(player, "lootProgress", visit.progress);
       animate(player, "search");
-      if (Math.random() < successChance(player)) steal(player, visit, DATA.search.valuables, DATA.search.xp);
+      if (Math.random() < successChance(player)) {
+        steal(player, visit, DATA.search.valuables, DATA.search.xp);
+        extraValuable(player);
+      }
       if (visit.progress <= 0) this.stop();
     }
   })();
@@ -700,4 +722,5 @@ module.exports.LIFETIME_ATTRIBUTE = LIFETIME_ATTRIBUTE;
 module.exports._test = {
   DATA, houses, cycle, visits, start, processCycle, processShinies, openDoor, search, catchThieves, successChance,
   leftByWindow, windowQuestion, onLogin, onLogout, insideHouse, answerState, INSIDE_ATTRIBUTE,
+  extraValuable,
 };

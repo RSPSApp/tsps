@@ -3646,3 +3646,13 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("stealing valuables can turn up a blessed bone statuette", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/skills/thieving/HouseRobbery.Thieving")._test.extraValuable(f.player, () => 0.999);
+  assert.ok(!done(f, "steal-a-blessed-bone-statuette"), "no extra find");
+  const rolls = [0, 0.9, 0];
+  require("../plugins/skills/thieving/HouseRobbery.Thieving")._test.extraValuable(f.player, () => rolls.shift());
+  assert.equal(f.player.getInventory().getAmount(29338), 1);
+  assert.ok(done(f, "steal-a-blessed-bone-statuette"), `${f.messages.slice(-3)}`);
+});

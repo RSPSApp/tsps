@@ -1,6 +1,8 @@
 struct Vertex {
     vec3 pos;
     vec4 color;
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    float hsl;
     vec2 texCoord;
     uint textureId;
     uint priority;
@@ -60,5 +62,5 @@ Vertex decodeVertex(uint v0, uint v1, uint v2, float brightness, vec4 actorHslOv
     vec4 color = when_eq(textureId, 0.0) * vec4(hslToRgb(hsl, brightness), alpha)
         + when_neq(textureId, 0.0) * vec4(vec3(float(hsl & 0x7F) / 128.0), alpha);
 
-    return Vertex(vec3(x, y, z), color, vec2(u, v), uint(textureId), priority);
+    return Vertex(vec3(x, y, z), color, float(hsl), vec2(u, v), uint(textureId), priority);
 }

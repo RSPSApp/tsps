@@ -115,6 +115,9 @@ struct SceneUniforms {
     u_isNewTextureAnim: f32,
     u_fogHeight: f32,
     u_fogBaseHeight: f32,
+    // 0 = per-pixel palette lookup from the interpolated HSL (native, RuneLite GPU);
+    // 1 = interpolate the vertices' RGB ("Smooth banding", and 117 HD).
+    u_smoothBanding: f32,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
@@ -397,6 +400,8 @@ ${SCENE_FOG_WGSL}
 struct Vertex {
     pos: vec3<f32>,
     color: vec4<f32>,
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    hsl: f32,
     texCoord: vec2<f32>,
     textureId: u32,
     priority: u32,
@@ -447,7 +452,7 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
         + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 128.0), alpha);
 
-    return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
+    return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }
 
 // multi-draw.glsl: the WebGPU backend draws one range at a time and bakes the former
@@ -497,7 +502,9 @@ struct VertexOutput {
     @location(4) @interpolate(flat) v_texId: u32,
     @location(5) @interpolate(flat) v_alphaCutOff: f32,
     @location(6) v_fogAmount: f32,
-    @location(7) @interpolate(flat) v_plane: f32,${ext?.world.varyings ?? ""}
+    @location(7) @interpolate(flat) v_plane: f32,
+    // Screen-space (noperspective) like the native rasteriser; clear of the extensions' 8-11.
+    @location(12) @interpolate(linear) v_hsl: f32,${ext?.world.varyings ?? ""}
 };
 
 @vertex
@@ -518,6 +525,7 @@ fn vs_main(
     var out: VertexOutput;
 
     out.v_color = vertex.color;
+    out.v_hsl = vertex.hsl;
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));

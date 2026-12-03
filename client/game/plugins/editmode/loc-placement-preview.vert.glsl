@@ -15,6 +15,9 @@ uniform float u_previewPlane;
 layout(location = 0) in uvec3 a_vertex;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+out vec2 v_hslScreen;
 out vec2 v_texCoord;
 out vec2 v_worldUv;
 out vec3 v_worldPos;
@@ -52,4 +55,5 @@ void main() {
     vec4 viewPos = u_viewMatrix * vec4(worldPos, 1.0);
     viewPos.z += u_previewPlane * 0.001 + float(vertex.priority) * 0.001;
     gl_Position = u_projectionMatrix * viewPos;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
 }

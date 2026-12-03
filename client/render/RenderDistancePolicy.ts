@@ -80,6 +80,19 @@ export function sceneAtmosphereEnabled(plugins: AtmospherePlugins | undefined): 
     return !!fog && fog.mode !== "off";
 }
 
+/**
+ * Whether colours are interpolated as RGB between a face's vertices. The native client and
+ * RuneLite's GPU plugin interpolate the HSL value and look the palette up per pixel, which gives
+ * the game its lightness bands; the GPU plugin's "Smooth banding" option interpolates RGB
+ * instead. 117 HD lights vertices itself and always uses the RGB path.
+ */
+export function smoothBandingEnabled(plugins: {
+    gpuSettings(): { smoothBanding?: boolean } | undefined;
+    hdEnabled?(): boolean;
+}): boolean {
+    return !!plugins.hdEnabled?.() || !!plugins.gpuSettings()?.smoothBanding;
+}
+
 /** The fog options resolveFogRange takes: the GPU plugin's while it is on, else the renderer's own. */
 export function fogSettings(host: {
     osrsClient: {

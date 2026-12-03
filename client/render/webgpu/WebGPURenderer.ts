@@ -31,7 +31,7 @@ import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
-import { fogSettings, resolveFogRange } from "../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
 import { WebGPUActors } from "./actors/WebGPUActors";
 import { WebGPUInstances } from "./instances";
@@ -930,6 +930,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data[65] = this.osrsClient.isNewTextureAnim ? 1.0 : 0.0;
         data[66] = fogHeight;
         data[67] = fogBaseHeight;
+        data[68] = smoothBandingEnabled(this.osrsClient.clientPlugins) ? 1.0 : 0.0;
         this.world.flushSceneUniforms();
     }
 

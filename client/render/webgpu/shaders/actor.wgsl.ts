@@ -47,6 +47,9 @@ struct SceneUniforms {
     u_isNewTextureAnim: f32,
     u_fogHeight: f32,
     u_fogBaseHeight: f32,
+    // 0 = per-pixel palette lookup from the interpolated HSL (native, RuneLite GPU);
+    // 1 = interpolate the vertices' RGB ("Smooth banding", and 117 HD).
+    u_smoothBanding: f32,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
@@ -249,6 +252,8 @@ ${SCENE_FOG_WGSL}
 struct Vertex {
     pos: vec3<f32>,
     color: vec4<f32>,
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    hsl: f32,
     texCoord: vec2<f32>,
     textureId: u32,
     priority: u32,
@@ -298,7 +303,7 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
         + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 128.0), alpha);
 
-    return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
+    return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }
 
 fn getDataTexCoordFromIndex(index: i32) -> vec2<i32> {
@@ -618,6 +623,7 @@ fn vs_${kind}(${vertexParams(kind)}) -> ActorVertexOutput {${placement(kind)}
     var out: ActorVertexOutput;
     out.position = clipPosition;
     out.v_color = vertex.color;
+    out.v_hsl = vertex.hsl;
     out.v_texCoord = actorTextureAnimation(vertex);
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = getMaterial(vertex.textureId).alphaCutOff;
@@ -723,7 +729,13 @@ ${discardBlock}
     }
 
     let banding = max(scene.u_colorBanding, 1.0);
-    var paletteColor = round(input.v_color.rgb * banding) / banding;
+    var vertexRgb = input.v_color.rgb;
+    if (input.v_texId == 0u && scene.u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face in screen space and reads the
+        // palette per pixel.
+        vertexRgb = hslToRgb(i32(input.v_hsl + 0.02), scene.u_brightness);
+    }
+    var paletteColor = round(vertexRgb * banding) / banding;
 ${slots?.palette ?? ""}
     var surface = applyBrightness(textureColor.rgb, paletteColor);
 
@@ -792,6 +804,8 @@ struct ActorVertexOutput {
     @location(3) @interpolate(flat) v_alphaCutOff: f32,
     @location(4) v_fogAmount: f32,
     // The fade sits at the last location, clear of the extensions' (from 5 up).
+    // Screen-space (noperspective) like the native rasteriser.
+    @location(13) @interpolate(linear) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };

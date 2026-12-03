@@ -6,6 +6,8 @@ layout(std140, column_major) uniform;
 
 #include "./includes/scene-uniforms.glsl";
 #include "./includes/brightness.glsl";
+#include "./includes/branchless-logic.glsl";
+#include "./includes/hsl-to-rgb.glsl";
 #include "./includes/hue-shift.glsl";
 uniform float u_visualHueShift;
 
@@ -20,6 +22,7 @@ uniform float u_worldEntityOpacity;
 #include "./includes/material.glsl";
 
 in vec4 v_color;
+in vec2 v_hslScreen;
 in vec2 v_texCoord;
 in vec2 v_worldUv;
 in vec3 v_worldPos;
@@ -328,7 +331,12 @@ void main() {
     }
 
     float banding = max(u_colorBanding, 1.0);
-    vec3 paletteColor = round(v_color.rgb * banding) / banding;
+    vec3 vertexRgb = v_color.rgb;
+    if (v_texId == 0u && u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face and reads the palette per pixel.
+        vertexRgb = hslToRgb(int(v_hslScreen.x / v_hslScreen.y + 0.02), u_brightness);
+    }
+    vec3 paletteColor = round(vertexRgb * banding) / banding;
     vec3 surface;
     // Water shading is floor-only; water textures on models (fountains,
     // waterfalls) keep the vanilla texture path like OSRS. It is 117 HD's

@@ -2810,6 +2810,9 @@ test("batch 2: hunter catches, area produce, snelms, ammo, stall thefts and shoo
   at(2550, 2910); // the Feldip Hills
   hunt("Spined larupia");
   assert.ok(done(f, "trap-a-spined-larupia-in-the-feldip-hills"), `Kandarin at ${player.getLocation()}`);
+  at(1634, 3661); // the Kourend Castle courtyard stalls: Kourend, but not Hosidius
+  PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Golovanova fruit top") });
+  assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "the castle courtyard");
   at(1750, 3600); // Hosidius
   PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Cooking apple") });
   assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "an apple");
@@ -3652,6 +3655,34 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
 
+test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
+  const task = "fletch-250-redwood-logs-into-arrow-shafts";
+  const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });
+  const four = pactsCharacter(t);
+  four.player.setAttribute("league:type", 4);
+  for (let i = 0; i < 250; i++) fletch(four, "Magic logs");
+  for (let i = 0; i < 249; i++) fletch(four, "Redwood logs");
+  assert.equal(done(four, task), false, "249 logs, and other logs do not count");
+  fletch(four, "Redwood logs");
+  assert.ok(done(four, task));
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:areas", [1, 2]);
+  fletch(f, "Magic logs");
+  fletch(f, "Redwood logs");
+  fletch(f, "Redwood logs");
+  assert.equal(done(f, task), false, "210 shafts");
+  fletch(f, "Redwood logs");
+  assert.ok(done(f, task), "315 shafts");
+
+  const check = () => PM.emitCustomEvent("farming:check-health", { player: f.player, crop: "SPIRIT_TREE", type: "SPIRIT_TREE" });
+  check(); // in Yama's Lair, no Karamja
+  assert.equal(done(f, "grow-a-spirit-tree-on-karamja"), false);
+  f.player.moveTo(new core.Location(2802, 3204, 0)); // the Brimhaven patch
+  check();
+  assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
+});
+
 test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
   for (const type of [4, 5, 6]) {
     const f = pactsCharacter(t);
@@ -3751,6 +3782,52 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     PM.emitCustomEvent(event, { player, ...payload });
     assert.equal(done(f, id), true, id);
   }
+});
+
+test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {
+  // Two characters: a second sip on one would wait on the eat delay.
+  const drinkAt = async (at) => {
+    const f = pactsCharacter(t, at, [1, 21]);
+    f.player.getInventory().adds(1978, 1);
+    const [held] = f.player.getInventory().getItems();
+    assert.ok(PM.emitItemAction({ player: f.player, item: held, itemId: 1978, slot: 0, clickType: 1, handled: false }), "the real Food takes the Drink");
+    await ticks(f, 6);
+    assert.equal(f.player.getInventory().getAmount(1978), 0, "drunk");
+    return done(f, "drink-a-cup-of-tea-in-auburn-valley");
+  };
+  assert.ok(!(await drinkAt([1500, 5608, 0])), "not in the valley");
+  assert.ok(await drinkAt([1368, 3317, 0]), "on the recorded tile");
+  assert.ok(!(await drinkAt([1380, 3352, 0])), "not in Auburnvale (the Wiki's task note)");
+});
+
+test("places: exactly 14 Prayer restored in Hosidius, steel smithed at Kourend Castle", (t) => {
+  const f = pactsCharacter(t, [1743, 3500, 0], [1, 10, 20]);
+  const prayed = (restored) => PM.emitCustomEvent("altars:prayed", { player: f.player, restored });
+  prayed(13);
+  prayed(15);
+  assert.ok(!done(f, "restore-14-prayer-points-in-hosidius"), "exactly 14");
+  prayed(14);
+  assert.ok(done(f, "restore-14-prayer-points-in-hosidius"));
+  const smith = (metal) => PM.emitCustomEvent("smithing:success", { player: f.player, metal, itemId: 1 });
+  smith("steel");
+  assert.ok(!done(f, "smith-steel-in-kourend-castle"), "Hosidius is not the castle");
+  f.player.moveTo(new core.Location(1596, 3663, 0));
+  smith("iron");
+  assert.ok(!done(f, "smith-steel-in-kourend-castle"));
+  smith("steel");
+  assert.ok(done(f, "smith-steel-in-kourend-castle"), `${f.messages}`);
+});
+
+test("places: 15 Vorkath without leaving Ungael; leaving starts the count again", (t) => {
+  const f = pactsCharacter(t, [2272, 4058, 0], [1, 8]);
+  const go = (x, y) => { f.player.moveTo(new core.Location(x, y, 0)); f.player.needsPlacement = false; ticks(f, 2); };
+  for (let i = 0; i < 14; i++) kill(f, "Vorkath");
+  go(2640, 3693); // Rellekka
+  go(2272, 4058);
+  kill(f, "Vorkath");
+  assert.ok(!done(f, "defeat-vorkath-15-times-without-leaving"), "the 14 before leaving are gone");
+  for (let i = 0; i < 14; i++) kill(f, "Vorkath");
+  assert.ok(done(f, "defeat-vorkath-15-times-without-leaving"), `${f.messages}`);
 });
 
 test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {

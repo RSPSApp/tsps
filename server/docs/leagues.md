@@ -1126,7 +1126,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
   health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
-  trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
+  leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
+  "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,
@@ -2237,6 +2239,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - Altars: BoneAltars' `bone-altars:offered` { player, itemId, site, burners } per bone offered; site is the
     data altar's loc ("chaosaltar", the Western Chaos Temple) or a house altar's buildable ("GILDED_ALTAR", with
     `atLeast` 2 burners for the dagannoth bone).
+- **Leagues IV and V rows over existing kinds** (overlay): tasks another league already maps under the same
+  deed (boss counts, moons, outfits, STASH units, TzHaar-Ket-Rak) and plain skill, equip, kill and building
+  tasks; plus `mahogany-homes:completed` { player, tier, completed } as a contract is handed in (rsprox rec
+  1863 ticks 5028, 5295) and `dairy-cow:milked` { player } on a bucket filled (rec 1718 tick 2211).
 - **Fossil Island deeds** (Leagues IV and V), from their content's events: `museum-camp:built` { player, key } (the
   bank chest's key `bank-chest`), `museum-camp:dog-petted` { player }, `magic-mushtrees:discovered` { player, index, all }
   (`all` once the fourth tree is used), `ferries:arrived` of the `fossil-island` and `fossil-barge-island` routes, the

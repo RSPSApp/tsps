@@ -816,6 +816,20 @@ test("Overgrown: a vine patch with saltpetre is harvested into the bank and repl
     "the health check once, one harvest award per grape banked, and the pending planting XP");
 });
 
+test("Overgrown: a tool leprechaun switches automatic harvesting off and on (Wiki)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const { player, state, herb, farm } = onlineHerb(t, "autooff", OVERGROWN, 1);
+  const npc = { getLocation: () => player.getLocation() };
+  require("../plugins/skills/farming/Services.Farming").farmingNpc({ player, npc, clickType: 1, definition: { getName: () => "Tool Leprechaun", getActions: () => ["Talk-to"] } });
+  farmingOptionHandler({ player, buttonId: core.OptionDialogue.OPTIONS_WIDGET_ID, action: 2, slot: -1 });
+  assert.equal(player.messages.at(-1), "Automatic harvesting is now off.");
+  matureHerb(player);
+  assert.equal(bankAmount(player, herb), 0, "nothing harvested");
+  assert.equal(state.status, "grown");
+  assert.equal(farm.autoHarvestOff, true);
+});
+
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {
   mockScenery(t);
   farmingRandom();

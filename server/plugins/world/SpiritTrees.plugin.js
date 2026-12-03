@@ -231,6 +231,13 @@ function sendBark(player, button) {
   sender.sendString(TRAVEL_BOX_TEXT, OBJECTBOX_TEXT);
 }
 
+/** Beside one of the player's own grown trees, other than the one being travelled to. */
+function leftOwnTree(player, to) {
+  const at = player.getLocation();
+  return grownPatches(player).some((patch) => near([patch.x, patch.y, patch.z], at.getX(), at.getY(), at.getZ(), TREE_REACH)
+    && !(to.grown && near(to.grown, patch.x, patch.y, patch.z, 3)));
+}
+
 /**
  * The captured travel: the bark box and the reach, the move two ticks later, then the box again
  * with its continue button. The house hands off to its loading instead, and has no second box.
@@ -243,7 +250,7 @@ function travel(player, tree, to) {
   sendBark(player, false);
   player.performAnimation(new Animation(REACH_ANIMATION, REACH_DELAY));
   // A grown tree is one of this player's own checked patches (Farming's "spirit-trees:grown").
-  pluginApi.emitCustomEvent("spirit-trees:travelled", { player, tree: tree.name, planted: Boolean(tree.grown) });
+  pluginApi.emitCustomEvent("spirit-trees:travelled", { player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted: leftOwnTree(player, tree) });
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
   const trip = {};

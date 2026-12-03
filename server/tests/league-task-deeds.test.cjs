@@ -3631,3 +3631,29 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", (t) => {
+  const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
+  const toggle = () => { const request = { player: f.player, objectId: 20925, handled: false }; PM.emitCustomEvent("door:toggle", request); return request; };
+  const level = (value) => f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, value);
+  level(67);
+  assert.ok(toggle().handled, "kept out");
+  assert.ok(!done(f, "enter-the-fishing-guild"));
+  level(68);
+  toggle();
+  assert.ok(done(f, "enter-the-fishing-guild"), `${f.messages}`);
+});
+
+test("Inferior Demonbane as the final blow; a trip between two grown spirit trees", (t) => {
+  const f = pactsCharacter(t);
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.DARK_DEMONBANE });
+  assert.ok(!done(f, "inferior-demonslaying"));
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.INFERIOR_DEMONBANE });
+  assert.ok(done(f, "inferior-demonslaying"), `${f.messages}`);
+  const trip = (planted, fromPlanted) => PM.emitCustomEvent("spirit-trees:travelled", { player: f.player, tree: "Hosidius", planted, fromPlanted });
+  trip(true, false);
+  trip(false, true);
+  assert.ok(!done(f, "travel-between-your-spirit-trees"));
+  trip(true, true);
+  assert.ok(done(f, "travel-between-your-spirit-trees"));
+});

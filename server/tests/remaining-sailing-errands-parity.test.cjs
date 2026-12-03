@@ -24,7 +24,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     itemOnObject: [], zones: [], deaths: [], logins: [], logouts: [], beforeObject: [],
   };
   const tasks = [], spawned = [], removed = [], xp = [], transcripts = [], playedDialogues = [], groundSpawns = [], persisted = [], worldObjects = [];
-  const boxes = [], prompts = [];
+  const boxes = [], itemBoxes = [], prompts = [];
   let tick = 0;
   const executed = new Set();
   const boatAfterTick = [];
@@ -180,7 +180,10 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getPrivateArea: () => null, getUsername: () => 'parity', getIndex: () => 1,
     isRegistered: () => true, isPlayer: () => true, getAsPlayer() { return player; },
     getDialogueManager: () => ({ startDialogues(chain) {
-      for (const entry of chain.getDialogues?.().values?.() ?? []) if (typeof entry.text === 'string') boxes.push(entry.text);
+      for (const entry of chain.getDialogues?.().values?.() ?? []) {
+        if (typeof entry.text === 'string') boxes.push(entry.text);
+        if (typeof entry.getItemId === 'function') itemBoxes.push({ itemId: entry.getItemId(), text: entry.getText() });
+      }
     }, reset() {}, isActive: () => false }),
   };
   const emit = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
@@ -189,7 +192,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
   const option = (npcId, text) => emit('npc-dialogue:choice', { npcId, option: text });
   return {
     api, hooks, core, quest, attrs, inventory, varbits, messages, xp, player, tasks, spawned, removed,
-    transcripts, playedDialogues, groundSpawns, persisted, worldObjects, boxes, prompts, emit, action, line, option, sailing, hits, packets,
+    transcripts, playedDialogues, groundSpawns, persisted, worldObjects, boxes, itemBoxes, prompts, emit, action, line, option, sailing, hits, packets,
     setShield(id, slot = core.Equipment.SHIELD_SLOT) { equipped.set(slot, id); },
     tick(count = 1) {
       while (count-- > 0) {
@@ -406,7 +409,10 @@ test('Prying Times does not give a second stout after the player has sampled it'
 
   h.hooks.genericObjects[0]({ player: h.player, objectId: O.SEALED_CRATE });
 
-  assert.ok(h.messages.includes("The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before."));
+  const line = "The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before.";
+  assert.ok(h.boxes.includes(line));
+  assert.ok(h.itemBoxes.some(({ itemId, text }) => itemId === h.core.ItemIdentifiers.BOTTLE_OF_FISH_BLADDER_STOUT && text === line),
+    'the sampled response appears beside the stout item');
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.BOTTLE_OF_FISH_BLADDER_STOUT) ?? 0, 0);
   assert.equal(h.transcripts.length, 0, 'the sampled-crate response does not replay the item handout');
 });
@@ -487,9 +493,14 @@ test('Prying Times login resends the completion reward mirror without repeating 
   assert.equal(complete.xp.length, xpBefore, 'login does not repeat XP');
   assert.equal(complete.inventory.get(I.SAWMILL_COUPON_OAK_PLANK_), 25, 'login does not repeat coupons');
   const O = complete.core.ObjectIdentifiers;
-  assert.ok(complete.worldObjects.some((object) => object.getId() === O.CRATE_OF_CROWBARS),
-    'a completed save restores the open crowbar crate after login');
-  complete.hooks.genericObjects[0]({ player: complete.player, objectId: O.CRATE_OF_CROWBARS });
+  const steveCrateLocation = { x: 3048, y: 2965 };
+  assert.ok(complete.worldObjects.some((object) => object.getId() === 58403),
+    'login installs the per-player crate multiloc');
+  assert.equal(complete.worldObjects.some((object) => object.getId() === O.CRATE_OF_CROWBARS), false,
+    'the world object is not globally replaced with the reward crate');
+  complete.hooks.genericObjects[0]({
+    player: complete.player, objectId: 58403, definition: { id: O.CRATE_OF_CROWBARS }, location: steveCrateLocation,
+  });
   assert.equal(complete.inventory.get(I.CROWBAR), 1, 'a completed player can take a crowbar from the shared crate');
 
   const incomplete = makeHarness('../plugins/quests/quests/PryingTimes.Quest', { Sailing: 12, Smithing: 30 });
@@ -497,10 +508,15 @@ test('Prying Times login resends the completion reward mirror without repeating 
   incomplete.varbits.set(18320, 1);
   incomplete.hooks.logins[0]({ player: incomplete.player });
   assert.equal(incomplete.varbits.get(18320), 0, 'incomplete save clears a stale reward mirror');
-  assert.equal(incomplete.worldObjects.some((object) => object.getId() === O.CRATE_OF_CROWBARS), false,
-    'an incomplete save keeps the locked crate after login');
-  incomplete.hooks.genericObjects[0]({ player: incomplete.player, objectId: O.CRATE_OF_CROWBARS });
+  assert.ok(incomplete.worldObjects.some((object) => object.getId() === 58403),
+    'an incomplete save uses the same per-player crate multiloc');
+  incomplete.hooks.genericObjects[0]({
+    player: incomplete.player, objectId: 58403, definition: { id: O.SEALED_CRATE }, location: steveCrateLocation,
+  });
   assert.equal(incomplete.inventory.get(I.CROWBAR) ?? 0, 0, 'the globally open crate does not unlock for an incomplete player');
+  assert.equal(incomplete.transcripts.at(-1)?.variant,
+    'making-a-key-attempting-to-open-the-crate-before-talking-with-steve',
+    'a stage-25 player still gets the not-ready crate dialogue');
 });
 
 function pathExists(RegionManager, start, goal, radius = 48) {

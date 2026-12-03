@@ -2408,6 +2408,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Statues, bells and Bardur** (overlay): all six statues of Ates activated
   (`ates-statues:activated` from the pendant; the Aldarin one is Death on the Isle's, so the single Aldarin task stays unmapped); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
   traded to Bardur after The Fremennik Trials (`bardur:traded`).
+- **Galvek again** (overlay): Galvek killed in the Pool of Dreams "Reminisce" rematch.
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level

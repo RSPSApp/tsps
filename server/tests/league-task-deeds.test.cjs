@@ -248,6 +248,27 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("deed: Elsie's story, Aggie's insult and Ali's tea are credited at their recorded lines (RSProx 1723 t10862, 1718 t9439, 1858 t7706)", (t) => {
+  for (const league of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });
+    const elsie = { npcId: 2900, text: "Thank you. I'll leave you to your knitting now." };
+    const aggie = { npcId: 120, text: "You mad old witch, you can't help me." };
+    const ali = { npcId: 12102, text: "Of course! I'll get the water boiling at once. Is there anything else I can do for you while you wait?" };
+    emit({ ...elsie, npcId: 1 });
+    emit({ ...aggie, text: "What can I help you with?" });
+    emit({ ...ali, npcId: 1 });
+    for (const id of ["have-elsie-tell-you-a-story", "insult-aggie-the-witch", "drink-some-of-ali-s-tea"]) assert.ok(!done(f, id), `league ${league}: ${id} on another line or NPC`);
+    emit(elsie);
+    emit(aggie);
+    emit(ali);
+    assert.equal(done(f, "have-elsie-tell-you-a-story"), league !== 6, `league ${league}: Elsie`);
+    assert.equal(done(f, "insult-aggie-the-witch"), league !== 6, `league ${league}: Aggie`);
+    assert.equal(done(f, "drink-some-of-ali-s-tea"), league !== 4, `league ${league}: Ali`);
+  }
+});
+
 test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1757 tick 22778-22780)", (t) => {
   const f = pactsCharacter(t);
   const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });

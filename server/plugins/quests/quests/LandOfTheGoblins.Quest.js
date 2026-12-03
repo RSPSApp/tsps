@@ -18,9 +18,9 @@
  * Stages (varbit 13599):
  *   0  not started (talk to Grubfoot by the Dorgesh-Kaan mine entrance)
  *   2  agreed to take Grubfoot into the city
- *   4  Grubfoot's dream cutscene played in Oldak's lab
- *   6  Grubfoot left for Goblin Village
- *   8  ready to travel to the secret temple (Oldak teleports the pair)
+ *   4  asked Grubfoot about his new dream in Oldak's lab (the dream cutscene plays)
+ *   6  the dream cutscene ended
+ *   8  Grubfoot left for Goblin Village (Oldak asks whether the pair is ready to leave)
  *   10 Oldak teleported the player and Zanik to the Goblin Cave (temple entrance)
  *   12 the temple guards refused a human entry
  *   14 the Makeover Mage was asked about becoming a goblin
@@ -67,9 +67,9 @@
  *    mage's LOTG conversation is started when the player enters his house at stage 12
  *    and the whitefish is caught by using a raw slimy eel on the Hemenster fishing
  *    spots (FishingContest owns their Bait option).
- *  - Grubfoot's follower walk is talk-driven: he is teleported to the lab when the
- *    player enters the city; the walk-in cutscene lines and the pet-following lines
- *    are not simulated (pet conditions answer false).
+ *  - Grubfoot's follower walk is talk-driven: he is moved to the lab when the player
+ *    talks to Zanik or Oldak there; the walk-in cutscene lines and the pet-following
+ *    lines are not simulated (pet conditions answer false).
  *  - Temple/enclave NPC ids and tiles come from the RSProx 1694 actor adds, cross-checked
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
@@ -88,7 +88,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -132,13 +132,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
   const GOBLIN_TYPE_ATTRIBUTE = "land-of-the-goblins:goblin-type";
   const MIGRATION_ATTRIBUTE = "land-of-the-goblins:migration";
-  const MIGRATION_VERSION = 2;
+  const MIGRATION_VERSION = 3;
   const GOBLIN_CAVE_TILE = { x: 2617, y: 9797 };
 
   const STAGE_STARTED = 2;
   const STAGE_CUTSCENE = 4;
-  const STAGE_ZANIK_TALK = 6;
-  const STAGE_CITY = 8;
+  const STAGE_DREAM_OVER = 6;
+  const STAGE_GRUBFOOT_LEFT = 8;
   const STAGE_CAVE = 10;
   const STAGE_REFUSED = 12;
   const STAGE_MAGE = 14;
@@ -169,7 +169,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CRYPT_ATTRIBUTE = "quest.land_of_the_goblins.crypt";
 
   const BIT_FOLLOWING = 1 << 0;
-  const BIT_MET_ZANIK = 1 << 1;
+  // 1 << 1 is set in older saves (the first talk with Zanik): do not reuse it.
+  // Grubfoot left; set only in older saves, read by migrateSave.
   const BIT_GRUBFOOT_LEFT = 1 << 2;
   const BIT_GUARDS_REFUSED = 1 << 3;
   const BIT_ASKED_OLDAK = 1 << 4;
@@ -398,6 +399,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const CUTSCENE_START_ACTION_ID = "FS_LnE";
   const DREAM_CUTSCENE_START_ACTION_ID = "zSUlVq";
   const DREAM_CUTSCENE_END_ACTION_ID = "YUdQ2P";
+  // Ticks from the dream cutscene's end to the player's "So... What's Yu'biusk?" (rsprox 1694 ticks 509-516).
+  const DREAM_QUESTION_DELAY = 7;
   const ARRIVE_YUBIUSK_ACTION_ID = "UszKmx";
   const BOX_SUCKED_ACTION_ID = "Eh5lL0";
   const BOX_PLAYER_PORTAL_ACTION_ID = "oeHSHw";
@@ -814,8 +817,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
-    const hideGrubfoot =
-      complete || stage >= STAGE_CAVE || hasBit(player, BIT_GRUBFOOT_LEFT);
+    const hideGrubfoot = complete || stage >= STAGE_GRUBFOOT_LEFT;
     if (hideGrubfoot) {
       removeTracked(player, "grubfoot");
     } else if (stage >= STAGE_CUTSCENE) {
@@ -895,7 +897,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function selectGrubfootVariant(player, stage) {
     if (stage >= STAGE_CAVE) return null;
-    if (stage >= STAGE_CUTSCENE) return "grubfoot-s-dream-walking-with-grubfoot-in-oldak-s-lab";
+    if (stage >= STAGE_CUTSCENE || inLab(tracked(player).get("grubfoot"))) {
+      return "grubfoot-s-dream-walking-with-grubfoot-in-oldak-s-lab";
+    }
     if (stage >= STAGE_STARTED) {
       return hasBit(player, BIT_FOLLOWING)
         ? "grubfoot-s-dream-walking-with-grubfoot-whilst-following-the-player"
@@ -904,20 +908,27 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return "grubfoot-s-dream-talking-to-grubfoot-mistag";
   }
 
-  function selectZanikVariant(player, stage) {
+  function inLab(npc) {
+    const location = npc?.getLocation?.();
+    return location?.getX() === GRUBFOOT_LAB_TILE.x && location?.getY() === GRUBFOOT_LAB_TILE.y;
+  }
+
+  /**
+   * The Wiki's "Talking to Zanik/Oldak" sections, from either of them: the first talk (stage 4 comes with the
+   * dream), after the cutscene, and after Grubfoot leaves.
+   */
+  function selectDreamVariant(player, stage) {
     if (stage === STAGE_STARTED) {
-      if (!hasBit(player, BIT_MET_ZANIK)) {
-        setBit(player, BIT_MET_ZANIK);
-        setStage(player, STAGE_CUTSCENE);
-        return "grubfoot-s-dream-talking-to-zanik-oldak";
-      }
+      // Grubfoot joins the talk in the lab.
+      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
       return "grubfoot-s-dream-talking-to-zanik-oldak";
     }
-    if (stage >= STAGE_CUTSCENE && stage < STAGE_CAVE) {
-      return hasBit(player, BIT_GRUBFOOT_LEFT)
-        ? "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves"
-        : "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
-    }
+    if (stage >= STAGE_GRUBFOOT_LEFT) return "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves";
+    return "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
+  }
+
+  function selectZanikVariant(player, stage) {
+    if (stage >= STAGE_STARTED && stage < STAGE_CAVE) return selectDreamVariant(player, stage);
     if (stage >= STAGE_FREED && stage < STAGE_YUBIUSK_KNOWN) {
       return "the-temple-of-tribes-talking-to-zanik-in-oldak-s-lab";
     }
@@ -927,9 +938,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function selectOldakLabVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return "post-quest-dialogue-oldak";
-    if (stage >= STAGE_CUTSCENE && stage < STAGE_CAVE) {
-      return "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene";
-    }
+    if (stage >= STAGE_STARTED && stage < STAGE_CAVE) return selectDreamVariant(player, stage);
     if (stage >= STAGE_CAVE && stage < STAGE_REFUSED) {
       return "grubfoot-s-dream-talking-to-oldak-again-before-entering-the-goblin-temple";
     }
@@ -1321,6 +1330,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (npcId === GRUBFOOT_NPC_ID && text === "I need to do something else.") {
       clearBit(player, BIT_FOLLOWING);
+      // "Okay. I go back to wait in Dorgesh-mines.": at stage 2 he leaves the lab.
+      syncQuestNpcs(player);
       return;
     }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && /^Yes, me/.test(text)) {
@@ -1397,10 +1408,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, stepId } = event;
     if (!stepId || !ACTION_STEP_IDS.has(stepId)) return;
     if (stepId === GRUBFOOT_LEAVES_ACTION_ID) {
+      // rsprox 1694 tick 552: stage 8 and Grubfoot gone on the resume after his last line, and Oldak's question opens
+      // straight away (the Wiki's "continue" into "after Grubfoot leaves").
       event.handled = true;
-      setBit(player, BIT_GRUBFOOT_LEFT);
-      if (quest.getStage(player) < STAGE_ZANIK_TALK) setStage(player, STAGE_ZANIK_TALK);
-      syncQuestNpcs(player);
+      if (quest.getStage(player) < STAGE_GRUBFOOT_LEFT) setStage(player, STAGE_GRUBFOOT_LEFT);
+      event.steps = loadTranscripts(api)?.[PAGE]?.variants?.["grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves"];
       return;
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
@@ -1440,6 +1452,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (stepId === DREAM_CUTSCENE_END_ACTION_ID) {
       event.handled = true;
       finishCutscene(player);
+      // rsprox 1694 ticks 509-516: stage 6 on the resume after the last dream line, then the player's "So... What's
+      // Yu'biusk?" opens by itself 7 ticks later.
+      setStage(player, STAGE_DREAM_OVER);
+      const { npcId } = event;
+      Scenes.later(player, DREAM_QUESTION_DELAY, () => {
+        if (quest.getStage(player) !== STAGE_DREAM_OVER || Scenes.chatOpen(player)) return;
+        startTranscript(api, player, npcId, PAGE, "grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene");
+      });
       return;
     }
     if (stepId === ARRIVE_YUBIUSK_ACTION_ID) {
@@ -1490,6 +1510,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, npcId, text } = event;
     if (!text) return;
     const value = String(text);
+    if (value === "What was this new dream?") {
+      // rsprox 1694 tick 439: stage 4 on the resume after the player's question (only the stage-2 talk asks it).
+      event.after = () => setStage(player, STAGE_CUTSCENE);
+      return;
+    }
     if (AGGIE_NPC_IDS.has(npcId) && value.includes("bring me a Hemenster Whitefish and five coins")) {
       setBit(player, BIT_KNOWS_WHITEFISH);
       syncQuestVarbits(player);
@@ -2110,24 +2135,33 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     syncQuestNpcs(player);
   }
 
-  /** Old odd stages (10/15/20/25/.../60) -> captured even stages. Idempotent by version. */
+  /**
+   * Version 2: old odd stages (10/15/20/25/.../60) -> captured even stages. Version 3: Grubfoot gone at stage 4 or 6
+   * (the bit that recorded it) -> stage 8. Idempotent by version.
+   */
   function migrateSave(player) {
-    if ((Number(player.getAttribute(MIGRATION_ATTRIBUTE)) || 0) >= MIGRATION_VERSION) return;
+    const version = Number(player.getAttribute(MIGRATION_ATTRIBUTE)) || 0;
+    if (version >= MIGRATION_VERSION) return;
     const old = quest.getStage(player);
     let next = old;
-    if (old === 40) next = hasBit(player, BIT_CRYPT_UNLOCKED) ? STAGE_SNOTHEAD : STAGE_KEYS;
-    else if (old === 10) next = STAGE_STARTED;
-    else if (old === 15) next = STAGE_CUTSCENE;
-    else if (old === 20) next = STAGE_CAVE;
-    else if (old === 25) next = STAGE_REFUSED;
-    else if (old === 27) next = STAGE_POTION;
-    else if (old === 30) next = STAGE_TEMPLE;
-    else if (old === 32) next = STAGE_FREED;
-    else if (old === 35) next = STAGE_TEST;
-    else if (old === 49) next = STAGE_YUBIUSK_KNOWN;
-    else if (old === 51) next = STAGE_YUBIUSK;
-    else if (old === 55) next = STAGE_BOX;
-    else if (old === 60) next = STAGE_COMPLETE;
+    if (version < 2) {
+      if (old === 40) next = hasBit(player, BIT_CRYPT_UNLOCKED) ? STAGE_SNOTHEAD : STAGE_KEYS;
+      else if (old === 10) next = STAGE_STARTED;
+      else if (old === 15) next = STAGE_CUTSCENE;
+      else if (old === 20) next = STAGE_CAVE;
+      else if (old === 25) next = STAGE_REFUSED;
+      else if (old === 27) next = STAGE_POTION;
+      else if (old === 30) next = STAGE_TEMPLE;
+      else if (old === 32) next = STAGE_FREED;
+      else if (old === 35) next = STAGE_TEST;
+      else if (old === 49) next = STAGE_YUBIUSK_KNOWN;
+      else if (old === 51) next = STAGE_YUBIUSK;
+      else if (old === 55) next = STAGE_BOX;
+      else if (old === 60) next = STAGE_COMPLETE;
+    }
+    if ((next === STAGE_CUTSCENE || next === STAGE_DREAM_OVER) && hasBit(player, BIT_GRUBFOOT_LEFT)) {
+      next = STAGE_GRUBFOOT_LEFT;
+    }
     if (next !== old) quest.setStage(player, next);
     player.setAttribute(MIGRATION_ATTRIBUTE, MIGRATION_VERSION);
   }
@@ -2260,11 +2294,20 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         "I should find the temple entrance north-west of the cave.",
       ];
     }
-    if (stage >= STAGE_CITY) {
+    if (stage >= STAGE_GRUBFOOT_LEFT) {
       return [
-        "<str>I took Grubfoot into Dorgesh-Kaan.</str>",
+        "<str>Grubfoot told us of a secret goblin temple on the Plain of Mud,</str>",
+        "<str>and went back to Goblin Village.</str>",
         "",
-        "I should take him to <col=800000>Zanik</col> in Oldak's lab.",
+        "I should tell <col=800000>Zanik</col> or <col=800000>Oldak</col> when I am ready to leave.",
+      ];
+    }
+    if (stage >= STAGE_CUTSCENE) {
+      return [
+        "<str>I brought Grubfoot to Zanik in Oldak's lab, and he told us</str>",
+        "<str>his dream of Yu'biusk, the Land of the Goblins.</str>",
+        "",
+        "I should talk to <col=800000>Zanik</col> or <col=800000>Oldak</col> about the dream.",
       ];
     }
     if (stage >= STAGE_STARTED) {

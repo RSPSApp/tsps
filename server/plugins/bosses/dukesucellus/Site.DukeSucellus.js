@@ -26,8 +26,13 @@ function areaClass() {
     }
     process(mobile) {
       const session = this.session;
-      if (session && !session.ended && mobile === session.player && !mobile.isNeedsPlacement() && mobile.getRunningDirection() !== Common.core.Direction.NONE)
-        session.ranSinceKill = true;
+      if (!session || session.ended || mobile !== session.player) return;
+      const run = mobile.getRunningDirection();
+      const ran = !mobile.isNeedsPlacement() && run !== Common.core.Direction.NONE;
+      if (ran) session.ranSinceKill = true;
+      // The run step's middle tile, for the awakened bile; the direction is reset before the session ticks.
+      const at = mobile.getLocation();
+      session.runVia = ran ? new Common.core.Location(at.getX() - run.getX(), at.getY() - run.getY(), at.getZ()) : null;
     }
     canAttack(attacker, target) {
       const session = this.session;

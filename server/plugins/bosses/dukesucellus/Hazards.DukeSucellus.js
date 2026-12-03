@@ -127,10 +127,9 @@ function awakened(fight) {
   }
   if (s.tick < fight.bileUntil) {
     // A run step drips on its middle tile too, and a pool is not renewed (rsprox 1000277).
-    const from = fight.bileFrom ?? here;
-    const middle = [(from[0] + here[0]) >> 1, (from[1] + here[1]) >> 1];
-    const ran = Math.max(Math.abs(here[0] - from[0]), Math.abs(here[1] - from[1])) === 2;
-    for (const tile of ran ? [middle, here] : [here]) {
+    // The tick the bile lands drips where the player stands, not on the step that led there.
+    const via = fight.bileFrom && s.runVia ? Common.source(s, s.runVia) : null;
+    for (const tile of via ? [via, here] : [here]) {
       if (!fight.pools.has(tile.join(",")))
         fight.pools.set(tile.join(","), { until: s.tick + stats.poolTicks, loc: s.place(stats.poolLoc, tile) });
     }

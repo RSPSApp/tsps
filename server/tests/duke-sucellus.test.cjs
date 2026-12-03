@@ -213,9 +213,17 @@ test("awakened: an orb at the gate, three poisons to wake 1,697 hitpoints, its o
   assert.equal(fight.pools.get(at).until,born,'standing on a pool does not renew it');
   assert.equal(born-s.tick,8,'nine ticks of life, one gone');
   const before=fight.pools.size;
-  h.p.setLocation(new (require('../dist/game/model/Location').Location)(here.getX()+2,here.getY(),here.getZ()));
+  // An L-shaped run step: the pool goes on the tile walked, not the arithmetic midpoint.
+  const {Location}=require('../dist/game/model/Location'),{Direction}=require('../dist/game/model/Direction');
+  const to=new Location(here.getX()+2,here.getY()+1,here.getZ());
+  h.p.setLocation(to);
+  h.p.setRunningDirection(Direction.EAST);
+  s.area.process(h.p);
+  h.p.setRunningDirection(Direction.NONE);
   h.step();
   assert.equal(fight.pools.size,before+2,'the run step and its middle tile');
+  const walked=require('../plugins/bosses/dukesucellus/Common.DukeSucellus').source(s,new Location(to.getX()-1,to.getY(),to.getZ()));
+  assert.ok(fight.pools.has(walked.join(',')),'the tile run through');
   const rules=[],eligible={player:h.p,npc:s.boss,eligible:true};
   h.api.emitCustomEvent('npc-drops:chance',{player:h.p,npc:s.boss,rules});
   h.api.emitCustomEvent('slayer:target-eligible',eligible);

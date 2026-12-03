@@ -3655,6 +3655,17 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
 
+test("near a loc: Sit by Outer Fortis' stolen cabbage (RSProx 237/1098 tick 15647)", async (t) => {
+  core.RegionManager.loadMapFiles(1748, 3049);
+  const f = pactsCharacter(t, [1744, 3048, 0]);
+  await emote(f, 54);
+  assert.ok(!done(f, "sit-near-a-stolen-cabbage"), "4 tiles off");
+  f.player.moveTo(new core.Location(1748, 3048, 0)); // the recorded tile
+  f.player.needsPlacement = false;
+  await emote(f, 54);
+  assert.ok(done(f, "sit-near-a-stolen-cabbage"), `sat beside it: ${f.messages}`);
+});
+
 test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
   const task = "fletch-250-redwood-logs-into-arrow-shafts";
   const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });

@@ -3561,6 +3561,38 @@ test("Wilderness and leftover deeds through their events: the key, the bracelet,
   assert.ok(done(f, "have-drew-create-500-buckets"));
 });
 
+// ---- deeds reported by their content: Fossil Island and the Tears of Guthix (Leagues IV and V) ----
+
+test("Fossil Island and Tears of Guthix deeds through their events: sulliuscep cap, bird houses, the strange machine, the tears", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 4);
+  const emit = (name, payload = {}) => PM.emitCustomEvent(name, { player, ...payload });
+  emit("woodcutting:success", { itemId: item("Mushroom") });
+  assert.ok(!done(f, "chop-a-sulliuscep-cap"), "the mushroom table");
+  emit("woodcutting:success", { itemId: item("Sulliuscep cap") });
+  assert.ok(done(f, "chop-a-sulliuscep-cap"));
+  emit("birdhouse:placed", { itemId: item("Oak bird house") });
+  assert.ok(!done(f, "set-up-a-yew-bird-house"), "an oak one");
+  emit("birdhouse:placed", { itemId: item("Yew bird house") });
+  assert.ok(done(f, "set-up-a-yew-bird-house") && !done(f, "set-up-a-magic-bird-house"));
+  emit("birdhouse:placed", { itemId: item("Magic bird house") });
+  assert.ok(done(f, "set-up-a-magic-bird-house"));
+  for (let i = 0; i < 19; i++) emit("birdhouse:emptied");
+  assert.ok(!done(f, "dismantle-20-filled-bird-houses"), "19");
+  emit("birdhouse:emptied");
+  assert.ok(done(f, "dismantle-20-filled-bird-houses"));
+  emit("strange-machine:fed", { itemId: item("Small enriched bone") });
+  assert.ok(done(f, "use-enriched-bones-on-the-strange-machine"));
+  emit("tears-of-guthix:drank");
+  assert.ok(done(f, "drink-from-the-tears-of-guthix"));
+  // Raging Echoes (V) has the same rows.
+  const echoes = pactsCharacter(t);
+  echoes.player.setAttribute("league:type", 5);
+  PM.emitCustomEvent("strange-machine:fed", { player: echoes.player });
+  assert.ok(done(echoes, "use-enriched-bones-on-the-strange-machine"));
+});
+
 // ---- small content built for its task: the Alpaca and Karamja's pineapples (issue 6108) ----
 
 test("Shear an Alpaca: the real Shear, without shears refused, the wool two ticks on, the sheared form back after 50 (rsprox 1105)", async (t) => {
@@ -3617,4 +3649,25 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(bare.object.getId(), 1413, "bare");
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
+});
+
+test("hand-in and field deeds: real glasses to Osman, then the other content events", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const Juice = require("../plugins/minigames/SorceresssGarden.plugin.js")._test;
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 9), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), false, "nine in one go is not ten");
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 10), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), true);
+  for (const [event, payload, id] of [
+    ["world:picked", { plant: "Wheat", region: 11318 }, "pick-wheat-in-catherby"],
+    ["magic-carpets:arrived", { from: "pollnivneach-south", to: "sophanem" }, "take-a-carpet-ride-from-pollnivneach-to-sophanem"],
+    ["agility-dispenser:tickets-redeemed", { count: 50 }, "redeem-50-wilderness-agility-tickets"],
+    ["wyson:mole-claws-traded", { amount: 100 }, "turn-in-100-mole-claws-to-wyson-the-gardener"],
+  ]) {
+    PM.emitCustomEvent(event, { player, ...payload });
+    assert.equal(done(f, id), true, id);
+  }
 });

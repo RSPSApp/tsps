@@ -26,9 +26,10 @@ async function main(): Promise<void> {
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0, "Auto mobile has no scene MSAA");
 
     let gpu: { fpsLimit: number } | undefined = undefined;
+    let hd: { unlockFps: boolean; fpsTarget: number } | undefined;
     const host: any = {
         fpsLimit: 120,
-        osrsClient: { targetFps: 20, clientPlugins: { gpuSettings: () => gpu } },
+        osrsClient: { targetFps: 20, clientPlugins: { gpuSettings: () => gpu, hdSettings: () => hd } },
     };
     const limit = () => (GameRenderer.prototype as any).getEffectiveFpsLimit.call(host);
     assert.equal(limit(), 20, "the mobile battery cap still lowers the preset cap");
@@ -37,6 +38,11 @@ async function main(): Promise<void> {
     gpu = { fpsLimit: 10 };
     assert.equal(limit(), 10, "an explicit GPU cap still applies");
     gpu = undefined;
+    hd = { unlockFps: true, fpsTarget: 60 };
+    assert.equal(limit(), 60, "an active HD plugin uses its selected cap");
+    host.osrsClient.targetFps = 20;
+    assert.equal(limit(), 20, "the battery cap also lowers the HD cap");
+    hd = undefined;
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.HIGH);
     refreshPerformancePolicy();

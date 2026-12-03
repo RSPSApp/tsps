@@ -2,7 +2,7 @@
 // Untextured terrain stores its material ID in the otherwise unused U coordinate.
 export enum HdGroundMaterial {
     NONE, GRASS, DIRT, SAND, GRAVEL, ROCK, SNOW, WOOD, CARPET, BRICK,
-    BRICK_BROWN, MARBLE, TILES, STONE, CONCRETE, SAND_BRICK, WORN_TILES, PAVING, COBBLE,
+    BRICK_BROWN, MARBLE, TILES, STONE, CONCRETE, SAND_BRICK, WORN_TILES, PAVING, COBBLE, SNOW_DRIFT,
 }
 
 const overlays = new Map<number, HdGroundMaterial>();

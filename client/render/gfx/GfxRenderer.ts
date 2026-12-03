@@ -7,6 +7,7 @@ import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { GfxCache, graphicFrameCycle } from "./GfxCache";
 import { GfxManager, TILE_GFX_LIFT_UNITS } from "./GfxManager";
 import type { GfxInstance } from "./GfxManager";
+import { resolveGfxFaceProfile, type GfxAttachment } from "./GfxFaceScope";
 import { SpotAnimGpuCache } from "./SpotAnimGpuCache";
 import { dispatchGfxFrameSounds } from "./GfxFrameSounds";
 import { getPainterIndices, hasMixedPriorities } from "../npc/NpcPriorityPass";
@@ -111,7 +112,7 @@ export class GfxRenderer {
                   }
                 : undefined;
 
-        const renderAttachments = <T extends { inst: GfxInstance; slot: number }>(
+        const renderAttachments = <T extends { inst: GfxInstance; slot: number } & GfxAttachment>(
             entries: T[],
             baseOffset: number | undefined,
             resolveYOffset: (entry: T) => number,
@@ -138,7 +139,8 @@ export class GfxRenderer {
                         frameIdx,
                     ),
                 );
-                const key = `${inst.spotId}|${frameIdx}|${frameCycle}|${inst.hueShift??0}`;
+                const faceProfile = resolveGfxFaceProfile(this.renderer, map, inst, entry);
+                const key = `${inst.spotId}|${frameIdx}|${frameCycle}|${inst.hueShift ?? 0}|${faceProfile ?? ""}`;
                 const arr = groups.get(key) ?? [];
                 const yOffUnits = resolveYOffset(entry) | 0;
                 // The actor's facing, which the shader turns attached graphics by.
@@ -155,7 +157,7 @@ export class GfxRenderer {
 
             for (const [key, instances] of groups) {
                 if (instances.length === 0) continue;
-                const [spotStr, frameStr, cycleStr, hueStr] = key.split("|");
+                const [spotStr, frameStr, cycleStr, hueStr, profileStr] = key.split("|");
                 const spotId = parseInt(spotStr, 10) | 0;
                 const frameIdx = parseInt(frameStr, 10) | 0;
                 const frameCycle = parseInt(cycleStr, 10) | 0;
@@ -166,12 +168,15 @@ export class GfxRenderer {
                     programKey,
                     prog,
                     frameCycle,
+                    "gfx",
+                    profileStr === "" ? undefined : Number(profileStr),
                 );
                 if (!vaoRec) continue;
                 // Translucent layers of several priorities (the Echo Amoxliatl icicle's shells)
                 // are painted in the OSRS painter's order: colour without depth writes, then depth.
                 const painterGeometry = transparent
-                    ? this.cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle)
+                    ? this.cache.ensureFrameGeometry(spotId, frameIdx, true, frameCycle, "gfx",
+                        profileStr === "" ? undefined : Number(profileStr))
                     : undefined;
                 const painter = !!painterGeometry &&
                     hasMixedPriorities(painterGeometry.vertices, painterGeometry.indices, painterGeometry.facePriorities);

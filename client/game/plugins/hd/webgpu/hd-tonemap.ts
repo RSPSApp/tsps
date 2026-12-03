@@ -7,17 +7,19 @@
  * source bind group is reused until a scene, bloom or AO view changes.
  */
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE } from "../../../../render/webgpu/bindings";
+import { HdColorGrade, type HdColorGradeOptions } from "../HdColorGrade";
+import type { HdSceneScalingMode } from "../HdConfig";
 import { HD_TONEMAP_WGSL } from "./hd-tonemap.wgsl";
 
-const UNIFORM_FLOATS = 12;
+const UNIFORM_FLOATS = 20;
 const UNIFORM_BYTES = UNIFORM_FLOATS * 4;
 const EXPOSURE = 0.6;
-const SATURATION = 1.12;
-const CONTRAST = 1.0;
 const BLOOM_STRENGTH = 0.35;
 const AO_STRENGTH = 0.75;
 const FULLSCREEN_VERTICES = 3;
 const FRAGMENT_STAGE = GPU_SHADER_STAGE.FRAGMENT;
+
+interface ColorViewport { x: number; y: number; width: number; height: number }
 
 export class HdTonemapPass {
     private readonly device: GPUDevice;
@@ -26,16 +28,20 @@ export class HdTonemapPass {
     private readonly uniformBindGroup: GPUBindGroup;
     private readonly textureLayout: GPUBindGroupLayout;
     private readonly sampler: GPUSampler;
+    private readonly nearestSampler: GPUSampler;
     private readonly blackTexture: GPUTexture;
     private readonly blackView: GPUTextureView;
     private readonly aoFallbackTexture: GPUTexture;
     private readonly aoFallbackView: GPUTextureView;
+    private readonly grade = new HdColorGrade();
     private readonly uniforms = new Float32Array(UNIFORM_FLOATS);
+    private readonly lastUniforms = new Float32Array(UNIFORM_FLOATS);
     private uniformsReady = false;
     private sourceBindGroup?: GPUBindGroup;
     private sceneView?: GPUTextureView;
     private bloomView?: GPUTextureView;
     private aoView?: GPUTextureView;
+    private sourceSampler?: GPUSampler;
     private disposed = false;
 
     constructor(device: GPUDevice, canvasFormat: GPUTextureFormat) {
@@ -98,6 +104,11 @@ export class HdTonemapPass {
             magFilter: "linear",
             minFilter: "linear",
         });
+        this.nearestSampler = device.createSampler({
+            label: "hd-tonemap nearest sampler",
+            magFilter: "nearest",
+            minFilter: "nearest",
+        });
 
         // Missing views: black adds nothing to scene/bloom, white AO is a no-op (mix(1, 1, x)).
         this.blackTexture = device.createTexture({
@@ -132,30 +143,43 @@ export class HdTonemapPass {
         width: number,
         height: number,
         hdr = true,
+        gradeOptions?: Readonly<HdColorGradeOptions>,
+        viewport?: ColorViewport,
+        scalingMode: HdSceneScalingMode = "LINEAR",
     ): void {
         if (this.disposed) return;
         const uniforms = this.uniforms;
-        if (!this.uniformsReady || uniforms[8] !== width || uniforms[9] !== height || uniforms[5] !== Number(hdr)) {
-            // EXPOSURE is tuned for ACES; without it the scene is shown as rendered, clipped at 1.
-            uniforms[0] = hdr ? EXPOSURE : 1;
-            uniforms[1] = SATURATION;
-            uniforms[2] = CONTRAST;
-            uniforms[3] = BLOOM_STRENGTH;
-            uniforms[4] = AO_STRENGTH;
-            uniforms[5] = hdr ? 1 : 0;
-            uniforms[6] = 0;
-            uniforms[7] = 0;
-            uniforms[8] = width;
-            uniforms[9] = height;
-            uniforms[10] = 1 / Math.max(1, width);
-            uniforms[11] = 1 / Math.max(1, height);
+        // EXPOSURE is tuned for ACES; without it the scene is shown as rendered, clipped at 1.
+        uniforms[0] = hdr ? EXPOSURE : 1;
+        uniforms[1] = BLOOM_STRENGTH;
+        uniforms[2] = AO_STRENGTH;
+        uniforms[3] = hdr ? 1 : 0;
+        uniforms[4] = width;
+        uniforms[5] = height;
+        uniforms[6] = 1 / Math.max(1, width);
+        uniforms[7] = 1 / Math.max(1, height);
+        const gradeActive = this.grade.update(gradeOptions, performance.now());
+        uniforms.set(this.grade.adjustments, 8);
+        uniforms.set(this.grade.filters, 12);
+        uniforms.fill(0, 16);
+        if (gradeActive) {
+            const x = viewport?.x ?? 0, y = viewport?.y ?? 0;
+            uniforms[16] = x;
+            uniforms[17] = y;
+            uniforms[18] = x + (viewport?.width ?? width);
+            uniforms[19] = y + (viewport?.height ?? height);
+        }
+        if (!this.uniformsReady || uniforms.some((value, i) => value !== this.lastUniforms[i])) {
             this.device.queue.writeBuffer(this.uniformBuffer, 0, uniforms);
+            this.lastUniforms.set(uniforms);
             this.uniformsReady = true;
         }
 
         const bloom = bloomView ?? this.blackView;
         const ao = aoView ?? this.aoFallbackView;
-        if (!this.sourceBindGroup || this.sceneView !== sceneView || this.bloomView !== bloom || this.aoView !== ao) {
+        const sampler = scalingMode === "NEAREST" ? this.nearestSampler : this.sampler;
+        if (!this.sourceBindGroup || this.sceneView !== sceneView || this.bloomView !== bloom || this.aoView !== ao
+            || this.sourceSampler !== sampler) {
             this.sourceBindGroup = this.device.createBindGroup({
                 label: "hd-tonemap source bind group",
                 layout: this.textureLayout,
@@ -163,12 +187,13 @@ export class HdTonemapPass {
                     { binding: 0, resource: sceneView },
                     { binding: 1, resource: bloom },
                     { binding: 2, resource: ao },
-                    { binding: 3, resource: this.sampler },
+                    { binding: 3, resource: sampler },
                 ],
             });
             this.sceneView = sceneView;
             this.bloomView = bloom;
             this.aoView = ao;
+            this.sourceSampler = sampler;
         }
 
         const pass = encoder.beginRenderPass({

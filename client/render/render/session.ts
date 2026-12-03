@@ -303,6 +303,7 @@ export async function cleanUp(host: WebGLOsrsRendererHost, ): Promise<void> {
         host.npcHealthBars.clear();
         host.osrsClient.workerPool.resetLoader(host.dataLoader);
 
+        host.disposeSkyboxes();
         host.quadArray?.delete();
         host.quadArray = undefined;
 

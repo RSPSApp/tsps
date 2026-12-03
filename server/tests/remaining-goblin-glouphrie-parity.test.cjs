@@ -316,7 +316,7 @@ function player(overrides = {}) {
     sendMessage: (text) => messages.push(text),
     ...overrides,
   };
-  p.attrs.set('land-of-the-goblins:migration', 2);
+  p.attrs.set('land-of-the-goblins:migration', 3);
   p.attrs.set('the-path-of-glouphrie:migration', 2);
   p.manager = new DialogueManager(p);
   return p;
@@ -363,17 +363,29 @@ test('LOTG start requires only Another Slice of H.A.M. and Fishing Contest plus 
   assert.equal(p.varbits.get(13599), 2);
 });
 
-test('LOTG early route walks 2 -> 4 -> 6 through Zanik and Grubfoot', () => {
+test('LOTG early route walks 2 -> 4 -> 6 -> 8 through Zanik and Grubfoot', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
   h.quest.setStage(p, 2);
 
   assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak');
+  assert.equal(h.quest.getStage(p), 2, 'the first talk keeps stage 2');
+  const question = { player: p, npcId: N.ZANIK_17, text: 'What was this new dream?', step: { player: 'What was this new dream?' } };
+  h.emit('npc-dialogue:line', question);
+  assert.equal(h.quest.getStage(p), 2, 'not before the player continues');
+  question.after();
   assert.equal(h.quest.getStage(p), 4);
   assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene');
 
-  h.action(p, N.ZANIK_17, '5Ck1fo');
+  h.action(p, N.ZANIK_17, 'YUdQ2P');
   assert.equal(h.quest.getStage(p), 6);
+  assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-the-cutscene');
+
+  const leaves = h.action(p, N.ZANIK_17, '5Ck1fo');
+  assert.equal(h.quest.getStage(p), 8);
+  assert.equal(leaves.steps?.[0]?.text, '[player name], Zanik, are you ready to leave?', 'the conversation goes on');
+  assert.equal(h.variant(p, N.ZANIK_17), 'grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves');
+  // The same route through the real dialogue runtime: tests/land-of-the-goblins-dream-route.test.cjs.
   // Oldak's free trip (8mebE2) and its arrival at stage 10: tests/land-of-the-goblins-oldak-trips.test.cjs.
   // The cave entrance (loc 2, mcannoncave) is LocTeleports' captured crawl to (2620, 9797), not this quest's.
   p.moveTo(new core.Location(2624, 3393, 0));
@@ -693,10 +705,11 @@ test('LOTG dream cutscene drives camera, fade, minimap and interruption cleanup'
   assert.equal(p.varbits.get(6719), 0);
   assert.equal(p.varbits.get(542), 0);
   assert.equal(p.varbits.get(12139), 0, 'shared cinematic marker clears with 542');
-  assert.equal(h.quest.getStage(p), 4, 'cleanup does not advance the quest');
+  assert.equal(h.quest.getStage(p), 6, 'the cutscene\'s end is stage 6 (rsprox 1694 tick 509)');
   assert.equal(p.blocked, false);
 
   // Logging out mid-scene cancels the camera and re-enables controls.
+  h.quest.setStage(p, 4);
   h.action(p, N.ZANIK_17, 'zSUlVq');
   for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
   assert.equal(p.varbits.get(6719), 0);
@@ -1158,7 +1171,7 @@ test('LOTG migrates pre-capture stage saves without regressing or double-rewardi
   p.attrs.set('quest.land_of_the_goblins.stage', 15);
   h.login(p);
   assert.equal(h.quest.getStage(p), 4, 'old city stage maps to the captured Zanik-talk stage');
-  assert.equal(p.attrs.get('land-of-the-goblins:migration'), 2);
+  assert.equal(p.attrs.get('land-of-the-goblins:migration'), 3);
 
   const q = player();
   q.attrs.delete('land-of-the-goblins:migration');
@@ -1166,7 +1179,7 @@ test('LOTG migrates pre-capture stage saves without regressing or double-rewardi
   q.attrs.set('quest.land_of_the_goblins.bits', 1 << 12);
   h.login(q);
   assert.equal(h.quest.getStage(q), 38);
-  assert.equal(q.attrs.get('land-of-the-goblins:migration'), 2);
+  assert.equal(q.attrs.get('land-of-the-goblins:migration'), 3);
 
   const done = player();
   done.attrs.delete('land-of-the-goblins:migration');
@@ -1405,7 +1418,7 @@ test('stage-2 city arrival spawns canonical Zanik in the lab and Talk-to plays t
   const current = p.manager.getCurrent();
   assert.ok(current, 'Talk-to starts the shipped Zanik dialogue');
   assert.match(String(current.getText?.() ?? ''), /Hello, Parity!/);
-  assert.equal(h.quest.getStage(p), 4, 'talking to Zanik advances stage 2 -> 4');
+  assert.equal(h.quest.getStage(p), 2, 'stage 4 waits for the dream question');
 });
 
 

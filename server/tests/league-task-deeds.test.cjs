@@ -3757,20 +3757,31 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
   assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
 });
 
-test("Lieve McCracken enhances an uncharged trident for ten tentacles", (t) => {
+test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
   const f = pactsCharacter(t);
   const I = core.ItemIdentifiers;
   const inventory = f.player.getInventory();
-  const use = () => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TRIDENT), itemId: I.UNCHARGED_TRIDENT, npcId: 7412, slot: 0, handled: false });
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  const use = (itemId) => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(itemId), itemId, npcId: 7412, slot: 0, handled: false });
+  const said = () => f.player.getDialogueManager().getCurrent()?.getText();
   inventory.adds(I.UNCHARGED_TRIDENT, 1);
   for (let i = 0; i < 9; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
-  use();
+  use(I.UNCHARGED_TRIDENT);
   assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 0, "nine are not enough");
-  inventory.adds(I.KRAKEN_TENTACLE, 1);
-  use();
+  assert.match(said(), /Ya gotta bring me 10 tentacles/);
+  inventory.adds(noted, 1);
+  use(I.UNCHARGED_TRIDENT);
   assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 1);
-  assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE), 0);
+  assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE) + inventory.getAmount(noted), 0);
+  assert.equal(said().replace(/\s+/g, " "), "Lieve enhances your trident. She has no more tentacles stored for you.");
   assert.ok(done(f, "enhance-a-trident-of-the-seas"), `${f.messages}`);
+  use(I.UNCHARGED_TRIDENT_E_);
+  assert.match(said(), /already been enhanced/);
+  inventory.resetItems();
+  inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+  inventory.adds(noted, 10);
+  use(I.UNCHARGED_TOXIC_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1);
 });
 
 test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {

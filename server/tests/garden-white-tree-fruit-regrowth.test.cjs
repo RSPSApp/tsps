@@ -20,6 +20,7 @@ function api() {
     core,
     persistAttribute: noop,
     onInterfaceActionButton: noop,
+    onItemAction: noop,
     onCustomEvent: noop,
     onPlayerLogin: noop,
     onPlayerLogout: noop,
@@ -43,13 +44,16 @@ function player(t) {
   return p;
 }
 
-test("white tree grows one fruit per five online minutes and stops at four", (t) => {
+// Without the Farming plugin the clock falls back to a plain five-minute grid; these times sit on it.
+const CYCLE = 5 * 60 * 1000;
+const BASE = 5_666_666 * CYCLE + 60 * 1000; // a minute into a growth cycle
+
+test("after the quest the white tree grows a fruit on each growth tick, from none, up to four (capture ticks 8032-8181)", (t) => {
   registerGarden(api());
   const garden = registerGarden._test;
   const p = player(t);
-  const location = new core.Location(3229, 3474, 0);
   const realNow = Date.now;
-  let now = 1_700_000_000_000;
+  let now = BASE;
   Date.now = () => now;
   t.after(() => {
     Date.now = realNow;
@@ -58,30 +62,71 @@ test("white tree grows one fruit per five online minutes and stops at four", (t)
   });
 
   garden.vset(p, garden.VARBIT_WHITE_TREE, 8);
-  garden.setTimer(p, garden.WHITE_TREE_FRUIT_TIMER, 0);
   garden.refreshWhiteTreeFruit(p);
-  assert.equal(garden.whiteTreeFruitCount(p), garden.WHITE_TREE_MAX_FRUIT, "post-quest tree seeds four fruits");
-  assert.equal(core.TaskManager.hasActiveTask(p, "WhiteTreeFruitTask"), false);
+  assert.equal(garden.whiteTreeFruitCount(p), 0, "a bare tree at completion, as live");
+  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_DUE), BASE - 60 * 1000 + CYCLE, "the next growth tick is due");
+  assert.equal(garden.whiteTreeNextFruitDelayTicks(p), (CYCLE - 60 * 1000) / 600, "the task wakes on the next growth tick");
 
-  assert.equal(garden.pickWhiteTreeFruit(p, location), undefined);
+  now += 3 * 60 * 1000;
+  garden.refreshWhiteTreeFruit(p);
+  assert.equal(garden.whiteTreeFruitCount(p), 0, "no growth tick yet");
+  now += 2 * 60 * 1000;
+  garden.refreshWhiteTreeFruit(p);
+  assert.equal(garden.whiteTreeFruitCount(p), 1, "the growth tick grows one");
+  now += 10 * CYCLE;
+  garden.refreshWhiteTreeFruit(p);
+  assert.equal(garden.whiteTreeFruitCount(p), garden.WHITE_TREE_MAX_FRUIT, "never more than four");
+  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_DUE), 0, "a full tree stops counting");
+});
+
+test("a pick takes a fruit two ticks later, 12 XP, and restarts the count (capture ticks 8328-8330)", (t) => {
+  registerGarden(api());
+  const garden = registerGarden._test;
+  const p = player(t);
+  const location = new core.Location(3229, 3474, 0);
+  const realNow = Date.now;
+  let now = BASE;
+  Date.now = () => now;
+  t.after(() => {
+    Date.now = realNow;
+    garden.handleLogout({ player: p });
+    core.TaskManager.cancelTasks(p);
+  });
+
+  garden.vset(p, garden.VARBIT_WHITE_TREE, 8 + garden.WHITE_TREE_MAX_FRUIT);
+  garden.pickWhiteTreeFruit(p, location);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.WHITE_TREE_FRUIT), 0, "not on the click's tick");
+  const xp = p.getSkillManager().getExperience(core.Skill.FARMING);
+  garden.takeWhiteTreeFruit(p);
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.WHITE_TREE_FRUIT), 1);
+  assert.equal(p.getSkillManager().getExperience(core.Skill.FARMING) - xp, 12);
   assert.equal(garden.whiteTreeFruitCount(p), 3);
-  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_TIMER), now);
+  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_DUE), BASE - 60 * 1000 + CYCLE, "counting from the next growth tick");
   const task = garden.whiteTreeFruitTasks.get(p);
   assert.ok(task?.isRunning(), "picking schedules the online refill task");
-  assert.equal(task.getDelay(), garden.WHITE_TREE_FRUIT_GROWTH_TICKS);
 
-  now += garden.WHITE_TREE_FRUIT_GROWTH_MS / 2;
+  now += CYCLE;
   task.execute();
-  assert.equal(garden.whiteTreeFruitCount(p), 3, "half an interval does not grow a fruit");
-  assert.equal(task.isRunning(), true);
-  assert.equal(task.getDelay(), Math.ceil(garden.WHITE_TREE_FRUIT_GROWTH_TICKS / 2));
-
-  now += garden.WHITE_TREE_FRUIT_GROWTH_MS / 2;
-  task.execute();
-  assert.equal(garden.whiteTreeFruitCount(p), garden.WHITE_TREE_MAX_FRUIT, "five minutes grows one fruit");
+  assert.equal(garden.whiteTreeFruitCount(p), garden.WHITE_TREE_MAX_FRUIT, "the next growth tick refills it");
   assert.equal(task.isRunning(), false, "the task stops once the tree is full");
-  assert.equal(core.TaskManager.hasActiveTask(p, "WhiteTreeFruitTask"), false);
+});
+
+test("a save from before keeps its fruit timer: the next fruit five minutes after the last change", (t) => {
+  registerGarden(api());
+  const garden = registerGarden._test;
+  const p = player(t);
+  const realNow = Date.now;
+  let now = BASE;
+  Date.now = () => now;
+  t.after(() => { Date.now = realNow; garden.handleLogout({ player: p }); core.TaskManager.cancelTasks(p); });
+  garden.vset(p, garden.VARBIT_WHITE_TREE, 8 + 2);
+  garden.setTimer(p, garden.WHITE_TREE_FRUIT_TIMER, now - 60 * 1000);
+  garden.refreshWhiteTreeFruit(p);
+  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_DUE), now + 4 * 60 * 1000);
+  assert.equal(garden.timerOf(p, garden.WHITE_TREE_FRUIT_TIMER), 0, "moved to the new key");
+  now += 4 * 60 * 1000;
+  garden.refreshWhiteTreeFruit(p);
+  assert.equal(garden.whiteTreeFruitCount(p), 3);
 });
 
 test("logout stops the refill task and the saved timer resumes it after relog", (t) => {
@@ -90,7 +135,7 @@ test("logout stops the refill task and the saved timer resumes it after relog", 
   const p = player(t);
   const location = new core.Location(3229, 3474, 0);
   const realNow = Date.now;
-  let now = 1_700_000_000_000;
+  let now = BASE;
   Date.now = () => now;
   t.after(() => {
     Date.now = realNow;
@@ -98,10 +143,9 @@ test("logout stops the refill task and the saved timer resumes it after relog", 
     core.TaskManager.cancelTasks(p);
   });
 
-  garden.vset(p, garden.VARBIT_WHITE_TREE, 8);
-  garden.setTimer(p, garden.WHITE_TREE_FRUIT_TIMER, 0);
-  garden.refreshWhiteTreeFruit(p);
+  garden.vset(p, garden.VARBIT_WHITE_TREE, 8 + garden.WHITE_TREE_MAX_FRUIT);
   garden.pickWhiteTreeFruit(p, location);
+  garden.takeWhiteTreeFruit(p);
   const running = garden.whiteTreeFruitTasks.get(p);
   assert.ok(running?.isRunning());
 
@@ -109,7 +153,7 @@ test("logout stops the refill task and the saved timer resumes it after relog", 
   assert.equal(running.isRunning(), false, "logout stops the online task");
   assert.equal(core.TaskManager.hasActiveTask(p, "WhiteTreeFruitTask"), false);
 
-  now += garden.WHITE_TREE_FRUIT_GROWTH_MS;
+  now += CYCLE;
   garden.refreshGrowth(p);
   assert.equal(garden.whiteTreeFruitCount(p), garden.WHITE_TREE_MAX_FRUIT, "the saved timer is applied on return");
   assert.equal(core.TaskManager.hasActiveTask(p, "WhiteTreeFruitTask"), false, "a full tree needs no task");

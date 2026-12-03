@@ -332,3 +332,20 @@ test('the camp dog declines any other Dog, leaving it to the Myths Guild and Fin
   assert.deepEqual(p.lines, []);
   assert.deepEqual(p.anims, []);
 });
+
+test('the camp\'s deeds are emitted: a finished build and the dog\'s pet (Leagues\' Fossil Island rows)', (t) => {
+  const emitted = [];
+  const real = PluginManager.createApi('MuseumCamp');
+  const hooked = { onNpcInteraction: (name, actions) => { npcHooks[name] = actions; }, onObjectInteraction: (name, actions) => { hooks[name] = actions; },
+    emitCustomEvent: (name, event) => emitted.push([name, event.key]) };
+  Camp.register(new Proxy(real, { get: (target, key) => hooked[key] ?? target[key] }));
+  const p = player(t, 99);
+  const b = Camp.DATA.builds[0];
+  give(p, 'hammer');
+  for (const [name] of b.tools) give(p, name);
+  for (const [name, amount] of b.materials) give(p, name, amount);
+  if (b.nails) give(p, 'nails', b.nails);
+  build(p, b.name, b.option, b.loc);
+  npcHooks.Dog.Pet({ player: p, npc: { getId: () => core.NpcIdentifiers.DOG_2 } });
+  assert.deepEqual(emitted, [['museum-camp:built', b.key], ['museum-camp:dog-petted', undefined]]);
+});

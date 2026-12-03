@@ -43,15 +43,16 @@
  * - The drink confirmation is wrapped in an "unavailable" wiki marker in the dump; the
  *   plugin expands that marker before replaying the variant, because the shared runtime
  *   would close the chat on it.
- * - The drink troll stays until killed or logout (logout clears it, like OSRS
- *   disembarking); Steve has no post-quest variant, so a completed player replays the
- *   "subsequent" one.
+ * - The drink troll is removed when killed, when its owner disembarks, or on logout;
+ *   Steve has no post-quest variant, so a completed player replays the "subsequent" one.
  */
 module.exports = function registerPryingTimesQuest(api) {
   const {
     Equipment,
+    DialogueChainBuilder,
     GameObject,
     Item,
+    ItemStatementDialogue,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -88,8 +89,14 @@ module.exports = function registerPryingTimesQuest(api) {
   const PORT_SARIM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_2; // 60320 Take-cargo
   const PANDEMONIUM_LEDGER_ID = ObjectIdentifiers.LEDGER_TABLE_3; // 60321 Deposit-cargo
   const GROG_CRATE_ID = ObjectIdentifiers.SEALED_CRATE; // 58405 Open
-  const STEVE_CRATE_ID = ObjectIdentifiers.SEALED_CRATE_2; // 59283 Pry-open
   const CROWBAR_CRATE_ID = ObjectIdentifiers.CRATE_OF_CROWBARS; // 58406 Take-from
+  const STEVE_CRATE_MULTILOC_ID = 58403; // pry_crate_multi, transformed by VARBIT_STAGE
+  const STEVE_CRATE_RESOLVED_IDS = new Set([
+    STEVE_CRATE_MULTILOC_ID,
+    ObjectIdentifiers.SACKS_26, // 58404, quest stages 0-15
+    GROG_CRATE_ID, // 58405, quest stages 20-30
+    CROWBAR_CRATE_ID, // 58406, quest stage 35
+  ]);
 
   const VARP = 4960; // "quest_pry_main"
   const VARBIT_STAGE = 18317; // quest_pry, varp 4960 bits 0-6
@@ -162,6 +169,7 @@ module.exports = function registerPryingTimesQuest(api) {
   const GROG_CHARTED_MESSAGE_ID = "IygfmJ";
   const FINAL_CROWBAR_MESSAGE_ID = "eoE1Ay";
   const COMPLETE_ACTION_ID = "rP9tMj";
+  const SAMPLED_STOUT_LINE = "The crate contains a bottle of fish bladder stout, but<br>you don't take it as you've already sampled it before.";
 
   // Option texts the side effects key on.
   const START_YES_OPTION = "Yes.";
@@ -189,7 +197,6 @@ module.exports = function registerPryingTimesQuest(api) {
   let quest;
   let transcriptPage;
   let questObjectsInstalled = false;
-  let finalCrateObject = null;
   const steveByPlayer = new WeakMap();
   const drinkTrollByPlayer = new WeakMap();
 
@@ -529,13 +536,7 @@ module.exports = function registerPryingTimesQuest(api) {
     if (questObjectsInstalled) return;
     questObjectsInstalled = true;
     registerQuestObject(GROG_CRATE_ID, GROG_CRATE_TILE);
-    finalCrateObject = registerQuestObject(STEVE_CRATE_ID, STEVE_CRATE_TILE);
-  }
-
-  /** Steve's locked crate becomes the crate of crowbars once the quest completes. */
-  function replaceFinalCrate() {
-    if (finalCrateObject) ObjectManager.deregister(finalCrateObject, true);
-    finalCrateObject = registerQuestObject(CROWBAR_CRATE_ID, STEVE_CRATE_TILE);
+    // Steve's cache multiloc is already placed here; leave it to resolve per player.
   }
 
   function openGrogCrate(event) {
@@ -544,6 +545,12 @@ module.exports = function registerPryingTimesQuest(api) {
     if (quest.getStage(player) < STAGE_TEST_KEY || quest.isComplete(player)) return;
     if (!nearGrogCrate(player)) {
       player.sendMessage("You need to be on your boat at the crate to reach it.");
+      return;
+    }
+    if (drankStout(player)) {
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ItemStatementDialogue(0, STOUT_ITEM_ID, SAMPLED_STOUT_LINE)
+      ));
       return;
     }
     startTranscript(api, player, DRINK_TROLL_NPC_ID, PAGE, GROG_OPEN_VARIANT);
@@ -565,6 +572,8 @@ module.exports = function registerPryingTimesQuest(api) {
   function takeCrowbar(event) {
     const { player } = event;
     event.handled = true;
+    // Keep the reward gate here if an interaction arrives with a stale object form.
+    if (!quest.isComplete(player)) return;
     if (freeSlots(player) < 1) {
       player.sendMessage("You don't have enough inventory space.");
       return;
@@ -577,7 +586,15 @@ module.exports = function registerPryingTimesQuest(api) {
     const { player } = event;
     const resolved = event.definition?.id;
     const objectId = resolved === PORT_SARIM_LEDGER_ID || resolved === PANDEMONIUM_LEDGER_ID
+      || STEVE_CRATE_RESOLVED_IDS.has(resolved)
       ? resolved : event.objectId;
+    if (STEVE_CRATE_RESOLVED_IDS.has(objectId)
+      && event.location?.x === STEVE_CRATE_TILE.x
+      && event.location?.y === STEVE_CRATE_TILE.y) {
+      if (quest.isComplete(player)) takeCrowbar(event);
+      else openFinalCrate(event);
+      return;
+    }
     switch (objectId) {
       // The ledger tables are ordinary port-task ledgers: the sailing plugin's
       // "Ledger table" hooks take and deposit the crate. This generic hook runs
@@ -600,14 +617,6 @@ module.exports = function registerPryingTimesQuest(api) {
         return;
       case GROG_CRATE_ID:
         openGrogCrate(event);
-        return;
-      case STEVE_CRATE_ID:
-        // Sea charting's drink crates are this loc too; only Steve's is the quest's.
-        if (event.location?.x !== STEVE_CRATE_TILE.x || event.location?.y !== STEVE_CRATE_TILE.y) return;
-        openFinalCrate(event);
-        return;
-      case CROWBAR_CRATE_ID:
-        takeCrowbar(event);
         return;
       default:
     }
@@ -732,6 +741,20 @@ module.exports = function registerPryingTimesQuest(api) {
     }
   }
 
+  /** OSRS despawns the drink troll when its owner disembarks from the boat. */
+  function removeDrinkTroll(player) {
+    const troll = drinkTrollByPlayer.get(player);
+    if (!troll) return;
+    drinkTrollByPlayer.delete(player);
+    detachDrinkTroll(troll);
+    api.removeNpc(troll);
+  }
+
+  function handleSailingLeft({ player }) {
+    if (!player) return;
+    removeDrinkTroll(player);
+  }
+
   // ==========================================================================
   // Completion, spawns and session lifecycle
   // ==========================================================================
@@ -739,7 +762,6 @@ module.exports = function registerPryingTimesQuest(api) {
   function completeQuest(player) {
     if (!quest.complete(player)) return;
     player.getPacketSender().sendVarbit(VARBIT_REWARD, 1);
-    replaceFinalCrate();
   }
 
   function ensureSteve(player) {
@@ -772,7 +794,8 @@ module.exports = function registerPryingTimesQuest(api) {
     refreshQuestList(player);
     installQuestObjects();
     ensureSteve(player);
-    player.getPacketSender().sendVarbit(VARBIT_REWARD, quest.isComplete(player) ? 1 : 0);
+    const isComplete = quest.isComplete(player);
+    player.getPacketSender().sendVarbit(VARBIT_REWARD, isComplete ? 1 : 0);
     // Drunk before sea charting kept the charts: the task counts as charted there too.
     if (drankStout(player)) api.emitCustomEvent("charting:mark", { player, spot: CHARTED_DRINK });
     const stage = quest.getStage(player);
@@ -786,12 +809,7 @@ module.exports = function registerPryingTimesQuest(api) {
     const steve = steveByPlayer.get(player);
     if (steve) api.removeNpc(steve);
     steveByPlayer.delete(player);
-    const troll = drinkTrollByPlayer.get(player);
-    if (troll) {
-      detachDrinkTroll(troll);
-      api.removeNpc(troll);
-    }
-    drinkTrollByPlayer.delete(player);
+    removeDrinkTroll(player);
   }
 
   // ==========================================================================
@@ -947,6 +965,7 @@ module.exports = function registerPryingTimesQuest(api) {
   api.onItemAction("Bottle of fish bladder stout", { Drink: drinkStout });
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("sailing:left", handleSailingLeft);
   api.onServerStartup(installQuestObjects);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

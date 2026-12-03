@@ -301,6 +301,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const DORGESH_KAAN_SPHERE_ITEM_ID = ItemIdentifiers.DORGESH_KAAN_SPHERE; // 10972
   const LAW_RUNE_ITEM_ID = ItemIdentifiers.LAW_RUNE; // 563
   const MOLTEN_GLASS_ITEM_ID = ItemIdentifiers.MOLTEN_GLASS; // 1775
+  const NOTED_MOLTEN_GLASS_ITEM_ID = ItemIdentifiers.MOLTEN_GLASS_2; // 1776
+  const GOBLIN_VILLAGE_SPHERE_ITEM_ID = ItemIdentifiers.GOBLIN_VILLAGE_SPHERE; // 11060
+  const PLAIN_OF_MUD_SPHERE_ITEM_ID = ItemIdentifiers.PLAIN_OF_MUD_SPHERE; // 26577
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
   const RAW_SLIMY_EEL_ITEM_ID = ItemIdentifiers.RAW_SLIMY_EEL; // 3379
@@ -423,13 +426,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GRUBFOOT_LAB_TILE = { x: 2702, y: 5369 };
   const GRUBFOOT_VILLAGE_TILE = { x: 2957, y: 3514 };
   const ZANIK_LAB_TILE = { x: 2703, y: 5366 };
-  const ZANIK_CAVE_TILE = { x: 2617, y: 9797 };
+  /** Where Zanik arrives with the player, facing west (rsprox 1694, revision 226, tick 569). */
+  const ZANIK_CAVE_TILE = { x: 2611, y: 9807 };
   const ZANIK_PRISON_TILE = { x: 3755, y: 4340 };
   const ENTRANCE_GUARD_TILES = [
     { x: 2580, y: 9852 },
     { x: 2582, y: 9852 },
   ];
   const CAVE_TELEPORT_TILE = GOBLIN_CAVE_TILE;
+  /** Where Oldak's free trip lands (rsprox 1694, revision 226, tick 569). */
+  const OLDAK_TRIP_TILE = { x: 2610, y: 9807 };
   const TEMPLE_INSIDE_TILE = { x: 3744, y: 4306 };
   const HIGH_PRIEST_TILE = { x: 3744, y: 4326 };
   const PREACHER_TILE = { x: 3748, y: 4317 };
@@ -482,8 +488,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const REQUIREMENTS_MESSAGE =
     "You must complete Another Slice of H.A.M. and Fishing Contest, and have 38 Agility, " +
     "40 Fishing, 45 Thieving and 48 Herblore to start this quest.";
-  const OLDAK_MATERIALS_HINT =
-    "Oldak needs two law runes and a piece of molten glass to make a moving-over-distance sphere.";
   const PHARMAKOS_MESSAGE =
     "You shouldn't just go picking berries from bushes that don't belong to you.";
 
@@ -565,7 +569,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** The powered staves' wording for a preset copy (Presets.PvpMode tags them untradeable, unbankable and preset). */
   const PRESET_TEXT = "Preset items cannot be used for this.";
   const restricted = (item) => !!item && (item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true);
-  /** Plain copies only: a preset law rune never pays for a fresh, tradeable sphere. */
+  /** Plain copies only: a preset law rune or molten glass never pays Oldak. */
   const plainHeld = (player, itemId) => {
     const items = player.getInventory().getItems?.();
     // A container without slots (a test stand-in) holds no preset copies.
@@ -642,17 +646,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return banks.reduce((total, bank) => total + Number(bank?.getAmount?.(itemId) ?? 0), 0);
   }
 
-  function hasOldakMaterials(player) {
-    return plainHeld(player, LAW_RUNE_ITEM_ID) >= 2 && plainHeld(player, MOLTEN_GLASS_ITEM_ID) >= 1;
-  }
-
   /**
-   * Any copies, preset ones too: Oldak's "has the materials" branch then reaches the paid teleport,
-   * whose payForTeleport says "Preset items cannot be used for this." rather than sending the player
-   * off to fetch runes and glass they already hold.
+   * Any copies, noted glass and preset ones too: Oldak's "has the materials" branch then reaches the
+   * paid trip, which says "Preset items cannot be used for this." rather than sending the player off
+   * to fetch runes and glass they already hold.
    */
   function holdsOldakMaterials(player) {
-    return held(player, LAW_RUNE_ITEM_ID, 2) && held(player, MOLTEN_GLASS_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    return held(player, LAW_RUNE_ITEM_ID, 2)
+      && inventory.getAmount(MOLTEN_GLASS_ITEM_ID) + inventory.getAmount(NOTED_MOLTEN_GLASS_ITEM_ID) >= 1;
   }
 
   function wornBodyId(player) {
@@ -737,22 +739,23 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return npc;
   }
 
-  function spawnTracked(player, key, npcId, tile, wanderRadius = 0) {
+  function spawnTracked(player, key, npcId, tile, wanderRadius = 0, face) {
     const npc = api.spawnNpc({
       id: npcId,
       x: tile.x,
       y: tile.y,
       z: 0,
       wanderRadius,
+      face,
       owner: player,
       ownerOnly: true,
     });
     return trackNpc(player, key, npc);
   }
 
-  function moveTracked(player, key, npcId, tile, wanderRadius = 0) {
+  function moveTracked(player, key, npcId, tile, wanderRadius = 0, face) {
     const npc = tracked(player).get(key);
-    if (!npc) return spawnTracked(player, key, npcId, tile, wanderRadius);
+    if (!npc) return spawnTracked(player, key, npcId, tile, wanderRadius, face);
     const location = npc.getLocation();
     if (location.getX() !== tile.x || location.getY() !== tile.y || location.getZ() !== 0) {
       npc.moveTo(new Location(tile.x, tile.y, 0));
@@ -831,7 +834,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
 
     if (questActive(player) && stage >= STAGE_CAVE && stage < STAGE_TEMPLE) {
-      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE);
+      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
       moveTracked(player, "entrance-guard-1", NpcIdentifiers.GOBLIN_GUARD_2, ENTRANCE_GUARD_TILES[0]);
       moveTracked(player, "entrance-guard-2", NpcIdentifiers.GOBLIN_GUARD_3, ENTRANCE_GUARD_TILES[1]);
     } else {
@@ -1116,15 +1119,193 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
   }
 
-  function payForTeleport(player) {
-    if (!hasOldakMaterials(player)) {
-      player.sendMessage(holdsOldakMaterials(player) ? PRESET_TEXT : OLDAK_MATERIALS_HINT);
-      return false;
+  // Oldak's trips to the Goblin Cave. The free one is captured (rsprox 1694, revision 226, ticks
+  // 558-569): the chat closes, the player plays TeleportSpheres' Break animation, spot animation and
+  // sound (the sound sent again without its delay), Zanik breaks her sphere, and both arrive 11 ticks
+  // later, the animation reset sent once. The paid one plays the same, as Oldak makes "a sphere to
+  // take you there" (Transcript:Land of the Goblins).
+  const TRIP_SEQUENCE = 6064; // dorgesh_artifact_spell_human
+  const TRIP_SPOTANIM = 1034; // dorgesh_artifact_spell_spot
+  const TRIP_SOUND = 3496; // dorg_artifact_teleport
+  const ZANIK_TRIP_SEQUENCE = 6084; // slice_zanik_teleport_sphere_breaking
+  const TRIP_CLIENT_DELAY = 22;
+  const TRIP_LAND_TICK = 11;
+  let tripTeleport = null;
+
+  function tripType() {
+    if (tripTeleport) return tripTeleport;
+    const { Animation, Graphic, Priority, Sound, TeleportType } = api.core;
+    const animation = new Animation(TRIP_SEQUENCE, TRIP_CLIENT_DELAY);
+    animation.priority = Priority.HIGH;
+    tripTeleport = new TeleportType(TRIP_LAND_TICK, animation, null, Animation.DEFAULT_RESET_ANIMATION,
+      new Graphic(TRIP_SPOTANIM).withDelay(TRIP_CLIENT_DELAY), null, null,
+      { sound: new Sound(TRIP_SOUND, 1, TRIP_CLIENT_DELAY, 0) });
+    return tripTeleport;
+  }
+
+  /** The free trip takes Zanik along and moves the quest on as they arrive. */
+  function oldakTrip(player, free) {
+    const { Animation, Graphic, TeleportHandler } = api.core;
+    if (free) {
+      const zanik = tracked(player).get("zanik-lab");
+      zanik?.performAnimation?.(new Animation(ZANIK_TRIP_SEQUENCE));
+      zanik?.performGraphic?.(new Graphic(TRIP_SPOTANIM));
     }
-    takePlain(player, LAW_RUNE_ITEM_ID, 2);
-    takePlain(player, MOLTEN_GLASS_ITEM_ID, 1);
-    player.getInventory().adds(DORGESH_KAAN_SPHERE_ITEM_ID, 1);
-    return true;
+    TeleportHandler.teleport(player, new Location(OLDAK_TRIP_TILE.x, OLDAK_TRIP_TILE.y, 0), tripType(), false,
+      free ? () => setStage(player, STAGE_CAVE) : undefined);
+    player.getPacketSender().sendSound(TRIP_SOUND, 1, 0);
+  }
+
+  /** "Okay." on the paid trip: two law runes and a piece of molten glass, noted or not. */
+  function payForTrip(player) {
+    if (sphereMaterials(player).sets < 1) {
+      if (holdsOldakMaterials(player)) player.sendMessage(PRESET_TEXT);
+      return;
+    }
+    takeSphereMaterials(player, 1);
+    oldakTrip(player, false);
+  }
+
+  // Oldak's spheres: Buy-sphere and Talk-to's "Can I buy a teleport sphere please?" lead to one
+  // menu (Transcript:Oldak; rsprox 3191 for the lines the Wiki lacks, the chathead animations and
+  // the item box).
+  const CHATQUIZ1 = 554;
+  const CHATHAP1 = 567;
+  const CHATHAP2 = 568;
+  const CHATCON1 = 575;
+  const CHATNEU1 = 588;
+  const CHATNEU2 = 589;
+  /** Another Slice of H.A.M.'s stage once Oldak has teleported the player to Goblin Village. */
+  const SLICE_VILLAGE_STAGE = 5;
+  const SPHERES = [
+    { option: "Dorgesh-Kaan.", itemId: DORGESH_KAAN_SPHERE_ITEM_ID, offered: () => true },
+    { option: "Goblin Village.", itemId: GOBLIN_VILLAGE_SPHERE_ITEM_ID, offered: (player) => sliceStage(player) >= SLICE_VILLAGE_STAGE },
+    { option: "The Plain of Mud.", itemId: PLAIN_OF_MUD_SPHERE_ITEM_ID, offered: (player) => quest.isComplete(player) },
+  ];
+
+  function sliceStage(player) {
+    const request = { player, name: "Another Slice of H.A.M.", stage: undefined };
+    api.emitCustomEvent("quest:get-stage", request);
+    return Number(request.stage) || 0;
+  }
+
+  /** Plain law runes and molten glass, noted glass too (Wiki: Oldak), and how many spheres they make. */
+  function sphereMaterials(player) {
+    const laws = plainHeld(player, LAW_RUNE_ITEM_ID);
+    const glass = plainHeld(player, MOLTEN_GLASS_ITEM_ID) + plainHeld(player, NOTED_MOLTEN_GLASS_ITEM_ID);
+    return { laws, glass, sets: Math.min(Math.floor(laws / 2), glass) };
+  }
+
+  /** Two plain law runes and a plain molten glass for each, the unnoted glass first. */
+  function takeSphereMaterials(player, count) {
+    const unnoted = Math.min(count, plainHeld(player, MOLTEN_GLASS_ITEM_ID));
+    takePlain(player, LAW_RUNE_ITEM_ID, count * 2);
+    takePlain(player, MOLTEN_GLASS_ITEM_ID, unnoted);
+    if (count > unnoted) takePlain(player, NOTED_MOLTEN_GLASS_ITEM_ID, count - unnoted);
+  }
+
+  /** Plays `lines` ([speaker, text, animation], the speaker "player" or Oldak), then `then`. */
+  function oldakChat(player, npcId, lines, then) {
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+    const chain = new DialogueChainBuilder();
+    lines.forEach(([speaker, text, animation], index) => chain.add(speaker === "player"
+      ? new PlayerDialogue(index, text, animation)
+      : new NpcDialogue(index, npcId, text, undefined, animation)));
+    if (then) chain.add(new ActionDialogue(lines.length, { execute: () => then() }));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
+  function closeChat(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Oldak's question, then the destinations the player has unlocked and "Nowhere.". */
+  function offerSpheres(player, npcId, talked) {
+    const question = talked
+      ? [["player", "Can I buy a teleport sphere please?", CHATQUIZ1], ["oldak", "Of course. Where would you like one to?", CHATNEU1]]
+      : [["oldak", "Where do you want a sphere to?", CHATQUIZ1]];
+    oldakChat(player, npcId, question, () => {
+      const pairs = SPHERES.filter((sphere) => sphere.offered(player))
+        .flatMap((sphere) => [sphere.option, () => chooseSphere(player, npcId, sphere)]);
+      pairs.push("Nowhere.", () => oldakChat(player, npcId, [["player", "Nowhere.", CHATNEU1], ["oldak", "Oh... Fair enough.", CHATCON1]]));
+      player.getDialogueManager().reset();
+      api.sendMultiChatboxPrompt(player, "Select an option", ...pairs);
+    });
+  }
+
+  function chooseSphere(player, npcId, sphere) {
+    const { laws, glass, sets } = sphereMaterials(player);
+    const asked = [["player", sphere.option, CHATNEU1], ["oldak", "You'll need to get me two law runes and a piece of molten glass.", CHATNEU2]];
+    if (sets < 1) {
+      if (holdsOldakMaterials(player)) {
+        // Preset copies would do: the preset line, as Oldak does not send a player holding them for more (#5438).
+        oldakChat(player, npcId, asked, () => {
+          closeChat(player);
+          player.sendMessage(PRESET_TEXT);
+        });
+        return;
+      }
+      oldakChat(player, npcId, [...asked, ["player", "I'll have to go and get some then.", CHATNEU1]]);
+      return;
+    }
+    if (sets === 1) {
+      oldakChat(player, npcId, [...asked, ["player", "I have the right materials here!", CHATHAP1],
+        ["oldak", "Excellent! Now, just a minute...", CHATHAP1]], () => makeSpheres(player, npcId, sphere, 1));
+      return;
+    }
+    const counts = `I have ${laws} law runes and ${glass} pieces of molten glass here!`;
+    // rsprox 3191: chathap2 where the line wraps to two lines, chathap1 where it fits on one (tick 2510).
+    const countsAnimation = api.core.ChatTextLayout.wrap(counts).length > 1 ? CHATHAP2 : CHATHAP1;
+    oldakChat(player, npcId, [...asked,
+      ["player", counts, countsAnimation],
+      ["oldak", `Excellent! I can make you ${sets} moving-over-distance spheres with them! How many do you want?`, CHATHAP2]], () => {
+      // Oldak's line closes as the prompt opens (rsprox 3191); closing aborts a prompt, so it goes first.
+      closeChat(player);
+      player.setEnteredAmountAction({
+        acceptsZero: true,
+        execute: (amount) => {
+          const wanted = Math.floor(Number(amount)) || 0;
+          if (wanted < 1) {
+            oldakChat(player, npcId, [["oldak", "Alright, now where was I...", CHATHAP1]]);
+            return;
+          }
+          oldakChat(player, npcId, [["oldak", "Excellent! Now, just a minute...", CHATHAP1]],
+            () => makeSpheres(player, npcId, sphere, wanted));
+        },
+      });
+      player.getPacketSender().sendEnterAmountPrompt(`How many do you want? (0 - ${sets})`);
+    });
+  }
+
+  /** The materials go as the item box opens (rsprox 3191), so Oldak uses what the player holds then. */
+  function makeSpheres(player, npcId, sphere, wanted) {
+    const inventory = player.getInventory();
+    const count = Math.min(wanted, sphereMaterials(player).sets);
+    if (count < 1) {
+      closeChat(player);
+      return;
+    }
+    const unnoted = Math.min(count, plainHeld(player, MOLTEN_GLASS_ITEM_ID));
+    // A stack of the sphere held takes them up to its limit. With none, unnoted glass frees its slots, and so does
+    // a stack of materials used up; otherwise the spheres need a free slot.
+    const fits = inventory.getAddableAmount(new api.core.Item(sphere.itemId, count)) >= count
+      || (inventory.getAmount(sphere.itemId) === 0 && (unnoted > 0 || plainHeld(player, LAW_RUNE_ITEM_ID) === count * 2
+        || plainHeld(player, NOTED_MOLTEN_GLASS_ITEM_ID) === count - unnoted));
+    if (!fits) {
+      closeChat(player);
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    takeSphereMaterials(player, count);
+    inventory.adds(sphere.itemId, count);
+    const { DialogueChainBuilder, ItemStatementDialogue, NpcDialogue, PlayerDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, sphere.itemId, count === 1
+        ? "Oldak makes you a moving-over-distance sphere."
+        : `Oldak makes you ${count} moving-over-distance spheres.`))
+      .add(new PlayerDialogue(1, "Thank you!", CHATHAP1))
+      .add(new NpcDialogue(2, npcId, "You're quite welcome! Now, where was I...", undefined, CHATHAP1)));
   }
 
   function handleDialogueChoice(event) {
@@ -1149,18 +1330,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) {
-      if (text === "Can you teleport me to the temple again?") {
-        if (quest.getStage(player) === STAGE_ZANIK_TALK) setStage(player, STAGE_CITY);
-        // The refusal conversation pays for the trip in its own branch (condition
-        // 4j8klO + action 6cDx_0); later variants lost the jump target, so pay here.
-        const firstOldakVisit =
-          quest.getStage(player) === STAGE_REFUSED && !hasBit(player, BIT_ASKED_OLDAK);
-        if (firstOldakVisit) return;
-        if (payForTeleport(player)) teleport(player, CAVE_TELEPORT_TILE);
-        return;
-      }
       if (text === "Can I buy a teleport sphere please?") {
-        payForTeleport(player);
+        event.end = true;
+        offerSpheres(player, npcId, true);
         return;
       }
       if (text === "I'll go and see this mage.") {
@@ -1233,13 +1405,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
       event.handled = true;
-      setStage(player, STAGE_CAVE);
-      teleport(player, CAVE_TELEPORT_TILE);
+      oldakTrip(player, true);
       return;
     }
     if (stepId === PAID_TELEPORT_ACTION_ID) {
       event.handled = true;
-      if (payForTeleport(player)) teleport(player, CAVE_TELEPORT_TILE);
+      payForTrip(player);
       return;
     }
     if (stepId === ZANIK_ENTERS_TEMPLE_ACTION_ID) {
@@ -1428,10 +1599,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (allKeysHeld(player)) player.sendMessage("You have taken the keys of all six tribes.");
   }
 
-  function buySphere(player) {
-    payForTeleport(player);
-  }
-
   /**
    * Quest NPC ids the dialogue index does not map to the "Land of the Goblins" page
    * (11255/11259 Grubfoot, 11260/11261/11264 Zanik, 11314/11315 entrance guards):
@@ -1475,7 +1642,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (option === "Buy-sphere" && npcId === OLDAK_RING_NPC_ID) {
       event.handled = true;
-      buySphere(player);
+      offerSpheres(player, npcId, false);
       return;
     }
     if (option === "Pass" && GUARD_TRIBE_BY_ID.has(npcId)) {

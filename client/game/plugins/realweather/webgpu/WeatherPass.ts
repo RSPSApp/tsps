@@ -5,6 +5,7 @@ import { resolveWebGPURenderDistance } from "../../../../render/webgpu/frameConf
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
 import { ambientMotesActive } from "../WeatherAmbientMotes";
 import { weatherFogDensity } from "../WeatherAtmosphere";
+import { WEATHER_CLIMATE_CHANNELS, WEATHER_CLIMATE_SIZE } from "../WeatherClimateMask";
 import type { WeatherOptions } from "../WeatherConfig";
 import { writeWeatherDistortion } from "../WeatherDistortion";
 import { weatherFogColor } from "../WeatherFogOptics";
@@ -32,6 +33,7 @@ export class WeatherPass {
     private readonly inverseProjection = mat4.create();
     private readonly uniform: GPUBuffer;
     private readonly groundMap: GPUTexture;
+    private readonly climateMap: GPUTexture;
     private readonly coverageMap: GPUTexture;
     private readonly trackMap: GPUTexture;
     private readonly sceneryMap: GPUTexture;
@@ -45,6 +47,7 @@ export class WeatherPass {
     private layoutGroup?: GPUBindGroup;
     private instance: WebGPURenderer["instanceTemplateChunks"] = null;
     private sceneryRevision = -1;
+    private climateRevision = 0;
     private trackRevision = 0;
 
     constructor(private readonly device: GPUDevice) {
@@ -58,6 +61,12 @@ export class WeatherPass {
             format: "rgba32float",
             usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
             label: "Real Weather terrain heights",
+        });
+        this.climateMap = device.createTexture({
+            size: [WEATHER_CLIMATE_SIZE, WEATHER_CLIMATE_SIZE],
+            format: "rg8unorm",
+            usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
+            label: "Real Weather climate boundaries",
         });
         this.coverageMap = device.createTexture({
             size: [WEATHER_SURFACE_SIZE, WEATHER_SURFACE_SIZE],
@@ -87,6 +96,7 @@ export class WeatherPass {
             { binding: 5, visibility: GPU_SHADER_STAGE.FRAGMENT, sampler: { type: "filtering" } },
             { binding: 6, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
             { binding: 7, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "float" } },
+            { binding: 8, visibility: GPU_SHADER_STAGE.FRAGMENT, texture: { sampleType: "float" } },
         ] });
         this.shader = device.createShaderModule({ code: WEATHER_COLOR_SHADER, label: "Real Weather scene color" });
     }
@@ -132,6 +142,7 @@ export class WeatherPass {
                 { binding: 5, resource: this.coverageSampler },
                 { binding: 6, resource: this.sceneryMap.createView() },
                 { binding: 7, resource: this.trackMap.createView() },
+                { binding: 8, resource: this.climateMap.createView() },
             ] });
         }
         const [x, z] = renderer.playerPosUni;
@@ -146,6 +157,11 @@ export class WeatherPass {
                 { bytesPerRow: WEATHER_GROUND_SIZE * 16 }, [WEATHER_GROUND_SIZE, WEATHER_GROUND_HEIGHT]);
             this.device.queue.writeTexture({ texture: this.coverageMap }, this.ground.coverage,
                 { bytesPerRow: WEATHER_SURFACE_SIZE * 4 }, [WEATHER_SURFACE_SIZE, WEATHER_SURFACE_SIZE]);
+        }
+        if (this.climateRevision !== this.ground.climate.revision) {
+            this.device.queue.writeTexture({ texture: this.climateMap }, this.ground.climate.data,
+                { bytesPerRow: WEATHER_CLIMATE_SIZE * WEATHER_CLIMATE_CHANNELS }, [WEATHER_CLIMATE_SIZE, WEATHER_CLIMATE_SIZE]);
+            this.climateRevision = this.ground.climate.revision;
         }
         if (this.trackRevision !== this.ground.trackRevision) {
             const { x, y, width, height } = this.ground.trackUpload;
@@ -200,6 +216,7 @@ export class WeatherPass {
         this.uniformData[95] = Number(alreadyLit);
         this.uniformData[96] = this.ground.objectSand;
         this.uniformData[97] = glaze;
+        this.uniformData[98] = this.ground.climate.mode;
         writeWeatherSkyEffects(this.uniformData, 100, weather, options, frame.now);
         writeWeatherDistortion(this.uniformData, 104, weather, options, camera.cameraMatrix);
         this.device.queue.writeBuffer(this.uniform, 0, this.uniformData);
@@ -231,6 +248,7 @@ export class WeatherPass {
         this.pipelines?.particles?.dispose();
         this.source?.destroy();
         this.groundMap.destroy();
+        this.climateMap.destroy();
         this.coverageMap.destroy();
         this.trackMap.destroy();
         this.sceneryMap.destroy();

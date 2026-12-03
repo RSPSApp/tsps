@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { finishBuild } from "../common/utils/BuildSteps";
+import { createEmptyTemplateChunks, packTemplateChunk } from "../common/instance/InstanceTypes";
 import { HdGroundMaterial } from "../game/plugins/hd/HdGroundMaterials";
 import type { AtmosphereFrame } from "../game/plugins/realweather/WeatherAtmosphere";
+import { WEATHER_CLIMATE_CHANNELS, WEATHER_CLIMATE_RADIUS, WEATHER_CLIMATE_SIZE,
+    WeatherClimateMode } from "../game/plugins/realweather/WeatherClimateMask";
 import { Scene } from "../rs/scene/Scene";
 import type { SceneTileModel } from "../rs/scene/SceneTileModel";
-import { TILE_FLAG_FORCE_LOWEST_PLANE } from "../game/scene/TileRenderFlags";
+import { TILE_FLAG_FORCE_LOWEST_PLANE, TILE_FLAG_UNDER_ROOF } from "../game/scene/TileRenderFlags";
 import {
     WEATHER_DEPOSITION_LAYER,
-    WEATHER_DISTANT_SNOW_OFFSET,
-    WEATHER_DISTANT_SNOW_SPAN,
     WEATHER_GROUND_SIZE,
     WEATHER_INVALID_GROUND_HEIGHT,
     WEATHER_LAND_COVERAGE,
     WEATHER_MAX_SNOW_DEPTH,
-    WEATHER_SHELTER_LAYER,
+    WEATHER_SHELTER_MASK_LAYER,
+    WEATHER_WALL_MASK_LAYER,
     WEATHER_SURFACE_RESOLUTION,
     WEATHER_SURFACE_SIZE,
     WEATHER_TRACK_RESOLUTION,
@@ -27,7 +29,7 @@ import { actorTouchesSnow } from "../render/ActorVisibility";
 import { getMapSquareId } from "../rs/map/MapFileIndex";
 import { recordNpcSnowContact, type NpcGroundContact } from "../render/npc/NpcGroundContact";
 import type { SceneModel } from "../render/buffer/SceneBuffer";
-import { buildWeatherObjectTops, OBJECT_TOP_RESOLUTION } from "../render/loader/WeatherObjectTopData";
+import { buildWeatherObjectTops, OBJECT_TOP_RESOLUTION, WEATHER_FULL_SHELTER } from "../render/loader/WeatherObjectTopData";
 import { WeatherMapRefresh } from "../render/loader/WeatherMapRefresh";
 
 const humanContact: NpcGroundContact = { bottom: 0, height: 195, width: 30, length: 26 };
@@ -565,6 +567,17 @@ test("a known local sandstorm continues while travelling until its forecast can 
     assert.ok(remainder > 0 && remainder < drift * 0.35, `expired drift: ${remainder}`);
 });
 
+function climateDistance(ground: WeatherGround, x: number, z: number, channel = 0): number {
+    if (ground.climate.mode === WeatherClimateMode.Unrestricted) return 1;
+    const offset = WEATHER_CLIMATE_RADIUS - WEATHER_GROUND_SIZE / 2;
+    const gridX = x - ground.originX + offset, gridZ = z - ground.originZ + offset;
+    const col = Math.floor(gridX), row = Math.floor(gridZ);
+    const fx = gridX - col, fz = gridZ - row;
+    const sample = (dx: number, dz: number) => ground.climate.data[
+        ((row + dz) * WEATHER_CLIMATE_SIZE + col + dx) * WEATHER_CLIMATE_CHANNELS + channel] / 255;
+    return (sample(0, 0) * (1 - fx) + sample(1, 0) * fx) * (1 - fz) + (sample(0, 1) * (1 - fx) + sample(1, 1) * fx) * fz;
+}
+
 test("snow and sand follow the toll gate boundary for streamed terrain and object tops", () => {
     const worldX = 3260;
     const worldZ = 3227;
@@ -607,25 +620,22 @@ test("snow and sand follow the toll gate boundary for streamed terrain and objec
         };
         const baseline = groundChannel === 3 ? WEATHER_LAND_COVERAGE : 0;
         const groundAmount = (x: number) => coverage(ground, x - origin + 0.125, worldZ - origin + 0.375, groundChannel);
-        const farSnowMask = (x: number) => {
-            const row = WEATHER_DEPOSITION_LAYER +
-                Math.floor((worldZ - ground.originZ + WEATHER_DISTANT_SNOW_OFFSET) / WEATHER_DISTANT_SNOW_SPAN);
-            const col = Math.floor((x - ground.originX + WEATHER_DISTANT_SNOW_OFFSET) / WEATHER_DISTANT_SNOW_SPAN);
-            return ground.data[(row * WEATHER_GROUND_SIZE + col) * 4 + 3];
-        };
         const localFallback = {
             ...frame, kind: "Clear", snow: 0, dust: 0, climate: objectChannel === 0 ? "desert" : "temperate",
         } satisfies AtmosphereFrame;
 
         host.mapManager.visibleMaps = [];
         for (let now = 0; now < 8_000; now += 500) ground.update(host, localFallback, now);
+        const streamedDistance = climateDistance(ground, allowed + 0.5, worldZ + 0.5, objectChannel);
+        assert.ok(streamedDistance > 0 && streamedDistance < 1, "the climate fade exists before terrain is streamed");
         host.mapManager.visibleMaps = [map];
         regionalLogic = false;
         ground.update(host, frame, 8_000);
         assert.ok(groundAmount(allowed) > baseline && objectAmount(allowed) > 0, frame.kind);
         assert.equal(groundAmount(blocked), baseline, frame.kind);
         assert.equal(objectAmount(blocked), 0, frame.kind);
-        assert.equal(farSnowMask(easternTile), 2);
+        assert.equal(ground.climate.mode, WeatherClimateMode.Unrestricted);
+        assert.equal(climateDistance(ground, blocked + 0.5, worldZ + 0.5, objectChannel), 1);
 
         for (let now = 8_500; now <= 16_000; now += 500) ground.update(host, frame, now);
         assert.ok(groundAmount(blocked) > baseline && objectAmount(blocked) > 0, frame.kind);
@@ -635,9 +645,47 @@ test("snow and sand follow the toll gate boundary for streamed terrain and objec
         assert.ok(groundAmount(allowed) > baseline && objectAmount(allowed) > 0, frame.kind);
         assert.equal(groundAmount(blocked), baseline, frame.kind);
         assert.equal(objectAmount(blocked), 0, frame.kind);
-        assert.equal(farSnowMask(easternTile), 0, "a coarse distant cell cannot cover the desert side of the gate");
-        assert.equal(farSnowMask(3241), 1, "distant scenery west of the gate stays eligible");
+        assert.equal(ground.climate.mode, WeatherClimateMode.Regional);
+        assert.equal(climateDistance(ground, blocked + 0.25, worldZ + 0.5, objectChannel), 0);
+        assert.equal(climateDistance(ground, allowed + 0.5, worldZ + 0.5, objectChannel), streamedDistance);
+        assert.equal(climateDistance(ground, 3268, worldZ + 0.5, objectChannel), 0);
+        const snowTransition = [3267.5, 3261.5, 3254.5, 3241.5].map(x => climateDistance(ground, x, worldZ + 0.5));
+        assert.ok(snowTransition[0] > 0 && snowTransition[0] < snowTransition[1] && snowTransition[1] < snowTransition[2]);
+        assert.equal(snowTransition[3], 1);
+
+        // Move the boundary out of the local atlas, as happens when the same scenery is drawn in the distance.
+        host.playerPosUni[0] -= 80;
+        host.mapManager.visibleMaps = [];
+        ground.update(host, localFallback, 16_501);
+        assert.ok(westernTile >= ground.originX + WEATHER_GROUND_SIZE);
+        assert.deepEqual([3267.5, 3261.5, 3254.5, 3241.5].map(x => climateDistance(ground, x, worldZ + 0.5)), snowTransition);
+        assert.equal(climateDistance(ground, easternTile + 0.25, worldZ + 0.5), 0);
     }
+});
+
+test("climate distance follows rotated instance tiles and the active source plane", () => {
+    const templates = createEmptyTemplateChunks();
+    templates[0][0][0] = packTemplateChunk(0, 3264 / 8, 3224 / 8, 1);
+    templates[1][0][0] = packTemplateChunk(0, origin / 8, origin / 8, 0);
+    let plane = 0;
+    const host = {
+        ...testTerrain(),
+        instanceActive: true,
+        instanceTemplateChunks: templates,
+        instanceRegionX: origin / 8 + 6,
+        instanceRegionY: origin / 8 + 6,
+        getPlayerRawPlane: () => plane,
+    };
+    const ground = new WeatherGround();
+    ground.update(host, snowfall, 0);
+    assert.equal(ground.climate.mode, WeatherClimateMode.Instance);
+    assert.equal(climateDistance(ground, origin + 4.5, origin + 3.75), 0, "the rotated desert tiles prohibit snow");
+    const temperate = climateDistance(ground, origin + 4.5, origin + 4.25);
+    assert.ok(temperate > 0 && temperate < 1);
+
+    plane = 1;
+    ground.update(host, snowfall, 1);
+    assert.equal(climateDistance(ground, origin + 4.5, origin + 3.75), 1);
 });
 
 test("a manual blizzard reaches new regions and leaves reduced depth on paving", () => {
@@ -941,27 +989,94 @@ test("a partial upper plane leaves weather on the exposed half of the ground til
     assert.ok(coverage(ground, x + 0.75, z + 0.75, 1) > 120);
 });
 
+test("stacked diagonal terraces and roof flags leave the uncovered corner of the floor exposed", () => {
+    const x = 7, z = 6;
+    const scene = new Scene(Scene.MAX_LEVELS, span, span);
+    const groundFace = terrainTriangle(x, z, 0);
+    const [a, b, c] = groundFace.vertices;
+    const opposite = { ...groundFace, vertices: [b, { ...a, x: b.x, z: c.z }, c] };
+    scene.newTileModel(0, x, z, { faces: [groundFace, opposite] } as SceneTileModel);
+    scene.newTileModel(1, x, z, { faces: [terrainTriangle(x, z, -240)] } as SceneTileModel);
+    scene.newTileModel(2, x, z, { faces: [terrainTriangle(x, z, -480)] } as SceneTileModel);
+    scene.tileRenderFlags[0][x][z] = TILE_FLAG_UNDER_ROOF;
+    scene.tileRenderFlags[1][x][z] = TILE_FLAG_UNDER_ROOF;
+    scene.newTileModel(0, x + 1, z, { faces: [terrainTriangle(x + 1, z, 0)] } as SceneTileModel);
+    scene.tileRenderFlags[1][x + 1][z] = TILE_FLAG_UNDER_ROOF;
+    scene.newTileModel(0, x + 2, z, { faces: [terrainTriangle(x + 2, z, 0)] } as SceneTileModel);
+    const awning = face(x + 2, -128);
+    awning.sceneZ = z * 128;
+    awning.doubleSided = true;
+    awning.model.verticesY[1] -= 48;
+    const tops = finishBuild(buildWeatherObjectTops([awning], span, { isTransparent: () => false },
+        { scene, border: 0, maxLevel: 2 }));
+
+    const ground = new WeatherGround();
+    const terrain = testTerrain();
+    const map = { ...terrain.mapManager.visibleMaps[0], weatherObjectTops: tops };
+    map.getGroundMaterial = (plane) => plane <= 2 ? HdGroundMaterial.COBBLE : HdGroundMaterial.NONE;
+    map.getTileRenderFlag = (plane, x, z) => scene.tileRenderFlags[plane][x][z];
+    map.heightMapData.fill(30, span ** 2, 2 * span ** 2);
+    map.heightMapData.fill(60, 2 * span ** 2, 3 * span ** 2);
+    matureSnow(ground, { ...terrain, mapManager: { ...terrain.mapManager, visibleMaps: [map] } });
+    const tile = ((origin + z - ground.originZ) * WEATHER_GROUND_SIZE + origin + x - ground.originX) * 4;
+    const masks = WEATHER_SHELTER_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
+    const deposition = WEATHER_DEPOSITION_LAYER * WEATHER_GROUND_SIZE * 4;
+    const layerSize = WEATHER_GROUND_SIZE ** 2 * 4;
+    assert.equal(ground.data[tile] + 0, 0, "the uncovered corner uses the lower floor height");
+    assert.equal(ground.data[tile + layerSize], -1.875, "the middle storey retains its own height");
+    assert.equal(ground.data[tile + 2 * layerSize], -3.75, "the upper storey retains its own height");
+    assert.equal(ground.data[deposition + tile + 3], 0b0101, "only the exposed floors can render buildup");
+    assert.equal(ground.data[masks + tile], 0x137f, "the diagonal roof occludes only its projected cells");
+    assert.equal(ground.data[tile + 4] + 0, 0, "a roof flag on an empty upper plane cannot shelter the ground below");
+    assert.equal(ground.data[masks + tile + 4], 0);
+    assert.equal(ground.data[masks + tile + 8], 0x137f, "the same mask represents a sloped roof model");
+    assert.ok(coverage(ground, x + 0.875, z + 0.875, 1) > 120);
+});
+
 test("roof edges retain sheltered ground heights separately from the roof's snow", () => {
     const terrain = testTerrain();
-    const x = 7, z = 6, local = z * span + x;
-    const surfaces = new Uint8Array(span ** 2).fill(1);
-    surfaces[local] = 0b0101;
+    const x = 7, z = 6;
+    const scene = new Scene(Scene.MAX_LEVELS, span, span);
+    for (const [plane, tx, tz, y] of [[0, x, z, 0], [0, x + 1, z, 0], [2, x, z, -480]]) {
+        const first = terrainTriangle(tx, tz, y);
+        const [a, b, c] = first.vertices;
+        scene.newTileModel(plane, tx, tz, { faces: [first,
+            { ...first, vertices: [b, { ...a, x: b.x, z: c.z }, c] }] } as SceneTileModel);
+    }
+    // A facade covers one side of the room. The opposite side is an open passage.
+    const wall = face(x + 1, 0);
+    wall.sceneZ = z * 128;
+    wall.model.verticesX = Int32Array.of(0, 0, 0);
+    wall.model.verticesY = Int32Array.of(0, -128, 0);
+    wall.model.verticesZ = Int32Array.of(0, 0, 128);
+    const build = (maxLevel: number) => finishBuild(buildWeatherObjectTops([wall], span, { isTransparent: () => false },
+        { scene, border: 0, maxLevel }));
     const map = {
         ...terrain.mapManager.visibleMaps[0],
-        weatherObjectTops: { width: 0, cells: new Uint32Array(), samples: new Float32Array(),
-            terrainWaterTiles: new Uint8Array(span ** 2 * 4), terrainSurfacePlanes: surfaces },
+        weatherObjectTops: build(2),
         getGroundMaterial: (plane: number) => plane === 0 || plane === 2 ? HdGroundMaterial.COBBLE : HdGroundMaterial.NONE,
-        getTileRenderFlag: (plane: number, i: number, j: number) => plane === 0 && i === x && j === z ? 4 : 0,
+        getTileRenderFlag: () => 0,
     };
     map.heightMapData.fill(60, 2 * span ** 2, 3 * span ** 2);
     const ground = new WeatherGround();
     const host = { ...terrain, mapManager: { ...terrain.mapManager, visibleMaps: [map] } };
     for (let now = 0; now <= 20_000; now += 500) ground.update(host, snowfall, now);
     const tile = ((origin + z - ground.originZ) * WEATHER_GROUND_SIZE + origin + x - ground.originX) * 4;
-    const shelterOffset = WEATHER_SHELTER_LAYER * WEATHER_GROUND_SIZE * 4;
-    assert.equal(ground.data[tile], -3.75, "the roof still receives its own buildup");
-    assert.equal(ground.data[tile + shelterOffset] + 0, 0, "the visible floor keeps its own height for the snow fade");
-    assert.equal(ground.data[tile + shelterOffset + 4], WEATHER_INVALID_GROUND_HEIGHT, "outdoor land uses ordinary buildup");
+    const deposition = WEATHER_DEPOSITION_LAYER * WEATHER_GROUND_SIZE * 4;
+    const masks = WEATHER_SHELTER_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
+    const walls = WEATHER_WALL_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
+    assert.equal(ground.data[tile + 2 * WEATHER_GROUND_SIZE ** 2 * 4], -3.75, "the roof retains its own surface");
+    assert.equal(ground.data[tile] + 0, 0, "the visible floor keeps its own height for the snow fade");
+    assert.equal(ground.data[deposition + tile + 3] & 0xf, 0b0100, "buildup can reach the roof");
+    assert.equal(ground.data[masks + tile + 4], 0, "outdoor land uses ordinary buildup");
+    assert.equal(ground.data[masks + tile], WEATHER_FULL_SHELTER, "the upper ceiling shelters a passage across an empty storey");
+    assert.ok(ground.data[walls + tile] > 0 && ground.data[walls + tile + 4] > 0, "the facade blocks the edge fade across its wall");
+    assert.equal(ground.data[walls + tile] & 0x1111, 0, "the open side stays clear of wall markers");
+
+    map.weatherObjectTops = build(0);
+    ground.update(host, snowfall, 21_000);
+    assert.equal(ground.data[deposition + tile + 3], 0, "hiding the roof doesn't expose the room");
+    assert.equal(ground.data[masks + tile], WEATHER_FULL_SHELTER);
 });
 
 test("translucent ripples identify untextured basin plates without masking adjacent stone", () => {

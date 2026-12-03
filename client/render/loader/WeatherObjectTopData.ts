@@ -8,6 +8,8 @@ import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { getForcedGroundTerrainTile, getRenderableTerrainTile } from "./FarScene";
 
 export const OBJECT_TOP_RESOLUTION = 8;
+export const WEATHER_SHELTER_RESOLUTION = 4;
+export const WEATHER_FULL_SHELTER = (1 << WEATHER_SHELTER_RESOLUTION ** 2) - 1;
 const MODEL_UNITS_PER_TILE = 128;
 const LOC_WATER_TEXTURE = 24;
 const CELL = 1 / OBJECT_TOP_RESOLUTION;
@@ -18,6 +20,9 @@ const NO_BASIN_FACES: ReadonlySet<number> = new Set();
 
 export type WeatherTopModel = Pick<SceneModel, "model" | "sceneX" | "sceneZ" | "sceneHeight" | "heightOffset" | "weatherCanopy"> & {
     basinFaces?: ReadonlySet<number>;
+    doubleSided?: boolean;
+    level?: number;
+    planeCullLevel?: number;
 };
 
 export function isWeatherLocWaterTexture(id: number): boolean {
@@ -117,11 +122,42 @@ export interface WeatherObjectTopData {
     terrainSurfacePlanes?: Uint8Array;
     /** Visible terrain planes that cover only part of the tile. */
     terrainPartialPlanes?: Uint8Array;
+    /** Solid upper terrain at sub-tile resolution, including roofs hidden by the view plane. */
+    terrainRoofCoverage?: Uint16Array;
+    /** Roof models above each floor, separate from the terrain's upper floors. */
+    sceneryRoofCoverage?: Uint16Array;
+    /** Steep solid scenery that meets a floor, indexed by source plane and tile. */
+    terrainWallCoverage?: Uint16Array;
     /** Solid scenery edges with a narrow ground projection, indexed like cells. */
     sceneryEdges?: Uint32Array;
 }
 
 type TerrainInput = { scene: Scene; border: number; maxLevel: number };
+
+/** A cell is covered when the roof triangle overlaps its interior. */
+function terrainRoofFaceMask(
+    ax: number, az: number, bx: number, bz: number, cx: number, cz: number,
+): number {
+    const scale = WEATHER_SHELTER_RESOLUTION / MODEL_UNITS_PER_TILE;
+    ax *= scale; az *= scale; bx *= scale; bz *= scale; cx *= scale; cz *= scale;
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (Math.abs(area) < 1e-6) return 0;
+    const edges = [[ax, az, bx - ax, bz - az], [bx, bz, cx - bx, cz - bz], [cx, cz, ax - cx, az - cz]];
+    const winding = Math.sign(area);
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const minZ = Math.max(0, Math.floor(Math.min(az, bz, cz)));
+    const maxX = Math.min(WEATHER_SHELTER_RESOLUTION, Math.ceil(Math.max(ax, bx, cx)));
+    const maxZ = Math.min(WEATHER_SHELTER_RESOLUTION, Math.ceil(Math.max(az, bz, cz)));
+    let mask = 0;
+    for (let z = minZ; z < maxZ; z++) {
+        for (let x = minX; x < maxX; x++) {
+            if (edges.some(([fromX, fromZ, dx, dz]) =>
+                winding * (dx * (z + 0.5 - fromZ) - dz * (x + 0.5 - fromX)) + (Math.abs(dx) + Math.abs(dz)) * 0.5 <= 1e-6)) continue;
+            mask |= 1 << (z * WEATHER_SHELTER_RESOLUTION + x);
+        }
+    }
+    return mask;
+}
 
 function uprightCaps(model: Model, ys: ArrayLike<number>): (face: number) => number {
     const n = model.verticesCount ?? model.verticesX.length;
@@ -235,6 +271,9 @@ export function* buildWeatherObjectTops(
     const terrainWaterTiles = new Uint8Array(tilesPerPlane * Scene.MAX_LEVELS);
     const terrainSurfacePlanes = terrain ? new Uint8Array(tilesPerPlane) : undefined;
     const terrainPartialPlanes = terrain ? new Uint8Array(tilesPerPlane) : undefined;
+    const terrainRoofCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
+    const sceneryRoofCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
+    const terrainWallCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
     const sceneryEdges = new Set<number>();
 
     function markSceneryEdge(ax: number, az: number, bx: number, bz: number): void {
@@ -247,8 +286,62 @@ export function* buildWeatherObjectTops(
         }
     }
 
+    function markWallSlice(plane: number, slice: number, ax: number, ay: number, az: number,
+        bx: number, by: number, bz: number, cx: number, cy: number, cz: number): void {
+        if (!terrainWallCoverage || Math.max(ay, by, cy) < slice + 0.045 || Math.min(ay, by, cy) >= slice) return;
+        const normalX = (by - ay) * (cz - az) - (cy - ay) * (bz - az);
+        const normalY = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+        const normalZ = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+        if (Math.hypot(normalX, normalZ) <= Math.abs(normalY) * 3) return;
+
+        // Slice the face close to the floor. Elevated parapets and sloped overhangs
+        // cannot block the wind path from the exterior into an opening below.
+        const vertices = [[ax, ay, az], [bx, by, bz], [cx, cy, cz]];
+        const ends: [number, number][] = [];
+        for (let i = 0; i < 3; i++) {
+            const [x0, y0, z0] = vertices[i], [x1, y1, z1] = vertices[(i + 1) % 3];
+            if ((y0 < slice) === (y1 < slice)) continue;
+            const t = (slice - y0) / (y1 - y0);
+            ends.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]);
+        }
+        if (ends.length !== 2) return;
+        const [[x, z], [endX, endZ]] = ends;
+        markSceneryEdge(x, z, endX, endZ);
+        const scale = WEATHER_SHELTER_RESOLUTION, max = scale * tileSpan;
+        const steps = Math.max(1, Math.ceil(Math.hypot(endX - x, endZ - z) * scale * 3));
+        for (let step = 0; step <= steps; step++) {
+            const t = step / steps;
+            const atX = (x + (endX - x) * t) * scale, atZ = (z + (endZ - z) * t) * scale;
+            // Mark both sides of a face on an exact sample or map boundary.
+            for (let j = Math.floor(atZ - 0.025); j <= Math.floor(atZ + 0.025); j++) {
+                for (let i = Math.floor(atX - 0.025); i <= Math.floor(atX + 0.025); i++) {
+                    if (i < 0 || j < 0 || i >= max || j >= max) continue;
+                    const tile = plane * tilesPerPlane + Math.floor(j / scale) * tileSpan + Math.floor(i / scale);
+                    terrainWallCoverage[tile] |= 1 << ((j % scale) * scale + (i % scale));
+                }
+            }
+        }
+    }
+
+    function markSceneryRoof(x: number, z: number, y: number, roofPlane: number): void {
+        if (!terrain || !sceneryRoofCoverage) return;
+        const worldX = (x + 0.5) * CELL, worldZ = (z + 0.5) * CELL;
+        const tileX = Math.floor(worldX), tileZ = Math.floor(worldZ);
+        const fX = worldX - tileX, fZ = worldZ - tileZ;
+        const sx = tileX + terrain.border, sz = tileZ + terrain.border;
+        const bit = 1 << (Math.floor(fZ * WEATHER_SHELTER_RESOLUTION) * WEATHER_SHELTER_RESOLUTION +
+            Math.floor(fX * WEATHER_SHELTER_RESOLUTION));
+        for (let plane = roofPlane; plane >= 0; plane--) {
+            const heights = terrain.scene.tileHeights[plane];
+            const near = heights[sx][sz] + (heights[sx + 1][sz] - heights[sx][sz]) * fX;
+            const far = heights[sx][sz + 1] + (heights[sx + 1][sz + 1] - heights[sx][sz + 1]) * fX;
+            if ((near + (far - near) * fZ) / MODEL_UNITS_PER_TILE - y < 0.40) continue;
+            sceneryRoofCoverage[plane * tilesPerPlane + tileZ * tileSpan + tileX] |= bit;
+        }
+    }
+
     function drawFace(ax: number, ay: number, az: number, bx: number, by: number, bz: number,
-        cx: number, cy: number, cz: number, water: boolean, cap = 1, canopy = false): boolean {
+        cx: number, cy: number, cz: number, water: boolean, cap = 1, canopy = false, roofPlane = -1): boolean {
         const abX = bx - ax, abZ = bz - az;
         const acX = cx - ax, acZ = cz - az;
         const projectedArea = abX * acZ - abZ * acX;
@@ -287,6 +380,7 @@ export function* buildWeatherObjectTops(
                 }
                 covered = true;
                 const y = ay + gradientX * sampleX + gradientZ * sampleZ;
+                if (centerHit && roofPlane >= 0) markSceneryRoof(x, z, y, roofPlane);
                 const cell = z * width + x, i = cell * 4;
                 // A tiny feature near the ray can feather into adjacent samples, but an
                 // intersected face owns the column ahead of any extrapolated plane.
@@ -326,14 +420,30 @@ export function* buildWeatherObjectTops(
             }
             if (projectedArea < 2 * MODEL_UNITS_PER_TILE ** 2) terrainPartialPlanes[index] |= 1 << plane;
         };
+        const addRoof = (tile: SceneTile | undefined, index: number, sx: number, sz: number) => {
+            const model = tile?.tileModel;
+            const plane = tile?.originalLevel ?? 0;
+            if (plane === 0 || !model?.faces.length || model.floorHoleRimY !== undefined) return;
+            const cell = plane * tilesPerPlane + index;
+            const x0 = sx * MODEL_UNITS_PER_TILE, z0 = sz * MODEL_UNITS_PER_TILE;
+            for (const { vertices: [a, b, c] } of model.faces) {
+                terrainRoofCoverage![cell] |= terrainRoofFaceMask(a.x - x0, a.z - z0, b.x - x0, b.z - z0, c.x - x0, c.z - z0);
+            }
+        };
         for (let level = 0; level < scene.levels; level++) {
             for (let z = 0; z < tileSpan; z++) {
                 for (let x = 0; x < tileSpan; x++) {
                     const sx = x + border, sz = z + border, index = z * tileSpan + x;
-                    addTerrain(getForcedGroundTerrainTile(scene, level, sx, sz), index);
+                    const forced = getForcedGroundTerrainTile(scene, level, sx, sz);
+                    addTerrain(forced, index);
+                    addRoof(forced, index, sx, sz);
                     const tile = getRenderableTerrainTile(scene, level, sx, sz, maxLevel);
                     addTerrain(tile, index);
                     if (level === 0) addTerrain(getBridgeLinkedBelow(tile), index);
+                    // The roof stays physical when the renderer cuts it away to reveal the room.
+                    const physical = tile ?? getRenderableTerrainTile(scene, level, sx, sz, scene.levels - 1);
+                    addRoof(physical, index, sx, sz);
+                    if (level === 0) addRoof(getBridgeLinkedBelow(physical), index, sx, sz);
                 }
                 yield;
             }
@@ -361,6 +471,8 @@ export function* buildWeatherObjectTops(
         }
         const capWeight = canopy ? undefined : uprightCaps(model, ys);
         const yOffset = loc.heightOffset ? -loc.heightOffset : loc.sceneHeight;
+        const wallPlane = loc.planeCullLevel ?? loc.level ?? 0;
+        const wallSlice = loc.sceneHeight / MODEL_UNITS_PER_TILE - 0.25;
         for (let face = 0; face < model.faceCount; face++) {
             if (model.faceColors3[face] === -2) continue;
             const texture = model.faceTextures?.[face] ?? -1;
@@ -386,10 +498,16 @@ export function* buildWeatherObjectTops(
                 markSceneryEdge(bx, bz, cx, cz);
                 markSceneryEdge(cx, cz, ax, az);
             }
-            drawFace(ax, (yOffset + ys[a]) / MODEL_UNITS_PER_TILE, az,
-                bx, (yOffset + ys[b]) / MODEL_UNITS_PER_TILE, bz,
-                cx, (yOffset + ys[c]) / MODEL_UNITS_PER_TILE, cz,
-                water, exposure, canopy && !water);
+            const ay = (yOffset + ys[a]) / MODEL_UNITS_PER_TILE;
+            const by = (yOffset + ys[b]) / MODEL_UNITS_PER_TILE;
+            const cy = (yOffset + ys[c]) / MODEL_UNITS_PER_TILE;
+            if (!water && !cutout && !canopy && wallPlane >= 0 && wallPlane < Scene.MAX_LEVELS) {
+                markWallSlice(wallPlane, wallSlice, ax, ay, az, bx, by, bz, cx, cy, cz);
+            }
+            // SceneLocs marks roof model types as double-sided so the underside renders.
+            const roofPlane = terrain && loc.doubleSided && !water && !cutout && !canopy
+                ? Math.min(wallPlane, terrain.scene.levels - 1) : -1;
+            drawFace(ax, ay, az, bx, by, bz, cx, cy, cz, water, exposure, canopy && !water, roofPlane);
         }
         yield;
     }
@@ -408,6 +526,7 @@ export function* buildWeatherObjectTops(
         samples.set(tops.subarray(i, i + 4), output * 4);
         output++;
     }
-    return { width, cells, samples, terrainWaterTiles, terrainSurfacePlanes, terrainPartialPlanes,
+    return { width, cells, samples, terrainWaterTiles, terrainSurfacePlanes, terrainPartialPlanes, terrainRoofCoverage,
+        sceneryRoofCoverage, terrainWallCoverage,
         sceneryEdges: sceneryEdges.size ? Uint32Array.from(sceneryEdges) : undefined };
 }

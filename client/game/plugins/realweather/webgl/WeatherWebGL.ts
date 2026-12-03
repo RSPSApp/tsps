@@ -7,6 +7,7 @@ import { getCameraViewportRect } from "../../../../render/render/viewportRect";
 import type { WebGLOsrsRenderer } from "../../../../render/WebGLOsrsRenderer";
 import { ambientMotesActive } from "../WeatherAmbientMotes";
 import { weatherFogDensity, type AtmosphereFrame } from "../WeatherAtmosphere";
+import { WEATHER_CLIMATE_SIZE } from "../WeatherClimateMask";
 import type { WeatherOptions } from "../WeatherConfig";
 import { writeWeatherDistortion } from "../WeatherDistortion";
 import { weatherFogColor } from "../WeatherFogOptics";
@@ -54,10 +55,12 @@ export class WeatherWebGL {
     private programs?: Program[];
     private colorDraw?: DrawCall;
     private groundMap?: Texture;
+    private climateMap?: Texture;
     private coverageMap?: Texture;
     private trackMap?: Texture;
     private objectMap?: Texture;
     private objectRevision = -1;
+    private climateRevision = 0;
     private trackRevision = 0;
     private particles?: WeatherParticles;
     private sceneCopy?: SceneCopy;
@@ -118,6 +121,18 @@ export class WeatherWebGL {
             });
             this.groundMap.data(this.ground.data);
             this.coverageMap.data(this.ground.coverage);
+        }
+        if (this.climateRevision !== this.ground.climate.revision) {
+            this.climateMap ??= app.createTexture2D(WEATHER_CLIMATE_SIZE, WEATHER_CLIMATE_SIZE, {
+                internalFormat: PicoGL.RG8,
+                type: PicoGL.UNSIGNED_BYTE,
+                minFilter: PicoGL.LINEAR,
+                magFilter: PicoGL.LINEAR,
+                wrapS: PicoGL.CLAMP_TO_EDGE,
+                wrapT: PicoGL.CLAMP_TO_EDGE,
+            });
+            this.climateMap.data(this.ground.climate.data);
+            this.climateRevision = this.ground.climate.revision;
         }
         if (this.trackMap && this.trackRevision !== this.ground.trackRevision) {
             const { x, y, width, height } = this.ground.trackUpload;
@@ -209,6 +224,7 @@ export class WeatherWebGL {
             .uniform("u_light", this.light)
             .uniform("u_fog", this.fog)
             .uniform("u_ground", this.groundSettings)
+            .uniform("u_climateMode", this.ground.climate.mode)
             .uniform("u_effects", this.effects)
             .uniform("u_objectSettings", this.objectSettings)
             .uniform("u_objectSand", this.ground.objectSand)
@@ -225,6 +241,7 @@ export class WeatherWebGL {
             .texture("u_color", copy.color)
             .texture("u_depth", copy.depth)
             .texture("u_groundMap", this.groundMap ?? copy.color)
+            .texture("u_climateMap", this.climateMap ?? copy.color)
             .texture("u_coverage", this.coverageMap ?? copy.color)
             .texture("u_trackMap", this.trackMap ?? copy.color)
             .texture("u_objectMap", this.objectMap ?? copy.color)
@@ -281,6 +298,7 @@ export class WeatherWebGL {
         this.disposed = true;
         this.deleteSceneCopy();
         this.groundMap?.delete();
+        this.climateMap?.delete();
         this.coverageMap?.delete();
         this.trackMap?.delete();
         this.objectMap?.delete();

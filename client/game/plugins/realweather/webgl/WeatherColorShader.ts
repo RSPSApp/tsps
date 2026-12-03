@@ -1,8 +1,9 @@
-import { OBJECT_TOP_RESOLUTION } from "../../../../render/loader/WeatherObjectTopData";
+import { OBJECT_TOP_RESOLUTION, WEATHER_FULL_SHELTER, WEATHER_SHELTER_RESOLUTION } from "../../../../render/loader/WeatherObjectTopData";
 import { AIR_FOG_GLSL } from "../WeatherFogOptics";
-import { WEATHER_DEPOSITION_LAYER, WEATHER_DISTANT_SNOW_OFFSET, WEATHER_DISTANT_SNOW_SPAN, WEATHER_GROUND_SIZE,
-    WEATHER_INVALID_GROUND_HEIGHT, WEATHER_LAND_COVERAGE, WEATHER_MAX_SNOW_DEPTH, WEATHER_SHELTER_LAYER,
-    WEATHER_SHELTER_PLANES } from "../WeatherGround";
+import { WEATHER_CLIMATE_RADIUS, WEATHER_CLIMATE_SIZE, WeatherClimateMode } from "../WeatherClimateMask";
+import { WEATHER_DEPOSITION_LAYER, WEATHER_GROUND_PLANES, WEATHER_GROUND_SIZE,
+    WEATHER_INVALID_GROUND_HEIGHT, WEATHER_LAND_COVERAGE, WEATHER_MAX_SNOW_DEPTH,
+    WEATHER_SHELTER_MASK_LAYER, WEATHER_WALL_MASK_LAYER } from "../WeatherGround";
 import { WEATHER_GROUND_MIST_GLSL } from "./WeatherGroundMistShader";
 import { WEATHER_SKY_GLSL } from "./WeatherSkyShader";
 
@@ -13,6 +14,8 @@ uniform sampler2D u_color;
 uniform highp sampler2D u_depth;
 uniform highp sampler2D u_groundMap;
 uniform sampler2D u_coverage;
+uniform highp sampler2D u_climateMap;
+uniform int u_climateMode;
 uniform sampler2D u_trackMap;
 uniform highp sampler2D u_objectMap;
 uniform highp sampler2D u_mistGround;
@@ -265,17 +268,27 @@ vec3 snowDrift(vec2 point) {
     return vec3(height, gradient);
 }
 
+vec2 climateExposure(vec2 world) {
+    if (u_climateMode == ${WeatherClimateMode.Unrestricted}) return vec2(1.0);
+    vec2 grid = world - u_ground.xy + ${WEATHER_CLIMATE_RADIUS - WEATHER_GROUND_SIZE / 2 + 0.5};
+    vec2 distance = textureLod(u_climateMap, grid / ${WEATHER_CLIMATE_SIZE}.0, 0.0).rg;
+    if ((distance.x == 0.0 || distance.x == 1.0) && (distance.y == 0.0 || distance.y == 1.0)) return distance;
+    float patches = 0.78 * noise(world * 0.135) + 0.22 * noise(world * 0.43);
+    return smoothstep(mix(0.015, 0.46, patches), mix(0.46, 0.98, patches), distance);
+}
+
 vec3 distantSnow(vec3 original, vec3 world, vec3 offset, ivec2 pixel, float blend, bool inAtlas) {
     float settled = u_objectSettings.x * u_ground.w;
     if (settled < 0.035 || blend <= 0.0) return original;
-    if (!inAtlas) {
-        vec2 coarse = (world.xz - u_ground.xy + ${WEATHER_DISTANT_SNOW_OFFSET}.0) / ${WEATHER_DISTANT_SNOW_SPAN}.0;
-        ivec2 cell = clamp(ivec2(floor(coarse)), ivec2(0), ivec2(${WEATHER_GROUND_SIZE - 1}));
-        float allowed = texelFetch(u_groundMap, cell + ivec2(0, ${WEATHER_DEPOSITION_LAYER}), 0).w;
-        if (allowed < 0.5) return original;
-        vec2 edge = min(coarse, vec2(${WEATHER_GROUND_SIZE}.0) - coarse);
-        if (allowed < 1.5) blend *= smoothstep(0.0, 2.0, min(edge.x, edge.y));
+    if (!inAtlas && u_climateMode != ${WeatherClimateMode.Unrestricted}) {
+        if (u_climateMode == ${WeatherClimateMode.Instance}) return original;
+        vec2 offsetFromCenter = abs(world.xz - u_ground.xy - ${WEATHER_GROUND_SIZE / 2}.0);
+        float edge = ${WEATHER_CLIMATE_RADIUS}.0 - max(offsetFromCenter.x, offsetFromCenter.y);
+        blend *= smoothstep(0.0, 16.0, edge);
+        if (blend <= 0.0) return original;
     }
+    blend *= climateExposure(world.xz).x;
+    if (blend <= 0.0) return original;
     float upward = -renderedNormal(pixel, offset).y;
     if (upward < 0.48) return original;
     float waterColor = smoothstep(0.055, 0.23, original.b - max(original.r, original.g * 0.82));
@@ -306,29 +319,76 @@ float supportedSnow(vec2 uv) {
     return snow / max(total, 0.0001);
 }
 
-// Taper exposed snow toward adjoining shelter on the same floor.
-float roofEdgeExposure(ivec2 tile, vec2 f, vec4 floorHeight) {
+// A positive mask is the actual sheltered part of a floor, in quarter-tile cells.
+int shelterBit(vec2 f) {
+    int size = ${WEATHER_SHELTER_RESOLUTION};
+    ivec2 cell = clamp(ivec2(floor(f * float(size))), ivec2(0), ivec2(size - 1));
+    return 1 << (cell.y * size + cell.x);
+}
+
+vec2 nearestShelter(int mask, vec2 f) {
+    if (mask == ${WEATHER_FULL_SHELTER}) return clamp(f, 0.0, 1.0);
+    vec2 nearest = vec2(8.0);
+    float best = 16.0;
+    float span = 1.0 / ${WEATHER_SHELTER_RESOLUTION}.0;
+    for (int z = 0; z < ${WEATHER_SHELTER_RESOLUTION}; ++z) {
+        for (int x = 0; x < ${WEATHER_SHELTER_RESOLUTION}; ++x) {
+            if ((mask & (1 << (z * ${WEATHER_SHELTER_RESOLUTION} + x))) == 0) continue;
+            vec2 from = vec2(x, z) * span;
+            vec2 hit = clamp(f, from, from + span);
+            vec2 delta = hit - f;
+            float distanceSquared = dot(delta, delta);
+            if (distanceSquared < best) { best = distanceSquared; nearest = hit; }
+        }
+    }
+    return nearest;
+}
+
+// Return hard shelter and a separate clumped fade on the exterior side of a real opening.
+vec2 roofEdgeExposure(ivec2 tile, vec2 f, vec4 floorHeight, int floorPlane, vec2 world, int surfaceFlags, bool taper) {
     ivec2 side = ivec2(mix(vec2(-1.0), vec2(1.0), greaterThanEqual(f, vec2(0.5))));
     float exposure = 1.0;
-    for (int axis = 1; axis <= 3; ++axis) {
+    float width = 0.0;
+    for (int axis = 0; axis <= 3; ++axis) {
+        if (!taper && axis > 0) break;
         ivec2 step = side * ivec2(axis & 1, (axis >> 1) & 1);
-        vec2 edge = clamp(f + vec2(step), 0.0, 1.0);
-        float distance = length(edge - f);
-        if (distance >= 0.5) continue;
         ivec2 other = tile + step;
         if (any(lessThan(other, ivec2(0))) || any(greaterThanEqual(other, ivec2(${WEATHER_GROUND_SIZE})))) continue;
-        int mask = int(texelFetch(u_groundMap, other + ivec2(0, ${WEATHER_DEPOSITION_LAYER}), 0).z) >> 2;
-        if (mask == 0) continue;
-        float edgeY = mix(mix(floorHeight.x, floorHeight.y, edge.x), mix(floorHeight.z, floorHeight.w, edge.x), edge.y);
-        float agreement = 0.0;
-        for (int plane = 0; plane < ${WEATHER_SHELTER_PLANES}; ++plane) {
-            if ((mask & (1 << plane)) == 0) continue;
-            vec4 height = texelFetch(u_groundMap, other + ivec2(0, ${WEATHER_SHELTER_LAYER} + plane * ${WEATHER_GROUND_SIZE}), 0);
-            agreement = max(agreement, terrainAgreement(height, edge - vec2(step), edgeY));
+        vec2 point = f - vec2(step);
+        if (distance(clamp(point, 0.0, 1.0), point) >= 0.45) continue;
+        int flags = axis == 0 ? surfaceFlags : int(texelFetch(u_groundMap, other + ivec2(0, ${WEATHER_DEPOSITION_LAYER}), 0).z);
+        int layers = flags >> 2;
+        if (layers == 0) continue;
+        vec4 roofs = texelFetch(u_groundMap, other + ivec2(0, ${WEATHER_SHELTER_MASK_LAYER}), 0);
+        for (int plane = 0; plane < ${WEATHER_GROUND_PLANES}; ++plane) {
+            if ((layers & (1 << plane)) == 0) continue;
+            int mask = int(roofs[plane]);
+            if (axis == 0 && plane == floorPlane && (mask & shelterBit(f)) != 0) return vec2(0.0);
+            if (!taper) continue;
+            vec2 hit = nearestShelter(mask, point);
+            float gap = distance(hit, point);
+            if (gap >= 0.45) continue;
+            vec2 edge = clamp(hit + vec2(step), 0.0, 1.0);
+            float edgeY = mix(mix(floorHeight.x, floorHeight.y, edge.x), mix(floorHeight.z, floorHeight.w, edge.x), edge.y);
+            vec4 height = texelFetch(u_groundMap, other + ivec2(0, plane * ${WEATHER_GROUND_SIZE}), 0);
+            float matchHeight = terrainAgreement(height, hit, edgeY);
+            if (matchHeight <= 0.0) continue;
+
+            // A covered room cannot shelter the ground through its exterior wall.
+            int wall = int(texelFetch(u_groundMap, tile + ivec2(0, ${WEATHER_WALL_MASK_LAYER}), 0)[plane]);
+            int otherWall = axis == 0 ? wall : int(texelFetch(u_groundMap, other + ivec2(0, ${WEATHER_WALL_MASK_LAYER}), 0)[plane]);
+            vec2 middle = (hit + point) * 0.5;
+            bool crossesWall = ((wall & (shelterBit(f) | shelterBit(middle + vec2(step)))) != 0)
+                || ((otherWall & (shelterBit(hit) | shelterBit(middle))) != 0);
+            if (crossesWall) continue;
+            if (width == 0.0) {
+                float clump = mix(noise(world * 1.13 + 17.0), noise(world * 3.41 - 13.0), 0.38);
+                width = mix(0.11, 0.45, smoothstep(0.18, 0.83, clump));
+            }
+            exposure = min(exposure, mix(1.0, smoothstep(0.015, width, gap), matchHeight));
         }
-        exposure = min(exposure, mix(1.0, smoothstep(0.0, 0.5, distance), agreement));
     }
-    return exposure;
+    return vec2(1.0, exposure);
 }
 
 vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec2 pixel, float strikeShadow) {
@@ -338,23 +398,36 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
     float atlasEdge = min(edge.x, edge.y);
     if (atlasEdge <= 0.0) return distantSnow(original, world, offset, pixel, 1.0, false);
     ivec2 tileCoord = ivec2(grid);
-    vec3 deposition = texelFetch(u_groundMap, tileCoord + ivec2(0, ${WEATHER_DEPOSITION_LAYER}), 0).xyz;
+    vec4 deposition = texelFetch(u_groundMap, tileCoord + ivec2(0, ${WEATHER_DEPOSITION_LAYER}), 0);
     int surfaceFlags = int(deposition.z);
     bool snowAllowed = (surfaceFlags & 1) != 0;
-    int heightLayer = 0;
-    vec4 tile = texelFetch(u_groundMap, tileCoord, 0);
     vec2 uv = grid / bounds;
     vec4 cover = texture(u_coverage, uv);
     vec2 f = fract(grid);
-    float local = tile.x < ${WEATHER_INVALID_GROUND_HEIGHT}.0 ? terrainAgreement(tile, f, world.y) : 0.0;
-    if (local < 0.99) {
-        vec4 upper = texelFetch(u_groundMap, tileCoord + ivec2(0, ${WEATHER_GROUND_SIZE}), 0);
-        float upperAgreement = upper.x < ${WEATHER_INVALID_GROUND_HEIGHT}.0 ? terrainAgreement(upper, f, world.y) : 0.0;
-        if (upperAgreement > local) {
-            tile = upper;
-            local = upperAgreement;
-            heightLayer = ${WEATHER_GROUND_SIZE};
-        }
+    int floorFlags = int(deposition.w);
+    int exposedPlanes = floorFlags & ((1 << ${WEATHER_GROUND_PLANES}) - 1);
+    int available = exposedPlanes | (surfaceFlags >> 2);
+    int floorPlane = 0;
+    vec4 tile = vec4(${WEATHER_INVALID_GROUND_HEIGHT}.0);
+    float local = 0.0;
+    for (int plane = 0; plane < ${WEATHER_GROUND_PLANES} && local < 0.99; ++plane) {
+        if ((available & (1 << plane)) == 0) continue;
+        vec4 candidate = texelFetch(u_groundMap, tileCoord + ivec2(0, plane * ${WEATHER_GROUND_SIZE}), 0);
+        float agreement = terrainAgreement(candidate, f, world.y);
+        if (agreement <= local) continue;
+        tile = candidate;
+        local = agreement;
+        floorPlane = plane;
+    }
+    if ((exposedPlanes & (1 << floorPlane)) == 0) local = 0.0;
+    int heightLayer = floorPlane * ${WEATHER_GROUND_SIZE};
+    float roofExposure = 1.0;
+    if (local > 0.0001) {
+        bool taper = (snowAllowed && u_ground.w > 0.0 && (cover.g > 0.0 || atlasEdge < 6.0))
+            || ((surfaceFlags & 2) != 0 && cover.a * 255.0 > ${WEATHER_LAND_COVERAGE}.0);
+        vec2 shelter = roofEdgeExposure(tileCoord, f, tile, floorPlane, world.xz, surfaceFlags, taper);
+        local *= shelter.x;
+        roofExposure = shelter.y;
     }
     vec4 objects = objectAgreement(grid, world.y);
     float water = smoothstep(0.18, 0.85, objects.y);
@@ -370,10 +443,6 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
     float exposed = objects.x * smoothstep(0.43, 0.78, -sceneNormal.y);
     terrain *= smoothstep(0.16, 0.39, -sceneNormal.y);
     float domain = smoothstep(0.0, 6.0, atlasEdge);
-    float roofExposure = 1.0;
-    if (terrain > 0.0001 && snowAllowed && u_ground.w > 0.0 && (cover.g > 0.0 || atlasEdge < 6.0)) {
-        roofExposure = roofEdgeExposure(tileCoord, f, tile);
-    }
     if (terrain > 0.0001 && atlasEdge < 6.0 && water < 0.01 && snowAllowed) {
         original = distantSnow(original, world, offset, pixel, (1.0 - domain) * roofExposure, true);
     }
@@ -400,7 +469,7 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
     if (terrain > 0.0 && land < ${WEATHER_LAND_COVERAGE - 0.5}) deposit = supportedSnow(uv);
     float packedSnow = snowAllowed ? deposit * u_ground.w * ${WEATHER_MAX_SNOW_DEPTH}.0 : 0.0;
     float trackRelief = smoothstep(0.09, 0.34, packedSnow);
-    vec2 path = trackRelief > 0.0 && terrain > 0.01 && heightLayer == 0
+    vec2 path = trackRelief > 0.0 && terrain > 0.01 && floorPlane == (floorFlags >> ${WEATHER_GROUND_PLANES})
         ? textureLod(u_trackMap, uv, 0.0).rg * (${WEATHER_MAX_SNOW_DEPTH}.0 * trackRelief) : vec2(0.0);
     float snowDepth = max(0.0, packedSnow - path.x + path.y);
     float snowOpacity = mix(0.78, 1.0, smoothstep(0.22, 1.75, snowDepth));
@@ -409,12 +478,16 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
     float shore = 1.0 - smoothstep(0.14, 0.72, objects.y);
     float slope = -sceneNormal.y + (drift.x - 0.5) * 0.16;
     float snowOnScenery = pow(objects.x, 0.76) * smoothstep(0.28, 0.68, slope) * (1.0 - terrain) * shore;
-    float snow = min(1.0, (terrain * snowWeight + snowOnScenery * topSnow) * domain);
+    vec2 climate = vec2(1.0);
+    if ((snowAllowed && (u_ground.w > 0.0 || u_iceGlaze > 0.001)) || sand > 0.0 || deposition.y > 0.0) {
+        climate = climateExposure(world.xz);
+    }
+    float snow = min(1.0, (terrain * snowWeight + snowOnScenery * topSnow) * domain) * climate.x;
     float ice = 0.0;
     if (u_iceGlaze > 0.001 && snowAllowed) {
         float groundIce = terrain * landEdge * (0.24 + cover.b * 0.23 + cover.r * 0.43);
         float topIce = exposed * (1.0 - terrain) * (0.58 + u_objectSettings.y * 0.39);
-        ice = u_iceGlaze * (groundIce + topIce) * (1.0 - snow) * domain * shore;
+        ice = u_iceGlaze * (groundIce + topIce) * (1.0 - snow) * domain * shore * climate.x;
     }
     float wetMask = u_effects.x * (1.0 - snow) * domain * shore * (1.0 - ice * 0.88);
     float groundWet = terrain * cover.r * wetMask;
@@ -479,7 +552,7 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
         color = color * (1.0 - ice * 0.15) + vec3(0.70, 0.87, 1.0) * (ice * sheen);
     }
     float sandOnTop = min(deposition.y, u_objectSand) * exposed * (1.0 - terrain) * shore;
-    float sandCover = max(terrain * sand, sandOnTop) * domain;
+    float sandCover = max(terrain * sand * roofExposure, sandOnTop) * domain * climate.y;
     if (sandCover > 0.0) {
         vec3 sandTint = vec3(0.83, 0.65, 0.41) * (0.77 + grit * 0.21);
         color = mix(color, sandTint, sandCover * mix(0.41, 0.71, deposits));

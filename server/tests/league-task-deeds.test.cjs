@@ -3646,3 +3646,30 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("blast mining: excavate, load, light, deposit, collect; runite only from 75 Mining", (t) => {
+  const f = pactsCharacter(t, [1490, 3866, 0], [20]);
+  const { rollOre } = require("../plugins/areas/BlastMine.plugin")._test;
+  t.mock.method(Math, "random", () => 0.999);
+  assert.equal(rollOre(74).id, 450);
+  assert.equal(rollOre(75).id, 452);
+  const skills = f.player.getSkillManager();
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  const inventory = f.player.getInventory();
+  for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
+  const at = new core.Location(1491, 3866, 0);
+  const use = (objectId) => PM.emitObjectInteraction({ player: f.player, objectId, option: "x", clickType: 1, location: at, object: new core.GameObject(objectId, at, 10, 0, null), handled: false });
+  use(28579);
+  use(28581);
+  assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerNonGlobals");
+  use(28583);
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls[0]?.arguments[1].getId(), 13575, "the blast leaves ore");
+  inventory.adds(13575, 2);
+  use(28592);
+  assert.equal(inventory.getAmount(13575), 0);
+  PM.emitNpcInteraction({ player: f.player, npc: {}, npcId: 7073, definition: { getName: () => "Operator" }, clickType: 1, handled: false });
+  assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
+  assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
+});

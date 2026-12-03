@@ -409,15 +409,57 @@ test("Locate pulls toward the target along the talisman's axis, and starts Eyatl
   assert.equal(quest().getStage(f.player), 18, "1484,9694 found Eyatlalli in the capture");
 });
 
-test("one click on the sapling is one collection (#6902, rec 1104 ticks 25275-25282)", async (t) => {
+test("one click auto-collects from the sapling until the action is interrupted (#7030)", async (t) => {
   const f = gatherer(t, 23, [1517, 9689, 0]);
   await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
   const first = amount(f, ITEMS.GRUB);
-  assert.ok(first === 1 || first === 2, `one collection, got ${first}`);
-  for (const wait of [2, 2, 20]) {
-    ticks(f, wait);
-    assert.equal(amount(f, ITEMS.GRUB), first, "nothing more without another click");
-  }
+  assert.ok(first >= 1, `the first collection arrives after the two-tick delay, got ${first}`);
+  ticks(f, 4);
+  assert.ok(amount(f, ITEMS.GRUB) > first, "the same click continues collecting every two ticks");
+  f.player.moveTo(new core.Location(1518, 9689, 0));
+  const moved = amount(f, ITEMS.GRUB);
+  ticks(f, 4);
+  assert.equal(amount(f, ITEMS.GRUB), moved, "movement stops the collection");
+});
+
+test("an inventory item action interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+
+  const bream = core.ItemIdentifiers.COOKED_BREAM;
+  const inventory = f.player.getInventory();
+  inventory.add(new core.Item(bream, 1), true);
+  const cleared = [];
+  const emitCustomEvent = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", function (eventName, payload) {
+    if (eventName === "player:interaction-cleared") cleared.push(payload.reason);
+    return emitCustomEvent(eventName, payload);
+  });
+  await f.connection.dispatch([{
+    type: "inventory_action",
+    widgetId: 149 << 16,
+    slot: inventory.getSlotForItemId(bream),
+    itemId: bream,
+    option: "Eat",
+    optionIndex: 1,
+  }]);
+  ticks(f, 1);
+  assert.equal(amount(f, bream), 0, "the cooked bream's Eat action ran");
+  assert.ok(cleared.includes("item"), `an inventory click clears the interaction (${cleared.join(",")})`);
+  const afterEat = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterEat, "the inventory action stops further collections");
+});
+
+test("a full stop interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+  f.player.stopAction();
+  const afterStop = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterStop, "the full stop cancels further collections");
 });
 
 /** Continues every chatbox, ticking through the scene's held moments, until `done`. */

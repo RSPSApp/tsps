@@ -242,6 +242,20 @@ test("the examiner replaces a lost trowel, and only a lost one", async (t) => {
   assert.equal(count(f, I.TROWEL), 1);
 });
 
+test("a belt buckle shown to Terry gets his line, stays, and completes the Leagues task (rsprox 90 t7651)", async (t) => {
+  const f = actor(t, 0);
+  const I = core.ItemIdentifiers;
+  const tasks = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PM, name, request, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  f.player.getInventory().adds(I.BELT_BUCKLE, 1);
+  await useOnNpc(f, I.BELT_BUCKLE, TERRY);
+  assert.ok(said(f, /This is a belt buckle\. Not so unusual/));
+  assert.equal(count(f, I.BELT_BUCKLE), 1);
+  assert.deepEqual(tasks, ["provide-terry-a-buckle"]);
+});
+
 test("Terry takes only what he is shown, and the finale runs from invitation to gold bars", async (t) => {
   const f = actor(t, 5);
   const I = core.ItemIdentifiers;

@@ -123,8 +123,10 @@ class PickTask extends Task {
     player.getInventory().adds(pickable.item, 1);
     // Every recording has the pick line as spam (rsprox_transcripts/242/900282.txt: "You pick a handful of nettles.").
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, pickable.message);
-    // "world:picked" { player, itemId, plant }: something picked from a field (a league's "Pick 6 flax").
-    pluginApi?.emitCustomEvent?.("world:picked", { player, itemId: pickable.item, plant: pickable.name });
+    // "world:picked" { player, itemId, plant, region }: something picked from a field (a league's "Pick 6 flax").
+    const at = object.getLocation();
+    const region = ((at.getX() >> 6) << 8) | (at.getY() >> 6);
+    pluginApi?.emitCustomEvent?.("world:picked", { player, itemId: pickable.item, plant: pickable.name, region });
     Sounds.sendSound(player, Sound.PICK);
     if (Math.random() < pickable.deplete) deplete(object, pickable);
     else picked.delete(plantKey(object));

@@ -1,3 +1,4 @@
+import { NPC_DENSITIES, type NpcDensity } from "./DistantWorldPresets";
 import type { CosmeticNpc } from "../ScenePresentation";
 
 export interface DistantSpawn { key: string; typeId: number; x: number; y: number; plane: number; name: string; radius?: number; rotation?: number }
@@ -18,8 +19,14 @@ export class DistantWorldState {
     private keys = new Set<string>();
     private assembly?: { request: number; revision: unknown; parts: number; viewDistance: unknown; supported: unknown; truncated: unknown; pages: Map<number, Record<string, unknown>> };
     clear(): void {
+        this.expireCatalog();
+        this.assembly = undefined;
+    }
+
+    /** Discard expired previews and links while receiving a replacement catalog. */
+    expireCatalog(): void {
         this.spawns = []; this.keys.clear(); this.links.clear(); this.request = -1;
-        this.revision = undefined; this.truncated = false; this.assembly = undefined;
+        this.revision = undefined; this.truncated = false;
     }
 
     accept(data: Record<string, unknown>, request: number): boolean {
@@ -72,11 +79,16 @@ export class DistantWorldState {
     }
 
     visible(player: Tile, distance: number, limit: number, isLinked: (index: number) => boolean,
-        priority: (spawn: DistantSpawn) => number = () => 0): DistantSpawn[] {
-        return this.spawns.map(spawn => ({ spawn, distance: distanceTo(player, spawn) }))
-            .filter(s => s.distance > this.viewDistance + 3 && s.distance <= distance && !isLinked(this.links.get(s.spawn.key) ?? -1))
-            .map(s => ({ ...s, priority: priority(s.spawn) }))
-            .sort((a, b) => a.priority - b.priority || a.distance - b.distance).slice(0, limit).map(s => s.spawn);
+        priority: (spawn: DistantSpawn) => number | undefined = () => 0): DistantSpawn[] {
+        const nearby: { spawn: DistantSpawn; distance: number; rank: number }[] = [];
+        for (const spawn of this.spawns) {
+            const separation = distanceTo(player, spawn);
+            if (separation <= this.viewDistance + 3 || separation > distance || isLinked(this.links.get(spawn.key) ?? -1)) continue;
+            const rank = priority(spawn);
+            if (rank !== undefined) nearby.push({ spawn, distance: separation, rank });
+        }
+        return nearby.sort((a, b) => a.rank - b.rank || a.distance - b.distance)
+            .slice(0, limit).map(candidate => candidate.spawn);
     }
 }
 
@@ -89,6 +101,71 @@ function parseLinks(data: unknown, keys: ReadonlySet<string>): Map<string, numbe
         links.set(link.key, link.index);
     }
     return links;
+}
+
+const SPAWN_GROUP_RADIUS = 16;
+const DENSITY_DIVISOR = { full: 1, half: 2, quarter: 4, minimal: Infinity };
+
+/** Keep a representative of each local group before spending slots on extra copies. */
+export function selectDistantSpawns(spawns: readonly DistantSpawn[], limit: number, density: NpcDensity,
+    requested: NpcDensity = density, floor = 0): { selected: DistantSpawn[]; density: NpcDensity } {
+    if (density === "full") return { selected: spawns.slice(0, limit), density };
+    const parents = spawns.map((_, index) => index);
+    const rootOf = (index: number): number => {
+        while (parents[index] !== index) {
+            parents[index] = parents[parents[index]];
+            index = parents[index];
+        }
+        return index;
+    };
+    const cells = new Map<string, number[]>();
+    spawns.forEach((spawn, index) => {
+        const name = spawn.name.trim().toLowerCase() || String(spawn.typeId);
+        const cellX = Math.floor(spawn.x / SPAWN_GROUP_RADIUS);
+        const cellY = Math.floor(spawn.y / SPAWN_GROUP_RADIUS);
+        const cellKey = (x: number, y: number) => `${spawn.plane}:${name}:${x}:${y}`;
+        // Adjacent groups can meet across a cell edge. Each cell is connected internally.
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const neighbors = cells.get(cellKey(cellX + dx, cellY + dy));
+                if (!neighbors || rootOf(neighbors[0]) === rootOf(index)) continue;
+                if (neighbors.some(other => distanceTo(spawn, spawns[other]) <= SPAWN_GROUP_RADIUS)) {
+                    parents[rootOf(neighbors[0])] = rootOf(index);
+                }
+            }
+        }
+        const key = cellKey(cellX, cellY);
+        const cell = cells.get(key);
+        if (cell) cell.push(index);
+        else cells.set(key, [index]);
+    });
+
+    const roots = spawns.map((_, index) => rootOf(index));
+    const sizes = new Map<number, number>();
+    for (const root of roots) sizes.set(root, (sizes.get(root) ?? 0) + 1);
+    const quota = (size: number) => Math.max(1, Math.ceil(size / DENSITY_DIVISOR[density]));
+    if (floor > 0) {
+        const ceiling = NPC_DENSITIES.indexOf(requested);
+        for (let tier = NPC_DENSITIES.indexOf(density); tier > ceiling; tier--) {
+            let kept = 0;
+            for (const size of sizes.values()) kept += quota(size);
+            if (kept >= Math.min(floor, limit)) break;
+            density = NPC_DENSITIES[tier - 1];
+        }
+    }
+    if (density === "full") return { selected: spawns.slice(0, limit), density };
+    const copies = new Map<number, number>();
+    const byCopy: DistantSpawn[][] = [];
+    spawns.forEach((spawn, index) => {
+        const root = roots[index];
+        const copy = copies.get(root) ?? 0;
+        copies.set(root, copy + 1);
+        const size = sizes.get(root)!;
+        if (copy < quota(size)) {
+            (byCopy[copy] ??= []).push(spawn);
+        }
+    });
+    return { selected: byCopy.flat().slice(0, limit), density };
 }
 
 /** Shared quantized poses keep identical NPCs from requesting a distinct mesh every frame. */

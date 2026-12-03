@@ -38,6 +38,7 @@ export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: n
         streamAroundPlayer ? -1 : ClientState.baseY | 0,
         Math.max(client.expandedMapLoading | 0, padding),
         distance,
+        client.editorRenderDistance === undefined ? client.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
     );
     syncSceneryDetail(renderer);
 }
@@ -164,7 +165,7 @@ function getPlayerTileXY(renderer: WebGPURenderer): TilePoint {
 }
 
 /** Port of getPlayerBasePlane (render/render/camera/roof.ts). */
-function getPlayerBasePlane(renderer: WebGPURenderer): number {
+export function getPlayerBasePlane(renderer: WebGPURenderer): number {
     let rawPlane = 0;
     const idx = getControlledPlayerEcsIndex(renderer);
     const cameraTarget = renderer.osrsClient.getCameraTargetPosition();

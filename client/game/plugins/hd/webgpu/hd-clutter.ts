@@ -20,6 +20,7 @@ import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
 import { getWorldResources } from "../../../../render/webgpu/overlays/rendererAccess";
 import type { WebGPUSceneFrameTargets } from "../../../../render/webgpu/sceneExtension";
 import { HdGroundMaterial } from "../HdGroundMaterials";
+import type { HdSceneAreaMask } from "../HdSceneArea";
 import { HD_CLUTTER_WGSL } from "./hd-clutter.wgsl";
 
 const FLOATS_PER_VERTEX = 12; // root(3) + offset(3) + phase/tip/rank(3) + colour(3)
@@ -36,7 +37,7 @@ const DENSE_DISTANCE = 10;
 const THIN_DISTANCE = 30;
 const FAR_DENSITY = 0.2;
 const SHRINK_END = 36;
-const LIGHT_FLOATS = 24;
+const LIGHT_FLOATS = 28;
 
 /** Blades are a little darker than the ground's cache colour, like 117 HD's grass texture over it. */
 const BLADE_TINT = [0.6, 0.68, 0.45];
@@ -148,6 +149,7 @@ export class HdClutterLayer {
     private bucketX = NaN;
     private bucketZ = NaN;
     private plane = -1;
+    private areaRevision = -1;
     private dirty = true;
     private readonly invalidate = () => { this.dirty = true; };
     private disposed = false;
@@ -164,8 +166,9 @@ export class HdClutterLayer {
         fogColor: ArrayLike<number>,
         fog: ArrayLike<number>,
         mist: ArrayLike<number>,
+        fogBounds: ArrayLike<number>,
     ): void {
-        [ambient, directional, lightDirection, fogColor, fog, mist].forEach((values, slot) => {
+        [ambient, directional, lightDirection, fogColor, fog, mist, fogBounds].forEach((values, slot) => {
             for (let i = 0; i < 4; i++) this.light[slot * 4 + i] = values[i] ?? 0;
         });
     }
@@ -174,7 +177,7 @@ export class HdClutterLayer {
      * Rebuilds placement if the 8-tile bucket, plane or visible map set changed, and returns
      * whether there is geometry to draw. False without world resources or ground data.
      */
-    update(renderer: WebGPURenderer): boolean {
+    update(renderer: WebGPURenderer, areaMask?: HdSceneAreaMask): boolean {
         if (this.disposed) return false;
         const world = getWorldResources(renderer);
         const format = world?.extension?.sceneColorFormat;
@@ -226,12 +229,14 @@ export class HdClutterLayer {
             this.residency.delete(map);
             this.dirty = true;
         }
-        if (this.dirty || bucketX !== this.bucketX || bucketZ !== this.bucketZ || playerPlane !== this.plane) {
+        const areaRevision = areaMask?.revision ?? -1;
+        if (this.dirty || bucketX !== this.bucketX || bucketZ !== this.bucketZ || playerPlane !== this.plane || areaRevision !== this.areaRevision) {
             // Build around the bucket centre so every position in it is covered alike.
-            this.build(maps, (bucketX + 0.5) * REBUILD_BUCKET_TILES, (bucketZ + 0.5) * REBUILD_BUCKET_TILES, playerPlane);
+            this.build(maps, (bucketX + 0.5) * REBUILD_BUCKET_TILES, (bucketZ + 0.5) * REBUILD_BUCKET_TILES, playerPlane, areaMask);
             this.bucketX = bucketX;
             this.bucketZ = bucketZ;
             this.plane = playerPlane;
+            this.areaRevision = areaRevision;
             this.dirty = false;
         }
         return this.vertexCount > 0;
@@ -273,7 +278,7 @@ export class HdClutterLayer {
         this.vertexCount = 0;
     }
 
-    private build(maps: readonly ClutterMap[], centreX: number, centreZ: number, playerPlane: number): void {
+    private build(maps: readonly ClutterMap[], centreX: number, centreZ: number, playerPlane: number, areaMask?: HdSceneAreaMask): void {
         const reach = SHRINK_END + BUCKET_REACH;
         const tiles: GrassTile[] = [];
         for (const map of maps) {
@@ -290,6 +295,7 @@ export class HdClutterLayer {
             for (let localY = minY; localY <= maxY; localY++) {
                 for (let localX = minX; localX <= maxX; localX++) {
                     if (map.getGroundMaterial(level, localX, localY) !== HdGroundMaterial.GRASS) continue;
+                    if (areaMask && !areaMask.visible(baseX + localX, baseY + localY, level)) continue;
                     const distance = Math.hypot(baseX + localX + 0.5 - centreX, baseY + localY + 0.5 - centreZ);
                     if (distance <= reach) tiles.push({ map, level, localX, localY, distance });
                 }

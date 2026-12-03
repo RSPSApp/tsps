@@ -231,6 +231,7 @@ export type {
 
 export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public definitionContentEpoch = 0;
+    private hdMapMaterials: boolean;
     type: OsrsRendererType = WEBGL;
 
     dataLoader = new SdMapDataLoader();
@@ -534,7 +535,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
 
-    /** Draws the cam_skybox model, if any, into the freshly cleared scene framebuffer. */
+    /** Draws the server-scripted skybox before the world. */
     public drawSkybox(camera: { viewProjMatrix: unknown; getPosX(): number; getPosY(): number; getPosZ(): number }): void {
         if (this.skyboxModel < 0) return;
         this.skyboxRenderer ??= new SkyboxRenderer(this.app, () => ({
@@ -543,6 +544,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         }));
         this.skyboxRenderer.setModel(this.skyboxModel);
         this.skyboxRenderer.draw(camera.viewProjMatrix as Float32Array, camera.getPosX(), camera.getPosY(), camera.getPosZ());
+    }
+    public disposeSkyboxes(): void {
+        this.skyboxRenderer?.dispose();
+        this.skyboxRenderer = undefined;
     }
     public tileTextOverlay?: TileTextOverlay;
     public tileMarkerOverlay?: TileMarkerOverlay;
@@ -844,6 +849,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     constructor(public osrsClient: OsrsClient) {
         super(osrsClient);
+        this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
         // PERF: Initialize bound toCssEvent function once
         this.boundToCssEvent = (gx?: number, gy?: number) =>
             this.toCssEvent(gx, gy, this.currentFrameCount);
@@ -1448,8 +1454,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.uploadDynamicNpcGeometry(this, geometry, transparent);
     }
 
-    public resolveUnbatchedNpcGeometry(ecsId: number): DynamicNpcFrameGeometry | undefined {
-        return render.resolveUnbatchedNpcGeometry(this, ecsId);
+    public resolveUnbatchedNpcGeometry(ecsId: number, map?: WebGLMapSquare): DynamicNpcFrameGeometry | undefined {
+        return render.resolveUnbatchedNpcGeometry(this, ecsId, map);
     }
 
     /** Animation smoothing draws this NPC via the unbatched path, not the map's baked frames. */
@@ -1481,15 +1487,19 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.clearDynamicNpcAnimRuntimeState();
     }
 
-    override invalidateDefinitionCaches(): void {
+    private cancelMapGeometryLoads(): void {
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
-        // Builds already in flight used the old definitions: none of them may be drawn.
+        // A build started under the previous geometry settings must not reach the new grid.
         this.instanceAppliedBuild = ++this.instanceBuildSeq;
         if (this.instanceLocRebuildTimer !== null) clearTimeout(this.instanceLocRebuildTimer);
         this.instanceLocRebuildTimer = null;
         if (this.pendingInstanceScene) WebGLMapSquare.cancelPreparedLoad(this.pendingInstanceScene);
         this.pendingInstanceScene = null;
+    }
+
+    override invalidateDefinitionCaches(): void {
+        this.cancelMapGeometryLoads();
         super.invalidateDefinitionCaches();
         this.chatheadFactory?.clear();
         this.widgetsOverlay?.invalidateDefinitionCaches();
@@ -1844,6 +1854,13 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     }
 
     override render(time: number, deltaTime: number, resized: boolean): void {
+        const hd = this.osrsClient.clientPlugins.hdEnabled();
+        if (hd !== this.hdMapMaterials) {
+            this.hdMapMaterials = hd;
+            this.cancelMapGeometryLoads();
+            this.clearMaps();
+            if (this.instanceActive) this.scheduleInstanceLocRebuild();
+        }
         return render.render(this, time, deltaTime, resized);
     }
 
@@ -2441,9 +2458,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         roofPlaneLimit: number,
         map?: WebGLMapSquare,
         lod: boolean = false,
+        alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

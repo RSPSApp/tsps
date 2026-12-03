@@ -1,8 +1,27 @@
-import type { SceneryFog, ScenerySettings } from "../game/plugins/ScenePresentation";
 import { clamp } from "../common/utils/MathUtil";
+import type { SceneryFog, ScenerySettings } from "../game/plugins/ScenePresentation";
+import type { HdOptions } from "../game/plugins/hd/HdConfig";
 
 export const MOBILE_ADAPTIVE_RENDER_DISTANCE_BUSY = 10;
 export const MOBILE_ADAPTIVE_RENDER_DISTANCE_HEAVY = 8;
+export const MAX_HD_DRAW_DISTANCE = 184;
+
+/** Distant scenery and the editor stream to the horizon. HD's own setting is in 8-tile chunks. */
+export function resolveMapLoadingPadding(client: {
+    expandedMapLoading: number;
+    editorRenderDistance?: number;
+
+    clientPlugins: {
+        scenerySettings?(): ScenerySettings | undefined;
+        hdSettings?(): Readonly<Pick<HdOptions, "expandedMapLoadingChunks"> & Partial<Pick<HdOptions, "lowMemoryMode">>> | undefined;
+    };
+}, horizonPadding: number): number {
+    if (client.editorRenderDistance === undefined && !client.clientPlugins.scenerySettings?.()) {
+        const hd = client.clientPlugins.hdSettings?.();
+        if (hd?.expandedMapLoadingChunks !== undefined) return hd.lowMemoryMode ? 0 : hd.expandedMapLoadingChunks;
+    }
+    return Math.max(client.expandedMapLoading | 0, horizonPadding);
+}
 
 type EffectiveRenderDistanceOptions = {
     baseRenderDistance: number;
@@ -20,10 +39,22 @@ type FogRangeOptions = {
     manualFogDepth: number;
     hd?: boolean;
     sceneryFog?: SceneryFog;
+    hdFogDepth?: number;
 };
+
+/** RLHD scales the regional or static fog depth by view distance, up to 90 tiles. */
+export function resolveHdFogDensity(options: Pick<FogRangeOptions, "renderDistance" | "sceneryFog" | "hdFogDepth">): number {
+    if (options.sceneryFog) return 0;
+    return Math.max(0, options.hdFogDepth ?? 0) * Math.min(options.renderDistance, 90) / 10;
+}
 
 export function resolveTerrainCutoff(renderDistance: number, fogEnd: number, fogHeight = 0): number {
     return fogEnd > 0 && fogHeight <= 0 ? Math.min(renderDistance, fogEnd) : renderDistance;
+}
+
+export function hdFogBounds(bounds?: { minX: number; minY: number; maxX: number; maxY: number }): number[] {
+    return bounds ? [bounds.minX + 1, bounds.minY + 1, bounds.maxX - 1, bounds.maxY - 1]
+        : [-1e6, -1e6, 1e6, 1e6];
 }
 
 export function resolveNextEffectiveRenderDistanceTiles(
@@ -60,41 +91,64 @@ export function resolveNextEffectiveRenderDistanceTiles(
     return current;
 }
 
-/** The fog options resolveFogRange takes: the GPU plugin's while it is on, else the renderer's own. */
+/** Select one distance-fog source for the frame. */
 export function fogSettings(host: {
     osrsClient: {
         editorRenderDistance?: number;
         clientPlugins: {
             gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
-            scenerySettings?(): Pick<ScenerySettings, "fog" | "fogHeight"> | undefined;
+            scenerySettings?(): ScenerySettings | undefined;
+            hdSettings?(): Readonly<Pick<HdOptions, "fogDepthMode" | "fogDepth" | "fogHeight">> | undefined;
         };
     };
     autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number;
-}) {
-    const gpu = host.osrsClient.clientPlugins.gpuSettings() ?? host;
-    const scenery = host.osrsClient.editorRenderDistance === undefined
-        ? host.osrsClient.clientPlugins.scenerySettings?.() : undefined;
+}, environmentFogDepth = 5, scriptedSky = false) {
+    const { osrsClient } = host;
+    const gpu = osrsClient.clientPlugins.gpuSettings();
+    const settings = gpu ?? host;
+    const hd = osrsClient.clientPlugins.hdSettings?.();
+    const scenery = (gpu && !hd) || osrsClient.editorRenderDistance !== undefined
+        ? undefined : osrsClient.clientPlugins.scenerySettings?.();
+    // The skybox is drawn separately. Distant World's ring can fog the
+    // foreground while a scripted skybox remains visible behind it.
+    const sceneryFog = scenery?.fog;
+    const hdFogDepth = hd?.fogDepthMode === undefined ? undefined
+        : scriptedSky || hd.fogDepthMode === "NONE" ? 0
+        : hd.fogDepthMode === "USER_DEFINED" ? hd.fogDepth
+        : environmentFogDepth;
+    const fogDisabled = sceneryFog ? sceneryFog.mode === "off" : scriptedSky || hdFogDepth === 0;
+    const fogHeight = sceneryFog ? scenery?.fogHeight : hd?.fogHeight;
     return {
-        autoFogDepth: gpu.autoFogDepth,
-        autoFogDepthFactor: gpu.autoFogDepthFactor,
-        manualFogDepth: gpu.fogDepth,
-        sceneryFog: scenery?.fog,
-        fogHeight: scenery?.fog && scenery.fog.mode !== "off" ? scenery.fogHeight ?? 0 : 0,
+        autoFogDepth: settings.autoFogDepth,
+        autoFogDepthFactor: settings.autoFogDepthFactor,
+        manualFogDepth: settings.fogDepth,
+        hdFogDepth,
+        sceneryFog,
+        fogHeight: fogDisabled ? 0 : fogHeight ?? 0,
     };
 }
 
+export function resolveCustomFogRange(start: number, end: number, renderDistance: number) {
+    const fogEnd = clamp(end, 1, Math.max(1, renderDistance));
+    return { fogEnd, fogDepth: clamp(start, 0, fogEnd - 1) };
+}
+
 export function resolveSceneryFogRange(fog: SceneryFog, renderDistance: number): { fogEnd: number; fogDepth: number } {
+    // A negative fog end disables distance fog in both shader backends.
     if (fog.mode === "off") return { fogEnd: -1, fogDepth: 0 };
-    if (fog.mode === "custom") {
-        const fogEnd = clamp(fog.end, 1, Math.max(1, renderDistance));
-        return { fogEnd, fogDepth: clamp(fog.start, 0, fogEnd - 1) };
-    }
+    if (fog.mode === "custom") return resolveCustomFogRange(fog.start, fog.end, renderDistance);
     const fogEnd = renderDistance * fog.endFraction;
     return { fogEnd, fogDepth: fogEnd * (1 - fog.fadeFraction) };
 }
 
 export function resolveFogRange(options: FogRangeOptions): { fogEnd: number; fogDepth: number } {
-    if (options.sceneryFog) return resolveSceneryFogRange(options.sceneryFog, options.renderDistance);
+    if (options.sceneryFog) {
+        return resolveSceneryFogRange(options.sceneryFog, options.renderDistance);
+    }
+    if (options.hdFogDepth !== undefined) {
+        if (options.hdFogDepth <= 0) return { fogEnd: -1, fogDepth: 0 };
+        return { fogEnd: options.renderDistance, fogDepth: Math.max(0, options.renderDistance - 5) };
+    }
     // Short views keep most nearby scenery clear. Longer views spread haze
     // over the distance and leave a larger obscured margin for cheap culling.
     const longView = clamp((options.renderDistance - 25) / 135, 0, 1);

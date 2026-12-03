@@ -58,7 +58,7 @@ function repeat(player, step, delay = 1, immediate = true) {
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(delay, null, immediate);
+      super(delay, player.getIndex(), immediate);
     }
     execute() {
       if (player.__moonsAction !== token || !player.isRegistered() || !player.getLocation().equals(start) || !step()) {
@@ -71,6 +71,10 @@ function repeat(player, step, delay = 1, immediate = true) {
 
 function stopRepeat(player) {
   player.__moonsAction = null;
+}
+
+function onInteractionCleared({ player }) {
+  stopRepeat(player);
 }
 
 // ------------------------------------------------------------------ the cooking stove
@@ -335,6 +339,7 @@ module.exports = function attachCamps(api) {
   api.onObjectInteraction("Grubby sapling", { "Collect-from": collectGrub });
   api.onItemOnItem("Pestle and mortar", "Moonlight grub", crushGrub);
   api.onItemOnItem("Moonlight grub paste", "Vial of water", makePotion);
+  api.onCustomEvent("player:interaction-cleared", onInteractionCleared);
   // Not an Area: the Moon arenas are Areas inside Neypotzli and an actor holds one Area at a
   // time. Leaving is checked per map square crossed (areas.md), not per tick.
   api.onPlayerMapSquareChange(onMapSquare);

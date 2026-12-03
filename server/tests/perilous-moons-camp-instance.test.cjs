@@ -422,6 +422,46 @@ test("one click auto-collects from the sapling until the action is interrupted (
   assert.equal(amount(f, ITEMS.GRUB), moved, "movement stops the collection");
 });
 
+test("an inventory item action interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+
+  const bream = core.ItemIdentifiers.COOKED_BREAM;
+  const inventory = f.player.getInventory();
+  inventory.add(new core.Item(bream, 1), true);
+  const cleared = [];
+  const emitCustomEvent = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", function (eventName, payload) {
+    if (eventName === "player:interaction-cleared") cleared.push(payload.reason);
+    return emitCustomEvent(eventName, payload);
+  });
+  await f.connection.dispatch([{
+    type: "inventory_action",
+    widgetId: 149 << 16,
+    slot: inventory.getSlotForItemId(bream),
+    itemId: bream,
+    option: "Eat",
+    optionIndex: 1,
+  }]);
+  ticks(f, 1);
+  assert.equal(amount(f, bream), 0, "the cooked bream's Eat action ran");
+  assert.ok(cleared.includes("item"), `an inventory click clears the interaction (${cleared.join(",")})`);
+  const afterEat = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterEat, "the inventory action stops further collections");
+});
+
+test("a full stop interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+  f.player.stopAction();
+  const afterStop = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterStop, "the full stop cancels further collections");
+});
+
 /** Continues every chatbox, ticking through the scene's held moments, until `done`. */
 function playOut(f, done, limit = 80) {
   for (let i = 0; i < limit && !done(); i++) {

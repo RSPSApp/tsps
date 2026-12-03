@@ -3679,12 +3679,13 @@ test("object-op: climbing Civitas' secret passage (RSProx 237/1098 tick 28178)",
 
 test("hit with npcs: a Water Surge splash on a Black dragon in Kandarin, not on another monster", (t) => {
   const f = pactsCharacter(t, [2722, 3485, 0], [1, 4]); // Seers' Village
-  const land = (name, spell) => PM.emitCombatHitResolved({ attacker: f.player, target: npcAt(t, f, name, 1, 0), hit: { getTotalDamage: () => 0, getSpell: () => spell } });
+  const land = (name, spell) => PM.emitCombatHitResolved({ attacker: f.player, target: npcAt(t, f, name, 1, 0), hit: { getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getSpell: () => spell } });
   land("Goblin", core.CombatSpells.WATER_SURGE);
   land("Black dragon", core.CombatSpells.FIRE_SURGE);
   assert.ok(!done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"));
   land("Black dragon", core.CombatSpells.WATER_SURGE);
   assert.ok(done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"), `${f.messages}`);
+  assert.equal(require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1942, 8967), 4, "the Myths' Guild dungeon dragons");
 });
 
 test("Trailblazer Reloaded deed rows: Ket-Rak's challenges by number, STASH fills by tier, Irit and Prifddinas sweetcorn", (t) => {

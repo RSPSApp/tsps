@@ -3655,6 +3655,53 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
 
+test("existing content: rite, Thurgo's pie, Jack's rod and a fast Corrupted Gauntlet", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (name, data = {}) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("arceuus:death-charge-upgraded");
+  // The real hooks: Thurgo takes the pie, Grandpa Jack takes 5 coins.
+  require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "the_knights_sword").setStage(f.player, 2);
+  f.player.getInventory().adds(core.ItemIdentifiers.REDBERRY_PIE, 1);
+  emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.THURGO, stepId: "1U_fgy", kind: "message" });
+  f.player.getInventory().adds(995, 5);
+  emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.GRANDPA_JACK, stepId: "qkk2D3", kind: "message" });
+  emit("gauntlet:timed", { corrupted: false, ticks: 400 });
+  emit("gauntlet:timed", { corrupted: true, ticks: 450 });
+  assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "4:30 flat is not less than 4:30");
+  emit("gauntlet:timed", { corrupted: true, ticks: 449 });
+  for (const id of ["read-the-rite-of-vile-transference", "give-thurgo-a-redberry-pie", "buy-jack-s-legendary-rod", "complete-the-corrupted-gauntlet-in-4-30"]) assert.ok(done(f, id), id);
+});
+
+test("object-op: climbing Civitas' secret passage (RSProx 237/1098 tick 28178)", async (t) => {
+  core.RegionManager.loadMapFiles(1615, 9575);
+  const f = pactsCharacter(t, [1614, 9575, 0]);
+  const option = core.ObjectDefinition.forId(52624).getInteractions().find(Boolean);
+  await objectOption(t, f, 52624, option);
+  assert.ok(done(f, "exit-civitas-via-the-secret-passage"), `${option}: ${f.messages}`);
+});
+
+test("hit with npcs: a Water Surge splash on a Black dragon in Kandarin, not on another monster", (t) => {
+  const f = pactsCharacter(t, [2722, 3485, 0], [1, 4]); // Seers' Village
+  const land = (name, spell) => PM.emitCombatHitResolved({ attacker: f.player, target: npcAt(t, f, name, 1, 0), hit: { getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getSpell: () => spell } });
+  land("Goblin", core.CombatSpells.WATER_SURGE);
+  land("Black dragon", core.CombatSpells.FIRE_SURGE);
+  assert.ok(!done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"));
+  land("Black dragon", core.CombatSpells.WATER_SURGE);
+  assert.ok(done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"), `${f.messages}`);
+  assert.equal(require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks").areaAt(6, 1942, 8967), 4, "the Myths' Guild dungeon dragons");
+});
+
+test("near a loc: Sit by Outer Fortis' stolen cabbage (RSProx 237/1098 tick 15647)", async (t) => {
+  core.RegionManager.loadMapFiles(1748, 3049);
+  const f = pactsCharacter(t, [1744, 3048, 0]);
+  await emote(f, 54);
+  assert.ok(!done(f, "sit-near-a-stolen-cabbage"), "4 tiles off");
+  f.player.moveTo(new core.Location(1748, 3048, 0)); // the recorded tile
+  f.player.needsPlacement = false;
+  await emote(f, 54);
+  assert.ok(done(f, "sit-near-a-stolen-cabbage"), `sat beside it: ${f.messages}`);
+});
+
 test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
   const task = "fletch-250-redwood-logs-into-arrow-shafts";
   const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });
@@ -3782,6 +3829,68 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     PM.emitCustomEvent(event, { player, ...payload });
     assert.equal(done(f, id), true, id);
   }
+});
+
+test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
+  core.RegionManager.loadMapFiles(1437, 10094);
+  core.RegionManager.loadMapFiles(1458, 10075);
+  const f = pactsCharacter(t, [1437, 10094, 0], [20]);
+  const ride = async (x, y, z) => {
+    f.player.moveTo(new core.Location(x, y, z));
+    f.player.needsPlacement = false;
+    await send(f, { type: "object_option", id: 30258, x, y, clickType: 1 }, 6);
+  };
+  await ride(1437, 10094, 2);
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()} ${f.messages}`);
+  assert.ok(!done(f, "enter-level-3-of-the-chasm-of-fire"));
+  await ride(1458, 10075, 1);
+  assert.equal(f.player.getLocation().getZ(), 0);
+  assert.ok(done(f, "enter-level-3-of-the-chasm-of-fire"), `${f.messages}`);
+});
+
+test("a desert bandit takes offence at a god item, once", (t) => {
+  const f = pactsCharacter(t, [3170, 2980, 0], [6]);
+  const bandit = npcAt(t, f, "Bandit", 1, 0);
+  const shouts = [];
+  t.mock.method(bandit, "forceChat", (line) => shouts.push(line));
+  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE,
+    getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getHits: () => [] } });
+  hit();
+  assert.deepEqual(shouts, [], "no god item, no offence");
+  f.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(item("Holy symbol")));
+  hit();
+  hit();
+  assert.deepEqual(shouts, ["Time to die, Saradominist filth!"]);
+  assert.ok(done(f, "offend-some-bandits"), `${f.messages}`);
+});
+
+test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", async (t) => {
+  const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
+  core.RegionManager.loadMapFiles(2611, 3394);
+  const click = () => send(f, { type: "object_option", id: 20925, x: 2611, y: 3394, clickType: 1 }, 4);
+  const level = (value) => f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, value);
+  level(67);
+  await click();
+  assert.ok(f.player.getDialogueManager().getCurrent()?.getText().startsWith("Hello, only the top fishers"), `${f.messages}`);
+  assert.ok(!done(f, "enter-the-fishing-guild"));
+  f.player.getDialogueManager().reset();
+  level(68);
+  await click();
+  assert.ok(done(f, "enter-the-fishing-guild"), `${f.player.getLocation()} ${f.messages}`);
+});
+
+test("Inferior Demonbane as the final blow; a trip between two grown spirit trees", (t) => {
+  const f = pactsCharacter(t);
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.DARK_DEMONBANE });
+  assert.ok(!done(f, "inferior-demonslaying"));
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.INFERIOR_DEMONBANE });
+  assert.ok(done(f, "inferior-demonslaying"), `${f.messages}`);
+  const trip = (planted, fromPlanted) => PM.emitCustomEvent("spirit-trees:travelled", { player: f.player, tree: "Hosidius", planted, fromPlanted });
+  trip(true, false);
+  trip(false, true);
+  assert.ok(!done(f, "travel-between-your-spirit-trees"));
+  trip(true, true);
+  assert.ok(done(f, "travel-between-your-spirit-trees"));
 });
 
 test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {

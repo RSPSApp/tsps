@@ -28,6 +28,8 @@ module.exports = function createWell(api, g) {
   const { Animation, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, TaskManager } = api.core;
   /** player -> the cast in progress. */
   const casts = new WeakMap();
+  /** player -> the throw in progress: { removed } once the ring has left the pack. */
+  const throws = new WeakMap();
 
   const later = (player, ticks, run) => TaskManager.submit(new CountdownTask(player, ticks, () => {
     if (player.isRegistered?.() !== false) run();
@@ -35,14 +37,30 @@ module.exports = function createWell(api, g) {
   const animate = (player, id) => player.performAnimation(new Animation(id));
 
   function throwRing(player, itemId) {
+    if (throws.has(player)) return;
+    const pending = { removed: false };
+    throws.set(player, pending);
     player.sendMessage("You throw the Ring of Charos down the well.");
     animate(player, THROW_SEQ);
-    later(player, 1, () => player.getInventory().deleteNumber(itemId, 1));
+    later(player, 1, () => {
+      player.getInventory().deleteNumber(itemId, 1);
+      pending.removed = true;
+    });
     later(player, SPLASH_DELAY, () => {
+      if (throws.get(player) !== pending) return;
+      throws.delete(player);
       player.sendMessage("You hear a splash from far below.");
       g.vset(player, g.VARBIT_RING_IN_WELL, 1);
       player.getPacketSender().sendSound(SPLASH_SOUND, 1, 0);
     });
+  }
+
+  /** Logging out mid-throw: a ring already gone from the pack is in the well, so it can be fished back. */
+  function stop(player) {
+    const pending = throws.get(player);
+    throws.delete(player);
+    casts.delete(player);
+    if (pending?.removed) g.vset(player, g.VARBIT_RING_IN_WELL, 1);
   }
 
   function fishing(player, cast) {
@@ -90,5 +108,5 @@ module.exports = function createWell(api, g) {
     casts.delete(player);
   }
 
-  return { throwRing, fish, cancel, fishing: (player) => casts.has(player), DROP, CATCH };
+  return { throwRing, fish, cancel, stop, fishing: (player) => casts.has(player), DROP, CATCH };
 };

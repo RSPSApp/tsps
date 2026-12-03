@@ -1884,6 +1884,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleLogout({ player }) {
     removeTrolley(player);
     statues.stop(player);
+    well.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
     cropNotices.get(player)?.stop?.();

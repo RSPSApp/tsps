@@ -775,6 +775,24 @@ test('the ring down the well: the throw on arrival, the ring gone a tick later, 
   assert.equal(f.amount(6465), 0);
 });
 
+test('the ring down the well, clicked twice: one throw; logging out after the ring left the pack still puts it in the well', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  let thrown;
+  for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+  garden().well().throwRing(f.p, 6465); // the second click, before the ring has gone
+  f.step(); // +1: the ring leaves the pack
+  assert.equal(f.amount(6465), 0);
+  garden().handleLogout({ player: f.p }); // before the splash at +4
+  assert.equal(garden().vget(f.p, 966), 1, 'in the well, so it can be fished back');
+  f.step(5);
+  assert.deepEqual(f.since(thrown).filter((e) => e[1] === 'sendMessage').map((e) => e[2]), ['You throw the Ring of Charos down the well.'],
+    'one throw, and no splash after the logout');
+});
+
 /** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
 async function castWith(t, rolls, { full = false } = {}) {
   const f = fixture(t, [3083, 3503, 0]);

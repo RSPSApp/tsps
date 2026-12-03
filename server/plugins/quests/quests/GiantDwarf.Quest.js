@@ -1074,7 +1074,10 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   function fillPlaceholders(player, npcId, text) {
     let out = text;
-    const task = activeTask(player) ?? pendingTask(player);
+    // Company task counts must never fill another NPC's [number] placeholders
+    // (for example the ghost disciple's ecto-token payout line).
+    const task = SECRETARY_NPC_IDS.has(npcId) || DIRECTOR_NPC_IDS.has(npcId)
+      ? activeTask(player) ?? pendingTask(player) : null;
     if (task) {
       if (out.includes("in the next [number] minutes")) {
         const minutes = taskMinutes(task);

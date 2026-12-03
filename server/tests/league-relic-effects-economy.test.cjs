@@ -571,11 +571,12 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
 });
 
 // Scope deterministic rolls to the function that actually consumes them; all other RNG is real.
-function farmingRandom({ saveSeed = false, contractRoll = null } = {}) {
+function farmingRandom({ saveSeed = false, contractRoll = null, luckyPicks = 0 } = {}) {
   const calls = { planting: 0, assignment: 0 };
   Math.random = () => {
     const frame = new Error().stack.split("\n")[2] ?? "";
     if (frame.includes("Overgrown.LeagueRelics.js") && /\bat (?:Object\.)?planting\b/.test(frame)) { calls.planting++; return saveSeed ? 0.1 : 0.99; }
+    if (luckyPicks && frame.includes("Patches.Farming.js") && /\bat (?:Object\.)?automaticHarvest\b/.test(frame)) { luckyPicks--; return 0; }
     if (frame.includes("Patches.Farming.js") && /\bat (?:Object\.)?(?:automaticHarvest|harvest|flowerYield)\b/.test(frame)) return 0.99;
     if (frame.includes("Model.Farming.js") && /\bat (?:Object\.)?advanceFarm\b/.test(frame)) return 0.99;
     if (contractRoll !== null && frame.includes("Guild.Farming.js") && /\bat (?:Object\.)?assign\b/.test(frame)) { calls.assignment++; return contractRoll; }
@@ -720,6 +721,7 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(next.crop, "BELLADONNA");
   assert.equal(next.status, "growing", "replanted");
   assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
   assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
   // One harvest award (not one per nightshade) and the pending planting XP, once each at native base rates.
   assert.deepEqual(awardCalls, [[Skill.FARMING, crop.harvest], [Skill.FARMING, crop.plant]]);
@@ -737,19 +739,24 @@ test("Overgrown: a grown spirit tree is replanted from the vault Spirit seed wit
   depositSeeds(player, seed, 3);
   const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), key = Data.patchKey(patch), held = farm.vault[seed];
   Object.assign(state, { crop: "SPIRIT_TREE", status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+  const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
   Patches.advanceTime({ player, ms: 24 * 60 * 60 * 1000, handledBy: [] });
   const next = farm.patches[key];
   assert.notEqual(next, state, "a new planting");
   assert.equal(next.crop, "SPIRIT_TREE");
   assert.equal(next.status, "growing", "replanted");
   assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
   assert.ok(farm.vault[seed] <= held && farm.vault[seed] >= held - 1, "one seed from the vault (the relic may keep it)");
 });
 
-for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"]]) {
+for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
     mockScenery(t);
-    farmingRandom();
+    // The first three picks roll to keep their life, which only a variable-yield crop can.
+    farmingRandom({ luckyPicks: 3 });
     const patch = Data.CACHE.patches.find((entry) => entry.type === type);
     assert.ok(patch, `a ${type} patch`);
     const { player, state } = onlineFarmer(t, `auto${type}`, OVERGROWN, patch, "league", 5);
@@ -770,8 +777,11 @@ for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberri
     assert.equal(next.crop, state.crop);
     assert.equal(next.status, "growing", "replanted");
     assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
     assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
     assert.ok(bankAmount(player, produce) > 0, "the pick went to the bank");
+    // A mushroom patch gives its six and no more, as by hand (no pick ever keeps its life).
+    if (type === "MUSHROOM") assert.equal(bankAmount(player, produce), 6);
     assert.ok(player.getSkillManager().getExperience(Skill.FARMING) > xp, "harvest experience");
   });
 }

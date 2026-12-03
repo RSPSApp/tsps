@@ -238,6 +238,24 @@ test('quest-complete player reaches island, climbs into private fight and leaves
   assert.equal(Site.sessionOf(h.p), null);
   assert.deepEqual([h.p.getLocation().getX(), h.p.getLocation().getY()], [2063, 6435]);
 });
+test("an awakener's orb at the handholds asks, and Yes spends it on the awakened fight", t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  Site.attach(h.api);
+  let yes;
+  h.api.sendMultiChatboxPrompt = (player, question, first, accept) => { yes = accept; };
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.p.getInventory().adds(h.Common.ids.awakenerOrb, 1);
+  Site.climb({ player: h.p, objectId: 47593 });
+  const session = Site.sessionOf(h.p);
+  assert.equal(session.fight, null, 'nothing starts before the answer');
+  yes();
+  assert.equal(h.p.getInventory().getAmount(h.Common.ids.awakenerOrb), 0);
+  assert.equal(session.fight.awakened, true);
+  assert.equal(session.fight.boss.getHitpoints(), 2700);
+  Site.leave(h.p);
+});
 test('incomplete quests do not create sessions; persisted inside flags recover outside', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   Site.attach(h.api);

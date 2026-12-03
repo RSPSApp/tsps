@@ -131,9 +131,22 @@ function climb({ player, objectId }) {
   const at = session.sourceTile(player.getLocation());
   // One way in: the climbed handholds are a wall, so there is no climbing back out.
   if (at[0] >= Common.data.site.arenaArrival[0]) return true;
-  // Awakened entry stays unavailable until its uncaptured timings and damage bounds are verified.
-  if (player.getInventory().contains(Common.ids.awakenerOrb)) player.sendMessage("This encounter currently supports the normal Leviathan. Your awakener's orb has not been consumed.");
-  player.moveTo(session.tile(Common.data.site.arenaArrival));
+  if (!player.getInventory().contains(Common.ids.awakenerOrb)) return enterArena(session);
+  // Wiki (Awakener's orb): the prompt comes up on the handholds. Its wording follows Vardorvis's.
+  Common.api.sendMultiChatboxPrompt(player, "Consume the awakener's orb to awaken the Leviathan?", "Yes.", () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (sessionOf(player) !== session || session.fight || !player.getInventory().contains(Common.ids.awakenerOrb)) return;
+    player.getInventory().delete(Common.ids.awakenerOrb, 1);
+    session.awakened = true;
+    enterArena(session);
+  }, "No.", () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (sessionOf(player) === session && !session.fight) enterArena(session);
+  });
+  return true;
+}
+function enterArena(session) {
+  session.player.moveTo(session.tile(Common.data.site.arenaArrival));
   session.sealArena();
   session.start();
   return true;

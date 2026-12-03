@@ -273,5 +273,19 @@
     "LOVAKITE_BAR": 60
   },
   "$productXp": "Products whose experience isn't the bar's per-bar rate times the bars used.",
-  "productXp": {}
+  "productXp": {},
+  "repairs": [
+    {
+      "name": "Broken zombie axe",
+      "input": "BROKEN_ZOMBIE_AXE",
+      "output": "ZOMBIE_AXE",
+      "level": 70,
+      "xp": 500,
+      "ticks": 8,
+      "members": true,
+      "source": "https://oldschool.runescape.wiki/w/Broken_zombie_axe",
+      "inspectBelowLevel": "The axe isn't in a great state, but it should be possible to repair it. However, you unfortunately don't feel you have the skills needed to do so yourself. To repair the axe, you'll need 70 Smithing.",
+      "inspectReady": "The axe isn't in a great state, but it should be possible to repair it. You reckon you have the skills needed to do so yourself. You'll just need a hammer and an anvil."
+    }
+  ]
 }

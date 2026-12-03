@@ -102,3 +102,24 @@ A rendered native walkthrough verified both complete instruction/craft/report pa
 - Elemental metal outside Elemental Workshop.
 - The level-up "You have unlocked: ..." messages.
 - Superheat Item still treats blurite as a 13 Smithing bar (the Wiki says 10 by spell).
+
+
+## Broken zombie axe repair
+
+[Broken zombie axe](https://oldschool.runescape.wiki/w/Broken_zombie_axe) and
+[Zombie axe](https://oldschool.runescape.wiki/w/Zombie_axe): use one unnoted broken axe on
+an ordinary anvil with a hammer (including a carried/equipped Imcando hammer) and 70 current
+Smithing; temporary boosts count. Eight ticks of work replace that exact inventory instance
+with one usable zombie axe and award 500 base Smithing XP through the ordinary XP pipeline.
+The full inventory case is safe because the consumed axe's slot becomes the repaired axe.
+The broken axe's Inspect message uses the Wiki transcript's below-70 / qualified wording.
+Recipes and text live in `server/plugins/skills/data/smithing.json`; `Repairs.Smithing.js`
+uses the existing Smithing timeline rather than a separate timer.
+
+Movement, teleport, logout, death, loss/replacement of the input, hammer removal, Smithing
+drain and denied anvil access cancel or refuse the conversion; preset/restricted copies do
+not become ordinary tradeable items. Members-world access is checked both at admission and
+completion. No quest-completion gate is added: the recipe needs the skill, tools and item.
+The two hammering animation starts and generic refusal wording are unverified by capture;
+the 8-tick duration, requirements, output, XP and Inspect transcript are Wiki-sourced.
+Regression coverage is in the existing `server/tests/smithing.test.cjs`.

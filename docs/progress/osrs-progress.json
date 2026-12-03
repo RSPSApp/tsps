@@ -2145,6 +2145,7 @@
             "server/plugins/skills/Smithing.plugin.js"
           ],
           "devNotes": [
+          "2026-12-03, zombie axe repairs: added authored Smithing recipe data and Repairs.Smithing.js for 70-current-Smithing, hammer/anvil, eight-tick broken-to-functional zombie axe conversion with 500 base XP and the Wiki Inspect transcript. Sources: https://oldschool.runescape.wiki/w/Broken_zombie_axe and docs/smithing.md. Existing smithing.test.cjs covers real item instances, full packs, boosts, restricted copies, requirements and delayed cancellation. Task statuses are unchanged; unverified animation spacing/refusal wording and unrelated Smithing work remain outside this slice.",
             "Main 62d662706: #1488 anvil and furnace lines, animations and level refusals from captures.",
             "Smelting and anvil smithing are fully implemented: SMELTING_RECIPES (8 bars) and SMITHABLE_EQUIPMENT_DATA (all metal tiers) drive interfaces 270 (smelt) and 312 (anvil) with varbit 3216 and enum 1253 via SMITHING_BAR_TYPE_BY_ITEM_ID.",
             "Furnace/anvil ids are in FURNACE_OBJECT_IDS, with a hammer requirement, cannonball interval and bot helpers (startBotSmelting/isSmeltingActive); interface flags and quantity modes are documented in comments.",

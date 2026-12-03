@@ -300,7 +300,8 @@ export class Misc {
     let state = 2;
     for (const original of text) {
       let ch = original;
-      const upper = ch.toUpperCase();
+      // Java's title case leaves the micro sign and the florin as they are.
+      const upper = ch === "\u00b5" || ch === "\u0192" ? ch : ch.toUpperCase();
       const lower = ch.toLowerCase();
       if (state === 0) ch = lower;
       else if ((state === 2 || (ch === upper && ch !== lower)) && upper.length === ch.length) ch = upper;

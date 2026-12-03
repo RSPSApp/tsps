@@ -3734,37 +3734,37 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("the Chasm of Fire lift down to the third level", (t) => {
-  const f = pactsCharacter(t, [1458, 10075, 0], [20]);
-  f.player.setLocation(new core.Location(1458, 10075, 2));
-  const enter = () => PM.emitObjectInteraction({ player: f.player, objectId: 30258, option: "Enter", clickType: 1, location: f.player.getLocation(), object: { getId: () => 30258, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  enter();
+test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
+  core.RegionManager.loadMapFiles(1437, 10094);
+  core.RegionManager.loadMapFiles(1458, 10075);
+  const f = pactsCharacter(t, [1437, 10094, 0], [20]);
+  const ride = async (x, y, z) => {
+    f.player.moveTo(new core.Location(x, y, z));
+    f.player.needsPlacement = false;
+    await send(f, { type: "object_option", id: 30258, x, y, clickType: 1 }, 6);
+  };
+  await ride(1437, 10094, 2);
   assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()} ${f.messages}`);
   assert.ok(!done(f, "enter-level-3-of-the-chasm-of-fire"));
-  enter();
+  await ride(1458, 10075, 1);
   assert.equal(f.player.getLocation().getZ(), 0);
   assert.ok(done(f, "enter-level-3-of-the-chasm-of-fire"), `${f.messages}`);
 });
 
-test("a desert bandit takes offence at a god item; a Gorak's gem", (t) => {
+test("a desert bandit takes offence at a god item, once", (t) => {
   const f = pactsCharacter(t, [3170, 2980, 0], [6]);
+  const bandit = npcAt(t, f, "Bandit", 1, 0);
   const shouts = [];
-  const bandit = { isNpc: () => true, isPlayer: () => false, getDefinition: () => ({ getName: () => "Bandit" }), getLocation: () => new core.Location(3170, 2980, 0), forceChat: (line) => shouts.push(line) };
-  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE, getTotalDamage: () => 0 } });
+  t.mock.method(bandit, "forceChat", (line) => shouts.push(line));
+  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE,
+    getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getHits: () => [] } });
   hit();
   assert.deepEqual(shouts, [], "no god item, no offence");
   f.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(item("Holy symbol")));
   hit();
+  hit();
   assert.deepEqual(shouts, ["Time to die, Saradominist filth!"]);
   assert.ok(done(f, "offend-some-bandits"), `${f.messages}`);
-
-  const random = Math.random;
-  t.after(() => { Math.random = random; });
-  Math.random = () => 0.6; // past the gem table's 63/128 empty slot
-  const drops = [];
-  PM.emitCustomEvent("npc-drops:add", { player: f.player, npcId: 3141, drops });
-  assert.ok(drops.length >= 2, `bones and a gem: ${JSON.stringify(drops)}`);
-  assert.ok(done(f, "get-a-gem-from-a-gorak"));
 });
 
 test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {

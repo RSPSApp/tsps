@@ -2401,9 +2401,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
-- **Chasm, Goraks and bandits** (overlay): a lift ridden to the Chasm of Fire's third level
-  (`areas/ChasmOfFireLifts`); a Gorak's gem table roll that gave something (`npcs/Gorak`); a desert bandit
-  shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+- **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
+  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+  "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
+  version and emits no table (fix belongs in osrsreboxed-db).
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is

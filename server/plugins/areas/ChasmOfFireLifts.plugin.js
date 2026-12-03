@@ -1,33 +1,22 @@
 /**
- * The Chasm of Fire's lifts (https://oldschool.runescape.wiki/w/Lift_(Chasm_of_Fire)): Enter rides
- * one floor, 30258 down and 30259 up, as the cache stacks them (lesser demons on plane 2, black
- * demons on plane 0, the third level). ponytail: no ride or soldiers' dialogue; the player keeps
- * their tile on the floor they arrive on.
+ * The Chasm of Fire's lifts (https://oldschool.runescape.wiki/w/Lift_(Chasm_of_Fire)): the ride itself
+ * is world/LocTeleports' recorded one; this only reports the floor landed on.
  * "chasm-of-fire:floor-entered" { player, plane }.
  */
-const STEP = { 30258: -1, 30259: 1 };
+const LIFTS = new Set([30258, 30259]);
 
 let api;
-let core;
 
-function ride(event) {
-  const step = STEP[event.objectId];
-  if (!step || String(event.option ?? "").toLowerCase() !== "enter") return;
-  event.handled = true;
-  const { player } = event;
-  const at = player.getLocation();
-  const plane = at.getZ() + step;
-  if (plane < 0 || plane > 2) return;
-  player.moveTo(new core.Location(at.getX(), at.getY(), plane));
-  api.emitCustomEvent("chasm-of-fire:floor-entered", { player, plane });
+function arrived({ player, objectId }) {
+  if (LIFTS.has(objectId)) api.emitCustomEvent("chasm-of-fire:floor-entered", { player, plane: player.getLocation().getZ() });
 }
 
 module.exports = {
   name: "ChasmOfFireLifts",
-  description: "Rides the Chasm of Fire's lifts between its three floors.",
+  description: "Reports which Chasm of Fire floor a lift ride ends on.",
+  members: true,
   register(pluginApi) {
     api = pluginApi;
-    core = pluginApi.core;
-    api.onObjectInteraction(ride);
+    api.onCustomEvent("loc-teleports:arrived", arrived);
   },
 };

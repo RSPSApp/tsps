@@ -1,7 +1,7 @@
 /**
  * The Desert Bandit Camp's bandits take offence at a Saradomin or Zamorak item
  * (https://oldschool.runescape.wiki/w/Bandit_(Bandit_Camp), "Overhead dialogue"): the first blow
- * between one and such a player has the bandit shout. Both worn: Saradomin's line (Wiki).
+ * between one and such a player has the bandit shout, once. Both worn: Saradomin's line (ours).
  * "bandit:offended" { player }.
  */
 const { isGodItem, factionByKey } = require("../bosses/godwars/Common.GodWars");
@@ -12,6 +12,8 @@ const CAMP = { minX: 3150, maxX: 3200, minY: 2955, maxY: 3000 };
 
 let api;
 let core;
+// ponytail: once per bandit and player until the bandit is gone; the Wiki's shout on approach (aggression) is not done.
+const shouted = new WeakMap();
 
 function offendedBy(player) {
   const worn = player.getEquipment().getItems().filter((item) => item && item.getId() > 0);
@@ -25,7 +27,8 @@ function onHit({ attacker, target }) {
   const at = npc.getLocation();
   if (at.getX() < CAMP.minX || at.getX() > CAMP.maxX || at.getY() < CAMP.minY || at.getY() > CAMP.maxY) return;
   const god = offendedBy(player);
-  if (!god) return;
+  if (!god || shouted.get(npc) === player) return;
+  shouted.set(npc, player);
   npc.forceChat(SHOUTS[god]);
   api.emitCustomEvent("bandit:offended", { player });
 }
@@ -33,6 +36,7 @@ function onHit({ attacker, target }) {
 module.exports = {
   name: "BanditInsults",
   description: "Desert bandits shout at players wearing Saradomin or Zamorak items.",
+  members: true,
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

@@ -89,6 +89,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createQuiz = require("../garden/Quiz.GardenOfTranquillity");
   const createList = require("../garden/List.GardenOfTranquillity");
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
+  const createStatues = require("../garden/Statues.GardenOfTranquillity");
 
   // ==========================================================================
   // Ids
@@ -200,6 +201,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const PATCH_VINE = 9232; // garden_vine_patch, varbit 987, 3227,3480-3488
   const FALADOR_STATUE = 9250; // garden_saradomin_statue, varbit 963, 2965,3381
   const LUMBRIDGE_STATUE = 9251; // garden_lumbridge_statue, varbit 964, 3231,3217
+  const LUMBRIDGE_QUEEN_STATUE = 9292; // "Statue", 3231,3220: the transcript's "that looks like a QUEEN" (7rSFk_)
   const GARDEN_KING_STATUE = 9252; // garden_king_statue_multi, varbit 964, 3233,3487
   const GARDEN_SARADOMIN_STATUE = 9253; // garden_saradomin_statue_multi, varbit 963, 2x1 at 3229,3479
   const BURTHORPE_VINES = 9254; // garden_burthorpe_vines, varbit 988, 2913-2915,3534
@@ -497,6 +499,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   let quest;
   let quiz;
   let patches;
+  let statues;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -1150,12 +1153,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "yb-ee9":
         if (current < STAGE_FETCH_ROALD) quest.setStage(player, STAGE_FETCH_ROALD);
         return;
-      case "Q2yvmr":
-        placeStatueFor(player, STATUE_SARADOMIN);
-        return;
-      case "xxLtip":
-        placeStatueFor(player, STATUE_KING);
-        return;
       default:
         void current;
         return;
@@ -1432,46 +1429,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return npc;
   }
 
-  function moveTrolley(player, npc, action) {
-    const playerLocation = player.getLocation();
-    const trolleyLocation = npc?.getLocation?.();
-    if (!playerLocation || !trolleyLocation) return;
-    const deltaX = trolleyLocation.getX() - playerLocation.getX();
-    const deltaY = trolleyLocation.getY() - playerLocation.getY();
-    let dx = Math.abs(deltaX) >= Math.abs(deltaY) ? Math.sign(deltaX) : 0;
-    let dy = dx === 0 ? Math.sign(deltaY) : 0;
-    if (action === "pull") {
-      dx = -dx;
-      dy = -dy;
-    }
-    if (dx === 0 && dy === 0) return;
-    const distance = action === "big-push" ? 4 : 1;
-    const movement = npc.getMovementQueue();
-    movement.reset();
-    const size = npc.getSize?.() ?? 1;
-    const privateArea = npc.getPrivateArea?.() ?? player.getPrivateArea?.() ?? null;
-    let from = trolleyLocation;
-    for (let step = 0; step < distance; step++) {
-      const to = new Location(from.getX() + dx, from.getY() + dy, from.getZ());
-      if (!RegionManager.canMovestart(from, to, size, size, privateArea)) {
-        player.sendMessage("The trolley is blocked in that direction.");
-        return;
-      }
-      from = to;
-    }
-    movement.addSteps(from);
-  }
-
-  function placeStatueFor(player, site) {
-    const cargo = site === STATUE_SARADOMIN ? 1 : 2;
-    if (vget(player, VARBIT_TROLLEY) !== cargo) return;
-    vset(player, site.varbit, 2);
-    vset(player, VARBIT_TROLLEY, 0);
-    refreshPatchObjects(player, site.plinthObject, [[site.plinth.x, site.plinth.y]]);
-    removeTrolley(player);
-    if (!held(player, TROLLEY)) player.getInventory().adds(TROLLEY, 1);
-  }
-
   function handleNpcInteraction(event) {
     const { player, npcId, npc } = event;
     const click = Number(event.clickType) | 0;
@@ -1482,7 +1439,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       if (cargo === 0) return;
       if (["push", "pull", "big-push"].includes(option)) {
         event.handled = true;
-        moveTrolley(player, npc, option);
+        statues.move(player, npc, option);
         return;
       }
       if (option !== "place") return;
@@ -1490,22 +1447,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // Placement is handled directly: the Saradomin variant nests its place
       // conditions after an END step inside the "-McVRu" branch, so the
       // transcript can never reach them.
-      const site = STATUE_BY_VARBIT.get(cargo);
-      if (!site) return;
-      const location = npc.getLocation();
-      const distance = (target) =>
-        Math.max(Math.abs(location.getX() - target.x), Math.abs(location.getY() - target.y));
-      if (distance(site.plinth) > 1) {
-        const other = site === STATUE_SARADOMIN ? STATUE_KING : STATUE_SARADOMIN;
-        player.sendMessage(distance(other.plinth) <= 1
-          ? "This statue needs to go on the other plinth."
-          : "You need to move the trolley next to a plinth before you can place the statue - it's too heavy to carry very far.");
-        return;
-      }
-      placeStatueFor(player, site);
-      player.sendMessage(site === STATUE_SARADOMIN
-        ? "You place the state of Saradomin on the plinth."
-        : "You place the statue of the king on a plinth.");
+      statues.place(player, npc);
       return;
     }
 
@@ -1528,15 +1470,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     const { player } = event;
     event.handled = true;
     if (stage(player) < STAGE_BUILDING) return;
-    if (vget(player, site.varbit) !== 0) return;
+    if (vget(player, site.varbit) !== 0 || vget(player, VARBIT_TROLLEY) !== 0) return;
     if (!held(player, TROLLEY)) return;
-    player.getInventory().deleteNumber(TROLLEY, 1);
-    vset(player, site.varbit, 1);
-    vset(player, VARBIT_TROLLEY, site === STATUE_SARADOMIN ? 1 : 2);
-    refreshPatchObjects(player, site.sourceObject, [[site.objectTile.x, site.objectTile.y]]);
-    spawnTrolley(player, site.source.x, site.source.y);
-    setCtx(player, { kind: "statue", site: site === STATUE_SARADOMIN ? "saradomin" : "king" });
-    startTranscript(api, player, CUTSCENE_NPC_ID, PAGE, site.useVariant);
+    statues.load(player, site);
   }
 
   // ==========================================================================
@@ -1549,6 +1485,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (itemId === TROLLEY) {
       if (objectId === FALADOR_STATUE) return handleUseTrolleyOnStatue(event, STATUE_SARADOMIN);
       if (objectId === LUMBRIDGE_STATUE) return handleUseTrolleyOnStatue(event, STATUE_KING);
+      if (objectId === LUMBRIDGE_QUEEN_STATUE && stage(player) >= STAGE_BUILDING) {
+        event.handled = true;
+        setCtx(player, { kind: "statue", site: "lumbridge-queen" });
+        startTranscript(api, player, CUTSCENE_NPC_ID, PAGE, STATUE_KING.useVariant);
+      }
       return;
     }
     if (objectId === ICE_MOUNTAIN_WHITE_TREE) return cutWhiteTreeShoot(event);
@@ -1843,6 +1784,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function handleLogout({ player }) {
     removeTrolley(player);
+    statues.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
     stateCache.delete(player);
@@ -1980,6 +1922,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   quiz = createQuiz(api, { onFinish: finishTest });
   createList(api, { isDone: listLineDone });
+  statues = createStatues(api, {
+    sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
+    vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
+    TROLLEY, VARBIT_TROLLEY,
+  });
   patches = createPatches(api, {
     patches: GARDEN_PATCHES, stateOf, saveState, vget, vset, patchTimer, setPatchTimer, refreshPatchObjects, held,
     onGrowth: refreshGrowth,
@@ -2038,5 +1985,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,
+    trolleyOf: (player) => trolleys.get(player), statues: () => statues,
   };
 };

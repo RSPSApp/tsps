@@ -139,7 +139,8 @@ function fixture(t, [x, y, z]) {
   const clickNpc = (target, clickType) => send({ type: 'npc_option', index: target.getIndex(), clickType });
   const clickLoc = (id, x, y, clickType = 1) => send({ type: 'object_option', id, x, y, clickType });
   const useOnLoc = (itemId, id, x, y) => send({ type: 'item_on_object', itemId, slot: slot(itemId), widgetId: 149 << 16, objectId: id, x, y });
-  const place = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); step(); };
+  // The fixture has no player update to clear the placement flag a move sets (it would make the player busy).
+  const place = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); p.needsPlacement = false; step(); };
   /** [tick, value] for each change sent to a varbit since `from`. */
   const varbitLog = (id, from = 0) => since(from).filter((e) => e[1] === 'sendVarbit' && e[2] === id).map((e) => [e[0], e[3]]);
   const spam = (from = 0) => since(from).filter((e) => e[1] === 'sendTypedMessage').map((e) => e[3]);
@@ -440,4 +441,141 @@ test('Inspect on a plantpot: Queen Ellamaria\'s line, from where the player stan
   await f.clickLoc(9197, 3229, 3486, 2);
   const lines = await f.talk();
   assert.deepEqual(lines[0], ['npc', npcId('queen_ellamaria'), 'I want you to grow pink orchids there.']);
+});
+
+// ----------------------------------------------------------------------------
+// The statues (king: ticks 6243-6475; Saradomin: from tick 6680)
+// ----------------------------------------------------------------------------
+
+
+const KING_STATUE = 9251;
+const TROLLEY_NPC = 1394;
+const HINT_ARROW_VARBIT = 14192;
+const animsSince = (f, from) => f.since(from).filter((e) => e[1] === 'anim').map((e) => [e[0] - from, e[2]]);
+const soundsSince = (f, from) => f.since(from).filter((e) => e[1] === 'sendSound').map((e) => [e[0] - from, e[2], e[4]]);
+const at = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+/** The player's trolley, in their local NPC list as the client's npc_info would have it. */
+function trolleyOf(f) {
+  const trolley = garden().trolleyOf(f.p);
+  const local = f.p.getLocalNpcs?.();
+  if (trolley && Array.isArray(local) && !local.includes(trolley)) local.push(trolley);
+  return trolley;
+}
+
+/** Stage 40 beside the Lumbridge statue with the trolley, as at tick 6243. */
+function atLumbridgeStatue(t) {
+  const f = fixture(t, [3231, 3218, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(I().GARDEN_TROLLEY_OBJ ?? 6478, 1));
+  return f;
+}
+
+test('the trolley on the king: pick-up at +4, the trolley at +6, round the back, the push at +12, loaded at +13 (ticks 6243-6256)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  const click = f.tick();
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = garden().trolleyOf(f.p);
+  assert.ok(trolley, 'the trolley is out');
+  assert.equal(trolley.getId(), TROLLEY_NPC);
+  assert.deepEqual(at(trolley), [3231, 3218], 'where the player stood');
+  assert.deepEqual(animsSince(f, click), [[4, 827], [12, 2572]]);
+  assert.deepEqual(soundsSince(f, click), [[6, 1130, 0]], 'gt_statue as the trolley comes out');
+  assert.equal(f.amount(6478), 0);
+  assert.deepEqual(at(f.p), [3231, 3216], 'behind the statue');
+  assert.deepEqual(f.varbitLog(965, click).map(([tick, value]) => [tick - click, value]), [[13, 2]]);
+  assert.deepEqual(f.varbitLog(964, click).map(([tick, value]) => [tick - click, value]), [[13, 1]]);
+  assert.deepEqual(f.varbitLog(HINT_ARROW_VARBIT, click).map(([tick, value]) => [tick - click, value]), [[13, 7]]);
+  assert.equal(f.messages(click).length, 0, 'no line and no conversation');
+  assert.ok(!f.current(), 'no conversation');
+});
+
+test('Push, Pull and Big-push: garden_statue_push and gt_cart_push on the click, the trolley a tile a tick, the player still (ticks 6304-6316)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3235, 3226, 0));
+  f.place(3234, 3226);
+  let click = f.tick();
+  await f.clickNpc(trolley, 1);
+  assert.deepEqual(animsSince(f, click), [[0, 2572]]);
+  assert.deepEqual(soundsSince(f, click), [[0, 1125, 10]]);
+  assert.deepEqual(at(trolley), [3235, 3226], 'nothing moves on the click');
+  f.step();
+  assert.deepEqual(at(trolley), [3236, 3226], 'Push: a tile away');
+  assert.deepEqual(at(f.p), [3234, 3226], 'the player stays');
+  f.place(3235, 3226);
+  await f.clickNpc(trolley, 3);
+  f.step();
+  assert.deepEqual(at(trolley), [3235, 3226], 'Pull: a tile towards the player, onto their tile');
+  f.place(3234, 3226);
+  click = f.tick();
+  await f.clickNpc(trolley, 4);
+  const steps = [];
+  for (let i = 0; i < 4; i++) { f.step(); steps.push(at(trolley)[0]); }
+  assert.deepEqual(steps, [3236, 3237, 3238, 3239], 'Big-push: four tiles, one a tick');
+  assert.equal(f.messages(click).length, 0);
+});
+
+test('over the Lum: "Much puffing and panting later..." over the fade, then behind Varrock Palace 5 ticks later (ticks 6328-6335)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3242, 3226, 0));
+  f.place(3241, 3226);
+  await f.clickNpc(trolley, 1);
+  f.step();
+  const crossed = f.tick();
+  assert.deepEqual(at(trolley), [3243, 3226]);
+  assert.equal(f.text(174, 4), 'Much puffing and panting later...');
+  f.step(5);
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+  assert.equal(f.text(174, 4), '');
+  assert.ok(f.since(crossed).some((e) => e[1] === 'sendString' && e[2] === '' && e[0] - crossed === 5));
+  f.step(3);
+  f.p.needsPlacement = false;
+  f.p.getMovementQueue().addCheckpoint(new core.Location(3213, 3497, 0));
+  f.step(4);
+  assert.notDeepEqual(at(f.p), [3213, 3500], 'the player walks on');
+});
+
+test('Place by the king\'s plinth: the push, the statue up at +2, pick-up at +3, the message and the trolley back at +4 (ticks 6471-6475)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3233, 3488, 0));
+  f.place(3233, 3489);
+  const click = f.tick();
+  await f.clickNpc(trolley, 5);
+  f.step(5);
+  assert.deepEqual(animsSince(f, click), [[0, 2572], [3, 827]]);
+  assert.deepEqual(soundsSince(f, click), [[2, 1130, 0]]);
+  assert.deepEqual(f.varbitLog(964, click).map(([tick, value]) => [tick - click, value]), [[2, 2]]);
+  assert.deepEqual(f.varbitLog(965, click).map(([tick, value]) => [tick - click, value]), [[2, 0]]);
+  assert.deepEqual(f.since(click).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - click, e[2]]),
+    [[4, 'You place the statue of a king on the plinth.']]);
+  assert.equal(garden().trolleyOf(f.p), undefined, 'the trolley NPC is gone');
+  assert.equal(f.amount(6478), 1, 'the trolley item is back');
+});
+
+test('five minutes after loading the guards take the statue of Saradomin back, and the trolley (Wiki)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  const g = garden();
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(14);
+  assert.equal(f.varbit(963), 1);
+  const loaded = f.tick();
+  f.step(g.statues().RECAPTURE_TICKS - 14);
+  assert.equal(f.varbit(963), 1, 'still on the trolley just before');
+  f.step(14);
+  assert.equal(f.varbit(963), 0);
+  assert.equal(f.varbit(965), 0);
+  assert.equal(g.trolleyOf(f.p), undefined);
+  assert.deepEqual(f.messages(loaded), ['The guards have recaptured the statue of Saradomin, and placed it back in Falador.']);
 });

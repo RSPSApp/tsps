@@ -166,7 +166,7 @@ function player() {
     getInventory: () => inventory, getEquipment: () => equipment, getBank: tab => banks[tab],
     getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, setBlockMovement() { return this; } }),
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => null, getPrivateArea: () => null, setArea: noop,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'q047', getDisplayName: () => 'q047', getIndex: () => p.index, setUntargetable: noop, setPositionToFace: noop,
@@ -332,10 +332,10 @@ function plantRoute(h, p) {
   assert.equal(p.inventory.getAmount(I.VINE_SEED), 4);
 }
 
-/** Runs the short tasks planting queues (dibbing, then the patch 3 ticks later); growth ticks stay queued. */
-function flush(h) {
+/** Runs the short scripted tasks (planting, loading, pushing, placing); growth ticks and the recapture stay queued. */
+function flush(h, within = 12) {
   for (let pass = 0; pass < 10; pass++) {
-    const due = h.tasks.filter((task) => task.isRunning() && task.getDelay() <= 4);
+    const due = h.tasks.filter((task) => task.isRunning() && task.getDelay() <= within);
     if (!due.length) return;
     due.forEach((task) => task.execute());
   }
@@ -405,29 +405,24 @@ function plantNinePatches(h, p) {
   assert.equal(p.varbits.get(985), 8);
 }
 
+/** The trolley used on a statue from the tile beside it (the capture's tick 6243), then the load played out. */
+function loadStatue(h, p, objectId, x, y) {
+  p.moveTo(new core.Location(x, y + 1, 0));
+  h.itemOnObject(p, I.TROLLEY, objectId, x, y);
+  flush(h);
+}
+
 function moveStatue(h, p, objectId, x, y, contentId) {
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, objectId, x, y);
+  loadStatue(h, p, objectId, x, y);
   const trolley = h.npcs.at(-1);
   assert.ok(trolley, 'trolley spawned');
+  // The haul itself (pushes, the crossing fade) is covered in garden-of-tranquillity-capture.test.cjs.
   const stop = objectId === 9250 ? { x: 3229, y: 3480 } : { x: 3233, y: 3488 };
-  for (const axis of ['x', 'y']) {
-    while (trolley.getLocation()[axis === 'x' ? 'getX' : 'getY']() !== stop[axis]) {
-      const at = trolley.getLocation();
-      const delta = Math.sign(stop[axis] - at[axis === 'x' ? 'getX' : 'getY']());
-      const current = axis === 'x' ? at.getX() : at.getY();
-      const remaining = Math.abs(stop[axis] - current);
-      const distance = remaining > 4 ? 4 : 1;
-      const behind = new core.Location(
-        at.getX() - (axis === 'x' ? delta : 0),
-        at.getY() - (axis === 'y' ? delta : 0),
-        0
-      );
-      p.moveTo(behind);
-      h.npc(p, contentId, distance === 4 ? 'Big-push' : 'Push', trolley);
-    }
-  }
+  trolley.moveTo(new core.Location(stop.x, stop.y, 0));
+  p.moveTo(new core.Location(stop.x, stop.y + 1, 0));
   h.npc(p, contentId, 'Place', trolley);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.TROLLEY), 1, 'trolley returned');
 }
 
@@ -435,16 +430,19 @@ test('Garden trolley Push, Pull and Big-push move by their documented distances'
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   const trolley = h.npcs.at(-1);
   const position = () => [trolley.getLocation().getX(), trolley.getLocation().getY()];
 
   p.moveTo(new core.Location(2964, 3382, 0));
   h.npc(p, N.TROLLEY, 'Push', trolley);
+  flush(h);
   assert.deepEqual(position(), [2966, 3382], 'Push advances one tile on the dominant cardinal axis');
   h.npc(p, N.TROLLEY, 'Pull', trolley);
+  flush(h);
   assert.deepEqual(position(), [2965, 3382], 'Pull moves one tile toward player');
   h.npc(p, N.TROLLEY, 'Big-push', trolley);
+  flush(h);
   assert.deepEqual(position(), [2969, 3382], 'Big-push advances four tiles away from player');
 
   h.npc(p, N.TROLLEY, 'Place', trolley);
@@ -452,29 +450,30 @@ test('Garden trolley Push, Pull and Big-push move by their documented distances'
   assert.equal(p.inventory.getAmount(I.TROLLEY), 0, 'the trolley is returned only at a plinth');
 });
 
-test('a blocked tile refuses the whole trolley push instead of routing around it', () => {
+test('a blocked tile stops the whole trolley push silently instead of routing around it', () => {
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   const trolley = h.npcs.at(-1);
   const original = RegionManager.canMovestart;
   RegionManager.canMovestart = (from, to) => to.getY() !== 3384;
   try {
     p.moveTo(new core.Location(2965, 3381, 0));
     h.npc(p, N.TROLLEY, 'Big-push', trolley);
+    flush(h);
   } finally {
     RegionManager.canMovestart = original;
   }
   assert.deepEqual([trolley.getLocation().getX(), trolley.getLocation().getY()], [2965, 3382]);
-  assert.ok(p.messages.some(message => /trolley is blocked/.test(message)));
+  assert.ok(!p.messages.some(message => /trolley/i.test(message)), 'live says nothing when the trolley cannot move');
 });
 
 test('relogging during a statue haul resets the statue and allows Ellamaria to reissue the trolley', () => {
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   assert.equal(p.varbits.get(963), 1, 'Saradomin is attached to the trolley');
   assert.equal(p.varbits.get(965), 1, 'the Saradomin cargo is active');
   const trolley = h.npcs.at(-1);

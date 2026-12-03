@@ -21,6 +21,19 @@ still differs is listed under Findings.
 
 Newest first.
 
+- **fixed** (review, after the run below; unit tests only) A player who left the seabed at 32-36
+  (a death to the lobster, a teleport) could not dive again: Spencer now asks "Shall we return to
+  the seabed?" and "Let's go." takes them back down. The first-repair and surfacing boxes do
+  nothing for a player who has left the seabed, so a teleport in them no longer sets 32 or pulls
+  the player onto the Zenith at 38.
+- **fixed** (review; unit tests only) Bethel's sweep hit anyone within a tile of where the player
+  stood at the wind-up. It now hits the three tiles in front of her, as the Wiki's strategy says
+  (stand to the side of the row she faces; stepping back does not help) and as the dust shows in
+  the capture (map_anim 2953 on those tiles, delays 3/6/9, synth 519). The "You dodge out of the
+  way" message, which is in neither source, is gone.
+- **fixed** (review) Bethel's greeting hold is her area's attack rule, and the approach box is
+  checked only for players at stage 18, with the boats' tick, instead of two global hooks.
+
 - **fixed** Stages moved on the wrong lines. Each now changes where the capture changes it: 2 on
   "Yes", 4 on "Sounds like a plan. I'll get to it.", 8 on Elder Katt's leave (through 6), 10 on
   Floopa's "Good luck", 12 on docking at Red Rock, 14 on the receptionist's last line, 16 when the

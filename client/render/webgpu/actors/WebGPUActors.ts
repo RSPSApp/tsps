@@ -344,7 +344,8 @@ export class WebGPUActors {
                                           mode === "extended"
                                               ? extension!.sceneColorFormat ?? renderer.format
                                               : renderer.format,
-                                      blend: alpha ? blend : undefined,
+                                      // NPCs blend in the opaque pass too: a fading NPC's opaque faces carry its fade.
+                                      blend: alpha || kind === "npc" ? blend : undefined,
                                       writeMask: priorityPass === "depth" ? 0 : undefined,
                                   },
                               ],

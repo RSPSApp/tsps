@@ -703,20 +703,8 @@ fn sampleModelTexture(textureId: u32, texCoord: vec2<f32>) -> vec4<f32> {
     return loadWorldTexel(texCoord, i32(textureId)).bgra;
 }
 
-// A 4x4 ordered dither threshold for a screen pixel (0-1), so a fading model thins out evenly.
-fn fadeThreshold(pixel: vec2<f32>) -> f32 {
-    var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-    let x = u32(pixel.x) % 4u;
-    let y = u32(pixel.y) % 4u;
-    return (bayer[x + y * 4u] + 0.5) / 16.0;
-}
-
 @fragment
 fn fs_actor(input: ActorVertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
-    // A fading NPC (OSRS npc transparency) is screen-door dithered, in either pass.
-    if (input.v_transparency > 0.0 && input.v_transparency >= fadeThreshold(input.position.xy)) {
-        discard;
-    }
     var textureColor = vec4<f32>(1.0);
 ${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
     var alpha = textureColor.a * input.v_color.a;
@@ -752,6 +740,11 @@ ${slots?.palette ?? ""}
     var fogColor = scene.u_skyColor.rgb;
 ${slots?.shade ?? ""}
     let finalRgb = mix(surface, fogColor, fog);
+
+    // A fading NPC is alpha blended as a whole, as the native client: every face's transparency
+    // moves toward 253 of 255 by the model's fade. The NPC pipelines blend in the opaque pass too.
+    let fade = input.v_transparency * 255.0 / 256.0;
+    alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
 
     // The extended pipeline feeds the extension's offscreen HDR target and must not clip;
     // the base pipeline writes the canvas display-referred as before.

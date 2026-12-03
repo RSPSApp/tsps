@@ -41,7 +41,7 @@ export async function pluginAssetDigest(bytes: Uint8Array): Promise<string> {
 
 export class BrowserPluginAssetStorage implements PluginAssetStorage {
     constructor(private readonly namespace = prefix) {}
-    private url(key: string): string { return new URL("/__plugin_assets__/" + encodeURIComponent(key), location.origin).href; }
+    private url(key: string): string { return new URL("/__plugin_assets__/" + encodeURIComponent(key), globalThis.location.origin).href; }
     async get(id: string, key: string): Promise<Uint8Array | undefined> {
         const response = await (await caches.open(this.namespace + id)).match(this.url(key));
         return response ? new Uint8Array(await response.arrayBuffer()) : undefined;

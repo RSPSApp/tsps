@@ -1,8 +1,9 @@
 # HDPS porting notes
 
-The renderer has independent WebGL and WebGPU shaders, HDOS ambient/sun/reverse
-lighting, native contrast-scaled corner normals, raw actor face priorities and
-native projection-depth remapping. Stock actor models use the same lighting
+HDPS implements HDOS-style rendering in TypeScript and TSPS shader code. Its
+WebGL and WebGPU shaders use ambient, sun and reverse lighting, contrast-scaled
+corner normals, actor face priorities and projection-depth remapping. Stock
+actor models use the same lighting
 inputs when HDPS is active. Ordinary NPCs write depth. Actors that request a
 painter pass use it. Complete kit and equipment definitions retain native
 component offsets so hands, arms and shoulders use matching meshes.
@@ -10,7 +11,7 @@ component offsets so hands, arms and shoulders use matching meshes.
 Native materials use the original texture values, vertex tint and authored
 emission. Native scenery keeps the full HSL lightness range, including black.
 Material effects include specular, emissive, wave, waterfall and fluid effects.
-WebGPU also has HDOS's Gaussian bloom. Native sky meshes and textures draw before
+WebGPU also uses a Gaussian bloom pass. Native sky meshes and textures draw before
 world geometry on both backends, with regional suppression and server sky precedence.
 Custom sky defaults off. Native underwater regions include scenery, riverbeds,
 water-column depth colour, diagonal placements and corner walls. Non-interactive
@@ -29,8 +30,8 @@ Distant World previews use the visible model's authored idle and walk sequences.
 
 The login toggle has native scroll pieces, 13 cache-derived camera tracks and
 native transition fades on both backends. The scroll owns title controls and its
-music volume. An optional asset file adds 34 desktop
-paths on the tested OSRS cache, with Varrock and Falador as the opening scenes.
+music volume. Optional camera and NPC placement JSON adds 34 paths on the
+tested OSRS cache, with Varrock and Falador as the opening scenes.
 The title uses the measured v761 field of view and reads cosmetic NPC placements
 from the mounted cache. Title NPCs idle and walk using their cached animation
 sets and collision-aware wander routes. Compatible merged archives supply the

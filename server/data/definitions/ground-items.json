@@ -2702,5 +2702,9 @@
   {"id":31393,"location":{"x":3118,"y":2419,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
   {"id":31393,"location":{"x":3110,"y":2430,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
   {"id":31393,"location":{"x":3102,"y":2415,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
-  {"id":31393,"location":{"x":3119,"y":2443,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"}
+  {"id":31393,"location":{"x":3119,"y":2443,"z":0},"amt":1,"respawn":50,"members":true,"description":"OSRS Wiki: Tortugan scute — [[The Great Conch]]"},
+  {"id":1944,"location":{"x":1730,"y":3054,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1735,"y":3056,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1737,"y":3055,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
+  {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"}
 ]

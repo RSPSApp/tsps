@@ -7,6 +7,9 @@ const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const { Location } = require("../dist/game/model/Location");
 
 const plugin = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
+const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+
+DiaryProgress({ core: {}, persistAttribute() {}, onPlayerLogin() {}, emitCustomEvent() {} });
 
 const handlers = new Map();
 const zones = [];
@@ -81,6 +84,8 @@ function player(x = 2600, y = 3700, z = 0, smithing = 99) {
     isDyingReturn: () => false,
     getPrivateArea: () => null,
     getSkillManager: () => ({ getMaxLevel: () => smithing }),
+    messages: [],
+    sendMessage: (message) => p.messages.push(message),
     teleport: (nx, ny, nz = 0) => { p.location = loc(nx, ny, nz); },
   };
   return p;
@@ -116,10 +121,15 @@ test("easy producers credit their own task only after success", () => {
   assert.equal(fired("browse-the-stonemasons-shop"), 1);
 
   const grass = player(2500, 3730);
-  for (let i = 0; i < 4; i++) fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2500, 3730) } });
+  const progressMessage = "Well done! A Fremennik task has been updated.";
+  for (let i = 0; i < 4; i++) {
+    fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2500, 3730) } });
+    assert.deepEqual(grass.messages, Array(i + 1).fill(progressMessage), `pickup ${i + 1} shows progress`);
+  }
   assert.equal(fired("collect-5-snape-grass-on-waterbirth-island"), 0);
   fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2501, 3731) } });
   assert.equal(fired("collect-5-snape-grass-on-waterbirth-island"), 1);
+  assert.deepEqual(grass.messages, Array(4).fill(progressMessage), "the fifth pickup completes the task without another progress line");
 
   fire("thieving:success", { player: started(player(2890, 10210), "giant_dwarf"), method: "stall", stall: "Crafting stall", location: loc(2890, 10210) });
   assert.equal(fired("steal-from-the-keldagrim-crafting-or-baker-s-sta"), 1);

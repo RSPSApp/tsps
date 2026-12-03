@@ -588,7 +588,7 @@ export class WorldResources {
         return world;
     }
 
-    /** 66 floats matching the SceneUniforms layout in bindings.ts. */
+    /** Float array matching the SceneUniforms layout in bindings.ts. */
     readonly sceneData: Float32Array;
 
     /** Selected per frame by `selectExtension`; map draws always read these fields. */

@@ -169,3 +169,23 @@ test("a quest reset forgets Leela's first visit", (t) => {
   quest.setStage(player, 20);
   assert.match(talkToLeela(player).join("\n"), /You must be Leela/, "a restarted quest hears the plan again");
 });
+
+test("Ned's rope from four balls of wool completes the Leagues task, buying it for coins does not (rsprox 1718 t8379)", (t) => {
+  const player = actor(t);
+  const tasks = [];
+  const emit = PluginManager.emitCustomEvent;
+  PluginManager.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PluginManager, name, request, ...rest); };
+  t.after(() => { PluginManager.emitCustomEvent = emit; });
+  const give = (stepId) => PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: N.NED, stepId, action: "message", handled: false });
+  player.getInventory().adds(I.COINS, 15);
+  give("iAbPH4");
+  assert.equal(player.getInventory().getAmount(I.ROPE), 1);
+  assert.deepEqual(tasks, []);
+  player.getInventory().adds(I.BALL_OF_WOOL, 4);
+  give("pCcGIe");
+  assert.equal(player.getInventory().getAmount(I.BALL_OF_WOOL), 0);
+  assert.equal(player.getInventory().getAmount(I.ROPE), 2);
+  assert.deepEqual(tasks, ["have-ned-make-you-some-rope"]);
+  give("pCcGIe");
+  assert.deepEqual(tasks, ["have-ned-make-you-some-rope"], "no wool, no rope, no task");
+});

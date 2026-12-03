@@ -1404,6 +1404,8 @@ test('with everything grown and placed the Queen goes from "hard to believe" to 
   assert.ok(at >= 0, JSON.stringify(said));
   assert.match(said[at + 1], /^Oh yes, very nice, if a little yobbish\./);
   assert.ok(!said.some((line) => line.startsWith('One suggests you learn a little patience.')));
+  const labels = new Set(f.since(0).filter((e) => e[1] === 'sendString' && /Ellamaria/.test(String(e[2]))).map((e) => e[2]));
+  assert.deepEqual([...labels], ['Queen Ellamaria'], 'her name label on the Wiki\'s "Ellamaria:" lines too');
 });
 
 test('the unfinished patches: one per line, in live\'s order and names (ticks 6880-6897)', async (t) => {

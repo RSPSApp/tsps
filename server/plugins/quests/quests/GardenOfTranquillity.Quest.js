@@ -1313,6 +1313,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    // The Wiki writes some of her lines as "Ellamaria:"; live's name label is always "Queen Ellamaria" (e.g. tick 6880).
+    if (event.step?.speaker === "Ellamaria") event.speakerName = "Queen Ellamaria";
     // The Wiki writes the Queen's "One suggests you learn a little patience" outside its conditions; live says it only
     // while something is unfinished (tick 6897) and goes from "One finds that hard to believe" to "Oh yes" once
     // everything is grown and placed (7690).

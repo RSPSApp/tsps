@@ -17663,6 +17663,31 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     area.process(player);
     assert.equal(area.galvekTick, 1, 'Galvek begins processing after the player reaches his deck');
     assert.equal(area.galvekPhase, 0, 'the fire phase starts only inside the arena');
+
+    // The Pool of Dreams rematch: only after the quest, one safe fight, its own event.
+    Object.assign(player, { getHitpoints: () => 10, getIndex: () => 1, getArea() { return this.fakeArea ?? null; }, setArea(a) { this.fakeArea = a; }, isNpc: () => false, isPlayer: () => true, getAsPlayer() { return this; }, getPacketSender: player.getPacketSender });
+    const heard = [];
+    api.emitCustomEvent = (name) => heard.push(name);
+    const pool = () => register._test.reminisce({ player, objectId: 31825, option: 'Reminisce', handled: false });
+    const before = created.length;
+    pool();
+    assert.equal(created.length, before, 'not before the quest is done');
+    attrs.set('quest.dragon_slayer_ii.stage', 14);
+    pool();
+    assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [1633, 5734, 2]);
+    const drop = { player, shouldDrop: true };
+    register._test.keepRematchItems(drop);
+    assert.equal(drop.shouldDrop, false, 'a rematch death keeps every item');
+    const death = { player, handled: false };
+    register._test.onPlayerDeath(death);
+    assert.equal(death.handled, true, 'a safe death');
+    const after = { player, shouldDrop: true };
+    register._test.keepRematchItems(after);
+    assert.equal(after.shouldDrop, true, 'an ordinary death once the rematch is over');
+    pool();
+    register._test.handleNpcDeath({ killer: player, npc: created.at(-1) });
+    assert.ok(heard.includes('dragon-slayer-ii:galvek-defeated-again'));
+    assert.deepEqual([playerLocation.getX(), playerLocation.getY()], [2466, 2845]);
   } finally {
     area.destroy();
   }

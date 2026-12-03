@@ -934,3 +934,30 @@ for (const [name, id, note, tick] of [
     assert.deepEqual(f.since(yes).filter((e) => e[1] === 'sendSound').map((e) => e[2]), [2381]);
   });
 }
+
+test('Bernald with the vines cured: his two lines, then the seeds in an item box, 988 = 5 (ticks 3629-3632)', async (t) => {
+  const f = atVines(t, 4, []);
+  const bernald = f.npc(npcId('bernald'), [2916, 3533, 0]);
+  await f.clickNpc(bernald, 1);
+  const lines = await f.talk();
+  const box = lines.find((l) => l[0] === 'item');
+  assert.ok(box, JSON.stringify(lines));
+  assert.equal(box[1], 6456);
+  assert.equal(box[2], 'Bernald gives you some Burthorpe Vine seeds.');
+  assert.equal(f.varbit(988), 5);
+  assert.equal(f.amount(6456), 4);
+});
+
+for (const [name, id, x, y, line, ticks] of [
+  ['Saradomin', 9253, 3229, 3479, 'I want you to place a statue of Saradomin there.', '142-143'],
+  ['king', 9252, 3233, 3487, 'I want you to place a statue of a Misthalin king there.', '6458-6460'],
+]) {
+  test(`op2 on the ${name} statue's empty plinth: the Queen's line (ticks ${ticks})`, async (t) => {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    await f.clickLoc(id, x, y, 2);
+    const lines = await f.talk();
+    assert.deepEqual(lines.map((l) => l[2]), [line], JSON.stringify(lines));
+    assert.equal(lines[0][1], npcId('queen_ellamaria'));
+  });
+}

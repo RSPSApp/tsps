@@ -410,6 +410,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const TEST_QUESTION_IDS = new Set(["zEAosK", "c5NiR_", "CACnaY", "mgBrN7", "J_FIik", "k6bbrY", "vHnass"]);
   /** The Wise Old Man's activation box: wearing the ring, or holding it. */
   const ACTIVATION_MESSAGE_IDS = new Set(["6vLrcE", "vOan_E"]);
+  /** The gardeners' "... gives you some ... seeds." message steps -> the seed their item box shows. */
+  const HANDOVER_BOXES = new Map([
+    ["sWFA0M", DELPHINIUM_SEED], ["Raq_4r", DELPHINIUM_SEED],
+    ["hLjGgR", ORCHID_PINK_SEED], ["JSfexn", ORCHID_PINK_SEED],
+    ["1ewWmi", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
+    ["v8VvTZ", VINE_SEED], ["gf5dNV", VINE_SEED],
+  ]);
   const RETAKE_LINE = "Well, if you think it will do any good ... here goes then-";
   const WISE_OLD_MAN_VARIANT = "talking-to-the-wise-old-man";
   const RING_STORY_LINE = "Charos rose to power under the rule of Lord Drakan";
@@ -1319,6 +1326,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       activateForPass(event);
       return;
     }
+    // The gardeners' hand-overs are item boxes with their seeds (recording ticks 3632, 3770, 4748, 5744).
+    const handedOver = HANDOVER_BOXES.get(stepId);
+    if (handedOver !== undefined) event.box = { items: [handedOver] };
     // The White Tree's shoot (recording ticks 2441-2449): on continuing her line, garden_cut_shoot and
     // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
     if (stepId === SHOOT_CUT_STEP) {

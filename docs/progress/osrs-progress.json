@@ -12712,7 +12712,8 @@
             "No plugin exists yet; model the stage selectors/hooks/actions on server/plugins/quests/quests/ShieldOfArrav.Quest.js and registerQuest in server/plugins/quests/QuestRuntime.js.",
             "The 'The Queen of Thieves' page in npc-dialogues.json carries 18 variants ('a-bit-of-tomas-and-lawry-talking-to-tomas'); source cache ids from server/data/definitions/npc-dialogue-index.json.",
             "Great Kourend (Port Piscarilius, The Warrens, Kingstown) is not modelled yet; state the area dependency explicitly and stage the work behind the missing Kourend content.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4105 Graceful: Osten recolours pieces to the Kourend house colours and reverts them."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4105 Graceful: Osten recolours pieces to the Kourend house colours and reverts them.",
+            "2 December 2026: brought in line with an RSProx revision 242 recording of the whole quest - varbit 6037 takes live's values on the recorded lines (5 entering the Warrens, 9 as the Queen names herself), the Hughes chest is the map's Picklock loc with recorded timing, Conrad's murder, the tent doorway, manhole, item boxes and completion scroll follow the recording, and completion moves Tomas Lawry and Sophia Hughes to Kourend Castle. Remaining: wording fixes arrive with the next dialogue import; Memoir use and letter reading are still not implemented."
           ],
           "taskDetails": [
             {
@@ -34616,6 +34617,7 @@
             "2026-11-30, branch pr/overgrown-belladonna: Overgrown's automatic cycle now covers belladonna (replanted for its harvest XP with no nightshade, Wiki 'Overgrown') and vine patches (plain grapes banked, saltpetre applied again from no stock). A vine cycle also pays its health-check XP once. Left: other crops whose health is checked first, the tool leprechaun's off switch (no wording in any recording or wiki transcript). Verified by server/tests/league-relic-effects-economy.test.cjs.",
             "2026-11-29, pr/grid-master: Added the Guardian horn and guardian thrall (Raging Echoes and Grid Master; recorded looks and lines) and Corner Cutter's and Trickster's Sage's greaves with Corner Cutter's doubled finds. Both items are in the cache under revision 242's names. Verified by server/tests/gridmaster-guardian.test.cjs and gridmaster-greaves.test.cjs and on a live server. Statuses unchanged.",
             "2026-12-02, branch pr/grimoire-book-of-dead: the Arcane grimoire now acts as a Book of the Dead, worn or carried, for the resurrection spells (Wiki 'Arcane grimoire'); verified by server/tests/arceuus-thralls.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-02, branch pr/overgrown-mushroom-seaweed: Overgrown's automatic cycle now covers mushroom and seaweed patches (Wiki 'Overgrown': a grown seed with a spare in the seed vault; both spores are vault seeds, Wiki 'Seed vault'). Trees and the leprechaun's off switch remain. Verified by server/tests/league-relic-effects-economy.test.cjs.",
             "2026-12-02, branch pr/league-batch-wine-pies: Production Prodigy and Production Master make jugs of wine all at once, and Production Master pies and pizzas too (Wiki 'Production Prodigy', 'Production Master'); verified by server/tests/cooking.test.cjs and league-relic-effects-production.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [

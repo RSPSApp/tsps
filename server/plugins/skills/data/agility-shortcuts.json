@@ -3974,7 +3974,6 @@
       "object": [53238,53240],
       "at": [[2871,3007,0],[2871,3004,0]],
       "level": 79,
-      "unverified": "north to south (only south to north was captured; it mirrors that one)",
       "requires": [
         {
           "skills": {"agility":79},
@@ -3988,11 +3987,12 @@
           "forward": [
             {"face":"via1"},
             {"wait":1},
-            {"walk":["via0"]},
+            {"render":737},
+            {"sound":2454,"loops":4},
+            {"walk":[[2871,3006]],"tilesPerTick":2},
+            {"walk":["via1"],"tilesPerTick":2},
             {"wait":2},
-            {"sound":2454,"loops":4,"delay":10},
-            {"move":"via1","anim":"CRAWL_DOWN_ROCKS","delay":10,"speed":[0,90],"dir":"north","ticks":3},
-            {"anim":-1},
+            {"render":null},
             {"walk":["to"]}
           ],
           "back": [

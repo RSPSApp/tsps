@@ -31,7 +31,7 @@ import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
-import { fogSettings, resolveFogRange } from "../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
 import { WebGPUActors } from "./actors/WebGPUActors";
 import { WebGPUInstances } from "./instances";
@@ -53,7 +53,7 @@ import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
 import { SCENE_WEATHER_WIND_OFFSET, GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT, SCENE_GROUP, WORLD_TEXTURES_GROUP } from "./bindings";
 import { getControlledPlayerEcsIndex, updateFollowCamera } from "./camera";
-import { resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapStreaming } from "./frameConfig";
+import { getPlayerBasePlane, resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapStreaming } from "./frameConfig";
 import { FxaaPass } from "./fxaa";
 import { ShaderFxPass } from "./shaderFxPass";
 import { WeatherPass } from "../../game/plugins/realweather/webgpu/WeatherPass";
@@ -900,17 +900,26 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
     }
 
-    private writeSceneUniforms(timeSec: number, weatherSkyColor?: readonly number[]): void {
+    private writeSceneUniforms(timeSec: number, weatherSkyColor?: readonly number[],
+        renderDistance = resolveWebGPURenderDistance(this)): void {
         if (!this.world) return;
         const camera = this.osrsClient.camera;
         this.cameraPosUni[0] = camera.getPosX();
         this.cameraPosUni[1] = camera.getPosZ();
 
-        const renderDistance = resolveWebGPURenderDistance(this);
         // HD spreads haze over long views, as on WebGL (render/render/frame/render.ts).
         const policy = getPerformancePolicy();
-        const { fogEnd, fogDepth } = resolveFogRange({ renderDistance, ...fogSettings({ osrsClient: this.osrsClient, autoFogDepth: true,
-            autoFogDepthFactor: policy.autoFogDepthFactor, fogDepth: 0 }), hd: this.osrsClient.clientPlugins.hdEnabled() });
+        const fogOptions = {
+            renderDistance,
+            ...fogSettings({ osrsClient: this.osrsClient, autoFogDepth: true,
+                autoFogDepthFactor: policy.autoFogDepthFactor, fogDepth: 0 }),
+            hd: this.osrsClient.clientPlugins.hdEnabled(),
+        };
+        const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
+        const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        const fogBaseHeight = fogHeight > 0 ? this.sampleHeightAtExactPlane(
+            this.playerPosUni[0], this.playerPosUni[1], getPlayerBasePlane(this),
+        ) : 0;
 
         const data = this.world.sceneData;
         data.set(camera.viewProjMatrix as Float32Array, 0);
@@ -931,6 +940,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // colorBanding: the GPU plugin's explicit value, else the Performance preset's default.
         data[64] = this.osrsClient.clientPlugins.gpuSettings()?.colorBanding ?? getPerformancePolicy().colorBanding;
         data[65] = this.osrsClient.isNewTextureAnim ? 1.0 : 0.0;
+        data[66] = fogHeight;
+        data[67] = fogBaseHeight;
         this.osrsClient.clientPlugins.writeWeatherWind(data, SCENE_WEATHER_WIND_OFFSET, this.type);
         this.world.flushSceneUniforms();
     }
@@ -1033,7 +1044,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const weatherSky = weatherOptions?.lighting
             ? sampleWeatherSceneSky(this, environmentAt(this, playerX, playerZ), weatherOptions) : undefined;
         const weatherSkyColor = weatherSky && weatherOptions ? weatherFogColor(weatherSky, weatherOptions, false) : undefined;
-        this.writeSceneUniforms(timeSec, weatherSkyColor);
+        const renderDistance = resolveWebGPURenderDistance(this);
+        this.writeSceneUniforms(timeSec, weatherSkyColor, renderDistance);
 
         // A scene extension (e.g. 117 HD) is a runtime toggle: pick the pipeline pair once per
         // frame, before any map draw.
@@ -1083,7 +1095,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const camera = this.osrsClient.camera;
         this.frameScenery = {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
-            distance: world.sceneData[60] < 0 ? resolveWebGPURenderDistance(this) : world.sceneData[60],
+            distance: resolveTerrainCutoff(renderDistance, world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
         };
 
@@ -1301,7 +1313,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const cycle = getClientCycle() | 0;
         // Loaded off-screen geometry can still cast into the light's view.
         for (const map of this.mapManager.mapSquares.values()) {
-            if (map.canRender(this.stats.frameCount)) {
+            if (!this.mapManager.isRetainedSceneryMap(map.id) && map.canRender(this.stats.frameCount)) {
                 map.updateAnimatedLocs(this.osrsClient.seqFrameLoader, cycle);
                 map.drawDepth(pass, this.frameRoofPlaneLimit, visibility);
             }

@@ -6,6 +6,7 @@ import { Camera } from "../game/Camera";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { SceneFrameHold } from "../render/SceneFrameHold";
+import { SCENE_UNIFORM_FLOATS, SCENE_WEATHER_WIND_OFFSET } from "../render/webgpu/bindings";
 
 // The renderer shares the client shell; only its bundled assets need Node loaders.
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -43,7 +44,7 @@ Object.assign(renderer, {
         createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], destroy: noop }),
         queue: { submit: noop },
     },
-    world: { selectExtension: noop, sceneData: new Float32Array(66) },
+    world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
         isLoggedIn: () => loggedIn,
@@ -58,7 +59,7 @@ Object.assign(renderer, {
         lodDistance: 0,
     },
     mapManager: {
-        visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
+        visibleMaps: [], mapSquares: new Map(), worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
         isSquareReadyAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
     },
@@ -118,6 +119,30 @@ assert.deepEqual(fills, [[0, 0, 1466, 763]], "Sky and post-processing outside th
 assert.deepEqual(clears.at(-1), [354, 4, 512, 334], "The mask leaves the scene visible");
 assert.equal(hudCanvas.style.display, "");
 assert.equal(renderer.canvas.style.clipPath, "", "Canvas input must still reach the gameframe controls");
+
+const scenePlugins = renderer.osrsClient.clientPlugins;
+renderer.world.flushSceneUniforms = noop;
+renderer.cameraPosUni = new Float32Array(2);
+renderer.sceneHslOverride = new Float32Array(4);
+renderer.osrsClient.getCameraTargetPosition = () => undefined;
+renderer.sampleHeightAtExactPlane = () => -7;
+scenePlugins.writeWeatherWind = (data: Float32Array, offset: number) => data.set([1, 2, 3, 4], offset);
+scenePlugins.scenerySettings = () => ({
+    drawDistance: 154, detailDistance: 40, fog: { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 }, fogHeight: 16,
+});
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [16, -7], "WebGPU anchors the ring at the ground");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4],
+    "weather wind has its own aligned uniform slot");
+render();
+assert.equal(renderer.frameScenery.distance, 154, "scenery stays visible beyond the fog ring");
+scenePlugins.scenerySettings = () => ({ drawDistance: 154, detailDistance: 40, fog: { mode: "off" }, fogHeight: 16 });
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [0, 0], "Fog Off clears the last frame's height");
+delete scenePlugins.writeWeatherWind;
+delete scenePlugins.scenerySettings;
+delete renderer.sampleHeightAtExactPlane;
+delete renderer.osrsClient.getCameraTargetPosition;
 
 renderer.osrsClient.followPlayerCamera = false;
 renderer.osrsClient.camera.setScriptedPosition(10, 0, 0, 6, 0);

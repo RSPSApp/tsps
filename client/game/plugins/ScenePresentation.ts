@@ -2,7 +2,19 @@
 export interface ScenerySettings {
     drawDistance: number;
     detailDistance: number;
+    fog?: SceneryFog;
+    fogHeight?: number;
+    /** Optional performance.now() deadline for retaining ready terrain after a distance cut. */
+    retainReducedSceneryUntil?: number;
 }
+
+export const DEFAULT_FOG_HEIGHT_TILES = 16;
+export const MAX_FOG_HEIGHT_TILES = 128;
+
+export type SceneryFog =
+    | { mode: "off" }
+    | { mode: "custom"; start: number; end: number }
+    | { mode: "relative"; endFraction: number; fadeFraction: number };
 
 /** An independently owned cosmetic actor. Its key is never a server NPC index. */
 export interface CosmeticNpc {

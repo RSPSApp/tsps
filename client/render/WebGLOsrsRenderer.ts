@@ -520,6 +520,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     shaderFxColorTarget?: Texture;
     shaderFxWidth = 0;
     shaderFxHeight = 0;
+    frameFogEnd = -1;
+    frameFogHeight = 0;
     // UI overlays
     public overlayManager?: OverlayManager;
     public gfxManager?: GfxManager;

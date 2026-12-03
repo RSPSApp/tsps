@@ -145,13 +145,10 @@ void main() {
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));
     float isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    vec2 playerOffset = vec2(localPos.x - u_playerPos.x, localPos.z - u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
-    v_fogAmount = isWorldEntityDraw ? 0.0 : fogFactorOSRS(playerOffset);
+    v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 

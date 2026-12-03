@@ -28,6 +28,7 @@
  * already posed on the CPU.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 const ACTOR_COMMON_WGSL = `
 struct SceneUniforms {
@@ -44,6 +45,9 @@ struct SceneUniforms {
     u_brightness: f32,
     u_colorBanding: f32,
     u_isNewTextureAnim: f32,
+    u_fogHeight: f32,
+    u_fogBaseHeight: f32,
+    u_weatherWind: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
@@ -240,19 +244,7 @@ fn getActorHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return mix(row0, row1, offset.y);
 }
 
-// fog.glsl
-fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
-}
-
-fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
-    let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
-    let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
-    let rounding = min(FOG_CORNER_ROUNDING, fogEnd);
-    let d = sdRoundedBox(playerOffset, vec2<f32>(fogEnd), rounding);
-    return clamp(d / (fogEnd - fogStart) + 1.0, 0.0, 1.0);
-}
+${SCENE_FOG_WGSL}
 
 // vertex.glsl
 struct Vertex {
@@ -503,8 +495,7 @@ fn actorFogAmount(localPos: vec4<f32>) -> f32 {
     }
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - actorU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
-    let playerOffset = vec2<f32>(localPos.x - scene.u_playerPos.x, localPos.z - scene.u_playerPos.y);
-    var fogAmount = fogFactorOSRS(playerOffset);
+    var fogAmount = sceneFogFactor(localPos.xyz);
     fogAmount = isLoading * max(1.0 - loadAlpha, fogAmount) + (1.0 - isLoading) * fogAmount;
     return fogAmount;
 }

@@ -18,7 +18,7 @@ export const WORLD_TEXTURES_GROUP = 1;
 export const MAP_UNIFORMS_GROUP = 2;
 export const MAP_TEXTURES_GROUP = 3;
 
-/** SceneUniforms: align the wind vector to the next 16-byte boundary. */
+/** SceneUniforms: wind follows the eight scalar values, at a 16-byte boundary. */
 export const SCENE_WEATHER_WIND_OFFSET = 68;
 export const SCENE_UNIFORM_FLOATS = SCENE_WEATHER_WIND_OFFSET + 4;
 

@@ -1,3 +1,5 @@
+import { getClientCycle } from "../network/serverConnection/timing";
+import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
 import { Schema } from "leva/dist/declarations/src/types";
 
 import { Renderer } from "./render/Renderer";
@@ -440,6 +442,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     handleKeyInput(deltaTime: number) {
         this.startCameraRotation(deltaTime);
+        this.cameraTurnKeys = NO_CAMERA_KEYS;
         if (this.osrsClient.editorCameraInput?.(deltaTime)) return;
         const deltaTimeSec = deltaTime / 1000;
 
@@ -454,32 +457,18 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             cameraSpeedMult = 0.1;
         }
 
-        // Arrow-key rotation speed tuned to OSRS pacing (~4s per revolution)
-        const deltaPitch = 64 * 8 * deltaTimeSec; // ~90°/s
-        const deltaYaw = 512 * deltaTimeSec; // 2048 units / 4s
-
         const pluginHandlesCameraKeys = this.osrsClient.clientPlugins.handleCameraKeys({
             camera,
             input: inputManager,
             deltaTime,
         });
-        const rotation = this.cameraRotation;
-        if (!pluginHandlesCameraKeys && inputManager.isKeyDown("ArrowUp")) {
-            // Up tilts camera downward (increase positive pitch)
-            rotation.keyPitch += deltaPitch;
-        }
-        if (!pluginHandlesCameraKeys && inputManager.isKeyDown("ArrowDown")) {
-            // Down tilts camera upward (decrease positive pitch)
-            rotation.keyPitch -= deltaPitch;
-        }
-        if (!pluginHandlesCameraKeys && inputManager.isKeyDown("ArrowRight")) {
-            // Right rotates view to the right (negative yaw delta due to RS yaw basis)
-            rotation.keyYaw -= deltaYaw;
-        }
-        if (!pluginHandlesCameraKeys && inputManager.isKeyDown("ArrowLeft")) {
-            // Left rotates view to the left
-            rotation.keyYaw += deltaYaw;
-        }
+        // The arrow keys turn the camera through the native velocity ramp (handleMouseInput).
+        this.cameraTurnKeys = pluginHandlesCameraKeys ? NO_CAMERA_KEYS : {
+            left: inputManager.isKeyDown("ArrowLeft"),
+            right: inputManager.isKeyDown("ArrowRight"),
+            up: inputManager.isKeyDown("ArrowUp"),
+            down: inputManager.isKeyDown("ArrowDown"),
+        };
 
         // camera position controls
         let deltaX = 0;
@@ -572,15 +561,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             }
         }
 
-        // Middle-mouse camera drag (RuneLite style, works while following)
+        // Arrow keys and the middle-mouse drag (works while following).
         const rotation = this.cameraRotation;
-        rotation.dragPitch += inputManager.getDeltaCameraY() * -0.9;
-        rotation.dragYaw += inputManager.getDeltaCameraX() * -0.9;
-
-        // Middle-mouse held + scroll: rotate camera (RuneLite parity).
-        const wheelScale = 0.005;
-        rotation.dragPitch += inputManager.wheelCamDeltaY * wheelScale;
-        rotation.dragYaw += inputManager.wheelCamDeltaX * -wheelScale;
+        this.turnCamera(rotation);
 
         this.osrsClient.clientPlugins.transformCameraRotation(rotation);
         const pitch = rotation.keyPitch + rotation.dragPitch;
@@ -617,6 +600,34 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     }
 
     private cameraRotationState?: CameraRotation;
+    private cameraTurnKeys: Readonly<CameraTurnKeys> = NO_CAMERA_KEYS;
+    private readonly cameraTurn = new NativeCameraTurn();
+
+    /** Arrow keys and the middle-mouse drag turn the camera as the native client does. */
+    private turnCamera(rotation: CameraRotation): void {
+        const inputManager = this.osrsClient.inputManager;
+        const canvas = this.canvas;
+        // Drag deltas are canvas pixels; the native rules count game pixels.
+        const metrics = (this as unknown as {
+            getUiRenderMetrics?: (w: number, h: number) => { renderScaleX: number; renderScaleY: number };
+        }).getUiRenderMetrics?.(canvas.width, canvas.height);
+        const settings = this.osrsClient.clientPlugins.cameraTurnSettings();
+        turnCameraFromInput(this.cameraTurn, rotation, {
+            cycle: getClientCycle() | 0,
+            keys: this.cameraTurnKeys,
+            settings,
+            touch: inputManager.isTouch,
+            dragging: inputManager.isCameraDragging(),
+            dragDeltaX: inputManager.getDeltaCameraX(),
+            dragDeltaY: inputManager.getDeltaCameraY(),
+            renderScaleX: metrics?.renderScaleX,
+            renderScaleY: metrics?.renderScaleY,
+        });
+        // Middle-mouse held + scroll: rotate camera (RuneLite parity).
+        const wheelScale = 0.005 * settings.speed;
+        rotation.dragPitch += inputManager.wheelCamDeltaY * wheelScale * (settings.invertPitch ? -1 : 1);
+        rotation.dragYaw += inputManager.wheelCamDeltaX * -wheelScale * (settings.invertYaw ? -1 : 1);
+    }
 
     /** This frame's player camera rotation: keys add to it, then handleMouseInput applies it. */
     private get cameraRotation(): CameraRotation {

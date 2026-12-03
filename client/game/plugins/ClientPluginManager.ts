@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
 import type { HitsplatEventPayload } from "../GameRenderer";
@@ -282,6 +283,8 @@ export interface ClientPlugin {
     handleCameraScroll?(context: CameraInputContext): boolean;
     updateInteractionPointer?(camera: Camera): void;
     transformCameraRotation?(rotation: CameraRotation): void;
+    /** Camera speed and inverted drag axes for the arrow keys and the middle-mouse drag. */
+    cameraTurnSettings?(): CameraTurnSettings | undefined;
     handleCameraFollow?(context: CameraFollowContext): boolean;
     /**
      * The tile roof hiding treats as the camera's (world tiles): roofs on the line from it to
@@ -539,6 +542,14 @@ export class ClientPluginManager {
 
     transformCameraRotation(rotation: CameraRotation): void {
         for (const plugin of this.plugins) plugin.transformCameraRotation?.(rotation);
+    }
+
+    cameraTurnSettings(): Readonly<CameraTurnSettings> {
+        for (const plugin of this.plugins) {
+            const settings = plugin.cameraTurnSettings?.();
+            if (settings) return settings;
+        }
+        return DEFAULT_CAMERA_TURN_SETTINGS;
     }
 
     handleCameraFollow(context: CameraFollowContext): boolean {

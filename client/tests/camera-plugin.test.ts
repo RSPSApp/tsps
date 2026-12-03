@@ -186,15 +186,15 @@ async function main(): Promise<void> {
     const rotation = (fields: Partial<CameraRotation>): CameraRotation => ({
         camera: camera as any, deltaTime: 16, keyYaw: 0, keyPitch: 0, dragYaw: 0, dragPitch: 0, ...fields,
     });
+    // They go into the turn itself (NativeCameraTurn), not onto the finished rotation.
     set("cameraSpeed", 2);
     set("invertYaw", true);
+    assert.deepEqual(plugin.cameraTurnSettings(), { speed: 2, invertYaw: true, invertPitch: false });
     let r = rotation({ keyYaw: 10, keyPitch: 5, dragYaw: 3, dragPitch: 4 });
     plugin.transformCameraRotation(r);
-    assert.deepEqual([r.keyYaw, r.keyPitch, r.dragYaw, r.dragPitch], [20, 10, -6, 8], "keys aren't inverted");
+    assert.deepEqual([r.keyYaw, r.keyPitch, r.dragYaw, r.dragPitch], [10, 5, 3, 4], "the rotation is left as turned");
     set("cameraSpeed", 0.5);
-    r = rotation({ keyYaw: 10 });
-    plugin.transformCameraRotation(r);
-    assert.equal(r.keyYaw, 5, "a fractional speed survives the config store");
+    assert.equal(plugin.cameraTurnSettings()?.speed, 0.5, "a fractional speed survives the config store");
     set("cameraSpeed", 1);
     set("invertYaw", false);
 

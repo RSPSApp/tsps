@@ -4,8 +4,8 @@
  * NPC's name, combat level or Slayer requirement, alone or counted); the combat level challenge
  * is checked on every level-up and at login. As captured (227/00075), a point flips its
  * league_combat_mastery_point_unlock varbit, raises points_earned and points_to_spend and shows
- * the green game message. No Echo boss is in this cache, so `::mastery point` is the only way to
- * those three (the data says so).
+ * the green game message. The Echo encounters are Demonic Pacts only, so `::mastery point` is the
+ * only way to those three (docs/leagues.md, Combat masteries).
  */
 const Common = require("./Common.LeagueCombatMasteries");
 

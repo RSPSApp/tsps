@@ -173,6 +173,11 @@ function handleItemOnNpc(event) {
   } else if (itemId === I.STONE_TABLET && S.stageOf(player) === STAGE.TABLET) {
     event.handled = true;
     play(player, targetId, TURN_IN);
+  } else if (itemId === I.BELT_BUCKLE) {
+    // Recorded (rsprox 90 t7651): the buckle stays, the medium task lands with Terry's line.
+    event.handled = true;
+    S.shared.api.emitCustomEvent("league:complete-task", { player, id: "provide-terry-a-buckle" });
+    play(player, targetId, "using-items-using-a-belt-buckle-on-him", "Terry Balando");
   }
 }
 

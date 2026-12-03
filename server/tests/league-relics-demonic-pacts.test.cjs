@@ -2049,6 +2049,18 @@ test("Evil Eye: Amoxliatl is struck through and refused until The Heart of Darkn
   });
 });
 
+test("Evil Eye: Doom of Mokhaiotl is struck through and refused until The Final Dawn is complete (Wiki)", () => {
+  const varlamore = area(EVIL_EYE_DATA, "Varlamore");
+  const player = character("doom-eye", "league", EVIL_EYE);
+  withLeague({}, () => {
+    custom["quest:is-complete"] = [(query) => { if (query.name === "The Final Dawn") query.complete = false; else query.complete = true; }];
+    click(player, I.EVIL_EYE, "Teleport", { subOp: EVIL_EYE_DATA.areas.indexOf(varlamore) });
+    assert.equal(menuOf(player).labels[2], "<str>Doom of Mokhaiotl</str>");
+    pick(player, "Doom of Mokhaiotl");
+    assert.equal(player.sent.messages.at(-1), "You need to complete The Final Dawn to teleport there.");
+  });
+});
+
 test("Evil Eye and Map of Alacrity: from above level 20 of the Wilderness, where a standard teleport is refused", () => {
   for (const [picks, itemId, option, data] of [[EVIL_EYE, I.EVIL_EYE, "Teleport", EVIL_EYE_DATA], [MAP_OF_ALACRITY, I.MAP_OF_ALACRITY, "Read", ALACRITY_DATA]]) {
     const player = character(`deep-${itemId}`, "league", picks);

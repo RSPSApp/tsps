@@ -83,13 +83,18 @@ function deployBots(deps, player, request) {
   return { ...result, message: `Spawned ${result.spawned.length}/${result.requested} ${launcher.name} bot(s).${suffix}` };
 }
 
+function canUseAdminBotDeployment(api, player) {
+  const { PlayerRights, PluginManager } = api.core;
+  return !!player && PlayerRights.hasAdminRights(player) &&
+    PluginManager.playerHasCommandRights(player, "admin") &&
+    PluginManager.playerHasCommandRights(player, "bots");
+}
+
 function adminBots(deps, event) {
   const { api, runtime, brainRegistry } = deps;
   const actor = event.actor;
   event.handled = true;
-  event.allowed = !!actor && api.core.PlayerRights.hasAdminRights(actor) &&
-    api.core.PluginManager.playerHasCommandRights(actor, "admin") &&
-    api.core.PluginManager.playerHasCommandRights(actor, "bots");
+  event.allowed = canUseAdminBotDeployment(api, actor);
   if (!event.allowed) { event.error = "You do not have permission to deploy bots."; return; }
   if (!runtime || !brainRegistry) { event.error = "The bot runtime is not ready."; return; }
   event.limit = Math.min(MAX_DEPLOY_COUNT ?? 100, 100);
@@ -123,7 +128,7 @@ function openBots(api, command) {
 
 function registerBotDeployment(deps) {
   deps.api.onCustomEvent("admin:bots", adminBots.bind(null, deps));
-  deps.api.registerCommand("bots", openBots.bind(null, deps.api), deps.api.core.PlayerRights.DEVELOPER, "Open the admin Bots tab or use ::bots browser for saved setups and deployment plans");
+  deps.api.registerCommand("bots", openBots.bind(null, deps.api), deps.api.core.PlayerRights.DEVELOPER, "Open the admin Bots tab or use ::bots browser to open bot deployments directly");
 }
 
-module.exports = { registerBotDeployment, ownerSkillOverrides };
+module.exports = { canUseAdminBotDeployment, registerBotDeployment, ownerSkillOverrides };

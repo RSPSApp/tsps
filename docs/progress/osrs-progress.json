@@ -12712,7 +12712,8 @@
             "No plugin exists yet; model the stage selectors/hooks/actions on server/plugins/quests/quests/ShieldOfArrav.Quest.js and registerQuest in server/plugins/quests/QuestRuntime.js.",
             "The 'The Queen of Thieves' page in npc-dialogues.json carries 18 variants ('a-bit-of-tomas-and-lawry-talking-to-tomas'); source cache ids from server/data/definitions/npc-dialogue-index.json.",
             "Great Kourend (Port Piscarilius, The Warrens, Kingstown) is not modelled yet; state the area dependency explicitly and stage the work behind the missing Kourend content.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4105 Graceful: Osten recolours pieces to the Kourend house colours and reverts them."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4105 Graceful: Osten recolours pieces to the Kourend house colours and reverts them.",
+            "2 December 2026: brought in line with an RSProx revision 242 recording of the whole quest - varbit 6037 takes live's values on the recorded lines (5 entering the Warrens, 9 as the Queen names herself), the Hughes chest is the map's Picklock loc with recorded timing, Conrad's murder, the tent doorway, manhole, item boxes and completion scroll follow the recording, and completion moves Tomas Lawry and Sophia Hughes to Kourend Castle. Remaining: wording fixes arrive with the next dialogue import; Memoir use and letter reading are still not implemented."
           ],
           "taskDetails": [
             {

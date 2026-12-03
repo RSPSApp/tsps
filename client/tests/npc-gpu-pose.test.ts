@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NpcPoseGeometry } from "../render/webgpu/actors/actorNpcs";
 import { DynamicNpcAnimLoader } from "../render/npc/DynamicNpcAnimLoader";
 import { SceneBuffer, getModelFacesFiltered } from "../render/buffer/SceneBuffer";
-import { buildActorNormals } from "../render/buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE, buildActorNormalData } from "../render/buffer/ActorNormals";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
@@ -19,22 +19,26 @@ const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, loadCach
 const textureLoader = factory.getTextureLoader(), types = factory.getNpcTypeLoader();
 const seqs = factory.getSeqTypeLoader(), frames = factory.getSeqFrameLoader();
 const textureIds = new Map(textureLoader.getTextureIds().filter(id => textureLoader.isSd(id)).slice(0, 1023).map((id, index) => [id, index + 1]));
-const loader = new DynamicNpcAnimLoader(types, factory.getModelLoader(), textureLoader, seqs, frames, factory.getSkeletalSeqLoader(), {} as any);
+let removeVertexSnapping = false;
+const loader = new DynamicNpcAnimLoader(types, factory.getModelLoader(), textureLoader, seqs, frames,
+    factory.getSkeletalSeqLoader(), {} as any, undefined, () => ({ removeVertexSnapping }));
 loader.setTextureIdIndexMap(textureIds);
 const client: any = { textureLoader, seqTypeLoader: seqs, seqFrameLoader: frames };
 const poses = new NpcPoseGeometry(client, loader, textureIds);
 let checked = 0, largestPositionError = 0, hdEligible = 0;
 const gpuReadbackCases: unknown[] = [];
+const actorWords = ACTOR_VERTEX_STRIDE / Uint32Array.BYTES_PER_ELEMENT;
 
 function comparePose(id: number, sequence: number, frame: number, alpha: number, overlay = -1, overlayFrame = -1) {
     const seq = seqs.load(sequence);
     const next = (frame + 1) % seq.frameIds.length;
-    const interpolation = { base: { next, alpha }, overlay: overlay < 0 ? undefined : { next: (overlayFrame + 1) % seqs.load(overlay).frameIds.length, alpha: 0.25 } };
+    const interpolation = removeVertexSnapping ? undefined
+        : { base: { next, alpha }, overlay: overlay < 0 ? undefined : { next: (overlayFrame + 1) % seqs.load(overlay).frameIds.length, alpha: 0.25 } };
     const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [id, sequence, frame, overlay, overlayFrame, interpolation];
     const gpu = poses.resolve(request, false);
     if (!gpu) return false; // Unsupported alpha/colour/skeletal frames retain the CPU path.
     const type = types.load(id);
-    const cpu = loader.getModelLoader()!.getModel(type, sequence, frame, overlay, overlayFrame, interpolation)!;
+    const cpu = loader.getModelLoader()!.getModel(type, sequence, frame, overlay, overlayFrame, interpolation, removeVertexSnapping)!;
     for (const transparent of [false, true]) {
         const vertices = transparent ? gpu.alphaVertices : gpu.opaqueVertices;
         const labels = transparent ? gpu.alphaLabels! : gpu.opaqueLabels!;
@@ -48,18 +52,21 @@ function comparePose(id: number, sequence: number, frame: number, alpha: number,
                 });
             }
             const encode = (data: ArrayBufferView) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("base64");
-            gpuReadbackCases.push({ id, sequence, vertices: encode(vertices), labels: encode(labels), matrices: encode(gpu.matrices!), expected: encode(expected) });
+            gpuReadbackCases.push({ id, sequence, vertices: encode(vertices), labels: encode(labels),
+                matrices: encode(gpu.matrices!), expected: encode(expected),
+                stride: ACTOR_VERTEX_STRIDE, authoredOffset: ACTOR_AUTHORED_MATERIAL_OFFSET });
         }
-        assert.equal(vertices.byteLength, faces.length * 3 * 20);
+        assert.equal(vertices.byteLength, faces.length * 3 * ACTOR_VERTEX_STRIDE);
         const words = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.byteLength / 4);
         const reference = new SceneBuffer(textureLoader, textureIds, faces.length * 3, true);
-        reference.addModel(cpu, faces, undefined, false, buildActorNormals(cpu));
-        const packed = new Uint32Array(reference.vertexBuf.byteArray().buffer, 0, faces.length * 3 * 5);
+        const rest = loader.peekBaseModel(id)!;
+        reference.addModel(cpu, faces, undefined, false, buildActorNormalData(cpu, rest, false));
+        const packed = new Uint32Array(reference.vertexBuf.byteArray().buffer, 0, faces.length * 3 * actorWords);
         for (let face = 0; face < faces.length; face++) {
             const index = faces[face].index;
             const corners = [cpu.indices1[index], cpu.indices2[index], cpu.indices3[index]];
             for (let corner = 0; corner < 3; corner++) {
-                const vertex = face * 3 + corner, word = vertex * 5, fraction = words[word + 4];
+                const vertex = face * 3 + corner, word = vertex * actorWords, fraction = words[word + 4];
                 const rest = [((words[word] >>> 17) & 32767) - 16384 + (fraction & 1023) / 1024,
                     -((words[word + 1] & 32767) - 16384) - ((fraction >>> 10) & 1023) / 1024,
                     ((words[word + 2] >>> 17) & 32767) - 16384 + ((fraction >>> 20) & 1023) / 1024];
@@ -113,7 +120,19 @@ try {
 } finally { walk.masks = originalMasks; }
 assert.equal(poses.resolve([3106, movement.walk, 0, -1, -1, { base: { next: 1, alpha: 0.5 } }], true), undefined,
     "HD humanoid joints retain rebuilt posed normals rather than transformed rest normals");
-assert.equal(poses.resolve([3106, movement.walk, 0], false), undefined, "integer CPU animation keeps its truncation behavior");
+const keyframeRequest = [3106, movement.walk, 0] as const;
+assert.equal(poses.resolve([...keyframeRequest], false), undefined, "integer CPU animation keeps its truncation behavior");
+const snapped = loader.getFrameGeometry(...keyframeRequest)!;
+removeVertexSnapping = true;
+try {
+    assert.ok(comparePose(3106, movement.walk, 0, 0), "precise keyframes work without Animation Smoothing");
+    const precise = loader.getFrameGeometry(...keyframeRequest)!;
+    assert.notEqual(precise.key, snapped.key, "precise frames cannot reuse snapped NPC geometry");
+    assert.notDeepEqual(precise.opaqueVertices, snapped.opaqueVertices);
+} finally {
+    removeVertexSnapping = false;
+}
+assert.equal(loader.getFrameGeometry(...keyframeRequest), snapped, "the original pose is safe to reuse after switching back");
 const contextRequest: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [3106, movement.walk, 0, -1, -1, { base: { next: 1, alpha: 0.5 } }];
 let previous = poses.resolve(contextRequest, false)!;
 for (const invalidate of [() => loader.clear(), () => CustomModelRegistry.clear(), () => loader.setTextureIdIndexMap(new Map(textureIds))]) {
@@ -145,7 +164,7 @@ loader.setTextureIdIndexMap(remapped);
 const retextured = poses.resolve([2702, 808, 0, -1, -1, { base: { next: 1, alpha: 0.5 } }], false)!;
 const retextureWords = new Uint32Array(retextured.opaqueVertices.buffer, retextured.opaqueVertices.byteOffset, retextured.opaqueVertices.byteLength / 4);
 let mappedTexture = false;
-for (let i = 0; i < retextureWords.length; i += 5) if (retextureWords[i + 1] >>> 31) {
+for (let i = 0; i < retextureWords.length; i += actorWords) if (retextureWords[i + 1] >>> 31) {
     assert.equal(((retextureWords[i + 1] >>> 22) & 511) | (((retextureWords[i + 2] >>> 5) & 1) << 9), remapped.get(0));
     mappedTexture = true;
 }

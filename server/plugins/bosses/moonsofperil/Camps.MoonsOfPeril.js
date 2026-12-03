@@ -8,10 +8,10 @@
  *   energised!" (spam).
  * - Supply crates: each kit hands over the tools the player lacks (and two vials of water every
  *   time), named in an object box.
- * - Grubby sapling: a moonlight grub two ticks after arriving, sometimes two ("Your hunting
- *   knowledge allows you to find an extra grub."), with the collecting animation and 0.05 Hunter
- *   xp per level for each grub (Wiki). As many as there are free slots: nothing stops a player who
- *   already holds grubs or paste.
+ * - Grubby sapling: one Collect-from click keeps gathering every two ticks, sometimes two grubs
+ *   ("Your hunting knowledge allows you to find an extra grub."), with the collecting animation
+ *   and 0.05 Hunter xp per level for each grub (Wiki). It stops on movement, another Moons action,
+ *   or a full inventory. Nothing stops a player who already holds grubs or paste.
  * - Pestle and mortar on a grub: paste, sometimes from two grubs ("Your herblore knowledge allows
  *   you to crush an extra grub."). Paste on a vial of water: a moonlight potion of 2-4 doses by
  *   Herblore (38 needed), with the captured lines for the extra doses.
@@ -50,15 +50,15 @@ function xp(player, skill, amount) {
   player.getSkillManager().addExperience(skill, amount, true);
 }
 
-/** A repeating action, one step a tick, that stops when the player moves or starts another. */
-function repeat(player, step) {
+/** A repeating action that stops when the player moves or starts another. */
+function repeat(player, step, delay = 1, immediate = true) {
   const token = {};
   player.__moonsAction = token;
   const start = player.getLocation().clone();
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(1, null, true);
+      super(delay, null, immediate);
     }
     execute() {
       if (player.__moonsAction !== token || !player.isRegistered() || !player.getLocation().equals(start) || !step()) {
@@ -69,11 +69,16 @@ function repeat(player, step) {
   })());
 }
 
+function stopRepeat(player) {
+  player.__moonsAction = null;
+}
+
 // ------------------------------------------------------------------ the cooking stove
 
 function cook({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.stove || !afterGathering(player)) return false;
+  stopRepeat(player);
   const { cook: spec } = s;
   const { Skill } = Common.core;
   const food = () => spec.foods.find((entry) => player.getInventory().contains(itemId(entry.raw)));
@@ -123,6 +128,7 @@ function cookOne(player, entry, spec) {
 function cuppa({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.stove) return false;
+  stopRepeat(player);
   const { cuppa: spec } = s;
   Common.animate(player, spec.anim);
   Common.sound(player, spec.sound);
@@ -168,6 +174,7 @@ function takeKit(player, kit) {
 function crateKit(name) {
   return ({ player, objectId }) => {
     if (objectId !== supplies().crates || !afterGathering(player)) return false;
+    stopRepeat(player);
     takeKit(player, supplies().kits[name]);
     return true;
   };
@@ -177,6 +184,7 @@ function crateKit(name) {
 function crateChoice({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.crates || !afterGathering(player)) return false;
+  stopRepeat(player);
   const { OptionDialogue, DialogueChainBuilder } = Common.core;
   const kits = ["fishing", "hunting", "herblore"];
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -198,12 +206,11 @@ function collectGrub({ player, objectId }) {
   if (objectId !== s.sapling || !afterGathering(player)) return false;
   const { grub } = s;
   const { Skill, Item } = Common.core;
-  Common.later(grub.delay, () => {
-    if (!player.isRegistered()) return;
+  repeat(player, () => {
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1) {
       player.sendMessage(grub.fullMessage);
-      return;
+      return false;
     }
     Common.animate(player, grub.anim);
     const hunter = level(player, Skill.HUNTER);
@@ -212,12 +219,14 @@ function collectGrub({ player, objectId }) {
     inventory.add(new Item(itemId("MOONLIGHT_GRUB"), two ? 2 : 1), true);
     xp(player, Skill.HUNTER, grub.xpPerLevel * hunter * (two ? 2 : 1));
     if (two) player.sendMessage(grub.extraMessage);
-  });
+    return true;
+  }, grub.delay, false);
   return true;
 }
 
 function crushGrub(event) {
   const { player } = event;
+  stopRepeat(player);
   const { crush } = supplies();
   const { Skill } = Common.core;
   const inventory = player.getInventory();
@@ -234,6 +243,7 @@ function crushGrub(event) {
 
 function makePotion(event) {
   const { player } = event;
+  stopRepeat(player);
   const { potion } = supplies();
   const { Skill, Item } = Common.core;
   if (level(player, Skill.HERBLORE) < potion.level) {

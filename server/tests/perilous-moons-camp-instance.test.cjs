@@ -409,15 +409,17 @@ test("Locate pulls toward the target along the talisman's axis, and starts Eyatl
   assert.equal(quest().getStage(f.player), 18, "1484,9694 found Eyatlalli in the capture");
 });
 
-test("one click on the sapling is one collection (#6902, rec 1104 ticks 25275-25282)", async (t) => {
+test("one click auto-collects from the sapling until the action is interrupted (#7030)", async (t) => {
   const f = gatherer(t, 23, [1517, 9689, 0]);
   await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
   const first = amount(f, ITEMS.GRUB);
-  assert.ok(first === 1 || first === 2, `one collection, got ${first}`);
-  for (const wait of [2, 2, 20]) {
-    ticks(f, wait);
-    assert.equal(amount(f, ITEMS.GRUB), first, "nothing more without another click");
-  }
+  assert.ok(first >= 1, `the first collection arrives after the two-tick delay, got ${first}`);
+  ticks(f, 4);
+  assert.ok(amount(f, ITEMS.GRUB) > first, "the same click continues collecting every two ticks");
+  f.player.moveTo(new core.Location(1518, 9689, 0));
+  const moved = amount(f, ITEMS.GRUB);
+  ticks(f, 4);
+  assert.equal(amount(f, ITEMS.GRUB), moved, "movement stops the collection");
 });
 
 /** Continues every chatbox, ticking through the scene's held moments, until `done`. */

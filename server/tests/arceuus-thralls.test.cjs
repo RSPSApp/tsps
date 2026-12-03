@@ -20,14 +20,14 @@ const Slayer = require('../plugins/skills/slayer/Equipment.Slayer');
 const {CacheDefinitions} = require('../dist/game/cache/CacheDefinitions');
 const CHATBOX_TRANSPARENCY = 4608;
 
-function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook=null,book='worn'}={}) {
+function fixture(t,{magic=99,hp=100,claimed=false,name='Goblin',id=-1,attackHook=null,book='worn',bookId=25818}={}) {
   const tasks=[],actors=[],shown=[],attributes=new Map(),runes=new Map([[558,100],[556,100],[560,100],[557,100],[565,100],[554,100],[564,100]]);
   const p={magic,prayer:100,registered:true,messages:[],transparent:0,animations:[],graphics:[],isNpc:()=>false,isPlayer:()=>true,isRegistered:()=>p.registered,
     performAnimation:animation=>p.animations.push(animation.getId()),performGraphic:graphic=>p.graphics.push(graphic.getId()),
     getLocation:()=>new Location(3200,3200,0),getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
     getPacketSender:()=>({sendVarbit(){},getVarbit:id=>(id===CHATBOX_TRANSPARENCY?p.transparent:0)}),sendMessage:m=>p.messages.push(m),getSpellbook:()=>MagicSpellbook.ARCEUUS,
-    getEquipment:()=>({contains:id=>book==='worn'&&id===25818,containsAllItem:()=>true}),
-    getInventory:()=>({contains:id=>book==='inventory'&&id===25818,getAmount:id=>runes.get(id)??0,deletes:item=>runes.set(item.getId(),runes.get(item.getId())-item.getAmount())}),
+    getEquipment:()=>({contains:id=>book==='worn'&&id===bookId,containsAllItem:()=>true}),
+    getInventory:()=>({contains:id=>book==='inventory'&&id===bookId,getAmount:id=>runes.get(id)??0,deletes:item=>runes.set(item.getId(),runes.get(item.getId())-item.getAmount())}),
     getSkillManager:()=>({getCurrentLevel:s=>s===Skill.PRAYER?p.prayer:p.magic,
       decreaseCurrentLevel:(_s,n)=>{p.prayer-=n;},addExperiences(){}}),
     getCombat:()=>({getTarget:()=>target,getAttacker:()=>null,reset(){},setCastSpell(){},noteRecordedIn(){}})};
@@ -164,8 +164,9 @@ test('all resurrection spells share a ten-second cooldown and rejection spends n
 
 // Wiki (Book of the Dead; Resurrection spells): the book is needed "equipped or in the player's inventory" (issue 6194).
 test('resurrection spells cast with the Book of the Dead worn or in the inventory, and refuse without it',t=>{
-  for(const book of ['worn','inventory']){
-    const f=fixture(t,{book});World.processCycle=100;
+  // 26551: the leagues' Arcane grimoire "acts as a Book of the Dead" (Wiki).
+  for(const bookId of [25818,26551])for(const book of ['worn','inventory']){
+    const f=fixture(t,{book,bookId});World.processCycle=100;
     ArceuusSpells.handleSpell(f.p,'Resurrect lesser ghost');
     assert.equal(f.actors.length,1,book);assert.equal(f.p.prayer,98,book);assert.deepEqual(f.p.messages,[],book);
   }

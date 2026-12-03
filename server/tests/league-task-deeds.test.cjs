@@ -3756,23 +3756,50 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("statues of Ates (the pendant's activation) and Prifddinas bells count distinct ones; Bardur trades after the Trials", (t) => {
+test("Aldarin migration counts an old placed icon but preserves inventory and bank icons", (t) => {
+  for (const held of ["inventory", "bank", "placed"]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("quest.death_on_the_isle.icon.found", true);
+    f.player.setAttribute("quest.death_on_the_isle.statue.migrated", false);
+    if (held === "inventory") f.player.getInventory().adds(29897, 1);
+    if (held === "bank") f.player.getBank(0).adds(29897, 1);
+    const request = { player: f.player, found: false };
+    PM.emitCustomEvent("death-on-the-isle:aldarin-statue", request);
+    assert.equal(request.found, held === "placed");
+    assert.equal(f.player.getAttribute("quest.death_on_the_isle.statue.migrated"), true);
+  }
+});
+
+test("statues of Ates (the pendant's activation) and Prifddinas bells count distinct ones; Bardur trades after the Trials", async (t) => {
   const f = pactsCharacter(t);
   const varbits = new Map();
   const sender = f.player.getPacketSender();
   t.mock.method(sender, "sendVarbit", (id, value) => (varbits.set(id, value), sender));
   t.mock.method(sender, "getVarbit", (id) => varbits.get(id) ?? 0);
-  const activate = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Activate", clickType: 1,
-    object: { getId: () => id }, definition: { id, getName: () => "Statue", getInteractions: () => ["Activate"] }, handled: false });
-  for (const statue of [54544, 54544, 54547, 54550, 56918, 56921]) activate(statue);
+  const activate = async (id) => {
+    const destination = require("../plugins/items/PendantOfAtes.plugin").DESTINATIONS.find(d => d.statue === id);
+    const location = new core.Location(...destination.tile);
+    PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Activate", clickType: 1,
+      location, x: location.getX(), y: location.getY(), z: location.getZ(),
+      object: { getId: () => id, getLocation: () => location }, definition: { id, getName: () => "Statue", getInteractions: () => ["Activate"] }, handled: false });
+    await ticks(f, 2); f.player.getDialogueManager().reset();
+  };
+  for (const statue of [54544, 54544, 54547, 54550, 56918, 56921]) await activate(statue);
   assert.ok(!done(f, "activate-all-statues-of-ates"), "five distinct");
   // Death on the Isle's Aldarin statue, found last: nothing left to Activate.
-  PM.emitCustomEvent("death-on-the-isle:icon-found", { player: f.player });
+  PM.emitCustomEvent("death-on-the-isle:statue-activated", { player: f.player });
   assert.ok(!done(f, "activate-all-statues-of-ates"), "no icon yet");
-  f.player.setAttribute("quest.death_on_the_isle.icon.found", true);
-  PM.emitCustomEvent("death-on-the-isle:icon-found", { player: f.player });
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "1XIQ80", pages: [{ page: "Death on the Isle" }] });
+  assert.equal(f.player.getInventory().getAmount(29897), 1);
+  assert.equal(varbits.get(11178) ?? 0, 0, "finding the icon does not activate Aldarin");
+  PM.emitCustomEvent("death-on-the-isle:statue-activated", { player: f.player });
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "unplaced icon does not count");
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "-1VVkQ", pages: [{ page: "Death on the Isle" }] });
+  assert.equal(f.player.getInventory().getAmount(29897), 0);
+  assert.equal(varbits.get(11178), 1);
   assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
   const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
+    location: new core.Location(x, 3000, 0), x, y: 3000, z: 0,
     object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });
   for (const x of [1, 2, 3, 4, 5, 6, 7, 7]) ring(x);
   assert.ok(!done(f, "ring-all-of-the-prifddinas-bells"), "seven distinct");

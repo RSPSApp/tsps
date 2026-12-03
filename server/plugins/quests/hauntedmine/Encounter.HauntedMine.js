@@ -9,7 +9,7 @@ const ATTACK_PERIOD = 4;
 const MIN_GLIDE_TICKS = 5;
 const MAX_GLIDE_TICKS = 17;
 const PICKAXE_START_CYCLE = 20;
-const SOUND = Object.freeze({ summon: 1594, fadeOut: 1599, glide: 1598, fadeIn: 1601, pickaxe: 1611, crane: 1608 });
+const SOUND = Object.freeze({ summon: 1594, fadeOut: 1599, glide: 1598, glideAttack: 1602, fadeIn: 1601, pickaxe: 1611, crane: 1608 });
 const EXIT_TIMEOUT = 1000;
 const key = at => `${at.getX()},${at.getY()}`;
 const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -264,8 +264,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (state.npc.getHitpoints() <= 0) { pause(state); return; } // The quest's death hook awards progress.
     if (now() < state.readyAt) return;
     if (state.phase === 'intro') {
-      const landing = chooseLanding(state);
-      if (landing) state.npc.moveTo(landing);
       state.phase = 'visible'; state.npc.getCombat().attack(player);
       player.getPacketSender().sendEntityHint(state.npc);
     }
@@ -284,7 +282,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     let reappeared = false;
     if (state.phase === 'fading' && now() > state.fadeAt) {
       state.npc.setNpcTransformationId(ids.faded);
-      state.player.getPacketSender().sendSoundEffect(SOUND.glide);
       state.phase = 'faded';
     }
     if (state.phase === 'faded') {
@@ -310,6 +307,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       if (landing) {
         animate(state.npc, ids.fadeOut);
         player.getPacketSender().sendSoundEffect(SOUND.fadeOut);
+        player.getPacketSender().sendSoundEffect(SOUND.glide);
         state.npc.setUntargetable(true); state.npc.getCombat().clearInteraction(false);
         state.glidePath = glidePath(state.npc.getLocation(), landing);
         state.phase = 'fading'; state.fadeAt = now();
@@ -326,35 +324,45 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         animate(crane.npc, ids.craneAttack);
         player.getPacketSender().sendSoundEffect(SOUND.crane);
         crane.next = now() + craneSwingTicks + 2;
-        crane.swing = { startAt: now(), due: now() + 1, bearing };
+        crane.swing = { startAt: now(), bearing };
       }
       if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
         // The recorded hit follows a moving player. Eligibility is committed when the swing starts.
-        state.pending.push({ kind: 'crane', due: crane.swing.due, source: crane, max: 10 });
+        summonHazard(state, reappeared);
+        deal(state, 'crane', 10);
       }
     } else if (!carts.some(cart => cart.npc.isRegistered() && cartStep(cart, player.getLocation()) !== null)) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
       if (kind === 'pickaxe') {
-        if (state.phase === 'visible' && !reappeared) {
-          animate(state.npc, ids.summon);
-          player.getPacketSender().sendSoundEffect(SOUND.summon);
-        }
+        summonHazard(state, reappeared);
         const target = player.getLocation().clone();
-        const tiles = reachable(player).filter(at => distance(at, target) >= 4 && distance(at, target) <= 12
+        const tiles = reachable(player).filter(at => distance(at, target) >= 1 && distance(at, target) <= 5
           && !at.equals(state.npc.getLocation()));
         const source = tiles.length ? tiles[Math.floor(Math.random() * tiles.length)] : target;
-        // 20-cycle launch delay is captured; distance tuning remains an explicit estimate.
-        const endCycle = PICKAXE_START_CYCLE + 4 * Math.max(1, distance(source, target));
+        // RSProx 1768: floor throws travel 36/44/60/68 cycles at distances 1/2/4/5.
+        const endCycle = 28 + 8 * Math.max(1, distance(source, target));
         const sender = player.getPacketSender();
-        sender.sendGlobalGraphic(c.Graphic.atHeight(ids.pickaxeSummon, 50), source);
-        sender.sendProjectile(source, target, 0, endCycle, ids.pickaxe, 40, 20, player, PICKAXE_START_CYCLE, 16, 0);
+        sender.sendGraphic(c.Graphic.atHeight(ids.pickaxeSummon, 50), source);
+        sender.sendProjectile(source, target, 0, endCycle, ids.pickaxe, 0, 0, player, PICKAXE_START_CYCLE, 0, 0);
         sender.sendSoundEffect(SOUND.pickaxe);
-        state.pending.push({ kind, due: now() + Math.ceil(endCycle / 30), max: 15 });
+        state.pending.push({ kind, due: now() + Math.floor(endCycle / 30), max: 15 });
       } else {
         if (state.phase === 'visible' && !reappeared) animate(state.npc, ids.attack);
         state.pending.push({ kind, due: now() + 1, max: 8 });
       }
+    }
+  }
+
+  function summonHazard(state, reappeared) {
+    // Preserve the fade sequences on their own tick, including body restoration.
+    if (state.phase !== 'fading' && state.phase !== 'appearing' && !reappeared) {
+      animate(state.npc, ids.summon);
+      if (state.phase === 'faded') state.player.getPacketSender().sendSoundEffect(SOUND.glideAttack);
+    }
+    if (!state.summoned) {
+      state.summoned = true;
+      state.player.getPacketSender().sendSoundEffect(SOUND.summon);
     }
   }
 

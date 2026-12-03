@@ -127,13 +127,13 @@ function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   if (observeHits) record(p);
   t.mock.method(p.getPacketSender(),'sendProjectile',(...args)=>projectiles.push(args));
   t.mock.method(p.getPacketSender(),'sendSoundEffect',(...args)=>sounds.push({ cycle, args }));
-  t.mock.method(p.getPacketSender(),'sendGlobalGraphic',(...args)=>graphics.push({ cycle, args }));
-  function tick(advance = 1, target = p) { cycle+=advance; hooks.area.process(target); }
+  t.mock.method(p.getPacketSender(),'sendGraphic',(...args)=>graphics.push({ cycle, args }));
+  function tick(advance = 1, target = p) { cycle+=advance; if (!observeHits) target.getCombat().getHitQueue().process(cycle); hooks.area.process(target); }
   t.after(()=>{hooks.shutdown();for(const n of npcs)n.setRegistered(false);p.setRegistered(false);});
   return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,animations,sounds,graphics,tick,cycle:()=>cycle};
 }
 
-test('Treus is stationary during the introduction, then materializes on connected walkable floor', t => {
+test('Treus stays on his spawn tile until attacked, including after the introduction', t => {
   const f=treusFixture(t),state=f.encounter.start(f.p,f.boss,{introTicks:2});
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
   f.tick();assert.equal(state.phase,'intro');
@@ -141,8 +141,7 @@ test('Treus is stationary during the introduction, then materializes on connecte
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),null);
   assert.equal(f.hooks.area.canFreeze(f.boss),false);
   assert.equal(f.hooks.area.canNpcStep(f.boss),false);
-  assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(f.boss.getLocation())),'landing connected to player, not a trapped box pocket');
-  assert.equal(f.core.RegionManager.blocked(f.boss.getLocation(),null),false);
+  assert.equal(f.boss.getLocation().toString(),'[2788, 4458, 0]');
   assert.deepEqual(f.hooks.controlledIds,[f.core.NpcIdentifiers.TREUS_DAYTH]);
   const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),true);assert.equal(method.canAttack(f.boss,f.p),true);assert.deepEqual(method.hits(f.boss,f.p),[]);
 });
@@ -174,7 +173,7 @@ for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged
   t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>prayer&&id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   assert.equal(f.projectiles.length,1);assert.equal(f.projectiles[0][4],f.encounter.ids.pickaxe);
-  const delay = Math.ceil(f.projectiles[0][3] / 30);
+  const delay = Math.floor(f.projectiles[0][3] / 30);
   f.tick(delay - 1); assert.equal(f.rolled.length, 0);
   f.tick();assert.equal(f.rolled.length,1);
   assert.equal(f.rolled[0].hit.getCombatType(),f.core.CombatType.RANGED);
@@ -185,7 +184,7 @@ for(const dodge of [false,true])test(`loading crane commits its target and hits 
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
   t.mock.method(Math,'random',()=>0.999);
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-  assert.equal(f.damage.length,0,'no damage before the crane swing lands');
+  assert.equal(f.damage.length,1,'damage queued now to land next player turn');
   assert.equal(f.projectiles.length,0,'no pickaxe attack stacked on a crane swing');
   if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
   f.tick();assert.deepEqual(f.damage.map(x=>x.damage),[10], 'committed hit follows the player');
@@ -259,8 +258,9 @@ test('real pickaxe impact reaches the player hit queue with reduced missiles-pra
   t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
   const apply=f.core.CombatFactory.applyStyleDamage;
   t.mock.method(f.core.CombatFactory,'applyStyleDamage',(hit,max,options)=>{assert.equal(hit.isAccurate(),true);apply(hit,max,options);hit.setTotalDamage(15);});
-  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick(Math.ceil(f.projectiles[0][3] / 30));
-  f.p.getCombat().getHitQueue().process(f.cycle());
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  const flight = Math.floor(f.projectiles[0][3] / 30) + 1;
+  for (let i=0;i<flight;i++) f.tick();
   assert.equal(f.p.getHitpoints(),89);
 });
 
@@ -312,13 +312,13 @@ for (const [dx,dy,angle] of [[-1,1,512],[3,1,1536],[1,-1,0],[1,3,1024]]) {
     f.p.setLocation(new f.core.Location(2787+dx,4446+dy,0));
     f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
     assert.deepEqual(crane.getFaceAngle(),{angle,instant:true});
-    assert.equal(f.damage.length,0);
+    assert.equal(f.damage.length,1);
   });
 }
 test('moving around a crane does not cancel a committed swing',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-  f.p.setLocation(new f.core.Location(2790,4447,0));f.tick(4);
+  f.p.setLocation(new f.core.Location(2790,4447,0));f.tick();
   assert.equal(f.damage.length,1,'the selected player still receives the captured delayed hit');
 });
 test('a shared crane does not deal damage opposite its visible swing or invent swings during cooldown',t=>{
@@ -344,8 +344,9 @@ test('crane faces and swings on the same tick; sound and damage follow the recor
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   const swings = f.animations.filter(a => a.npc === crane && a.id === f.encounter.ids.craneAttack);
   assert.equal(swings.length, 1); assert.equal(swings[0].cycle, f.cycle());
-  assert.ok(crane.getFaceAngle()); assert.equal(f.damage.length, 0);
+  assert.ok(crane.getFaceAngle()); assert.equal(f.damage.length, 1);
   assert.ok(f.sounds.some(s => s.args[0] === 1608 && s.cycle === f.cycle()));
+  assert.ok(f.animations.some(a => a.npc === f.boss && a.id === f.encounter.ids.summon && a.cycle === f.cycle()));
   f.tick(); assert.deepEqual(f.damage.map(h => h.damage), [10]);
   f.tick(); assert.equal(f.damage.length, 1, 'no duplicate hit');
 });
@@ -371,6 +372,7 @@ test('fade-out, gliding, fade-in and body restoration follow distinct recorded t
   assert.equal(state.phase, 'fading'); assert.equal(f.boss.getNpcTransformationId(), -1);
   assert.equal(f.animations.at(-1).id, f.encounter.ids.fadeOut);
   assert.ok(f.sounds.some(s => s.args[0] === 1599 && s.cycle === fadeAt));
+  assert.ok(f.sounds.some(s => s.args[0] === 1598 && s.cycle === fadeAt));
   assert.ok(state.appearAt - fadeAt >= 5 && state.appearAt - fadeAt <= 17);
   let from = f.boss.getLocation().clone();
   while (state.phase !== 'appearing') {
@@ -392,16 +394,15 @@ test('fade-out, gliding, fade-in and body restoration follow distinct recorded t
   assert.equal(state.phase, 'visible'); assert.equal(f.boss.getNpcTransformationId(), -1);
   assert.equal(f.animations.length, priorAnimations, 'attack does not overwrite fade-in at restoration');
 });
-test('real hazard damage produces a visible own-player hitsplat in the outgoing actor update',t=>{
+test('real crane impact lands on the turn after its swing, with hit queues processed before areas',t=>{
   const f=treusFixture(t,{observeHits:false});
   t.mock.method(Math,'random',()=>0.999);
   f.p.setLocation(new f.core.Location(2786,4447,0));
-  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick(2);f.tick();
-  f.p.getCombat().getHitQueue().process(f.cycle());
-  assert.equal(f.p.getHitpoints(),89);
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.equal(f.p.getHitpoints(),99);
+  f.tick();assert.equal(f.p.getHitpoints(),89);
   const session=f.p.getSession();session.player=f.p;
-  const update=session.createActorUpdates(f.p,99,true);
-  assert.deepEqual(update.hits,[{type:16,damage:10}]);
+  assert.deepEqual(session.createActorUpdates(f.p,99,true).hits,[{type:16,damage:10}]);
 });
 
 test('an unserved rail does not suppress the first attack before the player attacks Treus',t=>{
@@ -436,6 +437,16 @@ test('ordinary NPC combat processing retains the scripted target without adding 
   assert.deepEqual(method.hits(f.boss,f.p),[]);
 });
 
+test('hazard summons animate faded Treus and play the initial sound once', t => {
+  const f = treusFixture(t, { machinery: false });
+  const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  state.phase = 'faded'; state.appearAt = f.cycle() + 20; state.glidePath = [];
+  state.nextAttack = f.cycle() + 1; f.tick();
+  assert.equal(f.animations.at(-1).id, f.encounter.ids.summon);
+  assert.ok(f.sounds.some(s => s.args[0] === 1602 && s.cycle === f.cycle()));
+  assert.equal(f.sounds.filter(s => s.args[0] === 1594).length, 1);
+});
+
 test('floor-summoned pickaxes have graphic, sound, no NPC source and flight-based impacts', t => {
   const f = treusFixture(t, { machinery: false });
   f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
@@ -447,7 +458,11 @@ test('floor-summoned pickaxes have graphic, sound, no NPC source and flight-base
   assert.equal(projectile[8], 20); assert.equal(projectile[11], undefined, 'floor source is not attached to Treus');
   assert.ok(projectile[3] >= 36 && projectile[3] <= 68, 'flight spans the captured two/three tick impact windows');
   assert.ok(f.sounds.some(s => s.args[0] === 1611));
-  const expected = f.cycle() + Math.ceil(projectile[3] / 30);
+  const d = Math.max(Math.abs(projectile[0].getX() - f.p.getLocation().getX()), Math.abs(projectile[0].getY() - f.p.getLocation().getY()));
+  assert.ok(d >= 1 && d <= 5);
+  assert.equal(projectile[3], 28 + 8 * d);
+  assert.deepEqual([projectile[5], projectile[6], projectile[9]], [0, 0, 0]);
+  const expected = f.cycle() + Math.floor(projectile[3] / 30);
   while (f.cycle() < expected - 1) f.tick();
   assert.equal(f.rolled.length, 0); f.tick(); assert.equal(f.rolled.length, 1);
 });

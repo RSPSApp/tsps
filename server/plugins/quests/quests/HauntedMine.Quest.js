@@ -166,7 +166,6 @@ module.exports = function registerHauntedMineQuest(api) {
   const CART_ONE_START = { x: 2778, y: 4507 };
   const CART_TWO_START = { x: 2779, y: 4535 };
   const TREUS_CAMERA = [[2788, 4454, 400], [2788, 4458, 80]];
-  const TREUS_CAMERA_CLOSE = [[2788, 4454, 400], [2788, 4455, 80]];
   const TREUS_CAMERA_WIDE = [[2782, 4455, 800], [2788, 4455, 80]];
   const TREUS_TILE = { x: 2788, y: 4458 };
   const GHOST_START = { x: 2802, y: 4516 };
@@ -577,9 +576,8 @@ module.exports = function registerHauntedMineQuest(api) {
     player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND); // RSProx 1768: summon tick.
     treusEncounter.start(player, treus);
     Scenes.camera(player, TREUS_CAMERA[0], TREUS_CAMERA[1], { rate: 0, rate2: 100 });
-    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_CLOSE[0], TREUS_CAMERA_CLOSE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 4, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 4, () => player.getPacketSender().sendCameraReset());
+    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
+    Scenes.later(player, 7, () => player.getPacketSender().sendCameraReset());
   }
 
   function removeTreus(player) {

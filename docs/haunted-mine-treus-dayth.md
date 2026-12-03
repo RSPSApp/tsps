@@ -78,9 +78,11 @@ This is a functional implementation, not a claim of frame-perfect retail reprodu
 The Wiki does not specify all clocks or probabilities. These choices are explicit estimates:
 
 - Four-tick attack opportunities and a 25% adjacent melee choice remain tuning assumptions.
-  Pickaxes now originate at a reachable floor tile 4-12 tiles from the player, with graphic 308
+  Pickaxes originate at a reachable floor tile 1-5 tiles from the player, with graphic 308
   at height 50 and sound 1611. Their launch delay is the recorded 20 client cycles; the
-  `20 + 4 * distance` end-cycle formula and source-selection distribution are estimates.
+  `28 + 8 * distance` end-cycle formula matches all seven throws in recording 1768.
+  Impact is `floor(endCycle / 30) + 1` ticks after launch; the hit is queued a turn earlier
+  because player hit queues run before the room Area. Source-selection distribution is estimated.
 - Visible windows use `max(1, ceil(16 * currentHP / maxHP))`; the exact HP-to-window formula
   remains an estimate. Low HP permits the recording's one-tick reappearance window.
 - Faded movement uses collision-ignoring cardinal paths to reachable endpoints. Path selection
@@ -113,3 +115,8 @@ retention through the engine's real combat loop, immediate attacks after the int
 player retaliates, unserved rails, facing and clean reappearance. Actual hazard damage is checked
 through HitQueue and PlayerSession's outgoing own-player hitsplat. Player hitsplats were also
 visually verified in the browser.
+
+The summon camera uses the wide shot at +2 and resets at +7 (recording 1768). Treus stays
+on his spawn tile after the three-tick intro until attacked. Every hazard animates 5545 unless
+a fade sequence has priority that tick; sound 1594 plays only for the first hazard. Fade-out
+sounds 1599/1598 share a tick, and glide attacks play 1602 (inferred from two samples).

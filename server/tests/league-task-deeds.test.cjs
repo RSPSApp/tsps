@@ -3734,16 +3734,19 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", (t) => {
+test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", async (t) => {
   const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
-  const toggle = () => { const request = { player: f.player, objectId: 20925, handled: false }; PM.emitCustomEvent("door:toggle", request); return request; };
+  core.RegionManager.loadMapFiles(2611, 3394);
+  const click = () => send(f, { type: "object_option", id: 20925, x: 2611, y: 3394, clickType: 1 }, 4);
   const level = (value) => f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, value);
   level(67);
-  assert.ok(toggle().handled, "kept out");
+  await click();
+  assert.ok(f.player.getDialogueManager().getCurrent()?.getText().startsWith("Hello, only the top fishers"), `${f.messages}`);
   assert.ok(!done(f, "enter-the-fishing-guild"));
+  f.player.getDialogueManager().reset();
   level(68);
-  toggle();
-  assert.ok(done(f, "enter-the-fishing-guild"), `${f.messages}`);
+  await click();
+  assert.ok(done(f, "enter-the-fishing-guild"), `${f.player.getLocation()} ${f.messages}`);
 });
 
 test("Inferior Demonbane as the final blow; a trip between two grown spirit trees", (t) => {

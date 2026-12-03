@@ -23,6 +23,7 @@ let core;
 let grown = [];
 const travelled = [];
 let loginHook = null;
+let houseTreeBuilt = false;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -38,6 +39,7 @@ before(async () => {
     emitCustomEvent: (name, request) => {
       if (name === "spirit-trees:grown") request.patches.push(...grown);
       if (name === "spirit-trees:travelled") travelled.push(request);
+      if (name === "construction:spirit-tree") Object.assign(request, { owns: houseTreeBuilt, built: houseTreeBuilt, location: "Rimmington" });
     },
   };
   SpiritTrees.register(api);
@@ -221,6 +223,16 @@ test("a trip says whether it left one grown tree for another (Leagues: between t
   runTicks(elsewhere, 4);
   assert.deepEqual(travelled.map(({ planted, fromPlanted }) => ({ planted, fromPlanted })),
     [{ planted: true, fromPlanted: true }, { planted: true, fromPlanted: false }]);
+  // From the tree built in the player's own house to a grown patch counts.
+  houseTreeBuilt = true;
+  travelled.length = 0;
+  const home = traveller([1900, 5700, 0]);
+  home.player.getPrivateArea = () => ({ owner: home.player });
+  SpiritTrees._test.travelOption({ player: home.player, object: tree(1900, 5701) });
+  choose(home, 187, 3, 9);
+  runTicks(home, 4);
+  assert.deepEqual(travelled.map(({ planted, fromPlanted }) => ({ planted, fromPlanted })), [{ planted: true, fromPlanted: true }]);
+  houseTreeBuilt = false;
   grown = [];
 });
 

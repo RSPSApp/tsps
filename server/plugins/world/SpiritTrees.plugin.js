@@ -231,8 +231,12 @@ function sendBark(player, button) {
   sender.sendString(TRAVEL_BOX_TEXT, OBJECTBOX_TEXT);
 }
 
-/** Beside one of the player's own grown trees, other than the one being travelled to. */
+/**
+ * Beside one of the player's own grown trees, other than the one being travelled to, or leaving the
+ * tree built in their own house (Wiki: the house tree counts when travelled from).
+ */
 function leftOwnTree(player, to) {
+  if (!to.house && player.getPrivateArea?.()?.owner === player && houseTree(player).built) return true;
   const at = player.getLocation();
   return grownPatches(player).some((patch) => near([patch.x, patch.y, patch.z], at.getX(), at.getY(), at.getZ(), TREE_REACH)
     && !(to.grown && near(to.grown, patch.x, patch.y, patch.z, 3)));

@@ -856,6 +856,14 @@ function didDeed(name, event) {
     && (!task.trigger.level || player.getSkillManager().getMaxLevel(Common.core.Skill[task.trigger.level.skill]) >= task.trigger.level.level)
     // `notWhere`: none of those values ("Smith a Runite Item": rune dart tips and the like don't count).
     && Object.entries(task.trigger.notWhere ?? {}).every(([field, value]) => !(Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase())));
+  // A spoken line is queued with the whole run of dialogue: its deed lands when the player continues
+  // past it, as live awards it (rsprox 1858 t7707, 1723 t10863).
+  if (name === "npc-dialogue:line") {
+    if (!tasks.length) return;
+    const prior = event.after;
+    event.after = (...args) => { prior?.(...args); countTasks(player, type, tasks); };
+    return;
+  }
   // `sum`: the event's field adds that much ("Steal 25 Valuables": a shiny object is 14), else one per event.
   const summed = tasks.filter((task) => task.trigger.sum);
   countTasks(player, type, tasks.filter((task) => !task.trigger.sum));

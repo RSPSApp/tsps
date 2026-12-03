@@ -187,6 +187,8 @@ function hasDiaryBonus(player) {
 function drink(player, game) {
   player.performAnimation(new core.Animation(DRINK));
   player.getPacketSender().sendSound(SOUND_DRINK, 1, 0);
+  // `tears-of-guthix:drank` { player }: a league's "Drink From the Tears of Guthix", the tick "You drink the liquid..." shows (rsprox 90 tick 9807).
+  if (game.tears > 0) api.emitCustomEvent("tears-of-guthix:drank", { player });
   later(DRINK_TICKS, () => {
     if (games.get(player) !== game) return;
     const lowest = lowestSkill(player);

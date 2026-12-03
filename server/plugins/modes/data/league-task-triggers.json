@@ -850,6 +850,9 @@
     "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
     "enter-level-3-of-the-chasm-of-fire": {"kind": "deed", "event": "chasm-of-fire:floor-entered", "where": {"plane": 0}, "count": 1},
     "offend-some-bandits": {"kind": "deed", "event": "bandit:offended", "count": 1},
+    "step-onto-an-ent-trail": {"kind": "deed", "event": "vale-totems:ent-trail-stepped", "count": 1},
+    "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
+    "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
     "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   }
 }

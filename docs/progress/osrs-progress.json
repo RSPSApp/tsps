@@ -6371,7 +6371,7 @@
             {
               "name": "Implement objectives and world interactions",
               "steps": [
-                "Implement the objectives in order: no special quest items; combat gear for the Sourhog",
+                "Implement the objectives in order: use a rope to descend into the cave (obtainable from Ned for 15 coins, four balls of wool, or his shop); bring a knife or slash weapon to collect the Sourhog foot (or use the bronze scimitar in the cave); wear reinforced goggles and bring combat gear for the Sourhog.",
                 "Wire the world interactions with the existing hooks: pig pen, the Sourhog's den, the Lumbridge area",
                 "Validate the prerequisite stage and required items in the shared handler before advancing, and key Sarah, the Sourhog (level ?) to the cache ids listed in npc-dialogue-index.json."
               ],

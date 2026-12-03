@@ -109,6 +109,18 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
+    /** Require exact area identity for actor interactions and use area-owned map locs. */
+    public isolatesWorldInteractions(): boolean {
+        return false;
+    }
+
+    public static canInteract(source: Mobile, target: Mobile): boolean {
+        const sourceArea: PrivateArea | null = source.getPrivateArea?.() ?? null;
+        const targetArea: PrivateArea | null = target.getPrivateArea?.() ?? null;
+        return sourceArea === targetArea ||
+            !(sourceArea?.isolatesWorldInteractions?.() || targetArea?.isolatesWorldInteractions?.());
+    }
+
     /** Optional default lifetime for floor items in this instance, in game ticks. */
     public groundItemDespawnDelay(): number | null {
         return null;

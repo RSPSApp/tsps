@@ -10,15 +10,59 @@ test('animation playtests use one-use private clients and keep temporary rows ou
     core.ObjectDefinition.init();core.RegionManager.init();
     const {GameConstants}=await import('../src/main/typescript/elvarg/game/GameConstants'),persistence=GameConstants.PLAYER_PERSISTENCE,touched=[];
     GameConstants.PLAYER_PERSISTENCE=new Proxy(persistence,{get(target,key){if(['load','encryptPassword','checkPassword'].includes(String(key)))return()=>{touched.push(key);throw new Error('Temporary client touched account authentication.');};const value=target[key];return typeof value==='function'?value.bind(target):value;}});
-    const bridge=require('../plugins/tools/content-builders/AnimationWorkbench.ContentBuilders')(api);let player;
+    const bridge=require('../plugins/tools/content-builders/AnimationWorkbench.ContentBuilders')(api);let player,publicTicket,publicNpc;
     try{
         const row={kind:'rig',id:53000,frameLengths:[10,10],loop:true,priority:5,channels:[{type:0,labels:[]},{type:1,labels:[0]}],frames:[[[0,0,0],[0,0,0]],[[0,0,0],[0,-15,0]]]};
         const session=bridge.operation({operation:'start',row,actor:{actorKind:'player',gender:'female',npcId:-1,equipment:Array(14).fill(-1)},duration:400});
         assert.ok(core.CacheDefinitions.getAuthoredAnimations(true).some(r=>r.id===session.sequenceId));assert.ok(!core.CacheDefinitions.getAuthoredAnimations().some(r=>r.id===session.sequenceId),'other logins must not receive private animation assets');
         const {connectHeadlessClient}=await import('../src/main/typescript/elvarg/net/NetworkBuilder'),connected=await connectHeadlessClient(session.credentials.username,session.credentials.password);assert.ok(connected.player,connected.error);player=connected.player;await new Promise(r=>setTimeout(r,0));
         assert.equal(player.getPrivateArea().getName(),'Animation studio playtest');assert.equal(player.getAttribute('bot-skip-persistence'),true);assert.equal(player.getAnimation().getId(),session.sequenceId);assert.deepEqual(touched,[]);
+        const {MapObjects}=await import('../src/main/typescript/elvarg/game/entity/impl/object/MapObjects');
+        const {ObjectManager,RegionManager,Location,World,PrivateArea,Item,ItemOnGroundManager}=core;
+        publicTicket=core.TransientClients.issue(other=>other.moveTo(player.getLocation().clone()),()=>{});
+        const publicLogin=await connectHeadlessClient(publicTicket.username,publicTicket.password);
+        assert.ok(publicLogin.player,publicLogin.error);
+        const publicPlayer=publicLogin.player;
+        assert.equal(publicPlayer.getPrivateArea(),null);
+        publicNpc=new core.NPC(core.NpcIdentifiers.LUMBRIDGE_GUIDE,player.getLocation().clone());
+        assert.ok(World.getNpcs().add(publicNpc,true));
+        World.rebuildUpdateBuckets();
+        assert.ok(World.getNearbyPlayersForUpdate(publicPlayer).includes(publicPlayer));
+        assert.ok(!World.getNearbyPlayersForUpdate(player).includes(publicPlayer));
+        assert.ok(!World.getNearbyPlayersForUpdate(publicPlayer).includes(player));
+        World.updateLocalNpcs(player,[publicNpc]);
+        assert.ok(!player.getLocalNpcs().includes(publicNpc));
+        assert.equal(PrivateArea.canInteract(player,publicNpc),false);
+        assert.equal(PrivateArea.canInteract(publicPlayer,player),false);
+        const coins=new Item(core.ItemIdentifiers.COINS,10000),at=player.getLocation().clone();
+        const drop=ItemOnGroundManager.registerLocation(player,coins,at,player.getPrivateArea(),{public:true});
+        assert.equal(ItemOnGroundManager.canInteract(player,drop),true);
+        assert.equal(ItemOnGroundManager.canInteract(publicPlayer,drop),false);
+
+        const doorTile=new Location(3207,3217,0),room=player.getPrivateArea();
+        const publicDoor=MapObjects.get(12348,doorTile,null);
+        const playtestDoor=MapObjects.get(12348,doorTile,room);
+        assert.ok(publicDoor);
+        assert.ok(playtestDoor?.getPrivateArea()===room,'the cache door resolves to a playtest-owned object');
+        const publicClip=RegionManager.getClipping(3207,3217,0,null);
+        assert.equal(RegionManager.getClipping(3207,3217,0,room),publicClip);
+        ObjectManager.deregister(playtestDoor,true);
+        assert.equal(MapObjects.get(12348,doorTile,room),null,'opening the private door does not reveal the public copy');
+        assert.equal(MapObjects.get(12348,doorTile,null),publicDoor);
+        assert.equal(RegionManager.getClipping(3207,3217,0,null),publicClip);
+        assert.notEqual(RegionManager.getClipping(3207,3217,0,room),publicClip);
+        ObjectManager.register(playtestDoor,true);
+        assert.equal(MapObjects.get(12348,doorTile,room),playtestDoor);
+        assert.equal(RegionManager.getClipping(3207,3217,0,room),publicClip);
+
         bridge.operation({operation:'pause',id:session.id});assert.equal(player.getAnimation().getId(),65535);bridge.operation({operation:'resume',id:session.id});assert.equal(player.getAnimation().getId(),session.sequenceId);
         const reused=await connectHeadlessClient(session.credentials.username,session.credentials.password);assert.equal(reused.player,undefined);assert.deepEqual(touched,[]);
         bridge.operation({operation:'stop',id:session.id});assert.ok(!core.CacheDefinitions.getAuthoredAnimations(true).some(r=>r.id===session.sequenceId));assert.equal(player.getAttribute('bot-skip-persistence'),true);
-    }finally{GameConstants.PLAYER_PERSISTENCE=persistence;bridge.stop();if(player){core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);}}
+        assert.ok(drop.isPendingRemoval());
+        ItemOnGroundManager.process();
+        assert.ok(!World.getItems().includes(drop),'closing the phase removes its floor items');
+        assert.ok(!World.getObjects().includes(playtestDoor),'closing the phase removes its registered locs');
+        ObjectManager.register(playtestDoor,true);
+        assert.ok(!World.getObjects().includes(playtestDoor),'a late respawn cannot restore scenery in a closed phase');
+    }finally{publicTicket?.close();if(publicNpc)core.World.getNpcs().remove(publicNpc);GameConstants.PLAYER_PERSISTENCE=persistence;bridge.stop();if(player){core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);}}
 });

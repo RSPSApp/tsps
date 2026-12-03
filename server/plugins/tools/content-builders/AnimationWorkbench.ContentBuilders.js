@@ -3,9 +3,9 @@ module.exports=function createAnimationWorkbench(api){
     const directory=fs.mkdtempSync(path.join(os.tmpdir(),'tsps-animation-bridge-')),socket=path.join(directory,'bridge.sock'),token=randomBytes(32).toString('hex'),sessions=new Map();
     function dispose(s){if(!sessions.delete(s.id))return;clearInterval(s.timer);api.core.CacheDefinitions.registerAuthoredAnimations([],s.source);s.ticket.close();s.area?.destroy();}
     function play(s){if(!s.player)return;s.player.performAnimation(new api.core.Animation(s.row.id));s.lastPlay=Date.now();}
-    function initialize(s,player){const {PrivateArea,Boundary,Location,Item,Appearance}=api.core;s.player=player;player.setAttribute('bot-skip-persistence',true);
-        class AnimationArea extends PrivateArea{canTrade(){return false;}canTeleport(){return false;}isMulti(){return true;}getName(){return 'Animation studio playtest';}allowSummonPet(){return false;}}
-        s.area=new AnimationArea([0,1,2,3].map(z=>new Boundary(0,16383,0,16383,z)));s.area.enter(player);player.moveTo(new Location(3222,3218,0));
+    function initialize(s,player){const {PhasedMapArea,Location,Item,Appearance}=api.core;s.player=player;player.setAttribute('bot-skip-persistence',true);
+        class AnimationArea extends PhasedMapArea{canTrade(){return false;}canTeleport(){return false;}isMulti(){return true;}getName(){return 'Animation studio playtest';}allowSummonPet(){return false;}}
+        s.area=new AnimationArea();s.area.enter(player);player.moveTo(new Location(3222,3218,0));
         if(s.actor.actorKind==='npc')player.setNpcTransformationId(s.actor.npcId);
         else {player.getAppearance().setLook(Appearance.GENDER,s.actor.gender==='female'?1:0);player.getAppearance().set();for(let slot=0;slot<s.actor.equipment.length;slot++)if(s.actor.equipment[slot]>=0)player.getEquipment().set(slot,new Item(s.actor.equipment[slot],1));player.getEquipment().refreshItems();}
         queueMicrotask(()=>{player.getPacketSender().sendContentData('animation-test',[{key:'customAnimations',rows:[s.row]}]);api.emitCustomEvent('account:skip-onboarding',{player});play(s);});

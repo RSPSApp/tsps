@@ -2834,6 +2834,7 @@ export class PluginManager {
       BoatMoveMode: require("../game/content/sailing/Boat").BoatMoveMode,
       GameObject: require("../game/entity/impl/object/GameObject").GameObject,
       PrivateArea: require(`${model}/areas/impl/PrivateArea`).PrivateArea,
+      PhasedMapArea: require(`${model}/areas/impl/PhasedMapArea`).PhasedMapArea,
       TemplatedInstanceArea: require(`${model}/areas/impl/TemplatedInstanceArea`).TemplatedInstanceArea,
       ObjectManager: require("../game/entity/impl/object/ObjectManager").ObjectManager,
       OperationType: require("../game/entity/impl/object/ObjectManager").OperationType,

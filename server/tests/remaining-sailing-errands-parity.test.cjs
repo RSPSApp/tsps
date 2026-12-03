@@ -23,7 +23,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     genericObjects: [], itemActions: new Map(), itemOnItem: [], itemOnNpc: [], itemDrop: [],
     itemOnObject: [], zones: [], deaths: [], logins: [], logouts: [], beforeObject: [],
   };
-  const tasks = [], spawned = [], removed = [], xp = [], transcripts = [], playedDialogues = [], groundSpawns = [], persisted = [];
+  const tasks = [], spawned = [], removed = [], xp = [], transcripts = [], playedDialogues = [], groundSpawns = [], persisted = [], worldObjects = [];
   const boxes = [], prompts = [];
   let tick = 0;
   const executed = new Set();
@@ -35,7 +35,13 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
       submit(task) { task.due = tick + task.ticks; tasks.push(task); },
       cancelTasks(key) { for (const task of tasks) if (task.key === key) executed.add(task); },
     },
-    ObjectManager: { register() {}, deregister() {} },
+    ObjectManager: {
+      register(object) { worldObjects.push(object); },
+      deregister(object) {
+        const index = worldObjects.indexOf(object);
+        if (index >= 0) worldObjects.splice(index, 1);
+      },
+    },
     BoatManager: {
       getBoatAboard: (actor) => actor?.boat,
       getDeck: (boat) => boat?.deck,
@@ -183,7 +189,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
   const option = (npcId, text) => emit('npc-dialogue:choice', { npcId, option: text });
   return {
     api, hooks, core, quest, attrs, inventory, varbits, messages, xp, player, tasks, spawned, removed,
-    transcripts, playedDialogues, groundSpawns, persisted, boxes, prompts, emit, action, line, option, sailing, hits, packets,
+    transcripts, playedDialogues, groundSpawns, persisted, worldObjects, boxes, prompts, emit, action, line, option, sailing, hits, packets,
     setShield(id, slot = core.Equipment.SHIELD_SLOT) { equipped.set(slot, id); },
     tick(count = 1) {
       while (count-- > 0) {
@@ -386,6 +392,25 @@ test('Prying Times crowbar, key and crate need the real materials and stages', (
   assert.ok(h.xp.some((entry) => entry.amount === 800));
 });
 
+test('Prying Times does not give a second stout after the player has sampled it', () => {
+  const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
+  const O = h.core.ObjectIdentifiers;
+  h.quest.setStage(h.player, 25);
+  h.attrs.set('prying-times:drank-stout', true);
+  h.varbits.set(19136, 1);
+  h.sailing.activeBoatSlot = 0;
+  h.sailing.boats = [{
+    slot: 0,
+    location: { kind: 'at_sea', fineX: 3013 * 128, fineY: 2998 * 128 },
+  }];
+
+  h.hooks.genericObjects[0]({ player: h.player, objectId: O.SEALED_CRATE });
+
+  assert.ok(h.messages.includes("The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before."));
+  assert.equal(h.inventory.get(h.core.ItemIdentifiers.BOTTLE_OF_FISH_BLADDER_STOUT) ?? 0, 0);
+  assert.equal(h.transcripts.length, 0, 'the sampled-crate response does not replay the item handout');
+});
+
 test('Prying Times drink troll uses the real boat deck, retries spawn failure and detaches', () => {
   const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest', { Sailing: 12, Smithing: 30 });
   const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
@@ -432,13 +457,21 @@ test('Prying Times drink troll uses the real boat deck, retries spawn failure an
   const second = h.spawned.filter((npc) => npc.getId() === N.DRINK_TROLL).at(-1);
   assert.ok(second && second !== troll, 'the leg can spawn a fresh troll after death');
   assert.equal(second.getArea(), deck);
+
+  h.emit('sailing:left', { boat, reason: 'disembark' });
+  assert.ok(!deck.entities.includes(second), 'disembarking detaches the drink troll');
+  assert.ok(h.removed.includes(second), 'disembarking removes the drink troll');
+
+  h.action(N.DRINK_TROLL, '0OeEX0');
+  const third = h.spawned.filter((npc) => npc.getId() === N.DRINK_TROLL).at(-1);
+  assert.ok(third && third !== second, 'the drink troll can be spawned again after disembarking');
   h.hooks.logouts[0]({ player: h.player });
-  assert.ok(!deck.entities.includes(second), 'logout detaches the troll');
-  assert.ok(h.removed.includes(second), 'logout removes the NPC');
+  assert.ok(!deck.entities.includes(third), 'logout detaches the troll');
+  assert.ok(h.removed.includes(third), 'logout removes the NPC');
 
   h.hooks.logins[0]({ player: h.player });
   const resumed = h.spawned.filter((npc) => npc.getId() === N.DRINK_TROLL).at(-1);
-  assert.ok(resumed && resumed !== second, 'login resumes the troll on the deck');
+  assert.ok(resumed && resumed !== third, 'login resumes the troll on the deck');
   assert.equal(resumed.getArea(), deck);
 });
 
@@ -453,12 +486,21 @@ test('Prying Times login resends the completion reward mirror without repeating 
   assert.equal(complete.varbits.get(18320), 1, 'completed save restores the reward mirror');
   assert.equal(complete.xp.length, xpBefore, 'login does not repeat XP');
   assert.equal(complete.inventory.get(I.SAWMILL_COUPON_OAK_PLANK_), 25, 'login does not repeat coupons');
+  const O = complete.core.ObjectIdentifiers;
+  assert.ok(complete.worldObjects.some((object) => object.getId() === O.CRATE_OF_CROWBARS),
+    'a completed save restores the open crowbar crate after login');
+  complete.hooks.genericObjects[0]({ player: complete.player, objectId: O.CRATE_OF_CROWBARS });
+  assert.equal(complete.inventory.get(I.CROWBAR), 1, 'a completed player can take a crowbar from the shared crate');
 
   const incomplete = makeHarness('../plugins/quests/quests/PryingTimes.Quest', { Sailing: 12, Smithing: 30 });
   incomplete.quest.setStage(incomplete.player, 25);
   incomplete.varbits.set(18320, 1);
   incomplete.hooks.logins[0]({ player: incomplete.player });
   assert.equal(incomplete.varbits.get(18320), 0, 'incomplete save clears a stale reward mirror');
+  assert.equal(incomplete.worldObjects.some((object) => object.getId() === O.CRATE_OF_CROWBARS), false,
+    'an incomplete save keeps the locked crate after login');
+  incomplete.hooks.genericObjects[0]({ player: incomplete.player, objectId: O.CRATE_OF_CROWBARS });
+  assert.equal(incomplete.inventory.get(I.CROWBAR) ?? 0, 0, 'the globally open crate does not unlock for an incomplete player');
 });
 
 function pathExists(RegionManager, start, goal, radius = 48) {

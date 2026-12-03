@@ -43,9 +43,8 @@
  * - The drink confirmation is wrapped in an "unavailable" wiki marker in the dump; the
  *   plugin expands that marker before replaying the variant, because the shared runtime
  *   would close the chat on it.
- * - The drink troll stays until killed or logout (logout clears it, like OSRS
- *   disembarking); Steve has no post-quest variant, so a completed player replays the
- *   "subsequent" one.
+ * - The drink troll is removed when killed, when its owner disembarks, or on logout;
+ *   Steve has no post-quest variant, so a completed player replays the "subsequent" one.
  */
 module.exports = function registerPryingTimesQuest(api) {
   const {
@@ -546,6 +545,10 @@ module.exports = function registerPryingTimesQuest(api) {
       player.sendMessage("You need to be on your boat at the crate to reach it.");
       return;
     }
+    if (drankStout(player)) {
+      player.sendMessage("The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before.");
+      return;
+    }
     startTranscript(api, player, DRINK_TROLL_NPC_ID, PAGE, GROG_OPEN_VARIANT);
   }
 
@@ -565,6 +568,9 @@ module.exports = function registerPryingTimesQuest(api) {
   function takeCrowbar(event) {
     const { player } = event;
     event.handled = true;
+    // The crate is a shared world object and is opened globally when any player
+    // completes the quest, so enforce the unlock against this player's save.
+    if (!quest.isComplete(player)) return;
     if (freeSlots(player) < 1) {
       player.sendMessage("You don't have enough inventory space.");
       return;
@@ -732,6 +738,20 @@ module.exports = function registerPryingTimesQuest(api) {
     }
   }
 
+  /** OSRS despawns the drink troll when its owner disembarks from the boat. */
+  function removeDrinkTroll(player) {
+    const troll = drinkTrollByPlayer.get(player);
+    if (!troll) return;
+    drinkTrollByPlayer.delete(player);
+    detachDrinkTroll(troll);
+    api.removeNpc(troll);
+  }
+
+  function handleSailingLeft({ player }) {
+    if (!player) return;
+    removeDrinkTroll(player);
+  }
+
   // ==========================================================================
   // Completion, spawns and session lifecycle
   // ==========================================================================
@@ -772,7 +792,9 @@ module.exports = function registerPryingTimesQuest(api) {
     refreshQuestList(player);
     installQuestObjects();
     ensureSteve(player);
-    player.getPacketSender().sendVarbit(VARBIT_REWARD, quest.isComplete(player) ? 1 : 0);
+    const isComplete = quest.isComplete(player);
+    player.getPacketSender().sendVarbit(VARBIT_REWARD, isComplete ? 1 : 0);
+    if (isComplete) replaceFinalCrate();
     // Drunk before sea charting kept the charts: the task counts as charted there too.
     if (drankStout(player)) api.emitCustomEvent("charting:mark", { player, spot: CHARTED_DRINK });
     const stage = quest.getStage(player);
@@ -786,12 +808,7 @@ module.exports = function registerPryingTimesQuest(api) {
     const steve = steveByPlayer.get(player);
     if (steve) api.removeNpc(steve);
     steveByPlayer.delete(player);
-    const troll = drinkTrollByPlayer.get(player);
-    if (troll) {
-      detachDrinkTroll(troll);
-      api.removeNpc(troll);
-    }
-    drinkTrollByPlayer.delete(player);
+    removeDrinkTroll(player);
   }
 
   // ==========================================================================
@@ -947,6 +964,7 @@ module.exports = function registerPryingTimesQuest(api) {
   api.onItemAction("Bottle of fish bladder stout", { Drink: drinkStout });
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("sailing:left", handleSailingLeft);
   api.onServerStartup(installQuestObjects);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

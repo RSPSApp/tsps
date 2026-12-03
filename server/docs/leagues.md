@@ -1127,7 +1127,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   while logged in, so a crop that matured offline is picked by hand. Bushes and cacti are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
   health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
-  trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
+  leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
+  "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,

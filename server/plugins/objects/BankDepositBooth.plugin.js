@@ -80,7 +80,13 @@ function deposit(player, slot, itemId, amount) {
   if (inv.getAmount(itemId) >= before) return false;
   player.performAnimation?.(DEPOSIT_ANIMATION);
   refresh(player);
+  emitDeposited(player);
   return true;
+}
+
+/** "bank:deposit-box-deposited" { player, source }: source is whoever asked for the box, if they said. */
+function emitDeposited(player) {
+  pluginApi.emitCustomEvent("bank:deposit-box-deposited", { player, source: sources.get(player) ?? "box" });
 }
 
 function promptAmount(player, callback) {
@@ -138,7 +144,10 @@ function handleDepositButton(player, button) {
     const from = button === BTN_DEPOSIT_WORN ? player.getEquipment() : player.getInventory();
     const itemCount = from.getValidItems().length;
     Bank.depositItems(player, from, true);
-    if (from.getValidItems().length < itemCount) player.performAnimation?.(DEPOSIT_ANIMATION);
+    if (from.getValidItems().length < itemCount) {
+      player.performAnimation?.(DEPOSIT_ANIMATION);
+      emitDeposited(player);
+    }
     refresh(player);
     return true;
   }
@@ -169,8 +178,13 @@ function promptItemOnBooth(event) {
   pluginApi.sendMultiChatboxPrompt(player, "How many would you like to deposit?", ...options);
 }
 
-function openDepositBox({ player }) {
-  if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) !== false) open(player);
+/** Who asked for each open box ("bank:open-deposit-box" { source }). */
+const sources = new WeakMap();
+
+function openDepositBox({ player, source }) {
+  if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return;
+  sources.set(player, source);
+  open(player);
 }
 
 module.exports = {

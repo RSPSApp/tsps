@@ -3631,3 +3631,55 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("NPC errands: Arnold, the Old Nite, iron sheets, Longramble and the mushroom pay out once done", (t) => {
+  const f = pactsCharacter(t);
+  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name }, handled: false });
+  const inventory = f.player.getInventory();
+  say("Arnold Lydspor", "_sNVIa");
+  assert.equal(inventory.getAmount(1965), 1);
+  assert.ok(done(f, "receive-a-gift-from-arnold"), `${f.messages}`);
+  say("Camarst", "pqvEAf");
+  assert.ok(!done(f, "order-a-drink-at-the-old-nite"), "no coins, no beer");
+  inventory.adds(995, 2);
+  say("Camarst", "pqvEAf");
+  assert.ok(done(f, "order-a-drink-at-the-old-nite"));
+  assert.equal(inventory.getAmount(995), 0);
+  inventory.resetItems();
+  for (let i = 0; i < 19; i++) inventory.adds(7941, 1);
+  say("Franklin Caranos", "D7uyIe");
+  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
+  assert.equal(inventory.getAmount(995), 380);
+  inventory.adds(7941, 1);
+  say("Franklin Caranos", "D7uyIe");
+  assert.ok(done(f, "sell-20-iron-sheets"));
+  inventory.adds(2187, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(2187), npcId: 12466, itemId: 2187, slot: 0, handled: false });
+  assert.ok(done(f, "feed-longramble"));
+  assert.equal(inventory.getAmount(9475), 1);
+  say("Malignius Mortifer", "zYJA9e");
+  assert.ok(done(f, "become-a-mushroom"));
+});
+
+test("a deposit counts for Peer only through Peer's box", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInterfaceId = () => 192; // the fixture has no client to hold the box open
+  const deposit = (source) => {
+    PM.emitCustomEvent("bank:open-deposit-box", { player: f.player, source });
+    f.player.getInventory().adds(995, 5);
+    PM.emitInterfaceActionClick({ player: f.player, buttonId: (192 << 16) | 31, action: 1, handled: false });
+  };
+  deposit(undefined);
+  assert.ok(!done(f, "deposit-an-item-using-peer-the-seer"), "an ordinary box is not Peer");
+  deposit("peer-the-seer");
+  assert.ok(done(f, "deposit-an-item-using-peer-the-seer"), `${f.messages}`);
+});
+
+test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
+  const f = pactsCharacter(t);
+  await emote(f, 15);
+  assert.ok(!done(f, "headbang-with-ket-sal-k-uk"), "nobody to headbang with");
+  npcAt(t, f, "Ket'sal K'uk", 1, 0);
+  await emote(f, 15);
+  assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
+});

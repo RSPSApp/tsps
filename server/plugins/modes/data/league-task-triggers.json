@@ -378,6 +378,13 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
+    "receive-a-gift-from-arnold": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "arnold-gift"}, "count": 1},
+    "order-a-drink-at-the-old-nite": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "old-nite-drink"}, "count": 1},
+    "sell-20-iron-sheets": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "iron-sheet-sold"}, "count": 20},
+    "feed-longramble": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "longramble-fed"}, "count": 1},
+    "deposit-an-item-using-peer-the-seer": {"kind": "deed", "event": "bank:deposit-box-deposited", "where": {"source": "peer-the-seer"}, "count": 1},
+    "headbang-with-ket-sal-k-uk": {"kind": "emote", "slots": [15], "near": {"npcs": ["Ket'sal K'uk"], "distance": 3}, "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

@@ -3578,3 +3578,21 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
+
+test("deed: redwood arrow shafts count a log a fletch, and a Spirit tree checked on Karamja", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:areas", [1, 2]);
+  const made = (inputItemIds) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds });
+  for (let i = 0; i < 250; i++) made([item("Magic logs")]);
+  for (let i = 0; i < 249; i++) made([item("Redwood logs")]);
+  assert.equal(done(f, "fletch-250-redwood-logs-into-arrow-shafts"), false, "249 logs, and other logs do not count");
+  made([item("Redwood logs")]);
+  assert.ok(done(f, "fletch-250-redwood-logs-into-arrow-shafts"));
+
+  const check = () => PM.emitCustomEvent("farming:check-health", { player: f.player, crop: "SPIRIT_TREE", type: "SPIRIT_TREE" });
+  check(); // in Yama's Lair, no Karamja
+  assert.equal(done(f, "grow-a-spirit-tree-on-karamja"), false);
+  f.player.moveTo(new core.Location(2802, 3204, 0)); // the Brimhaven patch
+  check();
+  assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
+});

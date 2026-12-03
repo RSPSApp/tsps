@@ -4,7 +4,7 @@ import { AIR_FOG_WGSL } from "../WeatherFogOptics";
 import { WEATHER_CLIMATE_RADIUS, WEATHER_CLIMATE_SIZE, WeatherClimateMode } from "../WeatherClimateMask";
 import { WEATHER_DEPOSITION_LAYER, WEATHER_GROUND_PLANES, WEATHER_GROUND_SIZE,
     WEATHER_INVALID_GROUND_HEIGHT, WEATHER_LAND_COVERAGE, WEATHER_MAX_SNOW_DEPTH, WEATHER_OBJECT_SIZE,
-    WEATHER_HARD_SHELTER_LAYER, WEATHER_SURFACE_SIZE } from "../WeatherGround";
+    WEATHER_SURFACE_SIZE } from "../WeatherGround";
 import { WEATHER_SKY_WGSL } from "./WeatherSkyShader";
 
 export const WEATHER_COLOR_SHADER = /* wgsl */ `
@@ -363,21 +363,15 @@ fn supportedSnow(uv: vec2<f32>) -> f32 {
     return snow / max(total, 0.0001);
 }
 
-// The filtered field joins open ground and eaves. The mask keeps proven interiors dry.
-fn roofExposureAt(tile: vec2<i32>, grid: vec2<f32>, world: vec2<f32>, floorPlane: i32,
-    sheltered: u32, driftActive: bool) -> vec2<f32> {
-    if ((sheltered & (1u << u32(floorPlane))) != 0u) {
-        let size = ${WEATHER_SHELTER_RESOLUTION};
-        let cell = vec2<i32>(fract(grid) * f32(size));
-        let hard = u32(textureLoad(groundMap, tile + vec2<i32>(0, ${WEATHER_HARD_SHELTER_LAYER}), 0)[floorPlane]);
-        if ((hard & (1u << u32(cell.y * size + cell.x))) != 0u) { return vec2<f32>(0.0); }
-    }
+// Dry cells have zero exposure at all four corners of the filtered field.
+fn roofExposureAt(grid: vec2<f32>, world: vec2<f32>, floorPlane: i32, driftActive: bool) -> vec2<f32> {
     let uv = (grid * ${WEATHER_SHELTER_RESOLUTION}.0 + 0.5) / ${WEATHER_SURFACE_SIZE}.0;
     let field = textureSampleLevel(shelterMap, coverageSampler, uv, 0.0)[floorPlane];
     if (field >= 0.998) { return vec2<f32>(1.0); }
+    if (field < 0.001) { return vec2<f32>(0.0); }
     let distance = (field * 2.0 - 1.0) * ${WEATHER_DRIFT_REACH}.0;
     let wet = smoothstep(-0.2, 0.45, distance);
-    if (!driftActive || field < 0.001) { return vec2<f32>(0.0, wet); }
+    if (!driftActive) { return vec2<f32>(0.0, wet); }
     let drift = mix(noise(world * 0.32 + 17.0), noise(world * 1.17 - 13.0), 0.28);
     let shoulder = mix(-0.87, 1.0, smoothstep(0.19, 0.81, drift));
     return vec2<f32>(smoothstep(shoulder - 0.24, shoulder + 0.49, distance), wet);
@@ -401,7 +395,6 @@ fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance:
     let floorFlags = u32(deposition.w);
     let exposedPlanes = floorFlags & ((1u << ${WEATHER_GROUND_PLANES}u) - 1u);
     let sheltered = (surfaceFlags >> 2u) & ((1u << ${WEATHER_GROUND_PLANES}u) - 1u);
-    let eaves = sheltered & ~(surfaceFlags >> (2u + ${WEATHER_GROUND_PLANES}u));
     let available = exposedPlanes | sheltered;
     var floorPlane = 0;
     var tile = vec4<f32>(${WEATHER_INVALID_GROUND_HEIGHT}.0);
@@ -415,7 +408,6 @@ fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance:
         local = agreement;
         floorPlane = plane;
     }
-    if (((exposedPlanes | eaves) & (1u << u32(floorPlane))) == 0u) { local = 0.0; }
     let heightLayer = floorPlane * ${WEATHER_GROUND_SIZE};
     let scenery = sceneryCoverage(grid, world.y);
     let water = smoothstep(0.18, 0.85, scenery.y);
@@ -430,11 +422,12 @@ fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance:
     var shelter = vec2<f32>(1.0);
     if (local > 0.0001) {
         let driftActive = (snowAllowed && weather.ground.w > 0.0 && (cover.g > 0.0 || atlasEdge < 6.0)) || sand > 0.0;
-        shelter = roofExposureAt(tileCoord, grid, world.xz, floorPlane, sheltered, driftActive);
-        if (max(shelter.x, shelter.y) <= 0.0001) { local = 0.0; }
+        shelter = roofExposureAt(grid, world.xz, floorPlane, driftActive);
     }
     let glaze = select(0.0, weather.deposits.y, snowAllowed);
-    if (local * max(max(cover.r, cover.g), max(sand, glaze)) < 0.002 && scenery.x < 0.002) { return original; }
+    if (local * max(shelter.x, shelter.y) * max(max(cover.r, cover.g), max(sand, glaze)) < 0.002 && scenery.x < 0.002) {
+        return original;
+    }
     let surfaceNormal = sceneNormal(pixel, eyePoint);
     let facing = clamp(-surfaceNormal.y, 0.0, 1.0);
     let domain = smoothstep(0.0, 6.0, atlasEdge);

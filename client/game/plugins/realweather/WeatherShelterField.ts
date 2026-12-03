@@ -268,17 +268,25 @@ export class WeatherShelterField {
                 const i = z * size + x;
                 if (samples[i] !== (WALL | EAVE)) continue;
                 // A solid boundary never carries a path. Its outer surface may meet an eave.
-                if (neighbor(i, -1) === EAVE) distance[i] = Math.min(distance[i], distance[i - 1] + 2);
-                if (neighbor(i, 1) === EAVE) distance[i] = Math.min(distance[i], distance[i + 1] + 2);
-                if (neighbor(i, -size) === EAVE) distance[i] = Math.min(distance[i], distance[i - size] + 2);
-                if (neighbor(i, size) === EAVE) distance[i] = Math.min(distance[i], distance[i + size] + 2);
+                const left = neighbor(i, -1), right = neighbor(i, 1), near = neighbor(i, -size), far = neighbor(i, size);
+                if (left === OPEN || right === OPEN || near === OPEN || far === OPEN) {
+                    distance[i] = 1;
+                    continue;
+                }
+                if (left === EAVE) distance[i] = Math.min(distance[i], distance[i - 1] + 2);
+                if (right === EAVE) distance[i] = Math.min(distance[i], distance[i + 1] + 2);
+                if (near === EAVE) distance[i] = Math.min(distance[i], distance[i - size] + 2);
+                if (far === EAVE) distance[i] = Math.min(distance[i], distance[i + size] + 2);
             }
         }
 
+        const isDry = (index: number) => {
+            const state = samples[index] & ~WALL;
+            return state === INDOOR || (state === EAVE && distance[index] === DISTANCE_LIMIT);
+        };
         for (let z = fromZ; z < fromZ + height; z++) {
             for (let x = fromX; x < fromX + width; x++) {
-                const i = z * size + x, state = samples[i] & ~WALL;
-                if (state !== INDOOR && (state !== EAVE || distance[i] < DISTANCE_LIMIT)) continue;
+                if (!isDry(z * size + x)) continue;
                 const tile = Math.floor(z / SAMPLE_SCALE) * tiles + Math.floor(x / SAMPLE_SCALE);
                 this.hard[tile * planes + plane] |= 1 << ((z % SAMPLE_SCALE) * SAMPLE_SCALE + x % SAMPLE_SCALE);
             }
@@ -289,27 +297,32 @@ export class WeatherShelterField {
             if (state === OPEN) return 128 + distance[index] * (127 / DISTANCE_LIMIT);
             return state === EAVE ? 128 - distance[index] * (128 / DISTANCE_LIMIT) : 0;
         };
-        for (let z = Math.max(fromZ, 1); z < fromZ + height; z++) {
-            for (let x = Math.max(fromX, 1); x < fromX + width; x++) {
+        for (let z = fromZ; z < fromZ + height; z++) {
+            const previousRow = z > south ? size : 0;
+            for (let x = fromX; x < fromX + width; x++) {
                 const i = z * size + x;
-                const besideWall = ((samples[i] | samples[i - 1] | samples[i - size] | samples[i - size - 1]) & WALL) !== 0;
+                const previousColumn = x > west ? 1 : 0;
+                // These texels sit at cell corners. Pin every corner of a dry cell
+                // so filtering stays dry throughout it and fades on the open side.
+                if (isDry(i) || isDry(i - previousColumn) || isDry(i - previousRow) ||
+                    isDry(i - previousRow - previousColumn)) {
+                    this.data[i * planes + plane] = 0;
+                    continue;
+                }
                 let total = 0, count = 0;
-                for (let row = 0; row <= size; row += size) {
-                    for (let column = 0; column < 2; column++) {
+                for (let row = 0; row <= previousRow; row += size) {
+                    for (let column = 0; column <= previousColumn; column++) {
                         const index = i - row - column;
                         if (samples[index] === 0) continue;
                         if (row === 0 && column !== 0 && !connected(i, -1)) continue;
                         if (column === 0 && row !== 0 && !connected(i, -size)) continue;
                         if (row !== 0 && column !== 0 && !(connected(i, -1) && connected(i - 1, -size)) &&
                             !(connected(i, -size) && connected(i - size, -1))) continue;
-                        const value = encode(index);
-                        if (value === 0 && besideWall) continue;
-                        total += value;
+                        total += encode(index);
                         count++;
                     }
                 }
                 if (count > 0) this.data[i * planes + plane] = Math.round(total / count);
-                else if (besideWall) this.data[i * planes + plane] = 0;
             }
         }
     }

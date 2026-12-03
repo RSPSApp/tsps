@@ -126,6 +126,8 @@ export interface WeatherObjectTopData {
     terrainRoofCoverage?: Uint16Array;
     /** Roof models above each floor, separate from the terrain's upper floors. */
     sceneryRoofCoverage?: Uint16Array;
+    /** Deck and platform faces carried by upper-plane scenery. */
+    sceneryOverhangCoverage?: Uint16Array;
     /** Steep solid scenery that meets a floor, indexed by source plane and tile. */
     terrainWallCoverage?: Uint16Array;
     /** Solid scenery edges with a narrow ground projection, indexed like cells. */
@@ -273,6 +275,7 @@ export function* buildWeatherObjectTops(
     const terrainPartialPlanes = terrain ? new Uint8Array(tilesPerPlane) : undefined;
     const terrainRoofCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
     const sceneryRoofCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
+    const sceneryOverhangCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
     const terrainWallCoverage = terrain ? new Uint16Array(tilesPerPlane * Scene.MAX_LEVELS) : undefined;
     const sceneryEdges = new Set<number>();
 
@@ -323,8 +326,8 @@ export function* buildWeatherObjectTops(
         }
     }
 
-    function markSceneryRoof(x: number, z: number, y: number, roofPlane: number): void {
-        if (!terrain || !sceneryRoofCoverage) return;
+    function markSceneryRoof(x: number, z: number, y: number, roofPlane: number, coverage: Uint16Array): void {
+        if (!terrain) return;
         const worldX = (x + 0.5) * CELL, worldZ = (z + 0.5) * CELL;
         const tileX = Math.floor(worldX), tileZ = Math.floor(worldZ);
         const fX = worldX - tileX, fZ = worldZ - tileZ;
@@ -336,12 +339,13 @@ export function* buildWeatherObjectTops(
             const near = heights[sx][sz] + (heights[sx + 1][sz] - heights[sx][sz]) * fX;
             const far = heights[sx][sz + 1] + (heights[sx + 1][sz + 1] - heights[sx][sz + 1]) * fX;
             if ((near + (far - near) * fZ) / MODEL_UNITS_PER_TILE - y < 0.40) continue;
-            sceneryRoofCoverage[plane * tilesPerPlane + tileZ * tileSpan + tileX] |= bit;
+            coverage[plane * tilesPerPlane + tileZ * tileSpan + tileX] |= bit;
         }
     }
 
     function drawFace(ax: number, ay: number, az: number, bx: number, by: number, bz: number,
-        cx: number, cy: number, cz: number, water: boolean, cap = 1, canopy = false, roofPlane = -1): boolean {
+        cx: number, cy: number, cz: number, water: boolean, cap = 1, canopy = false, roofPlane = -1,
+        roofCoverage?: Uint16Array): boolean {
         const abX = bx - ax, abZ = bz - az;
         const acX = cx - ax, acZ = cz - az;
         const projectedArea = abX * acZ - abZ * acX;
@@ -349,6 +353,7 @@ export function* buildWeatherObjectTops(
         const gradientX = ((by - ay) * acZ - (cy - ay) * abZ) / projectedArea;
         const gradientZ = (abX * (cy - ay) - acX * (by - ay)) / projectedArea;
         const grade = Math.hypot(gradientX, gradientZ);
+        const castsCover = roofCoverage && roofPlane >= 0 && (roofCoverage === sceneryRoofCoverage || grade <= 1);
         // Model Y is negative up. Positive X/Z area means the normal points up.
         // Foliage cards can be double-sided. Vertical cards hold almost no snow.
         if (canopy && (cap < 0.08 || grade > 2.9)) return false;
@@ -380,7 +385,7 @@ export function* buildWeatherObjectTops(
                 }
                 covered = true;
                 const y = ay + gradientX * sampleX + gradientZ * sampleZ;
-                if (centerHit && roofPlane >= 0) markSceneryRoof(x, z, y, roofPlane);
+                if (centerHit && castsCover) markSceneryRoof(x, z, y, roofPlane, roofCoverage);
                 const cell = z * width + x, i = cell * 4;
                 // A tiny feature near the ray can feather into adjacent samples, but an
                 // intersected face owns the column ahead of any extrapolated plane.
@@ -504,10 +509,12 @@ export function* buildWeatherObjectTops(
             if (!water && !cutout && !canopy && wallPlane >= 0 && wallPlane < Scene.MAX_LEVELS) {
                 markWallSlice(wallPlane, wallSlice, ax, ay, az, bx, by, bz, cx, cy, cz);
             }
-            // SceneLocs marks roof model types as double-sided so the underside renders.
-            const roofPlane = terrain && loc.doubleSided && !water && !cutout && !canopy
-                ? Math.min(wallPlane, terrain.scene.levels - 1) : -1;
-            drawFace(ax, ay, az, bx, by, bz, cx, cy, cz, water, exposure, canopy && !water, roofPlane);
+            // SceneLocs marks roof types as double-sided. Other opaque upper-plane
+            // geometry such as decks only covers the floors below its own plane.
+            const roofPlane = terrain ? Math.min(wallPlane, terrain.scene.levels - 1) - (loc.doubleSided ? 0 : 1) : -1;
+            const roofCoverage = water || cutout || canopy ? undefined
+                : loc.doubleSided ? sceneryRoofCoverage : sceneryOverhangCoverage;
+            drawFace(ax, ay, az, bx, by, bz, cx, cy, cz, water, exposure, canopy && !water, roofPlane, roofCoverage);
         }
         yield;
     }
@@ -527,6 +534,6 @@ export function* buildWeatherObjectTops(
         output++;
     }
     return { width, cells, samples, terrainWaterTiles, terrainSurfacePlanes, terrainPartialPlanes, terrainRoofCoverage,
-        sceneryRoofCoverage, terrainWallCoverage,
+        sceneryRoofCoverage, sceneryOverhangCoverage, terrainWallCoverage,
         sceneryEdges: sceneryEdges.size ? Uint32Array.from(sceneryEdges) : undefined };
 }

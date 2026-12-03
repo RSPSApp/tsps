@@ -21,8 +21,7 @@ export const WEATHER_GROUND_SIZE = 96;
 export const WEATHER_GROUND_PLANES = Scene.MAX_LEVELS;
 export const WEATHER_DEPOSITION_LAYER = WEATHER_GROUND_SIZE * WEATHER_GROUND_PLANES;
 export const WEATHER_SHELTER_MASK_LAYER = WEATHER_DEPOSITION_LAYER + WEATHER_GROUND_SIZE;
-export const WEATHER_HARD_SHELTER_LAYER = WEATHER_SHELTER_MASK_LAYER + WEATHER_GROUND_SIZE;
-export const WEATHER_GROUND_HEIGHT = WEATHER_HARD_SHELTER_LAYER + WEATHER_GROUND_SIZE;
+export const WEATHER_GROUND_HEIGHT = WEATHER_SHELTER_MASK_LAYER + WEATHER_GROUND_SIZE;
 export const WEATHER_SURFACE_RESOLUTION = 4;
 export const WEATHER_SURFACE_SIZE = WEATHER_GROUND_SIZE * WEATHER_SURFACE_RESOLUTION;
 export const WEATHER_TRACK_RESOLUTION = 8;
@@ -61,7 +60,6 @@ const MAX_PLANE = 3;
 const PLANE_COUNT = MAX_PLANE + 1;
 const DEPOSITION_DATA_OFFSET = WEATHER_DEPOSITION_LAYER * WEATHER_GROUND_SIZE * 4;
 const SHELTER_MASK_OFFSET = WEATHER_SHELTER_MASK_LAYER * WEATHER_GROUND_SIZE * 4;
-const HARD_SHELTER_OFFSET = WEATHER_HARD_SHELTER_LAYER * WEATHER_GROUND_SIZE * 4;
 const GROUND_PLANE_MASK = (1 << WEATHER_GROUND_PLANES) - 1;
 const UNKNOWN_DEPOSITION = 255;
 const NO_PERIODS: readonly GroundWeatherPeriod[] = [];
@@ -264,7 +262,7 @@ function groundRegion(x: number, z: number, span: number): GroundRegion {
 
 /** Weather on exposed terrain, with local accumulation and tracks that survive map streaming. */
 export class WeatherGround {
-    /** Height corners for each source plane, deposition, then roof and hard shelter footprints. */
+    /** Height corners for each source plane, deposition, then roof footprints. */
     readonly data = new Float32Array(WEATHER_GROUND_SIZE * WEATHER_GROUND_HEIGHT * 4).fill(WEATHER_INVALID_GROUND_HEIGHT);
     readonly shelter = new WeatherShelterField(WEATHER_GROUND_SIZE, WEATHER_GROUND_PLANES);
     private readonly walls = new Uint16Array(WEATHER_GROUND_SIZE ** 2 * WEATHER_GROUND_PLANES);
@@ -409,7 +407,6 @@ export class WeatherGround {
             const visible = this.rebuild(renderer, weather, now, scope);
             this.shelter.update({ data: this.data, walls: this.walls, deposits: DEPOSITION_DATA_OFFSET,
                 roofs: SHELTER_MASK_OFFSET, originX, originZ });
-            this.data.set(this.shelter.hard, HARD_SHELTER_OFFSET);
             this.sandActive ||= this.objectTopsActive && this.objectSand >= MIN_COVERAGE;
             this.refreshTrackTiles(visible, now);
             this.hasWeather ||= this.objectTopsActive && objectsHaveWeather;
@@ -656,6 +653,8 @@ export class WeatherGround {
         const surfaces = tops?.terrainSurfacePlanes?.[local];
         const tilesPerPlane = map.getLocalTileSpan() ** 2;
         const physicalRoofs = tops?.terrainRoofCoverage;
+        const sceneryRoofs = tops?.sceneryRoofCoverage;
+        const hasRoofGeometry = physicalRoofs !== undefined && sceneryRoofs !== undefined;
         const partial = tops?.terrainPartialPlanes?.[local] ?? 0;
         const nonBlocking = surfaces === undefined ? partial : partial | ~surfaces;
         let upperRoof = 0, sheltered = 0, exposed = 0, indoors = 0;
@@ -669,13 +668,15 @@ export class WeatherGround {
             const material = this.material(map, plane, x, z, overlay);
             if ((material === HdGroundMaterial.NONE && surfaces === undefined) || material === HdGroundMaterial.CARPET) continue;
             if (this.isWater(renderer, overlay) && !tops?.terrainWaterTiles[index]) continue;
-            // A flag on a higher plane belongs to its own floor. It cannot establish
-            // shelter here without an actual ceiling over this ground.
             const flag = map.getTileRenderFlag?.(plane, x, z)
                 ?? map.tileRenderFlags?.[plane]?.[x + map.borderSize]?.[z + map.borderSize] ?? 0;
-            const flagged = physicalRoofs ? (flag & TILE_FLAG_UNDER_ROOF) !== 0 : isRoofedTile(map, x, z, plane, nonBlocking);
-            const meshCover = upperRoof | (tops?.sceneryRoofCoverage?.[index] ?? 0);
-            const cover = meshCover || (flagged ? WEATHER_FULL_SHELTER : 0);
+            const flagged = hasRoofGeometry ? (flag & TILE_FLAG_UNDER_ROOF) !== 0 : isRoofedTile(map, x, z, plane, nonBlocking);
+            // Roof visibility can also flag an open platform. With geometry loaded,
+            // the flag only corroborates a ceiling. Raised decks shade the floor as eaves.
+            const ceiling = upperRoof | (sceneryRoofs?.[index] ?? 0);
+            const overhang = tops?.sceneryOverhangCoverage?.[index] ?? 0;
+            const fallback = !hasRoofGeometry && flagged && (ceiling | overhang) === 0 ? WEATHER_FULL_SHELTER : 0;
+            const cover = ceiling | overhang | fallback;
             this.writeHeights(map, tile, plane, x, z);
             // A partial storey can be entirely in the footprint of another partial storey.
             const footprint = physicalRoofs?.[index] || WEATHER_FULL_SHELTER;
@@ -685,7 +686,7 @@ export class WeatherGround {
             sheltered |= bit;
             // Partial projections include eaves and exposed corners even on a tile
             // flagged for roof visibility. Let walls and outdoor access split them.
-            if (flagged && cover === WEATHER_FULL_SHELTER) indoors |= bit;
+            if (flagged && (ceiling | fallback) === WEATHER_FULL_SHELTER) indoors |= bit;
         }
         // The two deposit permission bits are followed by covered and indoor plane masks.
         this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 2] += (sheltered | (indoors << WEATHER_GROUND_PLANES)) << 2;

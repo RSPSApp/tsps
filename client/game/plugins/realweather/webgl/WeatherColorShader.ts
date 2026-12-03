@@ -4,7 +4,7 @@ import { AIR_FOG_GLSL } from "../WeatherFogOptics";
 import { WEATHER_CLIMATE_RADIUS, WEATHER_CLIMATE_SIZE, WeatherClimateMode } from "../WeatherClimateMask";
 import { WEATHER_DEPOSITION_LAYER, WEATHER_GROUND_PLANES, WEATHER_GROUND_SIZE,
     WEATHER_INVALID_GROUND_HEIGHT, WEATHER_LAND_COVERAGE, WEATHER_MAX_SNOW_DEPTH,
-    WEATHER_HARD_SHELTER_LAYER, WEATHER_SURFACE_SIZE } from "../WeatherGround";
+    WEATHER_SURFACE_SIZE } from "../WeatherGround";
 import { WEATHER_GROUND_MIST_GLSL } from "./WeatherGroundMistShader";
 import { WEATHER_SKY_GLSL } from "./WeatherSkyShader";
 
@@ -321,20 +321,15 @@ float supportedSnow(vec2 uv) {
     return snow / max(total, 0.0001);
 }
 
-// The filtered field joins open ground and eaves. The mask keeps proven interiors dry.
-vec2 roofExposureAt(ivec2 tile, vec2 grid, vec2 world, int floorPlane, int sheltered, bool driftActive) {
-    if ((sheltered & (1 << floorPlane)) != 0) {
-        int size = ${WEATHER_SHELTER_RESOLUTION};
-        ivec2 cell = ivec2(fract(grid) * float(size));
-        int hard = int(texelFetch(u_groundMap, tile + ivec2(0, ${WEATHER_HARD_SHELTER_LAYER}), 0)[floorPlane]);
-        if ((hard & (1 << (cell.y * size + cell.x))) != 0) return vec2(0.0);
-    }
+// Dry cells have zero exposure at all four corners of the filtered field.
+vec2 roofExposureAt(vec2 grid, vec2 world, int floorPlane, bool driftActive) {
     vec2 uv = (grid * ${WEATHER_SHELTER_RESOLUTION}.0 + 0.5) / ${WEATHER_SURFACE_SIZE}.0;
     float field = textureLod(u_shelter, uv, 0.0)[floorPlane];
     if (field >= 0.998) return vec2(1.0);
+    if (field < 0.001) return vec2(0.0);
     float distance = (field * 2.0 - 1.0) * ${WEATHER_DRIFT_REACH}.0;
     float wet = smoothstep(-0.2, 0.45, distance);
-    if (!driftActive || field < 0.001) return vec2(0.0, wet);
+    if (!driftActive) return vec2(0.0, wet);
     float drift = mix(noise(world * 0.32 + 17.0), noise(world * 1.17 - 13.0), 0.28);
     float shoulder = mix(-0.87, 1.0, smoothstep(0.19, 0.81, drift));
     return vec2(smoothstep(shoulder - 0.24, shoulder + 0.49, distance), wet);
@@ -356,7 +351,6 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
     int floorFlags = int(deposition.w);
     int exposedPlanes = floorFlags & ((1 << ${WEATHER_GROUND_PLANES}) - 1);
     int sheltered = (surfaceFlags >> 2) & ((1 << ${WEATHER_GROUND_PLANES}) - 1);
-    int eaves = sheltered & ~(surfaceFlags >> (2 + ${WEATHER_GROUND_PLANES}));
     int available = exposedPlanes | sheltered;
     int floorPlane = 0;
     vec4 tile = vec4(${WEATHER_INVALID_GROUND_HEIGHT}.0);
@@ -370,14 +364,12 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
         local = agreement;
         floorPlane = plane;
     }
-    if (((exposedPlanes | eaves) & (1 << floorPlane)) == 0) local = 0.0;
     int heightLayer = floorPlane * ${WEATHER_GROUND_SIZE};
     vec2 shelter = vec2(1.0);
     if (local > 0.0001) {
         bool driftActive = (snowAllowed && u_ground.w > 0.0 && (cover.g > 0.0 || atlasEdge < 6.0))
             || ((surfaceFlags & 2) != 0 && cover.a * 255.0 > ${WEATHER_LAND_COVERAGE}.0);
-        shelter = roofExposureAt(tileCoord, grid, world.xz, floorPlane, sheltered, driftActive);
-        if (max(shelter.x, shelter.y) <= 0.0001) local = 0.0;
+        shelter = roofExposureAt(grid, world.xz, floorPlane, driftActive);
     }
     vec4 objects = objectAgreement(grid, world.y);
     float water = smoothstep(0.18, 0.85, objects.y);
@@ -388,7 +380,7 @@ vec3 groundColor(vec3 original, vec3 world, vec3 offset, float eyeDistance, ivec
         original = max(original + reflection * wave, vec3(0.0));
     }
     float terrain = local * (1.0 - min(1.0, objects.y * 1.4));
-    if (terrain < 0.0001 && objects.x < 0.0001) return original;
+    if (terrain * max(shelter.x, shelter.y) < 0.0001 && objects.x < 0.0001) return original;
     vec3 sceneNormal = renderedNormal(pixel, offset);
     float exposed = objects.x * smoothstep(0.43, 0.78, -sceneNormal.y);
     terrain *= smoothstep(0.16, 0.39, -sceneNormal.y);

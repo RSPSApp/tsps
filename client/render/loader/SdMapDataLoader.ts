@@ -2546,6 +2546,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             ...(weatherObjectTops?.terrainPartialPlanes ? [weatherObjectTops.terrainPartialPlanes.buffer] : []),
             ...(weatherObjectTops?.terrainRoofCoverage ? [weatherObjectTops.terrainRoofCoverage.buffer] : []),
             ...(weatherObjectTops?.sceneryRoofCoverage ? [weatherObjectTops.sceneryRoofCoverage.buffer] : []),
+            ...(weatherObjectTops?.sceneryOverhangCoverage ? [weatherObjectTops.sceneryOverhangCoverage.buffer] : []),
             ...(weatherObjectTops?.terrainWallCoverage ? [weatherObjectTops.terrainWallCoverage.buffer] : []),
             ...scene.tileRenderFlags.flat().map((buf) => buf.buffer),
             ...scene.tileOverlays.flat().map((buf) => buf.buffer),

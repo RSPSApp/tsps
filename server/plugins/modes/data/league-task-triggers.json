@@ -551,6 +551,9 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},
+    "travel-between-your-spirit-trees": {"kind": "deed", "event": "spirit-trees:travelled", "where": {"planted": true, "fromPlanted": true}, "count": 1},
+    "inferior-demonslaying": {"kind": "kill-any-with", "spells": ["inferior demonbane"], "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
     "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
     "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
@@ -843,6 +846,8 @@
     "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
     "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
     "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
+    "enter-level-3-of-the-chasm-of-fire": {"kind": "deed", "event": "chasm-of-fire:floor-entered", "where": {"plane": 0}, "count": 1},
+    "offend-some-bandits": {"kind": "deed", "event": "bandit:offended", "count": 1},
     "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"}
   }
 }

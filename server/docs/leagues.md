@@ -2219,6 +2219,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - Altars: BoneAltars' `bone-altars:offered` { player, itemId, site, burners } per bone offered; site is the
     data altar's loc ("chaosaltar", the Western Chaos Temple) or a house altar's buildable ("GILDED_ALTAR", with
     `atLeast` 2 burners for the dagannoth bone).
+- **Leagues IV and V rows over existing kinds** (overlay): tasks another league already maps under the same
+  deed (boss counts, moons, outfits, STASH units, TzHaar-Ket-Rak) and plain skill, equip, kill and building
+  tasks; plus `mahogany-homes:completed` { player, tier, completed } as a contract is handed in (rsprox rec
+  1863 ticks 5028, 5295) and `dairy-cow:milked` { player } on a bucket filled (rec 1718 tick 2211).
 - **Morytania and Desert deeds**, from their content's events:
   - The Sorceress's Garden: `sorceress-garden:picked` { player, season } on a sq'irk picked, `where` season;
     `sorceress-garden:juice-handed-in` { player, season, amount } on a glass given to Osman or Selim. The winter

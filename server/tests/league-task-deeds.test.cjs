@@ -3484,3 +3484,16 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
+
+test("past leagues' deed rows: Mahogany Homes contracts by tier and total, a milked cow", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("mahogany-homes:completed", { player: f.player, tier: "Adept", completed: 50 });
+    PM.emitCustomEvent("dairy-cow:milked", { player: f.player });
+    for (const id of ["complete-a-mahogany-homes-adept-contract", "complete-50-mahogany-homes-contracts", "milk-a-cow"]) {
+      assert.equal(done(f, id), true, `league ${type} ${id}`);
+    }
+    assert.equal(done(f, "complete-a-mahogany-homes-expert-contract"), false);
+  }
+});

@@ -2,10 +2,10 @@
 quest: Garden of Tranquillity
 key: garden_of_tranquillity
 status: in-progress
-tested:
+tested: 2026-12-03
 tester: agent
 model: claude-opus-5-5
-commit:
+commit: 54dd0b63d
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -85,6 +85,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   (32-38 minutes in, on the farming clock).
 - **Empty rosebush:** recorded with the seeds held and the ring back after permission; the server
   checks held seeds, which the recording can't tell apart from the ring rule.
+- **Rosebush wording:** the Wiki transcript swaps red and pink in the Take-seed lines; the server
+  names each bush's own colour, as the recording does (ticks 2719-2732).
 - **Hidden loc ops** in both cutscenes: no server packet exists yet (issue #590); NPC and item ops are
   hidden.
 
@@ -92,10 +94,59 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
 
 - **fixed** op1 on the grown White Tree went to raking (the base id's op1), so fruit couldn't be
   picked by clicking.
+- **fixed** (self-review) a logout mid-planting lost the seeds or sapling; Take-seed granted Brother
+  Althric's permission before his Charm talk; a Big-push across the Lum or Falador's gate faded once
+  per remaining tile and pulled the player back; a trolley lost just before it was set down still
+  loaded the statue; Place with a full pack, or a logout just after, lost the trolley.
+- **fixed** (playthrough) Brother Althric's "Can I have some rosebush seeds, please?" with the ring
+  worn played Kragen's snowdrop hand-over; live refuses and ends (2552-2553), and 977 goes to 1 on
+  his "Nonsense..." (2560).
+- **fixed** (playthrough) the Queen gave the trolley only from stage 40; live gave it at stage 10
+  (159). Without the List her menu was "Can I have another list?" and Goodbye; live shows it with
+  her three usual options (6191).
+- **fixed** (playthrough) Place refused beside the east tile of the 2x1 Saradomin plinth, where live
+  placed it (6848).
+- **fixed** (playthrough) the gardeners' own four options (look after crops, advice, sell, that's
+  all) closed the talk; they now play the gardener's Farming talk. Lyra's two orchid stacks into
+  one free slot lost one; hand-overs now go to the ground when the pack is full.
+- **fixed** (playthrough, osrsreboxed-db#184) Elstan's and Lyra's condition-first options showed
+  their condition as the option text; the deal menus' Charm refusals went back one menu too far
+  (live shows the deal menu again: 908, 1316, 1755); Lyra's "Whatever you've done..." and
+  "*Yawn*..." lacked the player's line; King Roald's "Not really." sat under his first option and
+  "I thought you were going." ended the wrong branch (7733-7736, 7807-7812).
+- **fixed** (playthrough) the Queen's unfinished-patch lines named every unfinished patch in each
+  line ("the the white rosebush, ..."); live names one per line, in a fixed order (6880-6897).
+  Loading a save from before this branch reset fully grown roses; only the old picked-seeds marker
+  (4) resets now.
+- **fixed** (playthrough) "One suggests you learn a little patience" also played when everything was
+  done; live skips it then (7689-7690). The quest scroll now has live's lines and model (8032).
+  Skipping time with `agent:advance-time` now brings the crop reminders due.
 
 ## Runs
 
-None yet on this branch.
+Newest first. A rerun adds an entry; it never rewrites an older one.
+
+### 2026-12-03 · agent · claude-opus-5-5
+
+- **Start:** fresh account at Varrock Palace; setup aids before the start: Creature of
+  Fenkenstrain completed, Farming 25, tools, seeds, teleport tabs and a games necklace; HP 40 set
+  before the quest. Agility 35 set afterwards for the trellis. Tested 54dd0b63d with the stage
+  gating of b7e018b60.
+- **Route:** Ellamaria (0 → 10); the Wise Old Man's test failed once (→ 30) and passed on the
+  retake (→ 40); Elstan, Lyra, Kragen, Dantaera and the White Tree shoot; the ring down the
+  Edgeville well, Brother Althric and the rose seeds, the ring fished back; Bernald's vines with
+  the plain and strong cures; every palace patch raked and planted, the pots composted, the White
+  Tree planted; the king statue over the Lum and the statue of Saradomin (Falador scene) out of
+  the north gate, both placed; Ellamaria (→ 50), King Roald, the finale (→ 60).
+- **Result:** 2 quest points and 5,000 Farming XP once; the acorn, apple tree seed, 5 guam seeds,
+  compost potion(4) and the activated ring. Stage 60 and the rewards kept over a relog and in the
+  saved profile. Post-quest Ellamaria and Roald, the White Tree fruit and the trellis both ways
+  work. Recovery: the List and trolley reissued after Destroy; a logout mid-haul resets the
+  statue; an unplaced statue is taken back; the ring fished up with a full pack lands on the
+  ground. The bugs it found are under Findings, fixed since.
+- **Not checked:** the Falador scene on video (the clip started after it); the statue of
+  Saradomin's recapture; the trolley with a full pack; the Quest Helper overlay; cutscene lines'
+  pacing (the agent tool doesn't see them).
 
 <!--
 Copy this folder to docs/quests/<key with - for _>/ and fill it in, then run

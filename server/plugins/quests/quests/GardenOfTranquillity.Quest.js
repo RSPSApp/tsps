@@ -59,6 +59,8 @@
  * Tranquillity); stage values from RuneLite quest-helper and cache script 7856;
  * ids from the cache gamevals.
  */
+const Gardeners = require("../../skills/farming/Gardeners.Farming.js");
+
 module.exports = function registerGardenOfTranquillityQuest(api) {
   const {
     Animation,
@@ -1028,7 +1030,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // Elstan.
       case "PJG3SE": return !wearingCharosA(player);
       case "FE6n_t": return wearingCharosA(player);
-      case "XHGLQ6": return held(player, MARIGOLDS);
+      case "XHGLQ6": case "kCvVHW": return held(player, MARIGOLDS);
       case "tv25x9": return !marigoldReady(player);
       case "SMBSOR": return marigoldReady(player);
       case "n0vCAB": return false;
@@ -1040,6 +1042,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "8f8ovQ": return !wearingCharosA(player);
       case "XaqLma": return wearingCharosA(player);
       case "ofpllR": return timerOf(player, "lyra") > 0 && !onionsGrown(player);
+      // "Can I have some more orchid seeds?" while neither kind is held nor planted (Wiki, Lyra's later talk).
+      case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && !held(player, ORCHID_PINK_SEED) && !held(player, ORCHID_YELLOW_SEED)
+        && vget(player, VARBIT_ORCHID_PINK) < 4 && vget(player, VARBIT_ORCHID_YELLOW) < 4;
       case "gwlRoy": return onionsGrown(player);
       case "Y4dNZC": return inventory.isFull();
       case "NCs4Fo": return !inventory.isFull();
@@ -1187,7 +1192,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (current === STAGE_SENT_TO_WOM) quest.setStage(player, STAGE_RING_WANTED);
         return;
       case "PZVJvu":
-        if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
+        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
         vset(player, VARBIT_DANTAERA, 2);
         return;
       case "yb-ee9":
@@ -1202,6 +1207,21 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleDialogueChoice(choice) {
     const { player, npcId, option } = choice;
     const text = String(option ?? "").toLowerCase();
+    // The gardeners' own four options: the Wiki gives them no lines here, as they are the gardener's ordinary
+    // Farming talk, so it answers them (protection, the advice, the Farming Supplies shop).
+    if (GARDENER_NPC_IDS.has(npcId) && GARDENER_OWN_OPTIONS.has(String(option))) {
+      choice.end = true;
+      const npc = choice.npc;
+      if (!npc) return;
+      if (String(option) === GARDENER_DONE) {
+        Gardeners.play(player, npc, choice.definition, [{ player: GARDENER_DONE }]);
+        return;
+      }
+      const name = choice.definition?.getName?.() ?? npc?.getDefinition?.()?.getName?.() ?? "";
+      const own = Gardeners.menu(name)[0].options.find((entry) => entry.text === option);
+      if (own) Gardeners.play(player, npc, choice.definition, own.steps);
+      return;
+    }
     // With the ring worn, "Can I have some rosebush seeds, please?" is the same as without it (the Wiki's lost "same
     // as above"): the question, his refusal, and the talk ends (recording ticks 2552-2553).
     if (npcId === BROTHER_ALTHRIC_NPC_ID && text === "can i have some rosebush seeds, please?" && vget(player, VARBIT_ALTHRIC) < 1) {
@@ -1239,20 +1259,38 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
   }
 
+  const GARDENER_DONE = "That's all, thanks.";
+  const GARDENER_OWN_OPTIONS = new Set([Gardeners.LOOK_AFTER, Gardeners.ADVICE, Gardeners.SELL, GARDENER_DONE]);
+
+  /** A hand-over: what doesn't fit goes to the ground, so nothing is lost (Lyra's two stacks into one free slot). */
+  const give = (player, id, amount) => player.getInventory().forceAdd(player, new Item(id, amount));
+
   const PLANT_NAME_LINE = /\[plant name\]/;
+  /** The Queen's unfinished-patch lines, first to ninth (the Wiki's conditions count them). */
+  const UNFINISHED_LEADS = ["I see that", "Also,", "Thirdly,", "Oh look,", "To add to that,", "And what a surprise,",
+    "Oh you are doing so well,", "To add insult to injury,", "And finally,"];
+  /** The order and names live gives the unfinished patches in (recording ticks 6880-6897); true when plural. */
+  const UNFINISHED_ORDER = [
+    ["delphinium", "delphiniums", true], ["pink_orchid", "pink orchids", true], ["yellow_orchid", "yellow orchids", true],
+    ["snowdrop", "snowdrops", true], ["vine", "Burthorpe Vine", false], ["white_rose", "white rosebush", false],
+    ["pink_rose", "pink rosebush", false], ["red_rose", "red rosebush", false], ["white_tree", "White Tree", false],
+  ];
   const ALTHRIC_NONSENSE = "Nonsense, you reek of this evil power!";
+  const PATIENCE_LINE = "One suggests you learn a little patience.";
 
   /** Fills the wiki's bracketed blanks with the player's actual state. */
   function fillPlaceholders(player, raw) {
     let text = String(raw ?? "");
     if (PLANT_NAME_LINE.test(text)) {
-      const names = unfinishedPatches(player).map((patch) => patch.label);
-      const label = names.length <= 1
-        ? (names[0] ?? "the plants")
-        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-      text = text
-        .replace(PLANT_NAME_LINE, label)
-        .replace(/\[hasn't\/haven't\]/, names.length <= 1 ? "hasn't" : "haven't");
+      // One unfinished patch per line, the nth line naming the nth in live's order (recording ticks 6880-7439).
+      const ordinal = UNFINISHED_LEADS.findIndex((lead) => text.startsWith(lead));
+      const unfinished = new Set(unfinishedPatches(player).map((patch) => patch.key));
+      const named = UNFINISHED_ORDER.filter(([key]) => unfinished.has(key))[Math.max(0, ordinal)];
+      if (named) {
+        text = text
+          .replace(PLANT_NAME_LINE, named[1])
+          .replace(/\[hasn't\/haven't\]/, named[2] ? "haven't" : "hasn't");
+      }
     }
     if (text.includes("[3-4] seeds")) text = text.replace("[3-4]", "4");
     if (text.includes("[grapevine/delphinium/snowdrop/[white/red/yellow] rosebush/white tree]")) {
@@ -1275,6 +1313,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    // The Wiki writes the Queen's "One suggests you learn a little patience" outside its conditions; live says it only
+    // while something is unfinished (tick 6897) and goes from "One finds that hard to believe" to "Oh yes" once
+    // everything is grown and placed (7690).
+    if (String(event.text).startsWith(PATIENCE_LINE) && unfinishedPatches(event.player).length === 0 && statuesPlaced(event.player)) {
+      event.skip = true;
+      return;
+    }
     // Brother Althric's varbit goes to 1 as his Charm answer shows (recording tick 2560).
     if (event.npcId === BROTHER_ALTHRIC_NPC_ID && String(event.text).startsWith(ALTHRIC_NONSENSE) && vget(event.player, VARBIT_ALTHRIC) < 1) {
       vset(event.player, VARBIT_ALTHRIC, 1);
@@ -1396,46 +1441,46 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "m-VVpe":
         event.handled = true;
         if (stage(player) === 0) startQuest(player);
-        if (!hasList(player)) player.getInventory().adds(LIST, 1);
+        if (!hasList(player)) give(player, LIST, 1);
         return;
       case "uPDn0-": case "tvi1Yf":
         event.handled = true;
-        if (!hasList(player)) player.getInventory().adds(LIST, 1);
+        if (!hasList(player)) give(player, LIST, 1);
         return;
       case "16ihMw":
         event.handled = true;
-        if (!held(player, TROLLEY)) player.getInventory().adds(TROLLEY, 1);
+        if (!held(player, TROLLEY)) give(player, TROLLEY, 1);
         setFlag(player, "trolley", true);
         return;
       case "StZldH": case "jkEsoU":
         event.handled = true;
-        player.getInventory().adds(DELPHINIUM_SEED, 4);
+        give(player, DELPHINIUM_SEED, 4);
         if (held(player, MARIGOLDS)) player.getInventory().deleteNumber(MARIGOLDS, 1);
         vset(player, VARBIT_ELSTAN, 4);
         return;
       case "Raq_4r":
         event.handled = true;
-        player.getInventory().adds(DELPHINIUM_SEED, 4);
+        give(player, DELPHINIUM_SEED, 4);
         return;
-      case "_FjB0S": case "8xsMcL":
+      case "_FjB0S": case "8xsMcL": case "4ywXs4":
         event.handled = true;
-        player.getInventory().adds(ORCHID_PINK_SEED, 3);
-        player.getInventory().adds(ORCHID_YELLOW_SEED, 3);
+        give(player, ORCHID_PINK_SEED, 3);
+        give(player, ORCHID_YELLOW_SEED, 3);
         vset(player, VARBIT_LYRA, 3);
         return;
       case "b3RCCp": case "G67zgV":
         event.handled = true;
-        player.getInventory().adds(SNOWDROP_SEED, 4);
+        give(player, SNOWDROP_SEED, 4);
         vset(player, VARBIT_KRAGEN, 3);
         return;
       case "i06M8V": case "WFJQ9O":
         event.handled = true;
-        player.getInventory().adds(VINE_SEED, 4);
+        give(player, VINE_SEED, 4);
         vset(player, VARBIT_BERNALD, 5);
         return;
       case "qr_hUI": // after GsLa9l, which sets varbit 976
         event.handled = true;
-        if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
+        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
         return;
       case "UV3jly":
         event.handled = true; // Statues.place hands the trolley back
@@ -1518,7 +1563,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     event.handled = true;
     interaction.delete(player);
     refreshGrowth(player);
-    startTranscript(api, player, npcId, PAGE, variant);
+    startTranscript(api, player, npcId, PAGE, variant, undefined, npc ?? null);
   }
 
   function handleUseTrolleyOnStatue(event, site) {
@@ -1939,6 +1984,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (!moved) return;
     saveState(player);
     refreshGrowth(player);
+    // The reminder was timed for the old clock: due now, it comes on the next tick.
+    scheduleCropNotice(player);
     if (Array.isArray(event.handledBy)) event.handledBy.push("GardenOfTranquillity");
   }
 
@@ -2089,13 +2136,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
     xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 5000, label: "Farming" }],
-    otherRewards: [
-      "The Ring of Charos(a) (the same ring, activated)",
-      "An acorn",
-      "An apple tree seed",
-      "5 Guam seeds",
-      "Compost potion(4)",
-    ],
+    // The scroll's own lines and model (recording tick 8032); the items are an acorn, an apple tree seed, 5 guam
+    // seeds and supercompost_potion_4 (6470).
+    otherRewards: ["An Activated Ring of Charos", "A Supercompost Potion", "Some Seeds"],
+    scrollItemId: 6470,
     buildJournal,
     onReward: grantReward,
   });

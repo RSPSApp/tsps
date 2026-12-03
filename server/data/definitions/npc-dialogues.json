@@ -525377,7 +525377,7 @@
                                                             },
                                                             {
                                                               "type": "jump",
-                                                              "reference": "previous",
+                                                              "reference": "other",
                                                               "id": "rwN_dy"
                                                             }
                                                           ]
@@ -525425,7 +525425,8 @@
           "type": "choice",
           "options": [
             {
-              "text": "If the player has marigolds:",
+              "text": "I have those marigolds for you.",
+              "condition": "If the player has marigolds:",
               "steps": [
                 {
                   "player": "I have those marigolds for you."
@@ -525460,7 +525461,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "tv25x9"
+                  "id": "L1i0Z2"
                 },
                 {
                   "type": "condition",
@@ -525485,21 +525486,22 @@
                     {
                       "type": "message",
                       "text": "Elstan gives you some delphinium seeds.",
-                      "id": "sWFA0M"
+                      "id": "3FmHZQ"
                     },
                     {
                       "type": "action",
                       "action": "receive",
                       "text": "4 Delphinium seeds",
-                      "id": "jkEsoU"
+                      "id": "TrqkBK"
                     },
                     {
                       "type": "end"
                     }
                   ],
-                  "id": "SMBSOR"
+                  "id": "LrmNsG"
                 }
-              ]
+              ],
+              "id": "kCvVHW"
             },
             {
               "text": "What did I agree to do for delphinium seeds?",
@@ -525744,9 +525746,12 @@
                                                   "text": "[Charm] Whatever you've done, I'm sure you had just cause.",
                                                   "steps": [
                                                     {
+                                                      "player": "Whatever you've done, I'm sure you had just cause."
+                                                    },
+                                                    {
                                                       "type": "line",
                                                       "speaker": "Lyra",
-                                                      "text": "You say this, but you know nothing of my crimes. I cannot tell you all, but this much I will say – that being allowed to exist in this land is a privilege that must be paid for, and the cost is dear.",
+                                                      "text": "You say this, but you know nothing of my crimes. I cannot tell you all, but this much I will say - that being allowed to exist in this land is a privilege that must be paid for, and the cost is dear.",
                                                       "speaker_ids": [
                                                         2666
                                                       ]
@@ -525757,6 +525762,9 @@
                                                         {
                                                           "text": "*Yawn* Could you get to the point please?",
                                                           "steps": [
+                                                            {
+                                                              "player": "*Yawn* Could you get to the point please?"
+                                                            },
                                                             {
                                                               "type": "line",
                                                               "speaker": "Lyra",
@@ -525901,7 +525909,7 @@
                                                                                     },
                                                                                     {
                                                                                       "type": "jump",
-                                                                                      "reference": "previous",
+                                                                                      "reference": "other",
                                                                                       "id": "9mj98Y"
                                                                                     }
                                                                                   ]
@@ -526098,7 +526106,8 @@
           "type": "choice",
           "options": [
             {
-              "text": "If the player lost the seeds:",
+              "text": "Can I have some more orchid seeds?",
+              "condition": "If the player lost the seeds:",
               "steps": [
                 {
                   "player": "Can I have some more orchid seeds?"
@@ -526119,7 +526128,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "DCxr1x"
+                  "id": "8BRNc0"
                 },
                 {
                   "type": "condition",
@@ -526128,18 +526137,19 @@
                     {
                       "type": "message",
                       "text": "Lyra gives you some orchid seeds.",
-                      "id": "JSfexn"
+                      "id": "hhLm4y"
                     },
                     {
                       "type": "action",
                       "action": "receive",
                       "text": "another 3 pink and 3 yellow orchid seeds",
-                      "id": "8xsMcL"
+                      "id": "4ywXs4"
                     }
                   ],
-                  "id": "pafMtZ"
+                  "id": "KZliZs"
                 }
-              ]
+              ],
+              "id": "vJTw2C"
             },
             {
               "text": "Would you look after my crops for me?"
@@ -526452,7 +526462,7 @@
                                                                     },
                                                                     {
                                                                       "type": "jump",
-                                                                      "reference": "previous",
+                                                                      "reference": "other",
                                                                       "id": "AyDx1c"
                                                                     }
                                                                   ]
@@ -529446,51 +529456,6 @@
                       ]
                     },
                     {
-                      "type": "line",
-                      "speaker": "King Roald",
-                      "text": "I thought you were going.",
-                      "speaker_ids": [
-                        1399,
-                        4163,
-                        5215,
-                        8042,
-                        11019,
-                        12621
-                      ]
-                    },
-                    {
-                      "player": "I was until you spoke to me again."
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "King Roald",
-                      "text": "I'm sorry, I'll stop speaking to you then.",
-                      "speaker_ids": [
-                        1399,
-                        4163,
-                        5215,
-                        8042,
-                        11019,
-                        12621
-                      ]
-                    },
-                    {
-                      "player": "See you around."
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "King Roald",
-                      "text": "Yes, see you later.",
-                      "speaker_ids": [
-                        1399,
-                        4163,
-                        5215,
-                        8042,
-                        11019,
-                        12621
-                      ]
-                    },
-                    {
                       "type": "end"
                     }
                   ],
@@ -529555,6 +529520,51 @@
                                       ]
                                     },
                                     {
+                                      "type": "line",
+                                      "speaker": "King Roald",
+                                      "text": "I thought you were going.",
+                                      "speaker_ids": [
+                                        1399,
+                                        4163,
+                                        5215,
+                                        8042,
+                                        11019,
+                                        12621
+                                      ]
+                                    },
+                                    {
+                                      "player": "I was until you spoke to me again."
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "King Roald",
+                                      "text": "I'm sorry, I'll stop speaking to you then.",
+                                      "speaker_ids": [
+                                        1399,
+                                        4163,
+                                        5215,
+                                        8042,
+                                        11019,
+                                        12621
+                                      ]
+                                    },
+                                    {
+                                      "player": "See you around."
+                                    },
+                                    {
+                                      "type": "line",
+                                      "speaker": "King Roald",
+                                      "text": "Yes, see you later.",
+                                      "speaker_ids": [
+                                        1399,
+                                        4163,
+                                        5215,
+                                        8042,
+                                        11019,
+                                        12621
+                                      ]
+                                    },
+                                    {
                                       "type": "end"
                                     }
                                   ]
@@ -529604,31 +529614,26 @@
                     }
                   ],
                   "id": "JNe-bm"
+                }
+              ]
+            },
+            {
+              "text": "Not really.",
+              "steps": [
+                {
+                  "player": "Not really."
                 },
                 {
-                  "type": "choice",
-                  "options": [
-                    {
-                      "text": "Not really.",
-                      "steps": [
-                        {
-                          "player": "Not really."
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "King Roald",
-                          "text": "You will have to excuse me then. I am very busy as I have a kingdom to run!",
-                          "speaker_ids": [
-                            1399,
-                            4163,
-                            5215,
-                            8042,
-                            11019,
-                            12621
-                          ]
-                        }
-                      ]
-                    }
+                  "type": "line",
+                  "speaker": "King Roald",
+                  "text": "You will have to excuse me then. I am very busy as I have a kingdom to run!",
+                  "speaker_ids": [
+                    1399,
+                    4163,
+                    5215,
+                    8042,
+                    11019,
+                    12621
                   ]
                 }
               ]

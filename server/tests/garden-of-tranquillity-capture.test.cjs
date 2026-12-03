@@ -1112,6 +1112,8 @@ test('picking a White Tree fruit: picking_high, 2 ticks later the spam line, far
   assert.deepEqual(f.since(picked).filter((e) => e[1] === 'sendTypedMessage').map((e) => [e[0] - picked, e[3]]), [[2, 'You pick a white fruit.']]);
   assert.deepEqual(soundsSince(f, picked), [[2, 2437, 0]]);
   assert.equal(f.amount(6469), 1);
+  assert.deepEqual(f.messages(picked), ['<col=dc143c>Well done! You have completed a medium task in the Varrock area. Your Achievement Diary has been updated.</col>'],
+    'the Varrock medium task (tick 8330)');
 });
 
 test('fishing the well, the line holding: after dum-de-dum the Wiki\'s three lines every 8 ticks (Wiki; not recorded)', async (t) => {
@@ -1300,4 +1302,137 @@ test('without the List, "Can I have another list?" leads the Queen\'s usual menu
     'What I am supposed to be getting again?', 'Will these patches need much in the way of watering?']]);
   assert.deepEqual(lines.slice(1).map((line) => line[2]), ['Can I have another list?', 'Take better care with this one.']);
   assert.equal(f.amount(6479), 1);
+});
+
+test('the gardeners\' own options in the quest talk play their Farming talk: protection, advice, the shop, goodbye', async (t) => {
+  const { ShopManager } = require('../dist/game/model/container/shop/ShopManager');
+  const { ShopDefinitionLoader } = require('../dist/game/definition/loader/impl/ShopDefinitionLoader');
+  new ShopDefinitionLoader().load();
+  ShopManager.initialize();
+  const open = ShopManager.open;
+  const shops = [];
+  ShopManager.open = function (player, shopId, ...rest) { shops.push(shopId); return open.call(this, player, shopId, ...rest); };
+  t.after(() => { ShopManager.open = open; });
+  const said = async (name, pick) => {
+    const f = fixture(t, [3055, 3304, 0]);
+    setStage(f, 40);
+    await f.clickNpc(f.npc(npcId(name), [3055, 3305, 0]), 1);
+    const lines = (await f.talk([pick])).slice(1);
+    f.step(3);
+    return lines;
+  };
+  assert.deepEqual((await said('elstan', 2)).slice(0, 2).map((line) => line[2]),
+    ['Would you look after my crops for me?', 'I might - which one were you thinking of?']);
+  const advice = await said('dantaera', 3);
+  assert.equal(advice[0][2], 'Can you give me any farming advice?');
+  assert.equal(advice[1][1], npcId('dantaera'), 'a tip');
+  assert.deepEqual((await said('elstan', 4)).map((line) => line[2]),
+    ['Can you sell me something?', 'That depends on whether I have it to sell. What is it that you\'re looking for?']);
+  assert.equal(shops.length, 1, 'Farming Supplies');
+  assert.deepEqual((await said('elstan', 5)).map((line) => line[2]), ['That\'s all, thanks.']);
+});
+
+test('the crop reminder after skipping time (agent:advance-time): due at once, it comes on the next ticks', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 968, 1);
+  g.setTimer(f.p, 'lyra', Date.now() - 60 * 1000);
+  g.scheduleCropNotice(f.p);
+  const from = f.tick();
+  advance(f, 40 * 60 * 1000);
+  f.step(3);
+  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968), 2);
+});
+
+test('a Charm refusal on Elstan\'s deal shows the deal menu again (tick 908)', async (t) => {
+  const f = fixture(t, [3055, 3304, 0]);
+  setStage(f, 40);
+  f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  await f.clickNpc(f.npc(npcId('elstan'), [3055, 3305, 0]), 1);
+  const lines = await f.talk([1, 2, 3, 2, 2, 3]);
+  const deal = ['Okay, I\'ll grow you some marigolds.', 'No, I don\'t have time to do that.',
+    '[Charm] Are you sure you don\'t just want to give me the seeds now?'];
+  const menus = lines.filter((line) => line[0] === 'options').map((line) => line[1]);
+  assert.deepEqual(menus.at(-2), deal);
+  assert.match(texts(lines).at(-1), /^Strange - there's this funny buzzing in my head/);
+  assert.deepEqual(menus.at(-1), deal, 'the same menu again');
+});
+
+test('Elstan\'s "I have those marigolds for you." only while the player has marigolds (tick 3770)', async (t) => {
+  for (const held of [true, false]) {
+    const f = fixture(t, [3055, 3304, 0]);
+    setStage(f, 40);
+    garden().vset(f.p, 967, 1);
+    if (held) f.p.getInventory().add(new core.Item(6010, 1));
+    await f.clickNpc(f.npc(npcId('elstan'), [3055, 3305, 0]), 1);
+    const [first] = await f.talk([]);
+    assert.equal(first[0], 'options');
+    assert.equal(first[1][0], held ? 'I have those marigolds for you.' : 'What did I agree to do for delphinium seeds?');
+    assert.ok(!first[1].some((text) => /^If the player/.test(text)), 'no condition text as an option');
+  }
+});
+
+test('King Roald at stage 50: "Not really." in his first menu; the quit branch ends "I thought you were going." (ticks 7733-7736, 7807-7812)', async (t) => {
+  const f = fixture(t, [3223, 3471, 0]);
+  setStage(f, 50);
+  const roald = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(roald, 1);
+  const lines = await f.talk([2]);
+  assert.deepEqual(lines.find((line) => line[0] === 'options')[1], ['Would you like to follow me for a minute?', 'Not really.']);
+  assert.deepEqual(texts(lines).slice(-2), ['Not really.', 'You will have to excuse me then. I am very busy as I have a kingdom to run!']);
+  const g = fixture(t, [3223, 3471, 0]);
+  setStage(g, 50);
+  g.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(6465, 1));
+  await g.clickNpc(g.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  assert.deepEqual(texts(await g.talk([1, 2, 1])).slice(-6), ['And I\'ve had enough of peasantry! Get out of my castle!',
+    'I thought you were going.', 'I was until you spoke to me again.', 'I\'m sorry, I\'ll stop speaking to you then.',
+    'See you around.', 'Yes, see you later.']);
+});
+
+test('with everything grown and placed the Queen goes from "hard to believe" to "Oh yes, very nice" (ticks 7689-7690)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  for (const [varbit, grown] of [[982, 7], [983, 7], [979, 7], [980, 7], [981, 7], [984, 7], [986, 7], [985, 8], [987, 7]]) g.vset(f.p, varbit, grown);
+  g.vset(f.p, 963, 2);
+  g.vset(f.p, 964, 2);
+  await f.clickNpc(f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]), 1);
+  const said = texts(await f.talk([]));
+  const at = said.findIndex((line) => line.startsWith('One finds that hard to believe.'));
+  assert.ok(at >= 0, JSON.stringify(said));
+  assert.match(said[at + 1], /^Oh yes, very nice, if a little yobbish\./);
+  assert.ok(!said.some((line) => line.startsWith('One suggests you learn a little patience.')));
+});
+
+test('the unfinished patches: one per line, in live\'s order and names (ticks 6880-6897)', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  for (const varbit of [982, 984, 979, 987]) g.vset(f.p, varbit, 7); // delphiniums, pink orchids, red rose, vine grown
+  for (const varbit of [983, 986, 980, 981, 985]) g.vset(f.p, varbit, 5);
+  g.vset(f.p, 963, 2);
+  g.vset(f.p, 964, 2);
+  await f.clickNpc(f.npc(npcId('queen_ellamaria'), [3231, 3477, 0]), 1);
+  const said = texts(await f.talk([]));
+  assert.deepEqual(said.filter((line) => /finished growing\.$/.test(line)), [
+    'I see that the yellow orchids haven\'t finished growing.',
+    'Also, the snowdrops haven\'t finished growing.',
+    'Thirdly, the white rosebush hasn\'t finished growing.',
+    'Oh look, the pink rosebush hasn\'t finished growing.',
+    'To add to that, the White Tree hasn\'t finished growing.',
+  ]);
+  assert.match(said.at(-1), /^One suggests you learn a little patience\./);
+});
+
+test('a rose grown under an older save (5-7 with no planting time) stays grown; only the picked-seeds 4 resets', async (t) => {
+  const f = fixture(t, [3231, 3478, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 979, 7);
+  g.vset(f.p, 980, 4);
+  g.refreshGrowth(f.p);
+  assert.equal(g.vget(f.p, 979), 7);
+  assert.equal(g.vget(f.p, 980), 0);
 });

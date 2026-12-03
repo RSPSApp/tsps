@@ -108,7 +108,8 @@ module.exports = function createPatches(api, g) {
         }
         continue;
       }
-      if (patch.legacyRose && value >= PLANTED) {
+      // Only 4 is that marker: main planted a rose at 5 and grew it to 7, so those stay.
+      if (patch.legacyRose && value === PLANTED) {
         g.vset(player, patch.varbit, 0);
         continue;
       }

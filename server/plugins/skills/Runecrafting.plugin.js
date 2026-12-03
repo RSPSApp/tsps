@@ -22,6 +22,7 @@ const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
@@ -1216,6 +1217,7 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    ElementalAmulets.attach(api);
     Raiments.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);

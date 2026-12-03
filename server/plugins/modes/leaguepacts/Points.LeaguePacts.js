@@ -12,7 +12,7 @@
  * - A reset task (data `resetTasks`) adds a reset after its point: talent_resets_available and the
  *   "Full Pact reset" line (237/01158, Defeat 3 unique Echo Bosses). The Hueycoatl's first kill is
  *   one (Wiki, 23 April 2026; it also sets talent_huey_pact_reset), and three come from echo bosses
- *   (Wiki): ours, the 1, 2 and 3 unique-echo-boss tasks. Each reset task pays once.
+ *   (Wiki): the 1, 2 and 3 unique-echo-boss tasks (237/01140, 01144, 01158). Each reset task pays once.
  *
  * Every login resends the tree's varps and varbits (Common.sendState). Other plugins ask
  * `league:pacts` { player } and `league:pact-effect` { player, effect } (an effect varbit's

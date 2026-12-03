@@ -3189,11 +3189,14 @@
       "at": [3392,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and animation timing (no capture; the ids, tiles and ends come from the cache's placements and 2291/2296 params)",
+      "busy": true,
+      "unverified": "the 62403 direction is uncaptured; it mirrors 62404's local capture 1002312",
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
         "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }
@@ -3204,11 +3207,13 @@
       "at": [3395,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and animation timing (no capture; the ids, tiles and ends come from the cache's placements and 2291/2296 params)",
+      "busy": true,
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
         "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }

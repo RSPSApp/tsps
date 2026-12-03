@@ -2407,6 +2407,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   `runecrafting:pouches-stitched` { player }.
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
+- **Galvek again** (overlay): Galvek killed in the Pool of Dreams "Reminisce" rematch.
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level

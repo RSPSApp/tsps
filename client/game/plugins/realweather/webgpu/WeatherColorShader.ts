@@ -2,7 +2,7 @@ import { OBJECT_TOP_RESOLUTION } from "../../../../render/loader/WeatherObjectTo
 import { AIR_FOG_WGSL } from "../WeatherFogOptics";
 import { WEATHER_DEPOSITION_LAYER, WEATHER_DISTANT_SNOW_OFFSET, WEATHER_DISTANT_SNOW_SPAN, WEATHER_GROUND_SIZE,
     WEATHER_INVALID_GROUND_HEIGHT, WEATHER_LAND_COVERAGE, WEATHER_MAX_SNOW_DEPTH, WEATHER_OBJECT_SIZE,
-    WEATHER_SHELTER_LAYER, WEATHER_SHELTER_PLANES, WEATHER_SURFACE_RESOLUTION } from "../WeatherGround";
+    WEATHER_SHELTER_LAYER, WEATHER_SHELTER_PLANES } from "../WeatherGround";
 import { WEATHER_SKY_WGSL } from "./WeatherSkyShader";
 
 export const WEATHER_COLOR_SHADER = /* wgsl */ `
@@ -349,49 +349,29 @@ fn supportedSnow(uv: vec2<f32>) -> f32 {
     return snow / max(total, 0.0001);
 }
 
-// Borrow settled snow from a continuous outdoor floor, with a half-tile falloff under cover.
-fn roofEdgeSnow(tile: vec2<i32>, f: vec2<f32>, worldY: f32, sheltered: u32) -> vec2<f32> {
-    var floorHeight = vec4<f32>(0.0);
-    var matched = 0.0;
-    for (var plane = 0; plane < ${WEATHER_SHELTER_PLANES}; plane++) {
-        if ((sheltered & (1u << u32(plane))) == 0u) { continue; }
-        let height = textureLoad(groundMap, tile + vec2<i32>(0, ${WEATHER_SHELTER_LAYER} + plane * ${WEATHER_GROUND_SIZE}), 0);
-        let agreement = terrainAgreement(height, f, worldY);
-        if (agreement > matched) { floorHeight = height; matched = agreement; }
-    }
-    if (matched <= 0.0) { return vec2<f32>(0.0); }
-    var snow = vec2<f32>(0.0);
-    for (var z = -1; z <= 1; z++) {
-        for (var x = -1; x <= 1; x++) {
-            if (x == 0 && z == 0) { continue; }
-            let other = tile + vec2<i32>(x, z);
-            if (any(other < vec2<i32>(0)) || any(other >= vec2<i32>(${WEATHER_GROUND_SIZE}))) { continue; }
-            let delta = vec2<f32>(f32(x), f32(z));
-            let joint = clamp(f - delta, vec2<f32>(0.0), vec2<f32>(1.0));
-            let edge = joint + delta;
-            let distance = length(edge - f);
-            if (distance >= 0.5) { continue; }
-            let edgeY = mix(mix(floorHeight.x, floorHeight.y, edge.x), mix(floorHeight.z, floorHeight.w, edge.x), edge.y);
-            let height = textureLoad(groundMap, other, 0);
-            var agreement = terrainAgreement(height, joint, edgeY);
-            if (agreement < 0.99) {
-                let upper = textureLoad(groundMap, other + vec2<i32>(0, ${WEATHER_GROUND_SIZE}), 0);
-                agreement = max(agreement, terrainAgreement(upper, joint, edgeY));
-            }
-            if (agreement <= 0.0) { continue; }
-            let inset = vec2<f32>(0.5 / ${WEATHER_SURFACE_RESOLUTION}.0);
-            let samplePoint = vec2<f32>(other) + clamp(joint, inset, 1.0 - inset);
-            let depth = textureSampleLevel(coverageMap, coverageSampler, samplePoint / ${WEATHER_GROUND_SIZE}.0, 0.0).g * ${WEATHER_MAX_SNOW_DEPTH}.0;
-            if (depth <= 0.0 || sceneryCoverage(samplePoint, edgeY).y > 0.18) { continue; }
-            let fade = matched * agreement * (1.0 - smoothstep(0.0, 0.5, distance));
-            if (depth * fade > snow.x * snow.y) { snow = vec2<f32>(depth, fade); }
+// Taper exposed snow toward adjoining shelter on the same floor.
+fn roofEdgeExposure(tile: vec2<i32>, f: vec2<f32>, floorHeight: vec4<f32>) -> f32 {
+    let side = select(vec2<i32>(-1), vec2<i32>(1), f >= vec2<f32>(0.5));
+    var exposure = 1.0;
+    for (var axis = 1; axis <= 3; axis++) {
+        let step = side * vec2<i32>(axis & 1, (axis >> 1u) & 1);
+        let edge = clamp(f + vec2<f32>(step), vec2<f32>(0.0), vec2<f32>(1.0));
+        let distance = length(edge - f);
+        if (distance >= 0.5) { continue; }
+        let other = tile + step;
+        if (any(other < vec2<i32>(0)) || any(other >= vec2<i32>(${WEATHER_GROUND_SIZE}))) { continue; }
+        let mask = u32(textureLoad(groundMap, other + vec2<i32>(0, ${WEATHER_DEPOSITION_LAYER}), 0).z) >> 2u;
+        if (mask == 0u) { continue; }
+        let edgeY = mix(mix(floorHeight.x, floorHeight.y, edge.x), mix(floorHeight.z, floorHeight.w, edge.x), edge.y);
+        var agreement = 0.0;
+        for (var plane = 0; plane < ${WEATHER_SHELTER_PLANES}; plane++) {
+            if ((mask & (1u << u32(plane))) == 0u) { continue; }
+            let height = textureLoad(groundMap, other + vec2<i32>(0, ${WEATHER_SHELTER_LAYER} + plane * ${WEATHER_GROUND_SIZE}), 0);
+            agreement = max(agreement, terrainAgreement(height, edge - vec2<f32>(step), edgeY));
         }
+        exposure = min(exposure, mix(1.0, smoothstep(0.0, 0.5, distance), agreement));
     }
-    return snow;
-}
-
-fn snowOpacityForDepth(depth: f32, variation: f32) -> f32 {
-    return smoothstep(0.030, 0.59, depth * variation) * mix(0.78, 1.0, smoothstep(0.22, 1.75, depth));
+    return exposure;
 }
 
 fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance: f32,
@@ -432,16 +412,16 @@ fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance:
     let sand = select(0.0, max(0.0, (cover.a * 255.0 - ${WEATHER_LAND_COVERAGE}.0) / ${255 - WEATHER_LAND_COVERAGE}.0),
         (surfaceFlags & 2u) != 0u);
     let glaze = select(0.0, weather.deposits.y, snowAllowed);
-    var roofSnow = vec2<f32>(0.0);
-    if (local < 0.99 && snowAllowed && weather.ground.w > 0.0 && surfaceFlags >= 4u && water < 0.01) {
-        roofSnow = roofEdgeSnow(tileCoord, f, world.y, surfaceFlags >> 2u);
-    }
-    if (local * max(max(cover.r, cover.g), max(sand, glaze)) < 0.002 && scenery.x < 0.002 && roofSnow.y <= 0.0) { return original; }
+    if (local * max(max(cover.r, cover.g), max(sand, glaze)) < 0.002 && scenery.x < 0.002) { return original; }
     let surfaceNormal = sceneNormal(pixel, eyePoint);
     let facing = clamp(-surfaceNormal.y, 0.0, 1.0);
     let domain = smoothstep(0.0, 6.0, atlasEdge);
+    var roofExposure = 1.0;
+    if (local > 0.0001 && snowAllowed && weather.ground.w > 0.0 && (cover.g > 0.0 || atlasEdge < 6.0)) {
+        roofExposure = roofEdgeExposure(tileCoord, f, tile);
+    }
     if (local > 0.0001 && atlasEdge < 6.0 && water < 0.01 && snowAllowed) {
-        original = distantSnow(original, world, eyePoint, pixel, 1.0 - domain, true);
+        original = distantSnow(original, world, eyePoint, pixel, (1.0 - domain) * roofExposure, true);
     }
     let shore = 1.0 - smoothstep(0.14, 0.72, scenery.y);
     let terrain = local * smoothstep(0.06, 0.42, facing) * domain * shore;
@@ -473,14 +453,12 @@ fn groundColor(source: vec3<f32>, world: vec3<f32>, ray: vec3<f32>, eyeDistance:
         path = textureSampleLevel(trackMap, coverageSampler, uv, 0.0).rg * (${WEATHER_MAX_SNOW_DEPTH}.0 * trackRelief);
     }
     let snowDepth = max(0.0, packedSnow - path.x + path.y);
-    let variation = 0.76 + deposits * 0.51;
-    let snowWeight = snowOpacityForDepth(snowDepth, variation);
-    let edgeSnow = snowOpacityForDepth(roofSnow.x, variation) * roofSnow.y
-        * smoothstep(0.06, 0.42, facing) * domain * shore * (1.0 - terrain);
+    let snowOpacity = mix(0.78, 1.0, smoothstep(0.22, 1.75, snowDepth));
+    let snowWeight = smoothstep(0.030, 0.59, snowDepth * (0.76 + deposits * 0.51)) * snowOpacity * roofExposure;
     let topSnow = smoothstep(0.035, 0.68, deposition.x * (0.86 + deposits * 0.30)) * weather.ground.w;
     let slope = facing + (drift.x - 0.5) * 0.16;
     let snowOnScenery = pow(scenery.x, 0.76) * smoothstep(0.28, 0.68, slope) * domain * (1.0 - terrain) * shore;
-    let snow = min(1.0, terrain * snowWeight + max(edgeSnow, snowOnScenery * topSnow));
+    let snow = min(1.0, terrain * snowWeight + snowOnScenery * topSnow);
     var ice = 0.0;
     if (glaze > 0.001) {
         let groundIce = terrain * landEdge * (0.24 + cover.b * 0.23 + damp * 0.43);

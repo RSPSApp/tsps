@@ -109,6 +109,9 @@ function recordClient(sender, state) {
   wrap("sendInterfaceDisplayState", (uid, hide) => state.client.interfaces.push(`${hide ? "hide" : "show"} ${uid >>> 16}:${uid & 0xffff}`));
   wrap("sendInteractionMode", (world, tile, entity) => state.client.interactionModes.push(`set ${world} tile=${tile} entity=${entity}`));
   wrap("sendResetInteractionMode", (world) => state.client.interactionModes.push(`reset ${world}`));
+  // The flashing hint arrow (an Agility arena's marked pillar), and its removal.
+  wrap("sendPositionalHint", (at) => { if (at?.getX) state.client.hint = { x: at.getX(), y: at.getY() }; });
+  wrap("clearHintArrow", () => { state.client.hint = { cleared: true }; });
 }
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });

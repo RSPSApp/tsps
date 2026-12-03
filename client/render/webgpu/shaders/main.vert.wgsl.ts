@@ -445,7 +445,7 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let priority = (v2 >> 6u) & 0x7u;
 
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
-        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 127.0), alpha);
+        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 128.0), alpha);
 
     return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
 }

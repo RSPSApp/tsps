@@ -728,6 +728,28 @@ test("Overgrown: belladonna is replanted from the vault for its XP, with no nigh
   assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
 });
 
+test("Overgrown: a grown spirit tree is replanted from the vault Spirit seed with ultracompost (Wiki: Overgrown)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "SPIRIT_TREE");
+  assert.ok(patch, "a spirit tree patch");
+  const { player, state } = onlineFarmer(t, "autospirit", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Spirit seed"), crop = Data.CROPS.get("SPIRIT_TREE");
+  depositSeeds(player, seed, 3);
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), key = Data.patchKey(patch), held = farm.vault[seed];
+  Object.assign(state, { crop: "SPIRIT_TREE", status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+  const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
+  Patches.advanceTime({ player, ms: 24 * 60 * 60 * 1000, handledBy: [] });
+  const next = farm.patches[key];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "SPIRIT_TREE");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
+  assert.ok(farm.vault[seed] <= held && farm.vault[seed] >= held - 1, "one seed from the vault (the relic may keep it)");
+});
+
 for (const [type, seedName, produceName] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
   ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"]]) {
   test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {

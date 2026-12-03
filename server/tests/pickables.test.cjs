@@ -172,3 +172,16 @@ test('wild bananas: full inventory and searching an empty tree give no reward or
     bananaActions.Search({ player: player(), object: plant(2078, 'Banana tree', 3800) });
     assert.deepEqual(log, ['spam:There are no bananas left on the tree.']);
 });
+
+test('world:picked carries the plant\'s map region (a league\'s "Pick Wheat in Catherby")', () => {
+    const picked = [];
+    Pickable.register({
+        getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
+        onObjectInteraction: () => {},
+        emitCustomEvent: (name, event) => { if (name === 'world:picked') picked.push({ plant: event.plant, region: event.region }); },
+    });
+    const wheat = plant(15506, 'Wheat');
+    const location = new Location(2820, 3470, 0);
+    pickOnce({ ...wheat, getLocation: () => location });
+    assert.deepEqual(picked, [{ plant: 'Wheat', region: 11318 }]);
+});

@@ -360,6 +360,10 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
+    "restore-14-prayer-points-in-hosidius": {"kind": "deed", "event": "altars:prayed", "where": {"restored": 14}, "place": "hosidius", "count": 1},
+    "smith-steel-in-kourend-castle": {"kind": "deed", "event": "smithing:success", "where": {"metal": "steel"}, "place": "kourend-castle", "count": 1},
+    "defeat-vorkath-15-times-without-leaving": {"kind": "kill-each", "npcs": {"Vorkath": 15}, "noLeave": true, "place": "ungael"},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

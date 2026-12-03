@@ -1,6 +1,16 @@
 import { HSL_RGB_MAP } from "../rs/util/ColorUtil";
+import type { ModelLoader } from "../rs/model/ModelLoader";
+import type { TextureLoader } from "../rs/texture/TextureLoader";
 
 export type SkyboxGeometry = { positions: Float32Array; colors: Float32Array; vertexCount: number };
+export type SkyboxLoaders = { modelLoader?: ModelLoader; textureLoader?: TextureLoader };
+
+/** A sparse-cache miss can queue a load. The renderer can retry once the model arrives. */
+export function loadSkyboxGeometry(modelId: number, { modelLoader, textureLoader }: SkyboxLoaders): SkyboxGeometry | undefined {
+    if (!modelLoader || !textureLoader) return undefined;
+    const data = modelLoader.getModel(modelId);
+    return data && buildSkyboxGeometry(data.light(textureLoader, 64, 768, -50, -10, -50));
+}
 
 function rgba(out: Float32Array, at: number, hsl: number, alpha: number): void {
     const rgb = HSL_RGB_MAP[hsl & 0xffff] ?? 0;

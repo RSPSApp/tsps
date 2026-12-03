@@ -1,6 +1,6 @@
 import type { RenderDataWorkerPool } from "../../game/worker/RenderDataWorkerPool";
 import type { NpcPoseInput } from "../../game/worker/NpcPoseJob";
-import { DynamicNpcAnimLoader, type DynamicNpcFrameGeometry, type NpcFrameRequest } from "./DynamicNpcAnimLoader";
+import { DynamicNpcAnimLoader, npcBaseFrameRequest, type DynamicNpcFrameGeometry, type NpcFrameRequest } from "./DynamicNpcAnimLoader";
 
 type PoseRequest = ReturnType<DynamicNpcAnimLoader["getAsyncPoseRequest"]>;
 type Job = { input: NpcPoseInput; priority: number; touched: number; created: number; order: number; owners: Set<number> };
@@ -58,7 +58,7 @@ export class AsyncNpcPoseCache {
         catch {
             // Missing animation configuration must not hide an otherwise ready base model.
             if (request[1] >= 0) {
-                try { return this.loader.getAsyncPoseRequest(request[0], -1, 0); }
+                try { return this.loader.getAsyncPoseRequest(...npcBaseFrameRequest(request[0], request[6])); }
                 catch {}
             }
             return undefined;
@@ -93,7 +93,7 @@ export class AsyncNpcPoseCache {
         if (shown && (!this.gpuResident || this.gpuResident(shown))) return shown;
         const ownedBase = this.previous.get(`${actorIdentity ?? "shared"}:${pose.appearance}:base`);
         if (ownedBase && (!this.gpuResident || this.gpuResident(ownedBase))) return ownedBase;
-        const base = this.resolve([pose.request[0], -1, 0]);
+        const base = this.resolve(npcBaseFrameRequest(pose.request[0], pose.request[6]));
         return base ? this.key(base.key, base.appearance) : undefined;
     }
 
@@ -167,7 +167,7 @@ export class AsyncNpcPoseCache {
     private key(key: string, appearance: string): string { return `async-npc:${this.context}:${this.generation}:${key}:${appearance}`; }
 
     private retainBase(pose: NonNullable<PoseRequest>): PoseRequest {
-        const base = pose.request[1] < 0 ? pose : this.resolve([pose.request[0], -1, 0]);
+        const base = pose.request[1] < 0 ? pose : this.resolve(npcBaseFrameRequest(pose.request[0], pose.request[6]));
         if (base) {
             const key = this.key(base.key, base.appearance);
             // Active actors need this neutral fallback across animation-family changes.
@@ -212,7 +212,9 @@ export class AsyncNpcPoseCache {
     private prefetch(pose: NonNullable<PoseRequest>): void {
         // Without an overlay/interpolated timeline the next in-range frame is known exactly.
         if (pose.request[1] < 0 || (pose.request[3] ?? -1) >= 0 || pose.request[5] || pose.request[2] + 1 >= pose.frameCount) return;
-        const next = this.resolve([pose.request[0], pose.request[1], pose.request[2] + 1]);
+        const request: NpcFrameRequest = [...pose.request];
+        request[2]++;
+        const next = this.resolve(request);
         if (next) this.enqueue(next, 1);
     }
 
@@ -226,7 +228,8 @@ export class AsyncNpcPoseCache {
         if (queued) { queued.priority = Math.min(queued.priority, priority); queued.touched = now;
             if (owner !== undefined) queued.owners.add(owner); return; }
         this.queued.set(key, { input: { context: this.context, key, appearance: pose.appearance,
-            request: pose.request, textures: this.textures }, priority, touched: now, created: now, order: ++this.requestOrder,
+            request: pose.request, textures: this.textures, removeVertexSnapping: this.loader.removeVertexSnapping,
+            preserveVanillaNormals: this.loader.preserveVanillaNormals }, priority, touched: now, created: now, order: ++this.requestOrder,
             owners: new Set(owner === undefined ? [] : [owner]) });
         if (this.queued.size > 24) {
             const newest = [...this.queued].reverse().sort((a, b) => b[1].priority - a[1].priority || b[1].created - a[1].created)[0];

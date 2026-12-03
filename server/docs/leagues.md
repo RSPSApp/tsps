@@ -2402,7 +2402,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
 - **NPC errands and Peer** (overlay): Arnold's cabbage, a beer at the Old Nite, 20 iron sheets sold to
-  Franklin and Longramble fed (`npc-errand:done`, `npcs/NpcErrands`); Malignius' mushroom line; a deposit in
+  Franklin (after Swan Song) and Longramble fed through The Path of Glouphrie (`npc-errand:done`, `npcs/NpcErrands`); Malignius' mushroom line; a deposit in
   Peer the Seer's box (`bank:deposit-box-deposited` with `source`); the headbang emote by Ket'sal K'uk.
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).

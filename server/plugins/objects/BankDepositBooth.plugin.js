@@ -64,7 +64,7 @@ function open(player) {
   Sounds.sendSound(player, Sound.CONTAINER_OPEN);
 }
 
-function deposit(player, slot, itemId, amount) {
+function deposit(player, slot, itemId, amount, source = sources.get(player)) {
   // Single choke point: even an amount entered after the prompt was opened
   // must re-check the bank veto before anything moves.
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return false;
@@ -80,13 +80,13 @@ function deposit(player, slot, itemId, amount) {
   if (inv.getAmount(itemId) >= before) return false;
   player.performAnimation?.(DEPOSIT_ANIMATION);
   refresh(player);
-  emitDeposited(player);
+  emitDeposited(player, source);
   return true;
 }
 
 /** "bank:deposit-box-deposited" { player, source }: source is whoever asked for the box, if they said. */
-function emitDeposited(player) {
-  pluginApi.emitCustomEvent("bank:deposit-box-deposited", { player, source: sources.get(player) ?? "box" });
+function emitDeposited(player, source) {
+  pluginApi.emitCustomEvent("bank:deposit-box-deposited", { player, source: source ?? "box" });
 }
 
 function promptAmount(player, callback) {
@@ -146,7 +146,7 @@ function handleDepositButton(player, button) {
     Bank.depositItems(player, from, true);
     if (from.getValidItems().length < itemCount) {
       player.performAnimation?.(DEPOSIT_ANIMATION);
-      emitDeposited(player);
+      emitDeposited(player, sources.get(player));
     }
     refresh(player);
     return true;
@@ -164,12 +164,12 @@ function promptItemOnBooth(event) {
   const count = player.getInventory().getAmount(itemId);
   if (count <= 0) return;
   if (count === 1 || player.getPacketSender().getVarbit(DEPOSIT_ALL_ON_USE_VARBIT) === 1) {
-    deposit(player, itemSlot, itemId, count);
+    deposit(player, itemSlot, itemId, count, "box");
     return;
   }
 
-  const choose = (amount) => () => deposit(player, itemSlot, itemId, amount);
-  const x = () => promptAmount(player, (amount) => deposit(player, itemSlot, itemId, amount));
+  const choose = (amount) => () => deposit(player, itemSlot, itemId, amount, "box");
+  const x = () => promptAmount(player, (amount) => deposit(player, itemSlot, itemId, amount, "box"));
   const options = count > 10
     ? ["1", choose(1), "5", choose(5), "10", choose(10), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)]
     : count > 5

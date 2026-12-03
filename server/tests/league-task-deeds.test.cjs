@@ -3734,31 +3734,52 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("NPC errands: Arnold, the Old Nite, iron sheets, Longramble and the mushroom pay out once done", (t) => {
+test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
   const f = pactsCharacter(t);
-  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name }, handled: false });
+  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name, getName: () => name }, handled: false });
   const inventory = f.player.getInventory();
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  /** Talk-to, taking the first listed option each menu offers, to the end of the chat. */
+  const talk = (name, ...picks) => {
+    manager.reset();
+    const npc = npcAt(t, f, name, 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => picks.includes(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
   say("Arnold Lydspor", "_sNVIa");
   assert.equal(inventory.getAmount(1965), 1);
   assert.ok(done(f, "receive-a-gift-from-arnold"), `${f.messages}`);
-  say("Camarst", "pqvEAf");
+
+  talk("Camarst", "Got anything strong to drink?");
   assert.ok(!done(f, "order-a-drink-at-the-old-nite"), "no coins, no beer");
-  inventory.adds(995, 2);
-  say("Camarst", "pqvEAf");
+  inventory.adds(995, 10);
+  talk("Camarst", "Got anything strong to drink?");
+  assert.equal(inventory.getAmount(995), 8);
+  assert.equal(inventory.getAmount(1917), 1);
   assert.ok(done(f, "order-a-drink-at-the-old-nite"));
-  assert.equal(inventory.getAmount(995), 0);
+
   inventory.resetItems();
+  f.player.setAttribute("quest.swan_song.stage", 190);
   for (let i = 0; i < 19; i++) inventory.adds(7941, 1);
-  say("Franklin Caranos", "D7uyIe");
-  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
   assert.equal(inventory.getAmount(995), 380);
+  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
   inventory.adds(7941, 1);
-  say("Franklin Caranos", "D7uyIe");
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
   assert.ok(done(f, "sell-20-iron-sheets"));
+
   inventory.adds(2187, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(2187), npcId: 12466, itemId: 2187, slot: 0, handled: false });
-  assert.ok(done(f, "feed-longramble"));
-  assert.equal(inventory.getAmount(9475), 1);
+  assert.ok(!done(f, "feed-longramble"));
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: 12466, stepId: "fVX5us", definition: { name: "Longramble", getName: () => "Longramble" }, handled: false });
+  assert.ok(done(f, "feed-longramble"), "The Path of Glouphrie's own trade");
   say("Malignius Mortifer", "zYJA9e");
   assert.ok(done(f, "become-a-mushroom"));
 });

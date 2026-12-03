@@ -838,7 +838,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 2 | Friendly Forager | partial: Raging Echoes' unit, plus Herblore at once and 100 of each herb (Wiki, 15 April 2026); the recorded lines, the Withdraw menu and the bank's Empty. Not the worn Withdraw-all and Withdraw-last (their behaviour is in no source), nor the herb sack's shared store (Wiki: it shares the silklined herb sack's) |
 | 2 | Woodsman | partial: Fletching batches, log burning, Hunter catches, impling loot doubled and noted (`hunter:impling-loot`), double rumour XP and sack loot rolls (`hunter:rumour-reward`, `hunter:sack-rolls`), whistles that keep their charges (`quetzals:whistle-charge`); not the trap's herb or tree seed: the Wiki says only "a random herb seed or tree seed", and no Leagues VI recording has a Woodsman holder (every trapper in them chose Friendly Forager) |
 | 3 | Bank Heist | done |
-| 3 | Evil Eye | partial: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is); not the strike-through of Doom of Mokhaiotl, whose requirement is unrecorded |
+| 3 | Evil Eye | done: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is; Doom of Mokhaiotl until The Final Dawn is, Wiki) |
 | 3 | Map of Alacrity | partial: 73 of the Wiki map's 141 shortcuts, those the server has with a side the pin and the data agree on, or that the shortcut's Wiki page names (`league-map-of-alacrity.json`, which lists the rest and why), no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
 | 4 | Transmute | done: Alchemic Divergence and Convergence (218:199, 218:200) move up to 10 of an item a tier along the cache's `transmutation` table, 10 Magic XP each, no level or runes, every 5 ticks, a stack cast on again while its slot holds it, noted stays noted, to the bank by toggle, loose items in place, 10 or fewer held with no free slot, more held only with a slot for each of the 10 (237/01102, 01106, 238/04211); the alchemy spell while toggled off; the ledger's endless nature runes and its scroll for an item used on it; not Divergence on a top tier (unrecorded), the ledger's Read (nothing says what it shows), or which skilling pauses the casts |
 | 4 | Conniving Clues | done |
@@ -1124,7 +1124,7 @@ Animal Wrangler's Hunter and cooking ones) do not.
   by hand. Belladonna is replanted too, for its harvest XP with no nightshade (Wiki), and a vine patch treated with saltpetre banks plain grapes (never Zamorak's, whatever is carried) and is replanted with saltpetre applied again, taking none from the bank (Wiki). The patch is replanted with those seeds under the existing planting rules (applying the
   seed-saving roll here is our inference). Without enough seed at maturity the crop remains for
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
-  while logged in, so a crop that matured offline is picked by hand. Bushes and cacti are picked
+  while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
   health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
   trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
@@ -1453,7 +1453,10 @@ progress in `league:mastery-progress`.
   raises `points_earned` (11584) and `points_to_spend` (11583) and shows the green game message.
   The [Echo encounters](../../docs/echo-bosses.md) are available. The three Raging Echoes mastery
   challenges for distinct Echo kills are still marked `_missing` and only available through
-  `::mastery point`.
+  `::mastery point`: those encounters, orbs and kill credit are Demonic Pacts only (league 6), and
+  Raging Echoes' own (its equipment, its stats before the 23 April 2026 changes and Echo Sol
+  Heredit; Wiki Raging_Echoes_League/Echo_bosses_and_echo_equipment) are not made. Live gives each
+  point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
 - **The interface, as captured.** The league side panel's mastery button (656:32) opens
   `league_combat_mastery` (311) as the main modal with `if_setevents` on its clickzones (311:36,
   0-18), menu frame (311:78, 10-18) and style tabs (311:73, 0-26), then runs 3186 on the panel's
@@ -1639,7 +1642,7 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   pacts do not. Thorns pays combat XP for its damage like a melee hit, on the tick the NPC's hit
   lands: the current melee style's skills and Hitpoints, or Attack with a weapon that is no melee
   weapon or while autocasting, whatever style came before (rsprox captures, Leagues VI: 237/01104,
-  237/04057, 237/04099, 238/04142); its second hit pays too (ours, not captured).
+  237/04057, 237/04099, 238/04142); its second hit pays too (ours: no capture on real stats shows it).
   How they show, as live does (238/04190: Thorns, its double hit, shield reflect and the block
   heal): a reflected hit is hitsplat 18 on the player (its pair 19 for others) with
   `leagues_6_fire_shield`; Thorns and the reflected hit are the player's max hits (43: fixed damage
@@ -1674,8 +1677,8 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   later to characters that already played ("Yama has taken kindly...", 238/01219) and its one-off
   points for tasks done before 23 April (`talent_extra_retro_*`, 237/01167): a character here
   earns those from the tasks. Regenerate reaches the abyssal tentacle (Wiki, 6 May 2026);
-  Dizana's quiver's stored ammunition rolls as worn ammunition does (ours: the quiver's ammo is
-  fired ammunition too). The Gauntlet's crystal and corrupted bow and staff (Wiki, 23 April says
+  Dizana's quiver's stored ammunition rolls as worn ammunition does (Wiki,
+  Update:Leagues VI Changes: "Ammo fired from Dizana's Quiver will now regenerate correctly"). The Gauntlet's crystal and corrupted bow and staff (Wiki, 23 April says
   they regenerate), salamander tar, the charged bows without modelled charges, and the rune pouch
   (no event adds a rune to it) remain outside here.
 
@@ -2145,6 +2148,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   Grape Barrel for the Foreman" (`vineyard:barrel-handed-in`); Raging Echoes shares the buffalo, Oli
   and the barrel.
   "Unlock Free Use of the Blast Furnace" (all three leagues) is the Foreman's "A human has level 60 smithing? How extraordinary!" (`npc-dialogue:line`; 1757 ticks 22778-22780, the task two ticks on, ours: the line plays), with 60 real Smithing (Wiki requirement; our line plays at any level).
+  "Check a grown Cactus / Potato Cactus / Calquat / Palm / Mahogany / Magic Tree" are `check-health` on the crop. Calquat "on Karamja", Potato Cactus "in Al Kharid" and Mahogany "on Fossil Island" carry the Karamja, Desert and Misthalin areas (ours: each holds only the named patch of that crop; calquats, hardwoods and cacti have others elsewhere). The Cactus counts in any patch (the Wiki's note); the Magic Tree "in Lumbridge" has no trigger, since no Lumbridge place bounds it.
+  Shop purchases are deeds on `shop:purchase` { shopName, itemId }: "Purchase a Reward From the Hallowed Sepulchre" (any item of Mysterious Hallowed Goods; 1862 tick 22483), and in Trailblazer Reloaded the Ash Covered Tome (Petrified Pete's Ore Shop) and a Saradomin, Zamorak or Guthix halo (Castle Wars Ticket Exchange): those two from the Wiki, no recording. The Ectoplasmator is Soul Wars' own purchase (`soul-wars:bought`), whose shop is not a ShopManager one.
   Trailblazer Reloaded's and Raging Echoes' "10 Skotizo Kills"-style names read as "Kill 10 Skotizo" for the kill rules, and their "subdue the Wintertodt / Tempoross" wording as the minigame completions.
   Two more had no producer at all (2026-11-30): "Pet Renu" on the headpat (`quetzals:renu-petted`
   { player, npc }; Renu.Quetzals.js now answers her Pet, which said "Nothing interesting happens.",
@@ -2163,6 +2168,14 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - `desert-quarry:claimed` { player, amount } on Drew's claim, `atLeast` 500 in one claim (the Raging Echoes
     Wiki row: "All buckets of sand must be claimed in one go"); `waterskins:cactus-cut` { player } on every cut
     (Ours: watered or not); `zulrah:unique-dismantled` { player, itemId } on the blowpipe's Dismantle.
+- **Fossil Island and Tears of Guthix deeds** (Leagues IV and V), from their content's events:
+  `woodcutting:success` now carries `itemId` (the yield), so "Chop a Sulliuscep Cap" is a `deed` with
+  `items` ["Sulliuscep cap"] (rsprox 1843 tick 10833, the cap lands with the mushroom line);
+  `birdhouse:placed` { player, itemId } when a birdhouse is set up (Yew, Magic: 1835 tick 7139);
+  `birdhouse:emptied` { player } for a filled one dismantled for its catch, counted to 20 (1851 tick 18056;
+  Ours: the plain "Dismantle my trap" of an empty house is no filled one); `strange-machine:fed` { player, itemId }
+  as an enriched bone is consumed (1862 tick 9263); `tears-of-guthix:drank` { player } as the drink starts with
+  tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
     number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6").
@@ -2228,9 +2241,15 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   the four wyverns. Recordings: 73 (bank 5698, travel 5584), 75 (dog 14051), 90 (mycelium 8435), 91 (wyvern 11478), 1843 (pendant 12362).
 - **Morytania and Desert deeds**, from their content's events:
   - The Sorceress's Garden: `sorceress-garden:picked` { player, season } on a sq'irk picked, `where` season;
-    `sorceress-garden:juice-handed-in` { player, season, amount } on a glass given to Osman or Selim. The winter
-    juice and the 50 summer ones (summed over hand-ins; its description has no "in one go") are mapped. The
-    10 spring and 25 autumn tasks say "in one go", and this server hands in one glass per talk, so they aren't.
+    `sorceress-garden:juice-handed-in` { player, season, amount } on the glasses given to Osman or Selim (every
+    glass carried goes at once; ours, from the "in one go" tasks and the transcript's single [amount] box). The
+    winter juice, the 50 summer ones (summed over hand-ins) and the 10 spring and 25 autumn ones (`atLeast`
+    that many in one hand-in) are mapped.
+  - Also by deed: "Pick Wheat in Catherby" (`world:picked` { plant, region }, the field's map square 11318),
+    "Take a Carpet Ride from Pollnivneach to Sophanem" (`magic-carpets:arrived` { player, from, to } at the
+    step-off; rsprox rec 1858 tick 9080), "Redeem 50 Wilderness Agility Tickets"
+    (`agility-dispenser:tickets-redeemed` { player, count }) and "Turn in 100 Mole Claws to Wyson"
+    (`wyson:mole-claws-traded` { player, amount }, summed).
   - Simon Templeton: `pyramid-plunder:pyramid-tops-sold` { player, amount }.
   - The Taxidermist: `taxidermist:stuffed` { player, itemId }.
   - The Necropolis obelisk: `pharaohs-sceptre:communed` { player } on Commune with a sceptre in the pack (league 4
@@ -2320,7 +2339,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
     any other player joining"): the player spawned the fight alone and nobody joined before the kill.
     "Defeat Nex Solo" ("in a private instance without help from any other player"): a private
     chamber, the player alone at the start and at the kill, and no other player's damage.
-  Not yet: the timed runs (Prifddinas lap 1:10, Corrupted Gauntlet 4:30, Sepulchre 6:30) and "Vorkath
+  The Prifddinas lap in 1:10 is a deed on `agility:lap`'s `ticks` (the helper clock's difference from the course's first obstacle, 0.6 s a tick as 1106's "Lap duration" lines show; `atMost` 114: live's lap duration is 2 ticks over this clock, 1149's two Prifddinas laps showing 1:12.60 at a clock of 119 and 1:04.80 at 106, so 1:10 is a clock of 114). Not yet: the timed runs (Corrupted Gauntlet 4:30, Sepulchre 6:30) and "Vorkath
   15 times without leaving". Each needs its encounter's own event first.
 - **Places from location lines** (`generate-league-tasks.ts`, `PLACE_DEFS` with `locLines`): a task
   whose place is where its subject stands takes the subject pages' own location lines for bounds. The

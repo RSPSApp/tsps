@@ -360,7 +360,11 @@ test('Scrambled old completed stage-8 saves migrate without granting rewards aga
   assert.deepEqual(p.xp, []);
 });
 
-test('Red Reef accepts the captured start, advances 4/6/8 through Finn, Katt and Floopa, and arrives at Red Rock', () => {
+/** Clicks through to the end of the open conversation, timed beats included. */
+const finish = (h, p) => h.drive(p, () => !p.manager.getCurrent());
+const RED_REEF_VARBITS = { floopaHouse: 18337, parrot: 18342 };
+
+test('Red Reef sets 2 and 4 with Raley, 6 with a townsperson, 8 with Katt, 10 with Floopa and 12 at Red Rock', () => {
   const h = harness('RedReef'), p = player();
   p.varbits.set(4608, 1); // transparent (inferred from the capture's 0ab0ff link, per the 081190/0ab0ff correlation: no 4608 print seen for this capture): the link is 0ab0ff on that background
   completeQuestEvent(h, 'troubled_tortugans');
@@ -371,22 +375,51 @@ test('Red Reef accepts the captured start, advances 4/6/8 through Finn, Katt and
   assert.equal(h.quest.completionJingleId, 154);
   assert.equal(h.quest.completionMessageColor, undefined, 'the completion link follows the chatbox background (QuestRuntime.questLink)');
   assert.equal(h.quest.scrollItemId, 31405);
-  const finn = N.FINN_2;
-  h.talk(p, finn);
-  assert.equal(h.quest.getStage(p), 4);
-  h.quest.setStage(p, 4);
-  h.talk(p, N.ELDER_KATT);
+  h.drive(p, () => spoke(p, "Sounds like a plan. I'll get to it."));
+  assert.equal(h.quest.getStage(p), 4, 'capture tick 63: trr 4 as the player says they will ask around');
+  finish(h, p);
+
+  h.talk(p, N.FINN_2);
+  assert.equal(h.quest.getStage(p), 4, 'a townsperson moves the quest on with the answer, not the greeting');
+  finish(h, p);
+  assert.equal(h.quest.getStage(p), 6);
+  for (const variant of Object.keys(transcripts['The Red Reef'].variants).filter(key => /^the-search-for-floopa-talking-to-(?!elder-katt|floopa|elder-raley)/.test(key))) {
+    assert.ok(JSON.stringify(transcripts['The Red Reef'].variants[variant]).includes("Perfect, thank you. I'll head over there"), `${variant} ends on the line that sets 6`);
+  }
+
+  // The recorded route: straight from Raley (4) to Elder Katt, who sets 6 and 8 on one tick (160).
+  const direct = player(), stages = [];
+  h.quest.setStage(direct, 4);
+  (h.events['quest:stage-changed'] ??= []).push(event => { if (event.player === direct) stages.push(h.quest.getStage(direct)); });
+  h.talk(direct, N.ELDER_KATT);
+  assert.equal(h.quest.getStage(direct), 4);
+  finish(h, direct);
+  assert.equal(h.quest.getStage(direct), 8);
+  assert.deepEqual(stages.slice(-2), [6, 8]);
+
+  h.talk(p, N.ELDER_KATT); finish(h, p);
   assert.equal(h.quest.getStage(p), 8);
-  h.line(p, N.FLOOPA_4, 'Good luck, friend, and... thank you.');
+  h.talk(p, N.FLOOPA_4);
+  h.drive(p, () => spoke(p, 'Good luck, Parity, and... thank you.'));
   assert.equal(h.quest.getStage(p), 10);
+  finish(h, p);
+  assert.equal(h.hooks.onNpcDialogueVariant[0]({ player: p, npcId: 15011 }), 'the-search-for-floopa-talking-to-floopa-again');
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.floopaHouse), undefined, 'Floopa is not home yet');
   h.hooks.onZoneEnter[0]({ player: p });
   assert.equal(h.quest.getStage(p), 12);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.floopaHouse), 2, 'capture tick 479: floopa_conch_vis 2 with the docking');
+  const house = { player: p, value: 0 };
+  h.emit('troubled-tortugans:floopa-house', house);
+  assert.equal(house.value, 2, 'Troubled Tortugans keeps her home once this quest has brought her back');
 });
 
 test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate stages do not skip', () => {
   const h = harness('RedReef'), p = player();
   h.quest.setStage(p, 10); h.hooks.onZoneEnter[0]({ player: p }); assert.equal(h.quest.getStage(p), 12);
-  h.talk(p, N.RECEPTIONIST); assert.equal(h.quest.getStage(p), 14);
+  h.talk(p, N.RECEPTIONIST); assert.equal(h.quest.getStage(p), 12);
+  h.drive(p, () => spoke(p, "I'll do just that. Thank you."));
+  assert.equal(h.quest.getStage(p), 14, 'capture tick 555: trr 14 on the last line');
+  finish(h, p);
   h.hooks.onObjectInteraction[0]({ player: p, objectId: O.DISPLAY, handled: false });
   const openScript = p.log.find(row => row[0] === 'sendInterfaceScript' && row[1] === 2524);
   assert.deepEqual(openScript, ['sendInterfaceScript', 2524, [-1, -1]]);
@@ -396,6 +429,8 @@ test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate 
   assert.equal(render?.[2][1], 58824);
   assert.ok(render?.[2][2].startsWith('In the year 144 of the Fifth Age'));
   assert.deepEqual(render?.[2].slice(3), [-5, 150, 57, 1938, 0, 320, 0]);
+  h.emit('interface:closed', { player: p, interfaceId: 400 });
+  assert.ok(!p.manager.getCurrent(), 'closing an earlier case says nothing');
   for (const id of [O.DISPLAY_2, O.DISPLAY_3, O.DISPLAY_4]) {
     h.hooks.onObjectInteraction[0]({ player: p, objectId: id, handled: false });
   }
@@ -408,10 +443,24 @@ test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate 
     ['The Red Reef', 58827, 130],
   ]);
   assert.equal(renders.length, 4);
-  h.talk(p, N.THEODORE_PAXTON); assert.equal(h.quest.getStage(p), 18);
-  h.quest.setStage(p, 18);
-  h.hooks.onZoneEnter[1]({ player: p });
+  h.emit('interface:closed', { player: p, interfaceId: 400 });
+  assert.ok(spoke(p, "Mr Paxton will see you now. He's waiting in his office."), 'capture tick 592: the receptionist speaks as the fourth case closes');
+  finish(h, p);
+  h.talk(p, N.THEODORE_PAXTON); assert.equal(h.quest.getStage(p), 16);
+  h.drive(p, () => spoke(p, 'Yes. Do well here and I might have more work for you'));
+  assert.equal(h.quest.getStage(p), 18, 'capture tick 612');
+  finish(h, p);
+  // The box comes up on the boat as it sails into Last Light's waters (capture tick 695).
+  const ashore = p.getArea();
+  assert.equal(h.hooks.onPlayerProcess, undefined, 'no per-player hook for the approach (rule 7)');
+  const boatTick = () => core.BoatManager.afterTickListeners.forEach(fn => fn());
+  p.setArea({ boat: { tileX: 2820, tileY: 2390 } }); boatTick();
+  assert.ok(!spoke(p, 'As you approach the island, you spot some pirate boats circling.'), 'not yet north of the island');
+  p.setArea({ boat: { tileX: 2820, tileY: 2382 } }); boatTick();
+  p.setArea(ashore);
   assert.equal(h.quest.getStage(p), 18);
+  assert.ok(spoke(p, 'As you approach the island, you spot some pirate boats circling.'), 'the approach is a message box');
+  finish(h, p);
   const pirates = StaticShips.all().filter(ship => ship.boat.ownerPlayerId === p.getIndex() && ship.id.startsWith('red_reef_pirate'));
   assert.deepEqual(pirates.map(ship => ship.id).sort(), ['red_reef_pirate_1', 'red_reef_pirate_2']);
   assert.ok(pirates.every(ship => ship.boat.ownerOnly));
@@ -426,12 +475,19 @@ test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate 
   h.emit('sailing:ship-sunk', { player: p, ship: pirates[1] });
   assert.equal(p.varbits.get(13219), 2);
   assert.equal(h.quest.getStage(p), 20);
+  assert.ok(spoke(p, 'With the pirate boats sunk, you can now deal with the pirates on Last Light.'));
+  finish(h, p);
   h.hooks.onZoneEnter[1]({ player: p });
   assert.equal(h.quest.getStage(p), 22);
-  assert.ok(h.npcs.filter(npc => npc.id >= N.PIRATE_53 && npc.id <= N.PIRATE_56 && !npc.removed).length === 6);
-  for (const npc of h.npcs.filter(npc => npc.id >= N.PIRATE_53 && npc.id <= N.PIRATE_56 && !npc.removed)) {
-    h.hooks.onNpcDeath[0]({ npc, killer: p });
-  }
+  assert.ok(!p.log.some(row => row[2] === 'You disembark at Last Light.'), 'the gangplank already says it (capture tick 1218)');
+  const crew = () => h.npcs.filter(npc => npc.id >= N.PIRATE_53 && npc.id <= N.PIRATE_56 && !npc.removed);
+  assert.deepEqual(crew().map(npc => [npc.id, npc.x, npc.y]), [
+    [15021, 2849, 2323], [15022, 2855, 2322], [15024, 2854, 2326], [15021, 2860, 2325], [15023, 2858, 2330], [15022, 2865, 2322],
+  ], 'the six recorded pirates on their recorded tiles');
+  h.hooks.onZoneEnter[1]({ player: p });
+  assert.equal(crew().length, 6, 'walking back in does not add more');
+  for (const npc of crew()) h.hooks.onNpcDeath[0]({ npc, killer: p });
+  assert.deepEqual(p.messages.filter(text => text.startsWith('Enemies Defeated')), [1, 2, 3, 4, 5, 6].map(n => `Enemies Defeated: ${n}/6`));
   assert.equal(h.quest.getStage(p), 24);
   const bethel = h.npcs.find(npc => npc.id === N.BLACK_EYE_BETHEL && !npc.removed);
   assert.ok(bethel);
@@ -441,65 +497,163 @@ test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate 
     'captured Bethel tile is walkable (old 2862,2323 was blocked)');
   assert.equal(RegionManager.getClipping(2865, 2325, 2, null) & 0x200000, 0,
     'a cardinal melee neighbour of Bethel is walkable');
+  h.areas.at(-1).postEnter(p);
+  assert.ok(spoke(p, "Looks like we've got some fresh meat!"), 'capture tick 1374: her greeting at the top of the lighthouse');
+  finish(h, p);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.parrot) ?? 0, 0);
   h.hooks.onNpcDeath[0]({ npc: bethel, killer: p });
   assert.equal(h.quest.getStage(p), 26);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.parrot), 1, 'capture tick 1463: trr_parrot 1 with her death');
+
+  const cage = [...h.namedNpcs.keys()].find(key => typeof key === 'function');
+  const click = { player: p, npcId: 15047, clickType: 1, handled: false };
+  cage(click);
+  assert.ok(click.handled);
+  assert.ok(spoke(p, 'You open the cage and free the parrot. It flies away, squawking happily as it does.'));
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendSoundEffect' && row[1] === 4739).map(row => row[3]), [50, 65, 100]);
+  h.tick(2);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.parrot), 1);
+  h.tick(1);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.parrot), 2, 'capture tick 1482: three ticks into the held box');
+  finish(h, p);
+  cage({ player: p, npcId: 15047, clickType: 1 });
+  assert.ok(!p.manager.getCurrent(), 'the parrot is freed once');
+  h.login(p);
+  assert.equal(p.varbits.get(RED_REEF_VARBITS.parrot), 2, 'and stays free after a login');
 });
 
-test('Red Reef diving route reaches 42 through lobster, dredger messages and the finale, rewarding once', () => {
+test('Red Reef dives at 30, repairs through 32/34/36, surfaces at 38 and finishes at 42, rewarding once', () => {
   const h = harness('RedReef'), p = player();
-  h.quest.setStage(p, 26);
-  h.talk(p, N.THEODORE_PAXTON);
-  assert.equal(h.quest.getStage(p), 28);
-  h.talk(p, N.SPENCER_BRENTWOOD);
-  assert.equal(h.quest.getStage(p), 30);
-  while (p.manager.getCurrent()) p.manager.advance();
-  p.items.set(I.MEDALLION_OF_THE_DEEP, 1); p.amulet = I.MEDALLION_OF_THE_DEEP;
-  h.talk(p, N.SPENCER_BRENTWOOD);
-  h.continueToMenu(p);
-  h.choose(p, "Let's go.");
-  assert.equal(h.quest.getStage(p), 32);
-  assert.equal(p.varbits.get(19526), 1, 'the dive publishes player_diving');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2837, 8922],
-    'the dive lands on the captured player tile');
-  assert.equal(h.npcs.some(npc => [15018, 15020].includes(npc.id) && !npc.removed), false,
-    'the stage-30 diving Spencer is not a stage-32 talk fallback');
+  const worn = new Set();
+  p.getEquipment = () => ({ refreshItems: noop, get: () => null, getItems: () => [...worn].map(id => ({ getId: () => id })), deleteNumber: id => worn.delete(id) });
+  try {
+    h.quest.setStage(p, 26);
+    h.talk(p, N.THEODORE_PAXTON);
+    assert.ok(spoke(p, 'Yes?'));
+    h.drive(p, () => spoke(p, "I'll let him be the one to tell you that."));
+    assert.equal(h.quest.getStage(p), 28, 'capture tick 1655');
+    finish(h, p);
 
-  // The repair object is the raw placed parent 58497; its current definition is 58500.
-  if (RegionManager.regions.size === 0) RegionManager.init();
-  const dredger = core.MapObjects.get(58497, new core.Location(2844, 8942, 1), null);
-  assert.ok(dredger, 'the raw placed dredger exists');
-  const dredgerDefinition = core.ObjectDefinition.forPlayer(dredger.getId(), p);
-  assert.equal(dredgerDefinition?.id, 58500, 'the placed parent resolves to the repair child');
-  // The stage-32 object click, not a Spencer talk, is the canonical first repair.
-  h.hooks.onObjectInteraction[0]({ player: p, object: dredger, objectId: dredger.getId(),
-    definition: dredgerDefinition, location: { x: 2844, y: 8942, z: 1 }, handled: false });
-  const lobster = h.npcs.find(npc => npc.id === N.GIANT_LOBSTER_4 && !npc.removed);
-  assert.ok(lobster, 'the stage-32 repair click spawns the giant lobster');
-  assert.deepEqual([lobster.x, lobster.y, lobster.z], [2847, 8938, 1], 'captured lobster add tile');
-  assert.equal(RegionManager.getClipping(2847, 8938, 1, null) & 0x200000, 0,
-    'captured lobster tile is reachable (old 2841,8946 was blocked)');
-  h.action(p, 15020, 'XpLPqf');
-  assert.equal(h.npcs.filter(npc => npc.id === N.GIANT_LOBSTER_4 && !npc.removed).length, 1,
-    'the deck XpLPqf message cannot spawn a second lobster');
-  h.hooks.onNpcDeath[0]({ npc: lobster, killer: p });
-  assert.equal(h.quest.getStage(p), 34);
+    const zenith = StaticShips.all().find(ship => ship.id === 'the_zenith' && ship.boat.ownerPlayerId === p.getIndex());
+    assert.ok(zenith);
+    const boarding = { player: p, ship: zenith, cancel: false };
+    h.emit('sailing:static-ship-boarding', boarding);
+    assert.equal(boarding.cancel, false);
+    assert.equal(StaticShips.board(p, zenith), null);
+    h.emit('sailing:static-ship-boarded', { player: p, ship: zenith });
+    assert.ok(p.log.some(row => row[0] === 'sendTypedMessage' && row[1] === core.ChatType.SPAM && row[2] === 'You board the Zenith.'), 'capture tick 1752');
+    h.drive(p, () => spoke(p, 'Hello! Welcome! You must be our friend who has a knack for solving problems.'));
+    assert.equal(h.quest.getStage(p), 28, 'capture tick 1754: Spencer welcomes the player aboard without a click');
+    h.drive(p, () => spoke(p, 'Excellent! I have some diving gear here'));
+    assert.equal(h.quest.getStage(p), 30, 'capture tick 1791');
+    h.drive(p, () => spoke(p, 'Spencer gives you some diving equipment.'));
+    assert.deepEqual([p.items.get(I.DEEP_SEA_HELMET_4), p.items.get(I.DEEP_SEA_APPARATUS_4)], [1, 1]);
+    finish(h, p);
 
-  h.hooks.onObjectInteraction[0]({ player: p, object: dredger, objectId: dredger.getId(),
-    definition: dredgerDefinition, location: { x: 2844, y: 8942, z: 1 }, handled: false });
-  for (let i = 0; i < 20 && h.quest.getStage(p) === 34; i++) {
-    if (p.manager.getCurrent()) p.manager.advance(); else break;
+    p.items.set(I.DEEP_SEA_HELMET_4, 0); p.items.set(I.DEEP_SEA_APPARATUS_4, 0);
+    worn.add(I.DEEP_SEA_HELMET_4); worn.add(I.DEEP_SEA_APPARATUS_4);
+    h.talk(p, N.SPENCER_BRENTWOOD);
+    h.continueToMenu(p);
+    h.choose(p, "Let's go.");
+    h.drive(p, () => p.getLocation().getY() === 8922);
+    assert.equal(h.quest.getStage(p), 30, 'the dive itself changes nothing (trr stays 30 until tick 1890)');
+    assert.equal(p.varbits.get(19526), 1, 'the dive publishes player_diving');
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2837, 8922], 'the dive lands on the captured player tile');
+    const first = h.npcs.find(npc => npc.id === 15018 && !npc.removed);
+    assert.deepEqual([first?.x, first?.y, first?.z], [2836, 8922, 1], 'Spencer is beside the player');
+    const unequip = { player: p, item: { getId: () => I.DEEP_SEA_HELMET_4 }, allow: null };
+    h.hooks.onCanUnequip[0](unequip);
+    assert.equal(unequip.allow, false);
+    assert.ok(p.messages.includes("You can't remove that without drowning."));
+
+    h.drive(p, () => spoke(p, "Beautiful down here, isn't it?"));
+    h.drive(p, () => spoke(p, 'Spencer reaches into the coral dredger and takes out some red coral.'));
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger before moving on to the next one.'));
+    assert.equal(h.quest.getStage(p), 30);
+    h.tick(2);
+    assert.equal(h.quest.getStage(p), 30);
+    h.tick(1);
+    assert.equal(h.quest.getStage(p), 32, 'capture tick 1890: three ticks into the held box');
+    assert.ok(first.removed, 'the first Spencer goes with it');
+    const east = h.npcs.find(npc => npc.id === 15019 && !npc.removed);
+    assert.deepEqual([east?.x, east?.y, east?.z], [2857, 8915, 1], 'the other waits at the eastern dredger');
+    finish(h, p);
+
+    // The repair object is the raw placed parent 58497; its current definition is 58500.
+    if (RegionManager.regions.size === 0) RegionManager.init();
+    const dredger = core.MapObjects.get(58497, new core.Location(2844, 8942, 1), null);
+    assert.ok(dredger, 'the raw placed dredger exists');
+    const dredgerDefinition = core.ObjectDefinition.forPlayer(dredger.getId(), p);
+    assert.equal(dredgerDefinition?.id, 58500, 'the placed parent resolves to the repair child');
+    const repair = () => h.hooks.onObjectInteraction[0]({ player: p, object: dredger, objectId: dredger.getId(),
+      definition: dredgerDefinition, location: { x: 2844, y: 8942, z: 1 }, handled: false });
+    repair();
+    const lobster = h.npcs.find(npc => npc.id === N.GIANT_LOBSTER_4 && !npc.removed);
+    assert.ok(lobster, 'the stage-32 repair click spawns the giant lobster');
+    assert.ok(p.messages.includes('A giant lobster attacks you!'));
+    assert.deepEqual([lobster.x, lobster.y, lobster.z], [2847, 8938, 1], 'captured lobster add tile');
+    assert.equal(RegionManager.getClipping(2847, 8938, 1, null) & 0x200000, 0,
+      'captured lobster tile is reachable (old 2841,8946 was blocked)');
+    assert.ok(p.log.some(row => row[0] === 'sendEntityHint' && row[1] === lobster), 'with its hint arrow');
+    repair();
+    assert.equal(h.npcs.filter(npc => npc.id === N.GIANT_LOBSTER_4 && !npc.removed).length, 1, 'a second click cannot spawn another');
+    h.hooks.onNpcDeath[0]({ npc: lobster, killer: p });
+    assert.equal(h.quest.getStage(p), 34);
+
+    repair();
+    assert.equal(h.quest.getStage(p), 36, 'capture tick 1987: trr 36 with the click');
+    assert.deepEqual(p.animations.slice(-1), [832]);
+    assert.ok(spoke(p, 'The dredger is mostly in good order, but some pieces have become detached.'));
+    finish(h, p);
+
+    h.talk(p, 15020);
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger and the two of you return to the surface.'));
+    assert.equal(h.quest.getStage(p), 36);
+    h.tick(4);
+    assert.equal(h.quest.getStage(p), 38, 'capture tick 2037: four ticks into the held box');
+    assert.equal(p.varbits.get(19526), 0, 'surfacing clears player_diving');
+    assert.equal(p.getArea()?.boat, zenith.boat, 'back on the Zenith');
+    assert.equal(worn.size, 0, "Spencer's helmet and apparatus are gone from the worn slots");
+    h.drive(p, () => spoke(p, "Right, let's get down to brass tacks shall we?"));
+    h.drive(p, () => spoke(p, "Thank you. I'd best be on my way."));
+    assert.equal(h.quest.getStage(p), 40, 'capture tick 2070');
+    h.drive(p, () => p.getArea()?.boat !== zenith.boat);
+    assert.ok(p.log.some(row => row[0] === 'sendTypedMessage' && row[2] === 'You reboard your boat.'), 'capture tick 2073');
+    h.tick(3);
+
+    const again = { player: p, ship: zenith, cancel: false };
+    h.emit('sailing:static-ship-boarding', again);
+    assert.equal(again.cancel, true);
+    assert.ok(spoke(p, 'You have no reason to reboard the Zenith. You should return to the Great Conch instead.'));
+    finish(h, p);
+
+    h.talk(p, N.ELDER_RALEY);
+    h.drive(p, () => h.quest.getStage(p) === 42);
+    assert.ok(spoke(p, 'Now, before you go I had something to give you that you might find useful.'));
+    assert.ok(p.messages.includes('Elder Raley hands you a schematic.'));
+    assert.deepEqual(p.xp, [[core.Skill.SAILING.getIndex(), 15000], [core.Skill.SMITHING.getIndex(), 5000]]);
+    h.action(p, N.ELDER_RALEY, 'vNjARR');
+    assert.deepEqual(p.xp, [[core.Skill.SAILING.getIndex(), 15000], [core.Skill.SMITHING.getIndex(), 5000]]);
+  } finally {
+    for (const ship of StaticShips.all()) {
+      if (ship.boat.ownerPlayerId === p.getIndex()) StaticShips.dispose(ship);
+    }
   }
-  assert.equal(h.quest.getStage(p), 36, 'the second repair finishes through its real message transcript');
-  h.action(p, 15020, 'NpiI3y');
-  assert.equal(h.quest.getStage(p), 38);
-  assert.equal(p.varbits.get(19526), 0, 'surfacing clears player_diving');
-  h.line(p, N.SPENCER_BRENTWOOD, "Thank you. I'd best be on my way.");
-  assert.equal(h.quest.getStage(p), 40);
-  h.action(p, N.ELDER_RALEY, 'vNjARR');
-  assert.equal(h.quest.getStage(p), 42);
-  assert.deepEqual(p.xp, [[core.Skill.SAILING.getIndex(), 15000], [core.Skill.SMITHING.getIndex(), 5000]]);
-  h.action(p, N.ELDER_RALEY, 'vNjARR');
-  assert.deepEqual(p.xp, [[core.Skill.SAILING.getIndex(), 15000], [core.Skill.SMITHING.getIndex(), 5000]]);
+});
+
+test('Red Reef journal is the recorded page at 40 and crosses out the recorded history before it', () => {
+  const { journalLines } = require('../plugins/quests/redreef/Journal.RedReef');
+  const at40 = journalLines(40, 42);
+  assert.equal(at40.length, 45, 'capture tick 2237: components 11-55 of the journal');
+  assert.equal(at40[0], '<str>I spoke to Raley at his home on the Great Conch. He mentioned');
+  assert.equal(at40[35], '<col=000080>I helped <col=800000>Spencer<col=000080> fix some damaged <col=800000>Coral Dredgers<col=000080> and we');
+  assert.equal(at40.at(-1), "<col=000080>what I've learnt.");
+  const struck = stage => journalLines(stage, 42).filter(line => line.startsWith('<str>')).length;
+  assert.deepEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 26, 28, 30, 32, 36, 38].map(struck), [0, 0, 2, 2, 6, 16, 16, 16, 22, 22, 26, 29, 32, 35, 35]);
+  assert.equal(journalLines(0, 42).some(line => line.startsWith('<str>')), false);
+  assert.equal(journalLines(42, 42).at(-1), '<col=ff0000>QUEST COMPLETE!</col>');
+  const h = harness('RedReef');
+  assert.equal(h.quest.journalAsSent, true);
 });
 
 test('Scrambled whetstone and cart repairs use the real locs, take their time and hand over the axes', () => {
@@ -573,13 +727,19 @@ test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables pr
   const bethel = h.npcs.find(npc => npc.id === N.BLACK_EYE_BETHEL && !npc.removed);
   assert.ok(bethel);
   bethel.hitpoints = 180; bethel.maxHitpoints = 180;
-  p.moveTo(bethel.getLocation());
+  // Rec 4152 tick 1402-1405: Bethel on 2864,2327 facing the player on 2863,2327.
+  bethel.moveTo(new core.Location(2864, 2327, 2));
+  p.moveTo(new core.Location(2863, 2327, 2));
   const area = h.areas[0];
-  for (let tick = 0; tick < 9; tick++) area.process(p);
+  for (let tick = 0; tick < 19; tick++) area.process(p);
   assert.ok(bethel.animations.includes(13131));
   assert.ok(bethel.said === "Dodge this!" || bethel.said === "It's slashin' time!" || bethel.said === "You're done!");
   h.tick(2);
-  assert.ok(p.damage?.length === 2, 'sweep should queue two hits');
+  assert.ok(!p.damage?.length, 'the sweep lands three ticks after the wind-up (1402 -> 1405)');
+  h.tick(1);
+  assert.equal(p.damage?.length, 1, 'one hit, as recorded');
+  const swept = p.damage[0].getDamage?.() ?? p.damage[0].damage;
+  assert.ok(swept >= 18 && swept <= 27, String(swept));
   bethel.hitpoints = 100;
   area.process(p);
   assert.equal(bethel.said, "Let's see if you can handle this!");
@@ -591,11 +751,115 @@ test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables pr
   area.process(p);
   assert.ok(bethel.animations.includes(1872));
   assert.ok(p.messages.some(text => text.includes('protection prayers have been disabled')));
-  bethel.hitpoints = 180;
-  for (let tick = 0; tick < 9; tick++) area.process(p);
-  p.moveTo(new core.Location(3000, 3000, 0));
-  h.tick(2);
-  assert.ok(p.messages.some(text => text.includes('dodge out of the way')));
+  // Stepping back along her row still takes it; a step to the side does not (Wiki, Strategy).
+  const sweep = (to) => {
+    p.damage = undefined;
+    p.moveTo(new core.Location(2863, 2327, 2));
+    bethel.hitpoints = 180;
+    for (let tick = 0; tick < 19; tick++) area.process(p);
+    p.moveTo(to);
+    h.tick(3);
+    return p.damage?.length ?? 0;
+  };
+  assert.equal(sweep(new core.Location(2861, 2327, 2)), 1, 'three tiles back along the row is still hit');
+  assert.equal(sweep(new core.Location(2863, 2328, 2)), 0, 'one tile to the side is clear');
+  assert.equal(sweep(new core.Location(2860, 2327, 2)), 0, 'past the dust is clear');
+  assert.ok(!p.messages.some(text => text.includes('dodge out of the way')), 'no unsourced dodge message');
+});
+
+test('Red Reef Bethel waits out her greeting and a death leaves one Bethel behind', () => {
+  const h = harness('RedReef'), p = player();
+  h.quest.setStage(p, 24);
+  const live = () => h.npcs.filter(npc => npc.id === N.BLACK_EYE_BETHEL && !npc.removed);
+  const bethel = live()[0];
+  bethel.hitpoints = 180; bethel.maxHitpoints = 180;
+  p.moveTo(bethel.getLocation());
+  const area = h.areas[0];
+  area.postEnter(p);
+  assert.equal(h.hooks.onCanAttack, undefined, 'no global attack hook (rule 7)');
+  const asks = (attacker, target) => area.canAttack(attacker, target);
+  assert.equal(asks(bethel, p), false, 'she holds off while her line is up (capture ticks 1374-1398)');
+  assert.equal(asks(p, bethel), false);
+  for (let tick = 0; tick < 12; tick++) area.process(p);
+  assert.equal(bethel.said, undefined, 'no sweep during the greeting');
+  finish(h, p);
+  assert.equal(asks(bethel, p), null, 'clicking the line away starts the fight');
+  for (let tick = 0; tick < 19; tick++) area.process(p);
+  assert.ok(bethel.said);
+  // A box left open only holds her so long.
+  area.postEnter(p);
+  for (let tick = 0; tick < 25; tick++) area.process(p);
+  assert.equal(asks(bethel, p), null);
+  h.death(p); h.tick(2);
+  assert.equal(live().length, 1, 'the old Bethel went with the death');
+  assert.notEqual(live()[0], bethel);
+});
+
+test('Red Reef lets a player back down to the seabed at 32-36 and ignores held boxes after a teleport', () => {
+  const h = harness('RedReef'), p = player();
+  const worn = new Set([I.DEEP_SEA_HELMET_4, I.DEEP_SEA_APPARATUS_4]);
+  p.getEquipment = () => ({ refreshItems: noop, get: () => null, getItems: () => [...worn].map(id => ({ getId: () => id })), deleteNumber: id => worn.delete(id) });
+  const lumbridge = new core.Location(3222, 3218, 0);
+  try {
+    // A teleport inside the first-repair box leaves 30 alone (it is set on the seabed only).
+    h.quest.setStage(p, 30);
+    p.moveTo(new core.Location(2837, 8922, 1));
+    h.talk(p, 15018);
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger before moving on to the next one.'));
+    p.moveTo(lumbridge);
+    h.tick(5);
+    assert.equal(h.quest.getStage(p), 30, 'no 32 off the seabed');
+    finish(h, p);
+
+    // Left the seabed at 34 and lost the gear (a death to the lobster): Spencer on the Zenith offers
+    // the way back down and, as his "Talking to Spencer again" section does, hands the gear over again.
+    h.quest.setStage(p, 34);
+    h.death(p); h.tick(2);
+    worn.clear();
+    const zenith = StaticShips.all().find(ship => ship.id === 'the_zenith' && ship.boat.ownerPlayerId === p.getIndex());
+    assert.ok(zenith);
+    p.moveTo(new core.Location(2870, 2504, 0));
+    h.emit('sailing:static-ship-boarding', { player: p, ship: zenith, cancel: false });
+    assert.equal(StaticShips.board(p, zenith), null);
+    h.emit('sailing:static-ship-boarded', { player: p, ship: zenith });
+    finish(h, p);
+    h.talk(p, N.SPENCER_BRENTWOOD);
+    assert.ok(spoke(p, 'Shall we return to the seabed?'), 'the after-going-underwater variant');
+    h.drive(p, () => spoke(p, 'Spencer gives you some diving equipment.'));
+    assert.deepEqual([p.items.get(I.DEEP_SEA_HELMET_4), p.items.get(I.DEEP_SEA_APPARATUS_4)], [1, 1], 'the gear again');
+    finish(h, p);
+    p.items.set(I.DEEP_SEA_HELMET_4, 0); p.items.set(I.DEEP_SEA_APPARATUS_4, 0);
+    worn.add(I.DEEP_SEA_HELMET_4); worn.add(I.DEEP_SEA_APPARATUS_4);
+    h.talk(p, N.SPENCER_BRENTWOOD);
+    h.drive(p, () => spoke(p, 'Are you ready to go diving?'));
+    h.continueToMenu(p);
+    h.choose(p, "Let's go.");
+    h.drive(p, () => p.getLocation().getY() === 8922);
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2837, 8922, 1]);
+    assert.equal(h.quest.getStage(p), 34, 'going back down changes nothing');
+    const east = h.npcs.find(npc => npc.id === 15019 && !npc.removed);
+    assert.deepEqual([east?.x, east?.y, east?.z], [2857, 8915, 1], 'Spencer waits at the eastern dredger');
+    const said = () => p.log.filter(row => row[0] === 'text' && String(row[2]).includes('Beautiful down here')).length;
+    const before = said();
+    h.tick(6);
+    assert.equal(said(), before, 'his first seabed talk is only at 30');
+    finish(h, p);
+
+    // A teleport inside the surfacing box does not pull the player onto the Zenith.
+    h.quest.setStage(p, 36);
+    p.moveTo(new core.Location(2855, 8917, 1));
+    h.talk(p, 15020);
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger and the two of you return to the surface.'));
+    p.moveTo(lumbridge);
+    h.tick(5);
+    assert.equal(h.quest.getStage(p), 36, 'no 38 off the seabed');
+    assert.notEqual(p.getArea()?.boat, zenith.boat, 'not pulled aboard the Zenith');
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
+  } finally {
+    for (const ship of StaticShips.all()) {
+      if (ship.boat.ownerPlayerId === p.getIndex()) StaticShips.dispose(ship);
+    }
+  }
 });
 
 test('Scrambled and Red Reef versioned migrations map old saves once and keep rewards single', () => {
@@ -612,7 +876,16 @@ test('Scrambled and Red Reef versioned migrations map old saves once and keep re
   rp.attrs.set('quest.the_red_reef.stage', 26);
   reef.hooks.onPlayerLogin[0]({ player: rp });
   assert.equal(reef.quest.getStage(rp), 28);
-  assert.equal(rp.attrs.get('the-red-reef:version'), 2);
+  assert.equal(rp.attrs.get('the-red-reef:version'), 3);
+  // Version 2 called "told about the grove" 4; the recording has it at 6 (4 is "ask around town").
+  const grove = player();
+  grove.attrs.set('quest.the_red_reef.stage', 4); grove.attrs.set('the-red-reef:version', 2);
+  reef.hooks.onPlayerLogin[0]({ player: grove });
+  assert.equal(reef.quest.getStage(grove), 6);
+  const current = player();
+  reef.quest.setStage(current, 4);
+  reef.hooks.onPlayerLogin[0]({ player: current });
+  assert.equal(reef.quest.getStage(current), 4, 'a save already on the recorded scale keeps its 4');
   reef.hooks.onPlayerLogin[0]({ player: rp });
   assert.equal(reef.quest.getStage(rp), 28);
   assert.deepEqual(rp.xp, []);
@@ -644,11 +917,11 @@ test('Red Reef spawns the owner-private Zenith with Spencer on deck, boards and 
     assert.ok(zenith.boat.ownerOnly);
     const deck = StaticShips.deckLocation(zenith, 8, 13);
     const spencer = [...World.getNpcs()].filter(npc =>
-      npc && npc.getId?.() === N.SPENCER_BRENTWOOD && npc.getLocation?.().equals?.(deck));
+      npc && npc.getId?.() === 15016 && npc.getLocation?.().equals?.(deck));
     assert.equal(spencer.length, 1);
     h.quest.setStage(p, 28);
     const again = [...World.getNpcs()].filter(npc =>
-      npc && npc.getId?.() === N.SPENCER_BRENTWOOD && npc.getLocation?.().equals?.(deck));
+      npc && npc.getId?.() === 15016 && npc.getLocation?.().equals?.(deck));
     assert.equal(again.length, 1, 'deck Spencer must not duplicate');
     const before = p.getLocation().clone();
     assert.equal(StaticShips.board(p, zenith), null);
@@ -758,7 +1031,7 @@ test('Red Reef stage-40 Zenith Spencer disembark uses the normal StaticShips ret
       ship.id === 'the_zenith' && ship.boat.ownerPlayerId === p.getIndex());
     assert.ok(zenith, 'stage 40 keeps the real Zenith');
     const deckSpencer = () => [...World.getNpcs()].some(npc =>
-      npc?.getId?.() === N.SPENCER_BRENTWOOD && !npc.removed);
+      npc?.getId?.() === 15016 && !npc.removed);
     assert.ok(deckSpencer(), 'stage 40 keeps the real aboard Spencer until normal exit');
     p.items.set(I.MEDALLION_OF_THE_DEEP, 1);
     p.moveTo(new core.Location(2870, 2504, 0));

@@ -191,3 +191,22 @@ test('mushrooms are no logs: the row stays out of the bots\' and Forestry\'s tre
   assert.ok(!Woodcutting.TREES.some((tree) => tree.logId === I.MUSHROOM));
   assert.ok(!Woodcutting.TREE_LOG_IDS.includes(I.MUSHROOM));
 });
+
+test('woodcutting:success names the yield, and none when a felling axe skips it (a league\'s cap task)', (t) => {
+  const seen = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, data, ...rest) => { if (name === 'woodcutting:success') seen.push(data); return emit.call(PM, name, data, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const p = chopper(t);
+  click(p, 0, 'Cut');
+  ticks(4);
+  assert.equal(seen.at(-1).itemId, seen.at(-1).logId);
+
+  const q = chopper(t, { items: [I.DRAGON_FELLING_AXE, I.FORESTERS_RATION] });
+  t.mock.method(Math, 'random', () => 0.1); // under the 20% skip
+  click(q, 0, 'Cut');
+  ticks(4);
+  const skipped = seen.findLast((data) => data.player === q);
+  assert.equal(skipped.logAmount, 0, 'the felling axe skipped it');
+  assert.equal(skipped.itemId, null);
+});

@@ -397,6 +397,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const stateCache = new WeakMap();
   const interaction = new WeakMap();
   const trolleys = new WeakMap();
+  const haulTasks = new WeakMap();
 
   const jsonObject = (value) => (value && typeof value === "object" ? value : {});
 
@@ -1338,6 +1339,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // ==========================================================================
 
   function removeTrolley(player) {
+    haulTasks.get(player)?.stop(); haulTasks.delete(player);
     const npc = trolleys.get(player);
     if (npc) api.removeNpc(npc);
     trolleys.delete(player);
@@ -1352,9 +1354,44 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       z: 0,
       owner: player,
       ownerOnly: true,
+      wanderRadius: 0,
     });
-    if (npc) trolleys.set(player, npc);
+    if (npc) {
+      npc.setScriptedMovement?.(true);
+      trolleys.set(player, npc);
+      const task = new StatueHaulTask(player, npc);
+      haulTasks.set(player, task); TaskManager.submit(task);
+    }
     return npc;
+  }
+
+  // Wiki: leaving Falador north / crossing Lumbridge bridge transfers the haul to
+  // Varrock's north yard. Route endpoints: Quest Helper GardenOfTranquillity.java.
+  const PALACE_HAUL_START = { x: 3215, y: 3500 };
+  function transferStatue(player, npc) {
+    const at = npc.getLocation(), cargo = vget(player, VARBIT_TROLLEY);
+    if (at.getZ() !== 0) return false;
+    const crossed = cargo === 1
+      ? at.getX() >= 2963 && at.getX() <= 2968 && at.getY() >= 3402 && at.getY() <= 3408
+      : cargo === 2 && at.getX() >= 3252 && at.getX() <= 3258 && at.getY() >= 3224 && at.getY() <= 3228;
+    if (!crossed) return false;
+    npc.getMovementQueue().reset();
+    const destination = new Location(PALACE_HAUL_START.x, PALACE_HAUL_START.y, 0);
+    npc.moveTo(destination); npc.setSpawnPosition?.(destination);
+    player.moveTo(new Location(PALACE_HAUL_START.x - 1, PALACE_HAUL_START.y, 0));
+    player.sendMessage("You bring the statue to the palace. Now move it into the garden.");
+    return true;
+  }
+
+  class StatueHaulTask extends Task {
+    constructor(player, npc) { super(1, player, false); this.player = player; this.npc = npc; }
+    execute() {
+      if (trolleys.get(this.player) !== this.npc || this.player.isRegistered?.() === false ||
+          this.npc.isRegistered?.() === false || vget(this.player, VARBIT_TROLLEY) === 0) {
+        this.stop(); return;
+      }
+      transferStatue(this.player, this.npc);
+    }
   }
 
   function moveTrolley(player, npc, action) {
@@ -1418,11 +1455,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       const site = STATUE_BY_VARBIT.get(cargo);
       if (!site) return;
       const location = npc.getLocation();
-      const distance = (target) =>
-        Math.max(Math.abs(location.getX() - target.x), Math.abs(location.getY() - target.y));
-      if (distance(site.plinth) > 1) {
+      const distance = (target) => {
+        const object = MapObjects.get(target.plinthObject, new Location(target.plinth.x, target.plinth.y, 0), player.getPrivateArea());
+        const definition = api.core.CacheDefinitions.getObject(target.plinthObject);
+        let width = definition.sizeX, length = definition.sizeY;
+        if ((object?.getFace?.() ?? 0) & 1) [width, length] = [length, width];
+        return Math.max(target.plinth.x - location.getX(), location.getX() - target.plinth.x - width + 1,
+          target.plinth.y - location.getY(), location.getY() - target.plinth.y - length + 1, 0);
+      };
+      if (distance(site) > 1) {
         const other = site === STATUE_SARADOMIN ? STATUE_KING : STATUE_SARADOMIN;
-        player.sendMessage(distance(other.plinth) <= 1
+        player.sendMessage(distance(other) <= 1
           ? "This statue needs to go on the other plinth."
           : "You need to move the trolley next to a plinth before you can place the statue - it's too heavy to carry very far.");
         return;
@@ -1944,5 +1987,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,
     cropTaskReady, CROP_TASKS, harvestedQuestCrop, marigoldReady, onionsGrown, cabbagesGrown,
     handleDialogueChoice, handleAction, evaluateCondition,
+    transferStatue, StatueHaulTask, haulTasks, PALACE_HAUL_START,
   };
 };

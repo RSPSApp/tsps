@@ -22,6 +22,9 @@ const noop = () => {};
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  for(const [x,y] of [[2965,3381],[2965,3402],[3231,3217],[3252,3226],[3215,3500],[3230,3479]])core.RegionManager.loadMapFiles(x,y);
 });
 
 function harness() {
@@ -389,22 +392,30 @@ function moveStatue(h, p, objectId, x, y, contentId) {
   const trolley = h.npcs.at(-1);
   assert.ok(trolley, 'trolley spawned');
   const stop = objectId === 9250 ? { x: 3229, y: 3480 } : { x: 3233, y: 3488 };
-  for (const axis of ['x', 'y']) {
-    while (trolley.getLocation()[axis === 'x' ? 'getX' : 'getY']() !== stop[axis]) {
-      const at = trolley.getLocation();
-      const delta = Math.sign(stop[axis] - at[axis === 'x' ? 'getX' : 'getY']());
-      const current = axis === 'x' ? at.getX() : at.getY();
-      const remaining = Math.abs(stop[axis] - current);
-      const distance = remaining > 4 ? 4 : 1;
-      const behind = new core.Location(
-        at.getX() - (axis === 'x' ? delta : 0),
-        at.getY() - (axis === 'y' ? delta : 0),
-        0
-      );
-      p.moveTo(behind);
-      h.npc(p, contentId, distance === 4 ? 'Big-push' : 'Push', trolley);
+  const tasks = require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test;
+  let transferred = false;
+  function pushTo(points, sourceLeg = false) {
+    for (const [x,y] of points) for (const axis of ['x','y']) {
+      const target = axis === 'x' ? x : y;
+      let guard = 0;
+      while (trolley.getLocation()[axis === 'x' ? 'getX' : 'getY']() !== target) {
+        assert.ok(++guard < 100,`route blocked at ${trolley.getLocation().toString()} towards ${x},${y}; ${p.messages.at(-1)}`);
+        const at=trolley.getLocation(),delta=Math.sign(target-at[axis==='x'?'getX':'getY']());
+        p.moveTo(new core.Location(at.getX()-(axis==='x'?delta:0),at.getY()-(axis==='y'?delta:0),0));
+        h.npc(p,contentId,'Push',trolley);
+        tasks.haulTasks.get(p).execute();
+        if(sourceLeg && trolley.getLocation().getX()===3215 && trolley.getLocation().getY()===3500) {
+          transferred=true;return;
+        }
+      }
     }
   }
+  pushTo(objectId===9250?[[2965,3402]]:[[3235,3218],[3235,3226],[3252,3226]],true);
+  assert.equal(transferred,true,'source exit transfers both statue and player to Varrock');
+  assert.equal(p.getLocation().getX(),3214);
+  pushTo(objectId===9250
+    ? [[3226,3500],[3226,3495],[3230,3495],[3230,3484],[3231,3484],[3231,3479]]
+    : [[3226,3500],[3226,3495],[3230,3495],[3230,3487],[3232,3487]]);
   h.npc(p, contentId, 'Place', trolley);
   assert.equal(p.inventory.getAmount(I.TROLLEY), 1, 'trolley returned');
 }
@@ -549,4 +560,29 @@ test('Garden: completion with a full bag delivers rewards to the ground, not int
     assert.ok(dropped.includes(id), `reward ${id} delivered on the ground`);
   }
   assert.equal(p.equipment.get(core.Equipment.RING_SLOT).getId(), I.RING_OF_CHAROS_A_);
+});
+
+test('a statue does not transfer before its proper exit, and a retired haul cannot teleport its player',()=>{
+  const {h,p}=garden();h.quest.setStage(p,40);p.inventory.adds(I.TROLLEY,1);
+  h.itemOnObject(p,I.TROLLEY,9250,2965,3381);
+  const g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,npc=h.npcs.at(-1),task=g.haulTasks.get(p);
+  npc.moveTo(new core.Location(2965,3401,0));assert.equal(g.transferStatue(p,npc),false);
+  const before=p.getLocation().clone();
+  g.handleLogout({player:p});npc.moveTo(new core.Location(2965,3402,0));task.execute();
+  assert.equal(task.isRunning(),false);assert.equal(p.getLocation().equals(before),true);
+});
+
+test('the final garden dialogue reaches completion and pays rewards exactly once without a cutscene controller',()=>{
+  const {h,p}=garden();h.quest.setStage(p,50);
+  p.equipment.setItem(core.Equipment.RING_SLOT,new core.Item(I.RING_OF_CHAROS_A_,1));
+  h.choice(p,N.KING_ROALD_3,'[Charm] The Queen asked me to bring you.');
+  const variant=h.variant(p,N.KING_ROALD_3);
+  assert.equal(variant,'the-garden-of-tranquillity');
+  assert.equal(runtime.startTranscript(h.api,p,N.KING_ROALD_3,h.quest.name,variant),true);
+  let guard=0;while(p.manager.isActive()&&h.quest.getStage(p)!==60){assert.ok(++guard<100);p.manager.advance();}
+  assert.equal(h.quest.getStage(p),60,'normal dialogue continuation reaches the real completion action');
+  assert.equal(p.xp.filter(([skill])=>skill===core.Skill.FARMING.getIndex()).length,1);
+  assert.equal(p.inventory.getAmount(I.ACORN),1);
+  h.action(p,N.KING_ROALD_3,'SqRZd7');
+  assert.equal(p.xp.filter(([skill])=>skill===core.Skill.FARMING.getIndex()).length,1);
 });

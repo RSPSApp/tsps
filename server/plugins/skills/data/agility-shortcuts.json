@@ -2867,7 +2867,7 @@
         }
       ],
       "between": {
-        "ends": [[3228,3470,0],[3228,3472,0]],
+        "ends": [[3228,3470,0],[3228,3471,0]],
         "cross": [
           {"sound":2461},
           {"sound":2461,"delay":75},
@@ -2875,7 +2875,7 @@
           {"anim":-1}
         ]
       },
-      "note": "rsprox captures 3220"
+      "note": "rsprox captures 3220; the ends from the revision 243 recording GardenOfTraquility (ticks 8065, 8318)"
     },
     {
       "name": "Rocky handholds (Rellekka Hunter area) (1)",

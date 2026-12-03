@@ -51,7 +51,7 @@ function fixture(t, [x, y, z]) {
   const tick = () => log.tick ?? 0;
   const sender = p.getPacketSender();
   for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
-    'sendAreaSound', 'sendSound', 'sendInterfaceDisplayState']) {
+    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState']) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
@@ -578,4 +578,24 @@ test('five minutes after loading the guards take the statue of Saradomin back, a
   assert.equal(f.varbit(965), 0);
   assert.equal(g.trolleyOf(f.p), undefined);
   assert.deepEqual(f.messages(loaded), ['The guards have recaptured the statue of Saradomin, and placed it back in Falador.']);
+});
+
+test('the trellis after the quest: one tile each way between (3228,3471) and (3228,3470), climb and two jump sounds (ticks 8065, 8318)', async (t) => {
+  const f = fixture(t, [3228, 3471, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.AGILITY, 35);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 35);
+  quest.complete(f.p, { silent: true });
+  let click = f.tick();
+  await f.clickLoc(2149, 3228, 3471);
+  f.step(6);
+  assert.deepEqual(at(f.p), [3228, 3470], 'out of the garden');
+  const anims = animsSince(f, click);
+  assert.ok(anims.some(([tick, id]) => tick === 0 && id === 12091), 'human_climb_trellis on the click');
+  assert.ok(anims.some(([tick, id]) => tick === 5 && id === 65535), 'reset 5 ticks later');
+  assert.deepEqual(f.since(click).filter((e) => e[1] === 'sendSoundEffect').map((e) => [e[0] - click, e[2], e[4]]), [[0, 2461, 0], [0, 2461, 75]]);
+  f.p.needsPlacement = false;
+  click = f.tick();
+  await f.clickLoc(2149, 3228, 3471);
+  f.step(6);
+  assert.deepEqual(at(f.p), [3228, 3471], 'back in, a tile, not two');
 });

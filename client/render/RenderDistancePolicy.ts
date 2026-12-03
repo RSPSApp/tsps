@@ -1,3 +1,4 @@
+import type { SceneryFog, ScenerySettings } from "../game/plugins/ScenePresentation";
 import { clamp } from "../common/utils/MathUtil";
 
 export const MOBILE_ADAPTIVE_RENDER_DISTANCE_BUSY = 10;
@@ -18,7 +19,12 @@ type FogRangeOptions = {
     autoFogDepthFactor: number;
     manualFogDepth: number;
     hd?: boolean;
+    sceneryFog?: SceneryFog;
 };
+
+export function resolveTerrainCutoff(renderDistance: number, fogEnd: number, fogHeight = 0): number {
+    return fogEnd > 0 && fogHeight <= 0 ? Math.min(renderDistance, fogEnd) : renderDistance;
+}
 
 export function resolveNextEffectiveRenderDistanceTiles(
     options: EffectiveRenderDistanceOptions,
@@ -56,14 +62,39 @@ export function resolveNextEffectiveRenderDistanceTiles(
 
 /** The fog options resolveFogRange takes: the GPU plugin's while it is on, else the renderer's own. */
 export function fogSettings(host: {
-    osrsClient: { clientPlugins: { gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined } };
+    osrsClient: {
+        editorRenderDistance?: number;
+        clientPlugins: {
+            gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
+            scenerySettings?(): Pick<ScenerySettings, "fog" | "fogHeight"> | undefined;
+        };
+    };
     autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number;
 }) {
     const gpu = host.osrsClient.clientPlugins.gpuSettings() ?? host;
-    return { autoFogDepth: gpu.autoFogDepth, autoFogDepthFactor: gpu.autoFogDepthFactor, manualFogDepth: gpu.fogDepth };
+    const scenery = host.osrsClient.editorRenderDistance === undefined
+        ? host.osrsClient.clientPlugins.scenerySettings?.() : undefined;
+    return {
+        autoFogDepth: gpu.autoFogDepth,
+        autoFogDepthFactor: gpu.autoFogDepthFactor,
+        manualFogDepth: gpu.fogDepth,
+        sceneryFog: scenery?.fog,
+        fogHeight: scenery?.fog && scenery.fog.mode !== "off" ? scenery.fogHeight ?? 0 : 0,
+    };
+}
+
+export function resolveSceneryFogRange(fog: SceneryFog, renderDistance: number): { fogEnd: number; fogDepth: number } {
+    if (fog.mode === "off") return { fogEnd: -1, fogDepth: 0 };
+    if (fog.mode === "custom") {
+        const fogEnd = clamp(fog.end, 1, Math.max(1, renderDistance));
+        return { fogEnd, fogDepth: clamp(fog.start, 0, fogEnd - 1) };
+    }
+    const fogEnd = renderDistance * fog.endFraction;
+    return { fogEnd, fogDepth: fogEnd * (1 - fog.fadeFraction) };
 }
 
 export function resolveFogRange(options: FogRangeOptions): { fogEnd: number; fogDepth: number } {
+    if (options.sceneryFog) return resolveSceneryFogRange(options.sceneryFog, options.renderDistance);
     // Short views keep most nearby scenery clear. Longer views spread haze
     // over the distance and leave a larger obscured margin for cheap culling.
     const longView = clamp((options.renderDistance - 25) / 135, 0, 1);

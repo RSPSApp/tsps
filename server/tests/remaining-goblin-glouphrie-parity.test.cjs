@@ -268,6 +268,12 @@ function player(overrides = {}) {
       getFreeSlots: () => 28,
       isFull: () => false,
       adds: (id, amount = 1) => items.set(id, (items.get(id) ?? 0) + amount),
+      deleteAtSlot: (slot, amount = 1) => {
+        const [id] = [...items.entries()].filter(([, count]) => count > 0)[slot] ?? [-1, 0];
+        assert.notEqual(id, -1, `missing item in inventory slot ${slot}`);
+        assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`);
+        items.set(id, (items.get(id) ?? 0) - amount);
+      },
       deleteNumber: (id, amount = 1) => {
         assert.ok((items.get(id) ?? 0) >= amount, `missing item ${id}`);
         items.set(id, (items.get(id) ?? 0) - amount);
@@ -357,7 +363,7 @@ test('LOTG start requires only Another Slice of H.A.M. and Fishing Contest plus 
   assert.equal(p.varbits.get(13599), 2);
 });
 
-test('LOTG early route walks 2 -> 4 -> 6 -> 8 -> 10 through Zanik, Grubfoot and Oldak', () => {
+test('LOTG early route walks 2 -> 4 -> 6 through Zanik and Grubfoot', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
   h.quest.setStage(p, 2);
@@ -368,11 +374,7 @@ test('LOTG early route walks 2 -> 4 -> 6 -> 8 -> 10 through Zanik, Grubfoot and 
 
   h.action(p, N.ZANIK_17, '5Ck1fo');
   assert.equal(h.quest.getStage(p), 6);
-  h.choice(p, N.OLDAK, 'Can you teleport me to the temple again?');
-  assert.equal(h.quest.getStage(p), 8);
-  h.action(p, N.OLDAK, '8mebE2');
-  assert.equal(h.quest.getStage(p), 10);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2617, 9797]);
+  // Oldak's free trip (8mebE2) and its arrival at stage 10: tests/land-of-the-goblins-oldak-trips.test.cjs.
   // The cave entrance (loc 2, mcannoncave) is LocTeleports' captured crawl to (2620, 9797), not this quest's.
   p.moveTo(new core.Location(2624, 3393, 0));
   assert.equal(object(h, p, 2).handled, undefined, 'the quest leaves the cave entrance to LocTeleports');
@@ -1083,6 +1085,69 @@ test('POG relog keeps progress bits and rebuilds the storeroom without duplicate
   assert.equal(monolithCount, 5);
   h.login(p);
   assert.equal(h.npcs.filter((npc) => [N.COL_00FFFF_BIG_MONOLITH_COL, N.COL_00FFFF_SMALL_MONOLITH_COL].includes(npc.getId?.())).length, 5);
+});
+
+test('POG reclaims a destroyed lamp without reissuing a rubbed lamp or paying twice', () => {
+  const h = harness('PathOfGlouphrie');
+  const experience = new Map();
+  const p = player({
+    getSkillManager: () => ({
+      getMaxLevel: (skill) => p.skills[skill.getIndex?.() ?? skill] ?? 99,
+      getExperience: (skill) => experience.get(skill.getIndex?.() ?? skill) ?? 0,
+      addExperiences: (skill, amount) => {
+        const index = skill.getIndex?.() ?? skill;
+        experience.set(index, (experience.get(index) ?? 0) + amount);
+        p.xp.push([index, amount]);
+      },
+    }),
+  });
+  h.login(p);
+  h.quest.setStage(p, 50);
+  const lamps = [I.MAGIC_LAMP_STRENGTH_, I.MAGIC_LAMP_SLAYER_, I.MAGIC_LAMP_THIEVING_, I.MAGIC_LAMP_MAGIC_];
+  p.attrs.set('quest.the_path_of_glouphrie.lamps', lamps.length);
+  lamps.forEach((lamp) => p.items.set(lamp, 1));
+
+  const rub = (itemId) => {
+    const slot = [...p.items.entries()].filter(([, amount]) => amount > 0).findIndex(([id]) => id === itemId);
+    const event = { player: p, itemId, slot, handled: false };
+    for (const handler of h.hooks.onItemFirstAction ?? []) handler(event);
+    return event;
+  };
+  assert.equal(rub(lamps[0]).handled, true);
+  assert.equal(p.items.get(lamps[0]), 0, 'rubbing consumes the lamp');
+  assert.deepEqual(p.xp, [[2, 30000]], 'first use pays its reward');
+
+  p.items.set(lamps[1], 0); // Destroy the unused Slayer lamp.
+  const hasOneLamp = (h.hooks.onNpcDialogueCondition ?? []).some((condition) => condition({ player: p, stepId: '801q-d' }) === true);
+  assert.equal(hasOneLamp, true, 'the missing unspent lamp is claimable');
+  h.action(p, N.HAZELMERE, 'dydZII');
+  assert.equal(p.items.get(lamps[0]), 0, 'the rubbed Strength lamp is not reissued');
+  assert.equal(p.items.get(lamps[1]), 1, 'only the destroyed Slayer lamp is reissued');
+  assert.equal(p.items.get(lamps[2]), 1);
+  assert.equal(p.items.get(lamps[3]), 1);
+
+  p.items.set(lamps[0], 1); // Simulate a stray duplicate after the first was redeemed.
+  assert.equal(rub(lamps[0]).handled, true);
+  assert.equal(p.items.get(lamps[0]), 1, 'a redeemed duplicate is not consumed');
+  assert.deepEqual(p.xp, [[2, 30000]], 'a redeemed duplicate cannot award XP again');
+});
+
+test('POG migrates old completed saves without reissuing lamps already used or destroyed', () => {
+  const h = harness('PathOfGlouphrie');
+  const p = player();
+  h.quest.setStage(p, 50);
+  p.attrs.set('quest.the_path_of_glouphrie.lamps', 4);
+  h.login(p);
+
+  assert.equal(p.attrs.get('quest.the_path_of_glouphrie.redeemed_lamps'), 0b1111);
+  const hasOneLamp = (h.hooks.onNpcDialogueCondition ?? []).some((condition) => condition({ player: p, stepId: '801q-d' }) === true);
+  assert.equal(hasOneLamp, false, 'legacy missing lamps are conservatively treated as already used');
+  h.action(p, N.HAZELMERE, 'HCknfU');
+  h.action(p, N.HAZELMERE, 'dydZII');
+  assert.equal(p.items.size, 0, 'no duplicate reward lamps are granted');
+
+  h.login(p);
+  assert.equal(p.attrs.get('quest.the_path_of_glouphrie.redeemed_lamps'), 0b1111, 'migration is stable on later logins');
 });
 
 

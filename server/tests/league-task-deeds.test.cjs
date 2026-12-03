@@ -3631,3 +3631,36 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("the Chasm of Fire lift down to the third level", (t) => {
+  const f = pactsCharacter(t, [1458, 10075, 0], [20]);
+  f.player.setLocation(new core.Location(1458, 10075, 2));
+  const enter = () => PM.emitObjectInteraction({ player: f.player, objectId: 30258, option: "Enter", clickType: 1, location: f.player.getLocation(), object: { getId: () => 30258, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  enter();
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()} ${f.messages}`);
+  assert.ok(!done(f, "enter-level-3-of-the-chasm-of-fire"));
+  enter();
+  assert.equal(f.player.getLocation().getZ(), 0);
+  assert.ok(done(f, "enter-level-3-of-the-chasm-of-fire"), `${f.messages}`);
+});
+
+test("a desert bandit takes offence at a god item; a Gorak's gem", (t) => {
+  const f = pactsCharacter(t, [3170, 2980, 0], [6]);
+  const shouts = [];
+  const bandit = { isNpc: () => true, isPlayer: () => false, getDefinition: () => ({ getName: () => "Bandit" }), getLocation: () => new core.Location(3170, 2980, 0), forceChat: (line) => shouts.push(line) };
+  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE, getTotalDamage: () => 0 } });
+  hit();
+  assert.deepEqual(shouts, [], "no god item, no offence");
+  f.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(item("Holy symbol")));
+  hit();
+  assert.deepEqual(shouts, ["Time to die, Saradominist filth!"]);
+  assert.ok(done(f, "offend-some-bandits"), `${f.messages}`);
+
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.6; // past the gem table's 63/128 empty slot
+  const drops = [];
+  PM.emitCustomEvent("npc-drops:add", { player: f.player, npcId: 3141, drops });
+  assert.ok(drops.length >= 2, `bones and a gem: ${JSON.stringify(drops)}`);
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+});

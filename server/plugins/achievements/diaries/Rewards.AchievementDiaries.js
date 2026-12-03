@@ -53,15 +53,68 @@ function upgradeOwnedRewards(player, diary, tier) {
   const equipment = player.getEquipment();
   const inventoryChanged = upgrade(inventory);
   const equipmentChanged = upgrade(equipment);
-  let bankChanged = false;
+  const bankTabs = [];
   const searchTab = pluginApi.core.Bank.BANK_SEARCH_TAB_INDEX;
   for (const [tab, bank] of player.getBanks().entries()) {
-    if (tab !== searchTab && upgrade(bank)) bankChanged = true;
+    if (tab !== searchTab && bank) bankTabs.push(bank);
   }
+  const bankChanged = upgradeBankRewards(bankTabs, previousItemIds, rewardItemId);
 
   if (inventoryChanged) inventory.refreshItems();
-  if (equipmentChanged) equipment.refreshItems();
+  if (equipmentChanged) {
+    pluginApi.core.BonusManager.update(player);
+    player.getUpdateFlag().flag(pluginApi.core.Flag.APPEARANCE);
+    equipment.refreshItems();
+  }
   if (bankChanged && pluginApi.core.Bank.isOpen(player)) player.getBank(0).refreshItems();
+}
+
+function upgradeBankRewards(banks, previousItemIds, rewardItemId) {
+  const entries = [];
+  for (const bank of banks) {
+    for (const item of bank.getItems()) {
+      if (item.getId() === rewardItemId || previousItemIds.has(item.getId())) {
+        entries.push({ bank, item, itemId: item.getId() });
+      }
+    }
+  }
+
+  const current = entries.filter((entry) => entry.itemId === rewardItemId);
+  let destination = current.find((entry) => entry.item.getAmount() > 0) ?? current[0] ?? null;
+  const removals = new Map();
+  let changed = false;
+  const remove = (entry) => {
+    const items = removals.get(entry.bank) ?? [];
+    items.push(entry.item);
+    removals.set(entry.bank, items);
+  };
+
+  for (const entry of entries) {
+    if (entry === destination) continue;
+    if (!previousItemIds.has(entry.itemId) && entry.itemId !== rewardItemId) continue;
+
+    if (!destination) {
+      entry.item.setId(rewardItemId);
+      destination = entry;
+      changed = true;
+      continue;
+    }
+
+    if (entry.item.getAmount() > 0) {
+      if (destination.item.getAmount() <= 0) destination.item.setMeta(entry.item.getMeta());
+      destination.item.setAmount(destination.item.getAmount() + entry.item.getAmount());
+    }
+    remove(entry);
+    changed = true;
+  }
+
+  for (const [bank, items] of removals) {
+    const slots = items.map((item) => bank.getItems().indexOf(item))
+      .filter((slot) => slot >= 0)
+      .sort((a, b) => b - a);
+    for (const slot of slots) bank.removeSlot(slot);
+  }
+  return changed;
 }
 
 function grant(player, diary, tier, generation) {

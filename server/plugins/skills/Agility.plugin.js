@@ -528,6 +528,7 @@ function creditMarkTaken({ player, groundItem, source, itemId, amount }) {
   const course = position ? courseOfMark({ x: position.getX(), y: position.getY(), z: position.getZ() }) : null;
   if (!course) return;
   pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+  pluginApi.emitCustomEvent("agility:mark-obtained", { player, course: course.key });
   if (source !== "pickup") return;
   finishLapOnFind(player, course);
 }

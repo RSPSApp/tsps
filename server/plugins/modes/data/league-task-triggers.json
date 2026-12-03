@@ -2,7 +2,7 @@
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
     "open-the-dark-chest": {"kind": "object-op", "objects": ["Dark Chest"], "option": "open", "event": "chest:opened", "count": 1},
-    "obtain-a-mark-of-grace": {"kind": "obtain", "items": ["Mark of grace"], "count": 1},
+    "obtain-a-mark-of-grace": {"kind": "deed", "event": "agility:mark-obtained", "where": {"course": ["draynor", "alkharid", "varrock", "canifis", "falador", "seers", "pollnivneach", "rellekka", "ardougne"]}, "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
@@ -143,7 +143,7 @@
   },
   "5": {
     "open-the-dark-chest": {"kind": "object-op", "objects": ["Dark Chest"], "option": "open", "event": "chest:opened", "count": 1},
-    "obtain-a-mark-of-grace": {"kind": "obtain", "items": ["Mark of grace"], "count": 1},
+    "obtain-a-mark-of-grace": {"kind": "deed", "event": "agility:mark-obtained", "where": {"course": ["draynor", "alkharid", "varrock", "canifis", "falador", "seers", "pollnivneach", "rellekka", "ardougne"]}, "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},

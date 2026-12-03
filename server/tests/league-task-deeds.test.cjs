@@ -3506,10 +3506,11 @@ test("past league rows: the Dark Chest, and a Mark of Grace picked up on a rooft
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", type);
     PM.emitCustomEvent("chest:opened", { player: f.player, objectId: 170 });
-    PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: item("Coins"), amount: 10 });
-    assert.ok(!done(f, "open-the-dark-chest") && !done(f, "obtain-a-mark-of-grace"), "another chest, another item");
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "werewolf" });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "shayzien-basic" });
+    assert.ok(!done(f, "open-the-dark-chest") && !done(f, "obtain-a-mark-of-grace"), "another chest, courses that are no rooftop");
     PM.emitCustomEvent("chest:opened", { player: f.player, objectId: chest });
-    PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: item("Mark of grace"), amount: 2 });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "draynor" });
     assert.ok(done(f, "open-the-dark-chest") && done(f, "obtain-a-mark-of-grace"), `league ${type}`);
   }
 });

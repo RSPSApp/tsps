@@ -9,8 +9,8 @@
  */
 export const DEVICE_OPTION_SCREEN_BRIGHTNESS = 6;
 export const SCREEN_BRIGHTNESS_MAX = 100;
-/** Start the Settings slider at its midpoint (gamma 0.75). */
-export const DEFAULT_SCREEN_BRIGHTNESS = 50;
+/** The native client starts at gamma 0.8 (its preferences default), which this slider reads as 40. */
+export const DEFAULT_SCREEN_BRIGHTNESS = 40;
 
 const DARKEST_GAMMA = 1.0;
 const BRIGHTEST_GAMMA = 0.5;

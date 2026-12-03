@@ -903,6 +903,24 @@ test('Leagues-only waves use recorded corners, small ImKots and six-tick delays,
     assert.deepEqual(geometry(waveNpcs().slice(-4)), wave);
   });
   Challenge.end(player);
+  // rsprox 237/1001311: a wave stands about 20 ticks before it engages.
+  const held = atCycle(2000, () => begin(player, Common.SPECIAL));
+  const [first] = held.holding;
+  const due = first.at;
+  assert.equal(due - held.startTick, 20);
+  assert.equal(first.npc.target ?? null, null);
+  atCycle(due - 1, () => tick(held));
+  assert.equal(first.npc.target ?? null, null);
+  atCycle(due, () => tick(held));
+  assert.equal(first.npc.target, held.player);
+  // Four down, then both survivors on one tick: the sixth is not revived.
+  for (const { npc } of held.jads.slice(0, 4)) npc.hp = 0;
+  atCycle(due + 1, () => tick(held));
+  const dead = held.jads.map(({ npc }) => npc);
+  for (const npc of dead) npc.hp = 0;
+  atCycle(due + 2, () => tick(held));
+  assert.deepEqual(dead.map((npc) => npc.hp), [0, 0]);
+  Challenge.end(player);
   const next = atCycle(1200, () => begin(player, Common.SPECIAL));
   next.jads[0].npc.hp = 0;
   atCycle(1210, () => tick(next));

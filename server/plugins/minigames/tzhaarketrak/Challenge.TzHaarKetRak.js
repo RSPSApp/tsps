@@ -51,6 +51,8 @@ function unbound(npc, attackSpeed) {
   return { stats: [...stats, ...npc.getDefinition().getStats().slice(stats.length)], maxHit, attackSpeed };
 }
 
+const WAVE_HOLD_TICKS = 20;
+
 class Challenge {
   constructor(player, number) {
     this.player = player;
@@ -73,6 +75,8 @@ class Challenge {
     /** The Infinite Challenge's Jads to come: { at: cycle, index: tile in the layout }. */
     this.respawns = [];
     this.waves = [];
+    /** Wave creatures standing still until their time: { at: cycle, npc }. */
+    this.holding = [];
   }
 
   /** The challenge's tiles: the Infinite Challenge uses the Sixth's. */
@@ -96,7 +100,8 @@ class Challenge {
       npc.__skipDefaultRespawn = true;
       this.spawned.push(npc);
       this.area.add(npc);
-      npc.getCombat().attack(this.player);
+      // rsprox 237/1001311: a wave stands about 20 ticks before it first attacks or walks.
+      this.holding.push({ npc, at: Common.cycle() + WAVE_HOLD_TICKS });
     }
   }
 
@@ -212,6 +217,9 @@ class Challenge {
       entry.npc.getCombat().getLastAttack().reset();
       this.tendHealers(entry);
     }
+    const engage = this.holding.filter((held) => Common.cycle() >= held.at);
+    this.holding = this.holding.filter((held) => Common.cycle() < held.at);
+    for (const { npc } of engage) if (npc.isRegistered() && npc.getHitpoints() > 0) npc.getCombat().attack(player);
     const dueWaves = this.waves.filter((wave) => Common.cycle() >= wave.at);
     this.waves = this.waves.filter((wave) => Common.cycle() < wave.at);
     for (const wave of dueWaves) this.spawnWave(wave.number);
@@ -233,8 +241,10 @@ class Challenge {
 
   unboundDeath() {
     if (this.kills <= 5) this.waves.push({ number: this.kills, at: Common.cycle() + Common.data.special.waveDelayTicks });
-    if (this.kills !== 5 || this.jads.length !== 1) return;
-    const [{ npc }] = this.jads;
+    // A survivor dying on the same tick is not revived.
+    const alive = this.jads.filter(({ npc }) => npc.getHitpoints() > 0 && npc.isRegistered());
+    if (this.kills !== 5 || alive.length !== 1) return;
+    const [{ npc }] = alive;
     npc.setHitpoints(Common.data.special.hitpoints);
     npc.setCombatOverride(unbound(npc, Common.data.special.lastAttackSpeed));
   }
@@ -306,7 +316,6 @@ function defineArea() {
     }
 
     destroy() {
-    this.waves = [];
       if (this.isDestroyed?.() === true) return;
       const { World } = Common.core;
       const addQueue = World.getAddNPCQueue();

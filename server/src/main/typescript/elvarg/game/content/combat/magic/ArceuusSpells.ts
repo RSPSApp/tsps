@@ -69,6 +69,9 @@ const DEATH_CHARGE_UPGRADED_END_GRAPHIC = 3289;
 /** Wiki (Death Charge): the upgrade restores energy "from two targets per cast". */
 const DEATH_CHARGE_UPGRADED_KILLS = 2;
 
+/** Resurrection spells need one of these: the Book of the Dead, or the Arcane grimoire, which acts as one (Wiki). */
+const BOOKS_OF_THE_DEAD = [25818, 26551];
+
 /** The cache's self-cast Arceuus animation (human_cast_selfimbue). */
 const SELF_IMBUE = 8970;
 
@@ -334,7 +337,7 @@ export class ArceuusSpells {
             return true;
         }
         // Wiki (Book of the Dead, Resurrection spells): the book counts equipped or in the inventory.
-        const hasBookOfTheDead = player.getEquipment().contains(25818) || player.getInventory().contains(25818);
+        const hasBookOfTheDead = BOOKS_OF_THE_DEAD.some(id => player.getEquipment().contains(id) || player.getInventory().contains(id));
         if (thrallPrayerCost > 0 && key.startsWith("resurrect ") &&
             (!hasBookOfTheDead || player.getSkillManager().getCurrentLevel(Skill.PRAYER) < thrallPrayerCost)) {
             player.sendMessage("You need the Book of the dead and enough Prayer points to summon that Thrall.");

@@ -1082,6 +1082,31 @@ test("conditional kill: the target must not have damaged a player (Defeat a Jagu
   assert.ok(done(f, "defeat-a-jaguar-without-taking-any-damage-from-it"), f.messages.join(" | "));
 });
 
+test("conditional kill: a Kalphite killed with a Keris partisan, in Trailblazer Reloaded and Raging Echoes", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    killWith(f, "Kalphite Worker");
+    assert.ok(!done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: an unarmed blow`);
+    f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(25979));
+    killWith(f, "Scorpion");
+    assert.ok(!done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: a Keris on a Scorpion`);
+    killWith(f, "Kalphite Soldier");
+    assert.ok(done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: ${f.messages.join(" | ")}`);
+  }
+});
+
+test("kill: a Slayer boss and one of Fenkenstrain's experiments (Trailblazer Reloaded)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  kill(f, "Goblin");
+  assert.ok(!done(f, "defeat-a-slayer-boss") && !done(f, "defeat-one-of-fenkenstrain-s-experiments"));
+  kill(f, "Experiment");
+  assert.ok(done(f, "defeat-one-of-fenkenstrain-s-experiments"));
+  kill(f, "Cerberus");
+  assert.ok(done(f, "defeat-a-slayer-boss"));
+});
+
 test("conditional kill: the equipment worn at the death (Defeat a Jubster while dressed like it)", (t) => {
   const f = pactsCharacter(t);
   killWith(f, "Jubster");

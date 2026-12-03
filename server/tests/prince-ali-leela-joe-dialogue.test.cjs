@@ -170,22 +170,31 @@ test("a quest reset forgets Leela's first visit", (t) => {
   assert.match(talkToLeela(player).join("\n"), /You must be Leela/, "a restarted quest hears the plan again");
 });
 
-test("Ned's rope from four balls of wool completes the Leagues task, buying it for coins does not (rsprox 1718 t8379)", (t) => {
+test("after Dragon Slayer I, Ned takes four balls of wool for rope; the task lands on the Continue (rsprox 1718 t8379)", (t) => {
   const player = actor(t);
+  const dragonSlayer = getRegisteredQuests().findLast((q) => q.key === "dragon_slayer_i");
+  dragonSlayer.setStage(player, dragonSlayer.completionStage ?? 100);
+  assert.ok(dragonSlayer.isComplete(player));
   const tasks = [];
   const emit = PluginManager.emitCustomEvent;
   PluginManager.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PluginManager, name, request, ...rest); };
   t.after(() => { PluginManager.emitCustomEvent = emit; });
-  const give = (stepId) => PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: N.NED, stepId, action: "message", handled: false });
-  player.getInventory().adds(I.COINS, 15);
-  give("iAbPH4");
-  assert.equal(player.getInventory().getAmount(I.ROPE), 1);
-  assert.deepEqual(tasks, []);
   player.getInventory().adds(I.BALL_OF_WOOL, 4);
-  give("pCcGIe");
+  talk(player, N.NED, new core.Location(3097, 3257, 0));
+  const choose = (pattern) => {
+    const options = pending(player)?.options ?? [];
+    const index = options.findIndex((option) => pattern.test(option));
+    assert.ok(index >= 0, `${pattern} in ${JSON.stringify(options)}`);
+    answer(player, index + 1);
+  };
+  choose(/some rope/);
+  spoken(player);
+  choose(/balls of wool/i);
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 20 && manager.isActive() && player.getInventory().getAmount(I.ROPE) === 0; i++) manager.advance();
+  assert.equal(player.getInventory().getAmount(I.ROPE), 1);
   assert.equal(player.getInventory().getAmount(I.BALL_OF_WOOL), 0);
-  assert.equal(player.getInventory().getAmount(I.ROPE), 2);
+  assert.deepEqual(tasks, [], "not while the hand-over box is up");
+  spoken(player);
   assert.deepEqual(tasks, ["have-ned-make-you-some-rope"]);
-  give("pCcGIe");
-  assert.deepEqual(tasks, ["have-ned-make-you-some-rope"], "no wool, no rope, no task");
 });

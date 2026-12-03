@@ -490,6 +490,41 @@ the player is put in the arena. `Arena.MoonsOfPeril.js` offers the way in as
 not taken while it plays (no capture closes it). Leaving mid-scene (a logout) keeps
 stage 28, so it plays again.
 
+## Perilous Moons: the story scenes (#5161)
+
+From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
+
+- **The gate:** a builder (12871, Talk-to) stands at (1435, 3121) facing north, and the two gate
+  guards (13054) face south. Builder lines use the heads 12872 and 12873 and the guard's lines 13054. During
+  Attala's "No! We've more than enough humans" a messenger guard (12880) comes out of the gate to
+  (1435, 3125), and goes back and is removed after "Get back to your post!". Zuma leaving is a fade
+  (out, controls off, stage 5 on the third tick, back in on the fourth).
+- **Passing the gate and Cam Torum:** a 50-cycle fade, the player moved on the third tick. The first
+  arrival sets stage 6. A plank carrier (12874) walks the main street, and each new street zone
+  (`9826`, one bit per zone; count in `9827`, up to 4) has the nearest citizen or guard jeer at the
+  player three ticks later. Ours uses the Wiki-sourced street NPCs, not the capture's.
+- **Neypotzli:** the entrance fades (stage 8 on the second tick); tunnels and cavern doors use a
+  15-cycle fade with "You follow a long and winding tunnel before emerging on the other side." Builders (12876 at the gate, 12877 in
+  Neypotzli) answer Talk-to by stage. At the murals Attala walks to Zuma at (1446, 9631) over
+  13 ticks, and varbit 9823 counts the murals (1, then 2).
+- **The forge:** the blacksmith scene plays in the player's own copy of the forge with NPC 12882
+  (forge animation 899 and sound 2725, anvil animation 8894, sparks 199), then puts the player back
+  at (1448, 9582, 1).
+- **The ritual:** each item placed is animation 827 with sound 2739 and an item box; the paste starts
+  the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
+  sound 1678.
+- **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
+  surrounding earth..." and Eyatlalli's overhead line for that Moon (another once all three are
+  dead). The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  been heard it is 31.
+  Completion fades out and in before the scroll.
+
+- **Zuma:** the quest's Zumas (13363 at the gate, 13364 in the city, 13365 in Neypotzli) show as
+  12860, which the generated dialogue index does not list, so by name they got his own page (his
+  post-quest talk). His Talk-to now plays the quest's variant for the stage.
+
+Not done: the Neypotzli HUD (interface 869) and the glyph action.
+
 ## Open questions
 
 - The Locate target: whether it is fixed or per player, and its exact row (see Locate above).

@@ -846,6 +846,8 @@
     "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
     "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
     "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
+    "enter-level-3-of-the-chasm-of-fire": {"kind": "deed", "event": "chasm-of-fire:floor-entered", "where": {"plane": 0}, "count": 1},
+    "offend-some-bandits": {"kind": "deed", "event": "bandit:offended", "count": 1},
     "obtain-runite-ore-at-the-blast-mine": {"kind": "deed", "event": "blast-mine:ore-collected", "where": {"itemId": 452}, "count": 1}
   }
 }

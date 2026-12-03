@@ -56,6 +56,8 @@ function index() {
       tools: (row.tools ?? []).map(tool),
       xp: row.xp ?? 0,
       timing: row.timing ?? [1, 2],
+      // The loop a production relic batches ("skills:actions-per-cycle"): pies and pizzas are their own.
+      kind: /pie|pizza/.test(row.product) ? "pie" : "make",
     };
     recipesByProduct.set(recipe.productId, recipe);
     for (const { id } of recipe.ingredients) {

@@ -32,7 +32,7 @@ Trouble); no all-32 claim.
 | 0 -> 2 | Grubfoot outside the Dorgesh-Kaan mine, accept | start hook checks Another Slice of H.A.M., Fishing Contest, 38 Agility / 40 Fishing / 45 Thieving / 48 Herblore |
 | 2 -> 4 | Follow Grubfoot, talk to Zanik in Oldak's lab | Grubfoot following flag, Zanik transcript selector |
 | 4 -> 6 | Grubfoot's dream cutscene, Grubfoot leaves | captured camera/fade/minimap track, action `zSUlVq`/`YUdQ2P`, then `5Ck1fo` |
-| 6 -> 8 -> 10 | Oldak teleports the pair to the Goblin Cave | teleport dialogue choice, action `8mebE2` |
+| 6 -> 10 | Zanik's "I'm ready.": Oldak's spheres take the pair to the Goblin Cave, stage 10 on arrival | action `8mebE2`, the sphere break captured in rsprox 1694 |
 | 10 -> 12 | Enter the real Goblin Cave (loc 2) and have the cave guards turn the human away | cave entrance, cave guards, Zanik-enters action `gge_be` |
 | 12 -> 14 -> 16 | Makeover Mage and pharmakos berry recipe | mage line events |
 | 16 -> 18 | Select and confirm goblin potion (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612 |
@@ -69,7 +69,8 @@ relog restoration are implemented and covered by the focused test.
 | 46 -> 48 -> 50 | Peek through the heavy door, final cutscene, Hazelmere, complete | heavy door, captured multi-move camera/fade track, actions `5N6PuB`/`Lv5xyo`, four lamps |
 
 Checks: monolith pushes/reset, one-time chests, disc conversion, strongroom gate,
-owned NPC recovery on relog and lamp recovery from Hazelmere are implemented. The
+owned NPC recovery on relog and missing/unspent lamp recovery from Hazelmere are implemented.
+Used lamps are marked redeemed and cannot be reclaimed for duplicate XP. The
 focused test drives the mandatory stage route, puzzle gates, sewer/bird/final
 cutscene order, camera/fade packets, logout interruption, relog restoration and
 completion/reward-once.
@@ -92,6 +93,7 @@ migrations, including completed old saves.
 
 ## Known approximations / gaps
 
+- Stage 8 is never set: live sets it as Grubfoot leaves (rsprox 1694 tick 552), where this plugin sets 6.
 - The Goblin Cave is mapped and walked (loc 2 at 2622,3392, chamber around 2617,9797,
   guards at 2580,9852). The temple staircase loc is absent from this cache (verified
   MapObjects empty at 2581,9853), so guard acceptance moves the player inside; this remains a

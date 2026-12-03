@@ -6,8 +6,8 @@
  * A pestle and mortar used on a sq'irk while the season's fruits and an empty beer glass
  * are in the inventory brews one glass for 5 Cooking XP; each season needs 5/4/3/2 fruit
  * (winter/spring/autumn/summer). Talking to Osman or Selim while carrying a glass gives
- * the Wiki's hand-in - one glass is taken and 350/1,350/2,350/3,000 Thieving XP is
- * granted - and then the normal conversation runs. Without a glass the handler falls
+ * the Wiki's hand-in - every glass is taken and 350/1,350/2,350/3,000 Thieving XP
+ * each is granted - and then the normal conversation runs. Without a glass the handler falls
  * through to the NPC's regular transcript.
  *
  * Wiki quirk the plugin cannot reach: sq'irkjuice has no Drink option in the cache's item
@@ -81,15 +81,23 @@ function brew(event) {
   return true;
 }
 
-function handIn(event, season) {
+function handIn(event) {
   const { player, npcId } = event;
-  player.getInventory().delete(season.juiceId, 1);
-  player.getInventory().refreshItems();
-  player.getSkillManager().addExperiences(core.Skill.THIEVING, season.handInXp);
-  // `sorceress-garden:juice-handed-in` { player, season, amount }: glasses given to Osman or Selim, one per talk here.
-  api.emitCustomEvent("sorceress-garden:juice-handed-in", { player, season: season.name, amount: 1 });
+  const inventory = player.getInventory();
+  // Every glass carried goes at once (the league tasks "Turn in 10 ... in one go"), for one total.
+  const handed = SEASON_ORDER.map((key) => SEASONS[key])
+    .map((season) => ({ season, amount: inventory.getAmount(season.juiceId) }))
+    .filter(({ amount }) => amount > 0);
+  const xp = handed.reduce((sum, { season, amount }) => sum + season.handInXp * amount, 0);
+  for (const { season, amount } of handed) inventory.delete(season.juiceId, amount);
+  inventory.refreshItems();
+  player.getSkillManager().addExperiences(core.Skill.THIEVING, xp);
+  // `sorceress-garden:juice-handed-in` { player, season, amount }: glasses of a season given to Osman or Selim.
+  for (const { season, amount } of handed) {
+    api.emitCustomEvent("sorceress-garden:juice-handed-in", { player, season: season.name, amount });
+  }
   player.sendMessage(
-    `Osman imparts some Thieving advice to you (${season.handInXp} Thieving experience points) `
+    `Osman imparts some Thieving advice to you (${xp} Thieving experience points) `
     + "as a reward for the sq'irk juice."
   );
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue } = core;
@@ -101,9 +109,8 @@ function handIn(event, season) {
 }
 
 function talkToSpymaster(event) {
-  const season = heldJuice(event.player);
-  if (!season) return false;
-  handIn(event, season);
+  if (!heldJuice(event.player)) return false;
+  handIn(event);
   return true;
 }
 

@@ -146,6 +146,8 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
   assert.equal(actions(who.relic, Skill.CRAFTING, "gems"), 28);
   assert.equal(actions(who.relic, Skill.HERBLORE, "clean"), 28);
   assert.equal(actions(who.relic, Skill.COOKING, "cook"), 28);
+  assert.equal(actions(who.relic, Skill.COOKING, "wine"), 28, "jugs of wine too");
+  assert.equal(actions(who.relic, Skill.COOKING, "pie"), 1, "pies are Production Master's, not the Prodigy's");
   assert.equal(actions(who.relic, Skill.FLETCHING, "arrows"), 1, "arrows are Production Master's, not the Prodigy's");
   assert.equal(actions(who.relic, Skill.CRAFTING, "weaving"), 1, "weaving is not on the Wiki's list");
   const plain = { ingredients: [{ id: obj("guamvial"), count: 1 }, { id: obj("eye_of_newt"), count: 1 }] };

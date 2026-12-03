@@ -65,6 +65,8 @@ const OBSTACLES_BY_NPC = new Map();
 const OBSTACLES_BY_TILE = new Map();
 /** player -> the tile key they last stepped onto inside a tile obstacle's area. */
 const lastTileStepped = new WeakMap();
+/** The clock reading when the player's current lap began (its first obstacle done), by course: "agility:lap" `ticks`. */
+const lapStarts = new WeakMap();
 const logoutObstacleCompletions = new WeakSet();
 /**
  * A shortcut that refuses at the click (`refusalTiming: "click"`): live answers a player below its level
@@ -349,7 +351,11 @@ function completeLap(player, course) {
   if (course.lootSource != null) {
     pluginApi.emitCustomEvent("loot-tracker:add", { player, source: course.lootSource, category: LOOT_TRACKER_CATEGORY, items: found });
   }
-  pluginApi.emitCustomEvent("agility:lap", { player, course: course.key, laps: laps[course.key], count: Math.max(1, reward.count | 0) });
+  // `ticks`: the lap's length by the helper's clock (RSProx 1106: "Lap duration" is the clock's difference, 0.6 s a tick); absent when the lap's start was not seen.
+  const started = lapStarts.get(player);
+  lapStarts.delete(player);
+  const ticks = started?.course === course.key ? lapClock() - started.at : undefined;
+  pluginApi.emitCustomEvent("agility:lap", { player, course: course.key, laps: laps[course.key], count: Math.max(1, reward.count | 0), ticks });
   // The giant squirrel rolls once per completed course.
   pluginApi.emitCustomEvent("agility:success", { player, skill: core.Skill.AGILITY, petBase: course.petBase });
 }
@@ -528,6 +534,7 @@ function creditMarkTaken({ player, groundItem, source, itemId, amount }) {
   const course = position ? courseOfMark({ x: position.getX(), y: position.getY(), z: position.getZ() }) : null;
   if (!course) return;
   pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+  pluginApi.emitCustomEvent("agility:mark-obtained", { player, course: course.key });
   if (source !== "pickup") return;
   finishLapOnFind(player, course);
 }
@@ -594,6 +601,7 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   if (!completed) {
     return;
   }
+  if (success && lapStart) lapStarts.set(player, { course: obstacle.course.key, at: lapClock() });
   if (success && lapStart && obstacle.course.helper != null) {
     player.getPacketSender().sendClientScript(START_LAP_SCRIPT, lapClock());
   }

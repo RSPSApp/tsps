@@ -1,25 +1,83 @@
 ---
 quest: The Red Reef
 key: the_red_reef
-status: untested
-tested:
-tester:
-model:
-commit: 48e008a41
-cache: osrs-241_2026-10-20
-start:
-travel:
+status: passed-with-issues
+tested: 2026-12-02
+tester: agent
+model: claude-fable-5-2
+commit: 9d6286514
+cache: osrs-242_2026-11-03
+start: ::tele
+travel: travel_to
 ---
 
 # The Red Reef
 
-Capture and source audit only; no native playthrough was recorded for this batch. Capture 4152
-shows a complete run through stage 42, and its start NPC, stage ladder, rewards, jingle and
-scroll item agree with the plugin aside from the issues fixed below.
+Rebuilt against capture 4152 and played from the start to stage 42 through the agent MCP. Stages,
+the lines they change on, message boxes, the journal, NPC ids and tiles follow the capture; what
+still differs is listed under Findings.
 
 ## Findings
 
 Newest first.
+
+- **fixed** (review, after the run below; unit tests only) A player who left the seabed at 32-36
+  (a death to the lobster, a teleport) could not dive again: Spencer now asks "Shall we return to
+  the seabed?" and carries on into his full "Talking to Spencer again" section, which hands the
+  gear over again if it was lost; "Let's go." takes them back down. The first-repair and surfacing boxes do
+  nothing for a player who has left the seabed, so a teleport in them no longer sets 32 or pulls
+  the player onto the Zenith at 38.
+- **fixed** (review; unit tests only) Bethel's sweep hit anyone within a tile of where the player
+  stood at the wind-up. It now hits the three tiles in front of her, as the Wiki's strategy says
+  (stand to the side of the row she faces; stepping back does not help) and as the dust shows in
+  the capture (map_anim 2953 on those tiles, delays 3/6/9, synth 519). The "You dodge out of the
+  way" message, which is in neither source, is gone.
+- **fixed** (review) Bethel's greeting hold is her area's attack rule, and the approach box is
+  checked only for players at stage 18, with the boats' tick, instead of two global hooks.
+
+- **fixed** Stages moved on the wrong lines. Each now changes where the capture changes it: 2 on
+  "Yes", 4 on "Sounds like a plan. I'll get to it.", 8 on Elder Katt's leave (through 6), 10 on
+  Floopa's "Good luck", 12 on docking at Red Rock, 14 on the receptionist's last line, 16 when the
+  fourth display is inspected, 18/28 with Paxton, 30 on Spencer's gear line, 32 after the first
+  repair box, 34 on the lobster's death, 36 on the dredger click, 38 on surfacing, 40 on "Thank
+  you. I'd best be on my way." and 42 at the hand-over. Saves from the old scale are migrated once
+  (old 4 becomes 6).
+- **fixed** The journal was written by hand. It is now the 45 captured lines at stage 40 (35
+  crossed out, 10 current); earlier stages cross out the same history and use the wiki's wording
+  for the current step.
+- **fixed** NPCs used their shown ids. They are now the recorded multinpc parents (grove Floopa
+  15011 at 3194,2490, Paxton 15014, deck Spencer 15016, diving Spencer 15018 then 15019, parrot
+  15045), so the cache shows and hides them by `trr`. `floopa_conch_vis` 18337 goes to 2 at Red
+  Rock and `trr_parrot` 18342 to 1 at Bethel's death and 2 when the cage is opened.
+- **fixed** The six Last Light pirates stand on their recorded tiles with their recorded ids and
+  count "Enemies Defeated: n/6".
+- **fixed** The "pirate boats circling" box only opened for a player on foot, so nobody saw it. It
+  now opens on the boat as it sails into Last Light's waters (capture tick 695).
+- **fixed** Black Eye Bethel attacked while her greeting was still on screen, and a player who died
+  to her came back to two of her. She now waits for the box, and a death removes the player's own
+  quest NPCs. Her sweep was two hits of 18-27 two ticks after the wind-up, every 9 ticks; the
+  capture has one hit (27, 18, 18) three ticks after it, 19 ticks apart at the closest.
+- **fixed** "You disembark at Last Light." was sent twice (by the gangplank and by the quest).
+- **fixed** Boarding the Zenith fades, says "You board the Zenith." and starts Spencer's talk at 28
+  and 38 as captured; the dive, the surfacing and the return to the player's boat follow the
+  captured boxes and fades. The diving gear can't be removed on the seabed ("You can't remove that
+  without drowning.").
+- **fixed** The fourth display case closing brings up the receptionist's "Mr Paxton will see you
+  now." line by itself, as captured.
+- **bug** The receptionist's opening line reads differently on the generated dialogue page than in
+  the capture; that is a dumper matter and the generated file was left alone.
+- **bug** Completion chat order: the hand-over line comes before the collection-log line here, the
+  other way round in the capture.
+- **bug** Not sent: the underwater tint fades (interface 940, script 7057), Bethel's "Argh! You got
+  me!" and the camphor shout. Last Light and the Zenith are not instanced, and Paxton stays in his
+  office after stage 30.
+- **unchecked** Stage 6 is set by the first townsperson who mentions the grove; the capture went
+  straight to Elder Katt, so only her 6-then-8 is recorded.
+- **unchecked** After completion Elder Raley still gives his Troubled Tortugans line; the capture
+  has no post-quest talk to compare.
+- **unchecked** `trr_start_ready` 18336 is only sent at login; it read 0 until a relog when the
+  requirement was met mid-session.
+- **unchecked** A full inventory at the schematic hand-over in game (covered by a unit test only).
 
 - **fixed** The quest never sent the captured start message. It now sends
   `You've started a new quest: <col=0ab0ff>The Red Reef</col>` (capture 4152, tick 57).
@@ -28,10 +86,7 @@ Newest first.
   `trr_red_coral` 31405; both are now set on the quest. The scroll's reward lines now read
   "Great Conch Sacred Grove Access" and "Bosun's Workbench Schematic" as captured.
 - **fixed** The completion chat line colour is now `<col=0ab0ff>`; the quest sets `completionMessageColor`.
-- **unchecked** A native run of the diving route, the pirate-ship sinking, the six-island-crew
-  fight and Black Eye Bethel's scimitar switches. The carousel below is capture/source only.
-- **unchecked** Recovery: full bag at the schematic handout, losing the schematic, and an
-  interrupted display-case or Bethel encounter.
+- **unchecked** Recovery: losing the schematic, and an interrupted display-case encounter.
 
 ## Capture evidence
 
@@ -57,4 +112,33 @@ Newest first.
 
 ## Runs
 
-No native run yet.
+### 2026-12-02 — agent — Claude Fable 5.2
+
+- **Code:** 9d6286514 on `fix/the-red-reef-capture-parity`, branched from main 49aac2b06.
+- **Start:** fresh account. Declared setup: `::master`, `::quest troubled_tortugans 100`, then
+  `::tele` to Elder Raley (the only teleport to a quest tile). Boat legs used declared developer
+  commands because the Quest Helper tool is off on this world and the Red Rock charter needs the
+  quest done: `::sloop`, `::maxboat`, `::pandemonium` to board, and `::bt tp` to place the boat
+  beside each port, where it was docked and left by the buoy and gangplank. `::item`: dragon
+  cannonballs, an abyssal whip and sharks.
+- **Route:** Raley (2, 4), Finn (6), Elder Katt (8), Floopa in the grove as 15012 (10) and her
+  "again" talk; docked at Red Rock (12, 18337 = 2); receptionist (14); four displays, the fourth
+  closing into her line (16); Paxton (18); two pirate boats sunk with the deck cannon (20); landed
+  at Last Light (22); six pirates, two of them behind the lighthouse door (24); Bethel's greeting,
+  her three phases and the prayer line (26, 18342 = 1); parrot freed (18342 = 2); Paxton (28);
+  boarded the Zenith, Spencer's talk and the gear (30); dived, his seabed talk (32); the northern
+  dredger, the giant lobster (34), the dredger again (36); Spencer east (38), the surface talk
+  (40) and the automatic return to the boat; Summer Shore, Raley and Floopa (42).
+- **Result:** varbit 18335 0 -> 42 through every recorded value, Bosun's workbench schematic in the
+  inventory and readable, quest listed FINISHED. A relog kept the stage, the items and Floopa in
+  Raley's house. A second account at stage 18 got the "pirate boats circling" box on the boat at
+  2820,2382 and not at 2820,2390.
+- **Found and fixed during the run:** the approach box never opening on a boat, the doubled
+  landing line, Bethel attacking through her greeting, the second Bethel after a death, and her
+  sweep's damage (three deaths before it was matched to the capture; after each one `::tele` back
+  to Last Light and `::item` for the lost supplies). The first boat was sunk at Last Light for
+  want of cannonballs and replaced with `::sloop`.
+- **Not checked:** anything on screen (fades, chat heads, the journal page, the scroll and its XP
+  lines), the journal in game (unit-tested against the captured lines), dodging the sweep (Bethel's
+  hitpoints were lowered with the testing helper to reach each phase), a full inventory at the
+  hand-over.

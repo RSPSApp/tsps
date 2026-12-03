@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { hdAuthoredFaceProfileIndex, resolveHdFaceProfile } from "../game/plugins/hd/HdFaceOverrides";
+import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
 for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
@@ -90,9 +92,11 @@ test("WebGPU batches keep extended, MSAA and depth player pipelines and label bi
 
 test("WebGPU a spot effect shares one actor record between opaque and alpha geometry", () => {
     const f = harness([]);
-    const mesh = { vertices: new Uint8Array(20), indices: new Int32Array([0, 1, 2]) };
-    f.actors.gfx = { cache: { ensureFrameGeometry: () => mesh } };
-    f.actors.geometry = { getOrCreate: () => geometry() };
+    const mesh = { vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
+    const meshKeys: string[] = [];
+    f.actors.gfx = { cache: { ensureFrameGeometry: (_id: number, _frame: number, transparent: boolean) =>
+        ({ ...mesh, key: transparent ? "precise-alpha" : "precise-opaque" }) } };
+    f.actors.geometry = { getOrCreate: (key: string) => { meshKeys.push(key); return geometry(); } };
     f.actors.pipelines = new Map([["gfx", [{}, {}]]]);
     const records: any[][] = [];
     f.actors.actorEntry = (...args: any[]) => { records.push(args); return records.length - 1; };
@@ -101,4 +105,33 @@ test("WebGPU a spot effect shares one actor record between opaque and alpha geom
     assert.equal(records.length, 1, "both passes use the same position, actor identity and fractional offsets");
     assert.equal(target.opaque[0].entry, target.alpha[0].entry);
     assert.deepEqual(records[0].slice(4), [7, 0, 0.25, 0.75, -1, 0]);
+
+    assert.deepEqual(meshKeys, ["s:precise-opaque", "s:precise-alpha"],
+        "GPU upload identity keeps the frame cache's precision and alpha pass");
+    assert.deepEqual(records[0].slice(4), [7, 0, 0.25, 0.75, -1, 0]);
+});
+
+test("WebGPU uses the live graphic scope as part of both uploaded geometry keys", () => {
+    const f = harness([]);
+    const mesh = { vertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), indices: new Int32Array([0, 1, 2]) };
+    const keys: string[] = [];
+    f.actors.renderer = { instanceActive: false, osrsClient: {} };
+    f.actors.gfx = {
+        frameIndexByAge: () => 0,
+        frameCycleFor: () => 0,
+        cache: { ensureFrameGeometry: (_id: number, _frame: number, transparent: boolean, _cycle: number,
+            _kind: string, faceProfile?: number) => ({ ...mesh, key: `${transparent}:${faceProfile}` }) },
+    };
+    f.actors.geometry = { getOrCreate: (key: string) => { keys.push(key); return geometry(); } };
+    f.actors.pipelines = new Map([["gfx", [{}, {}]]]);
+    f.actors.actorEntry = () => 1;
+    const inst = { spotId: 1448, startTimeMs: 0, world: { tileX: 2550, tileY: 2200, level: 0 } };
+    const target = state([]);
+    const inside = resolveHdFaceProfile("gfx", inst.spotId, inst.world.tileX, inst.world.tileY, inst.world.level);
+    f.actors.pushInstanceGeometry(target, {}, inst, 0);
+    inst.world.tileX = 2470;
+    f.actors.pushInstanceGeometry(target, {}, inst, 0);
+    const outside = hdAuthoredFaceProfileIndex("gfx", 1448);
+    assert.notEqual(inside, outside);
+    assert.deepEqual(keys, [`s:false:${inside}`, `s:true:${inside}`, `s:false:${outside}`, `s:true:${outside}`]);
 });

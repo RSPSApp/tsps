@@ -7,7 +7,7 @@
  * the focal plane and gathers a 12-tap golden-angle disc of the HDR scene, writing an owned
  * rgba16float view the tonemap pass reads instead of the scene. Output stays linear HDR.
  *
- * With strength at or below STRENGTH_EPSILON the pass records nothing and hands back the scene
+ * With strength at or below HD_DOF_STRENGTH_EPSILON the pass records nothing and hands back the scene
  * view, so the chain is unchanged when DOF is off.
  */
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE } from "../../../../render/webgpu/bindings";
@@ -17,7 +17,7 @@ const DOF_FORMAT: GPUTextureFormat = "rgba16float";
 const UNIFORM_FLOATS = 24;
 const UNIFORM_BYTES = UNIFORM_FLOATS * 4;
 const MAX_RADIUS_PX = 12;
-const STRENGTH_EPSILON = 0.001;
+export const HD_DOF_STRENGTH_EPSILON = 0.001;
 const FULLSCREEN_VERTICES = 3;
 const FRAGMENT_STAGE = GPU_SHADER_STAGE.FRAGMENT;
 
@@ -125,7 +125,7 @@ export class HdDepthOfFieldPass {
         focusDistance: number,
         strength: number,
     ): GPUTextureView {
-        if (this.disposed || !this.view || strength <= STRENGTH_EPSILON) return sceneView;
+        if (this.disposed || !this.view || strength <= HD_DOF_STRENGTH_EPSILON) return sceneView;
 
         if (this.sceneView !== sceneView || this.depthView !== depthView || !this.sourceBindGroup) {
             this.sourceBindGroup = this.device.createBindGroup({
@@ -172,15 +172,20 @@ export class HdDepthOfFieldPass {
         return this.view;
     }
 
-    dispose(): void {
-        if (this.disposed) return;
-        this.disposed = true;
+    /** Keep the compiled pipeline when the camera returns to its normal zoom. */
+    releaseTarget(): void {
         this.texture?.destroy();
         this.texture = undefined;
         this.view = undefined;
         this.sourceBindGroup = undefined;
         this.sceneView = undefined;
         this.depthView = undefined;
+    }
+
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.releaseTarget();
         this.uniformBuffer.destroy();
         // The DOM lib predates GPUSampler.destroy(); call it where the browser has it.
         (this.sampler as GPUSampler & { destroy?(): void }).destroy?.();

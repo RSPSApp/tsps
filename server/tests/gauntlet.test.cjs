@@ -1914,6 +1914,7 @@ test('Echo Hunllef: its death plays out over 7 ticks: death form, then the kill 
   assert.equal(run.stage, 'ended');
   assert.equal(completed, 1);
   assert.ok(player.messages.some((m) => m.startsWith('Corrupted challenge duration:')));
+  assert.equal(events.filter((e) => e.name === 'gauntlet:timed' && e.payload.corrupted).length, 1, 'timed for the 4:30 league task');
   assert.ok(!player.messages.includes('Your reward awaits you in the nearby chest.'), 'said in the lobby');
   assert.notEqual(player.getLocation().getX(), 3032, 'still in the arena while the screen fades');
   const orange = fight.orange[0].npc, step = fight.orange[0].step;

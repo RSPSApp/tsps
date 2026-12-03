@@ -1,13 +1,13 @@
+import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
 import Denque from "denque";
 import { computeSceneViewportRect, type SceneViewportInput } from "./viewportRect";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
-import {
+import type {
     DrawCall,
     Framebuffer,
     App as PicoApp,
-    PicoGL,
     Program,
     Renderbuffer,
     Texture,
@@ -485,10 +485,12 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
         // and an explicit Performance scene-resolution override feeds the base value.
         const policy = getPerformancePolicy();
         const pluginScale = host.osrsClient.clientPlugins.sceneResolutionScale();
-        const scale = Math.max(
+        const baseline = Math.max(
             0.5,
             Math.min(1, policy.sceneResolution, host.sceneResolutionScale || 1, pluginScale),
         );
+        const resolution = host.osrsClient.clientPlugins.hdSettings?.()?.sceneResolutionScale;
+        const scale = resolution === undefined ? baseline : resolveHdResolutionScale(resolution, baseline);
         host.osrsClient.mobileEffectiveResolutionScale = scale;
         return scale;
     
@@ -497,10 +499,9 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
 export function getSceneRenderSize(host: WebGLOsrsRendererHost, ): { width: number; height: number } {
 
         const scale = host.getSceneResolutionScale();
-        return {
-            width: Math.max(1, Math.round(host.app.width * scale)),
-            height: Math.max(1, Math.round(host.app.height * scale)),
-        };
+        const maxDimension = scale > 1 ? Number(host.gl.getParameter(host.gl.MAX_RENDERBUFFER_SIZE)) || Infinity : Infinity;
+        const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
+        return resolveSceneRenderSize(host.app.width, host.app.height, scale, maxDimension, maxPixels);
     
 }
 

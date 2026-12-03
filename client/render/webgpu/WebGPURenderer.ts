@@ -31,7 +31,7 @@ import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
-import { fogSettings, resolveFogRange, smoothBandingEnabled } from "../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
 import { WebGPUActors } from "./actors/WebGPUActors";
 import { WebGPUInstances } from "./instances";
@@ -1072,7 +1072,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const camera = this.osrsClient.camera;
         this.frameScenery = {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
-            distance: world.sceneData[60],
+            // Slots 60 and 66 are the fog end and fog height. With fog off the end is negative,
+            // and scenery stops at the draw distance instead (as draw2.ts does on WebGL).
+            distance: resolveTerrainCutoff(resolveWebGPURenderDistance(this), world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
         };
 

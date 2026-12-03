@@ -1,3 +1,5 @@
+import path from "node:path";
+import { readFileSync } from "node:fs";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../render/RenderDistancePolicy";
 import type { SceneryFog } from "../game/plugins/ScenePresentation";
 import assert from "node:assert/strict";
@@ -290,6 +292,12 @@ test("the plain client draws no fog, as the native client", () => {
     const off = resolveFogRange({ renderDistance: 25, ...fogSettings(host) });
     assert.deepEqual(off, { fogEnd: -1, fogDepth: 0 }, "the shaders read a negative end as no fog");
     assert.equal(resolveTerrainCutoff(25, off.fogEnd), 25, "geometry still stops at the draw distance");
+    // Both backends cull scenery by this cutoff, never by the raw (negative) fog end.
+    for (const file of ["render/webgpu/WebGPURenderer.ts", "render/render/draw2.ts"]) {
+        const source = readFileSync(path.join(__dirname, "..", file), "utf8");
+        assert.match(source, /distance[:=\s]+(?:const )?resolveTerrainCutoff\(/, file);
+        assert.doesNotMatch(source, /distance: world\.sceneData\[60\],/, file);
+    }
 
     plugins.gpuSettings = () => ({ autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24 });
     assert.deepEqual(resolveFogRange({ renderDistance: 100, ...fogSettings(host) }), { fogEnd: 100, fogDepth: 85 },

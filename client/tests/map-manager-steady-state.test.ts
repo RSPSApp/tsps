@@ -118,3 +118,32 @@ test("a teleport's square is ready only once the grid drawn includes it (issue #
         MapManager.lowEnd = lowEnd;
     }
 });
+
+test("a temporary scenery cut keeps ready offscreen squares until the recovery deadline", () => {
+    const instance = ClientState.inInstance;
+    const lowEnd = MapManager.lowEnd;
+    try {
+        ClientState.inInstance = false;
+        MapManager.lowEnd = false;
+        const manager = new MapManager<any>(4, () => {});
+        const camera = { getPosX: () => 3232, getPosZ: () => 3232 } as any;
+        const update = (frame: number, radius: number, retainUntil?: number) =>
+            manager.update(3232, 3232, camera, frame, radius, undefined, undefined, undefined,
+                radius * 64, retainUntil);
+        update(0, 2);
+        for (const id of manager.getGridMapIdsSnapshot()) manager.addMap(id >> 8, id & 255, square(id >> 8, id & 255));
+        update(1, 2);
+        const outside = getMapSquareId(52, 50);
+        assert.ok(manager.mapSquares.has(outside));
+        update(2, 1, performance.now() + 10000);
+        assert.ok(manager.mapSquares.has(outside), "the ready square can be reused during recovery");
+        assert.equal(manager.isRetainedSceneryMap(outside), true, "render and detail passes can skip the warm square");
+        assert.ok(manager.visibleMaps.every(map => map.mapX !== 52), "retained squares stay outside the active view");
+        update(3, 1, performance.now() - 1);
+        assert.equal(manager.mapSquares.has(outside), false, "expiry releases offscreen geometry");
+        assert.equal(manager.isRetainedSceneryMap(outside), false);
+    } finally {
+        ClientState.inInstance = instance;
+        MapManager.lowEnd = lowEnd;
+    }
+});

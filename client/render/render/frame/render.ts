@@ -644,6 +644,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             streamAroundPlayer ? -1 : ClientState.baseY | 0,
             Math.max(host.osrsClient.expandedMapLoading | 0, sceneryPadding),
             renderDistance,
+            host.osrsClient.editorRenderDistance === undefined
+                ? host.osrsClient.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
         );
         syncSceneryDetail(host);
         host.syncStreamGenerationFromMapManager();
@@ -651,11 +653,17 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         // Keep fog tied to configured render distance.
         // Edge-based fog clamping causes over-aggressive fog collapse near stream boundaries.
-        const { fogEnd, fogDepth } = resolveFogRange({
+        const fogOptions = {
             renderDistance,
             ...fogSettings(host),
             hd: host.osrsClient.clientPlugins.hdEnabled(),
-        });
+        };
+        const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
+        host.frameFogEnd = fogEnd;
+        host.frameFogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        const fogBaseHeight = host.frameFogHeight > 0 ? host.sampleHeightAtExactPlane(
+            host.playerPosUni[0], host.playerPosUni[1], host.getPlayerBasePlane(),
+        ) : 0;
 
         // Update scene uniform buffer
         profiler.startPhase("sceneUbo");
@@ -675,6 +683,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(10, host.brightness as any)
             .set(11, (host.osrsClient.clientPlugins.gpuSettings()?.colorBanding ?? host.colorBanding) as any)
             .set(12, host.osrsClient.isNewTextureAnim as any)
+            .set(13, host.frameFogHeight as any)
+            .set(14, fogBaseHeight as any)
             .update();
         profiler.endPhase();
 

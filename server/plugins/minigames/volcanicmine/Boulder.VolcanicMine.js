@@ -198,6 +198,8 @@ function chip(game, player, boulder = game.boulder) {
       Common.spam(player, Common.message("fragment", { ore: name }));
       Common.xp(player, "MINING", data.xp.fragments[ore]);
       game.addPoints(player, data.points.fragments[ore]);
+      // Recorded (1858 t2451): the elite task lands with the fragment.
+      if (ore === "runite") Common.api.emitCustomEvent("league:complete-task", { player, id: "mine-a-runite-ore-fragment" });
       sideFind(player);
     } else {
       // Wiki: a full inventory turns a fragment into a plain chip.

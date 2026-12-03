@@ -190,3 +190,5 @@ Not changed: loc 32545 placed on destroyed column tiles, the exit delay after a 
 disturb in the Shadow Realm (no recording; it exits at once), headbar fills within one of the recorded value, the Awakened-only
 "takes advantage of the souls you left behind" line (3285, 23359), and the open numerical
 questions above.
+
+With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.

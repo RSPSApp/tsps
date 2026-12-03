@@ -151,11 +151,14 @@ function disturb({ player, npc }) {
     Common.objectBox(player, Common.data.items.fragment, Common.data.messages.noFragment);
     return true;
   }
+  // Walking leaves the prompt open, so the answer checks the player has not moved from where they were asked.
+  const asked = player.getLocation().clone();
+  const atFigure = () => player.getLocation().equals(asked);
   const existing = sessionOf(player);
   if (existing) {
     if (existing.figure === npc)
       offerAwakening(player, awakened => {
-        if (sessionOf(player) !== existing || existing.ended || existing.fight?.alive())
+        if (sessionOf(player) !== existing || existing.ended || existing.fight?.alive() || !atFigure())
           return false;
         existing.awakened = awakened;
         existing.begin();
@@ -167,7 +170,7 @@ function disturb({ player, npc }) {
   if (!Common.inBounds(Common.data.site.arena, p))
     return false;
   offerAwakening(player, awakened => {
-    if (sessionOf(player))
+    if (sessionOf(player) || !atFigure())
       return false;
     const session = new Session(player);
     session.awakened = awakened;

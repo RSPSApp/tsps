@@ -570,6 +570,20 @@ test('postquest entry needs a fragment, owns both realms and cleans actors and U
     assert.equal(Site.disturb({ player: f.player, npc: figure }), true);
     assert.equal(Site.sessionOf(f.player), undefined, 'missing fragment does not allocate an area');
     f.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 1);
+    // Walking out with the awakening prompt open: Yes must not start the fight or spend the orb.
+    const orb = Common.data.items.awakenerOrb;
+    let yes;
+    Common.api.sendMultiChatboxPrompt = (player, question, first, accept) => { yes = accept; };
+    f.player.getInventory().adds(orb, 1);
+    const stood = f.player.getLocation().clone();
+    f.player.moveTo(new core.Location(2655, 6370, 0));
+    Site.disturb({ player: f.player, npc: figure });
+    f.player.moveTo(new core.Location(3213, 3428, 0));
+    yes();
+    assert.equal(Site.sessionOf(f.player), undefined, 'no fight from afar');
+    assert.equal(f.player.getInventory().getAmount(orb), 1, 'orb kept');
+    f.player.getInventory().delete(orb, 1);
+    f.player.moveTo(stood);
     Site.disturb({ player: f.player, npc: figure });
     const session = Site.sessionOf(f.player);
     assert.ok(session);

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mat4, vec3 } from "gl-matrix";
+import "./register-render-assets";
 
 import { Camera } from "../game/Camera";
 import { LoadingRequirement, LoadingTracker } from "../game/state/LoadingTracker";
-import { updateCameraFollow } from "../render/render/camera2";
-import { shortestYawDelta, updateFollowCamera, wrapYaw } from "../render/webgpu/camera";
+
+Object.assign(globalThis, { self: globalThis });
+const { updateCameraFollow } = require("../render/render/camera2") as typeof import("../render/render/camera2");
+const { shortestYawDelta, updateFollowCamera, wrapYaw } = require("../render/webgpu/camera") as typeof import("../render/webgpu/camera");
 
 test("wrapYaw keeps RS yaw in [0, 2048)", () => {
     assert.equal(wrapYaw(0), 0);

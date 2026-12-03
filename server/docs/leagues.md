@@ -2401,9 +2401,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
-- **Statues, bells and Bardur** (overlay): the Aldarin statue of Ates and all six activated
-  (`ates-statue:activated`); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
-  traded to Bardur (`bardur:traded`).
+- **Statues, bells and Bardur** (overlay): all six statues of Ates activated
+  (`ates-statues:activated` from the pendant; the Aldarin one is Death on the Isle's, so the single Aldarin task stays unmapped); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
+  traded to Bardur after The Fremennik Trials (`bardur:traded`).
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is

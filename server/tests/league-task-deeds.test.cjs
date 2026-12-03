@@ -3734,21 +3734,38 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
-test("statues of Ates and Prifddinas bells count distinct ones; Bardur trades a shark", (t) => {
+test("statues of Ates (the pendant's activation) and Prifddinas bells count distinct ones; Bardur trades after the Trials", (t) => {
   const f = pactsCharacter(t);
-  const use = (objectId, option, x) => PM.emitObjectInteraction({ player: f.player, objectId, option, clickType: 1, object: { getId: () => objectId, getDefinition: () => undefined, getLocation: () => new core.Location(x, 3000, 0) }, handled: false });
-  for (const statue of [54545, 54545, 54548, 54551, 56919, 56922]) use(statue, "Activate", 1);
-  assert.ok(!done(f, "activate-the-statue-of-ates"), "not Aldarin's");
+  const varbits = new Map();
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendVarbit", (id, value) => (varbits.set(id, value), sender));
+  t.mock.method(sender, "getVarbit", (id) => varbits.get(id) ?? 0);
+  const activate = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Activate", clickType: 1,
+    object: { getId: () => id }, definition: { id, getName: () => "Statue", getInteractions: () => ["Activate"] }, handled: false });
+  for (const statue of [54544, 54544, 54547, 54550, 56918, 56921]) activate(statue);
   assert.ok(!done(f, "activate-all-statues-of-ates"), "five distinct");
-  use(54554, "Activate", 1);
-  assert.ok(done(f, "activate-the-statue-of-ates"), `${f.messages}`);
-  assert.ok(done(f, "activate-all-statues-of-ates"));
-  for (const x of [1, 2, 3, 4, 5, 6, 7, 7]) use(36553, "Ring", x);
+  sender.sendVarbit(11178, 1); // Death on the Isle's Aldarin statue
+  activate(56921);
+  assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
+  const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
+    object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });
+  for (const x of [1, 2, 3, 4, 5, 6, 7, 7]) ring(x);
   assert.ok(!done(f, "ring-all-of-the-prifddinas-bells"), "seven distinct");
-  use(36553, "Ring", 8);
+  ring(8);
   assert.ok(done(f, "ring-all-of-the-prifddinas-bells"));
+
+  const use = () => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(3748), itemId: 3748, npcId: 2263, slot: 0, handled: false });
   f.player.getInventory().adds(3748, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(3748), itemId: 3748, npcId: 2263, slot: 0, handled: false });
+  use();
+  assert.equal(f.player.getInventory().getAmount(385), 0, "not before The Fremennik Trials");
+  const trials = require("../plugins/quests/QuestRuntime").getRegisteredQuests().findLast((q) => q.key === "fremennik_trials");
+  trials.setStage(f.player, trials.completionStage ?? trials.completionValue);
+  f.player.getDialogueManager().reset();
+  use();
+  f.player.getDialogueManager().advance();
+  assert.equal(f.player.getInventory().getAmount(385), 0, "asked first");
+  const prompt = core.MultiChatboxPrompt;
+  prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
   assert.equal(f.player.getInventory().getAmount(385), 1);
   assert.ok(done(f, "trade-with-bardur"));
 });

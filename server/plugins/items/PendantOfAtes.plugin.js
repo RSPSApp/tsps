@@ -89,7 +89,14 @@ function activateStatue({ player, definition }) {
   player.setAttribute(STATUES_ATTRIBUTE, (Number(player.getAttribute(STATUES_ATTRIBUTE)) || 0) | statueBit(index));
   player.getPacketSender().sendVarbit(DESTINATIONS[index].varbit, 1);
   player.sendMessage("You activate the statue. You can now teleport here with a Pendant of Ates.");
+  countStatues(player);
   return true;
+}
+
+/** "ates-statues:activated" { player, total }: the Aldarin statue's is Death on the Isle's varbit. */
+function countStatues(player) {
+  const total = DESTINATIONS.filter((destination) => activated(player, destination)).length;
+  if (total > 0) api.emitCustomEvent("ates-statues:activated", { player, total });
 }
 
 /** The varbits are not saved with the player: resend the statues activated before. */
@@ -98,6 +105,7 @@ function sendStatues({ player }) {
   DESTINATIONS.forEach((destination, index) => {
     if (!destination.quest && saved & statueBit(index)) player.getPacketSender().sendVarbit(destination.varbit, 1);
   });
+  countStatues(player);
 }
 
 // ------------------------------------------------------------------ teleporting

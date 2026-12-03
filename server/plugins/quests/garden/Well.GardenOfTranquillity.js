@@ -43,6 +43,12 @@ module.exports = function createWell(api, g) {
     player.sendMessage("You throw the Ring of Charos down the well.");
     animate(player, THROW_SEQ);
     later(player, 1, () => {
+      // Worn, dropped or banked since the click: it never went down, so the throw is off (no splash, 966 stays 0).
+      if (throws.get(player) !== pending) return;
+      if (!player.getInventory().contains(itemId)) {
+        throws.delete(player);
+        return;
+      }
       player.getInventory().deleteNumber(itemId, 1);
       pending.removed = true;
     });

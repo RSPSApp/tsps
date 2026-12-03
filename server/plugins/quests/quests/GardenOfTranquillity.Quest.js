@@ -1207,9 +1207,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleDialogueChoice(choice) {
     const { player, npcId, option } = choice;
     const text = String(option ?? "").toLowerCase();
-    // The gardeners' own four options: the Wiki gives them no lines here, as they are the gardener's ordinary
-    // Farming talk, so it answers them (protection, the advice, the Farming Supplies shop).
-    if (GARDENER_NPC_IDS.has(npcId) && GARDENER_OWN_OPTIONS.has(String(option))) {
+    // The gardeners' own four options in this quest's talk: the Wiki gives them no lines here, as they are the
+    // gardener's ordinary Farming talk, so it answers them (protection, the advice, the Farming Supplies shop). Only
+    // in this page's talk: outside it the Farming talk owns its menu.
+    const questTalk = (choice.pages ?? []).some((entry) => entry?.page === PAGE);
+    if (questTalk && GARDENER_NPC_IDS.has(npcId) && GARDENER_OWN_OPTIONS.has(String(option))) {
       choice.end = true;
       const npc = choice.npc;
       if (!npc) return;
@@ -1219,7 +1221,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       }
       const name = choice.definition?.getName?.() ?? npc?.getDefinition?.()?.getName?.() ?? "";
       const own = Gardeners.menu(name)[0].options.find((entry) => entry.text === option);
-      if (own) Gardeners.play(player, npc, choice.definition, own.steps);
+      if (!own) return;
+      // The advice returns to the menu, as the Farming talk does: here the quest's menu, with its own options.
+      const variant = option === Gardeners.ADVICE ? choice.pages.find((entry) => entry?.page === PAGE)?.variants?.[0] : null;
+      if (variant && startTranscript(api, player, npcId, PAGE, variant, (raw) => {
+        const menu = raw.find((step) => (step?.options ?? []).some((entry) => entry?.text === Gardeners.ADVICE));
+        // The tip ends with a jump to the gardener page's first menu; here that menu is the quest's.
+        const tip = own.steps.filter((step) => !(step?.type === "jump" && step.reference === "initial"));
+        return menu ? [...tip, menu] : null;
+      }, npc)) return;
+      Gardeners.play(player, npc, choice.definition, own.steps);
       return;
     }
     // With the ring worn, "Can I have some rosebush seeds, please?" is the same as without it (the Wiki's lost "same

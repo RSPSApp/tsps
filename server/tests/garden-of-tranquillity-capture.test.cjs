@@ -158,6 +158,8 @@ function fixture(t, [x, y, z]) {
     varbitLog, spam, amount, current, text, quizClick, sender };
 }
 
+/** A seed dibber and a spade, as the recording's player carried (Wiki requirements). */
+const tools = (f) => { f.p.getInventory().add(new core.Item(5343, 1)); f.p.getInventory().add(new core.Item(952, 1)); };
 const texts = (lines) => lines.filter((l) => l[0] !== 'options').map((l) => l[2]);
 const setStage = (f, stage) => quest.setStage(f.p, stage);
 const WOM = () => npcId('wom_multi');
@@ -394,6 +396,7 @@ test('raked weeds grow back a stage each growth tick while the patch is empty (t
 test('seeds on a raked patch: dibbing, the stack used, then 3 ticks later the patch at 4 and the spam line (ticks 6010-6013)', async (t) => {
   const f = fixture(t, [3232, 3482, 0]);
   setStage(f, 40);
+  tools(f);
   garden().vset(f.p, SNOWDROPS, 3);
   f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
   const from = f.tick();
@@ -424,6 +427,7 @@ test('weeds must be raked first', async (t) => {
 test('planted patches grow a stage on each of the player\'s growth ticks, to 7 (ticks 6186, 6686, 7186)', async (t) => {
   const f = fixture(t, [3232, 3482, 0]);
   setStage(f, 40);
+  tools(f);
   garden().vset(f.p, SNOWDROPS, 3);
   f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
   await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
@@ -491,6 +495,7 @@ for (const [id, x, y, line, tick] of [
 test('the sapling in the White Tree patch: human_dig and digspade, a tick later 985 = 4, the spam line and the pot back (ticks 6061-6063)', async (t) => {
   const f = fixture(t, [3229, 3473, 0]);
   setStage(f, 40);
+  tools(f);
   garden().vset(f.p, 985, 3);
   f.p.getInventory().add(new core.Item(6464, 1));
   await f.useOnLoc(6464, 9209, 3229, 3474);
@@ -794,6 +799,42 @@ test('the ring down the well, clicked twice: one throw; logging out after the ri
   f.step(5);
   assert.deepEqual(f.since(thrown).filter((e) => e[1] === 'sendMessage').map((e) => e[2]), ['You throw the Ring of Charos down the well.'],
     'one throw, and no splash after the logout');
+});
+
+test('the ring worn on the throw\'s tick stays worn and never goes down the well (no splash, 966 stays 0)', async (t) => {
+  for (const ring of [6465, 4202]) {
+    const f = fixture(t, [3083, 3503, 0]);
+    setStage(f, 40);
+    garden().vset(f.p, 977, 1);
+    f.p.getInventory().add(new core.Item(ring, 1));
+    await f.useOnLoc(ring, 884, 3084, 3502);
+    let thrown;
+    for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+    assert.ok(thrown !== undefined, 'the throw started');
+    await f.itemOption(ring, 'Wear');
+    f.step(6);
+    assert.equal(f.p.getEquipment().getItems()[core.Equipment.RING_SLOT]?.getId?.(), ring, 'still worn');
+    assert.equal(garden().vget(f.p, 966), 0);
+    assert.ok(!f.messages(thrown).includes('You hear a splash from far below.'));
+  }
+});
+
+test('planting without a seed dibber, or the sapling without a spade, is refused with Farming\'s line (Wiki requirements)', async (t) => {
+  for (const [at, item, loc, tile, varbit, line] of [
+    [[3232, 3482, 0], I().SNOWDROP_SEED, SNOWDROP_PATCH, [3232, 3483], SNOWDROPS, 'You need a seed dibber to do that.'],
+    [[3229, 3473, 0], 6464, 9209, [3229, 3474], 985, 'You need a spade to do that.'],
+  ]) {
+    const f = fixture(t, at);
+    setStage(f, 40);
+    garden().vset(f.p, varbit, 3);
+    f.p.getInventory().add(new core.Item(item, item === 6464 ? 1 : 4));
+    const from = f.tick();
+    await f.useOnLoc(item, loc, ...tile);
+    f.step(5);
+    assert.deepEqual(f.messages(from), [line]);
+    assert.equal(f.varbit(varbit), 3, 'not planted');
+    assert.equal(f.amount(item), item === 6464 ? 1 : 4, 'kept');
+  }
 });
 
 /** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
@@ -1181,6 +1222,7 @@ test('a logout while seeds or the sapling go in still plants them: the varbit, t
   ]) {
     const f = fixture(t, [x, y - 1, 0]);
     setStage(f, 40);
+    tools(f);
     garden().vset(f.p, varbit, start);
     f.p.getInventory().adds(item, item === 6464 ? 1 : 4);
     await f.useOnLoc(item, loc, x, y);
@@ -1304,7 +1346,7 @@ test('without the List, "Can I have another list?" leads the Queen\'s usual menu
   assert.equal(f.amount(6479), 1);
 });
 
-test('the gardeners\' own options in the quest talk play their Farming talk: protection, advice, the shop, goodbye', async (t) => {
+test('the gardeners\' own options in the quest talk play their Farming talk: protection, advice (then the quest menu), the shop, goodbye', async (t) => {
   const { ShopManager } = require('../dist/game/model/container/shop/ShopManager');
   const { ShopDefinitionLoader } = require('../dist/game/definition/loader/impl/ShopDefinitionLoader');
   new ShopDefinitionLoader().load();
@@ -1326,6 +1368,8 @@ test('the gardeners\' own options in the quest talk play their Farming talk: pro
   const advice = await said('dantaera', 3);
   assert.equal(advice[0][2], 'Can you give me any farming advice?');
   assert.equal(advice[1][1], npcId('dantaera'), 'a tip');
+  assert.deepEqual(advice.at(-1), ['options', ['Do you know how I could grow a White Tree?', 'Would you look after my crops for me?',
+    'Can you give me any farming advice?', 'Can you sell me something?', 'That\'s all, thanks.']], 'then the quest\'s menu again');
   assert.deepEqual((await said('elstan', 4)).map((line) => line[2]),
     ['Can you sell me something?', 'That depends on whether I have it to sell. What is it that you\'re looking for?']);
   assert.equal(shops.length, 1, 'Farming Supplies');

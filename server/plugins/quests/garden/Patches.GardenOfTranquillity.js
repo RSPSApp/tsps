@@ -5,7 +5,7 @@
  *   after the first raises the patch's varbit (0 -> 3), gives a weed when there is room and 4 Farming XP, and the
  *   last stops the animation (ticks 185-200, 6039-6056). A full pack still rakes (ticks 196, 200).
  * - Unplanted, raked weeds grow back a stage a growth cycle (3 -> 2 -> 1 -> 0, ticks 678, 1197, 1695).
- * - Seeds on a raked patch: dibbing, the whole stack used, then 3 ticks later the patch at 4 and "You plant 4
+ * - Seeds on a raked patch (a seed dibber held, the sapling a spade; Wiki requirements): dibbing, the whole stack used, then 3 ticks later the patch at 4 and "You plant 4
  *   seeds in the ... patch." (spam) (ticks 5967-6183). The white tree's sapling pot is dug in and the pot
  *   comes back (ticks 6061-6063). The orchid pots take compost (0 -> 1) and then their seeds (1 -> 4), on the
  *   click's tick, without an animation (ticks 5920-5937).
@@ -260,6 +260,10 @@ module.exports = function createPatches(api, g) {
       player.sendMessage("This patch needs weeding first.");
       return true;
     }
+    // The Wiki's requirements: a seed dibber (or Barbarian Training's planting) for seeds, a spade for the sapling;
+    // Farming's own check and refusal.
+    const { requireTool } = require("../../skills/farming/Patches.Farming.js"); // at use: it loads core classes
+    if (!requireTool(player, patch.key === "white_tree" ? "Spade" : "Seed dibber")) return true;
     if (patch.key === "white_tree") {
       player.getInventory().deleteNumber(itemId, 1);
       later(player, 1, () => {

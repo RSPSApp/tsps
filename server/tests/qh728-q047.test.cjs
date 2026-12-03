@@ -15,6 +15,11 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { RegionManager } = require('../dist/game/collision/RegionManager');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+// This walk runs on a stub player, which Farming's module can't load against: its tool check is stubbed to "held".
+// The real check (dibber, spade, refusal) is in garden-of-tranquillity-capture.
+require.cache[require.resolve('../plugins/skills/farming/Patches.Farming.js')] = {
+  id: 'farming-patches-stub', loaded: true, exports: { requireTool: () => true },
+};
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
 let nextIndex = 1;

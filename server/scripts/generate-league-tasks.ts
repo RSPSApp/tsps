@@ -326,6 +326,11 @@ function questNames(): Map<string, string> {
     if (!file.endsWith(".js")) continue;
     const source = fs.readFileSync(path.join(QUESTS_DIR, file), "utf8");
     for (const match of source.matchAll(/^\s+name: "([^"]+)",?\s*$/gm)) names.set(plainName(match[1]), match[1]);
+    // A quest may name itself through a constant of its file (`const PAGE = "..."` ... `name: PAGE`).
+    for (const [, constant] of source.matchAll(/^\s+name: ([A-Z_]+),?\s*$/gm)) {
+      const name = new RegExp(`const ${constant} = "([^"]+)"`).exec(source)?.[1];
+      if (name) names.set(plainName(name), name);
+    }
   }
   return names;
 }
@@ -788,6 +793,10 @@ const PLACE_DEFS: PlaceDef[] = [
   // The Mage Arena bank cave (deep Wilderness, reached by the lever): the page's pin is the surface
   // building; the room itself is the cave, where Gundai the banker stands among the crates.
   { key: "mage-arena-bank", names: ["Mage Arena bank", "Mage Arena"], page: "Mage_Arena_bank", server: { rects: [[2526, 4705, 2546, 4730]], from: "the Mage Arena bank cave's room" }, spawns: ["Gundai#1600"] },
+  // The Port Sarim jail's cells (its prisoners), and the ground round the Colossal Wyrm's remains in the
+  // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
+  { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
+  { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
   // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
   // round the page's own pin (it has no polygon).
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },
@@ -1805,8 +1814,14 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // plugin's crop types) or of that crop, in the place that follows. A cactus is only grown in the
   // special patches and a redwood in the Farming Guild, so those places say nothing more.
   if (/^Check the health of /i.test(description)) {
+    // The three places with no bounds of their own are each the one league area holding that crop's
+    // patch there: Karamja for calquats (not Kastori or the Summer Shore), the Desert for Al Kharid's
+    // cactus patch (not the Farming Guild's), Misthalin for Fossil Island's hardwood patches (not the
+    // Locus Oasis or Anglers' Retreat). Any other unknown place leaves the row untriggered.
+    const areas: Record<string, string> = { "on karamja": "karamja", "in al kharid": "kharidian_desert", "on fossil island": "misthalin" };
     const spot = placeOf(description.replace(/\.$/, ""));
-    const said = spot.text.replace(/^Check the health of /i, "");
+    const where = / (on Karamja|in Al Kharid|on Fossil Island)$/i.exec(spot.text);
+    const said = (where ? spot.text.slice(0, where.index) : spot.text).replace(/^Check the health of /i, "");
     const count = Number(/^(\d+) /.exec(said)?.[1] ?? 1);
     const kind = said
       .replace(/^(?:any |an? |\d+ )/i, "").replace(/\.$/, "")
@@ -1818,11 +1833,13 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
       "crystal tree": "CRYSTAL_TREE", "redwood tree": "REDWOOD",
     };
     // A cactus is the crop itself: a potato cactus, of the same kind of patch, is not one.
-    const crops: Record<string, string> = { "cactus": "CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY" };
+    const crops: Record<string, string> = { "cactus": "CACTUS", "potato cactus": "POTATO_CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY", "palm tree": "PALM", "magic tree": "MAGIC" };
     const trigger: Trigger | null = crops[kind] ? { kind: "check-health", crops: [crops[kind]], count } : types[kind] ? { kind: "check-health", types: [types[kind]], count } : null;
     if (trigger) {
       // A redwood is only grown in the Farming Guild, so that place says nothing more.
       if (spot.place && spot.place !== "farming-guild") trigger.place = spot.place;
+      // A plain cactus needs no area: the Wiki's note on it lets any patch count.
+      if (where && kind !== "cactus") trigger.area = AREA_IDS.get(areas[where[1].toLowerCase()])!;
       return { trigger };
     }
     return {};

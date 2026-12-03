@@ -46,6 +46,7 @@ const TREE_REACH = 3;
 
 let core = null;
 let mushtrees = [];
+let api = null;
 
 function loadMushtrees() {
   const file = path.join(__dirname, "data", "magic-mushtrees.json");
@@ -69,7 +70,10 @@ function discovered(player, index) {
 
 function discover(player, index) {
   if (index < 0) return;
-  player.setAttribute(DISCOVERED_ATTRIBUTE, (Number(player.getAttribute(DISCOVERED_ATTRIBUTE)) || 0) | (1 << index));
+  const bits = (Number(player.getAttribute(DISCOVERED_ATTRIBUTE)) || 0) | (1 << index);
+  player.setAttribute(DISCOVERED_ATTRIBUTE, bits);
+  // `all`: every tree discovered (the league's "Fully Unlock the Mycelium Transportation System").
+  api?.emitCustomEvent("magic-mushtrees:discovered", { player, index, all: bits === (1 << mushtrees.length) - 1 });
 }
 
 function useMushtree(event) {
@@ -154,7 +158,8 @@ module.exports = {
   description: "Fossil Island's Magic Mushtrees: the four-tree travel menu, with each tree unlocked per player once used.",
   members: true,
   _test: { mushtreeAt, useMushtree, chooseMushtree, discovered, DISCOVERED_ATTRIBUTE, get mushtrees() { return mushtrees; } },
-  register(api) {
+  register(pluginApi) {
+    api = pluginApi;
     core = api.core;
     mushtrees = loadMushtrees();
     api.persistAttribute(DISCOVERED_ATTRIBUTE, 0);

@@ -3749,10 +3749,21 @@ test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
   const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
   Trails.step(f.player, { parts: [{}], ent: {} }, 0);
   assert.ok(done(f, "step-onto-an-ent-trail"), `${f.messages}`);
-  f.player.getInventory().adds(31018, 1);
-  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(31018), itemId: 31018, definition: { getName: () => "Ent" }, npcId: 14634, slot: 0, handled: false });
-  assert.equal(f.player.getInventory().getAmount(31018), 0);
-  assert.ok([5070, 5073, 5074].some((id) => f.player.getInventory().getAmount(id) === 1));
+  const inventory = f.player.getInventory();
+  const use = (npcId) => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(31018), itemId: 31018, definition: { getName: () => "Ent" }, npcId, slot: 0, handled: false });
+  const ent = core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1");
+  inventory.adds(31018, 5);
+  use(7234); // the Woodcutting Guild's
+  assert.equal(inventory.getAmount(31018), 5, "only the Vale Totems ents");
+  for (let i = 0; i < 27; i++) inventory.adds(item("Logs"), 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 5, "no room for the nest");
+  assert.ok(!done(f, "exchange-an-ent-seed-with-an-ent"));
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.ok([5074, 22798, 5070, 5071, 5072].some((id) => inventory.getAmount(id) === 1));
   assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
 });
 

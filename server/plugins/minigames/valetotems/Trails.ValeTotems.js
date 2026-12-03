@@ -131,15 +131,22 @@ function registerTrailArea() {
 }
 
 /**
- * Wiki (Ent seed): used on an ent, it is exchanged for a bird nest (ring, egg or seeds). ponytail:
- * equal odds, the Wiki gives none; no clue nest. "vale-totems:ent-seed-exchanged" { player }.
+ * Wiki (Ent seed): used on an ent, it is exchanged for a bird nest (ring, seeds or one of three
+ * eggs; woodcutting's ids). Only the Vale Totems ents take one. ponytail: equal odds, the Wiki gives
+ * none; no clue nest. "vale-totems:ent-seed-exchanged" { player }.
  */
 const ENT_SEED = 31018;
-const SEED_NESTS = [5074, 5070, 5073];
+const SEED_NESTS = [5074, 22798, 5070, 5071, 5072];
 function exchangeSeed(event) {
   const { player, itemId } = event;
-  if (event.handled || itemId !== ENT_SEED || event.definition?.getName?.() !== "Ent") return;
+  if (event.handled || itemId !== ENT_SEED
+    || !Shared.DATA.sites.some((_, index) => Shared.npc(`ent_totems_ent_destination_${index + 1}`) === event.npcId)) return;
   event.handled = true;
+  // Seeds stack: a stack of more than one frees no slot for the nest.
+  if (player.getInventory().getAmount(ENT_SEED) > 1 && player.getInventory().getFreeSlots() === 0) {
+    player.sendMessage("You don't have enough inventory space."); // ours: no recording
+    return;
+  }
   player.getInventory().deleteNumber(ENT_SEED, 1);
   player.getInventory().adds(SEED_NESTS[Math.floor(Math.random() * SEED_NESTS.length)], 1);
   Shared.api().emitCustomEvent("vale-totems:ent-seed-exchanged", { player });

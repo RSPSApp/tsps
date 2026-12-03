@@ -3933,3 +3933,17 @@ test("Galvek's Pool of Dreams rematch keeps all items when Galvek dies during th
   assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
 
 });
+
+test("Galvek's queued deck damage does not follow the player to the pool", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  const queue = f.player.getCombat().getHitQueue();
+  queue.addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+  const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
+  quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
+  assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
+});

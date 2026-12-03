@@ -17665,7 +17665,7 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     assert.equal(area.galvekPhase, 0, 'the fire phase starts only inside the arena');
 
     // The Pool of Dreams rematch: only after the quest, one safe fight, its own event.
-    Object.assign(player, { getIndex: () => 1, getArea() { return this.fakeArea ?? null; }, setArea(a) { this.fakeArea = a; }, isNpc: () => false, isPlayer: () => true, getAsPlayer() { return this; }, getPacketSender: player.getPacketSender });
+    Object.assign(player, { getHitpoints: () => 10, getIndex: () => 1, getArea() { return this.fakeArea ?? null; }, setArea(a) { this.fakeArea = a; }, isNpc: () => false, isPlayer: () => true, getAsPlayer() { return this; }, getPacketSender: player.getPacketSender });
     const heard = [];
     api.emitCustomEvent = (name) => heard.push(name);
     const pool = () => register._test.reminisce({ player, objectId: 31825, option: 'Reminisce', handled: false });

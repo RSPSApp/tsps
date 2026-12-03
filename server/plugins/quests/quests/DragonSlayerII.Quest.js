@@ -349,6 +349,8 @@ module.exports = function registerDragonSlayerII(api) {
             this.galvekHazard = null;
             return;
           }
+          // His death animation still ticks here; a dead Galvek launches and lands nothing.
+          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; return; }
           boss.getCombat().getLastAttack().reset();
           boss.setScriptedMovement(true);
           processGalvek(this, player, boss);
@@ -2268,7 +2270,11 @@ module.exports = function registerDragonSlayerII(api) {
       killer.sendMessage("Galvek falls once more, and the memory fades.");
       api.emitCustomEvent("dragon-slayer-ii:galvek-defeated-again", { player: killer });
       // A dying player stays in the rematch, so the death is still safe; onPlayerDeath returns them.
-      if (killer.getHitpoints() > 0) endRematch(killer);
+      if (killer.getHitpoints() > 0) {
+        // Deck damage still queued would land at the pool, where death is dangerous.
+        killer.getCombat?.().getHitQueue().clear();
+        endRematch(killer);
+      }
       return;
     }
     const s = stage(killer);

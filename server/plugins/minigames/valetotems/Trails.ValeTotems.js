@@ -41,6 +41,8 @@ function step(player, pair, part) {
   const current = previous | (1 << part);
   if (current === previous) return;
   progress.set(player, current);
+  // "vale-totems:ent-trail-stepped" { player }: a step onto an ent's flower.
+  Shared.api().emitCustomEvent("vale-totems:ent-trail-stepped", { player });
   if (current !== 3) return;
 
   let active = bonuses.get(player);
@@ -128,8 +130,24 @@ function registerTrailArea() {
   api.registerArea(new AuburnValleyTrails([new Boundary(minX, maxX, minY, maxY, 0)]));
 }
 
+/**
+ * Wiki (Ent seed): used on an ent, it is exchanged for a bird nest (ring, egg or seeds). ponytail:
+ * equal odds, the Wiki gives none; no clue nest. "vale-totems:ent-seed-exchanged" { player }.
+ */
+const ENT_SEED = 31018;
+const SEED_NESTS = [5074, 5070, 5073];
+function exchangeSeed(event) {
+  const { player, itemId } = event;
+  if (event.handled || itemId !== ENT_SEED || event.definition?.getName?.() !== "Ent") return;
+  event.handled = true;
+  player.getInventory().deleteNumber(ENT_SEED, 1);
+  player.getInventory().adds(SEED_NESTS[Math.floor(Math.random() * SEED_NESTS.length)], 1);
+  Shared.api().emitCustomEvent("vale-totems:ent-seed-exchanged", { player });
+}
+
 function attach(api) {
   api.onServerStartup(registerTrailArea);
+  api.onItemOnNpc(exchangeSeed);
 }
 
 function persistentValue(name, value) {

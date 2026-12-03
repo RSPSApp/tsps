@@ -3646,3 +3646,25 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("a Penguin Agility lap needs all four sections in order", (t) => {
+  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
+  const I = core.ObjectIdentifiers;
+  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
+  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+});
+
+test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
+  const f = pactsCharacter(t);
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  Trails.step(f.player, { parts: [{}], ent: {} }, 0);
+  assert.ok(done(f, "step-onto-an-ent-trail"), `${f.messages}`);
+  f.player.getInventory().adds(31018, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(31018), itemId: 31018, definition: { getName: () => "Ent" }, npcId: 14634, slot: 0, handled: false });
+  assert.equal(f.player.getInventory().getAmount(31018), 0);
+  assert.ok([5070, 5073, 5074].some((id) => f.player.getInventory().getAmount(id) === 1));
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+});

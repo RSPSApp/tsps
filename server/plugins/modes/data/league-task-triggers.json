@@ -150,6 +150,10 @@
     "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
   },
   "5": {
+    "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
+    "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
+    "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
+    "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
     "harvest-an-irit-leaf": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "IRIT"}, "count": 1},
     "harvest-some-sweetcorn-in-prifddinas": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "SWEETCORN", "region": 13151}, "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},

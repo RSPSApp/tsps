@@ -3515,6 +3515,11 @@ test("Trailblazer Reloaded deed rows: Ket-Rak's challenges by number, STASH fill
       emit("stash:filled", { tier: "medium" });
       assert.ok(done(f, "fill-a-medium-s-t-a-s-h-unit"));
     }
+    if (type === 5) {
+      emit("stash:filled", { tier: "hard" });
+      emit("stash:filled", { tier: "medium" });
+      assert.ok(done(f, "fill-a-medium-stash-unit") && done(f, "fill-a-hard-stash-unit"));
+    }
     emit("farming:harvested", { crop: "SWEETCORN", region: 12853, itemId: 1, amount: 1 });
     assert.ok(!done(f, "harvest-some-sweetcorn-in-prifddinas"), "sweetcorn elsewhere");
     emit("farming:harvested", { crop: "SWEETCORN", region: 13151, itemId: 1, amount: 1 });

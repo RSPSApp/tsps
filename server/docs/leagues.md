@@ -2167,10 +2167,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
     number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6"). Trailblazer
     Reloaded's ids spell it "Ket-Raks" (`complete-tzhaar-ket-raks-first-challenge`...), so its six challenge rows
-    are their own overlay lines (rsprox 1141 t12583/12916/13728, 1151 t451, 1161 t23258/23735); its "league-only"
+    are their own overlay lines (same deeds recorded in Leagues VI: rsprox 1141 t12583/12916/13728, 1151 t451, 1161 t23258/23735); its "league-only"
     Special challenge stays unmapped (Demonic Pacts' own fight, 1161 t27527). The same league's "Fill a Medium/Hard
-    S.T.A.S.H. Unit" are `stash:filled` rows (rsprox 1858 t10730, 1768 t10371), "Harvest an Irit Leaf" (also Raging
-    Echoes; rsprox 1858 t14601) is `farming:harvested` crop IRIT, and "Harvest some Sweetcorn in Prifddinas" the
+    S.T.A.S.H. Unit" (and Raging Echoes' "STASH Unit") are `stash:filled` rows (recorded in Leagues V: rsprox 1858 t10730,
+    1768 t10371), "Harvest an Irit Leaf" (also Raging Echoes; recorded in Leagues V: rsprox 1858 t14601) is `farming:harvested` crop IRIT, and "Harvest some Sweetcorn in Prifddinas" the
     sweetcorn crop in the city's region 13151 (Wiki Prifddinas, Sweetcorn; no recording).
   - `inferno:cape-sacrificed` { player } on TzHaar-Ket-Keh's hand-over; `brimhaven-dungeon:permanent-access`
     { player } on Saniboch's 1,000,000 coins.

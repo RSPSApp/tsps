@@ -140,7 +140,7 @@ const SEED_NESTS = [5074, 22798, 5070, 5071, 5072];
 function exchangeSeed(event) {
   const { player, itemId } = event;
   if (event.handled || itemId !== ENT_SEED
-    || !Shared.DATA.sites.some((_, index) => Shared.npc(`ent_totems_ent_destination_${index + 1}`) === event.npcId)) return;
+    || !Shared.DATA.sites.some((_, index) => Shared.npc(`ent_totems_ent_destination_${index + 1}`) === event.target?.getId?.())) return;
   event.handled = true;
   // Seeds stack: a stack of more than one frees no slot for the nest.
   if (player.getInventory().getAmount(ENT_SEED) > 1 && player.getInventory().getFreeSlots() === 0) {

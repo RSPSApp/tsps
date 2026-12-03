@@ -3772,7 +3772,13 @@ test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
   Trails.step(f.player, { parts: [{}], ent: {} }, 0);
   assert.ok(done(f, "step-onto-an-ent-trail"), `${f.messages}`);
   const inventory = f.player.getInventory();
-  const use = (npcId) => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(31018), itemId: 31018, definition: { getName: () => "Ent" }, npcId, slot: 0, handled: false });
+  const use = (spawnId) => {
+    const npc = core.NPC.create(spawnId, f.player.getLocation().clone());
+    if (spawnId === core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"))
+      assert.notEqual(npc.getContentId(f.player), spawnId, "the packet carries the resolved variant");
+    return PM.emitItemOnNpc({ player: f.player, target: npc, item: new core.Item(31018), itemId: 31018,
+      definition: npc.getCurrentDefinition(f.player), npcId: npc.getContentId(f.player), slot: 0, handled: false });
+  };
   const ent = core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1");
   inventory.adds(31018, 5);
   use(7234); // the Woodcutting Guild's

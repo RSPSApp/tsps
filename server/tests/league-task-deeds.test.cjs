@@ -3652,6 +3652,34 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
 
+test("Trailblazer Reloaded deed rows: Ket-Rak's challenges by number, STASH fills by tier, Irit and Prifddinas sweetcorn", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const emit = (event, data) => PM.emitCustomEvent(event, { player: f.player, ...data });
+    if (type === 4) {
+      emit("tzhaar-ket-rak:challenge-completed", { number: 3 });
+      emit("stash:filled", { tier: "easy" });
+      assert.ok(done(f, "complete-tzhaar-ket-raks-third-challenge") && !done(f, "complete-tzhaar-ket-raks-first-challenge"));
+      assert.ok(!done(f, "fill-a-medium-s-t-a-s-h-unit"), "an easy unit is neither");
+      emit("stash:filled", { tier: "hard" });
+      assert.ok(done(f, "fill-a-hard-s-t-a-s-h-unit") && !done(f, "fill-a-medium-s-t-a-s-h-unit"));
+      emit("stash:filled", { tier: "medium" });
+      assert.ok(done(f, "fill-a-medium-s-t-a-s-h-unit"));
+    }
+    if (type === 5) {
+      emit("stash:filled", { tier: "hard" });
+      emit("stash:filled", { tier: "medium" });
+      assert.ok(done(f, "fill-a-medium-stash-unit") && done(f, "fill-a-hard-stash-unit"));
+    }
+    emit("farming:harvested", { crop: "SWEETCORN", region: 12853, itemId: 1, amount: 1 });
+    assert.ok(!done(f, "harvest-some-sweetcorn-in-prifddinas"), "sweetcorn elsewhere");
+    emit("farming:harvested", { crop: "SWEETCORN", region: 13151, itemId: 1, amount: 1 });
+    emit("farming:harvested", { crop: "IRIT", region: 12853, itemId: 1, amount: 1 });
+    assert.ok(done(f, "harvest-some-sweetcorn-in-prifddinas") && done(f, "harvest-an-irit-leaf"), `league ${type}`);
+  }
+});
+
 test("past leagues' deed rows: Mahogany Homes contracts by tier and total, a milked cow", (t) => {
   for (const type of [4, 5]) {
     const f = pactsCharacter(t);

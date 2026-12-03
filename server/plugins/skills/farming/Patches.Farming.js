@@ -1273,10 +1273,15 @@ function cancelAuto(player, patch) {
     if (!pending.size) AUTO_PENDING.delete(player);
 }
 
-function autoEnabled(player) {
+/** Whether content harvests this player's crops at all (a league relic), switched off or not. */
+function autoOffered(player) {
     const request = { player, enabled: false };
     core.PluginManager.emitCustomEvent("farming:auto-harvest-rules", request);
     return request.enabled === true;
+}
+
+function autoEnabled(player) {
+    return autoOffered(player) && farmFor(player).autoHarvestOff !== true;
 }
 
 function syncAutomaticPatch(player, patch) {
@@ -1655,5 +1660,5 @@ function attach(api) {
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });
 }
 
-Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, attach, tick: farmingTick, retrievalItems, startBinWork,
+Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, autoOffered, attach, tick: farmingTick, retrievalItems, startBinWork,
     startClear, after, spam, sound, awardPendingPlantExperience });

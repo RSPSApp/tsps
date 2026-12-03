@@ -237,6 +237,9 @@ function plantRoute(h, p) {
   p.inventory.adds(I.ONION_SEED, 1);
   h.choice(p, N.LYRA, 'That\'s a deal - I\'ll grow a patch of onions for you.');
   h.itemOnObject(p, I.ONION_SEED, 8556, 3601, 3529);
+  for (const bit of [969, 970]) assert.equal(p.varbits.get(bit) ?? 0, 0, 'a click alone cannot mark a successful planting');
+  h.api.emitCustomEvent('farming:planted', { player: p, crop: 'ONION', patch: { x: 3601, y: 3529, z: 0 } });
+  for (const bit of [969, 970]) assert.equal(p.varbits.get(bit), 1, 'successful Farming planting updates Quest Helper');
   p.farmingPatches = [{ crop: 'ONION', x: 3601, y: 3529, z: 0, status: 'grown', plantedAt: Date.now() }];
   assert.equal(h.answer(p, 'gwlRoy'), true, 'onions grown');
   h.action(p, N.LYRA, '_FjB0S');
@@ -248,6 +251,9 @@ function plantRoute(h, p) {
   p.inventory.adds(I.CABBAGE_SEED, 1);
   h.choice(p, N.KRAGEN, 'That\'s a deal - I\'ll let you know when your cabbages are ready.');
   h.itemOnObject(p, I.CABBAGE_SEED, 8554, 2669, 3378);
+  for (const bit of [972, 973, 974, 975]) assert.equal(p.varbits.get(bit) ?? 0, 0, 'a click alone cannot mark a successful planting');
+  h.api.emitCustomEvent('farming:planted', { player: p, crop: 'CABBAGE', patch: { x: 2669, y: 3378, z: 0 } });
+  for (const bit of [972, 973, 974, 975]) assert.equal(p.varbits.get(bit), 1, 'successful Farming planting updates Quest Helper');
   p.farmingPatches = [{ crop: 'CABBAGE', x: 2669, y: 3378, z: 0, status: 'grown', plantedAt: Date.now() }];
   assert.equal(h.answer(p, 'jGaiJa'), true, 'cabbages grown');
   h.action(p, N.KRAGEN, 'b3RCCp');
@@ -586,3 +592,16 @@ test('the final garden dialogue reaches completion and pays rewards exactly once
   h.action(p,N.KING_ROALD_3,'SqRZd7');
   assert.equal(p.xp.filter(([skill])=>skill===core.Skill.FARMING.getIndex()).length,1);
 });
+
+ test('quest crop planting flags ignore wrong crops, farms, planes and unaccepted tasks', () => {
+  const h = harness(), p = player();
+  p.setAttribute('quest.garden_of_tranquillity.stage', 40);
+  const emit = (crop, x, y, z = 0) => h.api.emitCustomEvent('farming:planted', { player: p, crop, patch: { x, y, z } });
+  emit('ONION', 3601, 3529);
+  assert.equal(p.varbits.get(969) ?? 0, 0);
+  h.choice(p, N.LYRA, "That's a deal - I'll grow a patch of onions for you.");
+  emit('CABBAGE', 3601, 3529); emit('ONION', 3055, 3308); emit('ONION', 3601, 3529, 1);
+  assert.equal(p.varbits.get(969) ?? 0, 0);
+  emit('ONION', 3601, 3529);
+  assert.equal(p.varbits.get(969), 1);
+ });

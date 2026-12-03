@@ -593,6 +593,19 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return grown;
   }
 
+  function plantedQuestCrop({ player, crop, patch }) {
+    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    if (!task || stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return;
+    // Keep the existing paired flags until a capture establishes the per-allotment mapping.
+    if (task.key === "lyra") {
+      vset(player, VARBIT_LYRA_PATCH_WEST, 1);
+      vset(player, VARBIT_LYRA_PATCH_EAST, 1);
+    } else if (task.key === "kragen") {
+      for (const bit of [VARBIT_KRAGEN_PATCH_NORTH, VARBIT_KRAGEN_PATCH_SOUTH,
+        VARBIT_CABBAGE_PATCH_NORTH, VARBIT_CABBAGE_PATCH_SOUTH]) vset(player, bit, 1);
+    }
+  }
+
   function harvestedQuestCrop({ player, crop, patch }) {
     const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
     // Farming emits this after a successful pick, before clearing the final crop life.
@@ -1961,6 +1974,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("farming:planted", plantedQuestCrop);
   api.onCustomEvent("farming:harvested", harvestedQuestCrop);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);

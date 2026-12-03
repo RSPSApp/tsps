@@ -1454,3 +1454,21 @@ test("Overgrown: a Farming Guild contract for a crop with a health check complet
   bush.mature();
   assert.equal(bush.farm.contract.complete, true);
 });
+
+ test("Overgrown: crop snapshot queries preserve maturity auto-harvest and replant exactly once", (t) => {
+  mockScenery(t); farmingRandom();
+  const { player, patch, state, seed, herb, farm } = onlineHerb(t, "querymature", OVERGROWN, 2);
+  const crop = Data.CROPS.get("GUAM");
+  Object.assign(state, { stage: crop.stages - 1, nextAt: Date.now() - 1, diseaseFree: true });
+  const before = farm.vault[seed];
+  const event = { player, patches: [] };
+  Patches.queryPatches(event);
+  const banked = bankAmount(player, herb), remaining = farm.vault[seed];
+  assert.ok(banked >= 6, "maturing through the query still banks the herb yield");
+  assert.notEqual(farm.patches[Data.patchKey(patch)], state, "a new crop was planted");
+  assert.equal(farm.patches[Data.patchKey(patch)].status, "growing");
+  assert.ok(remaining <= before && remaining >= before - 1, "at most one vault seed spent");
+  Patches.queryPatches({ player }); Patches.advanceFarm(player);
+  assert.equal(bankAmount(player, herb), banked, "no duplicate harvest on the next growth pass");
+  assert.equal(farm.vault[seed], remaining);
+ });

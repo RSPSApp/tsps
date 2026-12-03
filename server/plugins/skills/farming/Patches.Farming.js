@@ -101,7 +101,7 @@ function farmFor(player) {
 /** Synchronous crop snapshots for other content; never exposes mutable farm state. */
 function queryPatches(event) {
     const farm = farmFor(event.player);
-    Model.advanceFarm(farm, Date.now());
+    advanceFarm(event.player);
     event.patches = Data.CACHE.patches.flatMap(patch => {
         const state = farm.patches[Data.patchKey(patch)];
         return state?.crop ? [{ x: patch.x, y: patch.y, z: patch.z, type: patch.type,

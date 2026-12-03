@@ -50,9 +50,11 @@ const db = {
 };
 
 async function main(): Promise<void> {
-    assert.ok(CACHE_FORMAT >= 7, "squares cached before rev 242 multilocs were built are a different format");
+    assert.ok(CACHE_FORMAT >= 24, "squares cached before the complete basin fix use a different format");
     const key = cacheKey(info, watchtower, "");
-    const staleKeys = [5, 6].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
+    assert.notEqual(cacheKey(info, { ...watchtower, hdMaterials: true }, ""), key,
+        "compact and 117 HD geometry occupy different cache entries");
+    const staleKeys = [5, 6, 7, 8, 20, 21, 22, 23, 25].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
     for (const staleKey of staleKeys) {
         assert.notEqual(staleKey, key);
         assert.notEqual(cachePrefix(staleKey), cachePrefix(key));
@@ -60,7 +62,7 @@ async function main(): Promise<void> {
         stores.meta.set(staleKey, { lastUsed: 1 });
     }
 
-    assert.equal(await readSquare(key), undefined, "format 5 and 6 squares are not served: the loader builds them again");
+    assert.equal(await readSquare(key), undefined, "old geometry is rebuilt under the new cache format");
     const fresh = { data: { locZero: true }, reads: [[1, 0, 3]] };
     await writeSquare(key, fresh as any);
     for (const staleKey of staleKeys) {

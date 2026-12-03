@@ -40,7 +40,13 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
     // Scene and loc groups use the same fixture ranges; make scene empty for draw assertions.
     data.drawRanges = [];
     data.drawRangesLod = [];
-    const resources = { depthPipelines: [{}, {}], depthTextureBindGroup: {} };
+    const pipeline = {};
+    const resources = {
+        opaquePipeline: pipeline, alphaPipeline: pipeline, depthTextureBindGroup: {},
+        mapPipeline(_stride: number, alpha: boolean, depth = false) {
+            return depth ? pipeline : alpha ? this.alphaPipeline : this.opaquePipeline;
+        },
+    };
     const square = WebGPUMapSquare.load(device as any, resources as any, data as any, 0, 0);
     const draws: { count: number; first: number; uniform: number }[] = [];
     let uniform = -1;
@@ -100,6 +106,29 @@ test("WebGPU shadows use full geometry and the light frustum, including off-scre
     f.square.drawDepth(f.pass, 3, { ...f.context,
         shadow: { intersectsBox: (box: number[][]) => box[1][0] >= 64 } as Frustum });
     assert.deepEqual(f.draws.map(d => [d.first, d.count]), [[6, 12]]);
+    f.square.delete();
+});
+
+test("WebGPU gap caps toggle independently for scene color and shadow passes", () => {
+    const fullGap = range(24, 6, 0);
+    fullGap.hdTerrainGap = true;
+    const farGap = range(48, 6, 24);
+    farGap.hdTerrainGap = true;
+    const f = fixture([range(0, 6, 0), fullGap], [farGap]);
+    const offsets = () => f.draws.splice(0).map(draw => draw.first);
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.deepEqual(offsets(), [0]);
+    const enabled = { ...f.context, fillTerrainGaps: true };
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0, 6, 12]);
+    const shadow = { ...enabled, shadow: f.context.camera };
+    f.square.drawDepth(f.pass, 3, shadow);
+    assert.deepEqual(offsets(), [0, 6]);
+    f.square.drawDepth(f.pass, 3, { ...shadow, fillTerrainGaps: false });
+    assert.deepEqual(offsets(), [0]);
+    f.square.setWorldEntityTransform(new Float32Array(16));
+    f.square.drawOpaque(f.pass, 3, enabled);
+    assert.deepEqual(offsets(), [0]);
     f.square.delete();
 });
 

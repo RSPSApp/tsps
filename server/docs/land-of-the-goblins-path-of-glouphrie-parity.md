@@ -30,9 +30,10 @@ Trouble); no all-32 claim.
 | Stage | Route node | Implementation |
 | --- | --- | --- |
 | 0 -> 2 | Grubfoot outside the Dorgesh-Kaan mine, accept | start hook checks Another Slice of H.A.M., Fishing Contest, 38 Agility / 40 Fishing / 45 Thieving / 48 Herblore |
-| 2 -> 4 | Follow Grubfoot, talk to Zanik in Oldak's lab | Grubfoot following flag, Zanik transcript selector |
-| 4 -> 6 | Grubfoot's dream cutscene, Grubfoot leaves | captured camera/fade/minimap track, action `zSUlVq`/`YUdQ2P`, then `5Ck1fo` |
-| 6 -> 10 | Zanik's "I'm ready.": Oldak's spheres take the pair to the Goblin Cave, stage 10 on arrival | action `8mebE2`, the sphere break captured in rsprox 1694 |
+| 2 -> 4 | Follow Grubfoot, talk to Zanik or Oldak in Oldak's lab, ask "What was this new dream?" | Grubfoot following flag, Zanik and Oldak transcript selector, stage 4 on the resume after the question (rsprox 1694 tick 439) |
+| 4 -> 6 | Grubfoot's dream cutscene | captured camera/fade/minimap track, action `zSUlVq`/`YUdQ2P`, stage 6 at `YUdQ2P` (tick 509), then "So... What's Yu'biusk?" opens by itself 7 ticks later (tick 516) |
+| 6 -> 8 | Grubfoot leaves | action `5Ck1fo` (tick 552): Grubfoot is gone and Oldak's "are you ready to leave?" follows |
+| 8 -> 10 | Zanik's or Oldak's "I'm ready.": Oldak's spheres take the pair to the Goblin Cave, stage 10 on arrival | action `8mebE2`, the sphere break captured in rsprox 1694 |
 | 10 -> 12 | Enter the real Goblin Cave (loc 2) and have the cave guards turn the human away | cave entrance, cave guards, Zanik-enters action `gge_be` |
 | 12 -> 14 -> 16 | Makeover Mage and pharmakos berry recipe | mage line events |
 | 16 -> 18 | Select and confirm goblin potion (all equipment removed) | native interface 739, type varbit 13615, player appearance transform + varbit 13612 |
@@ -86,14 +87,14 @@ both quest plugins and dispatches the Uzer and Goblin Cave placements in real ha
 ## Save migration
 
 On login, pre-capture odd/linear stages are migrated once and stamped with a version:
-LOTG `10,15,20,25,27,30,32,35,40,49,50,51,52,55,60` map onto the captured stages;
+LOTG `10,15,20,25,27,30,32,35,40,49,50,51,52,55,60` map onto the captured stages, and
+LOTG version 3 moves a save at stage 4 or 6 whose Grubfoot has left to stage 8;
 POG `1..12` map onto the captured even stages. Migration only changes the stage varbit,
 never calls completion, so quest points, XP and lamps are not replayed. Tests cover both
 migrations, including completed old saves.
 
 ## Known approximations / gaps
 
-- Stage 8 is never set: live sets it as Grubfoot leaves (rsprox 1694 tick 552), where this plugin sets 6.
 - The Goblin Cave is mapped and walked (loc 2 at 2622,3392, chamber around 2617,9797,
   guards at 2580,9852). The temple staircase loc is absent from this cache (verified
   MapObjects empty at 2581,9853), so guard acceptance moves the player inside; this remains a

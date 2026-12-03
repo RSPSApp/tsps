@@ -1,4 +1,5 @@
 import Denque from "denque";
+import { hdMsaaSamples } from "../../game/plugins/hd/HdConfig";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -249,10 +250,12 @@ export function setMsaa(host: WebGLOsrsRendererHost, enabled: boolean): void {
     
 }
 
-/** The GPU plugin's MSAA samples while it is on, else every sample the GPU has when MSAA is. */
+/** Resolve the active graphics plugin's requested sample count before hardware limits. */
 export function getRequestedMsaaSamples(host: WebGLOsrsRendererHost): number {
     const gpu = host.osrsClient.clientPlugins.gpuSettings();
-    return requestedMsaaSamples(gpu?.msaaSamples, host.msaaEnabled, host.performanceMsaaSamples ?? 0);
+    const hd = host.osrsClient.clientPlugins.hdSettings?.();
+    return requestedMsaaSamples(gpu?.msaaSamples ?? (hd ? hdMsaaSamples(hd.antiAliasingMode) : undefined),
+        host.msaaEnabled, host.performanceMsaaSamples ?? 0);
 }
 
 export function setFxaa(host: WebGLOsrsRendererHost, enabled: boolean): void {

@@ -17,6 +17,7 @@ export class ModelData extends Entity {
     private static readonly MERGE_NORMAL_Y_TOLERANCE = 2;
 
     version: number;
+    hdUvOrientation = 0;
 
     verticesCount: number;
     usedVertexCount: number;
@@ -2177,6 +2178,7 @@ export class ModelData extends Entity {
     ): void {
         this.verticesCount = model.verticesCount;
         this.usedVertexCount = model.usedVertexCount;
+        this.hdUvOrientation = model.hdUvOrientation;
         this.faceCount = model.faceCount;
         this.textureFaceCount = model.textureFaceCount;
 
@@ -2274,6 +2276,7 @@ export class ModelData extends Entity {
 
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -2366,6 +2369,7 @@ export class ModelData extends Entity {
         const model = new ModelData();
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -3084,6 +3088,7 @@ export class ModelData extends Entity {
         this.computeAnimationTables();
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.verticesX = this.verticesX;
         model.verticesY = this.verticesY;
         model.verticesZ = this.verticesZ;
@@ -3092,6 +3097,7 @@ export class ModelData extends Entity {
         model.indices1 = this.indices1;
         model.indices2 = this.indices2;
         model.indices3 = this.indices3;
+        model.faceRenderTypes = this.faceRenderTypes;
         model.faceRenderPriorities = this.faceRenderPriorities;
         model.faceAlphas = this.faceAlphas;
         model.priority = this.priority;

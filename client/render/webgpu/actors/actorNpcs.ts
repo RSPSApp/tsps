@@ -4,9 +4,11 @@ import { Model } from "../../../rs/model/Model";
 import type { SeqType } from "../../../rs/config/seqtype/SeqType";
 import type { DynamicNpcAnimLoader, NpcFrameRequest } from "../../npc/DynamicNpcAnimLoader";
 import { LabelPose, LabelRig } from "../../player/LabelPose";
+import { posedNpcGroundContact, type NpcGroundContact } from "../../npc/NpcGroundContact";
 import { buildLabelledActorRestMesh, type PosedActorGeometry } from "./actorPlayers";
 
-type NpcPose = { matrices: Float32Array; rigidNormals?: boolean };
+type NpcPose = { matrices: Float32Array; rigidNormals?: boolean; snowContact?: NpcGroundContact | null };
+type PosedNpcGeometry = PosedActorGeometry & { snowContact?: NpcGroundContact };
 type NpcRig = { rig: LabelRig | null; rigidBase: boolean };
 const MAX_POSES = 4096;
 const MAX_REST_MESHES = 512;
@@ -27,7 +29,7 @@ export class NpcPoseGeometry {
         private readonly textureIdIndexMap: Map<number, number>,
     ) {}
 
-    resolve(request: NpcFrameRequest, requireRigidNormals: boolean): PosedActorGeometry | undefined {
+    resolve(request: NpcFrameRequest, requireRigidNormals: boolean, collectSnowContact = false): PosedNpcGeometry | undefined {
         const context = this.loader.getContextKey();
         if (context !== this.context) { this.clear(); this.context = context; }
         const revision = this.loader.revision;
@@ -110,7 +112,12 @@ export class NpcPoseGeometry {
             }
         }
         if (!rest.opaqueIndices.length && !rest.alphaIndices.length) return undefined;
-        return { ...rest, matrices: pose.matrices, poseKey: key };
+        if (collectSnowContact && pose.snowContact === undefined) {
+            const labels = this.rigFor(source.baseModel).rig!.vertexLabelOf();
+            const width = source.npcType.widthScale / 128, height = source.npcType.heightScale / 128;
+            pose.snowContact = posedNpcGroundContact(source.baseModel, labels, pose.matrices, width, height) ?? null;
+        }
+        return { ...rest, matrices: pose.matrices, poseKey: key, snowContact: pose.snowContact ?? undefined };
     }
 
     clear(): void {

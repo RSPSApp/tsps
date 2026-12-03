@@ -25,9 +25,13 @@ import {
 } from "../game/plugins/realweather/WeatherGround";
 import { actorTouchesSnow } from "../render/ActorVisibility";
 import { getMapSquareId } from "../rs/map/MapFileIndex";
+import { recordNpcSnowContact, type NpcGroundContact } from "../render/npc/NpcGroundContact";
 import type { SceneModel } from "../render/buffer/SceneBuffer";
 import { buildWeatherObjectTops, OBJECT_TOP_RESOLUTION } from "../render/loader/WeatherObjectTopData";
 import { WeatherMapRefresh } from "../render/loader/WeatherMapRefresh";
+
+const humanContact: NpcGroundContact = { bottom: 0, height: 195, width: 30, length: 26 };
+const smallContact: NpcGroundContact = { bottom: 1, height: 13, width: 18, length: 30 };
 
 const origin = 3200;
 const span = 16;
@@ -128,6 +132,7 @@ test("moving players and NPCs compact snow, with no trail across teleports or ro
     let npcX = 1;
     const host = {
         ...terrain,
+        frameSnowActors: { players: new Set([0]), npcs: new Map([[0, humanContact]]) },
         osrsClient: {
             loaderFactory: terrain.osrsClient.loaderFactory,
             playerEcs: {
@@ -140,7 +145,6 @@ test("moving players and NPCs compact snow, with no trail across teleports or ro
                 getLevel: () => 0,
             },
             npcEcs: {
-                forEachActive: (callback: (id: number) => void) => callback(0),
                 getServerId: () => 3,
                 getNpcTypeId: () => 4,
                 getWorldViewId: () => -1,
@@ -243,9 +247,10 @@ test("snow follows submitted actors and breaks a trail when an NPC stops drawing
     const groundMaterial = map.getGroundMaterial;
     map.getGroundMaterial = (plane, x, z) => plane === 1 && z === 11
         ? HdGroundMaterial.GRASS : groundMaterial(plane, x, z);
-    const npcs = new Set([3, 4]);
-    if (actorTouchesSnow(0, 10)) npcs.add(0);
-    if (actorTouchesSnow(-36, 10)) npcs.add(2);
+    const npcs = new Map([[3, humanContact], [4, humanContact]]);
+    recordNpcSnowContact(npcs, 0, humanContact, 10);
+    recordNpcSnowContact(npcs, 2, { ...humanContact, bottom: -36 }, 10);
+    recordNpcSnowContact(npcs, 5, smallContact, 10);
     const host = {
         ...terrain,
         frameSnowActors: { players: new Set([0, 2]), npcs },
@@ -263,12 +268,11 @@ test("snow follows submitted actors and breaks a trail when an NPC stops drawing
                 getLevel: () => 0,
             },
             npcEcs: {
-                forEachActive: (callback: (id: number) => void) => [0, 1, 2, 3, 4].forEach(callback),
                 getServerId: (id: number) => id + 20,
                 getNpcTypeId: () => 4,
                 getWorldViewId: (id: number) => id === 3 ? 0 : -1,
                 getWorldX: () => (origin + x) * 128,
-                getWorldY: (id: number) => (origin + 7.5 + id) * 128,
+                getWorldY: (id: number) => (origin + (id === 5 ? 2.5 : 7.5 + id)) * 128,
                 getLevel: (id: number) => id === 4 ? 1 : 0,
             },
         },
@@ -286,13 +290,17 @@ test("snow follows submitted actors and breaks a trail when an NPC stops drawing
     npcs.delete(0);
     x += 0.2;
     ground.update(host, snowfall, MATURE_SNOW_AT + 80);
-    npcs.add(0);
+    npcs.set(0, humanContact);
     x += 0.2;
     ground.update(host, snowfall, MATURE_SNOW_AT + 120);
     assert.equal(displacement(ground, 2.125, 7.5), 0, "drawing again does not connect across the gap");
     x += 0.2;
     ground.update(host, snowfall, MATURE_SNOW_AT + 160);
     assert.ok(nearbyFootprint(ground, 2.25, 7.5) > 40, "the NPC resumes displacement with visible movement");
+    const small = nearbyFootprint(ground, 1.625, 2.5);
+    const human = nearbyFootprint(ground, 1.625, 7.5);
+    assert.ok(small > 0 && small < human, `small animal impression (${small}) and human sole (${human})`);
+    assert.equal(displacement(ground, 1.625, 2.1875), 0, "small tracks stay close to the animal's center");
 });
 
 function face(x: number, y: number, water = false, upsideDown = false): SceneModel {

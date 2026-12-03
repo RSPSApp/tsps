@@ -1,5 +1,6 @@
 import { isKnownWaterTextureId } from "../../../common/world/WaterTextureIds";
 import { actorTouchesSnow } from "../../../render/ActorVisibility";
+import type { NpcGroundContact } from "../../../render/npc/NpcGroundContact";
 import { OBJECT_TOP_RESOLUTION, type WeatherObjectTopData } from "../../../render/loader/WeatherObjectTopData";
 import { Scene } from "../../../rs/scene/Scene";
 import type { NpcEcs } from "../../ecs/NpcEcs";
@@ -115,7 +116,7 @@ interface ObjectSource {
 
 interface GroundHost extends WeatherLocationHost {
     playerPosUni: ArrayLike<number>;
-    frameSnowActors?: { players: ReadonlySet<number>; npcs: ReadonlySet<number> } | null;
+    frameSnowActors?: { players: ReadonlySet<number>; npcs: ReadonlyMap<number, NpcGroundContact> } | null;
     getPlayerRawPlane?(): number;
     osrsClient: {
         loaderFactory?: {
@@ -128,7 +129,7 @@ interface GroundHost extends WeatherLocationHost {
         };
         playerEcs?: Pick<PlayerEcs, "getAllActiveIndices" | "getServerIdForIndex" | "getWorldViewId"
             | "getIsHidden" | "getX" | "getY" | "getLevel">;
-        npcEcs?: Pick<NpcEcs, "forEachActive" | "getServerId" | "getNpcTypeId" | "getWorldViewId"
+        npcEcs?: Pick<NpcEcs, "getServerId" | "getNpcTypeId" | "getWorldViewId"
             | "getWorldX" | "getWorldY" | "getLevel">;
     };
     mapManager: { worldEntityMapIds: ReadonlySet<number>; visibleMaps: readonly GroundMap[] };
@@ -845,12 +846,12 @@ export class WeatherGround {
         const cameraPlane = submitted ? renderer.getPlayerRawPlane?.() : undefined;
         this.actorEpoch++;
         let count = 0;
-        const record = (key: string, x: number, z: number, plane: number) => {
+        const record = (key: string, x: number, z: number, plane: number, contact?: NpcGroundContact) => {
             if (count >= MAX_TRACK_ACTORS || !Number.isFinite(x + z) || plane < 0 || plane > MAX_PLANE ||
                 (cameraPlane !== undefined && plane !== cameraPlane) ||
                 (x - centerX) ** 2 + (z - centerZ) ** 2 > TRACK_RADIUS ** 2) return;
             count++;
-            this.trackActor(key, x, z, plane, now);
+            this.trackActor(key, x, z, plane, now, contact);
         };
         if (players) {
             for (const id of submitted?.players ?? players.getAllActiveIndices()) {
@@ -861,21 +862,27 @@ export class WeatherGround {
                     players.getY(id) / 128, players.getLevel(id));
             }
         }
-        if (npcs) {
-            const recordNpc = (id: number) => {
-                if (npcs.getWorldViewId(id) >= 0) return;
+        if (npcs && submitted) {
+            for (const [id, contact] of submitted.npcs) {
+                if (npcs.getWorldViewId(id) >= 0) continue;
                 record(`npc:${id}:${npcs.getServerId(id)}:${npcs.getNpcTypeId(id)}`, npcs.getWorldX(id) / 128,
-                    npcs.getWorldY(id) / 128, npcs.getLevel(id));
-            };
-            if (submitted) submitted.npcs.forEach(recordNpc);
-            else npcs.forEachActive(recordNpc);
+                    npcs.getWorldY(id) / 128, npcs.getLevel(id), contact);
+            }
         }
         for (const [key, steps] of this.steps) {
             if (steps.epoch !== this.actorEpoch) this.steps.delete(key);
         }
     }
 
-    private trackActor(key: string, x: number, z: number, plane: number, now: number): void {
+    private trackActor(key: string, x: number, z: number, plane: number, now: number,
+        contact?: NpcGroundContact): void {
+        // Use a compact impression for low or long-bodied models. The track texture
+        // resolves a small animal's impression, but not its individual toes.
+        const sole = !contact || (contact.height >= 115 && contact.height >= 1.8 * contact.length);
+        const size = contact
+            ? clamp(Math.max(contact.height / 195, Math.sqrt(contact.width / 120)), 0.55, 1.55)
+            : 1;
+        const stride = Math.max(0.75, size);
         const prior = this.steps.get(key);
         const dt = prior ? (now - prior.now) / 1000 : 0;
         const dx = prior ? x - prior.x : 0, dz = prior ? z - prior.z : 0;
@@ -884,17 +891,18 @@ export class WeatherGround {
             let seed = 0;
             for (let i = 0; i < key.length; i++) seed = Math.imul(seed, 31) + key.charCodeAt(i);
             this.steps.set(key, { x, z, plane, now, epoch: this.actorEpoch,
-                untilStep: FIRST_STEP_DISTANCE, step: 0, seed });
+                untilStep: FIRST_STEP_DISTANCE * stride, step: 0, seed });
             return;
         }
         if (distance > 0) {
             const ux = dx / distance, uz = dz / distance;
             while (prior.untilStep <= distance) {
-                const variation = stepNoise(prior.seed, prior.step);
-                const side = (prior.step++ % 2 === 0 ? -1 : 1) * (0.10 + 0.034 * variation);
-                this.stamp(prior.x + ux * prior.untilStep - uz * side,
-                    prior.z + uz * prior.untilStep + ux * side, ux, uz, side, variation, plane);
-                prior.untilStep += STEP_LENGTH + (variation - 0.5) * 0.13;
+                const step = prior.step++;
+                const variation = stepNoise(prior.seed, step);
+                const side = sole ? (step % 2 === 0 ? -1 : 1) * (0.10 + 0.034 * variation) : (variation - 0.5) * 0.16;
+                this.stamp(prior.x + ux * prior.untilStep - uz * side * size,
+                    prior.z + uz * prior.untilStep + ux * side * size, ux, uz, side, variation, plane, size, sole);
+                prior.untilStep += (STEP_LENGTH + (variation - 0.5) * 0.13) * stride;
             }
             prior.untilStep -= distance;
         }
@@ -905,24 +913,26 @@ export class WeatherGround {
     }
 
     private stamp(x: number, z: number, ux: number, uz: number, footSide: number,
-        variation: number, plane: number): void {
+        variation: number, plane: number, size: number, humanSole: boolean): void {
         const scale = WEATHER_TRACK_RESOLUTION;
         const cx = x - this.originX, cz = z - this.originZ;
-        const radius = this.activeDeepSnow ? DEEP_STEP_RADIUS : STEP_RADIUS;
+        const radius = (this.activeDeepSnow ? DEEP_STEP_RADIUS : STEP_RADIUS) * size;
         const firstColumn = Math.max(0, Math.floor((cx - radius) * scale));
         const lastColumn = Math.min(WEATHER_TRACK_SIZE - 1, Math.floor((cx + radius) * scale));
         const firstRow = Math.max(0, Math.floor((cz - radius) * scale));
         const lastRow = Math.min(WEATHER_TRACK_SIZE - 1, Math.floor((cz + radius) * scale));
         const trough: SnowTransfer[] = [], deposits: SnowTransfer[] = [];
         let removed = 0, depositRoom = 0;
-        const toeAngle = footSide * (0.9 + variation);
-        const length = 0.22 + variation * 0.048;
-        const width = 0.13 + variation * 0.030;
+        const toeAngle = humanSole ? footSide * (0.9 + variation) : 0;
+        const length = humanSole ? 0.22 + variation * 0.048 : 0.22 + variation * 0.025;
+        const width = humanSole ? 0.13 + variation * 0.030 : 0.20 + variation * 0.025;
+        const weightScale = Math.min(1, size ** 1.35);
+        const radiusSquared = (radius / size) ** 2;
         for (let row = firstRow; row <= lastRow; row++) {
             for (let column = firstColumn; column <= lastColumn; column++) {
                 const dx = (column + 0.5) / scale - cx, dz = (row + 0.5) / scale - cz;
-                const along = dx * ux + dz * uz, side = dz * ux - dx * uz;
-                if (along * along + side * side >= radius ** 2) continue;
+                const along = (dx * ux + dz * uz) / size, side = (dz * ux - dx * uz) / size;
+                if (along * along + side * side >= radiusSquared) continue;
                 const tile = Math.floor(row / scale) * WEATHER_GROUND_SIZE + Math.floor(column / scale);
                 const region = this.tileRegions[tile];
                 if (!region || (this.tilePlanes[tile] & (1 << plane)) === 0 || this.trackOverWater(tile, column, row)) continue;
@@ -942,8 +952,8 @@ export class WeatherGround {
                 const sole = (lengthwise / length) ** 2 + (crosswise / (width + 0.028 * deep)) ** 2;
                 // In deep powder the foot starts pushing snow back before the sole lands.
                 const drag = ((lengthwise + 0.16) / 0.32) ** 2 + (crosswise / 0.13) ** 2;
-                const pressure = snowPressure(sole) * (0.38 + 0.18 * variation + deep * 0.13)
-                    + snowPressure(drag) * deep * 0.38;
+                const pressure = weightScale * (snowPressure(sole) * (0.38 + 0.18 * variation + deep * 0.13)
+                    + snowPressure(drag) * deep * (humanSole ? 0.38 : 0.26));
                 if (pressure > 0.025) {
                     const weight = before + snow * pressure * powderDepth;
                     if (weight <= 0) continue;
@@ -951,8 +961,10 @@ export class WeatherGround {
                     removed += weight;
                 } else if (before >= 0) {
                     // Most loose powder falls beside the toe and outer edge of the impression.
-                    const powder = ((along - 0.08 - variation * 0.08) / 0.29) ** 2 +
-                        ((side - footSide * (1.35 + variation)) / 0.22) ** 2;
+                    const powder = humanSole
+                        ? ((along - 0.08 - variation * 0.08) / 0.29) ** 2 +
+                            ((side - footSide * (1.35 + variation)) / 0.22) ** 2
+                        : (along / 0.33) ** 2 + (side / 0.32) ** 2;
                     const weight = snowPressure(powder) * (MAX_BANK_HEIGHT + 0.16 * deep - before);
                     if (weight <= 0) continue;
                     deposits.push({ region, cell, before, weight });

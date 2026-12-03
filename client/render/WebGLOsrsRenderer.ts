@@ -1,5 +1,5 @@
-import { actorTouchesSnow } from "./ActorVisibility";
 import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
+import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
 import { LocAnimated } from "./loc/LocAnimated";
 import type { MultiLocReloadGroup } from "./loc/MultiLocVarps";
@@ -716,7 +716,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // ECS is authoritative for actors (NPCs and Players migrated)
     actorRenderCount: number = 0;
     actorRenderData: Uint16Array = new Uint16Array(16 * 8);
-    private readonly submittedSnowActors = { players: new Set<number>(), npcs: new Set<number>() };
+    private readonly submittedSnowActors: SnowActorSubmissions = { players: new Set(), npcs: new Map() };
     frameSnowActors: typeof this.submittedSnowActors | null = null;
 
     collectSnowActors(enabled: boolean): void {
@@ -726,14 +726,13 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.frameSnowActors.npcs.clear();
     }
 
-    submitSnowNpc(id: number, actorDataIndex: number, modelBottom?: number): void {
+    submitSnowNpc(id: number, actorDataIndex: number, contact: NpcGroundContact | undefined): void {
         const submitted = this.frameSnowActors?.npcs;
         const offset = actorDataIndex * 8;
         // Cosmetic models have no ECS actor index, and a full fade has no visible model.
         if (!submitted || id < 0 || submitted.has(id) || !(this.actorRenderData[offset + 6] < 255)) return;
         const elevation = (this.actorRenderData[offset + 7] << 16) >> 16;
-        modelBottom ??= this.dynamicNpcAnimLoader?.getSnowModelBottom(this.osrsClient.npcEcs.getNpcTypeId(id)) ?? 0;
-        if (actorTouchesSnow(modelBottom, this.getNpcModelYOffset() + elevation)) submitted.add(id);
+        recordNpcSnowContact(submitted, id, contact, this.getNpcModelYOffset() + elevation);
     }
     public readonly unbatchedNpcRenderEntries: Array<{
         map: WebGLMapSquare;

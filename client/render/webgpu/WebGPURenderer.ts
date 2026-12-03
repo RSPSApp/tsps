@@ -1,3 +1,4 @@
+import type { SnowActorSubmissions } from "../npc/NpcGroundContact";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { GearVisualRegistry } from "../../custom/items/GearVisualRegistry";
 import type { MultiLocReloadGroup } from "../loc/MultiLocVarps";
@@ -145,7 +146,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private shaderFxPass?: ShaderFxPass;
     private weatherPass?: WeatherPass;
     private readonly weatherMapRefresh = new WeatherMapRefresh();
-    private readonly submittedSnowActors = { players: new Set<number>(), npcs: new Set<number>() };
+    private readonly submittedSnowActors: SnowActorSubmissions = { players: new Set(), npcs: new Map() };
     frameSnowActors: typeof this.submittedSnowActors | null = null;
     private playerMask?: PlayerMaskTarget;
     /** The last world drawn, presented while the player's square builds (SceneFrameHold). */
@@ -1106,6 +1107,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const actorShadow = world.extensionActive && extension?.shaders.depth
             ? (drawScene ? extension.prepareActorVisibility?.(this) : undefined)
             : null;
+        this.frameSnowActors = drawScene && weatherOptions?.weather && weatherOptions.snowAccumulation
+            ? this.submittedSnowActors : null;
+        this.frameSnowActors?.players.clear();
+        this.frameSnowActors?.npcs.clear();
         this.actors?.update(timeSec, actorShadow);
         if (this.stats.frameCount % 60 === 0) {
             let bytes = this.actors?.geometryGpuBytes ?? 0;
@@ -1246,11 +1251,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthStoreOp: weatherPass || (world.extensionActive && (!msaa || hdrTarget)) ? "store" : "discard",
             },
         });
-
-        this.frameSnowActors = drawScene && weatherOptions?.weather && weatherOptions.snowAccumulation
-            ? this.submittedSnowActors : null;
-        this.frameSnowActors?.players.clear();
-        this.frameSnowActors?.npcs.clear();
 
         if (drawScene) {
             pass.setScissorRect(clip.x, clip.y, clip.width, clip.height);

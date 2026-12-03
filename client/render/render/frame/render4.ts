@@ -360,7 +360,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                         (drawCall as any).offsets[j] = frame[0];
                         (drawCall as any).numElements[j] = frame[1];
                         drawRanges[j] = frame;
-                        if (frame[1] > 0) host.submitSnowNpc(id, baseOffsetNpc + j);
+                        if (frame[1] > 0) host.submitSnowNpc(id, baseOffsetNpc + j, anim.npcSnowContact);
                     }
                     host.draw(drawCall, drawRanges);
 
@@ -552,7 +552,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                     if (host.frameSnowActors) {
                         for (let j = i - instances + 1; j <= i; j++) {
                             const submitted = dynamicNpcs[j];
-                            host.submitSnowNpc(submitted.ecsId, submitted.dataOffset + submitted.npcIndex, submitted.geometry.bounds?.[2]);
+                            host.submitSnowNpc(submitted.ecsId, submitted.dataOffset + submitted.npcIndex, submitted.geometry.snowContact);
                         }
                     }
                 } finally {

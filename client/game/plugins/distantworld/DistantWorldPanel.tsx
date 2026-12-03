@@ -132,6 +132,7 @@ function DistantWorldPanel({ plugin }: { plugin: DistantWorldPlugin }) {
                 <NumberControl plugin={plugin} setting="fogStart" disabled={!canSetScenery} />
                 <NumberControl plugin={plugin} setting="fogEnd" disabled={!canSetScenery} />
             </>}
+            {fogMode !== "off" && <NumberControl plugin={plugin} setting="fogHeight" disabled={!canSetScenery} />}
             {canSetScenery && fogMode !== "off" && <div className="dw-fog-scale">
                 <div className="dw-fog-track" aria-hidden="true"
                     style={{ "--dw-fog-start": `${fog.fogDepth / fogDistance * 100}%`, "--dw-fog-end": `${fog.fogEnd / fogDistance * 100}%` } as CSSProperties} />

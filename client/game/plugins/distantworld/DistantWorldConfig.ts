@@ -1,4 +1,5 @@
 import { ConfigGroup, ConfigItem, ConfigSection } from "@runelite/client/config/ConfigItem";
+import { DEFAULT_FOG_HEIGHT_TILES, MAX_FOG_HEIGHT_TILES } from "../ScenePresentation";
 import { MAX_DISTANT_SPAWNS } from "./DistantWorldState";
 import { FOG_DISTANCE_PRESETS, FOG_RATE_PRESETS, NPC_DENSITY_PRESETS, NPC_DISTANCE_PRESETS, VIEW_DISTANCE_PRESETS,
     type NpcDensity } from "./DistantWorldPresets";
@@ -21,7 +22,7 @@ export const scalingOptions = {
 
 const items = {
     distance: ConfigItem<number>({ name: "Render distance", description: "Maximum distance for terrain and scenery. The active distance can adjust to performance.",
-        range: tileRange, units: "tiles", default: VIEW_DISTANCE_PRESETS.Furthest, section: "advanced", position: 1 }),
+        range: tileRange, units: "tiles", default: VIEW_DISTANCE_PRESETS.Far, section: "advanced", position: 1 }),
     fogMode: ConfigItem<FogMode>({ name: "Fog mode", enum: fogModes, default: "automatic", section: "fog", position: 1 }),
     fogDistance: ConfigItem<number>({ name: "Fog distance",
         description: "Where fog reaches full density, as a share of the active view distance.",
@@ -33,6 +34,8 @@ const items = {
         range: { min: 0, max: MAX_RENDER_DISTANCE - 1 }, units: "tiles", default: 192, section: "fog", position: 4 }),
     fogEnd: ConfigItem({ name: "Full density distance", description: "Distance where custom fog fully obscures scenery.",
         range: { min: 1, max: MAX_RENDER_DISTANCE }, units: "tiles", default: 384, section: "fog", position: 5 }),
+    fogHeight: ConfigItem({ name: "Fog height", description: "Height above the player's ground. Set to 0 for unlimited height.",
+        range: { min: 0, max: MAX_FOG_HEIGHT_TILES }, units: "tiles", default: DEFAULT_FOG_HEIGHT_TILES, section: "fog", position: 6 }),
     npcs: ConfigItem({ name: "Show distant NPC previews", description: "Animate previews of known spawn locations outside the live NPC update range.",
         default: true, section: "npcs", position: 1 }),
     npcDistance: ConfigItem<number>({ name: "NPC render distance", description: "Maximum distance for NPC previews, up to the active terrain distance.",

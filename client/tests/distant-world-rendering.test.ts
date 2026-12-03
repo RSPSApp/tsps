@@ -1,4 +1,5 @@
-import { resolveFogRange } from "../render/RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../render/RenderDistancePolicy";
+import type { SceneryFog } from "../game/plugins/ScenePresentation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./register-render-assets";
@@ -218,9 +219,11 @@ test("streamed far squares keep a playable margin and upgrade ahead of optional 
     ClientState.inInstance = true;
     assert.equal(sceneryBuildOptions(client, 54, 50).farOnly, false);
     ClientState.inInstance = false;
-    const loaded = new Map([[1, { mapX: 60, mapY: 50, farOnly: false }], [2, { mapX: 50, mapY: 50, farOnly: true }]]);
+    const loaded = new Map([[3, { mapX: 51, mapY: 50, farOnly: true }],
+        [1, { mapX: 60, mapY: 50, farOnly: false }], [2, { mapX: 50, mapY: 50, farOnly: true }]]);
     const loads: number[][] = [];
-    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(), loadMap: (...args: number[]) => loads.push(args) } };
+    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(),
+        isRetainedSceneryMap: (id: number) => id === 3, loadMap: (...args: number[]) => loads.push(args) } };
     syncSceneryDetail(renderer);
     assert.deepEqual(loads, [[50, 50, true]], 'the near map upgrade precedes a distant downgrade');
 });
@@ -256,4 +259,26 @@ test("Distant World fog respects active distance and supports clear scenery", ()
         { fogEnd: 154, fogDepth: 77 });
     assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "off" } }),
         { fogEnd: -1, fogDepth: 0 });
+});
+
+test("finite fog preserves terrain beyond the fog ring while unlimited fog permits culling", () => {
+    let fog: SceneryFog = { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 };
+    const osrsClient = {
+        editorRenderDistance: undefined as number | undefined,
+        clientPlugins: { gpuSettings: () => undefined, scenerySettings: () => ({ fog, fogHeight: 16 }) },
+    };
+    const host = { osrsClient, autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 0 };
+    const options = fogSettings(host);
+    assert.equal(options.fogHeight, 16);
+    assert.deepEqual(options.sceneryFog, fog);
+    const { fogEnd } = resolveFogRange({ renderDistance: 150, ...options });
+    assert.equal(resolveTerrainCutoff(150, fogEnd, options.fogHeight), 150);
+    assert.equal(resolveTerrainCutoff(150, fogEnd), 120);
+    assert.equal(resolveTerrainCutoff(150, -1), 150);
+
+    fog = { mode: "off" };
+    assert.equal(fogSettings(host).fogHeight, 0);
+    osrsClient.editorRenderDistance = 90;
+    assert.equal(fogSettings(host).sceneryFog, undefined);
+    assert.equal(fogSettings(host).fogHeight, 0);
 });

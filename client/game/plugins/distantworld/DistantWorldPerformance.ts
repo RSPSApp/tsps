@@ -19,6 +19,7 @@ const DISTANCE_TIERS = {
 };
 const FULL_DISTANCE = { distance: Infinity, npcDistance: Infinity };
 const MODERATE_CUT_DELAY_MS = 4000;
+const PACED_CUT_DELAY_MS = 250;
 const RESTORE_FAILURE_WINDOW_MS = 2500;
 const MEMORY_CUT_DELAY_MS = 1500;
 
@@ -28,6 +29,7 @@ export class DistantWorldPerformance {
     private nextNpcCut: "density" | "npcDistance" = "density";
     private frameSample?: { count: number; time: number; checkedAt: number };
     private belowTargetSince?: number;
+    private belowMinimumSince?: number;
     private overBudgetSince?: number;
     private restoreAt = 0;
     private retryDelay = 0;
@@ -53,7 +55,7 @@ export class DistantWorldPerformance {
 
     resetSample(): void {
         this.frameSample = undefined;
-        this.belowTargetSince = this.overBudgetSince = undefined;
+        this.belowTargetSince = this.belowMinimumSince = this.overBudgetSince = undefined;
     }
 
     measureFps(now: number, count: number, time: number | undefined): number | undefined {
@@ -80,6 +82,8 @@ export class DistantWorldPerformance {
         minimum = Math.max(0, Math.min(minimum, rendererCap - 1));
         target = Math.min(Math.max(target, minimum), rendererCap);
         const atTarget = fps + 0.01 >= target;
+        const belowMinimumSince = fps + 0.01 < minimum ? this.belowMinimumSince ?? now : undefined;
+        this.belowMinimumSince = belowMinimumSince;
         if (!load.geometryAtBudget || !ranges.distance) {
             this.overBudgetSince = undefined;
         } else {
@@ -94,8 +98,11 @@ export class DistantWorldPerformance {
                 return true;
             }
         }
-        if (fps + 0.01 < minimum) {
+        if (belowMinimumSince !== undefined) {
             this.belowTargetSince = undefined;
+            // A short sample near the frame cap can measure a long interval before pacing catches up.
+            const pacedSampleFloor = rendererCap * FPS_WINDOW_MS / (FPS_WINDOW_MS + frameBudgetMs);
+            if (minimum > pacedSampleFloor && now - belowMinimumSince < PACED_CUT_DELAY_MS) return false;
             if (!this.lower(ranges, load, true, now)) return false;
             if (now - this.lastRestore < RESTORE_FAILURE_WINDOW_MS) {
                 this.retryDelay = Math.min(8000, this.retryDelay + 1500);
@@ -117,7 +124,7 @@ export class DistantWorldPerformance {
             if (now < this.restoreAt || !this.restore(ranges, load, now)) return false;
             this.lastRestore = now;
             this.restoreAt = now + (atTarget ? 1800 : 3200) + this.retryDelay;
-            if (atTarget && this.caps.distance === Infinity && this.caps.npcDistance === Infinity && this.densityCap === "full") {
+            if (this.caps.distance === Infinity && this.caps.npcDistance === Infinity && this.densityCap === "full") {
                 this.recovering = false;
                 this.retryDelay = 0;
                 this.nextNpcCut = "density";

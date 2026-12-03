@@ -137,9 +137,11 @@ test("a temporary scenery cut keeps ready offscreen squares until the recovery d
         assert.ok(manager.mapSquares.has(outside));
         update(2, 1, performance.now() + 10000);
         assert.ok(manager.mapSquares.has(outside), "the ready square can be reused during recovery");
+        assert.equal(manager.isRetainedSceneryMap(outside), true, "render and detail passes can skip the warm square");
         assert.ok(manager.visibleMaps.every(map => map.mapX !== 52), "retained squares stay outside the active view");
         update(3, 1, performance.now() - 1);
         assert.equal(manager.mapSquares.has(outside), false, "expiry releases offscreen geometry");
+        assert.equal(manager.isRetainedSceneryMap(outside), false);
     } finally {
         ClientState.inInstance = instance;
         MapManager.lowEnd = lowEnd;

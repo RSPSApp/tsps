@@ -165,7 +165,7 @@ function getPlayerTileXY(renderer: WebGPURenderer): TilePoint {
 }
 
 /** Port of getPlayerBasePlane (render/render/camera/roof.ts). */
-function getPlayerBasePlane(renderer: WebGPURenderer): number {
+export function getPlayerBasePlane(renderer: WebGPURenderer): number {
     let rawPlane = 0;
     const idx = getControlledPlayerEcsIndex(renderer);
     const cameraTarget = renderer.osrsClient.getCameraTargetPosition();

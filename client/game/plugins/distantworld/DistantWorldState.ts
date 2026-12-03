@@ -19,8 +19,14 @@ export class DistantWorldState {
     private keys = new Set<string>();
     private assembly?: { request: number; revision: unknown; parts: number; viewDistance: unknown; supported: unknown; truncated: unknown; pages: Map<number, Record<string, unknown>> };
     clear(): void {
+        this.expireCatalog();
+        this.assembly = undefined;
+    }
+
+    /** Discard expired previews and links while receiving a replacement catalog. */
+    expireCatalog(): void {
         this.spawns = []; this.keys.clear(); this.links.clear(); this.request = -1;
-        this.revision = undefined; this.truncated = false; this.assembly = undefined;
+        this.revision = undefined; this.truncated = false;
     }
 
     accept(data: Record<string, unknown>, request: number): boolean {

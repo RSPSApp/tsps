@@ -269,6 +269,10 @@ export class MapManager<T extends MapSquare> {
         return this.gridMapIdSet.has(getMapSquareId(mapX, mapY));
     }
 
+    isRetainedSceneryMap(mapId: number): boolean {
+        return this.retainedSceneryMapIds.has(mapId) && !this.gridMapIdSet.has(mapId);
+    }
+
     private resolveGridTileBounds(
         useSceneBaseStreaming: boolean,
         sceneBaseX: number,
@@ -361,6 +365,7 @@ export class MapManager<T extends MapSquare> {
 
     removeMap(mapX: number, mapY: number): void {
         const mapId = getMapSquareId(mapX, mapY);
+        this.retainedSceneryMapIds.delete(mapId);
         const map = this.mapSquares.get(mapId);
         if (map) {
             for (const listener of this.mapRemovedListeners) listener(map);

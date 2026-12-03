@@ -1,4 +1,4 @@
-import type { SceneryFog } from "../game/plugins/ScenePresentation";
+import type { SceneryFog, ScenerySettings } from "../game/plugins/ScenePresentation";
 import { clamp } from "../common/utils/MathUtil";
 
 export const MOBILE_ADAPTIVE_RENDER_DISTANCE_BUSY = 10;
@@ -21,6 +21,10 @@ type FogRangeOptions = {
     hd?: boolean;
     sceneryFog?: SceneryFog;
 };
+
+export function resolveTerrainCutoff(renderDistance: number, fogEnd: number, fogHeight = 0): number {
+    return fogEnd > 0 && fogHeight <= 0 ? Math.min(renderDistance, fogEnd) : renderDistance;
+}
 
 export function resolveNextEffectiveRenderDistanceTiles(
     options: EffectiveRenderDistanceOptions,
@@ -62,18 +66,20 @@ export function fogSettings(host: {
         editorRenderDistance?: number;
         clientPlugins: {
             gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
-            scenerySettings?(): { fog?: SceneryFog } | undefined;
+            scenerySettings?(): Pick<ScenerySettings, "fog" | "fogHeight"> | undefined;
         };
     };
     autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number;
 }) {
     const gpu = host.osrsClient.clientPlugins.gpuSettings() ?? host;
+    const scenery = host.osrsClient.editorRenderDistance === undefined
+        ? host.osrsClient.clientPlugins.scenerySettings?.() : undefined;
     return {
         autoFogDepth: gpu.autoFogDepth,
         autoFogDepthFactor: gpu.autoFogDepthFactor,
         manualFogDepth: gpu.fogDepth,
-        sceneryFog: host.osrsClient.editorRenderDistance === undefined
-            ? host.osrsClient.clientPlugins.scenerySettings?.()?.fog : undefined,
+        sceneryFog: scenery?.fog,
+        fogHeight: scenery?.fog && scenery.fog.mode !== "off" ? scenery.fogHeight ?? 0 : 0,
     };
 }
 

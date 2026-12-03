@@ -158,7 +158,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../DrawRange";
 import { InteractType } from "../InteractType";
 import { profiler } from "../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../PlayerChatheadFactory";
-import { fogSettings, resolveFogRange } from "../RenderDistancePolicy";
+import { resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import { sceneryRangeVisible } from "../SceneryVisibility";
 import { WorldEntityAnimator } from "../WorldEntityAnimator";
@@ -329,9 +329,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         const moving = map && host.mapManager.worldEntityMapIds.has(map.id);
         const point = map ? host.getRenderCullTile() : undefined;
         const renderDistance = map ? host.getFrameRenderDistanceTiles() : 0;
-        const fogEnd = map ? resolveFogRange({ renderDistance,
-            ...fogSettings(host), hd: host.osrsClient.clientPlugins.hdEnabled() }).fogEnd : 0;
-        const distance = fogEnd < 0 ? renderDistance : fogEnd;
+        const distance = resolveTerrainCutoff(renderDistance, host.frameFogEnd, host.frameFogHeight);
         const lodDistance = map ? host.getFrameLodThresholdTiles() : 0;
         const baseX = map?.getRenderBaseTileX() ?? 0, baseZ = map?.getRenderBaseTileY() ?? 0;
 

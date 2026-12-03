@@ -79,7 +79,7 @@ export class DistantWorldPlugin extends Plugin {
     private readonly listeners = new Set<() => void>();
     private dispatching = false;
     readonly approach = new DistantApproach({
-        enabled: () => this.config.deferredActions(),
+        enabled: intent => this.config.npcs() && (!(intent.action || intent.examine) || this.config.deferredActions()),
         backend: () => this.backend ??= new WorkerSearchBackend(new URL(`${process.env.PUBLIC_URL || ""}/shortestpath/collision-map.zip`, window.location.href).href),
         position: () => this.player(),
         walk: (x, y) => this.client.routePlayerTo(x, y, this.client.runMode, true),
@@ -238,6 +238,7 @@ export class DistantWorldPlugin extends Plugin {
             drawDistance: this.terrainDistance(), detailDistance: Math.max(40, this.world.viewDistance + 8),
             retainReducedSceneryUntil: this.retainReducedSceneryUntil,
             fog: this.getFog(),
+            fogHeight: this.getNumber("fogHeight"),
         };
     }
     cosmeticNpcs(): readonly CosmeticNpc[] {
@@ -281,7 +282,8 @@ export class DistantWorldPlugin extends Plugin {
     private cancelDisabledApproach(): void {
         if (this.config.deferredActions()) return;
         this.pendingResolve = undefined;
-        if (this.approach.intent) this.approach.cancel("Approach and interact disabled.", true);
+        const intent = this.approach.intent;
+        if (intent?.action || intent?.examine) this.approach.cancel("Interaction on arrival disabled.", true);
     }
     onMenuOptionClicked(action: MenuActionData): boolean {
         const opcode = action.opcode >= MENU_ACTION_DEPRIORITIZE_OFFSET
@@ -321,14 +323,15 @@ export class DistantWorldPlugin extends Plugin {
         if (performanceChanged) this.nextCatalog = Math.min(this.nextCatalog, now + 750);
         if (now >= this.nextCatalog) {
             this.catalogRequest = ++this.nonce; this.nextCatalog = now + 3000;
-            const maps = this.client.renderer?.mapManager.visibleMaps.slice(0, 1024).map(map => (map.mapX << 8) | map.mapY);
             let radius = this.config.npcs() ? this.previewDistance() : 0;
             if (this.approach.intent) radius = Math.max(radius, this.world.viewDistance);
+            const maps = radius > 0
+                ? this.client.renderer?.mapManager.visibleMaps.slice(0, 1024).map(map => (map.mapX << 8) | map.mapY)
+                : undefined;
             send({ type: "plugin_message", payload: { channel: CHANNEL, data: { type: "catalog", request: this.catalogRequest, revision: this.world.revision, radius, maps } } });
         }
         if (now - this.catalogAt > 8000) {
-            // Do not repeatedly erase a partially received first catalog between network pages.
-            if (this.world.request >= 0) this.world.clear();
+            if (this.world.request >= 0) this.world.expireCatalog();
             if (!this.serverUnavailable) this.approachStatus = undefined;
         }
         this.buildActors(player, now);
@@ -531,7 +534,7 @@ export class DistantWorldPlugin extends Plugin {
         send({ type: "plugin_message", payload: { channel: CHANNEL, data: { type: "resolve", request, key: intent.spawn.key } } });
     }
     transformMenuEntries(entries: SimpleMenuEntry[], context: MenuTransformContext): SimpleMenuEntry[] {
-        if (context.surface !== "world" || !this.config.deferredActions() || !this.player() || !this.actors.length
+        if (context.surface !== "world" || !this.config.npcs() || !this.player() || !this.actors.length
             || !entries.some(row => row.opcode !== MenuOpcode.Cancel && row.option !== "Cancel")) return entries;
         const mouseX = this.client.inputManager.getInteractionMouseX(), mouseY = this.client.inputManager.getInteractionMouseY();
         const scene = this.client.sceneGeometry;
@@ -553,6 +556,8 @@ export class DistantWorldPlugin extends Plugin {
         const type = getEffectiveNpcType(this.client, spawn.typeId);
         if (!type) return entries;
         const normal: SimpleMenuEntry[] = [], low: SimpleMenuEntry[] = [], examine: SimpleMenuEntry[] = [];
+        const showEntityOptions = this.client.minimenuBlockModes?.[MINIMENU_BLOCK_ENTITY] !== 0;
+        const interactOnArrival = this.config.deferredActions();
         const makeRow = (option: string, intent: ApproachIntent): SimpleMenuEntry => ({
             option,
             target: `${osrsTargetLabel({ option, targetName: spawn.name, targetType: MenuTargetType.NPC,
@@ -562,7 +567,8 @@ export class DistantWorldPlugin extends Plugin {
             targetType: MenuTargetType.NPC, targetId: type.id, cosmeticNpcKey: spawn.key,
             opcode: MenuOpcode.Custom, deprioritized: true,
             onClick: (gx, gy, context) => {
-                if (context?.source !== "menu" || !this.config.deferredActions()) return;
+                if (context?.source !== "menu" || !this.config.npcs() || !this.player()
+                    || ((intent.action || intent.examine) && !this.config.deferredActions())) return;
                 // Custom preview rows bypass the native world-entry handler. Reuse
                 // its cached click sprites immediately, before asynchronous routing.
                 const renderer = this.client.renderer as unknown as ClickFeedbackHost & { interactionHost?: ClickFeedbackHost };
@@ -570,12 +576,14 @@ export class DistantWorldPlugin extends Plugin {
                 const xy = gx !== undefined && gy !== undefined ? { sx: gx, sy: gy } : host?.toGLClickXY?.();
                 if (xy && closest) host?.spawnClickCross?.(
                     { tileX: Math.floor(closest.x), tileY: Math.floor(closest.y), plane: closest.plane },
-                    xy, "red",
+                    xy, intent.action || intent.examine ? "red" : "yellow",
                 );
                 void this.approach.begin(intent);
             },
         });
-        if (this.client.minimenuBlockModes?.[MINIMENU_BLOCK_ENTITY] !== 0) {
+        if (!interactOnArrival && showEntityOptions) {
+            normal.push(makeRow("Walk to", { spawn }));
+        } else if (showEntityOptions) {
             // Display order matches the world menu: Attack, then cache slots 0..4.
             const options = getNpcMenuOptions(type).sort((a, b) => Number(b.isAttack) - Number(a.isAttack) || a.actionIndex - b.actionIndex);
             for (const { option, actionIndex, isAttack } of options) {
@@ -587,7 +595,7 @@ export class DistantWorldPlugin extends Plugin {
                 (deprioritized ? low : normal).push(row);
             }
         }
-        if (this.client.minimenuBlockModes?.[MINIMENU_BLOCK_EXAMINE] !== 0) {
+        if (interactOnArrival && this.client.minimenuBlockModes?.[MINIMENU_BLOCK_EXAMINE] !== 0) {
             examine.push(makeRow("Examine", { spawn, examine: true }));
         }
         const last = entries.at(-1);

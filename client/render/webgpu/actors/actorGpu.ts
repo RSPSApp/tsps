@@ -1,3 +1,6 @@
+import { HD_WIREFRAME } from "../../../game/plugins/hd/HdWireframe";
+import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { packTriangleCorners } from "../../buffer/TriangleCorners";
 import { Scene } from "../../../rs/scene/Scene";
 import type { SdMapData } from "../../loader/SdMapData";
 import { GPU_BUFFER_USAGE, GPU_TEXTURE_USAGE } from "../bindings";
@@ -360,6 +363,9 @@ export class ActorGeometryCache {
         const existing = this.get(key);
         if (existing) return existing;
         this.emptyEntries.delete(key);
+        if (HD_WIREFRAME) {
+            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE, labels));
+        }
         const geometry: GpuGeometry = {
             vertices: this.createBuffer(
                 vertices,

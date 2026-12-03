@@ -837,6 +837,12 @@
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
     "sit-near-a-stolen-cabbage": {"kind": "emote", "slots": [54], "near": {"objects": ["Stolen cabbage"], "distance": 2}, "count": 1, "area": 21},
+    "read-the-rite-of-vile-transference": {"kind": "deed", "event": "arceuus:death-charge-upgraded", "count": 1},
+    "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},
+    "buy-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
+    "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
+    "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
+    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
     "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"}
   }
 }

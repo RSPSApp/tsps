@@ -4,6 +4,8 @@ import { LocAnimated } from "../render/loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../render/loc/LocAnimationUpdater";
 import { newDrawRange } from "../render/DrawRange";
 import { createCacheVm } from "../scripts/cache/cs2-sweep";
+import { hdAuthoredFaceProfileIndex } from "../game/plugins/hd/HdFaceOverrides";
+import type { SceneBuffer as SceneBufferType } from "../render/buffer/SceneBuffer";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { LocModelLoader } from "../rs/config/loctype/LocModelLoader";
 
@@ -295,6 +297,59 @@ test("Tree Gnome orbs: equal-id packet override, explicit stop and override expi
     assert.equal(restored.submitted[0].seqId, 333, "rebuild after packet override expiry restores the selected default");
     const unrelated = submitTreeScene(loader, vars, spiritTreeScene(loader, info, [undefined], 26260));
     assert.equal(unrelated.submitted[0].seqId, 332, "an untransformed tree keeps its own idle");
+});
+
+test("scoped animated multilocs use the selected variant and render center in both detail tiers", () => {
+    const { info, loader, vars } = nativeLocLoaders();
+    vars.setVarbit(598, 2);
+    const setup = spiritTreeScene(loader, info, [1103, 1103, 1103, -1], 1293, false);
+    const { SceneBuffer } = require("../render/buffer/SceneBuffer");
+    const buffer: SceneBufferType = new SceneBuffer(loader.textureLoader, new Map(), 4096, false, true);
+    const addFrame = buffer.addModelAnimFrame.bind(buffer);
+    const baked: [boolean, number | undefined][] = [];
+    buffer.addModelAnimFrame = (...args) => {
+        baked.push([args[1], args[7]]);
+        return addFrame(...args);
+    };
+    const [, scoped, , stopped] = setup.locs;
+    const scopedCenter = scoped.sceneLoc.x >> 7;
+    assert.notEqual(scopedCenter, scoped.entity.tileX);
+    const profile = hdAuthoredFaceProfileIndex("loc", 41009);
+    assert.ok(profile >= 0, "use an actual authored ripple profile for packing");
+    const locations: number[][] = [];
+    const profileAt = (id: number, x: number, y: number, plane: number) => {
+        locations.push([id, x, y, plane]);
+        return x === scopedCenter || x === stopped.entity.tileX ? profile : -1;
+    };
+    const models: any[] = [];
+    const groups: any[] = [...addLocEntities(false, loader, vars, setup.scene, models, [],
+        buffer, setup.locs, false, 4, false, undefined, profileAt)];
+    const selectedLocations = setup.locs.map((loc, i) => [
+        26261, i === 3 ? loc.entity.tileX : loc.sceneLoc.x >> 7,
+        i === 3 ? loc.entity.tileY : loc.sceneLoc.y >> 7, loc.entity.level,
+    ]);
+    assert.deepEqual(locations, selectedLocations);
+    assert.deepEqual(groups.map(group => group.locs.length), [2, 1]);
+    assert.deepEqual(models.map(model => model.hdFaceProfile), [profile], "an explicit stop uses its placement tile");
+    assert.ok(groups.every(group => group.anim.baseFrame !== undefined), "the nonlooping sequence also bakes a rest frame");
+    assert.deepEqual(baked, groups.flatMap((group, i) =>
+        group.anim.frames.flatMap(() => [[false, i === 0 ? -1 : profile], [true, i === 0 ? -1 : profile]])));
+
+    const packedVertices = ([offset, elements]: readonly number[]) => buffer.indices
+        .slice(offset / 4, offset / 4 + elements)
+        .map(index => [0, 4, 8].map(word => buffer.vertexBuf.view.getUint32(index * buffer.vertexBuf.stride + word, true)));
+    for (const frame of [0, groups[0].anim.baseFrame]) {
+        assert.notDeepEqual(packedVertices(groups[0].anim.frames[frame]), packedVertices(groups[1].anim.frames[frame]),
+            "the override reaches the render vertices for animated and rest frames");
+    }
+
+    locations.length = 0;
+    const farModels: any[] = [];
+    const farGroups = [...addLocEntities(false, loader, vars, setup.scene, farModels, [],
+        buffer, setup.locs, false, 4, true, undefined, profileAt)];
+    assert.deepEqual(farGroups, []);
+    assert.deepEqual(locations, selectedLocations, "far rest meshes keep the animated center for scope lookup");
+    assert.deepEqual(farModels.map(model => model.hdFaceProfile), [-1, profile, -1, profile]);
 });
 
 test("multiloc defaults: static, random-sequence and random-start variants preserve explicit stops", () => {

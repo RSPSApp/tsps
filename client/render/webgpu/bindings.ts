@@ -2,7 +2,7 @@
  * Frozen bind group layout for the WebGPU main world pass. Must stay in lockstep with
  * client/render/webgpu/shaders/index.ts and docs/webgpu-renderer.md.
  *
- * group(0) SceneUniforms uniform        272 bytes, see SCENE_UNIFORM_FLOATS
+ * group(0) SceneUniforms uniform        SCENE_UNIFORM_BYTES bytes
  * group(1) world textures               u_textures, u_textureMaterials, u_waterTextures,
  *                                       u_heightMap, u_waterMask, filtering sampler; a scene
  *                                       extension's pipelines also get its bindings from 6
@@ -18,8 +18,9 @@ export const WORLD_TEXTURES_GROUP = 1;
 export const MAP_UNIFORMS_GROUP = 2;
 export const MAP_TEXTURES_GROUP = 3;
 
-/** SceneUniforms: 3 mat4 + 2 vec4 + 2 vec2 + 8 floats = 68 floats = 272 bytes. */
+/** SceneUniforms data and its 16-byte-aligned binding size. */
 export const SCENE_UNIFORM_FLOATS = 68;
+export const SCENE_UNIFORM_BYTES = Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 
 /**
  * Depth attachment of the world pass. depth32float (not depth24plus) so scene extensions can

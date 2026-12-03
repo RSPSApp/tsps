@@ -1,5 +1,11 @@
 import { HD_OBJECT_LIGHTS_BY_ID, type HdObjectLightDefinition } from "./hdObjectLightData";
 import type { Model } from "../../../rs/model/Model";
+import { HdEntityLights, type HdEntityLightHost, type HdLightCandidate, type HdLightOptions } from "./HdEntityLights";
+
+export function hdLightSourceMask(options: HdLightOptions): number {
+    return Number(options.objectLights !== false) | (Number(options.npcLights) << 1) | (Number(options.petLights) << 2) |
+        (Number(options.thrallLights) << 3) | (Number(options.spotanimLights) << 4) | (Number(options.projectileLights) << 5);
+}
 
 /** Coloured flames/glass near a defined light's height; exclude dark wood and metal. */
 export function isHdLightSourceFace(locId: number, model: Model, face: number): boolean {
@@ -23,12 +29,9 @@ export interface HdLightsMap {
 }
 
 /** The slice of a renderer collectHdLights reads; both backends satisfy it. */
-export interface HdLightsHost {
-    playerPosUni: ArrayLike<number>;
-    getPlayerRawPlane(): number;
-    sampleHeightAtExactPlane(worldX: number, worldZ: number, plane: number): number;
-    mapManager: { visibleMapCount: number; visibleMaps: ReadonlyArray<HdLightsMap> };
-    osrsClient: { locTypeLoader: { load(id: number): { sizeX: number; sizeY: number } } };
+export interface HdLightsHost extends HdEntityLightHost {
+    mapManager: HdEntityLightHost["mapManager"] & { visibleMapCount: number; visibleMaps: ReadonlyArray<HdLightsMap> };
+    osrsClient: HdEntityLightHost["osrsClient"] & { locTypeLoader: { load(id: number): { sizeX: number; sizeY: number } } };
 }
 
 const ABSOLUTE_ALIGNMENTS = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
@@ -59,10 +62,9 @@ export function animateHdLight(light: HdObjectLightDefinition, seed: number, tim
     return 1;
 }
 
-type LightCandidate = { x: number; y: number; z: number; light: HdObjectLightDefinition; seed: number; distance: number };
-const nearestFirst = (a: LightCandidate, b: LightCandidate) => a.distance - b.distance;
+const nearestFirst = (a: HdLightCandidate, b: HdLightCandidate) => a.distance - b.distance;
 
-function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, candidates: LightCandidate[]): void {
+function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, candidates: HdLightCandidate[], range = 16): void {
     const playerX = host.playerPosUni[0];
     const playerZ = host.playerPosUni[1];
     const offsets = map.tileLocOffsetsByLevel?.[plane];
@@ -71,10 +73,10 @@ function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, c
     if (!offsets || !ids) return;
     const baseX = map.getRenderBaseWorldX();
     const baseZ = map.getRenderBaseWorldY();
-    const minX = Math.max(0, Math.floor(playerX - baseX - 16));
-    const maxX = Math.min(63, Math.ceil(playerX - baseX + 16));
-    const minZ = Math.max(0, Math.floor(playerZ - baseZ - 16));
-    const maxZ = Math.min(63, Math.ceil(playerZ - baseZ + 16));
+    const minX = Math.max(0, Math.floor(playerX - baseX - range));
+    const maxX = Math.min(63, Math.ceil(playerX - baseX + range));
+    const minZ = Math.max(0, Math.floor(playerZ - baseZ - range));
+    const maxZ = Math.min(63, Math.ceil(playerZ - baseZ + range));
     for (let z = minZ; z <= maxZ; z++) for (let x = minX; x <= maxX; x++) {
         const tile = z * 64 + x;
         for (let i = offsets[tile]; i < offsets[tile + 1]; i++) {
@@ -98,10 +100,11 @@ function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, c
     }
 }
 
-function writeLights(candidates: LightCandidate[], positions: Float32Array, colors: Float32Array, time: number): number {
+function writeLights(candidates: HdLightCandidate[], positions: Float32Array, colors: Float32Array, time: number,
+    limit = positions.length / 4): number {
     // Match the source's nearest-light budget, bounded by the shader's uniform capacity.
     candidates.sort(nearestFirst);
-    const count = Math.min(positions.length / 4, candidates.length);
+    const count = Math.min(limit, candidates.length);
     for (let i = 0; i < count; i++) {
         const candidate = candidates[i], light = candidate.light;
         const animation = animateHdLight(light, candidate.seed, time);
@@ -113,14 +116,14 @@ function writeLights(candidates: LightCandidate[], positions: Float32Array, colo
         colors[offset] = light.color[0];
         colors[offset + 1] = light.color[1];
         colors[offset + 2] = light.color[2];
-        colors[offset + 3] = light.strength / 16 * animation;
+        colors[offset + 3] = light.strength / 16 * animation * (candidate.fade ?? 1);
     }
     return count;
 }
 
 /** Stateless collector retained for callers without map-change notifications. */
 export function collectHdLights(host: HdLightsHost, positions: Float32Array, colors: Float32Array, time: number): number {
-    const candidates: LightCandidate[] = [];
+    const candidates: HdLightCandidate[] = [];
     const plane = host.getPlayerRawPlane();
     for (let m = 0; m < host.mapManager.visibleMapCount; m++) {
         collectMapLights(host, host.mapManager.visibleMaps[m], plane, candidates);
@@ -131,38 +134,46 @@ export function collectHdLights(host: HdLightsHost, positions: Float32Array, col
 /** Static locations are independent of flicker/pulse time and of camera-driven map ordering. */
 export class HdLights {
     private readonly maps = new Map<HdLightsMap, { revision: number; x: number; z: number; plane: number;
-        limit: number; seen: number; candidates: LightCandidate[] }>();
-    private readonly candidates: LightCandidate[] = [];
+        limit: number; range: number; seen: number; candidates: HdLightCandidate[] }>();
+    private readonly candidates: HdLightCandidate[] = [];
+    private readonly entities = new HdEntityLights();
     private generation = 0;
 
-    collect(host: HdLightsHost, positions: Float32Array, colors: Float32Array, time: number, revision: number): number {
+    collect(host: HdLightsHost, positions: Float32Array, colors: Float32Array, time: number, revision: number,
+        options?: HdLightOptions, now?: number, limit = positions.length / 4, range = 16, plane = host.getPlayerRawPlane()): number {
         const generation = ++this.generation;
-        const x = host.playerPosUni[0], z = host.playerPosUni[1], plane = host.getPlayerRawPlane();
-        const limit = positions.length / 4;
+        const x = host.playerPosUni[0], z = host.playerPosUni[1];
+        const cacheX = range > 16 ? Math.floor(x) : x;
+        const cacheZ = range > 16 ? Math.floor(z) : z;
         let count = 0;
-        for (let m = 0; m < host.mapManager.visibleMapCount; m++) {
+        for (let m = 0; options?.objectLights !== false && m < host.mapManager.visibleMapCount; m++) {
             const map = host.mapManager.visibleMaps[m];
             let input = this.maps.get(map);
-            if (!input || input.revision !== revision || input.x !== x || input.z !== z ||
-                input.plane !== plane || input.limit !== limit) {
-                const candidates: LightCandidate[] = [];
-                collectMapLights(host, map, plane, candidates);
+            if (!input || input.revision !== revision || input.x !== cacheX || input.z !== cacheZ ||
+                input.plane !== plane || input.limit !== limit || input.range !== range) {
+                const candidates: HdLightCandidate[] = [];
+                collectMapLights(host, map, plane, candidates, range > 16 ? range + 1 : range);
                 candidates.sort(nearestFirst);
                 // Retain only the global shader budget per map, including its array storage.
-                input = { revision, x, z, plane, limit, seen: generation,
+                input = { revision, x: cacheX, z: cacheZ, plane, limit, range, seen: generation,
                     candidates: candidates.length > limit ? candidates.slice(0, limit) : candidates };
                 this.maps.set(map, input);
             } else input.seen = generation;
             // Preserve the current map order for equal-distance lights, as the uncached scan does.
-            for (const candidate of input.candidates) this.candidates[count++] = candidate;
+            for (const candidate of input.candidates) {
+                if (range > 16) candidate.distance = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
+                this.candidates[count++] = candidate;
+            }
         }
         this.candidates.length = count;
         for (const map of this.maps.keys()) if (this.maps.get(map)!.seen !== generation) this.maps.delete(map);
-        return writeLights(this.candidates, positions, colors, time);
+        if (options) this.entities.collect(host, options, this.candidates, now ?? performance.now(), hdLightOffset, range, plane);
+        return writeLights(this.candidates, positions, colors, time, limit);
     }
 
     dispose(): void {
         this.maps.clear();
+        this.entities.clear();
         this.candidates.length = 0;
     }
 }

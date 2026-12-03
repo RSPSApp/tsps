@@ -169,7 +169,7 @@ function serverSpawnRendersBeforeMapBatchRefresh(): void {
         actorRenderCount: 0,
         actorRenderData: new Uint16Array(16 * 8),
         unbatchedNpcRenderEntries: [] as any[],
-        osrsClient: { npcEcs: ecs },
+        osrsClient: { npcEcs: ecs, clientPlugins: {} },
         mapManager: {
             visibleMapCount: 2,
             visibleMaps: [unbatchedMap, existingMap],

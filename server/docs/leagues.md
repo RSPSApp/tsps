@@ -1125,8 +1125,10 @@ Animal Wrangler's Hunter and cooking ones) do not.
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
   while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
-  health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
-  trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
+  health-check XP as the vines have), and so are fruit trees, calquat and celastrus (a fruit
+  tree's picks are fixed, only the variable-yield crops can save a life, as by hand; the replant
+  is from the vault's seed only: the Wiki's fallback to saplings when no seed is left is not done). Spirit trees are done. Not yet: wood,
+  hardwood and redwood trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
   leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
   "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
@@ -2184,7 +2186,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
-    number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6").
+    number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6"). The past leagues' "S.T.A.S.H. Unit" rows
+    are `stash:filled` rows (recorded in Leagues V: rsprox 1858 t10730, 1768 t10371), "Harvest an Irit Leaf" (also
+    Raging Echoes; 1858 t14601) is `farming:harvested` crop IRIT, and "Harvest some Sweetcorn in Prifddinas" the
+    sweetcorn crop in the city's region 13151 (Wiki Prifddinas, Sweetcorn; no recording).
   - `inferno:cape-sacrificed` { player } on TzHaar-Ket-Keh's hand-over; `brimhaven-dungeon:permanent-access`
     { player } on Saniboch's 1,000,000 coins.
   - Existing: `piscarilius-crane:repaired`; `stealing-artefacts:handed-in` (1, and 15 for "Steal 15 Artefacts",
@@ -2398,6 +2403,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   `runecrafting:pouches-stitched` { player }.
 - **Sit near a stolen cabbage** (overlay): the Sit down emote (tab slot 54) within 2 tiles of the Stolen cabbage by
   Outer Fortis (rsprox 1098 tick 15647, done 1 tile away; the 2-tile reach is ours).
+- **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
+  wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is
   `regicide:trap-passed` { player, trap } (a snagged tripwire is no hop; rsprox 1103); the moon
   chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is

@@ -17,10 +17,9 @@ export class DistantApproach {
     private started = 0;
     private progress = 0;
     private lastResolve = -Infinity;
-    private resolving = false;
 
     constructor(private readonly deps: {
-        enabled(): boolean;
+        enabled(intent: ApproachIntent): boolean;
         backend(): PathSearchBackend;
         position(): Tile | undefined;
         walk(x: number, y: number): void;
@@ -34,13 +33,13 @@ export class DistantApproach {
         const active = !!this.intent;
         this.generation++;
         this.cancelSearch?.(); this.cancelSearch = undefined;
-        this.intent = undefined; this.path = []; this.waypoint = undefined; this.resolving = false;
+        this.intent = undefined; this.path = []; this.waypoint = undefined;
         if (active && stop) this.deps.stop();
         if (message) this.deps.status(message);
     }
 
     async begin(intent: ApproachIntent): Promise<void> {
-        if (!this.deps.enabled()) {
+        if (!this.deps.enabled(intent)) {
             this.cancel(undefined, true); return;
         }
         this.cancel();
@@ -75,7 +74,7 @@ export class DistantApproach {
     tick(viewDistance: number): void {
         const intent = this.intent;
         if (!intent) return;
-        if (!this.deps.enabled()) {
+        if (!this.deps.enabled(intent)) {
             this.cancel("Approach and interact disabled.", true); return;
         }
         const player = this.deps.position(), now = this.deps.now();
@@ -86,8 +85,9 @@ export class DistantApproach {
         if (now - this.started > 900000 || now - this.progress > 12000) {
             this.cancel("Approach stopped because no progress was made.", true); return;
         }
-        if (distanceTo(player, intent.spawn) <= Math.max(2, viewDistance - 3) && now - this.lastResolve >= 1500) {
-            this.lastResolve = now; this.resolving = true;
+        const interactOnArrival = intent.action !== undefined || intent.examine === true;
+        if (interactOnArrival && distanceTo(player, intent.spawn) <= Math.max(2, viewDistance - 3) && now - this.lastResolve >= 1500) {
+            this.lastResolve = now;
             this.deps.resolve(intent);
         }
         if (!this.path.length || this.waypoint && distanceTo(player, this.waypoint) > 1) return;
@@ -101,7 +101,10 @@ export class DistantApproach {
         this.cursor = best;
         const next = Math.min(this.path.length - 1, best + 24);
         if (next === best) {
-            if (!this.resolving && !intent.action && !intent.examine) this.cancel("Arrived at the known spawn location.");
+            if (!interactOnArrival) {
+                this.cancel("Arrived at the known spawn location.");
+                return;
+            }
             // Give NPC replication a few ticks to arrive, then stop without guessing an index.
             if (now - this.progress > 3500) this.cancel("No unique real NPC is available at this spawn.", true);
             return;

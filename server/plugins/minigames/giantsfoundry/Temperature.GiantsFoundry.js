@@ -17,7 +17,8 @@ const Shared = require("./Shared.GiantsFoundry");
 
 // The 16th dip is 95 (227/96 and 227/101). Repeating it on later dips is an estimate.
 const FAST_STEPS = [27, 30, 33, 37, 41, 45, 49, 53, 57, 62, 67, 72, 77, 83, 89, 95];
-// 227/96 records five Heat-preform steps and two Cool-preform steps. Later steps are estimates.
+// 227/96 records a zero first dip for Heat/Cool (16632, 20454) and -7 as Cool's second.
+// Heat's 7/8/9/11 are inferred from runs ending on Dunk-preform (15335, 15809); later steps are estimates.
 const SLOW_STEPS = [0, 7, 8, 9, 11, 12, 13, 15, 16, 17, 18, 20, 21, 23, 25, 26, 28];
 const MAX_TEMPERATURE = 1000;
 const PASSIVE_PERIOD = 2;

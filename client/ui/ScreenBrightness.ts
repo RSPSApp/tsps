@@ -54,3 +54,43 @@ export function saveScreenBrightness(value: number): void {
 export function applyPaletteBrightness(gamma: number, renderer?: { invalidatePaletteCaches(): void }): void {
     if (setPaletteBrightness(gamma)) renderer?.invalidatePaletteCaches();
 }
+
+/**
+ * The minimap and the world map are drawn in the map workers, each with its own copy of the
+ * palette. Natively both are redrawn from the current palette (the world map cache is cleared on
+ * a brightness change), so the workers get the new brightness and what they drew is dropped.
+ * A slider drag sends many values; only the one it settles on is sent.
+ */
+export class WorkerPaletteSync {
+    private timer?: ReturnType<typeof setTimeout>;
+    private sent?: number;
+
+    constructor(
+        private readonly send: (gamma: number) => Promise<void>,
+        private readonly redraw: () => void,
+        private readonly delayMs = 250,
+    ) {}
+
+    request(gamma: number): void {
+        if (this.timer !== undefined) clearTimeout(this.timer);
+        this.timer = undefined;
+        if (gamma === this.sent) return;
+        this.timer = setTimeout(() => {
+            this.timer = undefined;
+            this.sent = gamma;
+            void this.send(gamma).then(() => {
+                if (this.sent === gamma) this.redraw();
+            }, () => {});
+        }, this.delayMs);
+    }
+
+    /** The brightness new workers start with, without redrawing anything. */
+    seed(gamma: number): void {
+        this.sent = gamma;
+    }
+
+    dispose(): void {
+        if (this.timer !== undefined) clearTimeout(this.timer);
+        this.timer = undefined;
+    }
+}

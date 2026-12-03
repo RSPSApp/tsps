@@ -248,6 +248,7 @@ import {
     normalizeScreenBrightness,
     saveScreenBrightness,
     applyPaletteBrightness,
+    WorkerPaletteSync,
 } from "../ui/ScreenBrightness";
 import {
     setHelmSteeringHandler,
@@ -635,6 +636,14 @@ export class OsrsClient {
     deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
     /** The palette starts at the saved brightness too, before the first icon is drawn. */
     private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
+    /** Minimap and world map tiles are drawn in the map workers, which keep their own palette. */
+    private readonly workerPalette = new WorkerPaletteSync(
+        (gamma) => this.workerPool.setPaletteBrightness(gamma),
+        () => {
+            this.clearMinimapImageUrls();
+            this.clearWorldMapImages();
+        },
+    );
 
     // Client-side gameplay/UI preferences that affect input semantics.
     // Exposed for UI semantics (e.g., tap-to-drop, left-click menu). Shift-click drop is
@@ -4936,6 +4945,7 @@ export class OsrsClient {
         if (this.renderer) this.renderer.brightness = gamma;
         // Item icons and interface models are drawn from the palette, which follows the setting too.
         applyPaletteBrightness(gamma, this.renderer);
+        this.workerPalette.request(gamma);
         this.screenBrightnessListener?.(brightness);
     }
 
@@ -7149,6 +7159,9 @@ export class OsrsClient {
             this.workerPool.addCacheChunk(index, chunk));
 
         // Initialize worker pool early - it needs cache files but not indices
+        const paletteGamma = gammaFromScreenBrightness(loadScreenBrightness());
+        this.workerPalette.seed(paletteGamma);
+        void this.workerPool.setPaletteBrightness(paletteGamma).catch(() => {});
         this.workerPool.initCache(cache, []);
 
         this.initWorldMapController();

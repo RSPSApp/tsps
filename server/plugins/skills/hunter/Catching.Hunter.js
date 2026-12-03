@@ -6,6 +6,7 @@ const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
 const falcons = new Map();
+const returning = new Map();
 const caught = new Map();
 // Players wearing a falconer's glove, so leaving the falconry grounds is checked for them only.
 const gloved = new Set();
@@ -126,7 +127,7 @@ function catchFalcon(player, npc, def) {
   if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
   const reservation = { player };
   H.reserved.set(npc, reservation);
-  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player)) gloves(player, I.FALCONERS_GLOVE_2); };
+  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player) && !returning.has(player)) gloves(player, I.FALCONERS_GLOVE_2); };
   // The farther the kebbit, the longer the falcon flies (Wiki: running up to it shortens the travel). The catch
   // resolves on the last tick that starts before the projectile lands; the hit graphic covers the rest.
   const from = player.getLocation().clone(), to = npc.getLocation().clone();
@@ -164,7 +165,8 @@ function catchFalcon(player, npc, def) {
     new H.core.Projectile(from, to, npc, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
       FALCON_START_HEIGHT, FALCON_END_HEIGHT, player.getPrivateArea()).withAngle(FALCON_ANGLE).withProgress(FALCON_PROGRESS).sendProjectile();
   } else {
-    missFlight(from, to, player, arrival);
+    const returnCycles = missFlight(from, to, player, arrival);
+    returning.set(player, H.tick + Math.ceil(returnCycles / 30));
   }
 }
 
@@ -179,6 +181,7 @@ function missFlight(from, to, player, arrival) {
     FALCON_START_HEIGHT, FALCON_MISS_HEIGHT, area).withAngle(0).withProgress(FALCON_PROGRESS).sendProjectile();
   new H.core.Projectile(to, player.getLocation().clone(), player, FALCON_TRAVEL_PROJECTILE, arrival, returnCycles,
     FALCON_MISS_HEIGHT, FALCON_MISS_RETURN_HEIGHT, area).withAngle(0).withProgress(0).sendProjectile();
+  return returnCycles;
 }
 
 /** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
@@ -548,6 +551,11 @@ function login({ player }) {
 }
 
 function process() {
+  for (const [player, due] of returning) {
+    if (H.tick < due) continue;
+    returning.delete(player);
+    if (hasFalcon(player)) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  }
   for (const state of caught.values()) {
     if (state.appearAt !== undefined && H.tick >= state.appearAt && state.falcon.isRegistered()) {
       state.falcon.setVisible(true);
@@ -565,6 +573,7 @@ function process() {
 }
 
 function cleanup({ player }) {
+  returning.delete(player);
   const state = falcons.get(player);
   if (state) removeFalcon(state);
   if (hasFalcon(player)) gloves(player, -1);

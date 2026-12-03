@@ -103,7 +103,22 @@ test("a miss sends the recorded out-and-back pair on the launch tick", (t) => {
     assert.equal(back.speed, out.speed + 16 * 4, "16 cycles per tile back");
     assert.deepEqual([back.angle, back.progress], [0, 0]);
 
+    const returnTicks = Math.ceil(back.speed / 30);
+    for (let elapsed = 1; elapsed < returnTicks; elapsed++) {
+      tick();
+      assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE,
+        "the glove stays empty while the return leg is flying");
+      Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+      assert.equal(recording.sent.length, 2, "a second falcon cannot launch before the return lands");
+    }
     tick();
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2);
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(recording.sent.length, 4, "the next launch is available when the return lands");
+    PM.emitPlayerLogout({ player, username: player.getUsername() });
+    for (let i = 0; i < returnTicks; i++) tick();
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
+      "cleanup cancels a pending return instead of putting the glove back on");
   } finally {
     Math.random = random;
     recording.restore();

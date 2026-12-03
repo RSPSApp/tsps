@@ -1530,6 +1530,8 @@ function processWoodcuttingTick(activeSessions, currentTick) {
         petBase: state.tree.petBase,
         petRolled: petRoll.handled,
         logId,
+        // The yield by the name deed tasks match (a league's "Chop a Sulliuscep Cap").
+        itemId: logId,
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
         // A burnt log still reports one (as before the headgear), never the doubled amount.

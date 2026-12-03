@@ -1,6 +1,12 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "chop-a-sulliuscep-cap": {"kind": "deed", "event": "woodcutting:success", "items": ["Sulliuscep cap"], "count": 1},
+    "set-up-a-yew-bird-house": {"kind": "deed", "event": "birdhouse:placed", "items": ["Yew bird house"], "count": 1},
+    "set-up-a-magic-bird-house": {"kind": "deed", "event": "birdhouse:placed", "items": ["Magic bird house"], "count": 1},
+    "dismantle-20-filled-bird-houses": {"kind": "deed", "event": "birdhouse:emptied", "count": 20},
+    "use-enriched-bones-on-the-strange-machine": {"kind": "deed", "event": "strange-machine:fed", "count": 1},
+    "drink-from-the-tears-of-guthix": {"kind": "deed", "event": "tears-of-guthix:drank", "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
@@ -140,6 +146,11 @@
     "open-30-grubby-chests": {"kind": "open-chest", "chests": ["Grubby Chest"], "count": 30}
   },
   "5": {
+    "chop-a-sulliuscep-cap": {"kind": "deed", "event": "woodcutting:success", "items": ["Sulliuscep cap"], "count": 1},
+    "set-up-a-magic-bird-house": {"kind": "deed", "event": "birdhouse:placed", "items": ["Magic bird house"], "count": 1},
+    "dismantle-20-filled-bird-houses": {"kind": "deed", "event": "birdhouse:emptied", "count": 20},
+    "use-enriched-bones-on-the-strange-machine": {"kind": "deed", "event": "strange-machine:fed", "count": 1},
+    "drink-from-the-tears-of-guthix": {"kind": "deed", "event": "tears-of-guthix:drank", "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},

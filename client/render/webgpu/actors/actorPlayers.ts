@@ -1,5 +1,5 @@
 import { getModelGearTextures } from "../../../custom/items/GearVisualRuntime";
-import { isGearTextureId } from "../../../custom/items/GearVisualRegistry";
+import { GearVisualRegistry, isGearTextureId } from "../../../custom/items/GearVisualRegistry";
 import { packedActorBounds, type ActorBounds } from "../../ActorVisibility";
 import { playerInterpolation } from "../../player/PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../../rs/model/seq/FrameInterpolation";
@@ -231,6 +231,7 @@ export class PlayerPoseGeometry {
         base: BaseAppearance,
         anim: { seqId: number; frameIdx: number; interpolation?: ActorInterpolation; overlaySeqId?: number; overlayFrameIdx?: number },
     ): Float32Array | undefined {
+        if (GearVisualRegistry.hasAlignment(base.baseModel, anim.seqId, anim.overlaySeqId)) return undefined;
         const cached = this.poseCache.get(key);
         if (cached !== undefined) {
             this.poseCache.delete(key);
@@ -397,6 +398,7 @@ export class PlayerPoseGeometry {
                 if ((dx | dz) !== 0) model.translate(dx, 0, dz);
             } catch {}
 
+            GearVisualRegistry.align(baseModel, model, anim.seqId, anim.overlaySeqId);
             const textureLoader = this.client.textureLoader as TextureLoader;
             // CPU poses retain fractional positions alongside the normal and colour words.
             const actorNormals = buildActorNormals(model, baseModel);

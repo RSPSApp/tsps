@@ -9,6 +9,7 @@ import { NpcType } from "../../config/npctype/NpcType";
 import { ObjType } from "../../config/objtype/ObjType";
 import { SeqType } from "../../config/seqtype/SeqType";
 import { SpotAnimType } from "../../config/spotanimtype/SpotAnimType";
+import { CustomSeqFrameLoader } from "../../../custom/animations/CustomSeqFrameLoader";
 import { CustomAnimationRegistry, withCustomTypes } from "../../../custom/animations/CustomAnimationRegistry";
 import {
     ArchiveBasTypeLoader,
@@ -444,11 +445,11 @@ export class Dat2CacheLoaderFactory implements CacheLoaderFactory {
     getSeqFrameLoader(): SeqFrameLoader {
         if (this.seqFrameLoader) return this.seqFrameLoader;
         const index = this.cacheSystem.getIndex(IndexType.DAT2.animations);
-        return (this.seqFrameLoader = new Dat2SeqFrameLoader(
+        return (this.seqFrameLoader = new CustomSeqFrameLoader(new Dat2SeqFrameLoader(
             this.cacheInfo,
             index,
             this.getSeqBaseLoader(),
-        ));
+        )));
     }
 
     getSkeletalSeqLoader(): SkeletalSeqLoader | undefined {

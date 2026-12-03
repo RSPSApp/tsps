@@ -1,4 +1,5 @@
-import {newGearVisuals,validateGearVisuals,sampleVisualGeometry,renderTexture} from "./GearVisualMath.mjs";
+import {newGearVisuals,validateGearVisuals,sampleVisualGeometry,renderTexture,validateGearAlignments,rigidPoseFrame,applyAnimationAlignment} from "./GearVisualMath.mjs";
+import type { Model } from "../../rs/model/Model";
 import type { ModelData } from "../../rs/model/ModelData";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
 
@@ -13,6 +14,7 @@ export function isGearTextureId(id: number): boolean {
 const models=new Map<number,any>();
 const textures=new Map<number,any>();
 const owners=new Map<number,number[]>();
+const bindings = new WeakMap<Model, { indices: number[]; alignments: ReturnType<typeof validateGearAlignments> }[]>();
 const ownerTextures=new Map<number,number[]>();
 let time=0,frame=0;
 let textureCache = new WeakMap<TextureLoader, Map<number, {
@@ -36,6 +38,11 @@ function validateCompiled(input:any):any {
     for(const model of input.models){
         if(!Number.isInteger(model.modelId)||model.modelId<1000000||used.has(model.modelId)||!Number.isInteger(model.vertexCount)||model.vertexCount<1||model.vertexCount>40000||!Number.isInteger(model.faceCount)||model.faceCount<1||model.faceCount>40000)throw new Error("Invalid item visual geometry");
         used.add(model.modelId);
+        const alignments = validateGearAlignments(model.alignments);
+        if (alignments.length && (![50, 161].includes(model.rigLabel)
+            || alignments.some(row => row.variant !== model.variant))) {
+            throw new Error("Invalid held-item alignment binding");
+        }
         for(const type of ['textures','particles','models']){
             if(!Array.isArray(model[type])||model[type].length>32)throw new Error("Too many compiled visual layers");
             for(const row of model[type]){
@@ -115,6 +122,32 @@ export const GearVisualRegistry={
         }
         if(model.textures.length){data.faceTextures??=new Int16Array(data.faceCount).fill(-1);for(const row of model.textures)for(const index of row.faceIndices)data.faceTextures[index]=row.textureId;}
         return data;
+    },
+    bind(model:Model,equipment:number[],gender:number):void {
+        const variant=gender===1?'female':'male',rows=[];
+        for(const owner of new Set(equipment))for(const id of owners.get(owner)??[]){
+            const visual=models.get(id);if(visual.variant!==variant||!visual.alignments?.length)continue;
+            const indices=Array.from(model.vertexLabels?.[visual.rigLabel]??[]) as number[];
+            if(indices.length>=3)rows.push({indices,alignments:visual.alignments});
+        }
+        if(rows.length)bindings.set(model,rows);
+    },
+    hasAlignment(model:Model,...sequenceIds:(number|undefined)[]):boolean {
+        return (bindings.get(model)??[]).some(row=>row.alignments.some(a=>sequenceIds.includes(a.sequenceId)&&(a.position.some(Boolean)||a.rotation.some(Boolean))));
+    },
+    align(base:Model,posed:Model,...sequenceIds:(number|undefined)[]):void {
+        const rows=bindings.get(base);if(!rows)return;
+        let vertices:number[][]|undefined,rest:number[][]|undefined;
+        for(const row of rows){
+            const alignment=sequenceIds.map(id=>row.alignments.find(a=>a.sequenceId===id)).find(Boolean);if(!alignment)continue;
+            rest??=Array.from({length:base.verticesCount},(_,i)=>[base.verticesX[i],base.verticesY[i],base.verticesZ[i]]);
+            vertices??=Array.from({length:posed.verticesCount},(_,i)=>[posed.verticesX[i],posed.verticesY[i],posed.verticesZ[i]]);
+            const pose=rigidPoseFrame(rest,vertices,row.indices);if(!pose)continue;
+            applyAnimationAlignment(vertices,row.indices,alignment,pose);
+            posed.enableFractionalAnimation();
+            for(const i of row.indices){posed.verticesX[i]=vertices[i][0];posed.verticesY[i]=vertices[i][1];posed.verticesZ[i]=vertices[i][2];}
+            posed.invalidateBounds();
+        }
     },
     texturePixel(id: number, base: TextureLoader, size = 128): Int32Array | undefined {
         const row = textures.get(id);

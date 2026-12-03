@@ -60,8 +60,44 @@ test('atomic project saves preserve the previous revision and reserve IDs', () =
     assert.throws(() => store.save(p, first.revision), /newer saved version/);
     assert.notEqual(store.allocate('npc').definition, p.ids.definition);
     assert.notEqual(store.allocate('gear').modelBase, p.ids.modelBase);
-    assert.deepEqual(fs.readdirSync(store.directory), [`${p.id}.json`]);
+    assert.deepEqual(fs.readdirSync(store.directory), ['history', `${p.id}.json`]);
+    assert.equal(store.history(p.id).length,1,'only a successful replacement records a recovery version');
+    assert.equal(store.version(p.id,first.revision).name,'Custom Goblin');
+    for(let i=0;i<12;i++){const current=store.read(p.id);current.project.name=`Revision ${i}`;store.save(current.project,current.revision);}
+    assert.equal(store.history(p.id).length,8,'recovery versions stay bounded');
+    assert.ok(!fs.readdirSync(store.directory).some(name=>name.endsWith('.tmp')));
 });
+test('assigning IDs in two editors cannot create conflicting saved exports', () => {
+    const store = new ProjectStore(path.join(directory, 'id-race'), root);
+    const first = gear('first-gear');
+    const second = creature('second-npc');
+    first.ids = store.allocate('gear');
+    const savedGear = store.save(first, null);
+    second.ids = store.allocate('npc');
+    const savedNpc = store.save(second, null);
+
+    const reassignedGear = {...first, ids: store.allocate('gear')};
+    const reassignedNpc = {...second, ids: store.allocate('npc')};
+    const taken = store.save(reassignedGear, savedGear.revision);
+    assert.equal(reassignedNpc.ids.modelBase,taken.project.ids.modelBase);
+    assert.throws(() => store.save(reassignedNpc, savedNpc.revision), /reserved by another project/);
+    assert.equal(store.read(second.id).revision,savedNpc.revision);
+    const retry = {...reassignedNpc, ids: store.allocate('npc')};
+    const recovered = store.save(retry,savedNpc.revision);
+    assert.notEqual(recovered.project.ids.modelBase,taken.project.ids.modelBase);
+
+    const sequenceId = 60200;
+    fs.mkdirSync(path.join(store.directory,'animations'));
+    fs.writeFileSync(path.join(store.directory,'animations','saved-animation.json'),JSON.stringify({sequenceId}));
+    assert.throws(() => store.save({...retry,ids:{...retry.ids,sequenceBase:sequenceId-3}},recovered.revision), /reserved by a saved Animation Editor project/);
+
+    const definitionId = 64000;
+    fs.mkdirSync(path.join(store.directory,'quests'));
+    fs.writeFileSync(path.join(store.directory,'quests','saved-quest.json'),JSON.stringify({entities:[{definitionId}]}));
+    assert.throws(() => store.save({...retry,ids:{...retry.ids,definition:definitionId}},recovered.revision), /reserved by a saved Quest Editor project/);
+    assert.equal(store.read(second.id).revision,recovered.revision);
+});
+
 test('older saved project revisions survive optional schema additions',()=>{
     const store=new ProjectStore(path.join(directory,'old-schema'),root),p=creature('legacy');
     const revision=createHash('sha256').update(JSON.stringify(p)).digest('hex').slice(0,20);
@@ -73,6 +109,25 @@ test('generated ZIPs pass TSPS importer and enforce packet and package budgets',
     for (const p of [creature(), gear()]) { const compiled = compileProject(p, cache), parsed = readPluginZip(pluginZip(compiled)); assert.equal(parsed.manifest.name, compiled.manifest.name); assert.equal(parsed.source, compiled.code); assert.equal(parsed.manifest.category, '@ Ghost Plugins @'); }
     assert.throws(() => transportCheck('models', [{ data: Array.from({ length: 150000 }, (_, i) => `${i * Math.random()}`).join('') }]), /packet budget/);
 });
+test('generated content preserves authored text that resembles template placeholders', () => {
+    for (const p of [creature(), gear()]) {
+        p.members = true;
+        p.name = "A `$&` and $' blade";
+        p.examine = "An inscription reads 'BUILDER_PLUGIN_NAME', members: false, and /* BUILDER_EFFECT_RUNTIME */ null.";
+        const inputs = p.kind==='gear' ? [p, {format:'tsps-content-builder-set/1',id:'named-set',kind:'gear',name:'A $$ set',items:[p]}] : [p];
+        for (const input of inputs) {
+            const compiled=compileProject(input,cache), parsed=readPluginZip(pluginZip(compiled)), env=environment();
+            const plugin=load({...compiled,code:parsed.source},env);
+            assert.equal(plugin.name,compiled.manifest.name);
+            assert.equal(plugin.members,true);
+            env.hooks.startup();
+            const fields=p.kind==='npc'?env.defs[0].fields:env.items.at(-1).objType;
+            assert.equal(fields.name,p.name);
+            assert.equal(fields.desc??fields.examine,p.examine);
+        }
+    }
+});
+
 function environment() {
     const owners = new Map(), defs: any[] = [], items: any[] = [{ id: 50001, objType: { name: 'Unrelated' } }], model = { id: 1000001, data: 'existing' }, models = [model], npcs = new Map(), itemDefs = new Map(), hooks: any = {}, emitted: any[] = [];
     const type = { getSlot: () => 3 }; class Equipment { static WEAPON = type; } const base = { getEquipmentType: () => Object.assign(Object.create(Equipment.prototype), type) };
@@ -113,6 +168,15 @@ test('local API creates, saves, imports and exports projects without writable ca
         const conflict=await post('/api/save',created);assert.equal(conflict.status,409);assert.deepEqual((await conflict.json()).conflict,{projectId:created.project.id,editor});
         const stored=JSON.parse(fs.readFileSync(app.store.file(created.project.id),'utf8'));assert.equal(stored.editor,undefined,'tab metadata is transient and never enters portable project data');
         const imported = await (await post('/api/import', { project: created.project })).json(); assert.notEqual(imported.project.ids.definition, created.project.ids.definition);
+        const customDraft={...created.project,design:{intent:'custom',brief:'Assemble a creature from different native sources.'}};
+        const restored=await post('/api/import',{project:customDraft});
+        assert.equal(restored.status,201,await restored.clone().text());
+        const importedDraft=await restored.json();
+        assert.equal(importedDraft.project.design.intent,'custom');
+        assert.notEqual(importedDraft.project.ids.definition,customDraft.ids.definition);
+        const draftExport=await post('/api/export',{project:importedDraft.project});
+        assert.equal(draftExport.status,400,'importing a draft does not bypass custom export review');
+
         const exported = await post('/api/export', { project: created.project }); assert.equal(exported.status, 200); readPluginZip(Buffer.from(await exported.arrayBuffer()));
         assert.equal((await post('/api/source', {})).status, 404);
         const female = await (await fetch(origin + '/api/mannequin?gender=female&slot=WEAPON')).json(); assert.ok(female.mesh.faces.length);
@@ -129,31 +193,32 @@ test('HTTP saves reserve extra attacks and subsequent projects cannot reuse thei
         const other=await post('create',{kind:'npc',baseId:655}),used=new Set([...Array(6).keys()].map(i=>saved.project.ids.sequenceBase+i).concat([...Array(8).keys()].map(i=>saved.project.ids.attackSequenceBase+i)));
         assert.ok([...Array(6).keys()].every(i=>!used.has(other.project.ids.sequenceBase+i)));
         const choices=await (await fetch(origin+'/api/creature-attacks?id=7700')).json();assert.equal(choices.rows.length,3);
-        const compiled=await post('verify',{project:saved.project});assert.ok(compiled.animations.includes(saved.project.ids.attackSequenceBase));
+        const compiled=await post('verify',{project:saved.project}),attackClip=compiled.budget.motions.find(row=>row.role===`attack:${saved.project.attacks[0].id}`);assert.ok(attackClip);assert.ok(compiled.animations.includes(attackClip.sequenceId));assert.equal(attackClip.reused,true,'an unchanged duplicate attack shares its sampled sequence');
         const refreshed=await post('reassign',{project:saved.project});assert.ok(refreshed.project.ids.attackSequenceBase);assert.notEqual(refreshed.project.ids.attackSequenceBase,saved.project.ids.attackSequenceBase);
     }finally{await new Promise<void>(resolve=>app.server.close(()=>resolve()));}
 });
 
 test('cache-editor plugin registers an optional local tool without starting a process during registration', () => {
     const code = fs.readFileSync(path.join(root, 'server/plugins/tools/content-builders/ContentBuilders.entry.js'), 'utf8');
-    for (const [enabled, browserHost] of [['0', '0'], ['1', '0'], ['1', '1']]) {
+    for (const [enabled, browserHost, editors] of [['0','0'], ['1','0'], ['1','1'], ['1','0','quest']]) {
         const available = enabled === '1' && browserHost !== '1';
-        const module = { exports: {} as any }, hooks: any = {}, endpoints: any = {}, spawned: any[] = [], killed: any[] = [];
+        const module = { exports: {} as any }, hooks: any = {}, spawned: any[] = [], killed: any[] = [];
         const fakeRequire = name => name === 'node:path' ? path : name === 'node:fs' ? fs : { spawn: (...args) => { spawned.push(args); return { on: () => {}, kill: signal => killed.push(signal) }; } };
-        vm.runInNewContext(code, { module, require: fakeRequire, __dirname: path.join(root, 'server/plugins/tools/content-builders'), process: { env: { CACHE_EDITOR_ENABLED: enabled, BROWSER_HOST: browserHost, WT_SLOT: '1' }, execPath: process.execPath }, console, clearTimeout });
-        const api = { registerContentEndpoint: (name, fn) => endpoints[name] = fn, onServerStartup: fn => hooks.start = fn, onServerShutdown: fn => hooks.stop = fn, onCustomEvent: (name, fn) => hooks[name] = fn, log: () => {} };
+        vm.runInNewContext(code, { module, require: fakeRequire, __dirname: path.join(root, 'server/plugins/tools/content-builders'), process: { env: { CACHE_EDITOR_ENABLED: enabled, BROWSER_HOST: browserHost, WT_SLOT: '1', CONTENT_BUILDERS_EDITORS: editors }, execPath: process.execPath }, console, clearTimeout });
+        const api = { onServerStartup: fn => hooks.start = fn, onServerShutdown: fn => hooks.stop = fn, onCustomEvent: (name, fn) => hooks[name] = fn, log: () => {} };
         module.exports.register(api); assert.equal(spawned.length, 0);
-        const discovery = { tools: [] }; hooks['cache-editor:tools'](discovery);
-        assert.equal(discovery.tools.length, available ? 2 : 0);
+        const contribution={tools:[]};hooks['cache-editor:tools'](contribution);
+        const availableTools=contribution.tools;
+        const labels=available?['NPC Creator','Gear Creator',...(editors?[]:['Animation Creator']),'Quest Creator']:[];
+        assert.deepEqual(Array.from(availableTools,tool=>tool.label),labels);
         const event = { tools: [] }; hooks['WorldAdmin:tools'](event);
-        assert.equal(event.tools.length, available ? 2 : 0);
+        assert.deepEqual(Array.from(event.tools,tool=>tool.id),Array.from(availableTools,tool=>tool.id));
         assert.equal(module.exports.category, '@ Ghost Plugins @');
         if (available) {
-            const entries = discovery.tools;
-            assert.deepEqual(Array.from(entries, entry => entry.label), ['NPC Creator', 'Gear Creator']);
-            assert.deepEqual(Array.from(entries, entry => new URL(entry.url).searchParams.get('view')), ['npc', 'gear']);
+            const entries = availableTools;
+            assert.deepEqual(Array.from(entries, entry => new URL(entry.url).searchParams.get('view')), editors?['npc','gear',null]:['npc','gear',null,null]);
             assert.deepEqual(Array.from(event.tools, entry => entry.params.tool), Array.from(entries, entry => entry.id));
-            assert.deepEqual(Array.from(event.tools, entry => entry.label), ['NPC Creator', 'Gear Creator']);
+            assert.deepEqual(Array.from(event.tools, entry => entry.label), labels);
         }
         hooks.start(); assert.equal(spawned.length, available ? 1 : 0);
         if (available) { assert.equal(spawned[0][1][1], '3891'); hooks.stop(); assert.deepEqual(killed, ['SIGTERM']); }
@@ -191,6 +256,17 @@ test('pictured parts use real rig subsets for classic and modern creatures', () 
     const goblin=cache.describe('npc',655);assert.ok(goblin.parts.some(p=>p.name==='Head'));assert.ok(goblin.parts.some(p=>p.role==='arm'));
     assert.ok(cache.search('npc','goblin',0,{unique:true}).total<cache.search('npc','goblin').total);
     assert.equal(cache.search('npc','655',0,{creaturesOnly:true,unique:true}).rows[0].id,655);
+});
+
+test('movement source search returns complete equipment and resolves attacks from canonical weapon styles', () => {
+    assert.ok(cache.search('item','godsword').rows.some(row=>/shard|blade/i.test(row.name)), 'Build retains construction materials');
+    const weapons=cache.search('item','godsword',0,{unique:true,movementRole:'attack'});
+    assert.ok(weapons.rows.some(row=>row.name==='Saradomin godsword'));
+    assert.ok(weapons.rows.every(row=>row.wearable&&!/shard|blade|kit/i.test(row.name)), 'animation sources contain complete wearable weapons');
+    assert.equal(weapons.total,weapons.rows.length,'filtering happens before pagination and total counting');
+    for(const row of weapons.rows)assert.ok(cache.gameData('item',row.id).gameplay.attackAnim>=0);
+    const source=weapons.rows.find(row=>row.name==='Saradomin godsword'),styles=JSON.parse(fs.readFileSync(path.join(root,'server/data/definitions/item-combat-styles.json'),'utf8'));
+    assert.equal(cache.describe('item',source.id,'inventory').gameplay.attackAnim,styles.fightTypes.GODSWORD_CHOP.animation);
 });
 
 test('attachments retain parent transforms, inverse movement and reflected rig bindings', async () => {

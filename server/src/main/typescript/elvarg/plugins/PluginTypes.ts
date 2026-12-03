@@ -59,6 +59,8 @@ export interface PluginPlayerLoginEvent {
   username: string;
   /** True only when login created a player because no saved account exists (or no save for this profile). */
   isNewAccount?: boolean;
+  /** Local tool session with no saved account. */
+  isTransient?: boolean;
   /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
 }
@@ -1715,6 +1717,7 @@ export interface PluginCoreApi {
   ObjectIdentifiers: any;
   ShopIdentifiers: any;
   Misc: any;
+  TransientClients: typeof import("../net/login/TransientLogins").TransientClients;
   ChatTextLayout: any;
   TimerKey: any;
   /** A countdown in whole seconds, the one Trading spaces trade requests with (game/model/SecondsTimer). */

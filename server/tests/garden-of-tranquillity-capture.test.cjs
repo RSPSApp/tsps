@@ -663,3 +663,96 @@ test('potting and watering the shoot: a spam line each, the can a charge lighter
   assert.equal(f.amount(5339), 1, 'watering can(7)');
   assert.deepEqual(f.spam(start), ['You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.', 'You water the plantpot.']);
 });
+
+test('"What I am supposed to be getting again?" with the List: "Well read it then!" (ticks 163-167)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  setStage(f, 10);
+  f.p.getInventory().add(new core.Item(6479, 1));
+  const queen = f.npc(npcId('queen_ellamaria'), [3229, 3476, 0]);
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([2], { stop: (line) => /Well read it then/.test(line[2] ?? '') });
+  assert.deepEqual(texts(lines).slice(-3), ["Haven't you got that list I gave you?", 'Err ... yes I do have a list...',
+    'Well read it then! That should tell you everything you need to know!!']);
+});
+
+test('Dantaera after agreeing: the reminder leads her gardener menu and plays her line (ticks 2261-2268)', async (t) => {
+  const f = fixture(t, [2808, 3462, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 976, 1);
+  const dantaera = f.npc(npcId('dantaera'), [2809, 3462, 0]);
+  await f.clickNpc(dantaera, 1);
+  const lines = await f.talk([1]);
+  assert.equal(lines[0][0], 'options');
+  assert.equal(lines[0][1][0], 'Can you remind me what we agreed about the White Tree?');
+  assert.ok(lines[0][1].includes('Would you look after my crops for me?'), 'the rest of her menu stays');
+  assert.equal(texts(lines).at(-1), 'Oh yes, that was it. Off to Ice mountain then, I suppose.');
+  assert.equal(lines.filter((l) => l[0] === 'npc').length, 1);
+});
+
+test('the ring down the well: the throw on arrival, the ring gone a tick later, the splash and varbit 966 4 ticks after (ticks 2624-2629)', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  let thrown;
+  for (let i = 0; i < 4 && thrown === undefined; i++) { f.step(); thrown = f.log.find((e) => e[1] === 'anim' && e[2] === 832)?.[0]; }
+  f.step(5);
+  assert.ok(thrown !== undefined, 'human_pickuptable');
+  assert.deepEqual(f.since(thrown).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - thrown, e[2]]),
+    [[0, 'You throw the Ring of Charos down the well.'], [4, 'You hear a splash from far below.']]);
+  assert.deepEqual(f.varbitLog(966, thrown).map(([tick, value]) => [tick - thrown, value]), [[4, 1]]);
+  assert.deepEqual(soundsSince(f, thrown), [[4, 1658, 0]]);
+  assert.equal(f.amount(6465), 0);
+});
+
+/** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
+async function castWith(t, rolls, { full = false } = {}) {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 977, 2);
+  g.vset(f.p, 966, 1);
+  f.p.getInventory().add(new core.Item(307, 1));
+  if (full) for (let i = 0; i < 27; i++) f.p.getInventory().add(new core.Item(1511 + (i % 2) * 2, 1));
+  const queue = [...rolls];
+  const sung = [];
+  const forceChat = f.p.forceChat.bind(f.p);
+  t.mock.method(f.p, 'forceChat', (line) => { sung.push([f.tick(), line]); return forceChat(line); });
+  const original = g.well().fish;
+  t.mock.method(g.well(), 'fish', (player) => original(player, () => queue.shift() ?? 0.99));
+  await f.useOnLoc(307, 884, 3084, 3502);
+  let cast;
+  for (let i = 0; i < 4 && cast === undefined; i++) { f.step(); cast = f.log.find((e) => e[1] === 'anim' && e[2] === 622)?.[0]; }
+  return { f, cast, sung };
+}
+
+test('fishing the well: cast, the hook 4 ticks later, a roll every 4 from +3, singing at +11 and +19, a drop ends it (ticks 2772-2822)', async (t) => {
+  const keep = 0.99, drop = 0.2;
+  const { f, cast, sung } = await castWith(t, [keep, keep, keep, keep, keep, drop]);
+  assert.ok(cast !== undefined, 'human_fishing_casting');
+  f.step(30);
+  const hook = cast + 4;
+  assert.deepEqual(f.since(cast).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - cast, e[2]]), [
+    [0, 'You cast out your line into the well...'],
+    [4, 'The hook catches onto something...'],
+    [4 + 23, '...but it drops back into the water with a splash.'],
+  ]);
+  assert.deepEqual(animsSince(f, cast).map(([tick, id]) => [tick + cast - hook, id]),
+    [[-4, 622], [0, 623], [3, 623], [7, 623], [11, 623], [15, 623], [19, 623], [23, 65535]]);
+  assert.equal(f.varbit(966), 1, 'still in the well');
+  assert.deepEqual(sung.map(([tick, line]) => [tick - hook, line]), [[11, 'la-de-da'], [19, 'dum-de-dum']], 'and nothing after the drop');
+});
+
+test('fishing the well: the catch clears varbit 966 and shows the ring in an item box; a full pack drops it on the tile (tick 3018)', async (t) => {
+  const { f, cast } = await castWith(t, [0.01], { full: true });
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.deepEqual(f.read(), ['item', 6465, '...and you retrieve the Ring of Charos.']);
+  assert.equal(f.amount(6465), 0, 'no room in the pack');
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const dropped = ItemOnGroundManager.getOperableGroundItem(f.p, 6465, f.p.getLocation(), ItemOnGroundManager.takeOperation(6465));
+  assert.ok(dropped, 'the ring is on the player\'s tile');
+  ItemOnGroundManager.deregister(dropped);
+  assert.ok(cast !== undefined);
+});

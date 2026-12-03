@@ -505912,7 +505912,7 @@
             {
               "type": "line",
               "speaker": "Queen Ellamaria",
-              "text": "Oh, what I have to deal with these days - to think this is what being a Queen has become. Very well then: would you ... good sir help me with a little project of mine?",
+              "text": "Oh, what I have to deal with these days - to think this is what being a Queen has become. Very well then: would you... good sir help me with a little project of mine?",
               "speaker_ids": [
                 1390,
                 11025
@@ -506180,6 +506180,28 @@
                 },
                 {
                   "type": "condition",
+                  "text": "If the player has the list:",
+                  "steps": [
+                    {
+                      "player": "Err ... yes I do have a list..."
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Queen Ellamaria",
+                      "text": "Well read it then! That should tell you everything you need to know!!",
+                      "speaker_ids": [
+                        1390,
+                        11025
+                      ]
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "gtHasL"
+                },
+                {
+                  "type": "condition",
                   "text": "If the player does not have the list:",
                   "id": "CEvbLN"
                 },
@@ -506343,6 +506365,139 @@
             }
           ],
           "id": "rR0Uxm"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the delphinium patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow delphiniums there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtIDel"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the snowdrop patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow snowdrops there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtISnw"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the vine patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow Burthorpe Vine there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtIVin"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the white tree patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow a White Tree there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtITre"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the pink rosebush patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow a pink rosebush there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtIRsP"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the red rosebush patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow a red rosebush there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtIRsR"
+        },
+        {
+          "type": "condition",
+          "text": "If the player inspects the white rosebush patch:",
+          "steps": [
+            {
+              "type": "line",
+              "speaker": "Queen Ellamaria",
+              "text": "I want you to grow a white rosebush there.",
+              "speaker_ids": [
+                1390,
+                11025
+              ]
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtIRsW"
         }
       ],
       "starting-off-reading-the-list": [
@@ -526706,7 +526861,23 @@
                       "type": "choice",
                       "options": [
                         {
-                          "text": "I accept the deal."
+                          "text": "I accept the deal.",
+                          "steps": [
+                            {
+                              "player": "I accept the deal."
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Bernald",
+                              "text": "Oh thank you! Please speak to me again when you have cured the vines for me, and hence saved my livelihood.",
+                              "speaker_ids": [
+                                1389
+                              ]
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
                         },
                         {
                           "text": "Actually, it seems like a lot of hard work for nothing.",
@@ -526909,7 +527080,7 @@
                         {
                           "type": "line",
                           "speaker": "Alain",
-                          "text": "You, [player name], are the one who must be weak- minded, if you consider using such a dreadful weapon. Beware - it may one day be your downfall.",
+                          "text": "You, [player name], are the one who must be weak-minded, if you consider using such a dreadful weapon. Beware - it may one day be your downfall.",
                           "speaker_ids": [
                             2678
                           ]
@@ -527433,7 +527604,7 @@
           "text": "If this is the first time the player cuts down the shoot:",
           "steps": [
             {
-              "player": "Here is the shoot that Dantaera spoke of. Everything she told me is true – this tree will die once I cut this shoot. Well, here goes..."
+              "player": "Here is the shoot that Dantaera spoke of. Everything she told me is true - this tree will die once I cut this shoot. Well, here goes..."
             },
             {
               "type": "action",
@@ -527482,6 +527653,30 @@
         }
       ],
       "talking-to-dantaera-getting-the-white-tree-shoot-talking-to-dantaera-again": [
+        {
+          "type": "condition",
+          "text": "If the player has agreed to take the White Tree's cutting and has not cut the shoot yet:",
+          "steps": [
+            {
+              "player": "Can you remind me what we agreed about the White Tree?"
+            },
+            {
+              "type": "line",
+              "speaker": "Dantaera",
+              "text": "The last of the White Trees stands dying atop Ice Mountain. I would greatly desire that you take her last cutting - although she is then certain to die - and cultivate her offspring.",
+              "speaker_ids": [
+                2664
+              ]
+            },
+            {
+              "player": "Oh yes, that was it. Off to Ice mountain then, I suppose."
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "gtDRem"
+        },
         {
           "type": "condition",
           "text": "If the player gets the white tree shoot and loses it after:",
@@ -527746,7 +527941,7 @@
               "steps": [
                 {
                   "type": "message",
-                  "text": "... and you retrieve the Ring of Charos.",
+                  "text": "...and you retrieve the Ring of Charos.",
                   "id": "XvZHa2"
                 }
               ],
@@ -527841,6 +528036,28 @@
               "speaker_ids": [
                 1397
               ]
+            },
+            {
+              "player": "I threw it down the Edgeville well like you told me."
+            },
+            {
+              "type": "line",
+              "speaker": "Brother Althric",
+              "text": "That is good. Although it could always be regained by someone using an implement long enough to reach the bottom of the well, something with a hook on the end to catch the ring with.",
+              "speaker_ids": [
+                1397
+              ]
+            },
+            {
+              "type": "line",
+              "speaker": "Brother Althric",
+              "text": "I hope I haven't put any ideas into your head.",
+              "speaker_ids": [
+                1397
+              ]
+            },
+            {
+              "player": "Oh no, I definitely wouldn't try something like that..."
             }
           ],
           "id": "Ks4RFG"
@@ -528948,7 +529165,7 @@
         {
           "type": "line",
           "speaker": "Ellamaria",
-          "text": "One suggest you learn a little patience. These plants should not take long to grow - these patches have been filled with extremely fertile soil that was very expensive to import.",
+          "text": "One suggests you learn a little patience. These plants should not take long to grow - these patches have been filled with extremely fertile soil that was very expensive to import.",
           "speaker_ids": [
             1390,
             11025
@@ -528961,7 +529178,7 @@
             {
               "type": "line",
               "speaker": "Ellamaria",
-              "text": "Oh yes, very nice, if a little yobbish. Rollie will be so pleased–",
+              "text": "Oh yes, very nice, if a little yobbish. Rollie will be so pleased-",
               "speaker_ids": [
                 1390,
                 11025
@@ -528980,7 +529197,7 @@
               ]
             },
             {
-              "player": "Oh, you want me to go and get Roald – sorry ... King Roald ... and bring him here. Fair enough, wait here then, I'll be back in a mo."
+              "player": "Oh, you want me to go and get Roald - sorry ... King Roald ... and bring him here. Fair enough, wait here then, I'll be back in a mo."
             }
           ],
           "id": "yb-ee9"

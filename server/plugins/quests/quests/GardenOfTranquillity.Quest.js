@@ -92,6 +92,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createList = require("../garden/List.GardenOfTranquillity");
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
   const createStatues = require("../garden/Statues.GardenOfTranquillity");
+  const createWell = require("../garden/Well.GardenOfTranquillity");
 
   // ==========================================================================
   // Ids
@@ -507,6 +508,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   let quiz;
   let patches;
   let statues;
+  let well;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -867,6 +869,40 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return "talking-to-kragen";
   }
 
+  /**
+   * After agreeing to take the cutting and before cutting it, Dantaera's gardener menu leads with "Can you remind me
+   * what we agreed about the White Tree?" where it had "Do you know how I could grow a White Tree?" (recording ticks
+   * 2155, 2261). The branch is the dump's gtDRem.
+   */
+  const DANTAERA_GROW_OPTION = "Do you know how I could grow a White Tree?";
+  const DANTAERA_REMINDER = "gtDRem";
+  let dantaeraReminder;
+  function reminderOption() {
+    if (dantaeraReminder !== undefined) return dantaeraReminder;
+    const record = require("../../../data/definitions/npc-dialogues.json")[PAGE];
+    const find = (steps) => {
+      for (const step of steps ?? []) {
+        if (step?.id === DANTAERA_REMINDER) return step;
+        const inner = find(step?.steps) ?? (step?.options ?? []).map((option) => find(option.steps)).find(Boolean);
+        if (inner) return inner;
+      }
+      return null;
+    };
+    const condition = Object.values(record?.variants ?? {}).map(find).find(Boolean);
+    const first = condition?.steps?.find((step) => typeof step?.player === "string");
+    dantaeraReminder = first ? { text: first.player, steps: condition.steps } : null;
+    return dantaeraReminder;
+  }
+
+  function dantaeraMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (npcId !== DANTAERA_NPC_ID || !Array.isArray(options) || vget(player, VARBIT_DANTAERA) !== 1) return;
+    const index = options.findIndex((option) => option?.text === DANTAERA_GROW_OPTION);
+    const reminder = reminderOption();
+    if (index < 0 || !reminder) return;
+    notice.options = options.map((option, i) => (i === index ? reminder : option));
+  }
+
   function dantaeraVariant(player) {
     const value = vget(player, VARBIT_DANTAERA);
     if (value >= 2) {
@@ -918,6 +954,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "1Jm_e8": return current >= STAGE_BUILDING && inventory.isFull();
       case "rPj9J0": return current >= STAGE_BUILDING && !inventory.isFull();
       case "cvWn-w": case "CEvbLN": return !hasList(player);
+      case "gtHasL": return hasList(player);
+      case "gtDRem": return vget(player, VARBIT_DANTAERA) === 1;
       case "gdOmTD": return !hasList(player) && inventory.isFull();
       case "XQepny": return !hasList(player) && !inventory.isFull();
       case "mdKMdt": return ctx.kind === "queen-use";
@@ -996,8 +1034,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "pg3jbd": return !wearingCharosA(player);
       case "zPDfLG": return wearingCharosA(player);
       case "HszfnZ": return ctx.kind === "althric-talk";
-      case "fmSO5r": return ctx.kind === "althric-pick" && vget(player, VARBIT_RING_IN_WELL) !== 1;
-      case "Ks4RFG": return ctx.kind === "althric-pick" && vget(player, VARBIT_RING_IN_WELL) === 1;
+      case "fmSO5r": return ctx.kind === "althric-pick" && carriesRing(player);
+      case "Ks4RFG": return ctx.kind === "althric-pick" && !carriesRing(player);
       case "mALSSB": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) < 1;
       case "N0eqXG": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) >= 1 && vget(player, VARBIT_RING_IN_WELL) !== 1;
       case "96Yxsb": return ctx.kind === "althric-well" && ctx.use === "rod" && (vget(player, VARBIT_ALTHRIC) < 1 || vget(player, VARBIT_RING_IN_WELL) !== 1);
@@ -1117,29 +1155,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         return;
       case "zPDfLG":
         if (vget(player, VARBIT_ALTHRIC) < 1) vset(player, VARBIT_ALTHRIC, 1);
-        return;
-      case "N0eqXG": {
-        const equipment = player.getEquipment();
-        const equipped = equipment.get(Equipment.RING_SLOT);
-        if (equipped?.getId?.() === RING_OF_CHAROS || equipped?.getId?.() === RING_OF_CHAROS_A) {
-          equipment.setItem(Equipment.RING_SLOT, new Item(-1, 1));
-        } else {
-          for (const id of [RING_OF_CHAROS, RING_OF_CHAROS_A]) {
-            if (held(player, id)) { player.getInventory().deleteNumber(id, 1); break; }
-          }
-        }
-        vset(player, VARBIT_RING_IN_WELL, 1);
-        if (vget(player, VARBIT_ALTHRIC) < 2) vset(player, VARBIT_ALTHRIC, 2);
-        return;
-      }
-      case "82BstK":
-        if (!held(player, RING_OF_CHAROS_A) && !wearing(player, RING_OF_CHAROS_A)) {
-          // forceAdd drops the ring at the player's tile when the bag is full,
-          // so the well state may clear only after delivery (inventory or ground).
-          player.getInventory().forceAdd(player, new Item(RING_OF_CHAROS_A, 1));
-        }
-        vset(player, VARBIT_RING_IN_WELL, 0);
-        if (vget(player, VARBIT_ALTHRIC) < 2) vset(player, VARBIT_ALTHRIC, 2);
         return;
       case "7O53gr":
         if (held(player, PLANT_CURE)) player.getInventory().deleteNumber(PLANT_CURE, 1);
@@ -1399,18 +1414,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
         return;
-      case "eMqaFw":
-        event.handled = true;
-        player.getInventory().adds(ROSE_RED_SEED, 4);
-        return;
-      case "3mb09S":
-        event.handled = true;
-        player.getInventory().adds(ROSE_WHITE_SEED, 4);
-        return;
-      case "eYOoGS":
-        event.handled = true;
-        player.getInventory().adds(ROSE_PINK_SEED, 4);
-        return;
       case "UV3jly":
         event.handled = true; // the trolley is handed back in placeStatueFor
         return;
@@ -1612,15 +1615,18 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     startTranscript(api, player, DANTAERA_NPC_ID, PAGE, "talking-to-dantaera-getting-the-white-tree-shoot");
   }
 
+  /** The ring down the well and fishing it back play as recorded (Well unit); the refusals stay the Wiki's lines. */
   function useItemOnWell(event) {
     const { player, itemId } = event;
+    const ringInWell = vget(player, VARBIT_RING_IN_WELL) === 1;
     if (itemId === RING_OF_CHAROS || itemId === RING_OF_CHAROS_A) {
       event.handled = true;
+      if (vget(player, VARBIT_ALTHRIC) >= 1 && !ringInWell) return well.throwRing(player, itemId);
       setCtx(player, { kind: "althric-well", use: "ring" });
     } else if (FISHING_RODS.has(itemId)) {
       event.handled = true;
-      const success = vget(player, VARBIT_RING_IN_WELL) === 1 && Math.random() < 0.5;
-      setCtx(player, { kind: "althric-well", use: "rod", cast: success });
+      if (ringInWell && vget(player, VARBIT_ALTHRIC) >= 1) return well.fish(player);
+      setCtx(player, { kind: "althric-well", use: "rod" });
     } else if (itemId === OILY_FISHING_ROD) {
       event.handled = true;
       setCtx(player, { kind: "althric-well", use: "oily" });
@@ -1628,6 +1634,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     startTranscript(api, player, BROTHER_ALTHRIC_NPC_ID, PAGE, "talking-to-brother-althric-the-edgeville-well");
+  }
+
+  /** The fished ring: into the pack, or onto the player's tile when it is full. */
+  function deliverRing(player) {
+    if (!held(player, RING_OF_CHAROS_A) && !wearing(player, RING_OF_CHAROS_A)) {
+      player.getInventory().forceAdd(player, new Item(RING_OF_CHAROS_A, 1));
+    }
   }
 
   // ==========================================================================
@@ -1762,7 +1775,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   /**
    * Take-seed on the Monastery's rosebushes (recording ticks 2688-2732): Brother Althric stops the
-   * player while they still hold the ring (Wiki) and talks once after it has gone down the well;
+   * player while they still carry the ring (Wiki) and talks once after it is gone (down the well or destroyed);
    * after that, garden_picking on arrival and 2 ticks later four seeds, the pick sound and an item
    * box naming the bush's own colour (the Wiki transcript has red and pink swapped).
    */
@@ -1775,15 +1788,20 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const ROSE_PICK_SOUND = 2581; // pick
   const ROSE_PICK_DELAY = 2;
   const ROSE_SEEDS = 4;
-  const ALTHRIC_ROSES_FLAG = "althricRoses";
+  /** Brother Althric's varbit reaches 2 as he lets the player take seeds (recording tick 2695). */
+  const ALTHRIC_PERMITS = 2;
   const roseTasks = new WeakMap();
+
+  function carriesRing(player) {
+    return [RING_OF_CHAROS, RING_OF_CHAROS_A].some((id) => held(player, id) || wearing(player, id));
+  }
 
   function pickRoseSeeds(player, objectId) {
     if (stage(player) < STAGE_BUILDING || roseTasks.get(player)) return;
     const [bush, seed] = ROSE_BUSHES.get(objectId);
-    const ringGone = vget(player, VARBIT_RING_IN_WELL) === 1;
-    if (!ringGone || !flag(player, ALTHRIC_ROSES_FLAG)) {
-      if (ringGone) setFlag(player, ALTHRIC_ROSES_FLAG, true);
+    // While the player carries the ring he warns them off (Wiki); once it is gone he talks once and permits.
+    if (carriesRing(player) || vget(player, VARBIT_ALTHRIC) < ALTHRIC_PERMITS) {
+      if (!carriesRing(player)) vset(player, VARBIT_ALTHRIC, ALTHRIC_PERMITS);
       setCtx(player, { kind: "althric-pick" });
       startTranscript(api, player, BROTHER_ALTHRIC_NPC_ID, PAGE, "talking-to-brother-althric-talking-to-brother-althric-again");
       return;
@@ -1982,6 +2000,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   quiz = createQuiz(api, { onFinish: finishTest });
   createList(api, { isDone: listLineDone });
+  well = createWell(api, { vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
     vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
@@ -1992,6 +2011,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     onGrowth: refreshGrowth,
   });
   api.onCustomEvent("player:world-input", patches.cancelRake);
+  api.onCustomEvent("player:world-input", (event) => well.cancel(event));
   api.onCustomEvent("player:interaction-cleared", patches.cancelRake);
 
   quest = registerQuest(api, {
@@ -2020,6 +2040,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
@@ -2045,6 +2066,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,
-    trolleyOf: (player) => trolleys.get(player), statues: () => statues,
+    trolleyOf: (player) => trolleys.get(player), statues: () => statues, well: () => well,
   };
 };

@@ -170,7 +170,7 @@ function player() {
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => null, getPrivateArea: () => null, setArea: noop,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'q047', getDisplayName: () => 'q047', getIndex: () => p.index, setUntargetable: noop, setPositionToFace: noop,
-    performAnimation: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
+    performAnimation: noop, forceChat: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
   };
   manager = new DialogueManager(p);
@@ -282,28 +282,24 @@ function plantRoute(h, p) {
 
   p.inventory.clear();
   h.choice(p, N.BROTHER_ALTHRIC, 'These are the most beautiful rosebushes I\'ve ever seen.');
+  h.condition(p, 'zPDfLG', N.BROTHER_ALTHRIC); // he tells the player about the well (varbit 977 = 1)
   p.inventory.adds(I.RING_OF_CHAROS_A_, 1);
   h.itemOnObject(p, I.RING_OF_CHAROS_A_, 884, 3085, 3503);
-  h.condition(p, 'N0eqXG', N.BROTHER_ALTHRIC);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 0, 'ring dropped in the well');
   assert.equal(p.varbits.get(966), 1);
-  h.object(p, 9260, 'Take-seed');
-  h.condition(p, 'HAhsGB', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, 'eMqaFw');
-  h.object(p, 9262, 'Take-seed');
-  h.condition(p, 'Nj1EU9', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, '3mb09S');
-  h.object(p, 9261, 'Take-seed');
-  h.condition(p, 'RoQujd', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, 'eYOoGS');
+  h.object(p, 9260, 'Take-seed'); // Althric's talk once the ring is gone; the picks are in the capture test
+  assert.equal(p.varbits.get(977), 2, 'Althric permits');
+  for (const bush of [9260, 9262, 9261]) { h.object(p, bush, 'Take-seed'); flush(h); }
   assert.equal(p.inventory.getAmount(I.RED_ROSE_SEED), 4, 'red bush 6454');
   assert.equal(p.inventory.getAmount(I.WHITE_ROSE_SEED), 4, 'white bush 6453');
   assert.equal(p.inventory.getAmount(I.PINK_ROSE_SEED), 4, 'pink bush 6455');
   assert.equal(h.variant(p, N.BROTHER_ALTHRIC), 'talking-to-brother-althric-talking-to-brother-althric-again', 'Althric quest dialogue during the garden phase');
 
   p.inventory.adds(I.FISHING_ROD, 1);
-  h.itemOnObject(p, I.FISHING_ROD, 884, 3085, 3503);
-  h.condition(p, '82BstK', N.BROTHER_ALTHRIC);
+  // The cast's timing and odds are in the capture test; here a roll that comes up at once.
+  require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.well().fish(p, () => 0);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'ring fished back');
   assert.equal(p.varbits.get(966), 0);
 
@@ -537,26 +533,7 @@ test('Garden stage 40 -> 60: all nine patches, both statues, Roald and rewards o
   assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'post-quest-dialogue-talking-to-queen-ellamaria');
 });
 
-test('Garden: a full bag fishing success drops the ring and clears the well only after delivery', () => {
-  const { h, p } = garden();
-  h.quest.setStage(p, 40);
-  p.inventory.clear();
-  p.inventory.setItem(0, new core.Item(I.FISHING_ROD, 1));
-  p.inventory.setItem(1, new core.Item(I.RING_OF_CHAROS_A_, 1));
-  for (let slot = 2; slot < 28; slot++) p.inventory.setItem(slot, new core.Item(995, 1));
-
-  h.itemOnObject(p, I.RING_OF_CHAROS_A_, 884, 3085, 3503);
-  h.condition(p, 'N0eqXG', N.BROTHER_ALTHRIC);
-  assert.equal(p.varbits.get(966), 1, 'ring is in the well');
-  p.inventory.setItem(1, new core.Item(995, 1));
-  assert.equal(p.inventory.getFreeSlots(), 0, 'bag is full before the success branch');
-
-  h.itemOnObject(p, I.FISHING_ROD, 884, 3085, 3503);
-  h.condition(p, '82BstK', N.BROTHER_ALTHRIC);
-  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 0, 'full bag cannot hold the ring');
-  assert.equal(p.varbits.get(966), 0, 'well state clears after the ring is delivered');
-  assert.ok(p.ground.some(item => item.getId() === I.RING_OF_CHAROS_A_), 'ring dropped at the player tile');
-});
+// The well (throw, fishing, a full pack on the catch) is in garden-of-tranquillity-capture.test.cjs.
 
 test('Garden: completion with a full bag delivers rewards to the ground, not into limbo', () => {
   const { h, p } = garden();

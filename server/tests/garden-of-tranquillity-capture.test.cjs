@@ -368,6 +368,7 @@ test('raking a palace patch: a swing a tick after arriving, then 0 -> 3 a stroke
 
 test('a full pack still rakes, without weeds (ticks 196-200)', async (t) => {
   const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
   f.p.getInventory().adds(I().RAKE, 1);
   f.p.getInventory().adds(995, 1);
   for (let i = 0; i < 26; i++) f.p.getInventory().adds(I().BRONZE_DAGGER, 1);
@@ -379,6 +380,7 @@ test('a full pack still rakes, without weeds (ticks 196-200)', async (t) => {
 
 test('raked weeds grow back a stage each growth tick while the patch is empty (ticks 678, 1197, 1695)', async (t) => {
   const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
   f.p.getInventory().adds(I().RAKE, 1);
   await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
   f.step(16);
@@ -1138,4 +1140,20 @@ test('Take-seed with the ring still carried: Althric warns them off, no seeds; w
   f.step(3);
   assert.deepEqual(f.messages(at), ["You don't have enough inventory space to do that."]);
   assert.equal(f.amount(6453), 0);
+});
+
+test('outside the quest: Inspect on a patch, raking before the start and Take-seed before Althric\'s part answer "Nothing interesting happens." (not recorded)', async (t) => {
+  for (const [stg, x, y, id, op, extra] of [
+    [0, 3229, 3474, 9209, 2], [60, 3226, 3477, 9165, 2], [0, 3229, 3474, 9209, 1, 5341], [10, 3055, 3505, 9262, 1],
+  ]) {
+    const f = fixture(t, [x, y - 1, 0]);
+    if (stg) setStage(f, stg);
+    if (extra) f.p.getInventory().add(new core.Item(extra, 1));
+    const at = f.tick();
+    await f.clickLoc(id, x, y, op);
+    f.step(6);
+    assert.deepEqual(f.messages(at), ['Nothing interesting happens.'], `${id} op${op} at stage ${stg}`);
+    assert.equal(f.read(), null);
+    assert.deepEqual(animsSince(f, at), [], 'no raking');
+  }
 });

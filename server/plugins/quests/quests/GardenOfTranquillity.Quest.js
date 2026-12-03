@@ -1755,6 +1755,15 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     const option = String(event.definition?.getInteractions?.()?.[clickType - 1] ?? "").toLowerCase();
     // The client sends the patches' multiloc base: op1 rakes the weeds, op2 is Inspect (capture ticks 185, 5916-6177).
     const palacePatch = GARDEN_PATCH_BY_OBJECT.get(objectId);
+    // The Queen's Inspect lines belong to the started quest (the Wiki's "Starting off"). Inspect outside it, raking
+    // before the start and Take-seed before Brother Althric's part are not recorded: OSRS's default line answers them.
+    const questOpen = stage(player) >= STAGE_SENT_TO_WOM && stage(player) < STAGE_COMPLETE;
+    const unrecorded = () => {
+      event.handled = true;
+      player.sendMessage("Nothing interesting happens.");
+    };
+    if (palacePatch && clickType === 2 && !questOpen) return unrecorded();
+    if (palacePatch && clickType === 1 && stage(player) < STAGE_SENT_TO_WOM) return unrecorded();
     if (palacePatch && clickType === 2) {
       event.handled = true;
       setCtx(player, { kind: "inspect", target: patches.INSPECT_TARGETS[palacePatch.key] });
@@ -1768,7 +1777,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       pickWhiteTreeFruit(player, location);
       return;
     }
-    if (palacePatch && clickType === 1 && !patches.POTS.has(palacePatch.key)) {
+    if (palacePatch && clickType === 1 && !patches.POTS.has(palacePatch.key) && stage(player) >= STAGE_SENT_TO_WOM) {
       event.handled = true;
       patches.startRake(player, palacePatch);
       return;
@@ -1782,6 +1791,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (objectId === ROSES_RED || objectId === ROSES_PINK || objectId === ROSES_WHITE) {
       if (option !== "take-seed") return;
+      if (stage(player) < STAGE_BUILDING) return unrecorded();
       event.handled = true;
       pickRoseSeeds(player, objectId);
     }

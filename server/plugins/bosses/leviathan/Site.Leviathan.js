@@ -132,7 +132,7 @@ function climb({ player, objectId }) {
   // One way in: the climbed handholds are a wall, so there is no climbing back out.
   if (at[0] >= Common.data.site.arenaArrival[0]) return true;
   if (!player.getInventory().contains(Common.ids.awakenerOrb)) return enterArena(session);
-  // Wiki (Awakener's orb): the prompt comes up on the handholds. Its wording follows Vardorvis's.
+  // Wiki (Awakener's orb): the prompt comes up on the handholds. Wording: rsprox 788, 1751, 3285 (tick 17897).
   Common.api.sendMultiChatboxPrompt(player, "Consume the awakener's orb to awaken the Leviathan?", "Yes.", () => {
     player.getPacketSender().sendInterfaceRemoval();
     if (sessionOf(player) !== session || session.fight || !player.getInventory().contains(Common.ids.awakenerOrb)) return;

@@ -349,6 +349,12 @@
     "open-50-zombie-pirate-lockers": {"kind": "open-chest", "chests": ["Zombie Pirate's Locker"], "count": 50}
   },
   "6": {
+    "read-the-rite-of-vile-transference": {"kind": "deed", "event": "arceuus:death-charge-upgraded", "count": 1},
+    "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},
+    "buy-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
+    "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
+    "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
+    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

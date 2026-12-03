@@ -863,10 +863,10 @@ function didDeed(name, event) {
 }
 
 /**
- * `hit { min, spells?, weapons? }`: one hit a player lands on an NPC of at least `min` damage (its total,
+ * `hit { min, spells?, weapons?, npcs? }`: one hit a player lands on an NPC of at least `min` damage (its total,
  * as the hitsplats show it), with one of the spells (by the `cast` kind's names) or wielding one of the
  * weapons (cache ids) if named: "In a single hit deal at least 66 damage ... using elemental spells",
- * "Hit 150 damage or more with the Keris Partisan".
+ * "Hit 150 damage or more with the Keris Partisan". `npcs` (names) limits the target; `min` 0 takes a splash.
  */
 function hitLanded({ attacker, target, hit }) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
@@ -886,7 +886,8 @@ function hitLanded({ attacker, target, hit }) {
   const weapon = player.getEquipment?.().getItems?.()[Common.core.Equipment.WEAPON_SLOT]?.getId?.();
   countTasks(player, type, tasks.filter((task) => damage >= Number(task.trigger.min)
     && (!task.trigger.spells || task.trigger.spells.includes(spell))
-    && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))));
+    && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))
+    && (!task.trigger.npcs || task.trigger.npcs.some((each) => key(each) === key(npcName(target.getId()))))));
 }
 
 /** `resetOn`: the task's progress starts again on that event (a burn, a failed pick). */

@@ -3578,3 +3578,38 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
+
+test("existing content: rite, Thurgo's pie, Jack's rod and a fast Corrupted Gauntlet", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (name, data = {}) => PM.emitCustomEvent(name, { player: f.player, ...data });
+  emit("arceuus:death-charge-upgraded");
+  // The real hooks: Thurgo takes the pie, Grandpa Jack takes 5 coins.
+  require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "the_knights_sword").setStage(f.player, 2);
+  f.player.getInventory().adds(core.ItemIdentifiers.REDBERRY_PIE, 1);
+  emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.THURGO, stepId: "1U_fgy", kind: "message" });
+  f.player.getInventory().adds(995, 5);
+  emit("npc-dialogue:action", { npcId: core.NpcIdentifiers.GRANDPA_JACK, stepId: "qkk2D3", kind: "message" });
+  emit("gauntlet:timed", { corrupted: false, ticks: 400 });
+  emit("gauntlet:timed", { corrupted: true, ticks: 450 });
+  assert.ok(!done(f, "complete-the-corrupted-gauntlet-in-4-30"), "4:30 flat is not less than 4:30");
+  emit("gauntlet:timed", { corrupted: true, ticks: 449 });
+  for (const id of ["read-the-rite-of-vile-transference", "give-thurgo-a-redberry-pie", "buy-jack-s-legendary-rod", "complete-the-corrupted-gauntlet-in-4-30"]) assert.ok(done(f, id), id);
+});
+
+test("object-op: climbing Civitas' secret passage (RSProx 237/1098 tick 28178)", async (t) => {
+  core.RegionManager.loadMapFiles(1615, 9575);
+  const f = pactsCharacter(t, [1614, 9575, 0]);
+  const option = core.ObjectDefinition.forId(52624).getInteractions().find(Boolean);
+  await objectOption(t, f, 52624, option);
+  assert.ok(done(f, "exit-civitas-via-the-secret-passage"), `${option}: ${f.messages}`);
+});
+
+test("hit with npcs: a Water Surge splash on a Black dragon in Kandarin, not on another monster", (t) => {
+  const f = pactsCharacter(t, [2722, 3485, 0], [1, 4]); // Seers' Village
+  const land = (name, spell) => PM.emitCombatHitResolved({ attacker: f.player, target: npcAt(t, f, name, 1, 0), hit: { getTotalDamage: () => 0, getSpell: () => spell } });
+  land("Goblin", core.CombatSpells.WATER_SURGE);
+  land("Black dragon", core.CombatSpells.FIRE_SURGE);
+  assert.ok(!done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"));
+  land("Black dragon", core.CombatSpells.WATER_SURGE);
+  assert.ok(done(f, "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin"), `${f.messages}`);
+});

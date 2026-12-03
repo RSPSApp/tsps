@@ -3184,30 +3184,35 @@
     },
     {
       "name": "Rocks (Giants' Plateau) (1)",
-      "object": 62423,
-      "at": [2867,3428,0],
+      "object": 62403,
+      "at": [3392,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "busy": true,
+      "unverified": "the 62403 direction is uncaptured; it mirrors 62404's local capture 1002312",
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }
     },
     {
       "name": "Rocks (Giants' Plateau) (2)",
-      "object": 62424,
-      "at": [2868,3428,0],
+      "object": 62404,
+      "at": [3395,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "busy": true,
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }

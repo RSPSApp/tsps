@@ -73,6 +73,7 @@ const agilityApi = {
 
 const { COURSES } = require("../plugins/skills/agility/courses/Courses.Agility");
 const { Anim } = require("../plugins/skills/agility/Constants.Agility");
+const { ShortcutAnim } = require("../plugins/skills/agility/shortcuts/Builders.Agility");
 const { SHORTCUTS } = require("../plugins/skills/agility/shortcuts/Shortcuts.Agility");
 const { build } = require("../plugins/skills/agility/shortcuts/ShortcutData.Agility");
 const SHORTCUT_DATA = require("../plugins/skills/data/agility-shortcuts.json");
@@ -389,6 +390,31 @@ test("every shortcut plays out from either side without leaving the player locke
         assert.equal(player.getAttribute("agility.obstacle") ?? null, null);
         assert.equal(player.state.blocked, false);
         assert.equal(player.state.stall ?? null, null, "the full stall ends with the shortcut");
+      }
+    }
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("Rocks (Giants' Plateau) climb both ways between the cache's 62403/62404 rocks", () => {
+  const entries = SHORTCUT_DATA.shortcuts.filter((shortcut) => shortcut.name.startsWith("Rocks (Giants' Plateau)"));
+  assert.deepEqual(entries.map((shortcut) => [shortcut.object, shortcut.at]), [
+    [62403, [3392, 3155, 0]],
+    [62404, [3395, 3155, 0]],
+  ]);
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const [objectId, at] of [[62403, [3392, 3155, 0]], [62404, [3395, 3155, 0]]]) {
+      for (const [start, landing] of [[[3391, 3155, 0], [3396, 3155, 0]], [[3396, 3155, 0], [3391, 3155, 0]]]) {
+        const player = createPlayer(...start);
+        operate(player, objectId, at);
+        assert.deepEqual(tileOf(player), landing, `object ${objectId} from ${start}`);
+        assert.equal(player.state.blocked, false);
+        assert.ok(player.state.animations.includes(ShortcutAnim.CLIMB_LOOP), `object ${objectId}: human_climbing_loop`);
+        assert.deepEqual(player.state.soundDetails, [[2454, 5, 5]], `object ${objectId}: climbing_loop x5 delay 5`);
+        assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]], `object ${objectId}: BUSY on, then off as it ends`);
       }
     }
   } finally {

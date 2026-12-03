@@ -903,9 +903,9 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   Trailblazer Reloaded relics page says "providing players have unlocked them". The previous book
   is the attribute `league:grimoire-previous-spellbook`, remembered only when a swap went through.
   Holding the item is the only check (it is untradeable and only a relic grants it; a spawned one
-  works for any league character). Not covered: its Book of the Dead role (the resurrection
-  spells' requirement, checked in core), and Raging Echoes' Grimoire unlocking every prayer and
-  spell.
+  works for any league character). It also acts as a Book of the Dead for the
+  resurrection spells, worn or carried (Wiki; core `ArceuusSpells`). Not covered: Raging Echoes'
+  Grimoire unlocking every prayer and spell.
 - **Archer's Embrace** (tier 4): ranged speed halved (`onAttackSpeed`: above 4 rounded down,
   below 3 rounded up, so 3, 4 and 5 all become 2 as the Wiki's notes say), ranged accuracy x2,
   on a landed ranged hit a 10% chance of an extra `PendingHit` at the same target with a roll of
@@ -1124,9 +1124,10 @@ Animal Wrangler's Hunter and cooking ones) do not.
   by hand. Belladonna is replanted too, for its harvest XP with no nightshade (Wiki), and a vine patch treated with saltpetre banks plain grapes (never Zamorak's, whatever is carried) and is replanted with saltpetre applied again, taking none from the bank (Wiki). The patch is replanted with those seeds under the existing planting rules (applying the
   seed-saving roll here is our inference). Without enough seed at maturity the crop remains for
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
-  while logged in, so a crop that matured offline is picked by hand. Not yet: the crops whose
-  health is checked first (bushes, cacti, trees, spirit trees and the rest) and
-  other patches, and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
+  and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
+  health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
+  trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,
@@ -2143,6 +2144,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   some beautiful scenery" (`scenery:admired`), "Give Oli some Stew" (`oli:fed-stew`) and "Fill a
   Grape Barrel for the Foreman" (`vineyard:barrel-handed-in`); Raging Echoes shares the buffalo, Oli
   and the barrel.
+  "Unlock Free Use of the Blast Furnace" (all three leagues) is the Foreman's "A human has level 60 smithing? How extraordinary!" (`npc-dialogue:line`; 1757 ticks 22778-22780, the task two ticks on, ours: the line plays), with 60 real Smithing (Wiki requirement; our line plays at any level).
+  Shop purchases are deeds on `shop:purchase` { shopName, itemId }: "Purchase a Reward From the Hallowed Sepulchre" (any item of Mysterious Hallowed Goods; 1862 tick 22483), and in Trailblazer Reloaded the Ash Covered Tome (Petrified Pete's Ore Shop) and a Saradomin, Zamorak or Guthix halo (Castle Wars Ticket Exchange): those two from the Wiki, no recording. The Ectoplasmator is Soul Wars' own purchase (`soul-wars:bought`), whose shop is not a ShopManager one.
+  Trailblazer Reloaded's and Raging Echoes' "10 Skotizo Kills"-style names read as "Kill 10 Skotizo" for the kill rules, and their "subdue the Wintertodt / Tempoross" wording as the minigame completions.
   Two more had no producer at all (2026-11-30): "Pet Renu" on the headpat (`quetzals:renu-petted`
   { player, npc }; Renu.Quetzals.js now answers her Pet, which said "Nothing interesting happens.",
   1098 tick 9661; Raging Echoes shares it) and "Shoot 6 iron arrows" (`ranged:ammo-fired`
@@ -2495,7 +2499,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   shortcut's own name (`agility-shortcuts.json`'s; a course obstacle has none): "Use the Stepping stone
   (Shilo Village) in Shilo Village", "Cross a Pillar (Revenant Caves) in the Revenant Caves" (any of
   the easy, medium and hard pillars; the place only says where it is),
-  `deed { event, items?, where?, count }` from a content plugin's own event of one deed, the generator's
+  `deed { event, items?, where?, level?, count }` (`level { skill, level }`: the player's real level) from a content plugin's own event of one deed, the generator's
   table naming the event for the task's name and description (its `itemId` one of the items when the
   trigger names them): "Worship the Ectofuntus" (`ectofuntus:worshipped`), "Fill a Large / Giant
   Pouch" (`runecrafting:pouch-filled`, essence put in that pouch), "Activate an Imbued Heart"
@@ -2672,7 +2676,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   task's league area may come from its description too ("Defeat Callisto": "... in the
   Wilderness").
 - **Combat Achievements**: `ca-tier { tier }` ("Combat Achievements Easy Tier", the plugin's
-  `combat-achievements:tier`), `ca-count { count, type? }` ("100 Combat Achievements", "Complete
+  `combat-achievements:tier`), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
   5 Speed Tasks"), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
   { monster }` or `{ monsters }` ("Kraken Combat Achievements": a monster of enum 3970, the plugin's list;
   a group every one of them, as the Wiki's task row names it: "all three Dagannoth Kings" are DK: Prime,

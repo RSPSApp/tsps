@@ -186,7 +186,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
 | [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-10-25 | agent |  | 2 |
 | [The Red Reef](the-red-reef/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 |  |
-| [The Restless Ghost](the-restless-ghost/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
+| [The Restless Ghost](the-restless-ghost/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 2 |
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |
 | [The Slug Menace](the-slug-menace/README.md) | untested |  |  |  |  |
 | [The Tourist Trap](the-tourist-trap/README.md) | untested |  |  |  |  |

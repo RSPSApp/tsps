@@ -857,10 +857,9 @@ function harvest(player, patch) {
     if (pickLine) spam(player, pickLine === true ? `You pick ${article(core.CacheDefinitions.getItem(picked).name.toLowerCase())}.`
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
     award(player, Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience, patch);
-    const variable = Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
     const chance = saveLifeChance(player, patch, crop, level, attas);
-    if (!variable || Math.random() >= chance) state.lives--;
+    if (!variableYield(crop) || Math.random() >= chance) state.lives--;
     if (["FLOWER", "BELLADONNA", "CRYSTAL_TREE"].includes(crop.type)) state.lives = 0;
     if (state.lives === 0) {
         if (PICKS[crop.type]?.begin) player.sendMessage(`The ${patchNoun(patch)} is now empty.`);
@@ -872,6 +871,11 @@ function harvest(player, patch) {
         return false;
     }
     return true;
+}
+
+/** Whether a pick may keep its life (herbs, allotments, bushes...); a mushroom's or fruit's never does. */
+function variableYield(crop) {
+    return Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
 }
 
 function saveLifeChance(player, patch, crop, level, attas) {
@@ -1244,7 +1248,7 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch, vines included.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
 const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);
@@ -1335,7 +1339,7 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
         }
         award(player, crop.harvest, patch);
         if (crop.type === "FLOWER") state.lives = 0;
-        else if (Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
+        else if (!variableYield(crop) || Math.random() >= saveLifeChance(player, patch, crop, level, attas)) state.lives--;
     }
     cancelAuto(player, patch);
     const exhausted = () => farmFor(player) === farm && farm.patches[key] === state && state.crop === crop.key
@@ -1354,7 +1358,8 @@ function automaticHarvest(player, patch, state, expectedLives = state.lives) {
     };
     awardPendingPlantExperience(player, patch, state);
     if (!readyToReplant()) { discardExhausted(); return; }
-    Guild.harvestContract({ player, crop: crop.key, patch });
+    // The cycle takes the whole patch, a health check included, so the contract is done whatever the crop.
+    Guild.completeContract({ player, crop: crop.key, patch });
     if (!readyToReplant()) { discardExhausted(); return; }
     const rules = { player, crop: crop.key, seedId: crop.seed, patch, keepSeed: false,
         grown: false, diseaseFree: false, undying: false, message: null };

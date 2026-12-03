@@ -23,7 +23,7 @@
  *   api.emitCustomEvent("combat-achievements:open", { player, collectionLogCategory? })
  *                                       the account summary's row; a collection log boss's button
  *   answer "combat-achievements:summary" { player }  -> completed (tasks done), speed (speed tasks
- *                                       done), monsters (names of the monsters with every task done)
+ *                                       done), points (Combat Achievement points), monsters (names of the monsters with every task done)
  *   api.emitCustomEvent("combat-achievements:failed", { player, task: "Perfect Zebak", reason })
  *                                       "You have failed <task>: <reason>", as the player's
  *                                       failure settings allow
@@ -88,6 +88,7 @@ function onSummary(request) {
   const done = Progress.completedTasks(player);
   request.completed = done.length;
   request.speed = done.filter((task) => task.type === Data.TYPE.SPEED).length;
+  request.points = Progress.points(player);
   request.monsters = [...Data.monsters().values()]
     .filter((monster) => monster.tasks.length > 0 && Progress.monsterCount(player, monster) === monster.tasks.length)
     .map((monster) => monster.name);

@@ -17,6 +17,7 @@ const BANK_CHEST_SAFE = { minX: 1449, maxX: 1460, minY: 3845, maxY: 3864, z: 0 }
 const BREATHING_FILTER_PATTERN = /gas mask|facemask|slayer helmet/i;
 
 let core;
+let pluginApi;
 
 function inside(location, area) {
   return location?.getZ?.() === area.z
@@ -60,6 +61,9 @@ function sulphurMineArea() {
       if (inside(at, BANK_CHEST_SAFE)) return;
       const clouds = cloudsBeside(at, this.getNpcs());
       if (clouds.length === 0) return;
+      const status = { target: player, kind: "gas-cloud", allow: true };
+      pluginApi?.emitCustomEvent?.("combat:status-apply", status);
+      if (status.allow === false) return;
       const filtered = wearsBreathingFilter(player);
       for (let i = 0; i < clouds.length; i++) {
         player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage(filtered), core.HitMask.RED)]);
@@ -76,6 +80,7 @@ module.exports = {
   _test: { MINE, BANK_CHEST_SAFE, inside, wearsBreathingFilter, cloudsBeside, damage, sulphurMineArea },
   register(api) {
     core = api.core;
+    pluginApi = api;
     api.registerArea(sulphurMineArea());
   },
 };

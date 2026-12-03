@@ -5641,7 +5641,7 @@ function mInstall(){
   require('../plugins/items/ItemDefinitionLoader.plugin').register(api);
   tInstall();
   for(const name of['combat/ElementalSpells.plugin','items/ElementalStaves.plugin','items/ElementalTomes.plugin',
-    'items/RunePouch.plugin','items/SlayersStaff.plugin','items/StorageItems.plugin','items/SpellRuneSaving.plugin','items/ToxicStaffOfTheDead.plugin','items/Trident.plugin']){
+    'items/RunePouch.plugin','items/SlayersStaff.plugin','items/StorageItems.plugin','items/StorageItemsMembers.plugin','items/SpellRuneSaving.plugin','items/ToxicStaffOfTheDead.plugin','items/Trident.plugin']){
     require('../plugins/'+name).register(api);
   }
   // Capture and invoke only Iban's actual registered startup lifecycle; unrelated

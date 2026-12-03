@@ -23,7 +23,7 @@
  *   on the continue of the fourth (8032): live completes the quest on that click (the transcript's
  *   JSUqhR message and SqRZd7 reward follow it).
  *
- * Left out: Roald's overhead cry with the hitsplat (7948) is not in the dialogue dump; the beckon's
+ * Roald's "Oww!!!" with the hitsplat (7948) is not in the dialogue dump and is kept here. Left out: the beckon's
  * one-cycle delay (an Animation delay of 1 reads as a priority here).
  */
 const { createQuestScenes } = require("../QuestScenes");
@@ -32,6 +32,8 @@ const { DATA, PAGE, stepsBetween, createCutscene } = require("./Cutscene.GardenO
 const SCENE = "garden-of-tranquillity:finale";
 const EXIT_ATTRIBUTE = "garden-of-tranquillity:finale-scene-exit";
 const VARIANT = "the-garden-of-tranquillity";
+/** Roald's cry with the slap's hitsplat (7948); the dialogue dump doesn't have it. */
+const SLAP_CRY = "Oww!!!";
 /** The slap's health bar: full (headbar fill 30 of 30, 7948). */
 const FULL_HEALTH_BAR = Object.freeze({ current: 1, max: 1 });
 /** How far the real Queen may stand from the player to be faced as she speaks. */
@@ -104,6 +106,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     cut.schedule(player, scene, T.open, state.cast, D.events);
     cut.speak(player, scene, T.open, state.cast, D.cameras, words.scene, D.lines);
     at(D.slapHit.t, () => {
+      state.cast.king?.forceChat?.(SLAP_CRY);
       state.cast.king?.showHitsplat?.(D.slapHit.damage, { mine: D.slapHit.splat, others: D.slapHit.splat }, FULL_HEALTH_BAR);
       player.getPacketSender().sendSound(D.slapHit.sound, 1, 0);
     });

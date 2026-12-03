@@ -411,6 +411,7 @@ const FINALE_SAY = [
   [105, KING, 'I hate delphiniums.'],
   [108, QUEEN, 'Rollie?'],
   [112, KING, 'Yes pumpkin?'],
+  [117, KING, 'Oww!!!'], // 7948, not in the dialogue dump
   [119, QUEEN, 'One has gone to great'], [121, QUEEN, 'pains to provide you with'], [123, QUEEN, 'this beautiful garden!'],
   [127, QUEEN, 'YOU CAN SHOW ONE'], [129, QUEEN, 'A LITTLE'], [131, QUEEN, 'GRATITUDE!!'],
   [135, 'player', 'Actually I think I did most'], [137, 'player', 'of-'],

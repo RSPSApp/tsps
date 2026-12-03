@@ -169,7 +169,7 @@ module.exports = function registerPryingTimesQuest(api) {
   const GROG_CHARTED_MESSAGE_ID = "IygfmJ";
   const FINAL_CROWBAR_MESSAGE_ID = "eoE1Ay";
   const COMPLETE_ACTION_ID = "rP9tMj";
-  const SAMPLED_STOUT_LINE = "The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before.";
+  const SAMPLED_STOUT_LINE = "The crate contains a bottle of fish bladder stout, but<br>you don't take it as you've already sampled it before.";
 
   // Option texts the side effects key on.
   const START_YES_OPTION = "Yes.";
@@ -536,9 +536,7 @@ module.exports = function registerPryingTimesQuest(api) {
     if (questObjectsInstalled) return;
     questObjectsInstalled = true;
     registerQuestObject(GROG_CRATE_ID, GROG_CRATE_TILE);
-    // The cache multiloc resolves from the player's own quest varbit, so the
-    // locked crate and reward crate never replace each other for the whole world.
-    registerQuestObject(STEVE_CRATE_MULTILOC_ID, STEVE_CRATE_TILE);
+    // Steve's cache multiloc is already placed here; leave it to resolve per player.
   }
 
   function openGrogCrate(event) {
@@ -574,8 +572,7 @@ module.exports = function registerPryingTimesQuest(api) {
   function takeCrowbar(event) {
     const { player } = event;
     event.handled = true;
-    // The crate is a shared world object and is opened globally when any player
-    // completes the quest, so enforce the unlock against this player's save.
+    // Keep the reward gate here if an interaction arrives with a stale object form.
     if (!quest.isComplete(player)) return;
     if (freeSlots(player) < 1) {
       player.sendMessage("You don't have enough inventory space.");

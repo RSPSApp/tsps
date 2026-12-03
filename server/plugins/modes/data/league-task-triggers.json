@@ -545,7 +545,7 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
-    "find-every-memoriam-crystal": {"kind": "deed", "event": "memoriam-device:completed", "count": 1},
+    "find-every-memoriam-crystal": {"kind": "deed", "event": "memoriam-device:completed", "level": {"skill": "AGILITY", "level": 75}, "count": 1},
     "defeat-the-memory-of-seren": {"kind": "deed", "event": "song-of-the-elves:memory-of-seren-defeated", "count": 1},
     "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},

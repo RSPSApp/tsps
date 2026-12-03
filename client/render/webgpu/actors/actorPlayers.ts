@@ -8,7 +8,7 @@ import { withActionSeqHandItems } from "../../../rs/config/player/Equipment";
 import type { PlayerAppearance } from "../../../rs/config/player/PlayerAppearance";
 import { Model } from "../../../rs/model/Model";
 import type { TextureLoader } from "../../../rs/texture/TextureLoader";
-import { buildActorNormalData } from "../../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, actorVertexStride, buildActorNormalData, type ActorVertexStride } from "../../buffer/ActorNormals";
 import { SceneBuffer, getModelFacesFiltered } from "../../buffer/SceneBuffer";
 import { LabelPose, LabelRig } from "../../player/LabelPose";
 
@@ -26,6 +26,7 @@ import { LabelPose, LabelRig } from "../../player/LabelPose";
  */
 
 export interface PosedActorGeometry {
+    stride: ActorVertexStride;
     gearTextureIds?: readonly number[];
     /** Geometry cache key: the pose for CPU-posed meshes, the appearance for rest meshes. */
     key: string;
@@ -54,12 +55,13 @@ export function buildLabelledActorRestMesh(
     preserveVanillaNormals = false,
     bakedModel = baseModel,
     faceProfile?: number,
+    stride: ActorVertexStride = ACTOR_VERTEX_STRIDE,
 ): PosedActorGeometry {
     const vertexLabel = rig.vertexLabelOf();
     const normals = buildActorNormalData(baseModel, bakedModel, preserveVanillaNormals);
     const build = (alpha: boolean) => {
         const faces = getModelFacesFiltered(baseModel, textureLoader, alpha);
-        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, faces.length * 3 + 16, true);
+        const sceneBuf = SceneBuffer.forActors(textureLoader, textureIdIndexMap, faces.length * 3 + 16, stride);
         if (faces.length > 0) sceneBuf.addModel(baseModel, faces, undefined, false, normals, false, npcTypeId, "npc", undefined, faceProfile);
         const labels = new Uint32Array(faces.length * 3);
         for (let i = 0; i < faces.length; i++) {
@@ -78,6 +80,7 @@ export function buildLabelledActorRestMesh(
     const alpha = build(true);
     return {
         key,
+        stride,
         gearTextureIds: getModelGearTextures(baseModel.faceTextures),
         opaqueVertices: opaque.vertices,
         opaqueIndices: opaque.indices,
@@ -107,8 +110,8 @@ export class PlayerPoseGeometry {
     private readonly poseCache = new Map<string, Float32Array | null>();
     private readonly restCache = new Map<string, PosedActorGeometry>();
     private readonly rigs = new WeakMap<Model, LabelRig | null>();
-    private readonly opaqueSceneBuf: SceneBuffer;
-    private readonly alphaSceneBuf: SceneBuffer;
+    private readonly sceneBuffers = new Map<ActorVertexStride, SceneBuffer>();
+    private readonly hdpsMounted: boolean;
 
     constructor(
         private readonly client: OsrsClient,
@@ -116,11 +119,7 @@ export class PlayerPoseGeometry {
         private readonly loadedTextureIds: Set<number>,
         private readonly updateTextureArray: (textures: Map<number, Int32Array>) => void,
     ) {
-        const textureLoader = client.textureLoader as TextureLoader;
-        // smoothActor=true uses the shared actor stride, the layout the WebGL
-        // player CPU path and the WebGPU player pipeline use.
-        this.opaqueSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);
-        this.alphaSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 0, true);
+        this.hdpsMounted = client.loadedCache?.pluginCaches?.has("hdps") === true;
     }
 
     /**
@@ -232,6 +231,7 @@ export class PlayerPoseGeometry {
         this.skeletalDurationCache.clear();
         this.poseCache.clear();
         this.restCache.clear();
+        this.sceneBuffers.clear();
     }
 
     private get removeVertexSnapping(): boolean | undefined {
@@ -311,7 +311,9 @@ export class PlayerPoseGeometry {
         const rig = this.rigFor(baseModel);
         if (!rig) return undefined;
         const textureLoader = this.client.textureLoader as TextureLoader;
-        const rest = buildLabelledActorRestMesh(key, baseModel, rig, textureLoader, this.textureIdIndexMap);
+        const stride = actorVertexStride(baseModel, this.hdpsMounted);
+        const rest = buildLabelledActorRestMesh(key, baseModel, rig, textureLoader, this.textureIdIndexMap,
+            -1, false, baseModel, undefined, stride);
         this.restCache.set(key, rest);
         while (this.restCache.size > MAX_REST_MESH_ENTRIES) {
             this.restCache.delete(this.restCache.keys().next().value as string);
@@ -419,30 +421,33 @@ export class PlayerPoseGeometry {
             const opaqueFaces = getModelFacesFiltered(model, textureLoader, false);
             const alphaFaces = getModelFacesFiltered(model, textureLoader, true);
 
-            this.resetSceneBuf(this.opaqueSceneBuf);
-            if (opaqueFaces.length > 0) {
-                this.opaqueSceneBuf.addModel(model, opaqueFaces, undefined, true, actorNormals);
+            const stride = actorVertexStride(model, this.hdpsMounted);
+            let sceneBuf = this.sceneBuffers.get(stride);
+            if (!sceneBuf) {
+                sceneBuf = SceneBuffer.forActors(textureLoader, this.textureIdIndexMap, 0, stride);
+                this.sceneBuffers.set(stride, sceneBuf);
             }
-            const opaqueVertices = new Uint8Array(this.opaqueSceneBuf.vertexBuf.byteArray());
-            const opaqueIndices = new Int32Array(this.opaqueSceneBuf.indices);
+            this.resetSceneBuf(sceneBuf);
+            if (opaqueFaces.length > 0) sceneBuf.addModel(model, opaqueFaces, undefined, true, actorNormals);
+            const opaqueVertices = new Uint8Array(sceneBuf.vertexBuf.byteArray());
+            const opaqueIndices = new Int32Array(sceneBuf.indices);
 
-            this.resetSceneBuf(this.alphaSceneBuf);
-            if (alphaFaces.length > 0) {
-                this.alphaSceneBuf.addModel(model, alphaFaces, undefined, true, actorNormals);
-            }
-            const alphaVertices = new Uint8Array(this.alphaSceneBuf.vertexBuf.byteArray());
-            const alphaIndices = new Int32Array(this.alphaSceneBuf.indices);
+            this.resetSceneBuf(sceneBuf);
+            if (alphaFaces.length > 0) sceneBuf.addModel(model, alphaFaces, undefined, true, actorNormals);
+            const alphaVertices = new Uint8Array(sceneBuf.vertexBuf.byteArray());
+            const alphaIndices = new Int32Array(sceneBuf.indices);
 
             model.calculateBoundsCylinder();
             return [{
                 gearTextureIds: getModelGearTextures(model.faceTextures),
                 logicalHeight: model.height,
                 key: "",
+                stride,
                 opaqueVertices,
                 opaqueIndices,
                 alphaVertices,
                 alphaIndices,
-                bounds: packedActorBounds(opaqueVertices, alphaVertices),
+                bounds: packedActorBounds(opaqueVertices, alphaVertices, stride),
             }, animated];
         } catch {
             return undefined;

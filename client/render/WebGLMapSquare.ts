@@ -13,7 +13,6 @@ import PicoGL, {
 } from "picogl";
 
 import { packGroundTextureData } from "./buffer/GroundTextureData";
-import { ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
 import { VertexBuffer as PackedVertexBuffer } from "./buffer/VertexBuffer";
 import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
@@ -806,7 +805,7 @@ export class WebGLMapSquare {
         let npcVertexArray: VertexArray | undefined;
 
         if (mapData.npcVertices.length > 0 && mapData.npcIndices.length > 0) {
-            npcInterleavedBuffer = takePreparedBuffer(prepared, mapData.npcVertices) ?? app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, mapData.npcVertices);
+            npcInterleavedBuffer = takePreparedBuffer(prepared, mapData.npcVertices) ?? app.createInterleavedBuffer(mapData.npcVertexStride, mapData.npcVertices);
             npcIndexBuffer = takePreparedBuffer(prepared, mapData.npcIndices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.npcIndices);
             npcVertexArray = bindActorVertexBuffer(app.createVertexArray(), npcInterleavedBuffer)
                 .indexBuffer(npcIndexBuffer);
@@ -1695,7 +1694,7 @@ export class WebGLMapSquare {
         basTypeLoader: BasTypeLoader,
         npcGeometry: NpcGeometryData,
     ): void {
-        prepareTriangleCorners(npcGeometry, ACTOR_VERTEX_STRIDE);
+        prepareTriangleCorners(npcGeometry, npcGeometry.stride);
         if (npcGeometry.mapX !== this.mapX || npcGeometry.mapY !== this.mapY) {
             console.warn("[WebGLMapSquare] NPC geometry map mismatch", npcGeometry);
             return;
@@ -1737,7 +1736,7 @@ export class WebGLMapSquare {
         }
 
         if (npcGeometry.vertices.length > 0 && npcGeometry.indices.length > 0) {
-            this.npcInterleavedBuffer = app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, npcGeometry.vertices);
+            this.npcInterleavedBuffer = app.createInterleavedBuffer(npcGeometry.stride, npcGeometry.vertices);
             this.npcIndexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, npcGeometry.indices);
             this.npcVertexArray = bindActorVertexBuffer(app.createVertexArray(), this.npcInterleavedBuffer)
                 .indexBuffer(this.npcIndexBuffer);

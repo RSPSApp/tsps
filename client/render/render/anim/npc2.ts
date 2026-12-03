@@ -19,7 +19,6 @@ import {
     VertexBuffer,
 } from "picogl";
 
-import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
 import { resolveLiveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import {
     getClientCycle,
@@ -366,7 +365,7 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
         const uploadKey = `${geometry.key}:${transparent ? "alpha" : "opaque"}`;
 
         const needsRecreate =
-            !host.dynamicNpcInterleavedBuffer ||
+            host.dynamicNpcInterleavedBuffer?.itemSize !== geometry.stride ||
             vertices.length > (host.dynamicNpcBufferVertexSize ?? 0) ||
             indices.length > (host.dynamicNpcBufferIndexSize ?? 0);
 
@@ -378,7 +377,7 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                 host.dynamicNpcDrawCall = undefined;
             }
 
-            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices);
+            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(geometry.stride, vertices);
             host.dynamicNpcIndexBuffer = host.app.createIndexBuffer(PicoGL.UNSIGNED_INT, indices);
             host.dynamicNpcBufferVertexSize = vertices.length;
             host.dynamicNpcBufferIndexSize = indices.length;

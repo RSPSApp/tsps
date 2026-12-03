@@ -1,6 +1,5 @@
 import PicoGL, { type DrawCall, type Texture, type VertexArray, type VertexBuffer } from "picogl";
 import { bindActorVertexBuffer } from "../ActorVertexArray";
-import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
 import type { WebGLOsrsRendererHost } from "../render/hostInterface";
 import type { DynamicNpcAnimLoader, DynamicNpcFrameGeometry, NpcFrameRequest } from "./DynamicNpcAnimLoader";
 import { NpcVertexPoses, type NpcVertexPose } from "./NpcVertexPoses";
@@ -120,7 +119,7 @@ export class WebGLNpcPoses {
         const indices = alpha ? pose.rest.alphaIndices : pose.rest.opaqueIndices;
         const labels = alpha ? pose.rest.alphaLabels! : pose.rest.opaqueLabels!;
         const vertexIds = alpha ? pose.alphaVertexIds : pose.opaqueVertexIds;
-        const vb = app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices, PicoGL.STATIC_DRAW);
+        const vb = app.createInterleavedBuffer(pose.rest.stride, vertices, PicoGL.STATIC_DRAW);
         const ib = app.createIndexBuffer(PicoGL.UNSIGNED_INT, indices, PicoGL.STATIC_DRAW);
         const lb = app.createVertexBuffer(PicoGL.UNSIGNED_INT, 1, labels, PicoGL.STATIC_DRAW);
         const vao = bindActorVertexBuffer(app.createVertexArray(), vb).indexBuffer(ib)

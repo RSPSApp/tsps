@@ -1,5 +1,5 @@
+import { NATIVE_ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
 import { bindActorVertexBuffer } from "../ActorVertexArray";
-import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
 import PicoGL, { DrawCall } from "picogl";
 
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
@@ -59,9 +59,9 @@ export class SpotAnimGpuCache {
             if (!geom || (geom.indices.length | 0) <= 0) return undefined;
 
             const app = (this.renderer as any).app;
-            const vb = app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, geom.vertices);
+            const vb = app.createInterleavedBuffer(geom.stride, geom.vertices);
             const ib = app.createIndexBuffer(PicoGL.UNSIGNED_INT as number, geom.indices);
-            const vao = bindActorVertexBuffer(app.createVertexArray(), vb, 3)
+            const vao = bindActorVertexBuffer(app.createVertexArray(), vb, geom.stride === NATIVE_ACTOR_VERTEX_STRIDE ? 4 : 3)
                 .indexBuffer(ib);
 
             entry = {

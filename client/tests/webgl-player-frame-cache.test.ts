@@ -21,7 +21,7 @@ function harness() {
         faceColors3: new Int32Array([100, 200]),
         faceAlphas: new Int8Array([0, -128]),
     });
-    const buffer = () => ({ byteLength: 4096, data() {}, delete() {} });
+    const buffer = (itemSize = 24) => ({ itemSize, gl: { disableVertexAttribArray() {}, vertexAttribI4ui() {} }, byteLength: 4096, data() {}, delete() {} });
     const fluent: any = new Proxy({}, { get: () => () => fluent });
     const heights = new Map<number, number>();
     const renderer = {

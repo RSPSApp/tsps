@@ -17,7 +17,7 @@ async function probe(cases, codes, sceneUniformBytes) {
         device.queue.writeBuffer(b, 0, bytes); return b; };
     const results = [];
     try {
-    for (const [mode, original] of Object.entries(codes)) {
+    for (const [mode, { code: original, native }] of Object.entries(codes)) {
         const compilation = await device.createShaderModule({ code: original }).getCompilationInfo();
         const bad = compilation.messages.filter(m => m.type === 'error');
         if (bad.length)
@@ -32,7 +32,7 @@ async function probe(cases, codes, sceneUniformBytes) {
         }
         if (start < 0 || prefixEnd < 0) throw Error('Production NPC vertex prefix missing');
         const signature = original.slice(start, brace).replace(/\)\s*->/, ', @builtin(vertex_index) probeIndex: u32) ->').replace('DepthVertexOutput', 'ActorVertexOutput');
-        for (const test of cases) {
+        for (const test of cases.filter(test => test.native === native)) {
             const vertices = decode(test.vertices), labels = decode(test.labels), matrices = decode(test.matrices), expected = new Float32Array(decode(test.expected).buffer), count = expected.length / 3;
             const code = original.slice(0, start) + signature + '{' + original.slice(brace + 1, prefixEnd) + `\n var out: ActorVertexOutput;out.position=vec4<f32>((f32(probeIndex)+0.5)*2.0/${count}.0-1.0,0.0,0.0,1.0);out.v_color=vec4<f32>(vertex.pos,1.0);return out;\n}` + original.slice(end) + '\n@fragment fn fs_probe(input: ActorVertexOutput)->@location(0)vec4<f32>{return input.v_color;}';
             const module = device.createShaderModule({ code });
@@ -90,7 +90,8 @@ async function probe(cases, codes, sceneUniformBytes) {
 (async () => {
     const out = cp.execFileSync(process.execPath, [root + '/client/node_modules/tsx/dist/cli.mjs', root + '/client/tests/npc-gpu-pose.test.ts'], { env: { ...process.env, NPC_GPU_CAPTURE: '1' }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     const cases = JSON.parse(out.split('\n').find(x => x.startsWith('NPC_GPU_CAPTURE=')).slice(16));
-    assert.equal(cases.length, 4, 'Capture scaled and unscaled idle/walk NPC meshes');
+    assert.equal(cases.filter(test => !test.native).length, 4, 'Capture compact idle/walk NPC meshes');
+    assert.equal(cases.filter(test => test.native).length, 4, 'Capture native idle/walk NPC meshes');
     const sources = `
         import { createActorShaderModule } from './client/render/webgpu/shaders/actor.wgsl';
         import { HD_SCENE_SHADERS } from './client/game/plugins/hd/webgpu/hdSceneShaders';
@@ -98,8 +99,8 @@ async function probe(cases, codes, sceneUniformBytes) {
         export { SCENE_UNIFORM_BYTES } from './client/render/webgpu/bindings';
 
         const device = { createShaderModule: (options: any) => options };
-        const build = (alpha: boolean, ext?: typeof HD_SCENE_SHADERS, depth = false) =>
-            createActorShaderModule(device as any, { alpha, ext, depth }).code;
+        const build = (alpha: boolean, ext?: typeof HD_SCENE_SHADERS, depth = false, native = false) =>
+            ({ code: createActorShaderModule(device as any, { alpha, ext, depth, native }).code, native });
         export const codes = {
             scene: build(false),
             alpha: build(true),
@@ -109,6 +110,11 @@ async function probe(cases, codes, sceneUniformBytes) {
             depthAlpha: build(true, HD_SCENE_SHADERS, true),
             hdps: build(false, HDPS_SCENE_SHADERS),
             hdpsAlpha: build(true, HDPS_SCENE_SHADERS),
+            sceneNative: build(false, undefined, false, true),
+            hdNative: build(false, HD_SCENE_SHADERS, false, true),
+            depthNative: build(false, HD_SCENE_SHADERS, true, true),
+            hdpsNative: build(false, HDPS_SCENE_SHADERS, false, true),
+            hdpsAlphaNative: build(true, HDPS_SCENE_SHADERS, false, true),
         };
     `;
     const bundled = esbuild.buildSync({ stdin: { contents: sources, loader: 'ts', resolveDir: root },

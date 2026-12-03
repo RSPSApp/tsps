@@ -100,7 +100,7 @@ export class NpcPoseGeometry {
             if ([model.verticesX, model.verticesY, model.verticesZ].some(axis => axis.some(v => Math.abs(v) >= 16384))) return undefined;
             rest = buildLabelledActorRestMesh(restKey, model, this.rigFor(source.baseModel).rig!,
                 this.client.textureLoader, this.loader.getTextureIdIndexMap?.() ?? this.textureIdIndexMap, source.npcType.id,
-                this.loader.preserveVanillaNormals, source.baseModel, source.faceProfile);
+                this.loader.preserveVanillaNormals, source.baseModel, source.faceProfile, this.loader.actorVertexStride(model));
             this.rest.set(restKey, rest);
             this.restBytes += this.meshBytes(rest);
             while (this.rest.size > MAX_REST_MESHES || (this.restBytes > MAX_CACHE_BYTES && this.rest.size > 1)) {

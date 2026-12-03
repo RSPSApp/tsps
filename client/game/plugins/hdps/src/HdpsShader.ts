@@ -1,3 +1,4 @@
+import { ACTOR_NATIVE_LAYOUT } from "../../../../render/buffer/ActorNormals";
 import type { ProgramSource } from "../../../../render/shaders/ShaderUtil";
 import type { WebGPUSceneShaders } from "../../../../render/webgpu/sceneExtension";
 import { HDPS_ACTOR_NORMAL_GLSL, HDPS_TERRAIN_NORMAL_GLSL, HDPS_NORMALS_WGSL, HDPS_TERRAIN_NORMAL_WGSL,
@@ -212,7 +213,7 @@ void main()`);
         if (u_hdEnabled && vertex.textureId == 0u) v_color.rgb = hdpsPaletteBytes(hdpsHsl, hdpsGamma) / 255.0;
     }` : ""}
     if (u_hdEnabled) v_color.rgb = hdpsTint(hdpsMaterial, hdpsHsl, hdpsBaseLight, v_color.rgb, hdpsGamma);
-    ${actorDepth ? `if ((a_positionFraction & 0x80000000u) != 0u) {
+    ${actorDepth ? `if ((a_nativeAmbientFlags & ${ACTOR_NATIVE_LAYOUT}u) != 0u && (a_positionFraction & 0x80000000u) != 0u) {
         uint nativePriority = vertex.priority | ((a_positionFraction >> 27u) & 8u);
         vec4 depthPosition = ${actor === "npcInfo" ? "actorFloorViewPos(hdpsUnlayeredDepthPos, groundedPos, npcInfo.plane, floorOffset, u_worldEntityTransform * u_viewMatrix, u_projectionMatrix)" : "hdpsUnlayeredDepthPos"};
         vec4 nativeClip = hdpsPriorityProjection(depthPosition, u_projectionMatrix, nativePriority);
@@ -489,7 +490,7 @@ export const HDPS_SCENE_SHADERS: WebGPUSceneShaders = {
         if (vertex.textureId == 0u) { out.v_color = vec4<f32>(hdpsPaletteBytes(hdpsHsl, hdpsGamma) / 255.0, out.v_color.a); }
     }
     out.v_color = vec4<f32>(hdpsTint(hdpsMaterial, hdpsHsl, hdpsBaseLight, out.v_color.rgb, hdpsGamma), out.v_color.a);
-    if ((a_positionFraction & 0x80000000u) != 0u) {
+    if (nativeActorLayout && (a_positionFraction & 0x80000000u) != 0u) {
         let nativePriority = vertex.priority | ((a_positionFraction >> 27u) & 8u);
         let nativeClip = hdpsPriorityProjection(unlayeredDepthViewPos, scene.u_projectionMatrix, nativePriority);
         let screenClip = scene.u_projectionMatrix * unlayeredViewPos;

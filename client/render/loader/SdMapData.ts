@@ -1,6 +1,7 @@
 import { CollisionData } from "../../rs/scene/CollisionMap";
 import { DrawRange } from "../DrawRange";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
+import type { ActorVertexStride } from "../buffer/ActorNormals";
 import { NpcData } from "../npc/NpcData";
 import type { SdMapLoaderInput } from "./SdMapLoaderInput";
 import type { TerrainShadowMask } from "./TerrainShadowMask";
@@ -124,6 +125,7 @@ export type SdMapData = {
     loc: LocGeometryData;
     doorVertices: Uint8Array;
     doorIndices: Int32Array;
+    npcVertexStride: ActorVertexStride;
     npcVertices: Uint8Array;
     npcIndices: Int32Array;
 

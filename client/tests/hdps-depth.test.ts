@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { HDPS_DEPTH_GLSL, HDPS_DEPTH_WGSL } from "../game/plugins/hdps/src/HdpsDepth";
 import { SceneBuffer, getModelFaces } from "../render/buffer/SceneBuffer";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
-import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { ModelData } from "../rs/model/ModelData";
 import { Model } from "../rs/model/Model";
 import { withVisualAssets } from "../rs/cache/loader/VisualAssetLoaders";
@@ -36,7 +36,7 @@ test("imported raw priorities survive the actual factory, mixed merge, lighting,
     const posed = Model.copyAnimated(lit, false, true);
     assert.deepEqual(Array.from(posed.faceDepthPriorities!), [11, -1]);
     posed.faceRenderLayers = Uint8Array.from([7, 7]);
-    const scene = new SceneBuffer({} as any, new Map(), 6, true);
+    const scene = new SceneBuffer({} as any, new Map(), 6, true, true, false, NATIVE_ACTOR_VERTEX_STRIDE);
     scene.addModel(posed, getModelFaces(posed), undefined, false);
     const values = scene.indices.map(index => {
         const at = index * scene.vertexBuf.stride;
@@ -53,7 +53,7 @@ test("imported raw priorities survive the actual factory, mixed merge, lighting,
     const npc = new NpcType(7, info); npc.modelIds = [alias];
     const npcs = new NpcModelLoader({ load: () => npc } as any, factory.getModelLoader(), {} as any, {} as any, {} as any, undefined, {} as any);
     const npcModel = npcs.getModel(npc, -1, -1)!;
-    const staticFrame = new SceneBuffer({} as any, new Map(), 3, true);
+    const staticFrame = new SceneBuffer({} as any, new Map(), 3, true, true, false, NATIVE_ACTOR_VERTEX_STRIDE);
     staticFrame.addModelAnimFrame(npcModel, false);
     const packedNpc = staticFrame.vertexBuf.byteArray();
     const padded = new Uint8Array(packedNpc.byteLength + 40); padded.set(packedNpc, 20);
@@ -62,21 +62,21 @@ test("imported raw priorities survive the actual factory, mixed merge, lighting,
     assert.deepEqual(square.npcVertices, packedNpc, "cached static NPC compaction preserves the complete raw-priority word");
     for (const index of staticFrame.indices) {
         const words = new DataView(square.npcVertices.buffer, square.npcVertices.byteOffset);
-        const low = (words.getUint32(index * ACTOR_VERTEX_STRIDE + 8, true) >>> 6) & 7;
-        const extra = words.getUint32(index * ACTOR_VERTEX_STRIDE + 16, true);
+        const low = (words.getUint32(index * NATIVE_ACTOR_VERTEX_STRIDE + 8, true) >>> 6) & 7;
+        const extra = words.getUint32(index * NATIVE_ACTOR_VERTEX_STRIDE + 16, true);
         assert.equal(extra >>> 31, 1); assert.equal(low | ((extra >>> 27) & 8), 11);
     }
 });
 
 test("the depth carrier preserves fractional coordinates and ordinary actor bytes", () => {
-    const plain = new VertexBuffer(1, 20, "actor"), native = new VertexBuffer(1, 20, "actor");
+    const plain = new VertexBuffer(1, ACTOR_VERTEX_STRIDE, "actor"), native = new VertexBuffer(1, NATIVE_ACTOR_VERTEX_STRIDE, "actor");
     const args = [1.25, -2.5, 3.75, 1234, 255, 0, 0, -1, false, 7, true, 0x10203040] as const;
     plain.addVertex(...args); native.addVertex(...args, undefined, 0, false, false, false, 0, 0, 11);
     assert.deepEqual(plain.byteArray().subarray(0, 8), native.byteArray().subarray(0, 8));
     assert.equal(plain.view.getUint32(16, true) >>> 30, 0);
     assert.equal(native.view.getUint32(16, true) & 0x3fffffff, plain.view.getUint32(16, true));
     assert.equal(native.view.getUint32(16, true) >>> 30, 3);
-    assert.throws(() => new VertexBuffer(1, 20, "actor").addVertex(...args, undefined, 0, false, false, false, 0, 0, 16), /depth priority/);
+    assert.throws(() => new VertexBuffer(1, NATIVE_ACTOR_VERTEX_STRIDE, "actor").addVertex(...args, undefined, 0, false, false, false, 0, 0, 16), /depth priority/);
 });
 
 function productionDepth(source: string): (clipZ: number, viewZ: number, priority: number, projectionTranslation: number) => number {

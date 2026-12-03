@@ -21,7 +21,7 @@ import { TextureLoader } from "../../rs/texture/TextureLoader";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
 import { SceneBuffer } from "../buffer/SceneBuffer";
 import type { HdOptions } from "../../game/plugins/hd/HdConfig";
-import { ACTOR_VERTEX_STRIDE, buildActorNormalData, type ActorNormalData } from "../buffer/ActorNormals";
+import { actorVertexStride, buildActorNormalData, type ActorNormalData, type ActorVertexStride } from "../buffer/ActorNormals";
 import { packedActorBounds, type ActorBounds } from "../ActorVisibility";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { hdAuthoredFaceProfileIndex } from "../../game/plugins/hd/HdFaceOverrides";
@@ -37,6 +37,7 @@ export interface DynamicNpcSequenceMeta {
 }
 
 export interface DynamicNpcFrameGeometry {
+    stride: ActorVertexStride;
     key: string;
     npcTypeId: number;
     seqId: number;
@@ -91,8 +92,7 @@ export class DynamicNpcAnimLoader {
         textures: -1, customModels: "", models: -1, revision: -1,
         removeVertexSnapping: false, preserveVanillaNormals: false,
     };
-    private opaqueSceneBuf: SceneBuffer | undefined;
-    private alphaSceneBuf: SceneBuffer | undefined;
+    private readonly sceneBuffers = new Map<ActorVertexStride, SceneBuffer>();
 
     constructor(
         private npcTypeLoader: NpcTypeLoader | undefined,
@@ -104,6 +104,7 @@ export class DynamicNpcAnimLoader {
         private varManager: VarManager | undefined,
         existingModelLoader?: NpcModelLoader,
         private readonly readHdGeometryOptions?: () => Partial<Pick<HdOptions, "removeVertexSnapping" | "preserveVanillaNormals">> | undefined,
+        readonly hdpsMountIdentity?: string,
     ) {
         this.npcModelLoader = existingModelLoader;
         this.initLoader();
@@ -135,6 +136,8 @@ export class DynamicNpcAnimLoader {
         this.clear();
         this.textureIdIndexMap = map;
     }
+
+    actorVertexStride(model: Model): ActorVertexStride { return actorVertexStride(model, this.hdpsMountIdentity !== undefined); }
 
     getTextureIdIndexMap(): Map<number, number> | undefined { return this.textureIdIndexMap; }
 
@@ -171,7 +174,8 @@ export class DynamicNpcAnimLoader {
         inputs.revision = this.revision;
         inputs.removeVertexSnapping = removeVertexSnapping;
         inputs.preserveVanillaNormals = preserveVanillaNormals;
-        this.contextKey = `${this.revision}:${content}${removeVertexSnapping ? ":precise" : ""}${this.normalKey}`;
+        this.contextKey = `${this.revision}:${content}${removeVertexSnapping ? ":precise" : ""}${this.normalKey}` +
+            (this.hdpsMountIdentity ? `:hdps:${this.hdpsMountIdentity}` : "");
         return this.contextKey;
     }
 
@@ -436,10 +440,12 @@ export class DynamicNpcAnimLoader {
     ): DynamicNpcFrameGeometry {
         const actorNormals = buildActorNormalData(model, this.npcModelLoader?.modelCache.get(npcTypeId) ?? model,
             this.contextInputs.preserveVanillaNormals);
-        const opaque = this.buildGeometry(model, false, actorNormals, npcTypeId, faceProfile);
-        const alpha = this.buildGeometry(model, true, actorNormals, npcTypeId, faceProfile);
+        const stride = this.actorVertexStride(model);
+        const opaque = this.buildGeometry(model, false, actorNormals, npcTypeId, stride, faceProfile);
+        const alpha = this.buildGeometry(model, true, actorNormals, npcTypeId, stride, faceProfile);
         const entry: DynamicNpcFrameGeometry = {
             key,
+            stride,
             npcTypeId,
             seqId,
             frameId,
@@ -449,7 +455,7 @@ export class DynamicNpcAnimLoader {
             opaqueIndices: opaque.indices,
             alphaVertices: alpha.vertices,
             alphaIndices: alpha.indices,
-            bounds: packedActorBounds(opaque.vertices, alpha.vertices),
+            bounds: packedActorBounds(opaque.vertices, alpha.vertices, stride),
             approxBytes:
                 opaque.vertices.byteLength +
                 opaque.indices.byteLength +
@@ -472,8 +478,7 @@ export class DynamicNpcAnimLoader {
         this.evictedGeometryKeys.clear();
         this.geometryTypes.clear();
         this.geometryTypeCache = new WeakMap();
-        this.opaqueSceneBuf = undefined;
-        this.alphaSceneBuf = undefined;
+        this.sceneBuffers.clear();
     }
 
     getStats(): {
@@ -566,6 +571,7 @@ export class DynamicNpcAnimLoader {
         transparent: boolean,
         actorNormals: ActorNormalData,
         npcTypeId: number,
+        stride: ActorVertexStride,
         faceProfile?: number,
     ): { vertices: Uint8Array; indices: Int32Array } {
         if (!this.textureLoader || !this.textureIdIndexMap) {
@@ -575,19 +581,15 @@ export class DynamicNpcAnimLoader {
             };
         }
 
-        let sceneBuf = transparent ? this.alphaSceneBuf : this.opaqueSceneBuf;
+        let sceneBuf = this.sceneBuffers.get(stride);
         if (!sceneBuf) {
-            sceneBuf = new SceneBuffer(
+            sceneBuf = SceneBuffer.forActors(
                 this.textureLoader,
                 this.textureIdIndexMap,
                 Math.max(16, (model.verticesCount | 0) + 16),
-                true,
+                stride,
             );
-            if (transparent) {
-                this.alphaSceneBuf = sceneBuf;
-            } else {
-                this.opaqueSceneBuf = sceneBuf;
-            }
+            this.sceneBuffers.set(stride, sceneBuf);
         }
 
         this.resetSceneBuf(sceneBuf);
@@ -597,7 +599,7 @@ export class DynamicNpcAnimLoader {
             vertices: new Uint8Array(sceneBuf.vertexBuf.byteArray()),
             indices: new Int32Array(sceneBuf.indices),
         };
-        prepareTriangleCorners(geometry, ACTOR_VERTEX_STRIDE);
+        prepareTriangleCorners(geometry, stride);
         return geometry;
     }
 

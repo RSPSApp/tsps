@@ -27,9 +27,10 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 19: native cutouts write depth and authored paint preserves below-floor openings.
  * 20: preserve shaped openings and store compact-cache face provenance.
  * 34: use separate stock and HDPS world vertex layouts.
- * 35: distinguish stock, 117 HD and HDPS world layouts and store both actor formats in a single vertex.
+ * 35: distinguish stock, 117 HD and HDPS world layouts and store native words in every actor vertex.
+ * 36: store each NPC buffer stride and key native squares by the cache mount identity.
  */
-export const CACHE_FORMAT = 35;
+export const CACHE_FORMAT = 36;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -113,7 +114,7 @@ export function fnv(text: string): string {
 
 /** "<cache identity>|<hash of every input that changes the output>". */
 export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: string, definitionArchiveKey = "",
-    visualAssetKey = "", nativeWorldLighting = false): string {
+    visualAssetKey = "", hdpsMountIdentity = ""): string {
     const prefix = `${info.game}/${info.environment}/${info.name}/${info.revision}/${info.timestamp}/${info.size}/v${CACHE_FORMAT}`;
     const fields = [
         input.mapX,
@@ -128,7 +129,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),
         ...(visualAssetKey ? [`visualAssets:${visualAssetKey}`] : []),
-        ...(nativeWorldLighting ? ["hdpsWorldLighting"] : []),
+        ...(hdpsMountIdentity ? [`hdpsMount:${hdpsMountIdentity}`] : []),
         ...(input.titleScenery ? ["titleScenery"] : []),
         ...(input.sceneryDecorations ? ["sceneryDecorations"] : []),
         // Only when on, so squares cached before this option keep their keys.

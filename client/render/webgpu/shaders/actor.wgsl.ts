@@ -487,9 +487,6 @@ fn actorFogAmount(localPos: vec4<f32>) -> f32 {
 
 type ActorKind = "npc" | "gfx" | "player" | "projectile";
 
-/** Actor geometry carries normal/base HSL and fractional position words. */
-const WIDE_KINDS: ReadonlySet<ActorKind> = new Set(["npc", "player", "gfx", "projectile"]);
-
 /**
  * WGSL statements that decode and place one actor vertex. Defines `vertex`, `actorRotation`,
  * `actorHslOverride`, `poseLinear`, `localPos`, `viewPos` and `clipPosition` (the scene pass's
@@ -515,8 +512,7 @@ function placement(kind: ActorKind): string {
         : "vec4<f32>(vertex.pos, 1.0)";
     // player.vert.glsl: GPU-posed vertices are moved by their label's pose matrix, whose
     // rotation also turns their rest-pose normals (poseLinear).
-    const fraction = WIDE_KINDS.has(kind)
-        ? `vertex.pos += vec3<f32>(f32(a_positionFraction & 1023u), -f32((a_positionFraction >> 10u) & 1023u), f32((a_positionFraction >> 20u) & 1023u)) / 1024.0;` : "";
+    const fraction = `vertex.pos += vec3<f32>(f32(a_positionFraction & 1023u), -f32((a_positionFraction >> 10u) & 1023u), f32((a_positionFraction >> 20u) & 1023u)) / 1024.0;`;
     const pose = (player || kind === "npc")
         ? `
     var vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, scene.u_brightness, actorHslOverride);
@@ -592,19 +588,26 @@ ${info}${pose}
     let unlayeredDepthViewPos = ${sinks ? floorView("viewPos") : "viewPos"};${clip}`;
 }
 
-function vertexParams(kind: ActorKind, ext?: WebGPUSceneShaders): string {
-    const wide = WIDE_KINDS.has(kind);
-    const fraction = wide ? ", @location(3) a_positionFraction: u32, @location(4) a_nativeNormal: u32, @location(5) a_nativeAmbientFlags: u32" : "";
+function vertexParams(kind: ActorKind, native: boolean, ext?: WebGPUSceneShaders): string {
+    const nativeInputs = native ? ", @location(4) a_nativeNormal: u32, @location(5) a_nativeAmbientFlags: u32" : "";
     const pose = kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : "";
     const material = ext?.actor.materialAttribute ? ", @location(7) a_hdMaterial: u32" : "";
-    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${fraction}${pose}${material}`;
+    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec4<u32>, @location(3) a_positionFraction: u32${nativeInputs}${pose}${material}`;
 }
 
-function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
+function actorLayoutWgsl(native: boolean): string {
+    return `
+    let nativeActorLayout = ${native};
+    ${native ? "" : "let a_nativeNormal = 0u; let a_nativeAmbientFlags = 0u;"}
+    let actorFaceFlags = ${native ? "a_nativeAmbientFlags" : "a_positionFraction"};
+`;
+}
+
+function sceneVertexEntry(kind: ActorKind, native: boolean, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${placement(kind)}
-    let extraWord = ${WIDE_KINDS.has(kind) ? "a_vertex.w" : "0u"};
+fn vs_${kind}(${vertexParams(kind, native, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${actorLayoutWgsl(native)}${placement(kind)}
+    let extraWord = a_vertex.w;
 
     var out: ActorVertexOutput;
     out.position = clipPosition;
@@ -621,10 +624,10 @@ ${ext?.actor.vertex ?? ""}
 `;
 }
 
-function depthVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
+function depthVertexEntry(kind: ActorKind, native: boolean, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}_depth(${vertexParams(kind, ext)}) -> DepthVertexOutput {${placement(kind)}
+fn vs_${kind}_depth(${vertexParams(kind, native, ext)}) -> DepthVertexOutput {${actorLayoutWgsl(native)}${placement(kind)}
     var out: DepthVertexOutput;
     out.position = sceneDepthPosition(viewPos);
     out.v_color = vertex.color;
@@ -764,6 +767,7 @@ export type { ActorKind };
 export interface ActorShaderOptions {
     /** Adds the WebGL actor alpha-program early-discard behaviour. */
     alpha: boolean;
+    native?: boolean;
     /** A scene extension's WGSL slots (../sceneExtension.ts). */
     ext?: WebGPUSceneShaders;
     /** Emits the depth entries instead of the scene ones; needs `ext.depth`. */
@@ -775,6 +779,7 @@ export function createActorShaderModule(
     options: ActorShaderOptions,
 ): GPUShaderModule {
     const ext = options.ext;
+    const native = options.native === true;
     const depth = !!options.depth && !!ext?.depth;
     const outputs = `
 struct ActorVertexOutput {
@@ -799,8 +804,8 @@ ${ext?.actor.depthVaryings ?? ""}
 };
 `;
     const entries = depth
-        ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, ext)).join("") + ext!.depth!(options.alpha)
-        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, ext)).join("");
+        ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, native, ext)).join("") + ext!.depth!(options.alpha)
+        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, native, ext)).join("");
     const code =
         (ext?.actor.declarations ?? "") +
         ACTOR_COMMON_WGSL +

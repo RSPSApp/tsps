@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import fs from "node:fs";
 import { test } from "node:test";
 import { mat4 } from "gl-matrix";
@@ -130,7 +131,7 @@ for (const alpha of [false, true]) test(`resident NPC passes skip CPU rebuilding
 test("partial GPU eviction rebuilds the missing NPC pass", () => {
     const f = fixture(true, 2);
     const first = f.pack();
-    f.cache.getOrCreate("other", new Uint8Array(20), new Int32Array([0]));
+    f.cache.getOrCreate("other", new Uint8Array(ACTOR_VERTEX_STRIDE), new Int32Array([0]), ACTOR_VERTEX_STRIDE);
     f.evictCpu();
     const next = f.pack();
     assert.equal(f.builds(), 2);
@@ -200,12 +201,12 @@ test("unanimated and missing-current NPC frames retain base-geometry fallback", 
 
 test("empty-pass metadata is bounded, touched on lookup, and cleared with GPU resources", () => {
     const f = fixture(false, 2), empty = new Uint8Array(), indices = new Int32Array();
-    f.cache.getOrCreate("a", empty, indices); f.cache.getOrCreate("b", empty, indices);
+    f.cache.getOrCreate("a", empty, indices, ACTOR_VERTEX_STRIDE); f.cache.getOrCreate("b", empty, indices, ACTOR_VERTEX_STRIDE);
     assert.equal(f.cache.get("a"), null);
-    f.cache.getOrCreate("c", empty, indices);
+    f.cache.getOrCreate("c", empty, indices, ACTOR_VERTEX_STRIDE);
     assert.equal(f.cache.get("b"), undefined);
     assert.equal(f.cache.get("a"), null);
-    f.cache.getOrCreate("a", new Uint8Array(20), new Int32Array([0]));
+    f.cache.getOrCreate("a", new Uint8Array(ACTOR_VERTEX_STRIDE), new Int32Array([0]), ACTOR_VERTEX_STRIDE);
     assert.ok(f.cache.get("a"), "a nonempty replacement supersedes an empty entry");
     f.cache.destroy();
     assert.equal(f.cache.get("a"), undefined); assert.equal(f.cache.get("c"), undefined);

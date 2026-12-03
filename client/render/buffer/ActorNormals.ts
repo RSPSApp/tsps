@@ -1,10 +1,24 @@
 import type { Model } from "../../rs/model/Model";
 
 // Actor words retain the shaded vertex, fallback normal and original HSL, and position/depth fractions.
-export const ACTOR_VERTEX_STRIDE = 32;
+export const ACTOR_VERTEX_STRIDE = 24;
+export const NATIVE_ACTOR_VERTEX_STRIDE = 32;
+export type ActorVertexStride = typeof ACTOR_VERTEX_STRIDE | typeof NATIVE_ACTOR_VERTEX_STRIDE;
 export const ACTOR_NATIVE_NORMAL_OFFSET = 20;
 export const ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET = 24;
-export const ACTOR_AUTHORED_MATERIAL_OFFSET = 28;
+export const ACTOR_AUTHORED_MATERIAL_OFFSET = 20;
+export const NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET = 28;
+// A single WebGL program may draw both layouts during a visual asset refresh.
+export const ACTOR_NATIVE_LAYOUT = 1 << 9;
+
+export function actorMaterialOffset(stride: ActorVertexStride): number {
+    return stride === NATIVE_ACTOR_VERTEX_STRIDE ? NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET : ACTOR_AUTHORED_MATERIAL_OFFSET;
+}
+
+export function actorVertexStride(model: Model, hdpsMounted: boolean): ActorVertexStride {
+    return hdpsMounted && (model.nativeLighting?.trackActorPose || model.faceDepthPriorities)
+        ? NATIVE_ACTOR_VERTEX_STRIDE : ACTOR_VERTEX_STRIDE;
+}
 export const ACTOR_NATIVE_LIGHTING_VALID = 1 << 8;
 // Valid octahedral normals use values 1 through 255 in both bytes. Zero means
 // no HD actor material. This code selects the shader's geometric face normal.

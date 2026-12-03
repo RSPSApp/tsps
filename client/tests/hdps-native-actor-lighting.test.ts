@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { mat3, mat4, vec3 } from "gl-matrix";
 import { HDPS_ACTOR_NORMAL_GLSL, HDPS_NORMALS_WGSL } from "../game/plugins/hdps/src/HdpsNormals";
 import { createHdpsProgram, HDPS_SCENE_SHADERS } from "../game/plugins/hdps/src/HdpsShader";
-import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_LAYOUT, NATIVE_ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { SceneBuffer, getModelFaces } from "../render/buffer/SceneBuffer";
 import { LabelPose, LabelRig } from "../render/player/LabelPose";
 import { Model } from "../rs/model/Model";
@@ -50,17 +50,17 @@ function labelMatrix(values: Float32Array, label: number): mat4 {
 test("native actor upload retains flat/smooth corner strength, ambient, valid zero and base fallback", () => {
     const model = actor();
     model.nativeLighting!.normals[1] = packNativeNormal(0, 0, 0);
-    const scene = new SceneBuffer({} as any, new Map(), 6, true);
+    const scene = new SceneBuffer({} as any, new Map(), 6, true, true, false, NATIVE_ACTOR_VERTEX_STRIDE);
     const faces = getModelFaces(model);
     scene.addModel(model, faces, undefined, false);
-    assert.equal(scene.vertexBuf.stride, ACTOR_VERTEX_STRIDE);
+    assert.equal(scene.vertexBuf.stride, NATIVE_ACTOR_VERTEX_STRIDE);
     for (let face = 0; face < faces.length; face++) for (let corner = 0; corner < 3; corner++) {
-        const at = scene.indices[face * 3 + corner] * ACTOR_VERTEX_STRIDE;
+        const at = scene.indices[face * 3 + corner] * NATIVE_ACTOR_VERTEX_STRIDE;
         assert.equal(scene.vertexBuf.view.getUint32(at + 20, true), model.getNativeNormal(faces[face].index, corner));
-        assert.equal(scene.vertexBuf.view.getUint32(at + 24, true), 256 | 89);
+        assert.equal(scene.vertexBuf.view.getUint32(at + 24, true), 256 | 89 | ACTOR_NATIVE_LAYOUT);
         assert.equal(scene.vertexBuf.view.getUint32(at + 12, true) & 65535, 0x3456, "117 retains the raw HSL/oct carrier");
     }
-    close(unpackNativeNormal(scene.vertexBuf.view.getUint32(scene.indices[0] * ACTOR_VERTEX_STRIDE + 20, true)),
+    close(unpackNativeNormal(scene.vertexBuf.view.getUint32(scene.indices[0] * NATIVE_ACTOR_VERTEX_STRIDE + 20, true)),
         [0, 0, 256 * 3 / 1275], "flat source normal");
     const fallback = actor(false);
     fallback.rotate90(); fallback.scale(256, 128, 64);
@@ -69,7 +69,7 @@ test("native actor upload retains flat/smooth corner strength, ambient, valid ze
     baseScene.addModel(fallback, getModelFaces(fallback));
     for (const index of baseScene.indices) {
         assert.equal(baseScene.vertexBuf.view.getUint32(index * ACTOR_VERTEX_STRIDE + 20, true), 0);
-        assert.equal(baseScene.vertexBuf.view.getUint32(index * ACTOR_VERTEX_STRIDE + 24, true), 0);
+        assert.equal(baseScene.vertexBuf.stride, ACTOR_VERTEX_STRIDE);
     }
 });
 
@@ -103,10 +103,10 @@ test("CPU keyframe corner normals follow GPU label matrices under rotation, nonu
         assert.equal(model.getNativeNormal(0, 0), original, "copying a posed actor detaches its normal scratch");
         const merged = Model.merge([model, base], 2);
         for (let corner = 0; corner < 3; corner++) assert.equal(merged.getNativeNormal(0, corner), model.getNativeNormal(0, corner));
-        const packed = new SceneBuffer({} as any, new Map(), 6, true);
+        const packed = new SceneBuffer({} as any, new Map(), 6, true, true, false, NATIVE_ACTOR_VERTEX_STRIDE);
         const faces = getModelFaces(model); packed.addModel(model, faces, undefined, false);
         for (let f = 0; f < faces.length; f++) for (let corner = 0; corner < 3; corner++) {
-            const at = packed.indices[f * 3 + corner] * ACTOR_VERTEX_STRIDE;
+            const at = packed.indices[f * 3 + corner] * NATIVE_ACTOR_VERTEX_STRIDE;
             assert.equal(packed.vertexBuf.view.getUint32(at + 20, true), model.getNativeNormal(faces[f].index, corner), "CPU actor upload uses posed, not rest, native normals");
         }
     }

@@ -5,6 +5,9 @@ import { HD_VOID_FACE_UV_TAG } from "../../game/plugins/hd/HdVoidMaterial";
 import { HD_TZHAAR_FACE_UV_TAG } from "../../game/plugins/hd/HdTzHaarReskin";
 import {
     ACTOR_AUTHORED_MATERIAL_OFFSET,
+    ACTOR_NATIVE_LAYOUT,
+    NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET,
+    NATIVE_ACTOR_VERTEX_STRIDE,
     ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET,
     ACTOR_NATIVE_NORMAL_OFFSET,
     ACTOR_VERTEX_STRIDE,
@@ -79,16 +82,17 @@ export class VertexBuffer extends DataBuffer {
         const isActor = this.layout === "actor";
         const fractions = isActor
             ? fraction(xPos) | (fraction(yPos) << 10) | (fraction(zPos) << 20) : 0;
-        const uncompressedDepth = isActor && depthPriority >= 0;
+        const hasNativeActorLighting = isActor && this.stride === NATIVE_ACTOR_VERTEX_STRIDE;
+        const uncompressedDepth = hasNativeActorLighting && depthPriority >= 0;
         if (uncompressedDepth && (!Number.isInteger(depthPriority) || depthPriority > 15)) throw new Error("Unsupported projection depth priority");
         // The fractional position uses 30 bits. Keep its precision and use the two
         // free bits for the fourth priority bit and projection-depth mode.
         const extraWord = isActor
-            ? fractions | (uncompressedDepth ? 0x80000000 | ((depthPriority & 8) << 27) : 0)
+            ? fractions | (hasNativeActorLighting ? (uncompressedDepth ? 0x80000000 | ((depthPriority & 8) << 27) : 0) : actorFlags)
             : nativeNormal;
         const actorNormalWord = nativeNormal;
-        const actorAmbientWord = nativeAmbientFlags | actorFlags;
-        const hasNativeActorLighting = isActor && this.stride >= ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET + 4;
+        const actorAmbientWord = nativeAmbientFlags | actorFlags | ACTOR_NATIVE_LAYOUT;
+        const actorMaterialOffset = hasNativeActorLighting ? NATIVE_ACTOR_AUTHORED_MATERIAL_OFFSET : ACTOR_AUTHORED_MATERIAL_OFFSET;
         const hasActorMaterial = isActor && this.stride >= ACTOR_VERTEX_STRIDE;
         const hasExtraWord = this.stride >= VertexBuffer.NATIVE_STRIDE;
         const fourthWord = this.stride === VertexBuffer.HD_STRIDE ? authoredMaterial : actorData;
@@ -142,7 +146,7 @@ export class VertexBuffer extends DataBuffer {
                     (!hasExtraWord || this.view.getInt32(at + 16, true) === (extraWord | 0)) &&
                     (!hasNativeActorLighting || (this.view.getInt32(at + ACTOR_NATIVE_NORMAL_OFFSET, true) === (actorNormalWord | 0) &&
                         this.view.getInt32(at + ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true) === (actorAmbientWord | 0))) &&
-                    (!hasActorMaterial || this.view.getInt32(at + ACTOR_AUTHORED_MATERIAL_OFFSET, true) === (authoredMaterial | 0))) {
+                    (!hasActorMaterial || this.view.getInt32(at + actorMaterialOffset, true) === (authoredMaterial | 0))) {
                     return cachedIndex;
                 }
                 // Probe past hash collisions instead of merging different packed vertices.
@@ -162,7 +166,7 @@ export class VertexBuffer extends DataBuffer {
             this.view.setUint32(byteOffset + ACTOR_NATIVE_NORMAL_OFFSET, actorNormalWord, true);
             this.view.setUint32(byteOffset + ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, actorAmbientWord, true);
         }
-        if (hasActorMaterial) this.view.setUint32(byteOffset + ACTOR_AUTHORED_MATERIAL_OFFSET, authoredMaterial, true);
+        if (hasActorMaterial) this.view.setUint32(byteOffset + actorMaterialOffset, authoredMaterial, true);
 
         return this.offset++;
     }

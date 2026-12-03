@@ -182,8 +182,11 @@ Scope is the pass `renderOpaquePass` + `renderTransparentPass` covers for terrai
 - Not in this stage: static per-map NPC frame baking (WebGPU map streaming loads with
   `loadNpcs: false`), instances/world entities, first-person arms, actor frame sounds.
 - Exit met: players, NPCs, GFX and projectiles visible at correct scale and positions under
-  `?renderer=webgpu`, validation-clean. Actors share a 32-byte stride. The native normal, ambient and flags,
-  and 117 HD material and UV words are at offsets 20, 24, and 28.
+  `?renderer=webgpu`, validation-clean. Stock and 117 HD actors use a 24-byte stride, with the
+  authored material and UV at offset 20. With the HDPS cache mounted, meshes that need native
+  lighting or projection-depth priority use 32 bytes. Their native normal, ambient and flags,
+  and authored material and UV are at offsets 20, 24, and 28 respectively. Draws use the layout
+  stored with each mesh.
 
 ### Stage 4 — in-world overlays (done)
 

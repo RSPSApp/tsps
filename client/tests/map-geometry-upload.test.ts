@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { MapGeometryUpload, mapGeometrySources } from "../render/MapGeometryUpload";
 import { WebGPUMapSquare } from "../render/webgpu/WebGPUMapSquare";
 import { WebGPUInstances } from "../render/webgpu/instances";
@@ -73,6 +74,18 @@ test("large map geometry copies across frames in bounded, byte-identical chunks"
     assert.deepEqual((ready.get(d.indices) as any).bytes, new Uint8Array(d.indices.buffer));
     upload.dispose();
     assert.ok(f.buffers.every((b) => !b.released), "published buffers belong to the map");
+});
+
+test("staged NPC uploads keep their own stride when the resident world uses a different layout", () => {
+    const vertices = new Uint8Array(36);
+    const indices = Int32Array.of(0, 1, 2);
+    for (const npcVertexStride of [ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE]) {
+        const npcVertices = new Uint8Array(3 * npcVertexStride);
+        const data = structuredClone({ vertices, indices, npcVertices, npcVertexStride, npcIndices: indices });
+        const sources = mapGeometrySources(data, true);
+        assert.equal(sources.find(source => source.data === data.vertices)?.stride, 12);
+        assert.equal(sources.find(source => source.data === data.npcVertices)?.stride, npcVertexStride);
+    }
 });
 
 test("an expensive upload yields after its current chunk and never exposes unfinished buffers", (t) => {

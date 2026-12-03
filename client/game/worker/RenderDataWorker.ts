@@ -442,7 +442,7 @@ const worker = {
             // Built map squares are kept in IndexedDB; see MapSquareCache for what is keyed.
             const visualAssetKey = workerState.cache.visualAssets?.contentHash;
             const visual = workerState.cache.visualAssets;
-            const hasVisualGeometry = !!(visual && (visual.models.length || visual.sequences.length || visual.textures.length ||
+            const hasVisualGeometry = !!(visual && (visual.nativeActorLighting || visual.models.length || visual.sequences.length || visual.textures.length ||
                 visual.objects?.length || visual.kits?.length || visual.npcs?.length || visual.underlays?.length || visual.overlays?.length));
             // Older local packs without a content identity cannot share base-game geometry.
             const cacheable = dataLoader.__type === "sdMapDataLoader" && isCacheable(sdInput) &&
@@ -460,7 +460,7 @@ const worker = {
                     ? fnv(JSON.stringify([...new Set(squareNpcs.map((npc) => npc.typeId))].sort((a, b) => a - b)))
                     : "";
                 key = cacheKey(workerState.cache.info, sdInput, npcsHash, getDefinitionArchiveKey(), visualAssetKey,
-                    workerState.locModelLoader.nativeWorldLighting);
+                    workerState.cache.pluginCaches?.get("hdps")?.identity);
                 const hit = await readSquare(key);
                 build.check();
                 const varsMatch = !!hit && varReadsMatch(workerState.varManager, hit.reads);

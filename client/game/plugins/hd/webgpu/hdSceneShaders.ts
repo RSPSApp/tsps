@@ -610,7 +610,7 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
     out.v_hdVoidDensity = hdVoidDensity(vertex.textureId, (extraWord & 1u) != 0u,
         vertex.textureId == 0u && (a_vertex.x & 0x600u) == ${HD_VOID_FACE_UV_TAG}u);
     out.v_color = vec4<f32>(hdActorColor(vertex, actorHslOverride, extraWord, a_vertex.xyz), vertex.color.a);
-    if (hd.u_hdEnabled > 0.5 && hdHideModelFace(a_vertex.xyz, a_nativeAmbientFlags, i32(hd.u_hdDirectional.w), false)) {
+    if (hd.u_hdEnabled > 0.5 && hdHideModelFace(a_vertex.xyz, actorFaceFlags, i32(hd.u_hdDirectional.w), false)) {
         out.position = vec4<f32>(0.0);
     }
     out.v_hdPosition = select(vec3<f32>(0.0), (hd.u_hdInverseView * viewPos).xyz, hd.u_hdEnabled > 0.5);
@@ -626,7 +626,7 @@ export function createHdSceneShaders(wireframe = HD_WIREFRAME): WebGPUSceneShade
     out.v_hdAuthoredUv = hdDecodeAuthoredUv(a_hdMaterial);
     out.v_hdAuthoredPosition = (hd.u_hdInverseView * viewPos).xyz;
     out.v_hdAreaDepth = vec3<f32>(0.0, 0.0, -1.0);
-    if (hdHideModelFace(a_vertex.xyz, a_nativeAmbientFlags, i32(hd.u_hdDirectional.w), true)) {
+    if (hdHideModelFace(a_vertex.xyz, actorFaceFlags, i32(hd.u_hdDirectional.w), true)) {
         out.position = vec4<f32>(0.0);
     }
     ${AREA_ACTOR_CLIP}

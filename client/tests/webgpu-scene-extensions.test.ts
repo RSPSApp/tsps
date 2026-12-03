@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import type { WebGPUSceneExtension, WgslSceneSlots } from "../render/webgpu/sceneExtension";
-import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../render/buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, actorMaterialOffset, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET } from "../render/buffer/ActorNormals";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -37,7 +37,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
     const factories = [0, 0];
     const bindingsChanged = [false, false];
     const slots: WgslSceneSlots = {
-        declarations: "", varyings: "", vertex: "", textureSample: "textureColor = vec4<f32>(1.0);",
+        materialAttribute: true, declarations: "", varyings: "", vertex: "", textureSample: "textureColor = vec4<f32>(1.0);",
         animateTexture: "true", palette: "", shade: "",
     };
     const extensions = enabled.map((_, index): WebGPUSceneExtension => ({
@@ -59,6 +59,7 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
     }));
     const client = {
         clientPlugins: manager,
+        loadedCache: { pluginCaches: new Map<string, { identity: string }>() },
         npcEcs: { mutationListeners: new Set() },
         workerPool: { preloadWorldTextures: async () => new Map() },
     };
@@ -72,8 +73,10 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
             const vertices = Array.from(descriptor.vertex.buffers!)[0]!;
             assert.equal(vertices.arrayStride, ACTOR_VERTEX_STRIDE, descriptor.label);
             const attributes = Array.from(vertices.attributes);
-            assert.ok(attributes.some(attribute => attribute.shaderLocation === 4 && attribute.offset === ACTOR_NATIVE_NORMAL_OFFSET && attribute.format === "uint32"));
-            assert.ok(attributes.some(attribute => attribute.shaderLocation === 5 && attribute.offset === ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET && attribute.format === "uint32"));
+            assert.ok(!attributes.some(attribute => attribute.shaderLocation === 4 || attribute.shaderLocation === 5));
+            if (!descriptor.label?.includes(" base")) {
+                assert.ok(attributes.some(attribute => attribute.shaderLocation === 7 && attribute.offset === actorMaterialOffset(ACTOR_VERTEX_STRIDE)));
+            }
         }
         assert.deepEqual(factories, [1, 1], "disabled providers must both be retained for later enablement");
         const baseWorld = world.opaquePipeline;
@@ -190,6 +193,39 @@ test("WebGPU switches complete world and actor providers without rebuilding or c
         assert.equal(world.mapWorldTextureBindGroup, world.worldTextureBindGroup);
         actors.drawOpaque(pass);
         assert.equal(draws.pop(), baseActor, "disabling the renderer returns actors to their base pipeline");
+
+        client.loadedCache.pluginCaches.set("hdps", { identity: "test-pack" });
+        const mounted = new WebGPUActors({ world, device, osrsClient: client, format: "rgba8unorm" });
+        try {
+            const previousBuilds = descriptors.length;
+            await mounted.init();
+            const native = descriptors.slice(previousBuilds).filter(descriptor => descriptor.label?.endsWith(" native"));
+            assert.ok(native.some(descriptor => descriptor.label?.includes("npc depth")));
+            for (const descriptor of native) {
+                const vertices = Array.from(descriptor.vertex.buffers!)[0]!;
+                const attributes = Array.from(vertices.attributes);
+                assert.equal(vertices.arrayStride, NATIVE_ACTOR_VERTEX_STRIDE);
+                assert.ok(attributes.some(attribute => attribute.shaderLocation === 4 && attribute.offset === ACTOR_NATIVE_NORMAL_OFFSET));
+                assert.ok(attributes.some(attribute => attribute.shaderLocation === 5 && attribute.offset === ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET));
+                if (!descriptor.label?.includes(" base")) {
+                    assert.ok(attributes.some(attribute => attribute.shaderLocation === 7 && attribute.offset === actorMaterialOffset(NATIVE_ACTOR_VERTEX_STRIDE)));
+                }
+            }
+            const actorItems = [ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE].map((stride, entry) => ({
+                pipeline: mounted.pipelineFor("npc", false, stride),
+                geometry: { stride, vertices: {}, indices: {}, indexCount: 3, labels: {} }, entry,
+            }));
+            mounted.frameMaps.push({ opaque: actorItems, alpha: [],
+                uniforms: { bindGroupFor: () => ({}), destroy() {} } });
+            enabled[0] = true;
+            world.selectExtension();
+            mounted.drawOpaque(pass);
+            assert.deepEqual(draws.map(draw => draw.descriptor.vertex.buffers[0].arrayStride), [24, 32]);
+            draws.length = 0;
+            pass.setBindGroup(1, world.extensionTextureBindGroup);
+            mounted.drawDepth(pass);
+            assert.deepEqual(draws.map(draw => draw.descriptor.vertex.buffers[0].arrayStride), [24, 32]);
+        } finally { mounted.dispose(); }
     } finally {
         actors.dispose();
         world.destroy();

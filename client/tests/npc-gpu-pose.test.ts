@@ -4,7 +4,7 @@ import { NpcPoseGeometry } from "../render/webgpu/actors/actorNpcs";
 import { DynamicNpcAnimLoader } from "../render/npc/DynamicNpcAnimLoader";
 import { SceneBuffer, getModelFacesFiltered } from "../render/buffer/SceneBuffer";
 import {
-    ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_VERTEX_STRIDE,
+    actorMaterialOffset, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE,
     buildActorNormalData,
 } from "../render/buffer/ActorNormals";
 import { CacheSystem } from "../rs/cache/CacheSystem";
@@ -35,16 +35,19 @@ let checked = 0, largestPositionError = 0, hdEligible = 0;
 const gpuReadbackCases: unknown[] = [];
 const actorWords = ACTOR_VERTEX_STRIDE / Uint32Array.BYTES_PER_ELEMENT;
 
-function comparePose(id: number, sequence: number, frame: number, alpha: number, overlay = -1, overlayFrame = -1) {
+function comparePose(id: number, sequence: number, frame: number, alpha: number, overlay = -1, overlayFrame = -1,
+    poseLoader = loader, poseGeometry = poses) {
     const seq = seqs.load(sequence);
     const next = (frame + 1) % seq.frameIds.length;
     const interpolation = removeVertexSnapping ? undefined
         : { base: { next, alpha }, overlay: overlay < 0 ? undefined : { next: (overlayFrame + 1) % seqs.load(overlay).frameIds.length, alpha: 0.25 } };
     const request: Parameters<DynamicNpcAnimLoader["getFrameGeometry"]> = [id, sequence, frame, overlay, overlayFrame, interpolation];
-    const gpu = poses.resolve(request, false);
+    const gpu = poseGeometry.resolve(request, false);
     if (!gpu) return false; // Unsupported alpha/colour/skeletal frames retain the CPU path.
+    const { stride } = gpu;
+    const actorWords = stride / Uint32Array.BYTES_PER_ELEMENT;
     const type = types.load(id);
-    const cpu = loader.getModelLoader()!.getModel(type, sequence, frame, overlay, overlayFrame, interpolation, removeVertexSnapping)!;
+    const cpu = poseLoader.getModelLoader()!.getModel(type, sequence, frame, overlay, overlayFrame, interpolation, removeVertexSnapping)!;
     for (const transparent of [false, true]) {
         const vertices = transparent ? gpu.alphaVertices : gpu.opaqueVertices;
         const labels = transparent ? gpu.alphaLabels! : gpu.opaqueLabels!;
@@ -60,13 +63,13 @@ function comparePose(id: number, sequence: number, frame: number, alpha: number,
             const encode = (data: ArrayBufferView) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("base64");
             gpuReadbackCases.push({ id, sequence, vertices: encode(vertices), labels: encode(labels),
                 matrices: encode(gpu.matrices!), expected: encode(expected),
-                stride: ACTOR_VERTEX_STRIDE, authoredOffset: ACTOR_AUTHORED_MATERIAL_OFFSET,
+                stride, native: stride === NATIVE_ACTOR_VERTEX_STRIDE, authoredOffset: actorMaterialOffset(stride),
                 nativeNormalOffset: ACTOR_NATIVE_NORMAL_OFFSET, nativeAmbientFlagsOffset: ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET });
         }
-        assert.equal(vertices.byteLength, faces.length * 3 * ACTOR_VERTEX_STRIDE);
+        assert.equal(vertices.byteLength, faces.length * 3 * stride);
         const words = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.byteLength / 4);
-        const reference = new SceneBuffer(textureLoader, textureIds, faces.length * 3, true);
-        const rest = loader.peekBaseModel(id)!;
+        const reference = SceneBuffer.forActors(textureLoader, textureIds, faces.length * 3, stride);
+        const rest = poseLoader.peekBaseModel(id)!;
         reference.addModel(cpu, faces, undefined, false, buildActorNormalData(cpu, rest, false));
         const packed = new Uint32Array(reference.vertexBuf.byteArray().buffer, 0, faces.length * 3 * actorWords);
         for (let face = 0; face < faces.length; face++) {
@@ -96,10 +99,10 @@ function comparePose(id: number, sequence: number, frame: number, alpha: number,
             }
         }
     }
-    const again = poses.resolve(request, false)!;
+    const again = poseGeometry.resolve(request, false)!;
     assert.equal(again.matrices, gpu.matrices, "unchanged poses retain immutable matrices");
     assert.equal(again.opaqueVertices, gpu.opaqueVertices, "all frames reuse one rest mesh");
-    if (poses.resolve(request, true)) hdEligible++;
+    if (poseGeometry.resolve(request, true)) hdEligible++;
     checked++;
     return true;
 }
@@ -206,7 +209,7 @@ let loaded = [frame(0), frame(32)];
 let tinyKey = "rigid", ready = true;
 const tinyClient: any = { textureLoader, seqTypeLoader: { load: () => rigidSeq }, seqFrameLoader: { load: (id: number) => loaded[id] } };
 const shared = loader.getModelLoader()!;
-const tinyLoader: any = { getContextKey: () => "tiny", peekBaseModel: () => model, getModelLoader: () => shared, getGpuPoseSource: () => ready ? ({
+const tinyLoader: any = { actorVertexStride: () => ACTOR_VERTEX_STRIDE, getContextKey: () => "tiny", peekBaseModel: () => model, getModelLoader: () => shared, getGpuPoseSource: () => ready ? ({
     key: tinyKey, baseKey: "rigid", baseModel: model,
     npcType: { widthScale: 128, heightScale: 128 }, frameId: 0, overlayFrameId: 0,
     interpolation: { base: { next: 1, alpha: 0.5 } },
@@ -246,11 +249,21 @@ console.log(`NPC GPU positions: ${checked} poses, maximum error${largestPosition
 // use exact coordinate rows, while their native corner normals follow the GPU label matrices.
 const nativeModels = factory.getModelLoader(), savedNativeLighting = nativeModels.nativeActorLighting;
 nativeModels.nativeActorLighting = true;
-const nativeLoader = new DynamicNpcAnimLoader(types, nativeModels, textureLoader, seqs, frames, factory.getSkeletalSeqLoader(), {} as any);
+const nativeLoader = new DynamicNpcAnimLoader(types, nativeModels, textureLoader, seqs, frames, factory.getSkeletalSeqLoader(),
+    {} as any, undefined, undefined, "native-fixture");
 nativeLoader.setTextureIdIndexMap(textureIds);
 const nativePoses = new NpcVertexPoses({ ...client, clientPlugins: { hdEnabled: () => true } }, nativeLoader, textureIds, 4096);
 let exactPoses = 0, exactVertices = 0;
 try {
+    if (process.env.NPC_GPU_CAPTURE) {
+        const nativeGeometry = new NpcPoseGeometry(client, nativeLoader, textureIds);
+        for (const id of [13, 3106]) {
+            const { idle, walk } = types.load(id).getMovementSeqSet(factory.getBasTypeLoader());
+            for (const sequence of [idle, walk]) {
+                assert.ok(comparePose(id, sequence, 0, 0.5, -1, -1, nativeLoader, nativeGeometry));
+            }
+        }
+    }
     for (const id of [1, 8, 9, 13, 19, 26, 3106, 3110, 388]) {
         const type = types.load(id), movement = type.getMovementSeqSet(factory.getBasTypeLoader());
         for (const sequence of [movement.idle, movement.walk]) {
@@ -263,6 +276,7 @@ try {
                 const posed = nativePoses.resolve(request);
                 if (!posed) continue;
                 const cpu = nativeLoader.getModelLoader()!.getModel(type, sequence, frame)!;
+                assert.equal(posed.rest.stride, NATIVE_ACTOR_VERTEX_STRIDE);
                 assert.ok(posed.positions, "integer keyframes must not silently become fractional matrix poses");
                 for (let v = 0; v < cpu.verticesCount; v++) {
                     assert.deepEqual(Array.from(posed.positions.subarray(v * 4, v * 4 + 3)),
@@ -277,7 +291,7 @@ try {
                     for (let f = 0; f < faces.length; f++) for (let corner = 0; corner < 3; corner++) {
                         const face = faces[f].index, vertex = [cpu.indices1, cpu.indices2, cpu.indices3][corner][face], at = f * 3 + corner;
                         assert.equal(ids[at], vertex, "rest corner identities address the original coordinate row");
-                        const normal = unpackNativeNormal(words[at * actorWords + ACTOR_NATIVE_NORMAL_OFFSET / Uint32Array.BYTES_PER_ELEMENT]);
+                        const normal = unpackNativeNormal(words[at * (NATIVE_ACTOR_VERTEX_STRIDE / 4) + ACTOR_NATIVE_NORMAL_OFFSET / Uint32Array.BYTES_PER_ELEMENT]);
                         const label = labels[at] - 1;
                         if (label >= 0) {
                             const m = posed.matrices, o = label * 12;

@@ -123,7 +123,8 @@ export class NpcVertexPoses {
             const model = Model.copyAnimated(source.baseModel, true, true);
             model.scale(type.widthScale, type.heightScale, type.widthScale);
             const mesh = buildLabelledActorRestMesh(restKey, model, rig, this.client.textureLoader,
-                this.loader.getTextureIdIndexMap() ?? this.textures);
+                this.loader.getTextureIdIndexMap() ?? this.textures,
+                -1, false, model, undefined, this.loader.actorVertexStride(model));
             const opaqueIds = this.vertexIds(model, mesh.opaqueLabels!.length, false);
             const alphaIds = this.vertexIds(model, mesh.alphaLabels!.length, true);
             const bytes = mesh.opaqueVertices.byteLength + mesh.alphaVertices.byteLength + mesh.opaqueIndices.byteLength + mesh.alphaIndices.byteLength +

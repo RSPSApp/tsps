@@ -20,7 +20,7 @@ import { VertexBuffer } from "./VertexBuffer";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
 import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_FACE_NORMAL, ACTOR_NATIVE_LIGHTING_VALID, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
+import { ACTOR_FACE_NORMAL, ACTOR_NATIVE_LIGHTING_VALID, ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData, type ActorVertexStride } from "./ActorNormals";
 import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
 import { hdFaceShadeCorrection, packHdActorFaceFlags, packHdModelColor } from "../../game/plugins/hd/HdModelShading";
 import { HD_VOID_LOC_FLAG, HD_VOID_TEXTURE, hdVoidDenseLoc, hdVoidNpcProfile, hdVoidUntexturedFace } from "../../game/plugins/hd/HdVoidMaterial";
@@ -159,10 +159,20 @@ export class SceneBuffer {
         readonly smoothActor: boolean = false,
         readonly hdMaterials: boolean = smoothActor,
         readonly nativeWorldLighting = false,
+        actorStride: ActorVertexStride = ACTOR_VERTEX_STRIDE,
     ) {
         const worldStride = nativeWorldLighting ? VertexBuffer.NATIVE_STRIDE : hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
-        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride,
+        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? actorStride : worldStride,
             smoothActor ? "actor" : "world");
+    }
+
+    static forActors(
+        textureLoader: TextureLoader,
+        textureIdIndexMap: Map<number, number>,
+        initVertexCount: number,
+        stride: ActorVertexStride,
+    ): SceneBuffer {
+        return new SceneBuffer(textureLoader, textureIdIndexMap, initVertexCount, true, true, false, stride);
     }
 
     createModelInfoTextureData(commands: DrawCommand[]): Uint16Array {
@@ -796,6 +806,7 @@ export class SceneBuffer {
         const verticesZ = model.verticesZ;
         const normalData: ActorNormalData | undefined = actorNormals instanceof Uint16Array ? { smooth: actorNormals } : actorNormals;
         const normals = this.smoothActor ? normalData?.smooth ?? buildActorNormals(model) : undefined;
+        const nativeActorLayout = this.vertexBuf.stride === NATIVE_ACTOR_VERTEX_STRIDE;
         const characterMesh = !!normals && (kind === "npc" || kind === "loc");
         const voidNpc = this.hdMaterials && kind === "npc" ? hdVoidNpcProfile(modelId) : 0;
         const tzHaarProfile = this.hdMaterials && kind === "loc" && !this.smoothActor ? hdTzHaarProfileIndex(modelId) : -1;
@@ -928,14 +939,14 @@ export class SceneBuffer {
             const actorMaterial = textureIndex >= 0 && textureId === HD_VOID_TEXTURE ? Number((voidNpc & 1) !== 0) : baseHsl;
             const nativeLight = !this.smoothActor && this.nativeWorldLighting ? model.nativeLighting : undefined;
             const depthPriority = model.faceDepthPriorities?.[index] ?? -1;
-            const nativeActor = this.smoothActor && (model.nativeLighting?.trackActorPose || depthPriority >= 0);
+            const nativeActor = nativeActorLayout && (model.nativeLighting?.trackActorPose || depthPriority >= 0);
             // World word four keeps compact-cache provenance independently of baked normals.
             const vertexColor = baseHsl | (!this.smoothActor && depthPriority >= 0 ? 0x08000000 : 0);
             const colorWord = vertexColor | ((nativeLight?.ambient[index] ?? 0) << 16);
             const nativeNormalA = nativeActor ? model.getNativeNormal(index, 0) : nativeLight?.normals[index * 3] ?? 0;
             const nativeNormalB = nativeActor ? model.getNativeNormal(index, 1) : nativeLight?.normals[index * 3 + 1] ?? 0;
             const nativeNormalC = nativeActor ? model.getNativeNormal(index, 2) : nativeLight?.normals[index * 3 + 2] ?? 0;
-            const nativeAmbient = (model.nativeLighting?.ambient[index] ?? 0) | ACTOR_NATIVE_LIGHTING_VALID;
+            const nativeAmbient = nativeActor ? (model.nativeLighting?.ambient[index] ?? 0) | ACTOR_NATIVE_LIGHTING_VALID : 0;
 
             const vxa = sceneX + verticesX[fa];
             const vxb = sceneX + verticesX[fb];

@@ -6,6 +6,7 @@
 // Format 8 adds a fourth static vertex word, so old 12-byte buffers cannot be reused.
 // Format 9 corrects optional floor textures whose world UVs exceeded the packed range.
 import assert from "node:assert/strict";
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { CACHE_FORMAT, cacheKey, cachePrefix, readSquare, writeSquare } from "../game/worker/MapSquareCache";
 
 const info: any = { game: "oldschool", environment: "live", name: "c1", revision: 230, timestamp: "t", size: 5 };
@@ -81,6 +82,21 @@ async function main(): Promise<void> {
         "each selected visual variant retains its own persisted geometry");
     assert.notEqual(nativeKey, cacheKey(info, { ...watchtower, titleScenery: true }, "", "", "bundle:models1-textures1-animations1"));
     assert.notEqual(nativeKey, cacheKey(info, { ...watchtower, sceneryDecorations: true }, "", "", "bundle:models1-textures1-animations1"));
+    const npcInput = { ...watchtower, loadNpcs: true };
+    for (const [mount, stride] of [["", ACTOR_VERTEX_STRIDE], ["pack-a", NATIVE_ACTOR_VERTEX_STRIDE],
+        ["pack-b", NATIVE_ACTOR_VERTEX_STRIDE]] as const) {
+        const mountKey = cacheKey(info, npcInput, "npcs", "", "", mount);
+        assert.equal(await readSquare(mountKey), undefined, "a new mount cannot reuse another stride or pack");
+        const npcVertices = new Uint8Array(2 * stride).subarray(stride);
+        npcVertices[0] = stride;
+        await writeSquare(mountKey, { data: { npcVertices, npcVertexStride: stride }, reads: [] } as any);
+        const data = (await readSquare(mountKey))!.data;
+        assert.equal(data.npcVertexStride, stride);
+        assert.equal(data.npcVertices.byteLength, stride);
+        assert.equal(data.npcVertices.buffer.byteLength, stride);
+    }
+    const unmounted = (await readSquare(cacheKey(info, npcInput, "npcs")))!.data;
+    assert.equal(unmounted.npcVertexStride, ACTOR_VERTEX_STRIDE, "unmount restores the compact persisted geometry");
     console.log("map-square-cache-format: ok");
 }
 

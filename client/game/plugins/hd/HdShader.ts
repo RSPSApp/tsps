@@ -1,4 +1,4 @@
-import { FIRST_PACKED_ACTOR_NORMAL } from "../../../render/buffer/ActorNormals";
+import { ACTOR_NATIVE_LAYOUT, FIRST_PACKED_ACTOR_NORMAL } from "../../../render/buffer/ActorNormals";
 import { VertexBuffer } from "../../../render/buffer/VertexBuffer";
 import type { ProgramSource } from "../../../render/shaders/ShaderUtil";
 import { HD_LOC_HIDDEN, HD_LOC_HIDE_EXCEPT_WINTER } from "./HdFaceOverrides";
@@ -223,7 +223,7 @@ layout(location = ${VertexBuffer.AUTHORED_MATERIAL_LOCATION}) in uint a_hdMateri
     v_hdWorldEntity = ${worldEntity};
     if (u_hdShadowPass) gl_Position = u_hdShadowMatrix * vec4(v_hdPosition, 1.0);
     if (u_hdEnabled && v_hdTerrain < 0.5 &&
-        (${terrain ? "hdHideLoc(drawInfo.g) || " : ""}hdHideModelFace(a_vertex.xyz, ${terrain ? "0u" : "a_nativeAmbientFlags"}, u_hdShadingMode, u_hdShadowPass))) {
+        (${terrain ? "hdHideLoc(drawInfo.g) || " : ""}hdHideModelFace(a_vertex.xyz, ${terrain ? "0u" : `((a_nativeAmbientFlags & ${ACTOR_NATIVE_LAYOUT}u) != 0u ? a_nativeAmbientFlags : a_positionFraction)`}, u_hdShadingMode, u_hdShadowPass))) {
         gl_Position = vec4(0.0);
     }
     v_hdAreaPlane = -1.0;

@@ -227,7 +227,7 @@ export class AsyncNpcPoseCache {
         const queued = this.queued.get(key);
         if (queued) { queued.priority = Math.min(queued.priority, priority); queued.touched = now;
             if (owner !== undefined) queued.owners.add(owner); return; }
-        this.queued.set(key, { input: { context: this.context, key, appearance: pose.appearance,
+        this.queued.set(key, { input: { context: this.context, hdpsMountIdentity: this.loader.hdpsMountIdentity, key, appearance: pose.appearance,
             request: pose.request, textures: this.textures, removeVertexSnapping: this.loader.removeVertexSnapping,
             preserveVanillaNormals: this.loader.preserveVanillaNormals }, priority, touched: now, created: now, order: ++this.requestOrder,
             owners: new Set(owner === undefined ? [] : [owner]) });

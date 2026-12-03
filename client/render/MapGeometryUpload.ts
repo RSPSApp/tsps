@@ -16,7 +16,7 @@ export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): Geom
     add(data.loc?.vertices, data.loc?.indices, data.loc?.vertexStride);
     add(data.underwater?.geometry.vertices, data.underwater?.geometry.indices, data.underwater?.geometry.vertexStride);
     add(data.underwater?.background.vertices, data.underwater?.background.indices, data.underwater?.background.vertexStride);
-    if (npcs) add(data.npcVertices, data.npcIndices, ACTOR_VERTEX_STRIDE);
+    if (npcs) add(data.npcVertices, data.npcIndices, data.npcVertexStride ?? ACTOR_VERTEX_STRIDE);
     return sources;
 }
 

@@ -1,5 +1,5 @@
 import { HD_WIREFRAME } from "../../../game/plugins/hd/HdWireframe";
-import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { type ActorVertexStride } from "../../buffer/ActorNormals";
 import { packTriangleCorners } from "../../buffer/TriangleCorners";
 import { Scene } from "../../../rs/scene/Scene";
 import type { SdMapData } from "../../loader/SdMapData";
@@ -295,6 +295,7 @@ export class MapActorUniforms {
 }
 
 export interface GpuGeometry {
+    stride: ActorVertexStride;
     vertices: GPUBuffer;
     indices: GPUBuffer;
     indexCount: number;
@@ -350,6 +351,7 @@ export class ActorGeometryCache {
         key: string,
         vertices: Uint8Array,
         indices: Int32Array,
+        stride: ActorVertexStride,
         labels?: Uint32Array,
     ): GpuGeometry | undefined {
         if (vertices.byteLength === 0 || indices.length === 0) {
@@ -364,9 +366,10 @@ export class ActorGeometryCache {
         if (existing) return existing;
         this.emptyEntries.delete(key);
         if (HD_WIREFRAME) {
-            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE, labels));
+            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, stride, labels));
         }
         const geometry: GpuGeometry = {
+            stride,
             vertices: this.createBuffer(
                 vertices,
                 GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,

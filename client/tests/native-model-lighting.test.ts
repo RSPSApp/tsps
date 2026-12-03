@@ -6,7 +6,7 @@ import { packNativeNormal, unpackNativeNormal } from "../rs/model/NativeModelLig
 import { SceneBuffer, getModelFaces } from "../render/buffer/SceneBuffer";
 import { getModelSignature, ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
-import { ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET,
+import { ACTOR_VERTEX_STRIDE, actorVertexStride, NATIVE_ACTOR_VERTEX_STRIDE, ACTOR_NATIVE_LAYOUT, ACTOR_NATIVE_NORMAL_OFFSET, ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET,
     ACTOR_NATIVE_LIGHTING_VALID } from "../render/buffer/ActorNormals";
 
 function triangle(ambient: number, contrast: number, flat = true, nativeLighting: "world" | "actor" | false = "world"): Model {
@@ -78,15 +78,15 @@ test("static mesh lighting survives copies, merges, vertex reuse and persistent 
 });
 
 test("actor native corner lighting appends to the unchanged position and depth prefix", () => {
-    const baseline = new VertexBuffer(1, 20, "actor"), native = new VertexBuffer(3, ACTOR_VERTEX_STRIDE, "actor");
+    const baseline = new VertexBuffer(1, NATIVE_ACTOR_VERTEX_STRIDE, "actor"), native = new VertexBuffer(3, NATIVE_ACTOR_VERTEX_STRIDE, "actor");
     const args = [1.25, -2.5, 3.75, 1234, 255, 0.5, 0.75, -1, true, 7, true, 0x12345678] as const;
     const normal = packNativeNormal(0.5, -0.25, 1.5), ambient = 89 | ACTOR_NATIVE_LIGHTING_VALID;
     baseline.addVertex(...args, undefined, 0, false, false, false, 0, 0, 11);
     const first = native.addVertex(...args, undefined, 0, false, false, false, 0, normal, 11, ambient);
-    assert.deepEqual(native.byteArray().subarray(0, 20), baseline.byteArray(),
+    assert.deepEqual(native.byteArray().subarray(0, 20), baseline.byteArray().subarray(0, 20),
         "fractional position, source priority and legacy normal/HSL retain every original bit");
     assert.equal(native.view.getUint32(ACTOR_NATIVE_NORMAL_OFFSET, true), normal);
-    assert.equal(native.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), ambient);
+    assert.equal(native.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), ambient | ACTOR_NATIVE_LAYOUT);
     assert.equal(native.addVertex(...args, undefined, 0, false, false, false, 0, normal, 11, ambient), first);
     assert.notEqual(native.addVertex(...args, undefined, 0, false, false, false, 0, packNativeNormal(0, 0, 0), 11, ambient), first,
         "a coincident native corner with a different normal cannot reuse the vertex");
@@ -104,19 +104,19 @@ test("only imported actor corners carry native flags, including a valid zero nor
     original.nativeLighting!.normals.fill(packNativeNormal(0, 0, 0));
     original.nativeLighting!.normals[1] = 0;
     const mixed = Model.merge([original, ordinary], 2);
-    const scene = new SceneBuffer({} as any, new Map(), 6, true);
+    const scene = new SceneBuffer({} as any, new Map(), 6, true, true, false, NATIVE_ACTOR_VERTEX_STRIDE);
     scene.addModel(mixed, getModelFaces(mixed), undefined, false);
-    assert.equal(scene.vertexBuf.stride, ACTOR_VERTEX_STRIDE);
+    assert.equal(scene.vertexBuf.stride, NATIVE_ACTOR_VERTEX_STRIDE);
     for (let i = 0; i < scene.indices.length; i++) {
-        const at = scene.indices[i] * ACTOR_VERTEX_STRIDE;
+        const at = scene.indices[i] * NATIVE_ACTOR_VERTEX_STRIDE;
         const normal = scene.vertexBuf.view.getUint32(at + ACTOR_NATIVE_NORMAL_OFFSET, true);
         const flags = scene.vertexBuf.view.getUint32(at + ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true);
         if (i < 3 && i !== 1) {
-            assert.equal(flags, 89 | ACTOR_NATIVE_LIGHTING_VALID);
+            assert.equal(flags, 89 | ACTOR_NATIVE_LIGHTING_VALID | ACTOR_NATIVE_LAYOUT);
             assert.notEqual(normal, 0);
             assert.deepEqual(unpackNativeNormal(normal), [0, 0, 0]);
         } else {
-            assert.equal(flags, 0, "missing native corners and ordinary meshes retain fallback shading");
+            assert.equal(flags, ACTOR_NATIVE_LAYOUT, "missing native corners and ordinary meshes retain fallback shading");
             assert.equal(normal, 0);
         }
     }
@@ -128,18 +128,21 @@ test("only imported actor corners carry native flags, including a valid zero nor
 test("native actor lighting can follow a stock model's pose without changing priority", () => {
     const stock = triangle(89, 850, true, false);
     const hd = triangle(89, 850, true, "actor");
-    const build = (rest: Model) => {
+    const build = (rest: Model, mounted: boolean) => {
         const posed = Model.copyAnimated(rest, false, true);
         posed.rotate(512);
-        const scene = new SceneBuffer({} as any, new Map(), 3, true);
+        const scene = new SceneBuffer({} as any, new Map(), 3, true, true, false, actorVertexStride(posed, mounted));
         scene.addModel(posed, getModelFaces(posed));
         return scene.vertexBuf;
     };
-    const ordinary = build(stock), native = build(hd);
-    assert.equal(native.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), 89 | ACTOR_NATIVE_LIGHTING_VALID);
+    const ordinary = build(stock, false), native = build(hd, true);
+    assert.equal(ordinary.stride, ACTOR_VERTEX_STRIDE);
+    assert.equal(native.stride, NATIVE_ACTOR_VERTEX_STRIDE);
+    assert.deepEqual(build(hd, false).byteArray(), ordinary.byteArray(), "unmounted assets use compact fallback");
+    assert.deepEqual(build(stock, true).byteArray(), ordinary.byteArray(), "a mount alone does not widen stock meshes");
+    assert.equal(native.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), 89 | ACTOR_NATIVE_LIGHTING_VALID | ACTOR_NATIVE_LAYOUT);
     const [, , restZ] = unpackNativeNormal(hd.getNativeNormal(0, 0));
     const [posedX, posedY, posedZ] = unpackNativeNormal(native.view.getUint32(ACTOR_NATIVE_NORMAL_OFFSET, true));
     assert.deepEqual([posedX, posedY, posedZ], [restZ, 0, 0]);
-    assert.equal(ordinary.view.getUint32(ACTOR_NATIVE_AMBIENT_FLAGS_OFFSET, true), 0);
     assert.deepEqual(native.byteArray().subarray(0, 20), ordinary.byteArray().subarray(0, 20));
 });

@@ -40,7 +40,7 @@ import { DrawRange, NULL_DRAW_RANGE, hdBlendSlotForRoute, newDrawRange } from ".
 import { InteractType } from "../InteractType";
 import { ModelHashBuffer, getModelHash, getModelSignature } from "../buffer/ModelHashBuffer";
 import { SceneChunkCache } from "./SceneChunkCache";
-import { buildActorNormals } from "../buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, NATIVE_ACTOR_VERTEX_STRIDE, actorVertexStride, buildActorNormals, type ActorVertexStride } from "../buffer/ActorNormals";
 import { HD_OBJECT_LIGHTS_BY_ID } from "../../game/plugins/hd/hdObjectLightData";
 import { EXCLUDED_SEQUENCES } from "../../game/plugins/animationsmoothing/exclusions";
 import {
@@ -1434,17 +1434,8 @@ function addNpcStaticFrame(
     npcModelLoader: NpcModelLoader,
     sceneBuf: SceneBuffer,
     npcType: NpcType,
-): AnimationFrames | undefined {
-    let model;
-    try {
-        model = npcModelLoader.getModel(npcType, -1, -1);
-    } catch {
-        return undefined;
-    }
-    if (!model) {
-        return undefined;
-    }
-
+    model: Model,
+): AnimationFrames {
     const normals = buildActorNormals(model, npcModelLoader.modelCache.get(npcType.id) ?? model);
     const frame = sceneBuf.addModelAnimFrame(model, false, normals, false, npcType.id, "npc");
     const alphaFrame = sceneBuf.addModelAnimFrame(model, true, normals, false, npcType.id, "npc");
@@ -1515,12 +1506,15 @@ export function squareNpcInstances(all: NpcInstance[], mapX: number, mapY: numbe
     });
 }
 
-function createNpcRenderBundles(
+function buildNpcGeometry(
     npcModelLoader: NpcModelLoader,
-    basTypeLoader: BasTypeLoader,
-    npcSceneBuf: SceneBuffer,
+    textureLoader: TextureLoader,
+    textureIdIndexMap: Map<number, number>,
     npcInstances: NpcInstance[],
-): NpcRenderBundle[] {
+    baseTileX: number,
+    baseTileY: number,
+    hdpsMounted: boolean,
+) {
     const groupedInstances = new Map<number, NpcInstance[]>();
     for (const instance of npcInstances) {
         const group = groupedInstances.get(instance.typeId);
@@ -1531,19 +1525,33 @@ function createNpcRenderBundles(
         }
     }
 
-    const bundles: NpcRenderBundle[] = [];
-
-    for (const instances of groupedInstances.values()) {
-        const npcType = npcModelLoader.npcTypeLoader.load(instances[0].typeId);
-
-        // Region geometry only needs one always-valid graphical state. Sequence
-        // frames are produced and cached by DynamicNpcAnimLoader at render time.
-        // Baking every idle/walk frame here delays newly streamed NPCs by seconds
-        // and leaves no drawable fallback when an animation frame is malformed.
-        const baseAnim = addNpcStaticFrame(npcModelLoader, npcSceneBuf, npcType);
-        if (!baseAnim) {
-            continue;
+    // Region geometry only needs a static fallback. DynamicNpcAnimLoader supplies animated poses.
+    function* staticModels(): Generator<{ npcType: NpcType; model: Model; instances: NpcInstance[] }> {
+        for (const instances of groupedInstances.values()) {
+            const npcType = npcModelLoader.npcTypeLoader.load(instances[0].typeId);
+            try {
+                const model = npcModelLoader.getModel(npcType, -1, -1);
+                if (model) yield { npcType, model, instances };
+            } catch {
+                // Skip missing or malformed models as before.
+            }
         }
+    }
+
+    let stride: ActorVertexStride = ACTOR_VERTEX_STRIDE;
+    let models: Iterable<{ npcType: NpcType; model: Model; instances: NpcInstance[] }> = staticModels();
+    if (hdpsMounted) {
+        // A map has one NPC vertex buffer. Collect its models before choosing the batch layout.
+        const mountedModels = Array.from(models);
+        if (mountedModels.some(({ model }) => actorVertexStride(model, true) === NATIVE_ACTOR_VERTEX_STRIDE)) {
+            stride = NATIVE_ACTOR_VERTEX_STRIDE;
+        }
+        models = mountedModels;
+    }
+    const npcSceneBuf = SceneBuffer.forActors(textureLoader, textureIdIndexMap, 20000, stride);
+    const bundles: NpcRenderBundle[] = [];
+    for (const { npcType, model, instances } of models) {
+        const baseAnim = addNpcStaticFrame(npcModelLoader, npcSceneBuf, npcType, model);
 
         const template: NpcRenderTemplate = {
             typeId: npcType.id,
@@ -1557,27 +1565,7 @@ function createNpcRenderBundles(
         });
     }
 
-    return bundles;
-}
-
-function buildNpcGeometry(
-    npcModelLoader: NpcModelLoader,
-    basTypeLoader: BasTypeLoader,
-    textureLoader: TextureLoader,
-    textureIdIndexMap: Map<number, number>,
-    npcInstances: NpcInstance[],
-    baseTileX: number,
-    baseTileY: number,
-) {
-    const npcSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, true);
-    const npcRenderBundles = createNpcRenderBundles(
-        npcModelLoader,
-        basTypeLoader,
-        npcSceneBuf,
-        npcInstances,
-    );
-    const npcs = createNpcDatas(npcRenderBundles, baseTileX, baseTileY);
-    return { npcSceneBuf, npcs };
+    return { npcSceneBuf, npcs: createNpcDatas(bundles, baseTileX, baseTileY), stride };
 }
 
 export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMapData | undefined> {
@@ -1631,7 +1619,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const locTypeLoader = state.locTypeLoader;
         const npcTypeLoader = state.npcTypeLoader;
-        const basTypeLoader = state.basTypeLoader;
         const textureLoader = state.textureLoader;
 
         const locModelLoader = state.locModelLoader;
@@ -2018,11 +2005,10 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 });
             }
         }
-        const { npcSceneBuf, npcs } = shouldLoadPartial
-            ? { npcSceneBuf: new SceneBuffer(textureLoader, textureIdIndexMap, 1, true), npcs: [] }
+        const { npcSceneBuf, npcs, stride: npcVertexStride }: ReturnType<typeof buildNpcGeometry> = shouldLoadPartial
+            ? { npcSceneBuf: new SceneBuffer(textureLoader, textureIdIndexMap, 1, true), npcs: [], stride: ACTOR_VERTEX_STRIDE }
             : buildNpcGeometry(
                   npcModelLoader,
-                  basTypeLoader,
                   textureLoader,
                   textureIdIndexMap,
                   npcInstances,
@@ -2032,6 +2018,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                   renderPosY != null
                       ? Math.floor(renderPosY * Scene.MAP_SQUARE_SIZE)
                       : mapY * Scene.MAP_SQUARE_SIZE,
+                  state.cache.pluginCaches?.has("hdps") === true,
               );
 
         // A late animation/NPC miss makes every packed output from this pass disposable.
@@ -2640,6 +2627,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 doorVertices,
                 doorIndices,
                 npcVertices,
+                npcVertexStride,
                 npcIndices,
 
                 modelTextureData,
@@ -2749,7 +2737,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         const textureLoader = state.textureLoader;
         const npcModelLoader = state.npcModelLoader;
-        const basTypeLoader = state.basTypeLoader;
 
         let textureIds = textureLoader.getTextureIds().filter((id) => textureLoader.isSd(id));
         textureIds = textureIds.slice(0, 2047);
@@ -2766,14 +2753,14 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             return npcOwnerMapId(instance) === ownerMapId;
         });
 
-        const { npcSceneBuf, npcs } = buildNpcGeometry(
+        const { npcSceneBuf, npcs, stride } = buildNpcGeometry(
             npcModelLoader,
-            basTypeLoader,
             textureLoader,
             textureIdIndexMap,
             npcInstances,
             renderBaseTile ? renderBaseTile.x | 0 : mapX * Scene.MAP_SQUARE_SIZE,
             renderBaseTile ? renderBaseTile.y | 0 : mapY * Scene.MAP_SQUARE_SIZE,
+            state.cache.pluginCaches?.has("hdps") === true,
         );
 
         const vertices = npcSceneBuf.vertexBuf.byteArray().slice();
@@ -2803,6 +2790,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 mapY,
                 borderSize,
                 npcs,
+                stride,
                 vertices,
                 indices,
                 loadedTextures,

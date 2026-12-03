@@ -23,7 +23,8 @@ Newest first.
 
 - **fixed** (review, after the run below; unit tests only) A player who left the seabed at 32-36
   (a death to the lobster, a teleport) could not dive again: Spencer now asks "Shall we return to
-  the seabed?" and "Let's go." takes them back down. The first-repair and surfacing boxes do
+  the seabed?" and carries on into his full "Talking to Spencer again" section, which hands the
+  gear over again if it was lost; "Let's go." takes them back down. The first-repair and surfacing boxes do
   nothing for a player who has left the seabed, so a teleport in them no longer sets 32 or pulls
   the player onto the Zenith at 38.
 - **fixed** (review; unit tests only) Bethel's sweep hit anyone within a tile of where the player

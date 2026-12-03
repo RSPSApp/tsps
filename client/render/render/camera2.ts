@@ -1,3 +1,4 @@
+import { followPitchFloor } from "../CameraPitchFloor";
 import Denque from "denque";
 import { syncCameraViewportUnitScale } from "./quality";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -326,18 +327,13 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         const zoom =
             (host.osrsClient.zoomWidth - host.osrsClient.zoomHeight) * (v / 100) +
             host.osrsClient.zoomHeight;
-        let camAngleX = camera.getControlPitchAngle();
-        const terrainMinCamAngleX = (host.cameraTerrainPitchPressure | 0) >> 8;
-        if (terrainMinCamAngleX > camAngleX) {
-            camAngleX = terrainMinCamAngleX;
-        }
-        // active pitch-shake also raises the minimum camera angle for orbit distance.
-        if (host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled) {
-            const shakeMinCamAngleX = (host.cameraShakeWaveAmplitude[4] | 0) + 128;
-            if (shakeMinCamAngleX > camAngleX) {
-                camAngleX = shakeMinCamAngleX;
-            }
-        }
+        // Higher ground nearby and an active pitch shake raise the minimum camera angle.
+        const camAngleX = followPitchFloor(
+            camera.getControlPitchAngle(),
+            host.cameraTerrainPitchPressure,
+            host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled
+                ? host.cameraShakeWaveAmplitude[4] : undefined,
+        );
         // OSRS keeps the user-controlled pitch separate from cameraFpPitch. Terrain
         // pressure changes the rendered pitch as well as the orbit calculation so the
         // focal point remains fixed instead of sliding vertically beside hills.

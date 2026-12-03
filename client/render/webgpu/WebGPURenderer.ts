@@ -171,6 +171,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private skyColorOverride = false;
     private sceneHslOverride = new Float32Array([-1, -1, -1, 0]);
     private cameraPosUni = new Float32Array(2);
+    /** Minimum follow-camera pitch times 256 (../CameraPitchFloor). */
+    cameraTerrainPitchPressure = 0;
     readonly playerPosUni = new Float32Array(2);
 
     // Follow-camera state, same fields the WebGL renderer keeps for camera2.updateCameraFollow.
@@ -1478,6 +1480,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.mapsToLoad.clear();
         clearWorldEntities(this);
         this.followCamFocalInitialized = false;
+        this.cameraTerrainPitchPressure = 0;
         this.followCamFocalLastClientCycle = -1;
         this.followCamZoomTarget = 1;
         this.followCamZoom = 1;

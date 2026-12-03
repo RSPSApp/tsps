@@ -1,3 +1,7 @@
+import {
+    followPitchFloor, mapTileVertexHeight, PITCH_PRESSURE_MIN, stepPitchPressure, terrainPitchPressureTarget,
+} from "../CameraPitchFloor";
+import { getTileRenderFlagAt, TILE_FLAG_BRIDGE } from "../../game/scene/TileRenderFlags";
 import { mat4, vec3 } from "gl-matrix";
 
 import { clamp } from "../../common/utils/MathUtil";
@@ -70,9 +74,48 @@ export function getControlledPlayerWorldViewId(renderer: WebGPURenderer): number
 
 /**
  * Port of updateCameraFollow (render/render/camera2.ts), including the world-entity deck
- * projection. Terrain pitch pressure is not modelled. Follow focal smoothing and the orbit
- * are identical so the camera tracks the player the same way WebGL does.
+ * projection. Follow focal smoothing, the terrain pitch floor (../CameraPitchFloor) and the
+ * orbit are the same, so the camera tracks the player the way WebGL does.
  */
+/** Higher ground near the focal point raises the minimum pitch, as on WebGL (camera2.ts). */
+function updateTerrainPitchPressure(
+    renderer: WebGPURenderer, basePlane: number, onWorldEntity: boolean, cycles: number,
+): void {
+    if (cycles <= 0) return;
+    if (onWorldEntity) {
+        // A deck is flat: the pressure only decays, so it doesn't hold the pitch up at sea.
+        if (renderer.cameraTerrainPitchPressure > PITCH_PRESSURE_MIN) {
+            renderer.cameraTerrainPitchPressure =
+                stepPitchPressure(renderer.cameraTerrainPitchPressure, PITCH_PRESSURE_MIN, cycles);
+        }
+        return;
+    }
+    const focalSubX = renderer.followCamFocalXSub;
+    const focalSubZ = renderer.followCamFocalZSub;
+    const focalHeight = sampleActorHeightForWorldTile(
+        renderer.mapManager, focalSubX / 128, focalSubZ / 128, basePlane, BridgePlaneStrategy.RENDER,
+    );
+    if (!focalHeight.valid) return;
+    const target = terrainPitchPressureTarget(
+        Math.round(focalHeight.height * 128), focalSubX >> 7, focalSubZ >> 7, basePlane,
+        {
+            bridgeAbove: (tileX, tileY) =>
+                (getTileRenderFlagAt(renderer.mapManager, 1, tileX, tileY) & TILE_FLAG_BRIDGE) !== 0,
+            tileHeight: (tileX, tileY, plane) => mapTileVertexHeight(renderer.mapManager, tileX, tileY, plane),
+        },
+    );
+    renderer.cameraTerrainPitchPressure = stepPitchPressure(renderer.cameraTerrainPitchPressure, target, cycles);
+}
+
+function pitchFloor(renderer: WebGPURenderer, controlPitch: number): number {
+    return followPitchFloor(
+        controlPitch,
+        renderer.cameraTerrainPitchPressure,
+        renderer.cameraShakeEnabled[4] && !renderer.osrsClient.cameraShakeDisabled
+            ? renderer.cameraShakeWaveAmplitude[4] : undefined,
+    );
+}
+
 export function updateFollowCamera(
     renderer: WebGPURenderer,
     timeSec: number,
@@ -121,6 +164,7 @@ export function updateFollowCamera(
     const targetSubX = px;
     const targetSubZ = py;
 
+    let smoothingCycles = 0;
     if (!renderer.followCamFocalInitialized || renderer.followCamFocalLastClientCycle < 0) {
         renderer.followCamFocalXSub = targetSubX;
         renderer.followCamFocalZSub = targetSubZ;
@@ -132,7 +176,9 @@ export function updateFollowCamera(
             renderer.followCamFocalXSub = targetSubX;
             renderer.followCamFocalZSub = targetSubZ;
             renderer.followCamFocalLastClientCycle = clientCycle;
+            smoothingCycles = 1;
         } else if (cyclesElapsed > 0) {
+            smoothingCycles = cyclesElapsed;
             for (let i = 0; i < cyclesElapsed; i++) {
                 const dxFocal = targetSubX - renderer.followCamFocalXSub;
                 const dzFocal = targetSubZ - renderer.followCamFocalZSub;
@@ -151,6 +197,8 @@ export function updateFollowCamera(
             renderer.followCamFocalLastClientCycle = clientCycle;
         }
     }
+
+    updateTerrainPitchPressure(renderer, basePlane, worldViewId >= 0, smoothingCycles);
 
     const targetX = renderer.followCamFocalXSub / 128;
     const targetZ = renderer.followCamFocalZSub / 128;
@@ -216,7 +264,7 @@ export function updateFollowCamera(
         // the view value written last frame and accumulated separately; the view then lags and
         // coasts after release without scaling the input speed down.
         const rawYaw = camera.yaw;
-        const rawPitch = camera.getControlPitchAngle();
+        const rawPitch = pitchFloor(renderer, camera.getControlPitchAngle());
         const rotEase = 1 - Math.exp(-dtSec * FOLLOW_CAM_ROT_EASE_RATE);
         if (!renderer.followCamCameraFeelInitialized) {
             // First HD frame: start on the raw values, no swoop on login or plugin toggle.
@@ -249,7 +297,7 @@ export function updateFollowCamera(
         renderer.followCamZoomTarget = 1;
         renderer.followCamWheel = 0;
         renderer.followCamCameraFeelInitialized = false;
-        camera.setScenePitchOverride(camera.getControlPitchAngle());
+        camera.setScenePitchOverride(pitchFloor(renderer, camera.getControlPitchAngle()));
     }
 
     const { width: viewportWidth, height: viewportHeight } = renderer.getSceneViewportWidgetRect();
@@ -261,7 +309,7 @@ export function updateFollowCamera(
     const v = clamp(effectiveViewportHeight - 334, 0, 100);
     const zoom =
         (osrsClient.zoomWidth - osrsClient.zoomHeight) * (v / 100) + osrsClient.zoomHeight;
-    const camAngleX = hdCameraFeel ? camera.getScenePitchAngle() : camera.getControlPitchAngle();
+    const camAngleX = hdCameraFeel ? camera.getScenePitchAngle() : pitchFloor(renderer, camera.getControlPitchAngle());
 
     const yawRad = (camera.yaw - 1024) * RS_TO_RADIANS;
     const pitchRad = -camAngleX * RS_TO_RADIANS;

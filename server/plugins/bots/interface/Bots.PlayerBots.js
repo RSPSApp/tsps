@@ -6,6 +6,7 @@ const { matchRoutineIds } = require("../runtime/RoutineCatalog.PlayerBots");
 const { listRoutineDeployments, groupRoutines, defaultRoutineId } = require("../runtime/RoutineDeployments.PlayerBots");
 const { validateRoutineOverrides } = require("../runtime/DeploymentOverrides.PlayerBots");
 const { readAvailablePlans, planMode, planOverrideFields, applyPlanOverrides, savePlan } = require("../runtime/DeploymentPlans.PlayerBots");
+const { canUseAdminBotDeployment } = require("../runtime/DeploymentService.PlayerBots");
 const { createPlanSetup, planSetupView, changePlanCount, changePlanRoutine, launchPlan, currentRow } = require("./PlanSetup.PlayerBots");
 const { ownerSkillOverrides, prompts, parseSetupOverride, overrideValue } = require("./RoutineSetup.PlayerBots");
 const { savedSetupName, nextSetupId, readRoutineSetups, saveRoutineSetup } = require("../runtime/SavedRoutineSetups.PlayerBots");
@@ -108,6 +109,9 @@ function sendSubInterface(player, groupId, title) {
 }
 function openBrowser(player, state, query = "") {
   sendSubInterface(player, GROUP_ID, "Bot deployments");
+  for (const component of BROWSER_BUTTONS.back) {
+    player.getPacketSender().sendInterfaceDisplayState?.(uid(component), !state.fromAdmin);
+  }
   sendBrowserString(player, JSON.stringify(state.rows), BROWSER_COMPONENT.DATA);
   sendBrowserString(player, JSON.stringify({ active: state.activeTab, tabs: state.tabLayouts }), BROWSER_COMPONENT.LAYOUT);
   showBrowserPanel(player, state.selected?.panel);
@@ -188,6 +192,28 @@ function openDeploymentSetup(player, state) {
   renderSetup(player, state);
   setFeedback(player, "Click the count to type a value, or use - and +.");
 }
+function openDeploymentBrowser(player, deps, query, fromAdmin = false) {
+  const state = { deps, fromAdmin, activeTab: ROUTINES_TAB, selected: null, overridePrompt: null };
+  sessions.set(player, state);
+  sendRows(player, state);
+  openBrowser(player, state, query);
+}
+
+function openAdminDeployments(deps, event) {
+  const { player } = event;
+  if (!canUseAdminBotDeployment(deps.api, player)) {
+    event.error = "You do not have permission to deploy bots.";
+    return;
+  }
+  if (!deps.runtime || !deps.brainRegistry) {
+    event.error = "The bot runtime is not ready.";
+    return;
+  }
+  player.getPacketSender().sendInterfaceRemoval();
+  openDeploymentBrowser(player, deps, "", true);
+  event.handled = true;
+}
+
 function openBots({ player, parts = [] }, deps) {
   const mode = parts[1]?.toLowerCase();
   if (Object.hasOwn(ROSTER_MODES, mode)) {
@@ -206,15 +232,12 @@ function openBots({ player, parts = [] }, deps) {
     player.sendMessage("The bot runtime is not ready.");
     return true;
   }
-  const state = { deps, activeTab: ROUTINES_TAB, selected: null, overridePrompt: null };
-  sessions.set(player, state);
-  sendRows(player, state);
-  openBrowser(player, state, parts.slice(1).join(" ").slice(0, 60));
+  openDeploymentBrowser(player, deps, parts.slice(1).join(" ").slice(0, 60));
   return true;
 }
 function clickTab({ player, buttonId }) {
   if (player.getInterfaceId() !== GROUP_ID) return false;
-  const state = sessions.get(player);
+  const state = authorizedSession(player);
   const index = TAB_UIDS.indexOf(buttonId);
   if (!state || index < 0) return false;
   state.activeTab = index;
@@ -226,7 +249,7 @@ function clickTab({ player, buttonId }) {
 }
 function clickRow({ player, slot }) {
   if (player.getInterfaceId() !== GROUP_ID) return false;
-  const state = sessions.get(player);
+  const state = authorizedSession(player);
   if (!state) return true;
   const id = slot | 0;
   if (!state.tabLayouts[state.activeTab].includes(id)) {
@@ -241,21 +264,38 @@ function close(player) {
   player.getPacketSender().sendInterfaceRemoval();
   sessions.delete(player);
 }
+function authorizedSession(player) {
+  const state = sessions.get(player);
+  if (state?.fromAdmin && !canUseAdminBotDeployment(state.deps.api, player)) {
+    close(player);
+    player.sendMessage("You no longer have permission to deploy bots.");
+    return;
+  }
+  return state;
+}
+function returnToAdmin(player, state) {
+  const event = { player, tab: "bots", handled: false };
+  state.deps.api.emitCustomEvent("admin:open", event);
+  if (event.handled) sessions.delete(player);
+  else close(player);
+}
 function matchesButton(components, buttonId, toUid) {
   return components.some(component => toUid(component) === buttonId);
 }
 function clickBrowserButton({ player, buttonId }) {
   if (player.getInterfaceId() !== GROUP_ID) return false;
-  const state = sessions.get(player);
+  const state = authorizedSession(player);
   if (!state) return true;
-  if (matchesButton(BROWSER_BUTTONS.configure, buttonId, uid)) openDeploymentSetup(player, state);
+  if (matchesButton(BROWSER_BUTTONS.back, buttonId, uid)) {
+    if (state.fromAdmin) returnToAdmin(player, state);
+  } else if (matchesButton(BROWSER_BUTTONS.configure, buttonId, uid)) openDeploymentSetup(player, state);
   else if (matchesButton(BROWSER_BUTTONS.deploy, buttonId, uid)) {
     const launcher = state.selected;
     if (launcher) {
       const result = launcher.kind === "plan"
         ? launchPlan(state.deps, createPlanSetup(launcher.plan))
         : launchRoutine(state, launcher.activityId, launcher.saved?.count ?? 1, launcher.saved?.overrides ?? {});
-      finishDeploy(player, result, error => sendBrowserString(player, error, BROWSER_COMPONENT.PANEL_DESCRIPTION));
+      finishDeploy(player, state, result, error => sendBrowserString(player, error, BROWSER_COMPONENT.PANEL_DESCRIPTION));
     } else {
       showBrowserPanel(player);
       player.sendMessage("Select a routine or deployment plan before deploying.");
@@ -263,10 +303,14 @@ function clickBrowserButton({ player, buttonId }) {
   } else return false;
   return true;
 }
+function isCurrentPrompt(player, state, group, token) {
+  return sessions.get(player) === state && state.overridePrompt === token &&
+    player.getInterfaceId() === group && authorizedSession(player) === state;
+}
 function promptSetupInput(player, state, group, label, apply, feedback) {
   const token = state.overridePrompt = {};
   player.setEnteredSyntaxAction({ execute(text) {
-    if (sessions.get(player) !== state || state.overridePrompt !== token || player.getInterfaceId() !== group) return;
+    if (!isCurrentPrompt(player, state, group, token)) return;
     state.overridePrompt = null;
     try { apply(text); }
     catch (error) { feedback(error.message); }
@@ -314,7 +358,7 @@ function editOverride(player, state, field, activity) {
   if (!prompt) return;
   const token = state.overridePrompt = {};
   player.setEnteredSyntaxAction({ execute(text) {
-    if (sessions.get(player) !== state || state.overridePrompt !== token || player.getInterfaceId() !== SETUP_GROUP_ID || state.activityId !== activity.id) return;
+    if (state.activityId !== activity.id || !isCurrentPrompt(player, state, SETUP_GROUP_ID, token)) return;
     state.overridePrompt = null;
     try {
       state.overrides = parseSetupOverride(field.key, text, activity, state.overrides, player, state.deps.api.core);
@@ -336,18 +380,19 @@ function launchRoutine(state, activityId, count, overrides) {
   const tile = validated.location ?? state.activities.get(activityId).setup.location ?? DEFAULT_LOCATION;
   return { ok: true, message: `Spawned ${result.spawned.length}/${result.requested} ${name} bot(s) at ${tile.x}, ${tile.y}, plane ${tile.z}.${suffix}` };
 }
-function finishDeploy(player, result, showError) {
+function finishDeploy(player, state, result, showError) {
   if (!result.ok) {
     showError(result.error);
     player.sendMessage(result.error);
     return;
   }
-  close(player);
+  if (state.fromAdmin) returnToAdmin(player, state);
+  else close(player);
   player.sendMessage(result.message);
 }
 function clickSetupButton({ player, buttonId }) {
   if (player.getInterfaceId() !== SETUP_GROUP_ID) return false;
-  const state = sessions.get(player);
+  const state = authorizedSession(player);
   if (!state) return true;
   state.overridePrompt = null;
   const buttons = SETUP_BUTTONS;
@@ -366,7 +411,7 @@ function clickSetupButton({ player, buttonId }) {
     const field = activity.deploymentOverrides[row];
     if (field) editOverride(player, state, field, activity);
   } else if (is("spawn")) {
-    finishDeploy(player, launchRoutine(state, state.activityId, state.count, state.overrides), error => setFeedback(player, error));
+    finishDeploy(player, state, launchRoutine(state, state.activityId, state.count, state.overrides), error => setFeedback(player, error));
   } else if (is("countMinus") || is("countPlus")) {
     state.count = Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, state.count + (is("countPlus") ? 1 : -1)));
     renderSetup(player, state);
@@ -376,14 +421,14 @@ function clickSetupButton({ player, buttonId }) {
 
 function clickPlanButton({ player, buttonId }) {
   if (player.getInterfaceId() !== PLAN_GROUP_ID) return false;
-  const state = sessions.get(player);
+  const state = authorizedSession(player);
   if (!state?.planSetup) return true;
   state.overridePrompt = null;
   const is = key => matchesButton(PLAN_BUTTONS[key], buttonId, planUid);
   if (is("back")) openBrowser(player, state);
   else if (is("save")) saveConfiguration(player, state, PLAN_GROUP_ID);
   else if (is("deploy")) {
-    finishDeploy(player, launchPlan(state.deps, state.planSetup), error => sendPlanString(player, brief(error, 85), PLAN_COMPONENT.FEEDBACK));
+    finishDeploy(player, state, launchPlan(state.deps, state.planSetup), error => sendPlanString(player, brief(error, 85), PLAN_COMPONENT.FEEDBACK));
   } else {
     const action = planActionsByUid.get(buttonId);
     if (!action) return false;
@@ -412,6 +457,7 @@ function registerBotsInterface({ api, runtime, brainRegistry, storage = { readAv
   api.registerCustomInterface(BROWSER_INTERFACE);
   api.registerCustomInterface(SETUP_INTERFACE);
   api.registerCustomInterface(PLAN_INTERFACE);
+  api.onCustomEvent("admin:bots-open-deployments", openAdminDeployments.bind(null, deps));
   api.onCustomEvent("bots:open-standalone", openStandalone.bind(null, deps));
   api.onInterfaceActionButton(TAB_UIDS, clickTab);
   api.onInterfaceActionButton(rowUids, clickRow);
@@ -422,7 +468,7 @@ function registerBotsInterface({ api, runtime, brainRegistry, storage = { readAv
 
 module.exports = {
   name: "BotRoutinesInterface",
-  description: "Adds the developer-only ::bots routine and deployment plan interface.",
+  description: "Adds routine and deployment plan controls for AdminPanel and ::bots browser.",
   registerBotsInterface,
   _test: { sessions, ownerSkillOverrides },
 };

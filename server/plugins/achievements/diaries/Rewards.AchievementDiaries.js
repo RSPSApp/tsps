@@ -29,6 +29,41 @@ function meetsRequirement(player, requirement) {
   return !skill || player.getSkillManager().getCurrentLevel(skill) >= requirement.level;
 }
 
+function upgradeOwnedRewards(player, diary, tier) {
+  const tierIndex = TIERS.indexOf(tier);
+  if (tierIndex <= 0) return;
+
+  const rewardItemId = diary.tiers[tier].rewardItems[0];
+  const previousItemIds = new Set(TIERS.slice(0, tierIndex)
+    .map((previousTier) => diary.tiers[previousTier].rewardItems[0])
+    .filter((itemId) => itemId !== rewardItemId));
+  const upgrade = (container) => {
+    if (typeof container?.getItems !== "function") return false;
+    let changed = false;
+    for (const item of container.getItems()) {
+      if (item && item.getAmount() > 0 && previousItemIds.has(item.getId())) {
+        item.setId(rewardItemId);
+        changed = true;
+      }
+    }
+    return changed;
+  };
+
+  const inventory = player.getInventory();
+  const equipment = player.getEquipment();
+  const inventoryChanged = upgrade(inventory);
+  const equipmentChanged = upgrade(equipment);
+  let bankChanged = false;
+  const searchTab = pluginApi.core.Bank.BANK_SEARCH_TAB_INDEX;
+  for (const [tab, bank] of player.getBanks().entries()) {
+    if (tab !== searchTab && upgrade(bank)) bankChanged = true;
+  }
+
+  if (inventoryChanged) inventory.refreshItems();
+  if (equipmentChanged) equipment.refreshItems();
+  if (bankChanged && pluginApi.core.Bank.isOpen(player)) player.getBank(0).refreshItems();
+}
+
 function grant(player, diary, tier, generation) {
   const inventory = player.getInventory();
   const items = diary.tiers[tier].rewardItems;
@@ -42,6 +77,7 @@ function grant(player, diary, tier, generation) {
       : "You can no longer claim this reward.");
     return false;
   }
+  upgradeOwnedRewards(player, diary, tier);
   for (const id of items) inventory.adds(id, 1);
   Progress.claimTier(player, diary, tier);
   return true;

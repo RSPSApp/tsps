@@ -279,6 +279,8 @@ test("only the captured quiz model components get native rotate speed", () => {
 
 test("all 14 cases, then Orlando's reward once", () => {
   const world = makeWorld();
+  const tasks = [];
+  world.api.onCustomEvent("league:complete-task", (request) => tasks.push(request.id));
   const player = makePlayer();
   talkToOrlando(world, player, "Sure thing.");
   for (const entry of QUIZ.cases) finishCase(world, player, entry);
@@ -293,6 +295,7 @@ test("all 14 cases, then Orlando's reward once", () => {
   assert.equal(player.texts.at(-1), "Goodbye.");
   assert.equal(player.varbit(ids.rewarded), 1);
   assert.ok(player.messages.includes("You have gained 1000xp in Slayer and Hunter."));
+  assert.deepEqual(tasks, ["complete-the-natural-history-quiz"], "rsprox 1723 t14663");
   // The XP lands on the next tick, once the chat is closed.
   assert.equal(player.experience.size, 0);
   TaskManager.process();

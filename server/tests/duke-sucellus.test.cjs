@@ -203,6 +203,19 @@ test("awakened: an orb at the gate, three poisons to wake 1,697 hitpoints, its o
   assert.ok([...fight.pools.values()].every(pool=>pool.loc.getId()===30032),'acid pool locs');
   assert.ok(h.p.isPoisoned(),'standing in bile poisons');
   assert.equal(fight.orb.y,6451,'the row he is fought from');
+  // rsprox 1000277: a run drips on both tiles; each pool lasts 9 ticks and is not renewed.
+  Hazards.bile(fight);
+  for(const tile of [...fight.pools.keys()])fight.pools.get(tile).until=0;
+  h.step();
+  const [at]=[...fight.pools.keys()].slice(-1),born=fight.pools.get(at).until;
+  const here=h.p.getLocation();
+  h.step();
+  assert.equal(fight.pools.get(at).until,born,'standing on a pool does not renew it');
+  assert.equal(born-s.tick,8,'nine ticks of life, one gone');
+  const before=fight.pools.size;
+  h.p.setLocation(new (require('../dist/game/model/Location').Location)(here.getX()+2,here.getY(),here.getZ()));
+  h.step();
+  assert.equal(fight.pools.size,before+2,'the run step and its middle tile');
   const rules=[],eligible={player:h.p,npc:s.boss,eligible:true};
   h.api.emitCustomEvent('npc-drops:chance',{player:h.p,npc:s.boss,rules});
   h.api.emitCustomEvent('slayer:target-eligible',eligible);

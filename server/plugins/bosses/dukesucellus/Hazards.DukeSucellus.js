@@ -105,6 +105,7 @@ const BILE_LINE = "<col=e00a19>Duke Sucellus covers you in bile. It slowly drips
 /** Awakened: the player drips pools for `bileTicks`. */
 function bile(fight) {
   fight.bileUntil = fight.session.tick + fight.stats.bileTicks;
+  fight.bileFrom = null;
   fight.player.sendMessage(BILE_LINE);
 }
 /**
@@ -125,8 +126,15 @@ function awakened(fight) {
     Common.core.CombatFactory.poisonEntity(s.player, stats.poisonSeverity);
   }
   if (s.tick < fight.bileUntil) {
-    const loc = fight.pools.get(key)?.loc ?? s.place(stats.poolLoc, here);
-    fight.pools.set(key, { until: s.tick + stats.bileTicks, loc });
+    // A run step drips on its middle tile too, and a pool is not renewed (rsprox 1000277).
+    const from = fight.bileFrom ?? here;
+    const middle = [(from[0] + here[0]) >> 1, (from[1] + here[1]) >> 1];
+    const ran = Math.max(Math.abs(here[0] - from[0]), Math.abs(here[1] - from[1])) === 2;
+    for (const tile of ran ? [middle, here] : [here]) {
+      if (!fight.pools.has(tile.join(",")))
+        fight.pools.set(tile.join(","), { until: s.tick + stats.poolTicks, loc: s.place(stats.poolLoc, tile) });
+    }
+    fight.bileFrom = here;
   }
   if (fight.orb) {
     const orb = fight.orb;

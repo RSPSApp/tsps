@@ -291,7 +291,14 @@ test("floor spikes jump the whole span for 24 XP once, never fail at 50+ and ref
   const unlucky = player({ agility: 30, hitpoints: 99, x: 2772, y: 9551 });
   setRandom(() => 0.99);
   stepTrap(unlucky, trapSpanAt(2772, 9551), { x: 2772, y: 9550 });
-  settle();
+  // rsprox 75 13586: the message is on the knock-back's tick, the hit two ticks later.
+  let told, hit;
+  for (let i = 0; i < 12; i++) {
+    TaskManager.process();
+    if (unlucky.messages.includes("You were hit by some floor spikes!")) told ??= i;
+    if (unlucky.hits.length) hit ??= i;
+  }
+  assert.equal(hit - told, 2);
   assert.equal(unlucky.xp, 0);
   assert.equal(unlucky.hits.length, 1);
   // rsprox 75 13586: a miss knocks the player back off the spikes.

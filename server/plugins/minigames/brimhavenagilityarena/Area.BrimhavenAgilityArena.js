@@ -260,10 +260,11 @@ function trapSteps(player, span, outcome, dir) {
     // ponytail: no capture shows a pressure pad failing; same knock-back with its own rocks, no
     // message or hit sound until one does.
     const spikes = span.kind === "FLOOR_SPIKES";
+    // The cues share the knock-back's tick, so they go before the move (which waits a tick).
     steps.push(
-      { move: [...back, z], anim: KNOCKBACK.ANIM, delay: KNOCKBACK.BLADES_DELAY, speed: KNOCKBACK.BLADES_SPEED, ticks: 1 },
       { run: spikes ? animateFloorSpikes : (ctx) => animatePressurePad(ctx, 0) },
       ...(spikes ? [{ msg: { spam: Shared.SPIKES_FAIL_MESSAGE } }, { sound: SPIKES_HIT_SOUND }] : []),
+      { move: [...back, z], anim: KNOCKBACK.ANIM, delay: KNOCKBACK.BLADES_DELAY, speed: KNOCKBACK.BLADES_SPEED, ticks: 1 },
       { wait: 1 },
       { run: () => Shared.hit(player, Shared.trapDamage(player.getHitpoints())) },
     );

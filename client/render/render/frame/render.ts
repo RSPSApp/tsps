@@ -685,7 +685,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(12, host.osrsClient.isNewTextureAnim as any)
             .set(13, host.frameFogHeight as any)
             .set(14, fogBaseHeight as any)
-            .set(15, (smoothBandingEnabled(host.osrsClient.clientPlugins) ? 1 : 0) as any)
+            // Smooth terrain gives a tile's corners different hues, which only the RGB path can blend.
+            .set(15, (host.smoothTerrain || smoothBandingEnabled(host.osrsClient.clientPlugins) ? 1 : 0) as any)
             .update();
         profiler.endPhase();
 

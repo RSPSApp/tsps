@@ -54,7 +54,7 @@ const glslMembers = [...glslBlock.matchAll(/^\s*(?:mat4|vec4|vec2|float) (\w+);/
 assert.equal(glslMembers.at(-1), "u_smoothBanding");
 const bufferMembers = [...read("render/render/init/core.ts").matchAll(/PicoGL\.FLOAT\w*, \/\/ \w+ (\w+);/g)].map((m) => m[1]);
 assert.deepEqual(bufferMembers, glslMembers, "the WebGL uniform buffer has the block's members in order");
-assert.match(read("render/render/frame/render.ts"), /\.set\(15, \(smoothBandingEnabled\(/);
+assert.match(read("render/render/frame/render.ts"), /\.set\(15, \(host\.smoothTerrain \|\| smoothBandingEnabled\(/);
 assert.equal(SCENE_UNIFORM_FLOATS, 72, "69 floats padded to a 16-byte multiple");
 assert.match(read("render/webgpu/WebGPURenderer.ts"), /data\[68\] = smoothBandingEnabled\(/);
 

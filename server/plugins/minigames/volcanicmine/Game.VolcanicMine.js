@@ -199,6 +199,8 @@ class Game {
       Common.api.emitCustomEvent("minigame:points", award);
       player.setAttribute(attribute, Math.min(data.points.balanceCap, (Number(player.getAttribute(attribute)) || 0) + award.points));
       Common.chat(player, [["npc", Common.message("reward")]]);
+      // Recorded (1858 t1047): the task lands with Pete's reward line.
+      Common.api.emitCustomEvent("league:complete-task", { player, id: "complete-a-volcanic-mine-game" });
       this.leaving.delete(player);
     });
   }

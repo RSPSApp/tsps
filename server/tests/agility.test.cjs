@@ -2208,6 +2208,20 @@ test("a floor stack with ageing paused neither ages nor despawns", () => {
   assert.equal(stack.getTick(), 10);
 });
 
+test("agility:lap carries the lap's length in ticks, from its first obstacle (the league's timed laps)", (t) => {
+  const draynor = COURSES.find((course) => course.key === "draynor");
+  const player = createPlayer(3103, 3279, 0);
+  // The clock moves a tick (600 ms) each time it is read: the lap, started at its first obstacle, is a few ticks long.
+  let now = Date.UTC(2025, 0, 1);
+  t.mock.method(Date, "now", () => (now += 600));
+  hooks.events.length = 0;
+  runLap(draynor, player);
+  const lap = hooks.events.filter(({ name }) => name === "agility:lap").at(-1).payload;
+  assert.equal(lap.course, "draynor");
+  assert.equal(typeof lap.ticks, "number", "the lap's start was seen");
+  assert.ok(lap.ticks > 0, `${lap.ticks}`);
+});
+
 test("Grace's Toggle Counter hides the lap count message, and laps still count", () => {
   const draynor = COURSES.find((course) => course.key === "draynor");
   const player = createPlayer(3103, 3279, 0);

@@ -174,14 +174,13 @@ test("brewing consumes the season's fruit and a beer glass, once", () => {
   assert.match(noGlass.messages.at(-1), /beer glass/);
 });
 
-test("Osman takes one glass per hand-in for its Thieving XP", () => {
-  const summer = player({ items: { [10849]: 2 } });
+test("Osman takes every glass carried in one hand-in for their Thieving XP", () => {
+  const summer = player({ items: { [10849]: 2, [WINTER_JUICE]: 1 } });
   assert.equal(plugin._test.talkToSpymaster({ player: summer, npcId: 4286 }), true);
-  assert.equal(xpOf(summer, core.Skill.THIEVING), 3000);
-  assert.equal(summer.inventory.get(10849), 1);
-  assert.equal(plugin._test.talkToSpymaster({ player: summer, npcId: 4286 }), true);
-  assert.equal(xpOf(summer, core.Skill.THIEVING), 6000);
+  assert.equal(xpOf(summer, core.Skill.THIEVING), 6350);
   assert.equal(summer.inventory.get(10849), 0);
+  assert.equal(summer.inventory.get(WINTER_JUICE), 0);
+  assert.match(summer.messages[0], /6350 Thieving experience points/);
   assert.equal(plugin._test.talkToSpymaster({ player: summer, npcId: 4286 }), false, "no juice falls through");
 
   const winter = player({ items: { [WINTER_JUICE]: 1 } });

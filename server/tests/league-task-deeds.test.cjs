@@ -3799,7 +3799,6 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   const f = pactsCharacter(t, [3264, 6076, 0], [7]);
   f.player.setLocation(new core.Location(3264, 6076, 2));
   const use = (objectId) => PM.emitObjectInteraction({ player: f.player, objectId, option: "x", clickType: 1, location: f.player.getLocation(), object: { getId: () => objectId, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
-  f.player.getSkillManager().setMaxLevel(core.Skill.AGILITY, 75);
   for (const spot of [36604, 36605, 36606]) use(spot);
   use(36491);
   assert.ok(!done(f, "find-every-memoriam-crystal"), "three of four");

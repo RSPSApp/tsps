@@ -1,7 +1,6 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
-    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
@@ -254,10 +253,10 @@
     "take-a-carpet-ride-from-pollnivneach-to-sophanem": {"kind": "deed", "event": "magic-carpets:arrived", "where": {"from": "pollnivneach-south", "to": "sophanem"}, "count": 1},
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
-    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "5": {
-    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
     "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
@@ -550,10 +549,13 @@
     "redeem-50-wilderness-agility-tickets": {"kind": "deed", "event": "agility-dispenser:tickets-redeemed", "atLeast": {"count": 50}, "count": 1},
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
-    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "6": {
-    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
+    "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},
+    "travel-between-your-spirit-trees": {"kind": "deed", "event": "spirit-trees:travelled", "where": {"planted": true, "fromPlanted": true}, "count": 1},
+    "inferior-demonslaying": {"kind": "kill-any-with", "spells": ["inferior demonbane"], "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
     "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
     "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
@@ -845,6 +847,7 @@
     "buy-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
     "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
     "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
-    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1}
+    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
+    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   }
 }

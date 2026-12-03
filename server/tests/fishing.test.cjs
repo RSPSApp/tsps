@@ -383,6 +383,7 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
       getForceMovement: () => null,
       setForceMovement() {},
       getCombat: () => ({ reset() {} }),
+      getDialogueManager: () => ({ startDialogues: (chain) => { for (const entry of chain.getDialogues().values()) log.messages.push(entry.getText()); } }),
       getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
       getPacketSender: () => ({ sendObjectRemoval: () => log.removed++, sendObject() {}, sendTypedMessage: (type, message) => log.messages.push(message) }),
       moveTo: (to) => { log.moved = to; },
@@ -397,7 +398,7 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
   assert.equal(core.ObjectIdentifiers.DOOR_422, 20925);
   const tooLow = visitor(67, Guild.OUTSIDE);
   assert.equal(knock(tooLow).handled, true);
-  assert.equal(tooLow.messages[0], "You need a Fishing level of 68 to enter the Fishing Guild.");
+  assert.deepEqual(tooLow.messages, ["Hello, only the top fishers are allowed in here. You need a fishing level of 68 to enter."]);
   assert.equal(tooLow.removed, 0);
   const boosted = visitor(68, Guild.OUTSIDE);
   knock(boosted);

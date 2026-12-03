@@ -252,6 +252,7 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "5": {
+    "steal-a-blessed-bone-statuette": {"kind": "deed", "event": "house-robbery:statuette", "count": 1},
     "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
     "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
     "harvest-an-irit-leaf": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "IRIT"}, "count": 1},

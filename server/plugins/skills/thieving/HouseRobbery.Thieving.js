@@ -543,22 +543,33 @@ function steal(player, visit, count, xp, line = true) {
 }
 
 /**
- * "You find something extra valuable: X" (rsprox 1104 t11256, 1105 t10764 and t11058: a sapphire
- * necklace, a gold ring, a blessed bone statuette). ponytail: 1 in 84 (3 of those recordings' 252
- * finds), an equal third each, the three statuettes alike; the other jewellery is not rolled.
- * "house-robbery:statuette" { player, itemId }.
+ * Wiki (Stealing valuables: chest, wardrobe and jewellery case): the extra valuable, per 6,250 a
+ * successful search. rsprox 1104/1105 play found_gem (2655) with the find.
  */
-const EXTRA_CHANCE = 1 / 84;
+const EXTRA_ROLL = 6250;
+const FOUND_GEM = 2655;
 const STATUETTES = [29338, 29340, 29342];
-const EXTRAS = [[1635, "Gold ring"], [1656, "Sapphire necklace"], [null, "Blessed bone statuette"]];
+const EXTRAS = [
+  ...STATUETTES.map((id) => [id, 12]),
+  ...[1654, 1692, 1635, 1696, 1694].map((id) => [id, 10]), // gold necklace, amulet, ring; emerald, sapphire amulet
+  [1658, 9], [1656, 9], // emerald, sapphire necklace
+  [1698, 5], [1660, 5], // ruby amulet, necklace
+  [1700, 3], // diamond amulet
+  [1641, 2], [1639, 2], [1637, 2], // ruby, emerald, sapphire ring
+  [1643, 1], [1662, 1], // diamond ring, necklace
+];
 
 function extraValuable(player, rng = Math.random) {
-  if (rng() >= EXTRA_CHANCE || player.getInventory().getFreeSlots() <= 0) return;
-  const [id, name] = pick(EXTRAS, rng);
-  const itemId = id ?? pick(STATUETTES, rng);
+  let roll = rng() * EXTRA_ROLL;
+  const found = EXTRAS.find(([, weight]) => (roll -= weight) < 0);
+  if (!found || player.getInventory().getFreeSlots() <= 0) return;
+  const [itemId] = found;
+  const statuette = STATUETTES.includes(itemId);
+  const name = statuette ? "Blessed bone statuette" : core.ItemDefinition.forId(itemId).getName();
   player.getInventory().adds(itemId, 1);
   player.sendMessage(`<col=229628>You find something extra valuable: ${name}`);
-  if (id === null) pluginApi.emitCustomEvent("house-robbery:statuette", { player, itemId });
+  synth(player, FOUND_GEM);
+  if (statuette) pluginApi.emitCustomEvent("house-robbery:statuette", { player, itemId });
 }
 
 /** Every 3 ticks: one roll off the object, the animation again, and a valuable on a success. */

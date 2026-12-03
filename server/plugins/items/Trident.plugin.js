@@ -409,6 +409,29 @@ function fillCharges(event) {
   recipeForTridentId(event.item?.getId?.())?.staff.fillCharges(event);
 }
 
+/**
+ * Wiki (Trident of the seas (e), Transcript:Lieve McCracken): 10 kraken tentacles and an uncharged
+ * trident make the enhanced one. ponytail: all ten at once; Lieve's tentacle storage is not kept.
+ * "trident:enhanced" { player } on success.
+ */
+const LIEVE = 7412;
+const TENTACLES = 10;
+function enhance(event) {
+  const { player, npcId, itemId } = event;
+  if (event.handled || npcId !== LIEVE || itemId !== core.ItemIdentifiers.UNCHARGED_TRIDENT) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (inventory.getAmount(core.ItemIdentifiers.KRAKEN_TENTACLE) < TENTACLES) {
+    player.sendMessage(`Lieve McCracken wants ${TENTACLES} kraken tentacles for that.`);
+    return;
+  }
+  inventory.deleteNumber(core.ItemIdentifiers.KRAKEN_TENTACLE, TENTACLES);
+  inventory.deleteNumber(core.ItemIdentifiers.UNCHARGED_TRIDENT, 1);
+  inventory.adds(core.ItemIdentifiers.UNCHARGED_TRIDENT_E_, 1);
+  player.sendMessage("Lieve McCracken enhances your trident.");
+  api.emitCustomEvent("trident:enhanced", { player });
+}
+
 module.exports = {
   name: "Trident",
   description: "Adds the tridents of the seas and the swamp, with charging, uncharging, powered-staff casting and the swamp trident's chance to venom.",
@@ -434,6 +457,7 @@ module.exports = {
   },
   register(pluginApi) {
     initialize(pluginApi);
+    pluginApi.onItemOnNpc(enhance);
     pluginApi.onItemOnItem(chargeWithResources, { noted: false });
     for (const name of [
       "Trident of the Seas", "Trident of the Seas (full)", "Trident of the Seas (o)", "Trident of the Seas (full) (o)",

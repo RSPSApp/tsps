@@ -3631,3 +3631,42 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a 6:30 Sepulchre", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
+  emit("agility-dispenser:tickets-redeemed", { count: 49 });
+  assert.ok(!done(f, "redeem-50-wilderness-agility-tickets"));
+  emit("agility-dispenser:tickets-redeemed", { count: 50 });
+  assert.ok(done(f, "redeem-50-wilderness-agility-tickets"), `${f.messages}`);
+  for (const tool of ["Hallowed grapple", "Hallowed focus", "Hallowed symbol"]) emit("collection-log:obtain", { itemId: item(tool), amount: 1 });
+  assert.ok(!done(f, "obtain-every-hallowed-tool"));
+  emit("collection-log:obtain", { itemId: item("Hallowed hammer"), amount: 1 });
+  assert.ok(done(f, "obtain-every-hallowed-tool"));
+  emit("league:area-unlocked", { league: 6, area: 5 });
+  assert.ok(done(f, "smuggle-some-rum"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 651 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 650 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+});
+
+test("Lieve McCracken enhances an uncharged trident for ten tentacles", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  const inventory = f.player.getInventory();
+  const use = () => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TRIDENT), itemId: I.UNCHARGED_TRIDENT, npcId: 7412, slot: 0, handled: false });
+  inventory.adds(I.UNCHARGED_TRIDENT, 1);
+  for (let i = 0; i < 9; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+  use();
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 0, "nine are not enough");
+  inventory.adds(I.KRAKEN_TENTACLE, 1);
+  use();
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 1);
+  assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE), 0);
+  assert.ok(done(f, "enhance-a-trident-of-the-seas"), `${f.messages}`);
+});

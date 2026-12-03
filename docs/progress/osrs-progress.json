@@ -18279,7 +18279,8 @@
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PathOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ThePathOfGlouphrie.plugin.js exists. Model the file on DragonSlayer.plugin.js and GoblinDiplomacy.plugin.js.",
             "Transcript page \"The Path of Glouphrie\" is present in server/data/definitions/npc-dialogues.json (34 variants, first \"the-king-s-little-dumpling-talking-to-king-bolren\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
-            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp)."
+            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
+            "2026-12-02: Added Hazelmere recovery for missing, unspent lamps and persisted which lamps were rubbed so XP lamps cannot be reissued after use. Checked reward conditions against the OSRS Wiki and RSProx capture 1694. No new native playthrough was run; optional warped tortoises and ambient spawns in the other Poison Waste chambers remain outside the mandatory quest route."
           ],
           "taskDetails": [
             {

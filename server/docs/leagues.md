@@ -2168,6 +2168,14 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - `desert-quarry:claimed` { player, amount } on Drew's claim, `atLeast` 500 in one claim (the Raging Echoes
     Wiki row: "All buckets of sand must be claimed in one go"); `waterskins:cactus-cut` { player } on every cut
     (Ours: watered or not); `zulrah:unique-dismantled` { player, itemId } on the blowpipe's Dismantle.
+- **Fossil Island and Tears of Guthix deeds** (Leagues IV and V), from their content's events:
+  `woodcutting:success` now carries `itemId` (the yield), so "Chop a Sulliuscep Cap" is a `deed` with
+  `items` ["Sulliuscep cap"] (rsprox 1843 tick 10833, the cap lands with the mushroom line);
+  `birdhouse:placed` { player, itemId } when a birdhouse is set up (Yew, Magic: 1835 tick 7139);
+  `birdhouse:emptied` { player } for a filled one dismantled for its catch, counted to 20 (1851 tick 18056;
+  Ours: the plain "Dismantle my trap" of an empty house is no filled one); `strange-machine:fed` { player, itemId }
+  as an enriched bone is consumed (1862 tick 9263); `tears-of-guthix:drank` { player } as the drink starts with
+  tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
     number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6").

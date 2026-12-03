@@ -2810,6 +2810,9 @@ test("batch 2: hunter catches, area produce, snelms, ammo, stall thefts and shoo
   at(2550, 2910); // the Feldip Hills
   hunt("Spined larupia");
   assert.ok(done(f, "trap-a-spined-larupia-in-the-feldip-hills"), `Kandarin at ${player.getLocation()}`);
+  at(1634, 3661); // the Kourend Castle courtyard stalls: Kourend, but not Hosidius
+  PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Golovanova fruit top") });
+  assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "the castle courtyard");
   at(1750, 3600); // Hosidius
   PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Cooking apple") });
   assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "an apple");
@@ -3747,6 +3750,7 @@ test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 128
   };
   assert.ok(!(await drinkAt([1500, 5608, 0])), "not in the valley");
   assert.ok(await drinkAt([1368, 3317, 0]), "on the recorded tile");
+  assert.ok(!(await drinkAt([1380, 3352, 0])), "not in Auburnvale (the Wiki's task note)");
 });
 
 test("places: exactly 14 Prayer restored in Hosidius, steel smithed at Kourend Castle", (t) => {

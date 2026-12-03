@@ -22,7 +22,7 @@ test("117 HD packs authored animation displacement without changing scenery pick
     assert.equal(hdWindFlags(1162) & 7, 1); // Bullrushes.
     assert.equal(hdWindFlags(205), 0); // Lamp.
 
-    const scene = new SceneBuffer({} as any, new Map(), 3);
+    const scene = new SceneBuffer({} as any, new Map(), 3, false, true);
     for (const [x, y, z] of [[0, 0, 0], [8, -256, 16], [-8, 0, -16]]) {
         scene.indices.push(scene.vertexBuf.addVertex(x, y, z, 0, 255, 0, 0, -1));
     }

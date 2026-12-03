@@ -304,7 +304,7 @@ test("scoped animated multilocs use the selected variant and render center in bo
     vars.setVarbit(598, 2);
     const setup = spiritTreeScene(loader, info, [1103, 1103, 1103, -1], 1293, false);
     const { SceneBuffer } = require("../render/buffer/SceneBuffer");
-    const buffer: SceneBufferType = new SceneBuffer(loader.textureLoader, new Map(), 4096);
+    const buffer: SceneBufferType = new SceneBuffer(loader.textureLoader, new Map(), 4096, false, true);
     const addFrame = buffer.addModelAnimFrame.bind(buffer);
     const baked: [boolean, number | undefined][] = [];
     buffer.addModelAnimFrame = (...args) => {

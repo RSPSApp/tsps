@@ -11,9 +11,9 @@ export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): Geom
         if (!vertices?.byteLength || !indices?.byteLength) return;
         sources.push({ data: vertices, stride, index: false }, { data: indices, stride: 4, index: true });
     };
-    add(data.vertices, data.indices);
-    add(data.doorVertices, data.doorIndices);
-    add(data.loc?.vertices, data.loc?.indices);
+    add(data.vertices, data.indices, data.vertexStride);
+    add(data.doorVertices, data.doorIndices, data.vertexStride);
+    add(data.loc?.vertices, data.loc?.indices, data.loc?.vertexStride);
     if (npcs) add(data.npcVertices, data.npcIndices, ACTOR_VERTEX_STRIDE);
     return sources;
 }

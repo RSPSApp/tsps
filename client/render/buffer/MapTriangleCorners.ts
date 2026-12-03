@@ -17,10 +17,10 @@ export function prepareTriangleCorners(data: Geometry, stride = VertexBuffer.STR
 
 export function prepareMapTriangleCorners(data: Pick<SdMapData, "vertices" | "indices"> & Partial<SdMapData>): void {
     if (!HD_WIREFRAME || prepared.has(data)) return;
-    prepareTriangleCorners(data);
-    if (data.loc) prepareTriangleCorners(data.loc);
+    prepareTriangleCorners(data, data.vertexStride);
+    if (data.loc) prepareTriangleCorners(data.loc, data.loc.vertexStride);
     if (data.doorVertices && data.doorIndices) {
-        const { vertices, indices } = packTriangleCorners(data.doorVertices, data.doorIndices, VertexBuffer.STRIDE);
+        const { vertices, indices } = packTriangleCorners(data.doorVertices, data.doorIndices, data.vertexStride ?? VertexBuffer.STRIDE);
         data.doorVertices = vertices;
         data.doorIndices = indices;
     }

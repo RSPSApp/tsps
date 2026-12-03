@@ -51,7 +51,6 @@ import {
     SceneBuffer,
     SceneFragment,
     SceneModel,
-    createModelInfoTextureData,
     getModelFaces,
     isModelFaceTransparent,
 } from "../buffer/SceneBuffer";
@@ -611,6 +610,7 @@ function createModelGroups(
     modelGroupMap: Map<string, ModelMergeGroup>,
     sceneModels: SceneModel[],
     transparent: boolean,
+    hdMaterials: boolean,
 ): void {
     for (const sceneModel of sceneModels) {
         const planeCullLevel = sceneModel.planeCullLevel ?? sceneModel.level;
@@ -621,9 +621,9 @@ function createModelGroups(
             (sceneModel.priority << 4) |
             (planeCullLevel << 7);
 
-        const ground = sceneModel.hdGroundColor;
+        const ground = hdMaterials ? sceneModel.hdGroundColor : undefined;
         const groundKey = ground ? ground.hsl | (Number(ground.winterOnly) << 16) : -1;
-        const isLoc = sceneModel.interactType === InteractType.LOC;
+        const isLoc = hdMaterials && sceneModel.interactType === InteractType.LOC;
         const hdVoidDense = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const hdLocVisibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, sceneModel.hdFaceProfile) : 0;
         const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}`;
@@ -718,20 +718,21 @@ export function* addSceneModels(
         yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
         return;
     }
+    const hdMaterials = sceneBuf.hdMaterials;
     const groupedModels = new Map<string, SceneModel[]>();
     for (const sceneModel of sceneModels) {
         const model = sceneModel.model;
-        const lightId = HD_OBJECT_LIGHTS_BY_ID[sceneModel.interactId] ? sceneModel.interactId : -1;
-        const wind = !far && !sceneModel.forceMerge ? hdWindFlags(sceneModel.interactId) : 0;
-        const isLoc = sceneModel.interactType === InteractType.LOC;
+        const lightId = hdMaterials && HD_OBJECT_LIGHTS_BY_ID[sceneModel.interactId] ? sceneModel.interactId : -1;
+        const wind = hdMaterials && !far && !sceneModel.forceMerge ? hdWindFlags(sceneModel.interactId) : 0;
+        const isLoc = hdMaterials && sceneModel.interactType === InteractType.LOC;
         const faceProfile = isLoc
             ? sceneModel.hdFaceProfile ?? hdAuthoredFaceProfileIndex("loc", sceneModel.interactId) : -1;
         const tzHaarProfile = isLoc ? hdTzHaarProfileIndex(sceneModel.interactId) : -1;
         const voidProfile = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const visibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, faceProfile) : 0;
-        const ground = sceneModel.hdGroundColor;
+        const ground = hdMaterials ? sceneModel.hdGroundColor : undefined;
         const groundKey = ground ? `${ground.rule}:${ground.hsl}` : "";
-        const modelHash = getModelHash(modelHashBuf, model, hdAuthoredMaterialProfile(faceProfile) !== undefined);
+        const modelHash = getModelHash(modelHashBuf, model, hdMaterials && hdAuthoredMaterialProfile(faceProfile) !== undefined);
         const hash = `${modelHash}:${lightId}:${wind}:${faceProfile}:${tzHaarProfile}:${groundKey}:${Number(voidProfile)}:${visibility}:${Number(!!sceneModel.doubleSided)}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}`;
         const locs = groupedModels.get(hash);
         if (locs) {
@@ -759,7 +760,7 @@ export function* addSceneModels(
         }
 
         const first = sceneModels[0];
-        const wind = !far && !first.forceMerge ? hdWindFlags(first.interactId) : 0;
+        const wind = hdMaterials && !far && !first.forceMerge ? hdWindFlags(first.interactId) : 0;
         if (wind) {
             addWindModels(sceneBuf, sceneModels, opaqueFaces, transparentFaces, wind);
             continue;
@@ -779,9 +780,9 @@ export function* addSceneModels(
             }
         }
 
-        createModelGroups(modelGroupMap, mergeModels, false);
+        createModelGroups(modelGroupMap, mergeModels, false, hdMaterials);
         if (transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, mergeModels, true);
+            createModelGroups(modelGroupMap, mergeModels, true, hdMaterials);
         }
 
         const instanceCount = instancedModels.length;
@@ -803,7 +804,7 @@ export function* addSceneModels(
         // mergeTransparent = false;
 
         if (mergeOpaque) {
-            createModelGroups(modelGroupMap, instancedModels, false);
+            createModelGroups(modelGroupMap, instancedModels, false, hdMaterials);
         } else if (opaqueFaces.length > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
             sceneBuf.addModel(model, opaqueFaces, undefined, true, undefined, doubleSided,
@@ -857,7 +858,7 @@ export function* addSceneModels(
         }
 
         if (mergeTransparent && transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, instancedModels, true);
+            createModelGroups(modelGroupMap, instancedModels, true, hdMaterials);
         } else if (transparentFaces.length > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
             sceneBuf.addModel(model, transparentFaces, undefined, true, undefined, doubleSided,
@@ -909,8 +910,8 @@ export function* addSceneModels(
                 }
             }
         }
-        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false);
-        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true);
+        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false, hdMaterials);
+        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true, hdMaterials);
     }
 
     for (const group of modelGroupMap.values()) {
@@ -941,7 +942,7 @@ export function* addSceneModelsByChunk(
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}`;
+    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -975,7 +976,7 @@ export function* addSceneModelsByChunk(
         const stored = previous?.get(key);
         let fragment = stored?.signature === signature ? stored.fragment : undefined;
         if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024);
+            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials);
             yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
             fragment = chunkBuf.toFragment();
         }
@@ -994,21 +995,18 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
         );
 
     return {
+        vertexStride: sceneBuf.vertexBuf.stride,
         vertices: sceneBuf.vertexBuf.byteArray().slice(),
         indices: new Int32Array(sceneBuf.indices),
 
-        modelTextureData: createModelInfoTextureData(sceneBuf.drawCommands),
-        modelTextureDataAlpha: createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
-        modelTextureDataLod: createModelInfoTextureData(sceneBuf.drawCommandsLod),
-        modelTextureDataLodAlpha: createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha),
-        modelTextureDataInteract: createModelInfoTextureData(sceneBuf.drawCommandsInteract),
-        modelTextureDataInteractAlpha: createModelInfoTextureData(
-            sceneBuf.drawCommandsInteractAlpha,
-        ),
-        modelTextureDataInteractLod: createModelInfoTextureData(sceneBuf.drawCommandsInteractLod),
-        modelTextureDataInteractLodAlpha: createModelInfoTextureData(
-            sceneBuf.drawCommandsInteractLodAlpha,
-        ),
+        modelTextureData: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands),
+        modelTextureDataAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
+        modelTextureDataLod: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLod),
+        modelTextureDataLodAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha),
+        modelTextureDataInteract: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteract),
+        modelTextureDataInteractAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteractAlpha),
+        modelTextureDataInteractLod: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteractLod),
+        modelTextureDataInteractLodAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteractLodAlpha),
 
         drawRanges: drawRanges(sceneBuf.drawCommands),
         drawRangesAlpha: drawRanges(sceneBuf.drawCommandsAlpha),
@@ -1051,7 +1049,7 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
         if (!mesh) { mesh = simplifyFarModel(model.model); simplified.set(model.model, mesh); }
         return { ...model, model: mesh, forceMerge: true };
     });
-    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024);
+    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials);
     yield* addSceneModels(modelHashBuf, textureLoader, farBuffer, farModels, true, true);
     sceneBuf.appendFarScenery(farBuffer);
 }
@@ -1608,6 +1606,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             maxLevel,
             loadNpcs,
             smoothTerrain,
+            hdMaterials = false,
             smoothLocAnimations = false,
             smoothLocAnimationSteps = SMOOTHED_STEPS_PER_FRAME,
             minimizeDrawCalls,
@@ -1911,16 +1910,16 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
         // primary mesh and put mutable non-door locs in their own mesh.
-        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
-        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000);
-        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000);
+        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials);
+        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials);
+        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, hdMaterials);
         locSceneBuf.setHeightBounds(scene);
         doorSceneBuf.setHeightBounds(scene);
         const coreSize = isInstance ? INSTANCE_SIZE : Scene.MAP_SQUARE_SIZE;
         const templateChunks = instanceInput?.templateChunks;
-        const faceProfileAt = createHdLocFaceProfileResolver(baseX, baseY, templateChunks);
+        const faceProfileAt = hdMaterials ? createHdLocFaceProfileResolver(baseX, baseY, templateChunks) : undefined;
 
-        const groundColorAt = (id: number, x: number, y: number, plane: number) => {
+        const groundColorAt = hdMaterials ? (id: number, x: number, y: number, plane: number) => {
             if (!hasHdGroundObjectColor(id)) return undefined;
             const tile = scene.tiles[plane]?.[x]?.[y];
             const demoted = scene.tiles[plane - 1]?.[x]?.[y];
@@ -1928,7 +1927,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             const source = templateChunks && resolveInstanceSourceTile(templateChunks, x, y, plane);
             return source ? hdGroundObjectColor(id, model, ...source)
                 : hdGroundObjectColor(id, model, baseX + x, baseY + y, plane);
-        };
+        } : undefined;
         const sceneLocs = getSceneLocs(
             locTypeLoader,
             scene,
@@ -1944,7 +1943,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             for (const locModel of sceneLocs.locs) {
                 if (locModel.hdGroundTile) {
                     const [x, y] = locModel.hdGroundTile;
-                    locModel.hdGroundColor = groundColorAt(locModel.interactId, x, y, locModel.level);
+                    locModel.hdGroundColor = groundColorAt?.(locModel.interactId, x, y, locModel.level);
                 }
                 const locType = locTypeLoader.load(locModel.interactId);
                 if (isDoorLocType(locType)) {
@@ -2056,7 +2055,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             ));
         }
 
-        if (!shouldLoadPartial && !overrideRenderPos) {
+        if (hdMaterials && !shouldLoadPartial && !overrideRenderPos) {
             const insideGapArea = hdTerrainGapFilter(baseX, baseY, mapSize, mapSize, instanceInput?.templateChunks);
             if (insideGapArea) {
                 const opaqueLocs = farOnly ? locSceneBuf.drawCommandsLod : locSceneBuf.drawCommands;
@@ -2310,47 +2309,38 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
 
         // Model info textures
-        const modelTextureData = createModelInfoTextureData(sceneBuf.drawCommands);
-        const modelTextureDataAlpha = createModelInfoTextureData(sceneBuf.drawCommandsAlpha);
+        const modelTextureData = sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands);
+        const modelTextureDataAlpha = sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha);
 
-        const modelTextureDataLod = createModelInfoTextureData(sceneBuf.drawCommandsLod);
-        const modelTextureDataLodAlpha = createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha);
+        const modelTextureDataLod = sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLod);
+        const modelTextureDataLodAlpha = sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsLodAlpha);
 
-        const modelTextureDataInteract = createModelInfoTextureData(sceneBuf.drawCommandsInteract);
-        const modelTextureDataInteractAlpha = createModelInfoTextureData(
-            sceneBuf.drawCommandsInteractAlpha,
-        );
+        const modelTextureDataInteract = sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsInteract);
+        const modelTextureDataInteractAlpha = sceneBuf.createModelInfoTextureData(
+            sceneBuf.drawCommandsInteractAlpha);
 
-        const modelTextureDataInteractLod = createModelInfoTextureData(
-            sceneBuf.drawCommandsInteractLod,
-        );
-        const modelTextureDataInteractLodAlpha = createModelInfoTextureData(
-            sceneBuf.drawCommandsInteractLodAlpha,
-        );
+        const modelTextureDataInteractLod = sceneBuf.createModelInfoTextureData(
+            sceneBuf.drawCommandsInteractLod);
+        const modelTextureDataInteractLodAlpha = sceneBuf.createModelInfoTextureData(
+            sceneBuf.drawCommandsInteractLodAlpha);
 
-        const doorModelTextureData = createModelInfoTextureData(doorSceneBuf.drawCommands);
-        const doorModelTextureDataAlpha = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsAlpha,
-        );
+        const doorModelTextureData = doorSceneBuf.createModelInfoTextureData(doorSceneBuf.drawCommands);
+        const doorModelTextureDataAlpha = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsAlpha);
 
-        const doorModelTextureDataLod = createModelInfoTextureData(doorSceneBuf.drawCommandsLod);
-        const doorModelTextureDataLodAlpha = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsLodAlpha,
-        );
+        const doorModelTextureDataLod = doorSceneBuf.createModelInfoTextureData(doorSceneBuf.drawCommandsLod);
+        const doorModelTextureDataLodAlpha = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsLodAlpha);
 
-        const doorModelTextureDataInteract = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsInteract,
-        );
-        const doorModelTextureDataInteractAlpha = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsInteractAlpha,
-        );
+        const doorModelTextureDataInteract = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsInteract);
+        const doorModelTextureDataInteractAlpha = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsInteractAlpha);
 
-        const doorModelTextureDataInteractLod = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsInteractLod,
-        );
-        const doorModelTextureDataInteractLodAlpha = createModelInfoTextureData(
-            doorSceneBuf.drawCommandsInteractLodAlpha,
-        );
+        const doorModelTextureDataInteractLod = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsInteractLod);
+        const doorModelTextureDataInteractLodAlpha = doorSceneBuf.createModelInfoTextureData(
+            doorSceneBuf.drawCommandsInteractLodAlpha);
 
         const locGeometry = buildLocGeometryData(locSceneBuf);
 
@@ -2607,6 +2597,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 minimapIcons,
                 worldMapIcons,
 
+                vertexStride: sceneBuf.vertexBuf.stride,
                 vertices,
                 indices,
                 loc: locGeometry,

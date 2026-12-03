@@ -178,7 +178,7 @@ export function createSceneModel(
     return {
         model,
         hdFaceProfile: faceProfileAt?.(id, tileX, tileY, level),
-        hdGroundTile: hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
+        hdGroundTile: faceProfileAt && hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
         doubleSided: isRoofLocModelType(type),
         groundConforming: locType.contourGroundType > 0,
         sceneHeight,

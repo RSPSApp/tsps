@@ -33,7 +33,7 @@ export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
 }
 
 function compactGroup(group: LocGeometryData): void {
-    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha]);
+    const packed = compactFarGeometry(group.vertices, group.indices, [group.drawRangesLod, group.drawRangesLodAlpha], group.vertexStride);
     group.vertices = packed.vertices;
     group.indices = packed.indices;
     group.drawRanges = group.drawRangesLod = packed.ranges[0];

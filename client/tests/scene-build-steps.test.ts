@@ -6,6 +6,7 @@ import { SceneTile } from "../rs/scene/SceneTile";
 import { SceneTileModel } from "../rs/scene/SceneTileModel";
 import { SceneBuffer } from "../render/buffer/SceneBuffer";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
+import { mapGeometrySources } from "../render/MapGeometryUpload";
 
 test("worker steps accept cancellation between units and release unfinished state", async (t) => {
     let clock = 0, units = 0, released = false;
@@ -85,7 +86,20 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     const actual = await loader.load(state, input, new BuildSteps());
     assert.deepEqual(actual.data, expected.data, "yielding cannot change geometry, minimaps, bridge flags or picking metadata");
 
+    assert.equal(actual.data?.vertexStride, 12);
+    assert.equal(actual.data?.loc.vertexStride, 12);
+    assert.equal(actual.data?.groundMaterials, undefined);
+
     const far = await loader.load(state, { ...input, farOnly: true }, immediate);
+    const hdFar = await loader.load(state, { ...input, farOnly: true, hdMaterials: true }, immediate);
+    assert.equal(far.data?.vertexStride, 12);
+    assert.equal(hdFar.data?.vertexStride, 16);
+    assert.ok(hdFar.data?.groundMaterials?.length);
+    for (const [data, stride] of [[far.data!, 12], [hdFar.data!, 16]] as const) {
+        const sources = mapGeometrySources(data).filter(source => !source.index);
+        assert.ok(sources.length > 0);
+        assert.ok(sources.every(source => source.stride === stride && source.data.byteLength % stride === 0));
+    }
     assert.ok(far.data?.farOnly);
     assert.equal(far.data.locsAnimated.length, 0, "horizon scenery does not bake animated meshes");
     assert.equal(far.data.terrainPickVertices.length, 0);

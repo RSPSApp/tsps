@@ -39,6 +39,23 @@ test("exported loc geometry transfers only used vertex bytes with identical cont
     assert.deepEqual(vertices.byteArray(), expected, "export leaves the reusable builder intact");
 });
 
+test("map loc output allocates authored material only for HD geometry", () => {
+    const makeGeometry = (hd: boolean) => {
+        const scene = new SceneBuffer({} as any, new Map(), 16, false, hd);
+        for (const x of [1, 2, 3]) scene.vertexBuf.addVertex(x, 0, 0, 123, 255, 0, 0, -1,
+            true, 0, false, 0, undefined, 0, false, false, false, 0x456789ab);
+        return buildLocGeometryData(scene);
+    };
+    const stock = makeGeometry(false);
+    const hd = makeGeometry(true);
+    assert.equal(stock.vertices.byteLength, 3 * 12);
+    assert.equal(hd.vertices.byteLength, 3 * 16);
+    assert.equal(new DataView(hd.vertices.buffer).getUint32(12, true), 0x456789ab);
+    for (let i = 0; i < 3; i++) {
+        assert.deepEqual(stock.vertices.subarray(i * 12, i * 12 + 12), hd.vertices.subarray(i * 16, i * 16 + 12));
+    }
+});
+
 test("old cached geometry sheds spare capacity once without changing its bytes", () => {
     const data = { vertices: new Uint8Array(32).subarray(0, 12),
         doorVertices: new Uint8Array(128).subarray(0, 0),

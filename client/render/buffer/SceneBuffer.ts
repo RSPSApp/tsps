@@ -155,8 +155,14 @@ export class SceneBuffer {
         readonly textureIdIndexMap: Map<number, number>,
         initVertexCount: number,
         readonly smoothActor: boolean = false,
+        readonly hdMaterials: boolean = smoothActor,
     ) {
-        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : VertexBuffer.STRIDE);
+        const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
+        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
+    }
+
+    createModelInfoTextureData(commands: DrawCommand[]): Uint16Array {
+        return createModelInfoTextureData(commands, this.hdMaterials);
     }
 
     vertexCount(): number {
@@ -222,11 +228,11 @@ export class SceneBuffer {
             return;
         }
         for (const face of tileModel.faces) {
-            const groundMaterial = hdGroundMaterial(
+            const groundMaterial = this.hdMaterials ? hdGroundMaterial(
                 face.isOverlay ? tileModel.overlayId : tileModel.underlayId,
                 face.isOverlay,
                 face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
-            );
+            ) : 0;
             for (const vertex of face.vertices) {
                 const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
 
@@ -242,7 +248,7 @@ export class SceneBuffer {
                     0xff,
                     // Untextured terrain never samples its cache UVs. Negative
                     // U encodes the HD recipe without changing HSL or priorities.
-                    vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
+                    this.hdMaterials && vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
                     vertex.v,
                     textureIndex,
                 );
@@ -385,8 +391,10 @@ export class SceneBuffer {
         this.setHeightBounds(scene);
         // The grid covers the whole scene (border included), not just the meshed core, so
         // fragments at the edge of the visible core can still sample their border neighbours.
-        this.groundMaterials = buildGroundMaterialGrid(scene);
-        this.groundColors = buildGroundColorGrid(scene);
+        if (this.hdMaterials) {
+            this.groundMaterials = buildGroundMaterialGrid(scene);
+            this.groundColors = buildGroundColorGrid(scene);
+        }
         const before = this.vertexCount(), offset = -worldTileOffset * 128;
         const endX = borderSize + coreSize, endY = borderSize + coreSize;
         for (let level = 0; level < scene.levels; level++) for (let detail = farOnly ? 1 : 0; detail < 2; detail++) {
@@ -573,7 +581,7 @@ export class SceneBuffer {
             this.animationBounds.set(anim, cachedBounds);
         }
         const bounds = cachedBounds ?? undefined;
-        const flags = hdWindFlags(loc.interactId);
+        const flags = this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
         const wind = flags && bounds ? { flags, modelHeight: Math.max(1, Math.abs(bounds[1]), Math.abs(bounds[4])) } : undefined;
 
         const visibleCommands = (opaque: DrawCommand[], alpha: DrawCommand[]) => {
@@ -756,7 +764,7 @@ export class SceneBuffer {
         modelId: number = -1,
         kind: HdModelKind = "loc",
         hdGroundColor?: HdGroundObjectColor,
-        faceProfile = hdAuthoredFaceProfileIndex(kind, modelId),
+        faceProfile = this.hdMaterials ? hdAuthoredFaceProfileIndex(kind, modelId) : -1,
     ): void {
         if (faces.length === 0) {
             return;
@@ -768,8 +776,8 @@ export class SceneBuffer {
         const normalData: ActorNormalData | undefined = actorNormals instanceof Uint16Array ? { smooth: actorNormals } : actorNormals;
         const normals = this.smoothActor ? normalData?.smooth ?? buildActorNormals(model) : undefined;
         const characterMesh = !!normals && (kind === "npc" || kind === "loc");
-        const voidNpc = kind === "npc" ? hdVoidNpcProfile(modelId) : 0;
-        const tzHaarProfile = kind === "loc" && !this.smoothActor ? hdTzHaarProfileIndex(modelId) : -1;
+        const voidNpc = this.hdMaterials && kind === "npc" ? hdVoidNpcProfile(modelId) : 0;
+        const tzHaarProfile = this.hdMaterials && kind === "loc" && !this.smoothActor ? hdTzHaarProfileIndex(modelId) : -1;
 
         let sceneX = 0;
         let sceneZ = 0;
@@ -789,8 +797,8 @@ export class SceneBuffer {
 
         // const modelTexCoords = computeTextureCoords(model);
         const modelTexCoords = model.uvs;
-        const materialProfile = hdAuthoredMaterialProfile(faceProfile);
-        const authoredSidedness = !this.smoothActor && !doubleSided && hdFaceProfileCanBeDoubleSided(faceProfile);
+        const materialProfile = this.hdMaterials ? hdAuthoredMaterialProfile(faceProfile) : undefined;
+        const authoredSidedness = this.hdMaterials && !this.smoothActor && !doubleSided && hdFaceProfileCanBeDoubleSided(faceProfile);
         const authoredUvs = this.authoredUvs;
 
         if (model.faceTextures && !modelTexCoords) {
@@ -845,7 +853,7 @@ export class SceneBuffer {
             }
 
             // Untextured faces have no UV use in vanilla; V=-1 marks HD light-source faces.
-            const emitter = kind === "loc" && textureIndex === -1 && isHdLightSourceFace(modelId, model, index);
+            const emitter = this.hdMaterials && kind === "loc" && textureIndex === -1 && isHdLightSourceFace(modelId, model, index);
             if (emitter) v0 = v1 = v2 = -1;
 
             const fa = facesA[index];
@@ -871,7 +879,7 @@ export class SceneBuffer {
             let baseHsl = model.faceColors?.[index] ?? (hslA & 0xffff);
             if (model.overrideAmount !== 0) baseHsl = this.applyColorOverride(baseHsl, model);
             baseHsl &= 0xffff;
-            const faceFlags = faceProfile >= 0
+            const faceFlags = this.hdMaterials && faceProfile >= 0
                 ? hdFaceFlagsForProfile(faceProfile, model, index, model.faceColors1[index], sourceOpacity) & ~HD_FACE_DOUBLE_SIDED : 0;
             const voidColor = textureId === -1 && hdVoidUntexturedFace(voidNpc, model.faceColors1[index]);
             const faceNormals = !characterMesh ? normals
@@ -882,7 +890,7 @@ export class SceneBuffer {
             const normalB = faceNormals?.[fb] || fallbackNormal;
             const normalC = faceNormals?.[fc] || fallbackNormal;
             const geometricNormal = normalA === ACTOR_FACE_NORMAL || normalB === ACTOR_FACE_NORMAL || normalC === ACTOR_FACE_NORMAL;
-            const compactColor = textureId === -1 &&
+            const compactColor = this.hdMaterials && textureId === -1 &&
                 (!this.smoothActor || geometricNormal || voidColor || (faceFlags & (HD_FACE_BAKED_SHADOW | HD_FACE_PRESERVE_SHADING)) !== 0);
             const matchGroundColor = compactColor && !!hdGroundColor && hdGroundFaceMatches(hdGroundColor, model.faceColors1[index], alpha);
             const correction = compactColor && (!this.smoothActor || geometricNormal)
@@ -975,7 +983,7 @@ export class SceneBuffer {
                 materialSlot ? packHdAuthoredVertex(materialSlot, authoredUvs[4], authoredUvs[5]) : 0,
             );
 
-            if (!this.smoothActor) {
+            if (this.hdMaterials && !this.smoothActor) {
                 const index = this.indices.length;
                 const blendSlot = materialSlot && hdAuthoredMaterialTransparent(materialSlot) ? materialSlot : 0;
                 const twoSidedOverride = authoredSidedness &&
@@ -1205,7 +1213,7 @@ export function getModelFacesFiltered(
     return faces;
 }
 
-export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16Array {
+export function createModelInfoTextureData(drawCommands: DrawCommand[], hdMaterials = true): Uint16Array {
     const instances: ModelInfo[] = [];
     for (const cmd of drawCommands) {
         instances.push(...cmd.instances);
@@ -1217,6 +1225,8 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16A
     let dataOffset = 0;
     drawCommands.forEach((cmd, index) => {
         textureData[index * 4] = drawCommands.length + dataOffset;
+        dataOffset += cmd.instances.length;
+        if (!hdMaterials) return;
         if (cmd.wind) {
             textureData[index * 4 + 1] = cmd.wind.flags;
             textureData[index * 4 + 2] = clamp(Math.round(cmd.wind.modelHeight), 1, 65535);
@@ -1233,8 +1243,6 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16A
         if (cmd.hdVoidDense || (first?.interactType === InteractType.LOC && hdVoidDenseLoc(first.interactId))) {
             textureData[index * 4 + 1] |= HD_VOID_LOC_FLAG;
         }
-
-        dataOffset += cmd.instances.length;
     });
 
     instances.forEach((data, index) => {

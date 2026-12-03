@@ -26,6 +26,7 @@ const scissors: number[][] = [];
 let scale = 1;
 // The player's square can be drawn; a teleport to an unbuilt square clears it.
 let squareReady = true;
+let geometryReloads = 0;
 // Texture copies, as "from>to" by label: the held world (heldScene.ts) goes in and out of the canvas.
 const copies: string[] = [];
 const canvasTexture = { label: "canvas", width: 1466, height: 763, format: "bgra8unorm", createView: () => ({}) };
@@ -47,6 +48,7 @@ Object.assign(renderer, {
         createTexture: (desc: any) => ({ ...desc, width: desc.size[0], height: desc.size[1], createView: () => ({}), destroy: noop }),
         queue: { submit: noop },
     },
+    hdMapMaterials: false,
     world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
@@ -62,7 +64,7 @@ Object.assign(renderer, {
         lodDistance: 0,
     },
     mapManager: {
-        mapSquares: new Map(),
+        mapSquares: new Map(), cleanUp: () => geometryReloads++,
         setStreamingPolicy: noop,
         visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
         isSquareReadyAt: () => squareReady,
@@ -70,7 +72,8 @@ Object.assign(renderer, {
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
-    sceneBuilds: new Map(),
+    sceneBuilds: new Map(), mapLoadEpoch: 0,
+    instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
     cameraShakeEnabled: Array(5).fill(false),
     cameraShakeRandomAmplitude: Array(5).fill(0),
     cameraShakeWaveAmplitude: Array(5).fill(0),
@@ -395,12 +398,15 @@ renderer.handleInput = () => processWidgetScrollWheelInput(
 );
 renderer.followCamWheel = 0;
 render();
+assert.equal(geometryReloads, 1, "switching HD geometry reloads the active scene");
+assert.equal(renderer.mapLoadEpoch, 1, "a worker build from the old layout cannot enter the new scene");
 assert.equal(wheelInput.wheelDeltaY, 0, "Settings owns the native wheel");
 assert.equal(renderer.followCamWheel, 0, "WebGPU HD must not capture wheel before Settings consumes it");
 handler = 39;
 wheelInput.wheelDeltaY = 120;
 render();
 assert.equal(renderer.followCamWheel, 120, "native viewport zoom still forwards the original delta to HD");
+assert.equal(geometryReloads, 1, "continued HD frames keep the new scene");
 renderer.followCamWheel = 0;
 wheelInput.wheelDeltaY = 0;
 wheelInput.pinchZoomDelta = 0.25;
@@ -470,12 +476,15 @@ const depthEntries = [{ binding: 9, resource: "depth placeholder" }];
 let bindingsChanged = true;
 let bindGroupBuilds = 0;
 const pipelinePair = [{}, {}];
+const compactBase = [{}, {}];
+const compactExtension = [{}, {}];
 Object.assign(worldResources, {
     extension: {
         bindGroupEntries: normalEntries, depthBindGroupEntries: depthEntries,
         updateBindings: () => bindingsChanged,
     },
     basePipelines: pipelinePair, extendedPipelines: pipelinePair,
+    compactPipelines: { base: compactBase, extended: compactExtension },
     basePunchPipelines: pipelinePair, extendedPunchPipelines: pipelinePair, depthPipelines: pipelinePair,
     createExtensionBindGroup: (_label: string, entries: unknown) => ({ entries, build: ++bindGroupBuilds }),
 });
@@ -485,5 +494,9 @@ assert.deepEqual(worldResources.depthTextureBindGroup, { entries: depthEntries, 
 bindingsChanged = false;
 worldResources.selectExtension(true);
 assert.equal(bindGroupBuilds, 2, "resource bindings are reused until another setting changes");
+assert.equal(worldResources.mapPipeline(12, true), compactExtension[1], "compact geometry can draw while the HD layout loads");
+assert.equal(worldResources.mapPipeline(16, false), pipelinePair[0]);
+worldResources.selectExtension(false);
+assert.equal(worldResources.mapPipeline(12, false), compactBase[0]);
 
 console.log("WebGPU scene viewport and editor preview tests passed");

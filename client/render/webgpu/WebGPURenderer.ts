@@ -170,6 +170,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private mapsToLoad = new Denque<QueuedMap>();
     private pendingMapBuilds = 0;
     private mapLoadEpoch = 0;
+    private hdMapMaterials: boolean;
     private readonly sceneBuilds = new Map<AbortController, { current: () => boolean; mapId?: number }>();
 
     private skyColor = new Float32Array([0, 0, 0]);
@@ -225,6 +226,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
+        this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
         this.interactionHost = new OverlayHost(this);
         this.editorOverlays = new EditorOverlays(this);
         this.mapManager.onMapRemoved = (mapX, mapY) => {
@@ -310,12 +312,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.actors?.invalidateAnimations();
     }
 
-    override invalidateDefinitionCaches(): void {
+    private cancelMapGeometryLoads(): void {
         this.mapLoadEpoch++;
         this.cancelObsoleteSceneBuilds();
         this.instances.invalidate();
         WebGPUMapSquare.cancelPreparedLoads(this.device);
         this.mapsToLoad.clear();
+        this.worldEntityLoadTokens.clear();
+    }
+
+    override invalidateDefinitionCaches(): void {
+        this.cancelMapGeometryLoads();
         super.invalidateDefinitionCaches();
         this.ui?.invalidateDefinitionCaches();
         this.interactionHost.interactLocModelLoader?.clearCache();
@@ -678,7 +685,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         try {
             return await this.osrsClient.workerPool.queueLoad<SdMapLoaderInput, SdMapData | undefined, SdMapDataLoader>(
                 this.dataLoader,
-                { ...input, loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>() },
+                {
+                    ...input,
+                    hdMaterials: this.hdMapMaterials,
+                    loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
+                },
                 controller.signal,
             );
         } catch (error) {
@@ -968,6 +979,13 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             return;
         }
 
+        const hdMaterials = this.osrsClient.clientPlugins.hdEnabled();
+        if (hdMaterials !== this.hdMapMaterials) {
+            this.hdMapMaterials = hdMaterials;
+            this.cancelMapGeometryLoads();
+            this.clearMaps();
+            if (this.instanceActive) this.scheduleInstanceLocRebuild();
+        }
         const timeSec = time / 1000;
         const loggedIn = this.osrsClient.isLoggedIn();
         const scenePreview = !loggedIn && this.osrsClient.scenePreviewEnabled && !!this.osrsClient.loadedCache;

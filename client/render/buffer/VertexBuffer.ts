@@ -6,7 +6,8 @@ import { HD_TZHAAR_FACE_UV_TAG } from "../../game/plugins/hd/HdTzHaarReskin";
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "./ActorNormals";
 
 export class VertexBuffer extends DataBuffer {
-    static readonly STRIDE = 16;
+    static readonly STRIDE = 12;
+    static readonly HD_STRIDE = 16;
 
     // Hashes locate candidates; all packed words must match before reusing a vertex.
     vertexIndices: Map<number, number>;
@@ -62,8 +63,8 @@ export class VertexBuffer extends DataBuffer {
         const zPos = clamp(z + 0x4000, 0, 0x8000);
 
         const fraction = (v: number) => Math.floor((v - Math.floor(v)) * 1024);
-        const hasExtra = this.stride >= VertexBuffer.STRIDE;
-        const extra = this.stride === VertexBuffer.STRIDE ? authoredMaterial : actorData;
+        const hasExtra = this.stride >= VertexBuffer.HD_STRIDE;
+        const extra = this.stride === VertexBuffer.HD_STRIDE ? authoredMaterial : actorData;
         const fractions = this.stride >= 20
             ? fraction(xPos) | (fraction(yPos) << 10) | (fraction(zPos) << 20) | actorFlags : 0;
         const hasActorMaterial = this.stride >= ACTOR_VERTEX_STRIDE;

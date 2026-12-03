@@ -19,7 +19,7 @@ import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const depthVertexWgsl = (ext?: WebGPUSceneShaders) => `
+const depthVertexWgsl = (ext?: WebGPUSceneShaders, compact = false) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
@@ -32,9 +32,10 @@ ${ext?.world.depthVaryings ?? ""}
 @vertex
 fn vs_main_depth(
     @location(0) a_vertex: vec3<u32>,
-    ${ext?.world.materialAttribute ? '@location(1) a_hdMaterial: u32,' : ''}
+    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
+    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
     let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
     let offset = i32(drawInfo.r);
 
@@ -103,7 +104,7 @@ ${ext?.world.depthVertex ?? ""}
 }
 `;
 
-export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false): string {
+export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false, compact = false): string {
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
@@ -492,10 +493,11 @@ struct VertexOutput {
 @vertex
 fn vs_main(
     @location(0) a_vertex: vec3<u32>,
-    ${ext?.world.materialAttribute ? '@location(1) a_hdMaterial: u32,' : ''}
+    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
     ${ext?.world.vertexIndex ? '@builtin(vertex_index) vertex_index: u32,' : ''}
 ) -> VertexOutput {
+    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
     let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
     let offset = i32(drawInfo.r);
 
@@ -597,5 +599,5 @@ ${ext?.world.deformPosition ?? ""}
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? depthVertexWgsl(ext) : "");
+` + (depth ? depthVertexWgsl(ext, compact) : "");
 }

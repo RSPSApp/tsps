@@ -171,7 +171,7 @@ test("cache scenery and rotated instances apply area profiles before sharing pac
     const opaque = getModelFaces(coral.model).filter(face => !isModelFaceTransparent(textures, face));
     assert.ok(opaque.length > 0);
     const count = Math.ceil(3000 / opaque.length) + 1;
-    const packed = new SceneBuffer(textures, new Map(), coral.model.verticesCount * 2);
+    const packed = new SceneBuffer(textures, new Map(), coral.model.verticesCount * 2, false, true);
     finishBuild(addSceneModels(new ModelHashBuffer(5000), textures, packed,
         [...Array<SceneModel>(count).fill(coral), ...Array<SceneModel>(count).fill(outsideCoral)], false));
     assert.equal(packed.drawCommands.length, 2, "two effective profiles require two opaque meshes");
@@ -208,7 +208,7 @@ test("cache scenery and rotated instances apply area profiles before sharing pac
     const normalSoil = { ...visibleSoil, lowDetail: false };
     const sameChunkHiddenSoil = { ...normalSoil, hdFaceProfile: hiddenSoil.hdFaceProfile };
     for (const farOnly of [false, true]) {
-        const soil = new SceneBuffer(textures, new Map(), 128);
+        const soil = new SceneBuffer(textures, new Map(), 128, false, true);
         finishBuild(addSceneModels(new ModelHashBuffer(5000), textures, soil,
             [sameChunkHiddenSoil, normalSoil], true, false, farOnly));
         const batches = farOnly ? [
@@ -254,7 +254,7 @@ test("animated Cerberus scenery keeps its stock frames and gets an area-scoped H
     assert.equal(loc.entity.seqId, 493);
 
     const bake = (baseX: number, baseY: number) => {
-        const buffer = new SceneBuffer(textures, new Map(), 1024);
+        const buffer = new SceneBuffer(textures, new Map(), 1024, false, true);
         const groups = addLocEntities(builder.centerLocHeightWithSize, models, vars, scene, [], [],
             buffer, [loc], false, 4, false, undefined,
             createHdLocFaceProfileResolver(baseX, baseY));
@@ -308,7 +308,7 @@ test("packed TzHaar scenery retains vanilla color and alpha and leaves textured 
         model.faceColors1 = model.faceColors2 = model.faceColors3 = Int32Array.of(original);
         model.faceColors = Uint16Array.of(rawColor);
         model.uvs = Float32Array.of(0, 0, 0.5, 1, 1, 0.5);
-        const scene = new SceneBuffer({} as TextureLoader, new Map([[1, 1]]), 3);
+        const scene = new SceneBuffer({} as TextureLoader, new Map([[1, 1]]), 3, false, true);
         scene.addModel(model, getModelFaces(model), [0, 500, 0], true, undefined, false, id);
         const [v0, v1, v2] = [0, 4, 8].map(at => scene.vertexBuf.view.getUint32(at, true));
         const data = (v0 & 511) | ((v0 >>> 11 & 63) << 9) | ((v2 & 31) << 15) | ((v2 & 32) << 15);
@@ -462,7 +462,7 @@ test("the scenery mesh writes the imported material and UVs beside its existing 
     const handleMaterial = profile[1][0][0][0];
     assert.notEqual(handleMaterial, profile[0][0]);
     const pack = (faceProfile: number) => {
-        const buffer = new SceneBuffer({} as TextureLoader, new Map(), 3);
+        const buffer = new SceneBuffer({} as TextureLoader, new Map(), 3, false, true);
         buffer.addModel(model, getModelFaces(model), undefined, false, undefined, false, woodenDoor, "loc",
             undefined, faceProfile);
         return buffer.vertexBuf.view;
@@ -471,7 +471,7 @@ test("the scenery mesh writes the imported material and UVs beside its existing 
     const neutral = pack(-1);
     const expectedUvs = [0, 0, 1, 0, 0, 1];
     for (let i = 0; i < 3; i++) {
-        const start = i * VertexBuffer.STRIDE;
+        const start = i * VertexBuffer.HD_STRIDE;
         for (let offset = 0; offset < 12; offset += 4) {
             assert.equal(authored.getUint32(start + offset, true), neutral.getUint32(start + offset, true));
         }
@@ -498,7 +498,7 @@ function authoredBlendFixture() {
     model.faceTextures = Int16Array.of(-1, 5, -1, 5);
     model.uvs = Float32Array.from({ length: 24 }, (_, i) => Number(i % 6 === 2 || i % 6 === 5));
     const textureLoader = { isTransparent: () => false } as unknown as TextureLoader;
-    const scene = new SceneBuffer(textureLoader, new Map([[5, 0]]), 3);
+    const scene = new SceneBuffer(textureLoader, new Map([[5, 0]]), 3, false, true);
     const placement: SceneModel = {
         model, hdFaceProfile: faceProfile, sceneX: 0, sceneZ: 0, sceneHeight: 0, heightOffset: 0,
         level: 0, contourGround: ContourGroundType.NONE, priority: 0, lowDetail: false, forceMerge: true,
@@ -509,6 +509,12 @@ function authoredBlendFixture() {
 
 test("a ready HD replacement switches only its stock-opaque faces to the blended pass", () => {
     const { scene, textureLoader, slot, placement } = authoredBlendFixture();
+    const stock = new SceneBuffer(textureLoader, scene.textureIdIndexMap, 3);
+    finishBuild(addSceneModels(new ModelHashBuffer(64), textureLoader, stock, [placement], true));
+    const stockData = buildLocGeometryData(stock);
+    assert.equal(stockData.vertexStride, 12);
+    assert.deepEqual(stockData.drawRanges.map(range => [range[1], range.hdBlendSlot]), [[9, undefined]]);
+    assert.deepEqual(stockData.drawRangesAlpha.map(range => [range[1], range.hdBlendSlot]), [[3, undefined]]);
     finishBuild(addSceneModels(new ModelHashBuffer(64), textureLoader, scene, [placement], true));
     const data = buildLocGeometryData(scene);
     const { drawRanges: opaque, drawRangesAlpha: alpha } = data;
@@ -520,7 +526,7 @@ test("a ready HD replacement switches only its stock-opaque faces to the blended
     assert.deepEqual(data.drawRangesInteract.map(range => [range[1], range.hdBlendSlot]), [[9, undefined]]);
     assert.deepEqual(data.drawRangesInteractAlpha.map(range => [range[1], range.hdBlendSlot]), [[3, undefined]]);
 
-    const far = compactFarGeometry(data.vertices, data.indices, [data.drawRangesLod, data.drawRangesLodAlpha]);
+    const far = compactFarGeometry(data.vertices, data.indices, [data.drawRangesLod, data.drawRangesLodAlpha], data.vertexStride);
     const distantOpaque = far.ranges[0].find(range => range.hdBlendSlot === slot)!;
     const distantAlpha = far.ranges[1].find(range => range.hdBlendSlot === slot)!;
     assert.deepEqual(distantOpaque, distantAlpha);
@@ -550,7 +556,8 @@ test("a ready HD replacement switches only its stock-opaque faces to the blended
     const depthOpaque = { mode: "opaque" }, depthAlpha = { mode: "alpha" };
     const gpuResources = {
         extensionActive: true, extension: { authoredAlphaReady: isReady },
-        opaquePipeline: {}, alphaPipeline: {}, depthPipelines: [depthOpaque, depthAlpha], depthTextureBindGroup: {},
+        mapPipeline: (_stride: number, alpha: boolean, depth = false) => depth ? (alpha ? depthAlpha : depthOpaque) : {},
+        depthTextureBindGroup: {},
         canvasFormat: "rgba8unorm", sampleCount: 1,
     };
     const gpu = Object.assign(Object.create(WebGPUMapSquare.prototype), {
@@ -633,7 +640,7 @@ test("authored leaf materials keep both sides of the real oak and ordinary tree 
     for (const [id, leaves] of [[10820, 42], [1276, 36], [1278, 54]]) {
         const model = models.getModelAnimated(locTypes.load(id), LocModelType.NORMAL, 0, -1, 0);
         assert.ok(model);
-        const scene = new SceneBuffer(textureLoader, new Map([[8, 0], [60, 1]]), model.verticesCount);
+        const scene = new SceneBuffer(textureLoader, new Map([[8, 0], [60, 1]]), model.verticesCount, false, true);
         const placement: SceneModel = {
             model, sceneX: 0, sceneZ: 0, sceneHeight: 0, heightOffset: 0, level: 0,
             contourGround: ContourGroundType.NONE, priority: 0, lowDetail: false, forceMerge: true,

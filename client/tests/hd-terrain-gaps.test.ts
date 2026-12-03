@@ -40,7 +40,7 @@ test("the render-only caps preserve hidden faces, corner heights, and linked bri
     assert.equal(bridge.tileModel!.faces.length, 0);
 
     for (const farOnly of [false, true]) {
-        const buffer = new SceneBuffer({} as any, new Map(), 128);
+        const buffer = new SceneBuffer({} as any, new Map(), 128, false, true);
         finishBuild(buffer.addTerrainSteps(scene, 0, 3, size, 0, farOnly));
         const before = structuredClone({
             height: scene.tileHeights, flags: scene.tileRenderFlags, underlays: scene.tileUnderlays, overlays: scene.tileOverlays,

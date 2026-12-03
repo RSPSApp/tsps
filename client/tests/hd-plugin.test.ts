@@ -689,7 +689,7 @@ const tile = new SceneTile(0, 1, 1);
 tile.tileModel = new SceneTileModel(2, 0, -1, 1, 1, 0, 0, 0, 0, 96, 96, 96, 96, 10000, 10000, 10000, 10000, 10000, 10000, 0, 0);
 tile.tileModel.underlayId = 7;
 tile.tileModel.overlayId = 10;
-const sceneBuffer = new SceneBuffer({} as any, new Map(), 16);
+const sceneBuffer = new SceneBuffer({} as any, new Map(), 16, false, true);
 sceneBuffer.addTerrainTile(tile, 0, 0);
 let index = 0;
 for (const face of tile.tileModel.faces) for (const vertex of face.vertices) {

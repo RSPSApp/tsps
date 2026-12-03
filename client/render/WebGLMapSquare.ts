@@ -49,12 +49,17 @@ function createWorldVertexArray(
     app: PicoApp,
     vertices: GpuInterleavedBuffer,
     indices: GpuIndexBuffer,
+    stride: number,
 ): VertexArray {
-    const stride = PackedVertexBuffer.STRIDE;
-    return app.createVertexArray()
-        .vertexAttributeBuffer(0, vertices, { type: PicoGL.UNSIGNED_INT, size: 3, stride, integer: true as any })
-        .vertexAttributeBuffer(4, vertices, { type: PicoGL.UNSIGNED_INT, size: 1, stride, offset: 12, integer: true as any })
-        .indexBuffer(indices);
+    const array = app.createVertexArray()
+        .vertexAttributeBuffer(0, vertices, { type: PicoGL.UNSIGNED_INT, size: 3, stride, integer: true as any });
+    if (stride === PackedVertexBuffer.HD_STRIDE) {
+        array.vertexAttributeBuffer(4, vertices, { type: PicoGL.UNSIGNED_INT, size: 1, stride, offset: 12, integer: true as any });
+    } else {
+        // The HD program can draw stock squares while replacements are loading.
+        (app.gl as WebGL2RenderingContext).vertexAttribI4ui(4, 0, 0, 0, 0);
+    }
+    return array.indexBuffer(indices);
 }
 
 function createModelInfoTexture(app: PicoApp, data: Uint16Array): Texture {
@@ -253,9 +258,9 @@ function createLocGeometryResources(
         return undefined;
     }
 
-    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, geometry.vertices);
+    const interleavedBuffer = takePreparedBuffer(prepared, geometry.vertices) ?? app.createInterleavedBuffer(geometry.vertexStride ?? PackedVertexBuffer.STRIDE, geometry.vertices);
     const indexBuffer = takePreparedBuffer(prepared, geometry.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, geometry.indices);
-    const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer);
+    const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, geometry.vertexStride ?? PackedVertexBuffer.STRIDE);
 
     const modelInfoTexture = createModelInfoTexture(app, geometry.modelTextureData);
     const modelInfoTextureAlpha = createModelInfoTexture(app, geometry.modelTextureDataAlpha);
@@ -484,10 +489,10 @@ export class WebGLMapSquare {
         }
         const mapPos = vec2.fromValues(usedRenderX, usedRenderY);
 
-        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
+        const interleavedBuffer = takePreparedBuffer(prepared, mapData.vertices) ?? app.createInterleavedBuffer(mapData.vertexStride ?? PackedVertexBuffer.STRIDE, mapData.vertices);
         const indexBuffer = takePreparedBuffer(prepared, mapData.indices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
 
-        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer);
+        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, mapData.vertexStride ?? PackedVertexBuffer.STRIDE);
 
         const modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
         const modelInfoTextureAlpha = createModelInfoTexture(app, mapData.modelTextureDataAlpha);
@@ -619,9 +624,9 @@ export class WebGLMapSquare {
 
         let doorResources: DoorGeometryResources | undefined;
         if (mapData.doorVertices.length > 0 && mapData.doorIndices.length > 0) {
-            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
+            const doorInterleavedBuffer = takePreparedBuffer(prepared, mapData.doorVertices) ?? app.createInterleavedBuffer(mapData.vertexStride ?? PackedVertexBuffer.STRIDE, mapData.doorVertices);
             const doorIndexBuffer = takePreparedBuffer(prepared, mapData.doorIndices) ?? app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
-            const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer);
+            const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer, mapData.vertexStride ?? PackedVertexBuffer.STRIDE);
 
             const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
             const doorModelInfoTextureAlpha = createModelInfoTexture(
@@ -2060,9 +2065,9 @@ export class WebGLMapSquare {
             return;
         }
 
-        const doorInterleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.doorVertices);
+        const doorInterleavedBuffer = app.createInterleavedBuffer(mapData.vertexStride ?? PackedVertexBuffer.STRIDE, mapData.doorVertices);
         const doorIndexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.doorIndices);
-        const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer);
+        const doorVertexArray = createWorldVertexArray(app, doorInterleavedBuffer, doorIndexBuffer, mapData.vertexStride ?? PackedVertexBuffer.STRIDE);
 
         const doorModelInfoTexture = createModelInfoTexture(app, mapData.doorModelTextureData);
         const doorModelInfoTextureAlpha = createModelInfoTexture(
@@ -2316,9 +2321,9 @@ export class WebGLMapSquare {
         this.modelInfoTextureInteractLod.delete();
         this.modelInfoTextureInteractLodAlpha.delete();
 
-        this.interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, mapData.vertices);
+        this.interleavedBuffer = app.createInterleavedBuffer(mapData.vertexStride ?? PackedVertexBuffer.STRIDE, mapData.vertices);
         this.indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, mapData.indices);
-        this.vertexArray = createWorldVertexArray(app, this.interleavedBuffer, this.indexBuffer);
+        this.vertexArray = createWorldVertexArray(app, this.interleavedBuffer, this.indexBuffer, mapData.vertexStride ?? PackedVertexBuffer.STRIDE);
 
         this.modelInfoTexture = createModelInfoTexture(app, mapData.modelTextureData);
         this.modelInfoTextureAlpha = createModelInfoTexture(app, mapData.modelTextureDataAlpha);
@@ -2523,11 +2528,11 @@ export class WebGLMapSquare {
         if (!data || data.vertices.length === 0 || data.indices.length === 0) {
             return;
         }
-        prepareTriangleCorners(data);
+        prepareTriangleCorners(data, PackedVertexBuffer.HD_STRIDE);
 
-        const interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, data.vertices);
+        const interleavedBuffer = app.createInterleavedBuffer(PackedVertexBuffer.HD_STRIDE, data.vertices);
         const indexBuffer = app.createIndexBuffer(PicoGL.UNSIGNED_INT, data.indices);
-        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer);
+        const vertexArray = createWorldVertexArray(app, interleavedBuffer, indexBuffer, PackedVertexBuffer.HD_STRIDE);
 
         const mapPos = vec2.fromValues(this.renderPosX, this.renderPosY);
         // Use -1 to skip the fog fade-in animation for ground items

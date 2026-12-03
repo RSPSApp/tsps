@@ -26,7 +26,7 @@ for (const id of [196, 205]) {
     }
     assert.ok(sources > 0 && frames > 0, `cache object ${id} has separate source and frame faces`);
     for (const animated of [false, true]) {
-        const buffer = new SceneBuffer(textures, new Map(), 128);
+        const buffer = new SceneBuffer(textures, new Map(), 128, false, true);
         if (animated) buffer.addModelAnimFrame(model, false, undefined, false, id);
         else buffer.addModel(model, getModelFaces(model), undefined, true, undefined, false, id);
         let marked = 0;

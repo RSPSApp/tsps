@@ -231,6 +231,7 @@ export type {
 
 export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public definitionContentEpoch = 0;
+    private hdMapMaterials: boolean;
     type: OsrsRendererType = WEBGL;
 
     dataLoader = new SdMapDataLoader();
@@ -848,6 +849,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     constructor(public osrsClient: OsrsClient) {
         super(osrsClient);
+        this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
         // PERF: Initialize bound toCssEvent function once
         this.boundToCssEvent = (gx?: number, gy?: number) =>
             this.toCssEvent(gx, gy, this.currentFrameCount);
@@ -1485,15 +1487,19 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.clearDynamicNpcAnimRuntimeState();
     }
 
-    override invalidateDefinitionCaches(): void {
+    private cancelMapGeometryLoads(): void {
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
-        // Builds already in flight used the old definitions: none of them may be drawn.
+        // A build started under the previous geometry settings must not reach the new grid.
         this.instanceAppliedBuild = ++this.instanceBuildSeq;
         if (this.instanceLocRebuildTimer !== null) clearTimeout(this.instanceLocRebuildTimer);
         this.instanceLocRebuildTimer = null;
         if (this.pendingInstanceScene) WebGLMapSquare.cancelPreparedLoad(this.pendingInstanceScene);
         this.pendingInstanceScene = null;
+    }
+
+    override invalidateDefinitionCaches(): void {
+        this.cancelMapGeometryLoads();
         super.invalidateDefinitionCaches();
         this.chatheadFactory?.clear();
         this.widgetsOverlay?.invalidateDefinitionCaches();
@@ -1848,6 +1854,13 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     }
 
     override render(time: number, deltaTime: number, resized: boolean): void {
+        const hd = this.osrsClient.clientPlugins.hdEnabled();
+        if (hd !== this.hdMapMaterials) {
+            this.hdMapMaterials = hd;
+            this.cancelMapGeometryLoads();
+            this.clearMaps();
+            if (this.instanceActive) this.scheduleInstanceLocRebuild();
+        }
         return render.render(this, time, deltaTime, resized);
     }
 

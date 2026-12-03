@@ -40,7 +40,13 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
     // Scene and loc groups use the same fixture ranges; make scene empty for draw assertions.
     data.drawRanges = [];
     data.drawRangesLod = [];
-    const resources = { depthPipelines: [{}, {}], depthTextureBindGroup: {} };
+    const pipeline = {};
+    const resources = {
+        opaquePipeline: pipeline, alphaPipeline: pipeline, depthTextureBindGroup: {},
+        mapPipeline(_stride: number, alpha: boolean, depth = false) {
+            return depth ? pipeline : alpha ? this.alphaPipeline : this.opaquePipeline;
+        },
+    };
     const square = WebGPUMapSquare.load(device as any, resources as any, data as any, 0, 0);
     const draws: { count: number; first: number; uniform: number }[] = [];
     let uniform = -1;

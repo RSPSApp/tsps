@@ -54,27 +54,6 @@ type TerrainOverride = {
     renderFlags?: number;
 };
 
-/**
- * How deep floor holes (ladder and trapdoor openings) are drawn. The map gives those tiles
- * no floor, so without pit geometry the sky clear colour shows through the opening.
- */
-const FLOOR_HOLE_DEPTH = 64;
-
-/**
- * Pit walls stand this far outside the tile edges, beneath the neighbouring floor, so they never
- * share a plane with a trapdoor or ladder shaft's own walls on those edges (no z-fighting).
- */
-const FLOOR_HOLE_WALL_OUTSET = 2;
-
-/** How far a pit bottom stays below the lowest vertex of a shaft drawn in it. */
-const FLOOR_HOLE_SHAFT_CLEARANCE = 16;
-
-/** Surface drawn inside floor holes: the pit bottom. */
-const FLOOR_HOLE_HSL = packHsl(0, 0, 0);
-
-/** Pit walls, a touch lighter than the bottom so the rim reads as depth. */
-const FLOOR_HOLE_WALL_HSL = packHsl(0, 0, 14);
-
 export class SceneBuilder {
     static readonly BLEND_RADIUS = 5;
 
@@ -818,11 +797,6 @@ export class SceneBuilder {
             seqRandomStartOverride,
             SceneBuilder.mapLevel(scene, tileX, tileY, level),
         );
-        // A trapdoor opened in a reload is injected after terrain: drop the pit below its shaft.
-        const pit = scene.tiles?.[level]?.[tileX]?.[tileY]?.tileModel;
-        if (pit?.floorHoleRimY !== undefined) {
-            this.deepenFloorHole(pit, this.locDepthBelowFloor(id, type, rotation));
-        }
     }
 
     addLoc(
@@ -1574,13 +1548,7 @@ export class SceneBuilder {
                     const overlayId = (overlayIds[level][x][y] & 0x7fff) - 1;
 
                     const overlay = overlayId === -1 ? undefined : this.overlayTypeLoader.load(overlayId);
-                    // A full, untextured magenta overlay cuts out the floor even when an underlay exists.
-                    const cutout = tileShapes[level][x][y] === 0 &&
-                        overlay?.textureId === -1 && overlay.primaryRgb === 0xff00ff;
-                    const floorHole = ((underlayId === -1 && !overlay) || cutout) &&
-                        this.isEnclosedFloorHole(scene, level, x, y, cutout) &&
-                        (!cutout || !this.hasBelowFloorLoc(scene, level, x, y));
-                    if (underlayId === -1 && !overlay && !floorHole) continue;
+                    if (underlayId === -1 && overlayId === -1) continue;
 
                     const heightSw = heights[level][x][y];
                     const heightSe = heights[level][x + 1][y];
@@ -1610,9 +1578,6 @@ export class SceneBuilder {
                         if (underlayHslNw === -1 || !smoothUnderlays) {
                             underlayHslNw = underlayHslSw;
                         }
-                    } else if (overlayId === -1) {
-                        // An enclosed hole (the tile was not skipped above): its pit model is built below.
-                        underlayHslSw = underlayHslSe = underlayHslNe = underlayHslNw = FLOOR_HOLE_HSL;
                     }
 
                     let underlayRgb = 0;
@@ -1621,18 +1586,7 @@ export class SceneBuilder {
                     }
 
                     let tileModel: SceneTileModel;
-                    if (floorHole) {
-                        tileModel = this.buildFloorHoleModel(
-                            x,
-                            y,
-                            heightSw,
-                            heightSe,
-                            heightNe,
-                            heightNw,
-                        );
-                        // A closed trapdoor is flat; the server opens it in place without rebuilding terrain.
-                        this.deepenFloorHole(tileModel, this.openedShaftDepth(scene, level, x, y));
-                    } else if (!overlay) {
+                    if (!overlay) {
                         tileModel = new SceneTileModel(
                             0,
                             0,
@@ -1722,177 +1676,12 @@ export class SceneBuilder {
                         );
                     }
 
-                    // Pit faces stay untextured in HD too, independent of the cutout's ground materials.
-                    if (!floorHole) {
-                        tileModel.underlayId = underlayIds[level][x][y];
-                        tileModel.overlayId = overlayIds[level][x][y] & 0x7fff;
-                    }
+                    tileModel.underlayId = underlayIds[level][x][y];
+                    tileModel.overlayId = overlayIds[level][x][y] & 0x7fff;
                     scene.newTileModel(level, x, y, tileModel);
                 }
             }
         }
-    }
-
-    /**
-     * True when a floor-less tile is enclosed by floor on all four sides (a ladder or
-     * trapdoor opening inside a building) rather than an unloaded map edge. Those holes
-     * get a pit model so the sky is not visible through them.
-     */
-    private isEnclosedFloorHole(scene: Scene, level: number, x: number, y: number, visibleFloorOnly = false): boolean {
-        const floored = (tileX: number, tileY: number): boolean => {
-            if (tileX < 0 || tileY < 0 || tileX >= scene.sizeX || tileY >= scene.sizeY) return false;
-            const underlay = scene.tileUnderlays[level][tileX][tileY] > 0;
-            const overlayId = (scene.tileOverlays[level][tileX][tileY] & 0x7fff) - 1;
-            if (!visibleFloorOnly || overlayId === -1) return underlay || overlayId !== -1;
-            const overlay = this.overlayTypeLoader.load(overlayId);
-            // Full transparent overlays hide their underlay too: adjacent cutouts cannot enclose a new pit.
-            return overlay.textureId !== -1 || overlay.primaryRgb !== 0xff00ff ||
-                (scene.tileShapes[level][tileX][tileY] !== 0 && underlay);
-        };
-        return floored(x - 1, y) && floored(x + 1, y) && floored(x, y - 1) && floored(x, y + 1);
-    }
-
-    /** A new cutout pit must not cover a shaft already supplied by scenery. */
-    private hasBelowFloorLoc(scene: Scene, level: number, x: number, y: number): boolean {
-        const tile = scene.tiles[level][x][y];
-        if (!tile) return false;
-        const entities = [tile.floorDecoration?.entity, tile.wall?.entity0, tile.wall?.entity1,
-            tile.wallDecoration?.entity0, tile.wallDecoration?.entity1, ...tile.locs.map(loc => loc.entity)];
-        return entities.some(entity => {
-            if (!entity) return false;
-            if (entity instanceof Model) return (entity.contourVerticesY ?? entity.verticesY).some(height => height > 0);
-            if (entity instanceof ModelData) return entity.verticesY.some(height => height > 0);
-            // Animated/multiloc geometry is deferred: do not put an opaque floor through an unknown model.
-            return true;
-        });
-    }
-
-    /**
-     * How far below the floor the open variant of a closed trapdoor on this tile reaches: the
-     * server swaps it in place (1579 to 1581, 2446 to 2445) and the open variant is a same-named
-     * loc next to it in the cache. 0 when the tile has no such loc.
-     */
-    private openedShaftDepth(scene: Scene, level: number, x: number, y: number): number {
-        const tile = scene.tiles[level][x][y];
-        if (!tile) return 0;
-        let depth = 0;
-        for (const loc of [tile.floorDecoration, tile.wall, tile.wallDecoration, ...tile.locs]) {
-            if (!loc) continue;
-            const id = getIdFromTag(loc.tag);
-            const closed = this.locTypeLoader.load(id);
-            if (!closed.actions.some(action => action?.toLowerCase() === "open")) continue;
-            for (let variantId = Math.max(0, id - 2); variantId <= id + 2; variantId++) {
-                if (variantId === id || this.locTypeLoader.load(variantId)?.name !== closed.name) continue;
-                depth = Math.max(depth, this.locDepthBelowFloor(variantId, loc.flags & 0x3f, (loc.flags >> 6) & 3));
-            }
-        }
-        return depth;
-    }
-
-    /** The lowest vertex of a loc's model below its floor (terrain y grows downwards), or 0. */
-    private locDepthBelowFloor(id: number, type: LocModelType, rotation: number): number {
-        const locType = this.locTypeLoader.load(id);
-        const model = locType && this.locModelLoader.getLocModelData(locType, type, rotation);
-        let depth = 0;
-        for (let i = 0; model && i < model.verticesCount; i++) depth = Math.max(depth, model.verticesY[i]);
-        return depth;
-    }
-
-    /** Lowers a pit's bottom so a shaft `shaftDepth` deep stays fully in front of it. */
-    private deepenFloorHole(pit: SceneTileModel, shaftDepth: number): void {
-        if (shaftDepth <= 0 || pit.floorHoleRimY === undefined || pit.floorHoleBottomY === undefined) return;
-        const bottomY = pit.floorHoleRimY + shaftDepth + FLOOR_HOLE_SHAFT_CLEARANCE;
-        if (bottomY <= pit.floorHoleBottomY) return;
-        for (const face of pit.faces) {
-            for (const vertex of face.vertices) {
-                if (vertex.y === pit.floorHoleBottomY) vertex.y = bottomY;
-            }
-        }
-        pit.floorHoleBottomY = bottomY;
-    }
-
-    /**
-     * A ladder/trapdoor opening: the tile's top rim sits at the map heights and a black pit
-     * drops FLOOR_HOLE_DEPTH below it, with dark walls linking the two so the opening reads
-     * as a hole instead of a painted square. Terrain y is stored negated (higher ground is
-     * more negative), so below the floor means a larger y. Faces are added in both windings
-     * because terrain back-face culling is a client setting (the constructor's flat quad is
-     * dropped).
-     */
-    private buildFloorHoleModel(
-        x: number,
-        y: number,
-        heightSw: number,
-        heightSe: number,
-        heightNe: number,
-        heightNw: number,
-    ): SceneTileModel {
-        const model = new SceneTileModel(
-            0,
-            0,
-            -1,
-            x,
-            y,
-            heightSw,
-            heightSe,
-            heightNe,
-            heightNw,
-            0,
-            0,
-            0,
-            0,
-            FLOOR_HOLE_HSL,
-            FLOOR_HOLE_HSL,
-            FLOOR_HOLE_HSL,
-            FLOOR_HOLE_HSL,
-            -1,
-            -1,
-            0,
-            0,
-        );
-
-        const rimY = Math.max(heightSw, heightSe, heightNe, heightNw);
-        const bottomY = rimY + FLOOR_HOLE_DEPTH;
-        model.floorHoleRimY = rimY;
-        model.floorHoleBottomY = bottomY;
-        // The walls stand just outside the tile, beneath the neighbouring floor.
-        const westX = x * 128 - FLOOR_HOLE_WALL_OUTSET;
-        const eastX = x * 128 + 128 + FLOOR_HOLE_WALL_OUTSET;
-        const southZ = y * 128 - FLOOR_HOLE_WALL_OUTSET;
-        const northZ = y * 128 + 128 + FLOOR_HOLE_WALL_OUTSET;
-        const vertex = (vx: number, vy: number, vz: number, hsl: number) => ({
-            x: vx,
-            y: vy,
-            z: vz,
-            hsl,
-            u: 0,
-            v: 0,
-            textureId: -1,
-        });
-        const sw = vertex(westX, heightSw, southZ, FLOOR_HOLE_WALL_HSL);
-        const se = vertex(eastX, heightSe, southZ, FLOOR_HOLE_WALL_HSL);
-        const ne = vertex(eastX, heightNe, northZ, FLOOR_HOLE_WALL_HSL);
-        const nw = vertex(westX, heightNw, northZ, FLOOR_HOLE_WALL_HSL);
-        const bsw = vertex(westX, bottomY, southZ, FLOOR_HOLE_HSL);
-        const bse = vertex(eastX, bottomY, southZ, FLOOR_HOLE_HSL);
-        const bne = vertex(eastX, bottomY, northZ, FLOOR_HOLE_HSL);
-        const bnw = vertex(westX, bottomY, northZ, FLOOR_HOLE_HSL);
-
-        const addQuad = (a: any, b: any, c: any, d: any): void => {
-            model.faces.push({ isOverlay: false, vertices: [a, b, c] });
-            model.faces.push({ isOverlay: false, vertices: [a, c, d] });
-            model.faces.push({ isOverlay: false, vertices: [a, c, b] });
-            model.faces.push({ isOverlay: false, vertices: [a, d, c] });
-        };
-        // The constructor's flat quad at floor level would cover the pit.
-        model.faces.length = 0;
-        addQuad(bsw, bse, bne, bnw); // pit bottom
-        addQuad(sw, se, bse, bsw); // south wall
-        addQuad(se, ne, bne, bse); // east wall
-        addQuad(ne, nw, bnw, bne); // north wall
-        addQuad(nw, sw, bsw, bnw); // west wall
-        model.normalFaceCount = model.faces.length;
-        return model;
     }
 
     // ====================================================================

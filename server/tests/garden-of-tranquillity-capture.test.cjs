@@ -213,6 +213,37 @@ test('the start: "Yes." starts it with the List and the message, stage 0 -> 10 (
   assert.ok(f.messages(from).some((m) => /started a new quest/.test(m) && /Garden of Tranquillity/.test(m)));
 });
 
+for (const [missing, farming, fenkenstrain] of [['Farming 25', 24, true], ['Creature of Fenkenstrain', 25, false]]) {
+  test(`without ${missing} the Queen never offers the start (Wiki requirements)`, async (t) => {
+    const f = fixture(t, [3228, 3476, 0]);
+    f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, farming);
+    f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, farming);
+    if (fenkenstrain) QuestRuntime.getRegisteredQuests().find((q) => q.key === 'creature_of_fenkenstrain').complete(f.p, { silent: true });
+    const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+    await f.clickNpc(queen, 1);
+    const lines = await f.talk([1, 1, 1, 1, 1, 1, 1]);
+    assert.ok(lines.length > 0, 'she talks');
+    assert.ok(!lines.some((l) => l[0] === 'options' && l[1].includes('Yes.') && l[1].includes('No.')), JSON.stringify(lines));
+    assert.equal(quest.getStage(f.p), 0);
+    assert.equal(f.amount(I().LIST), 0);
+  });
+}
+
+test('"No." at the start prompt leaves the quest unstarted (Wiki; not recorded)', async (t) => {
+  const f = fixture(t, [3228, 3476, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, 25);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, 25);
+  QuestRuntime.getRegisteredQuests().find((q) => q.key === 'creature_of_fenkenstrain').complete(f.p, { silent: true });
+  const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+  await f.clickNpc(queen, 1);
+  await f.talk([1, 1, 1, 1, 1, 1, 1], { stop: (l) => l[0] === 'options' && l[1].includes('Yes.') });
+  await f.choose(2);
+  await f.talk();
+  f.step();
+  assert.equal(quest.getStage(f.p), 0);
+  assert.equal(f.amount(I().LIST), 0);
+});
+
 test('the List: Read opens interface 132 with the eleven lines, struck once planted or placed (ticks 179, 6876)', async (t) => {
   const f = fixture(t, [3228, 3476, 0]);
   setStage(f, 10);
@@ -1060,4 +1091,33 @@ test('picking a White Tree fruit: picking_high, 2 ticks later the spam line, far
   assert.deepEqual(f.since(picked).filter((e) => e[1] === 'sendTypedMessage').map((e) => [e[0] - picked, e[3]]), [[2, 'You pick a white fruit.']]);
   assert.deepEqual(soundsSince(f, picked), [[2, 2437, 0]]);
   assert.equal(f.amount(6469), 1);
+});
+
+test('fishing the well, the line holding: after dum-de-dum the Wiki\'s three lines every 8 ticks (Wiki; not recorded)', async (t) => {
+  const { f, cast, sung } = await castWith(t, Array(20).fill(0.99));
+  f.step(50);
+  const hook = cast + 4;
+  assert.deepEqual(sung.map(([tick, line]) => [tick - hook, line]), [
+    [11, 'la-de-da'], [19, 'dum-de-dum'], [27, 'Nice day for it.'], [35, '(whistles a happy tune)'], [43, 'oh come on...']]);
+});
+
+test('Take-seed with the ring still carried: Althric warns them off, no seeds; with a full pack, the space message (Wiki)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6465, 1));
+  await f.clickLoc(9262, 3055, 3505, 1);
+  const talk = await f.talk();
+  assert.equal(talk[0][1], npcId('brother_althric'));
+  assert.ok(talk.some((l) => /reek of this evil power/.test(l[2] ?? '')), JSON.stringify(talk));
+  assert.equal(f.amount(6453), 0);
+  assert.equal(garden().vget(f.p, 977) < 2, true, 'no permission while carried');
+  // Ring gone and permission given, but no room.
+  f.p.getInventory().delete(6465, 1);
+  garden().vset(f.p, 977, 2);
+  while (!f.p.getInventory().isFull()) f.p.getInventory().add(new core.Item(1511, 1));
+  const at = f.tick();
+  await f.clickLoc(9262, 3055, 3505, 1);
+  f.step(3);
+  assert.deepEqual(f.messages(at), ["You don't have enough inventory space to do that."]);
+  assert.equal(f.amount(6453), 0);
 });

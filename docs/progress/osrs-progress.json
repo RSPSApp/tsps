@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -6371,7 +6371,7 @@
             {
               "name": "Implement objectives and world interactions",
               "steps": [
-                "Implement the objectives in order: no special quest items; combat gear for the Sourhog",
+                "Implement the objectives in order: use a rope to descend into the cave (obtainable from Ned for 15 coins, four balls of wool, or his shop); bring a knife or slash weapon to collect the Sourhog foot (or use the bronze scimitar in the cave); wear reinforced goggles and bring combat gear for the Sourhog.",
                 "Wire the world interactions with the existing hooks: pig pen, the Sourhog's den, the Lumbridge area",
                 "Validate the prerequisite stage and required items in the shared handler before advancing, and key Sarah, the Sourhog (level ?) to the cache ids listed in npc-dialogue-index.json."
               ],
@@ -10414,14 +10414,16 @@
           "wiki": "https://oldschool.runescape.wiki/w/Garden_of_Tranquillity",
           "implementedIn": [
             "server/plugins/quests/quests/GardenOfTranquillity.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/garden/"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfTranquillity.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; farming/errand chain, so model on server/plugins/quests/quests/SheepShearer.Quest.js.",
             "The 'Garden of Tranquillity' page in npc-dialogues.json carries 40 variants ('starting-off-talking-to-ellamaria'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Reuse the existing farming-patch hooks; do not grow the plants in quest code.",
-            "Main 3b61a15a8 (6 November 2026): #2526 Finish five remaining Varrock diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2526 Finish five remaining Varrock diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-03, PR #7264 (branch feat/quest-garden-of-tranquillity): aligned with a whole revision 243 recording of the quest (docs/quests/garden-of-tranquillity/README.md). Both cutscenes (the Falador guards and the finale) now play in map copies on the recorded timeline; statue hauls, the well, roses, the vines and strong cure, gardeners' item boxes and crop reminders, Inspect on every patch, Destroy notes and picking the White Tree fruit by clicking follow the recording; dialogue wording via osrsreboxed-db. Verified by server/tests/garden-of-tranquillity-capture.test.cjs and garden-of-tranquillity-scenes.test.cjs. Task statuses unchanged. Limitations: hidden loc ops in the cutscenes have no server packet yet (#590); the well odds and the empty-rosebush rule rest on one recording."
           ],
           "taskDetails": [
             {
@@ -16057,7 +16059,8 @@
             "Main 281766303 (2 November 2026): #1694 guards objectives/items, repairs/plunder/cannon stages, pirate canister kills and lost Book recovery. Static ship travel/battle and documented scene substitutions keep objectives partial.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4182 Fix Cabin Fever hold chest plunder routing. #4168 Cabin Fever: give the real canister (7149) from the Gun Locker. #4158 Cabin Fever: repair the hull on a plain click, not only with an item used on it. 4 merged PRs changed recorded implementation files for this entry.",
             "2026-11-20, https://github.com/RSPSApp/tsps/pull/6312 (feat/cabin-fever-captures): aligned the battle with the user's RSProx capture CabinFever (revision 242.1, a whole run) and the Wiki. Varp 655 now takes live's objective-done steps (40/60/80/100/120), also after a relog. The lockers open and show their item interfaces (501/502), one item per press. The swing, fuse, hull, plunder refill timers, barrel swap, loading and firing have live's messages, animations, sounds, graphics and timing. One canister hit is the objective, fever_cannon_clean reads the live way (old saves flip once), Bill's Return-Home and the sail back are wired, and the completion clears the battle varbits. The Cabin Fever start prompt and Bill's holes-fixed lines come from the osrsreboxed-db capture-source fix (https://github.com/RSPSApp/osrsreboxed-db/pull/129). Verified by tests/qh728-q009.test.cjs (21/21; 9 fail against main's plugin) and a headless run to varp 140 (docs/quests/cabin-fever/README.md). Objectives stay in progress: the battle is the static map, not live's instance, and the end scene plays as dialogue.",
-            "2026-11-24, main 74609edfe: The rope swing drops beside the mast and walks round it as captured, the ending plays live's cutscene in a copy of The Other Inn, and island pirates and traders speak English only while the Book o' Piracy is carried (https://github.com/RSPSApp/tsps/pull/6524). Verified by docs/quests/cabin-fever/README.md and server/tests/cabin-fever-scenes.test.cjs. Implement objectives and world interactions remains in-progress: the ship battle area is still static rather than live's instance, and teleporting out of the battle is not wired."
+            "2026-11-24, main 74609edfe: The rope swing drops beside the mast and walks round it as captured, the ending plays live's cutscene in a copy of The Other Inn, and island pirates and traders speak English only while the Book o' Piracy is carried (https://github.com/RSPSApp/tsps/pull/6524). Verified by docs/quests/cabin-fever/README.md and server/tests/cabin-fever-scenes.test.cjs. Implement objectives and world interactions remains in-progress: the ship battle area is still static rather than live's instance, and teleporting out of the battle is not wired.",
+            "2026-12-04, Refs #7145: Bill Teach on the port ship keeps his 4013 row (Talk-to during the quest, Talk-to and Travel after it) instead of the battle-deck Bill with a dead Return-Home, and Travel sails between the two ships as in public rsprox recording 378. Verified by server/tests/qh728-q009.test.cjs and docs/quests/cabin-fever/README.md. Implement objectives and world interactions remains in-progress: the encounter cutscene after setting sail is missing and likely needs a capture."
           ],
           "taskDetails": [
             {
@@ -17795,7 +17798,9 @@
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
-            "server/plugins/quests/Quests.plugin.js"
+            "server/plugins/quests/Quests.plugin.js",
+            "server/tests/oldak-spheres.test.cjs",
+            "server/tests/land-of-the-goblins-oldak-trips.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -17803,7 +17808,9 @@
             "Documented implementation limits: - The Goblin Cave itself is not mapped in this server's cache (only the temple at 3715-3775,4290-4400, the crypt and Yu'biusk); quest travel there is a teleport to the temple door, and the temple doors 43087/43088 and crypt gate 43278 move the player across their wall rather than opening a modelled cave. - There is no player transmogrification in this repo, so goblin form is a persisted flag mirrored to varbit 13612 (lotg_player_is_a_goblin); the sunlight/combat reversal and the appearance/name rendering are not simulated. \"[goblin name]\" placeholders play verbatim. - The Makeover Mage's Talk-to is owned by plugins/npcs/MakeOverMage.plugin.js (name hook, registers earlier), and Morris's Talk-to by FishingContest, so the mage's LOTG conversation is started when the player enters his house at stage 25 and the whitefish is caught by using a raw slimy eel on the Hemenster fishing spots (FishingContest owns their Bait option). - Grubfoot's follower walk is talk-driven: he is teleported to the lab when the player enters the city; the walk-in cutscene lines and the pet-following lines are not simulated (pet conditions answer false). - Temple/enclave NPC tiles are eyeballed from the cache map (no room names in the dump), then verified against the server's own collision map; each tribe's priest/guard pair stands on the hall's edge. The Preacher's sermon has no interaction in the cache and is not played. - Crypt priests are summoned by Say-name (a message, the wiki has no line), turn into their Talk-to ghosts on death, and are owned per player. - The 9-4-1 power distribution is a two-option chatbox prompt (the OSRS interface has no cache equivalent here); wrong combinations are simply not offered.",
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3009 Land of the Goblins: preset law runes no longer buy a tradeable sphere; black dye keeps its vial's meta.",
-            "2026-11-24, main 74609edfe: Black dye now uses the clicked vial and black mushroom (https://github.com/RSPSApp/tsps/pull/4858), goblin mail comes off when the goblin form ends (https://github.com/RSPSApp/tsps/pull/4631), the black mushroom pick shows an item box (https://github.com/RSPSApp/tsps/pull/5504) and Oldak no longer sends a player who already holds preset glass to fetch materials (https://github.com/RSPSApp/tsps/pull/5438). Verified by server/tests/land-of-the-goblins-preset-materials.test.cjs, server/tests/goblin-mail.test.cjs and server/tests/remaining-goblin-glouphrie-parity.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: Black dye now uses the clicked vial and black mushroom (https://github.com/RSPSApp/tsps/pull/4858), goblin mail comes off when the goblin form ends (https://github.com/RSPSApp/tsps/pull/4631), the black mushroom pick shows an item box (https://github.com/RSPSApp/tsps/pull/5504) and Oldak no longer sends a player who already holds preset glass to fetch materials (https://github.com/RSPSApp/tsps/pull/5438). Verified by server/tests/land-of-the-goblins-preset-materials.test.cjs, server/tests/goblin-mail.test.cjs and server/tests/remaining-goblin-glouphrie-parity.test.cjs. All tasks were already done; no status change.",
+            "Oldak's Buy-sphere and Talk-to's \"Can I buy a teleport sphere please?\" ask where to (Dorgesh-Kaan; Goblin Village from Another Slice of H.A.M. stage 5; The Plain of Mud after this quest) and how many to make, take noted glass too and give the chosen sphere (Transcript:Oldak, Wiki: Oldak, rsprox 3191). Verified by server/tests/oldak-spheres.test.cjs.",
+            "Oldak's free trip to the Goblin Cave plays the captured sphere break and lands at 2610,9807 11 ticks later (rsprox 1694); \"Can you teleport me to the temple again?\" pays two law runes and a glass only on \"Okay.\", with \"Never mind, I'll walk.\" to decline, and gives no sphere (Transcript:Land of the Goblins). Verified by server/tests/land-of-the-goblins-oldak-trips.test.cjs."
           ],
           "taskDetails": [
             {
@@ -18279,7 +18286,8 @@
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/PathOfGlouphrie.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no ThePathOfGlouphrie.plugin.js exists. Model the file on DragonSlayer.plugin.js and GoblinDiplomacy.plugin.js.",
             "Transcript page \"The Path of Glouphrie\" is present in server/data/definitions/npc-dialogues.json (34 variants, first \"the-king-s-little-dumpling-talking-to-king-bolren\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
-            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp)."
+            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
+            "2026-12-02: Added Hazelmere recovery for missing, unspent lamps and persisted which lamps were rubbed so XP lamps cannot be reissued after use. Checked reward conditions against the OSRS Wiki and RSProx capture 1694. No new native playthrough was run; optional warped tortoises and ambient spawns in the other Poison Waste chambers remain outside the mandatory quest route."
           ],
           "taskDetails": [
             {
@@ -34620,7 +34628,8 @@
             "2026-12-02, branch pr/overgrown-mushroom-seaweed: Overgrown's automatic cycle now covers mushroom and seaweed patches (Wiki 'Overgrown': a grown seed with a spare in the seed vault; both spores are vault seeds, Wiki 'Seed vault'). Trees and the leprechaun's off switch remain. Verified by server/tests/league-relic-effects-economy.test.cjs.",
             "2026-12-02, branch pr/evil-eye-doom-quest: the Evil eye strikes Doom of Mokhaiotl through and refuses it until The Final Dawn is complete (Wiki 'Evil eye'); verified by server/tests/league-relics-demonic-pacts.test.cjs. Existing task statuses are unchanged.",
             "2026-12-02, branch pr/league-batch-wine-pies: Production Prodigy and Production Master make jugs of wine all at once, and Production Master pies and pizzas too (Wiki 'Production Prodigy', 'Production Master'); verified by server/tests/cooking.test.cjs and league-relic-effects-production.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-02, branch pr/overgrown-off-switch: Talk-to on a tool leprechaun lets an Overgrown owner use the tool store or switch the automatic harvest off and on (Wiki 'Overgrown'; no recording, wording ours); verified by server/tests/league-relic-effects-economy.test.cjs."
+            "2026-12-02, branch pr/overgrown-off-switch: Talk-to on a tool leprechaun lets an Overgrown owner use the tool store or switch the automatic harvest off and on (Wiki 'Overgrown'; no recording, wording ours); verified by server/tests/league-relic-effects-economy.test.cjs.",
+            "2026-12-03, branch pr/overgrown-fruit (https://github.com/RSPSApp/tsps/pull/7217): Overgrown's automatic cycle now covers fruit tree, calquat and celastrus patches, replanted from a seed in the seed vault; verified by server/tests/league-relic-effects-economy.test.cjs. Spirit trees are done. Remaining: wood, hardwood and redwood trees and the Wiki's sapling fallback when the vault has no seed."
           ],
           "taskDetails": [
             {

@@ -14,7 +14,7 @@ import { sampleActorHeightForWorldTile } from "../../../game/scene/BridgeHeightS
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { SdMapData } from "../../loader/SdMapData";
 import { MAX_TEXTURES, RENDER_CONSTANTS } from "../../render/constants";
-import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT } from "../bindings";
+import { GPU_SHADER_STAGE, SCENE_DEPTH_FORMAT, SCENE_UNIFORM_FLOATS } from "../bindings";
 import { resolveWebGPURenderDistance } from "../frameConfig";
 import { createScenePipeline, withSampleCount } from "../multisample";
 import type { WebGPUMapSquare } from "../WebGPUMapSquare";
@@ -62,11 +62,9 @@ import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } 
 import type { GfxCache } from "../../gfx/GfxCache";
 
 /**
- * SceneUniforms is 66 f32 = 264 bytes, padded to 272 by the uniform buffer binding in
- * WorldResources; the actor pipeline layout's group(0) must match it exactly to stay
- * group-equivalent with the bind group the renderer already owns.
+ * The actor pipeline's group(0) must match the bind group layout in WorldResources.
  */
-const SCENE_UNIFORM_BYTES = Math.ceil((66 * 4) / 16) * 16;
+const SCENE_UNIFORM_BYTES = Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
 const ACTOR_GROUND_CLEARANCE_MODEL_UNITS = -10;

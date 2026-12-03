@@ -396,6 +396,8 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
+    "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

@@ -3631,3 +3631,18 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {
+  const outside = pactsCharacter(t, [3040, 3240, 0], [3]);
+  killWith(outside, "Pirate");
+  assert.ok(!done(outside, "defeat-a-port-sarim-prisoner"));
+  const f = pactsCharacter(t, [3012, 3188, 0], [3]);
+  killWith(f, "Pirate");
+  assert.ok(done(f, "defeat-a-port-sarim-prisoner"), `${f.messages}`);
+});
+
+test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
+  const f = pactsCharacter(t, [1640, 2915, 0], [21]);
+  PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
+  assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
+});

@@ -41,14 +41,22 @@ export class WeatherMapRefresh {
         const originX = Math.floor(playerX / 8) * 8 - WEATHER_GROUND_SIZE / 2;
         const originZ = Math.floor(playerZ / 8) * 8 - WEATHER_GROUND_SIZE / 2;
         const size = Scene.MAP_SQUARE_SIZE;
+        const candidates: { map: WeatherMap; id: number; coversGround: boolean; distance: number }[] = [];
         for (const map of mapManager.visibleMaps) {
             if (map.farOnly || map.weatherObjectTops) continue;
             const id = getMapSquareId(map.mapX, map.mapY);
             if (mapManager.worldEntityMapIds.has(id) || mapManager.loadingMapIds.has(id)) continue;
+            if (!mapManager.isMapInTargetGrid(map.mapX, map.mapY)) continue;
             const x = map.mapX * size, z = map.mapY * size;
-            if (x >= originX + WEATHER_GROUND_SIZE || x + size <= originX ||
-                z >= originZ + WEATHER_GROUND_SIZE || z + size <= originZ ||
-                !mapManager.isMapInTargetGrid(map.mapX, map.mapY)) continue;
+            const coversGround = x < originX + WEATHER_GROUND_SIZE && x + size > originX &&
+                z < originZ + WEATHER_GROUND_SIZE && z + size > originZ;
+            const dx = Math.max(x - playerX, playerX - x - size, 0);
+            const dz = Math.max(z - playerZ, playerZ - z - size, 0);
+            candidates.push({ map, id, coversGround, distance: dx * dx + dz * dz });
+        }
+        // Fill ground coverage first, then refresh wind geometry across the rest of the view.
+        candidates.sort((a, b) => Number(b.coversGround) - Number(a.coversGround) || a.distance - b.distance);
+        for (const { map, id } of candidates) {
             mapManager.loadMap(map.mapX, map.mapY, true);
             if (mapManager.loadingMapIds.has(id)) {
                 this.pendingMapId = id;

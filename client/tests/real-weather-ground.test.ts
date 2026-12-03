@@ -315,7 +315,7 @@ function face(x: number, y: number, water = false, upsideDown = false): SceneMod
     } as SceneModel;
 }
 
-test("enabling weather refreshes local resident maps one at a time", () => {
+test("enabling weather refreshes nearby and distant resident maps one at a time", () => {
     const refresh = new WeatherMapRefresh();
     const square = (mapX: number, mapY: number, farOnly = false) => ({
         mapX, mapY, farOnly, canRender: () => true, delete() {},
@@ -324,7 +324,9 @@ test("enabling weather refreshes local resident maps one at a time", () => {
     const adjacent = square(51, 50);
     const far = square(49, 50, true);
     const deck = square(50, 51);
-    const outside = square(58, 50);
+    const east = square(52, 50);
+    const west = square(48, 50);
+    const outsideGrid = square(53, 50);
     const pending = new Set<number>();
     const requests: [number, number][] = [];
     let pendingInstance = true, instanceRebuilds = 0;
@@ -335,9 +337,9 @@ test("enabling weather refreshes local resident maps one at a time", () => {
         hasPendingMapStreamingWork: () => pendingInstance,
         scheduleInstanceLocRebuild: () => { instanceRebuilds++; },
         mapManager: {
-            visibleMaps: [far, deck, outside, local, adjacent],
+            visibleMaps: [far, deck, west, outsideGrid, east, local, adjacent],
             getMap: () => local,
-            isMapInTargetGrid: () => true,
+            isMapInTargetGrid: (x: number) => x !== outsideGrid.mapX,
             worldEntityMapIds: new Set([getMapSquareId(deck.mapX, deck.mapY)]),
             loadingMapIds: pending,
             loadMap(x: number, y: number, force: boolean) {
@@ -355,15 +357,28 @@ test("enabling weather refreshes local resident maps one at a time", () => {
     pending.clear();
     refresh.update(host, 600);
     assert.deepEqual(requests, [[50, 50], [51, 50]]);
+    Object.assign(adjacent, { weatherObjectTops: {} });
+    pending.clear();
+    refresh.update(host, 900);
+    refresh.update(host, 1200);
+    assert.deepEqual(requests, [[50, 50], [51, 50], [52, 50]]);
+    Object.assign(east, { weatherObjectTops: {} });
+    pending.clear();
+    refresh.update(host, 1500);
+    assert.deepEqual(requests, [[50, 50], [51, 50], [52, 50], [48, 50]]);
+    Object.assign(west, { weatherObjectTops: {} });
+    pending.clear();
+    refresh.update(host, 1800);
+    assert.equal(requests.length, 4, "only detailed squares in the target grid are refreshed");
 
     delete (local as typeof local & { weatherObjectTops?: unknown }).weatherObjectTops;
     host.instanceActive = true;
-    refresh.update(host, 900);
+    refresh.update(host, 2100);
     assert.equal(instanceRebuilds, 0, "an instance already building is left to finish");
     pendingInstance = false;
-    refresh.update(host, 1200);
+    refresh.update(host, 2400);
     assert.equal(instanceRebuilds, 1);
-    refresh.update(host, 1500);
+    refresh.update(host, 2700);
     assert.equal(instanceRebuilds, 1, "failed instance backfills do not retry every frame");
 });
 

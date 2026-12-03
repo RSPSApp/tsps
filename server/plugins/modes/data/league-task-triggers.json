@@ -9,6 +9,7 @@
     "receive-a-slayer-task-from-nieve-steve": {"kind": "deed", "event": "slayer:task-assigned", "where": {"master": 6}, "count": 1},
     "receive-a-slayer-task-from-mazchna": {"kind": "deed", "event": "slayer:task-assigned", "where": {"master": 2}, "count": 1},
     "receive-a-konar-slayer-task": {"kind": "deed", "event": "slayer:task-assigned", "where": {"master": 8}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "purchase-an-ectoplasmator": {"kind": "deed", "event": "soul-wars:bought", "items": ["Ectoplasmator"], "count": 1},
     "buy-an-ash-covered-tome": {"kind": "deed", "event": "shop:purchase", "items": ["Ash covered tome"], "where": {"shopName": "Petrified Pete's Ore Shop"}, "count": 1},
@@ -155,6 +156,7 @@
   },
   "5": {
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},
     "harvest-any-herb-at-the-troll-stronghold": {"kind": "deed", "event": "farming:harvested", "where": {"region": 11321}, "count": 1},
@@ -355,6 +357,7 @@
   },
   "6": {
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
+    "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},
     "fish-a-house-key": {"kind": "obtain", "items": ["House keys"], "source": "fishing", "count": 1},
     "pet-frank": {"kind": "npc-op", "npcs": ["Frank"], "option": "pet", "count": 1},

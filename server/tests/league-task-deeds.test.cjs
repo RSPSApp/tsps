@@ -3655,6 +3655,34 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
 
+test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
+  const task = "fletch-250-redwood-logs-into-arrow-shafts";
+  const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });
+  const four = pactsCharacter(t);
+  four.player.setAttribute("league:type", 4);
+  for (let i = 0; i < 250; i++) fletch(four, "Magic logs");
+  for (let i = 0; i < 249; i++) fletch(four, "Redwood logs");
+  assert.equal(done(four, task), false, "249 logs, and other logs do not count");
+  fletch(four, "Redwood logs");
+  assert.ok(done(four, task));
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:areas", [1, 2]);
+  fletch(f, "Magic logs");
+  fletch(f, "Redwood logs");
+  fletch(f, "Redwood logs");
+  assert.equal(done(f, task), false, "210 shafts");
+  fletch(f, "Redwood logs");
+  assert.ok(done(f, task), "315 shafts");
+
+  const check = () => PM.emitCustomEvent("farming:check-health", { player: f.player, crop: "SPIRIT_TREE", type: "SPIRIT_TREE" });
+  check(); // in Yama's Lair, no Karamja
+  assert.equal(done(f, "grow-a-spirit-tree-on-karamja"), false);
+  f.player.moveTo(new core.Location(2802, 3204, 0)); // the Brimhaven patch
+  check();
+  assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
+});
+
 test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
   for (const type of [4, 5, 6]) {
     const f = pactsCharacter(t);
@@ -3760,7 +3788,7 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   const f = pactsCharacter(t);
   const inventory = f.player.getInventory();
   const useOn = (itemId, objectId) => {
-    const object = { getId: () => objectId, getDefinition: () => core.CacheDefinitions.getObject(objectId) };
+    const object = new core.GameObject(objectId, f.player.getLocation(), 10, 0);
     const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object, objectId, handled: false };
     PM.emitItemOnObject(event);
   };
@@ -3798,6 +3826,40 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(done(f, "sleep-in-paramaya-inn"));
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
+  for (const coins of [0, 34, 35]) {
+    const f = pactsCharacter(t);
+    if (coins) f.player.getInventory().adds(995, coins);
+    const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+    PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+    const manager = f.player.getDialogueManager(), prompt = core.MultiChatboxPrompt;
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      const line = manager.getCurrent()?.getText?.() ?? "";
+      seen.push(line);
+      if (/not have enough money/.test(line) || f.player.getInventory().getAmount(619)) break;
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else manager.advance();
+    }
+    assert.equal(f.player.getInventory().getAmount(619), coins === 35 ? 1 : 0);
+    if (coins < 35) {
+      assert.ok(seen.some((line) => line === "I'm afraid you do not have enough money for that, Bwana."));
+      assert.ok(!seen.some((line) => /You purchase/.test(line)), "no false purchase confirmation");
+      assert.ok(!done(f, "sleep-in-paramaya-inn"));
+    }
+  }
+  const f = pactsCharacter(t);
+  f.player.getInventory().setItems(Array.from({ length: 28 }, (_, i) => new core.Item(i === 0 ? 995 : 526, i === 0 ? 176 : 1)));
+  const event = { player: f.player, npcId: core.NpcIdentifiers.KALEB_PARAMAYA, stepId: "g2RMkS", kind: "message", handled: false };
+  PM.emitCustomEvent("npc-dialogue:action", event);
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.equal(f.player.getInventory().getAmount(995), 176);
+  assert.equal(f.player.getInventory().getAmount(619), 0);
 });
 
 test("Saradomin's light is spent once, after confirming", (t) => {

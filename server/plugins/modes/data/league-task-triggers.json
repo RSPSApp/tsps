@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
     "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
@@ -557,6 +558,8 @@
     "smelt-a-mithril-bar-in-a-volcanic-fissure": {"kind": "produce", "items": ["Mithril bar"], "near": {"objects": ["Volcanic Furnace"], "distance": 2}, "count": 1},
     "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
     "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1},
+    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
+    "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
     "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
     "restore-14-prayer-points-in-hosidius": {"kind": "deed", "event": "altars:prayed", "where": {"restored": 14}, "place": "hosidius", "count": 1},
     "smith-steel-in-kourend-castle": {"kind": "deed", "event": "smithing:success", "where": {"metal": "steel"}, "place": "kourend-castle", "count": 1},

@@ -2409,6 +2409,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   Hallowed tools obtained; rum smuggling, which the Wiki says completes on unlocking Morytania; the Farming
   Guild's 85 tier gate; the Sepulchre's fifth floor within 6:30 of the run's start; a trident enhanced by
   Lieve McCracken.
+- **Galvek again** (overlay): Galvek killed in the Pool of Dreams "Reminisce" rematch.
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level

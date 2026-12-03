@@ -851,6 +851,7 @@
     "step-onto-an-ent-trail": {"kind": "deed", "event": "vale-totems:ent-trail-stepped", "count": 1},
     "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
     "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
+    "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1},
     "obtain-every-hallowed-tool": {"kind": "obtain-all", "items": ["Hallowed grapple", "Hallowed focus", "Hallowed symbol", "Hallowed hammer"], "count": 1},
     "smuggle-some-rum": {"kind": "deed", "event": "league:area-unlocked", "where": {"area": 5}, "count": 1},
     "enter-the-farming-guild-s-high-tier": {"kind": "deed", "event": "farming-guild:tier-entered", "where": {"level": 85}, "count": 1},

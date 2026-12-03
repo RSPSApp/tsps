@@ -92,3 +92,25 @@ test("item-on-NPC uses the engine target field and consumes only that artefact",
  const e={player:p,target:trader(),itemId:21810,slot:p.getInventory().getSlotForItemId(21810),handled:false};
  assert.equal(Artefacts.useOnTrader(e),true);yes();assert.equal(p.getInventory().getAmount(995),1000000);assert.equal(p.getInventory().getAmount(21807),1);
 });
+
+test("cave trader Talk-to leaves the normal dialogue available without artefacts", () => {
+ const p = player();
+ const messages = [];
+ p.sendMessage = (message) => messages.push(message);
+ const event = { player: p, npc: trader(), handled: false };
+ assert.equal(Artefacts.talk(event), undefined);
+ assert.equal(event.handled, false);
+ assert.deepEqual(messages, []);
+});
+test("cave trader Talk-to offers carried artefacts without affecting other traders", () => {
+ const p = player();
+ p.getInventory().adds(core.ItemIdentifiers.ANCIENT_TOTEM, 1);
+ const outside = { player: p, npc: trader(core.NpcIdentifiers.EMBLEM_TRADER, 3095, 3495), handled: false };
+ assert.equal(Artefacts.talk(outside), undefined);
+ assert.equal(outside.handled, false);
+ const event = { player: p, npc: trader(), handled: false };
+ assert.equal(Artefacts.talk(event), true);
+ assert.equal(event.handled, true);
+ yes();
+ assert.equal(p.getInventory().getAmount(995), 1000000);
+});

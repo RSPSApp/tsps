@@ -853,5 +853,7 @@
     "feed-longramble": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "longramble-fed"}, "count": 1},
     "deposit-an-item-using-peer-the-seer": {"kind": "deed", "event": "bank:deposit-box-deposited", "where": {"source": "peer-the-seer"}, "count": 1},
     "headbang-with-ket-sal-k-uk": {"kind": "emote", "slots": [15], "near": {"npcs": ["Ket'sal K'uk"], "distance": 3}, "count": 1}
+    "enter-level-3-of-the-chasm-of-fire": {"kind": "deed", "event": "chasm-of-fire:floor-entered", "where": {"plane": 0}, "count": 1},
+    "offend-some-bandits": {"kind": "deed", "event": "bandit:offended", "count": 1}
   }
 }

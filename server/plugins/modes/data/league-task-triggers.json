@@ -1,6 +1,8 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "open-the-dark-chest": {"kind": "object-op", "objects": ["Dark Chest"], "option": "open", "event": "chest:opened", "count": 1},
+    "obtain-a-mark-of-grace": {"kind": "deed", "event": "agility:mark-obtained", "where": {"course": ["draynor", "alkharid", "varrock", "canifis", "falador", "seers", "pollnivneach", "rellekka", "ardougne"]}, "count": 1},
     "build-a-bank-on-fossil-island": {"kind": "deed", "event": "museum-camp:built", "where": {"key": "bank-chest"}, "count": 1},
     "pet-the-museum-camp-dog": {"kind": "deed", "event": "museum-camp:dog-petted", "count": 1},
     "fully-unlock-the-mycelium-transportation-system": {"kind": "deed", "event": "magic-mushtrees:discovered", "where": {"all": "true"}, "count": 1},
@@ -244,6 +246,8 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "5": {
+    "open-the-dark-chest": {"kind": "object-op", "objects": ["Dark Chest"], "option": "open", "event": "chest:opened", "count": 1},
+    "obtain-a-mark-of-grace": {"kind": "deed", "event": "agility:mark-obtained", "where": {"course": ["draynor", "alkharid", "varrock", "canifis", "falador", "seers", "pollnivneach", "rellekka", "ardougne"]}, "count": 1},
     "build-a-bank-on-fossil-island": {"kind": "deed", "event": "museum-camp:built", "where": {"key": "bank-chest"}, "count": 1},
     "pet-the-museum-camp-dog": {"kind": "deed", "event": "museum-camp:dog-petted", "count": 1},
     "fully-unlock-the-mycelium-transportation-system": {"kind": "deed", "event": "magic-mushtrees:discovered", "where": {"all": "true"}, "count": 1},

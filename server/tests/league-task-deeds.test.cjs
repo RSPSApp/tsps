@@ -3629,6 +3629,21 @@ test("past leagues' deed rows: Mahogany Homes contracts by tier and total, a mil
   }
 });
 
+test("past league rows: the Dark Chest, and a Mark of Grace picked up on a rooftop course", (t) => {
+  const chest = core.CacheDefinitions.getLocId("sw_dungeon_key_chest_closed");
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: 170 });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "werewolf" });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "shayzien-basic" });
+    assert.ok(!done(f, "open-the-dark-chest") && !done(f, "obtain-a-mark-of-grace"), "another chest, courses that are no rooftop");
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: chest });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "draynor" });
+    assert.ok(done(f, "open-the-dark-chest") && done(f, "obtain-a-mark-of-grace"), `league ${type}`);
+  }
+});
+
 test("hand-in and field deeds: real glasses to Osman, then the other content events", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;

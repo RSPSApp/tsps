@@ -3816,3 +3816,22 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
 });
+
+test("Galvek's Pool of Dreams rematch keeps all items through a real player death", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), true);
+  const names = ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"];
+  for (const name of names) f.player.getInventory().adds(item(name), 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  for (const name of names) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2466, 2845]);
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
+
+});

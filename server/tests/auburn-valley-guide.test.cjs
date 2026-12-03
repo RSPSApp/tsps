@@ -14,15 +14,15 @@ const { NpcDialogue } = require("../dist/game/model/dialogues/entries/impl/NpcDi
 const { PlayerDialogue } = require("../dist/game/model/dialogues/entries/impl/PlayerDialogue");
 const { OptionDialogue } = require("../dist/game/model/dialogues/entries/impl/OptionDialogue");
 
-let core, I, N;
+let core;
 let next = 6300;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PluginManager.emitServerStartup({});
   core = PluginManager.getCoreApi();
-  ({ ItemIdentifiers: I, NpcIdentifiers: N } = core);
 });
 
 function actor(t) {

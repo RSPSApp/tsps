@@ -851,6 +851,7 @@
     "step-onto-an-ent-trail": {"kind": "deed", "event": "vale-totems:ent-trail-stepped", "count": 1},
     "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
     "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
+    "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1},
     "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"}
   }
 }

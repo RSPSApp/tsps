@@ -2408,6 +2408,11 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **TzHaar-Ket-Rak's Special challenge** (overlay): on a league character the menu lists the
   "League-only Challenge" once the Sixth is completed - six Unbound JalTok-Jads (Wiki stats, 700
   hitpoints) - and completing it emits `tzhaar-ket-rak:challenge-completed` number 8.
+- **Existing content, newly tasked** (overlay, Demonic Pacts): reading the Rite of vile transference
+  (`arceuus:death-charge-upgraded`); Thurgo's redberry pie (`knights-sword:pie-given`); Grandpa Jack's rod
+  (`fishing-contest:rod-bought`); a Corrupted Gauntlet under 4:30 (`gauntlet:timed`, Echo runs included: Wiki task note, rsprox 1158; recorded difference: the same recording's normal 4:24.00 run at tick 9688 was not awarded, we follow the Wiki); a Water Surge
+  hit or splash on a Black dragon in Kandarin (`hit` with `npcs`); climbing Civitas' secret passage out
+  (loc 52624; rsprox 1098 tick 28178).
 - **Sit near a stolen cabbage** (overlay): the Sit down emote (tab slot 54) within 2 tiles of the Stolen cabbage by
   Outer Fortis (rsprox 1098 tick 15647, done 1 tile away; the 2-tile reach is ours).
 - **Redwood shafts and the Karamja Spirit tree** (overlay): "Fletch 250 Redwood logs into arrow shafts" counts one

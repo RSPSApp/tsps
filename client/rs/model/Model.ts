@@ -65,6 +65,9 @@ export class Model extends Entity {
 
     version: number = 0;
 
+    /** Placement rotation already baked into scenery vertices, in 2048 angle units. */
+    hdUvOrientation = 0;
+
     verticesCount: number;
     usedVertexCount: number;
 
@@ -100,6 +103,7 @@ export class Model extends Entity {
     faceColors!: Uint16Array;
     changedLight: boolean = false;
 
+    faceRenderTypes?: Int8Array;
     faceRenderPriorities!: Int8Array;
     faceRenderLayers?: Uint8Array;
     faceAlphas!: Int8Array;
@@ -176,11 +180,11 @@ export class Model extends Entity {
         model: Model,
         shallowTransparencies: boolean,
         shallowColors: boolean,
+        removeVertexSnapping = false,
     ): Model {
         const copy: Model = Object.assign(Object.create(Object.getPrototypeOf(model)), model);
-        // const copy = new Model();
-
-        const Coordinates = model.fractionalAnimation ? Float32Array : Int32Array;
+        copy.fractionalAnimation = model.fractionalAnimation || removeVertexSnapping;
+        const Coordinates = copy.fractionalAnimation ? Float32Array : Int32Array;
         copy.verticesX = new Coordinates(model.verticesCount);
         copy.verticesY = new Coordinates(model.verticesCount);
         copy.verticesZ = new Coordinates(model.verticesCount);
@@ -551,6 +555,7 @@ export class Model extends Entity {
         let model: Model = this;
         if (createNew) {
             model = new Model();
+            model.hdUvOrientation = this.hdUvOrientation;
             model.verticesCount = this.verticesCount;
             model.usedVertexCount = this.usedVertexCount;
             model.faceCount = this.faceCount;
@@ -1553,9 +1558,12 @@ export class Model extends Entity {
         const vz = -this.verticesZ[v];
         const scale = 1.0;
         // TODO: maybe use gl-matrix function instead
-        this.verticesX[v] = Math.round(m[0] * vx + m[4] * vy + m[8] * vz + m[12] * scale);
-        this.verticesY[v] = -Math.round(m[1] * vx + m[5] * vy + m[9] * vz + m[13] * scale);
-        this.verticesZ[v] = -Math.round(m[2] * vx + m[6] * vy + m[10] * vz + m[14] * scale);
+        const x = m[0] * vx + m[4] * vy + m[8] * vz + m[12] * scale;
+        const y = m[1] * vx + m[5] * vy + m[9] * vz + m[13] * scale;
+        const z = m[2] * vx + m[6] * vy + m[10] * vz + m[14] * scale;
+        this.verticesX[v] = this.fractionalAnimation ? x : Math.round(x);
+        this.verticesY[v] = this.fractionalAnimation ? -y : -Math.round(y);
+        this.verticesZ[v] = this.fractionalAnimation ? -z : -Math.round(z);
     }
 
     transformSkeletalAlpha(skeletalSeq: SkeletalSeq, frame: number): void {

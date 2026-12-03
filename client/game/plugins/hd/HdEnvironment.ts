@@ -1,4 +1,7 @@
-// Non-water environment values ported from elvarg-web-client/draw/hdEnvironmentData.ts.
+import type { HdResolvedSkyArea } from "./HdSkyAreas";
+import type { HdWindProfile } from "./HdWindProfiles";
+
+// Non-water fallback environment values ported from elvarg-web-client/draw/hdEnvironmentData.ts.
 // 117HD attribution and license: public/images/water/LICENSE-117HD.txt.
 export interface HdEnvironment {
     name: string;
@@ -9,11 +12,22 @@ export interface HdEnvironment {
     lightPitch: number;
     lightYaw: number;
     fogColor: number[];
+    hasFogColorOverride?: boolean;
+    allowSkyOverride?: boolean;
+    allowRoofShadows?: boolean;
+    voidShader?: boolean;
+    isUnderwater?: boolean;
     fogDepth: number;
     fogScale: number;
     groundFogStart: number;
     groundFogEnd: number;
     groundFogOpacity: number;
+    waterColor?: number[];
+    waterCausticsColor?: number[];
+    waterCausticsStrength?: number;
+    underglowColor?: number[];
+    underglowStrength?: number;
+    wind?: HdWindProfile;
 }
 
 export const DEFAULT_ENVIRONMENT: HdEnvironment = {
@@ -165,4 +179,24 @@ export function resolveHdEnvironmentForRegion(regionId: number): HdEnvironment {
 
 export function resolveHdEnvironment(worldX: number, worldZ: number): HdEnvironment {
     return resolveHdEnvironmentForRegion(((Math.floor(worldX) >> 6) << 8) | (Math.floor(worldZ) >> 6));
+}
+
+const authoredEnvironments = new WeakMap<HdResolvedSkyArea, HdEnvironment>();
+const environmentsByName = new Map(regions.map(([environment]) => [environment.name, environment]));
+
+/** Fill omitted upstream fields from the corresponding local environment or local defaults. */
+export function resolveHdEnvironmentForArea(area: HdResolvedSkyArea, regionId: number): HdEnvironment {
+    if (!area.name || !area.environment) return resolveHdEnvironmentForRegion(regionId);
+    const existing = authoredEnvironments.get(area);
+    if (existing) return existing;
+    const overworld = area.isOverworld ?? area.hasSky;
+    const local = environmentsByName.get(area.name)
+        ?? (overworld ? DEFAULT_ENVIRONMENT : INTERIOR_ENVIRONMENT);
+    const environment: HdEnvironment = {
+        ...local, ...area.environment, name: area.name,
+        hasFogColorOverride: area.environment.fogColor !== undefined || !overworld,
+        allowSkyOverride: area.allowSkyOverride,
+    };
+    authoredEnvironments.set(area, environment);
+    return environment;
 }

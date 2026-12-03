@@ -17801,7 +17801,8 @@
             "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
             "server/plugins/quests/Quests.plugin.js",
             "server/tests/oldak-spheres.test.cjs",
-            "server/tests/land-of-the-goblins-oldak-trips.test.cjs"
+            "server/tests/land-of-the-goblins-oldak-trips.test.cjs",
+            "server/tests/land-of-the-goblins-dream-route.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -17811,7 +17812,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3009 Land of the Goblins: preset law runes no longer buy a tradeable sphere; black dye keeps its vial's meta.",
             "2026-11-24, main 74609edfe: Black dye now uses the clicked vial and black mushroom (https://github.com/RSPSApp/tsps/pull/4858), goblin mail comes off when the goblin form ends (https://github.com/RSPSApp/tsps/pull/4631), the black mushroom pick shows an item box (https://github.com/RSPSApp/tsps/pull/5504) and Oldak no longer sends a player who already holds preset glass to fetch materials (https://github.com/RSPSApp/tsps/pull/5438). Verified by server/tests/land-of-the-goblins-preset-materials.test.cjs, server/tests/goblin-mail.test.cjs and server/tests/remaining-goblin-glouphrie-parity.test.cjs. All tasks were already done; no status change.",
             "Oldak's Buy-sphere and Talk-to's \"Can I buy a teleport sphere please?\" ask where to (Dorgesh-Kaan; Goblin Village from Another Slice of H.A.M. stage 5; The Plain of Mud after this quest) and how many to make, take noted glass too and give the chosen sphere (Transcript:Oldak, Wiki: Oldak, rsprox 3191). Verified by server/tests/oldak-spheres.test.cjs.",
-            "Oldak's free trip to the Goblin Cave plays the captured sphere break and lands at 2610,9807 11 ticks later (rsprox 1694); \"Can you teleport me to the temple again?\" pays two law runes and a glass only on \"Okay.\", with \"Never mind, I'll walk.\" to decline, and gives no sphere (Transcript:Land of the Goblins). Verified by server/tests/land-of-the-goblins-oldak-trips.test.cjs."
+            "Oldak's free trip to the Goblin Cave plays the captured sphere break and lands at 2610,9807 11 ticks later (rsprox 1694); \"Can you teleport me to the temple again?\" pays two law runes and a glass only on \"Okay.\", with \"Never mind, I'll walk.\" to decline, and gives no sphere (Transcript:Land of the Goblins). Verified by server/tests/land-of-the-goblins-oldak-trips.test.cjs.",
+            "2026-12-03: In Oldak's lab the stages follow rsprox 1694: 4 after the player asks about Grubfoot's new dream, 6 as the dream cutscene ends (\"So... What's Yu'biusk?\" then opens by itself), and 8 as Grubfoot leaves, when Oldak's \"are you ready to leave?\" follows; Oldak's Talk-to plays these conversations as Zanik's does (Transcript:Land of the Goblins), and saves at 4 or 6 whose Grubfoot has left move to 8. Verified by server/tests/land-of-the-goblins-dream-route.test.cjs."
           ],
           "taskDetails": [
             {

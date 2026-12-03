@@ -12,8 +12,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 7: rev 242 multilocs (loc opcodes 97/98) are built. Until #4007/#4135 the browser decoded them
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
+ * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
  */
-export const CACHE_FORMAT = 7;
+export const CACHE_FORMAT = 26;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -105,6 +106,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.loadNpcs,
         input.smoothTerrain,
         input.minimizeDrawCalls,
+        ...(input.hdMaterials ? ["hdMaterials"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),

@@ -10414,14 +10414,16 @@
           "wiki": "https://oldschool.runescape.wiki/w/Garden_of_Tranquillity",
           "implementedIn": [
             "server/plugins/quests/quests/GardenOfTranquillity.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/garden/"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfTranquillity.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; farming/errand chain, so model on server/plugins/quests/quests/SheepShearer.Quest.js.",
             "The 'Garden of Tranquillity' page in npc-dialogues.json carries 40 variants ('starting-off-talking-to-ellamaria'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "Reuse the existing farming-patch hooks; do not grow the plants in quest code.",
-            "Main 3b61a15a8 (6 November 2026): #2526 Finish five remaining Varrock diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2526 Finish five remaining Varrock diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-03, branch feat/quest-garden-of-tranquillity: aligned with a whole revision 243 recording of the quest (docs/quests/garden-of-tranquillity/README.md). Both cutscenes (the Falador guards and the finale) now play in map copies on the recorded timeline; statue hauls, the well, roses, the vines and strong cure, gardeners' item boxes and crop reminders, Inspect on every patch, Destroy notes and picking the White Tree fruit by clicking follow the recording; dialogue wording via osrsreboxed-db. Verified by server/tests/garden-of-tranquillity-capture.test.cjs and garden-of-tranquillity-scenes.test.cjs. Task statuses unchanged. Limitations: hidden loc ops in the cutscenes have no server packet yet (#590); the well odds and the empty-rosebush rule rest on one recording."
           ],
           "taskDetails": [
             {

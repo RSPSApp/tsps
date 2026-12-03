@@ -21,7 +21,7 @@ function gas(fight, tile, preparation = false) {
     for (let tick = warning + 1; tick < end; tick++)
       fight.at(tick, () => {
         if (Model.near(Common.source(s, s.player.getLocation()), tile)) {
-          Common.hurt(fight, Common.faceCovered(s.player) ? 4 : 12);
+          Common.hurt(fight, Common.faceCovered(s.player) ? 4 : (preparation ? 12 : fight.stats?.gas ?? 12));
           Common.drainPrayer(s.player, 4);
         }
       });
@@ -101,4 +101,68 @@ function clear(fight) {
         fight.session.removePassive(npc);
     }
 }
-module.exports = { gas, eye, ice, preparation, clear };
+const BILE_LINE = "Duke Sucellus covers you in bile. It slowly drips off your body and onto the floor.";
+/** Awakened: the player drips pools for `bileTicks`. */
+function bile(fight) {
+  fight.bileUntil = fight.session.tick + fight.stats.bileTicks;
+  fight.player.sendMessage(BILE_LINE);
+}
+/**
+ * Awakened, each tick (Wiki Duke Sucellus/Strategies): pools left by the bile hurt 9-12 a tick, and
+ * below about 32% health an Orb of Darkness crosses the row in front of him from either side,
+ * hitting up to 27 and draining every combat stat by 8.
+ */
+function awakened(fight) {
+  const s = fight.session, stats = fight.stats;
+  const here = Common.source(s, s.player.getLocation());
+  const key = here.join(",");
+  for (const [tile, until] of fight.pools)
+    if (s.tick >= until)
+      fight.pools.delete(tile);
+  if (fight.pools.has(key))
+    Common.hurt(fight, 12, { min: 9 });
+  if (s.tick < fight.bileUntil) {
+    fight.pools.set(key, s.tick + stats.bileTicks);
+    Common.graphic(s, Common.data.graphics.gasIdle, here);
+  }
+  if (fight.orb) {
+    const orb = fight.orb;
+    orb.x += orb.step;
+    if (orb.x < orb.west || orb.x > orb.east)
+      return clearOrb(fight);
+    orb.npc.moveTo(s.tile([orb.x, orb.y]));
+    if (!orb.hit && here[0] === orb.x && here[1] === orb.y) {
+      orb.hit = true;
+      Common.hurt(fight, stats.orbHit);
+      const skills = s.player.getSkillManager();
+      const { Skill } = Common.core;
+      for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC])
+        skills.setCurrentLevel(skill, Math.max(0, skills.getCurrentLevel(skill) - stats.orbDrain), true);
+    }
+    return;
+  }
+  if (fight.boss.getHitpoints() > stats.hitpoints * 0.32 || s.tick < fight.nextOrb)
+    return;
+  const { vents, site } = Common.data;
+  const columns = vents.map(([x]) => x);
+  const west = Math.min(...columns), east = Math.max(...columns), y = site.boss[1] - 2;
+  const step = Common.random(1) === 0 ? 1 : -1;
+  const x = step === 1 ? west : east;
+  const npc = s.spawnPassive(stats.orbNpc, [x, y], 0);
+  if (!npc)
+    return;
+  fight.nextOrb = s.tick + stats.orbEveryTicks;
+  fight.orb = { npc, x, y, step, west, east, hit: false };
+}
+function clearOrb(fight) {
+  if (!fight.orb)
+    return;
+  fight.session.removePassive(fight.orb.npc);
+  fight.orb = null;
+}
+function clearAwakened(fight) {
+  clearOrb(fight);
+  fight.pools.clear();
+  fight.bileUntil = 0;
+}
+module.exports = { gas, eye, ice, preparation, clear, bile, awakened, clearAwakened };

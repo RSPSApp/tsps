@@ -65,6 +65,7 @@
       6453
     ]
   },
+  "awakened": {"$comment": "Wiki Duke Sucellus and /Strategies 'Awakened mode': hitpoints, stats, the 370 meter, the 440 enrage and the max hits. Ours: chip and protected hits scaled from normal's ratios; vent damage 'about 26 or 27'; the orb's row and pace and the bile pool's look.", "hitpoints": 1697, "stats": [435, 500, 316, 0, 465], "meter": 370, "enrageHp": 440, "chip": 16, "protectedChip": 7, "slam": 81, "protectedSlam": 61, "magic": 71, "protectedMagic": 36, "gaze": 121, "gas": 27, "orbNpc": 11708, "orbHit": 27, "orbDrain": 8, "orbEveryTicks": 17, "bileTicks": 15},
   "normal": {
     "hitpoints": 485,
     "stats": [

@@ -4,6 +4,7 @@ const sessions = new Map();
 const INSIDE_ATTRIBUTE = "duke-sucellus:inside";
 const KILLS_ATTRIBUTE = "duke-sucellus:kills";
 const BEST_ATTRIBUTE = "duke-sucellus:best-ticks";
+const AWAKENED_KILLS_ATTRIBUTE = "duke-sucellus:awakened-kills";
 const DEMONBANE_ATTRIBUTE = "combat:demonbane-vulnerability";
 const combatMethods = new Map();
 let api;
@@ -145,7 +146,7 @@ function clearSupplies(player) {
 module.exports = {
   init, data, sessions, sessionOf, random, count, kills, source, protectedFrom,
   graphic, areaSound, formatTicks, messageBox, sound, give, hurt, strike, cancelPending, drainPrayer, faceCovered, clearSupplies,
-  INSIDE: INSIDE_ATTRIBUTE, KILLS: KILLS_ATTRIBUTE, BEST: BEST_ATTRIBUTE, DEMONBANE: DEMONBANE_ATTRIBUTE,
+  INSIDE: INSIDE_ATTRIBUTE, KILLS: KILLS_ATTRIBUTE, AWAKENED_KILLS: AWAKENED_KILLS_ATTRIBUTE, BEST: BEST_ATTRIBUTE, DEMONBANE: DEMONBANE_ATTRIBUTE,
   get api() {
     return api;
   },

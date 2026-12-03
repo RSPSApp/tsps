@@ -169,9 +169,8 @@ export class DistantWorldPlugin extends Plugin {
     }
     private sceneryOwner(): string | undefined {
         if (this.client.editorRenderDistance !== undefined) return "Scene editor";
-        if (this.client.clientPlugins?.hdEnabled?.()) return "117 HD";
-        const gpu = this.client.clientPlugins?.gpuSettings?.();
-        if (gpu) return "GPU";
+        if (this.client.clientPlugins?.hdEnabled?.()) return undefined;
+        if (this.client.clientPlugins?.gpuSettings?.()) return "GPU";
         return undefined;
     }
     private terrainDistance(owner = this.sceneryOwner()): number {
@@ -234,8 +233,9 @@ export class DistantWorldPlugin extends Plugin {
     }
     scenerySettings(): ScenerySettings | undefined {
         if (!this.player() || !this.world.supported || this.sceneryOwner()) return;
+        const hd = this.client.clientPlugins?.hdSettings?.();
         return {
-            drawDistance: this.terrainDistance(), detailDistance: Math.max(40, this.world.viewDistance + 8),
+            drawDistance: this.terrainDistance(), detailDistance: hd?.detailDistance ?? Math.max(40, this.world.viewDistance + 8),
             retainReducedSceneryUntil: this.retainReducedSceneryUntil,
             fog: this.getFog(),
             fogHeight: this.getNumber("fogHeight"),
@@ -341,6 +341,7 @@ export class DistantWorldPlugin extends Plugin {
     private updatePerformance(now: number): boolean {
         const renderer = this.client.renderer;
         if (!renderer || renderer.running === false || this.config.performanceMode() === "off"
+            || renderer.shouldPauseAdaptiveQuality?.(now)
             || (typeof document !== "undefined" && document.hidden)) {
             this.performance.resetSample();
             return false;

@@ -27,6 +27,7 @@ async function main(): Promise<void> {
         let read: Framebuffer;
         let draw: Framebuffer;
         const host: any = {
+            osrsClient: { clientPlugins: { hdSettings: () => undefined } },
             getSceneRenderSize: () => ({
                 width: Math.round(host.app.width * scale),
                 height: Math.round(host.app.height * scale),
@@ -208,7 +209,7 @@ async function main(): Promise<void> {
             workerPool: { resetLoader() {} },
             clientPlugins: { disposeRenderer() {} },
         },
-        destroyMobileLoginInput() {}, playerHealthBars: new Map(), npcHealthBars: new Map(),
+        destroyMobileLoginInput() {}, disposeSkyboxes() {}, playerHealthBars: new Map(), npcHealthBars: new Map(),
         playerRenderer: { cleanupAppearanceCache() {} },
         clearPlayerGeometryRuntimeState() {}, clearInteractHighlightActiveTarget() {},
         clearInteractHighlightHoverTarget() {}, interactHighlightDrawTargets: [],

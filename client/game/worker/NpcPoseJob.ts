@@ -8,6 +8,8 @@ export type NpcPoseInput = {
     appearance: string;
     request: NpcFrameRequest;
     textures: Array<[number, number]>;
+    removeVertexSnapping?: boolean;
+    preserveVanillaNormals?: boolean;
 };
 export type NpcPoseResult = DynamicNpcFrameGeometry | { busy: true };
 
@@ -29,9 +31,10 @@ export class NpcPoseJob {
         if (this.context !== input.context) {
             this.loader?.clear();
             state.npcModelLoader.clearCache();
+            const options = { removeVertexSnapping: input.removeVertexSnapping, preserveVanillaNormals: input.preserveVanillaNormals };
             this.loader = new DynamicNpcAnimLoader(state.npcTypeLoader, state.npcModelLoader.modelLoader,
                 state.textureLoader, state.seqTypeLoader, state.seqFrameLoader, state.skeletalSeqLoader,
-                state.varManager, state.npcModelLoader);
+                state.varManager, state.npcModelLoader, () => options);
             this.loader.setTextureIdIndexMap(new Map(input.textures));
             this.context = input.context;
         }
@@ -40,13 +43,15 @@ export class NpcPoseJob {
         try {
             const type = loader.getResolvedNpcType(input.request[0]);
             // A var/appearance update received while a request was queued cannot publish a different NPC.
-            if (!type || npcAppearanceKey(type) !== input.appearance) return undefined;
-            if (this.appearances.get(type.id) !== input.appearance) {
+            const faceProfile = input.request[6];
+            if (!type || npcAppearanceKey(type, faceProfile) !== input.appearance) return undefined;
+            const baseAppearance = npcAppearanceKey(type);
+            if (this.appearances.get(type.id) !== baseAppearance) {
                 state.npcModelLoader.modelCache.delete(type.id);
-                this.appearances.set(type.id, input.appearance);
+                this.appearances.set(type.id, baseAppearance);
                 if (this.appearances.size > 128) this.appearances.delete(this.appearances.keys().next().value!);
             }
-            const geometry = input.request[1] < 0 ? loader.getBaseGeometry(type.id)
+            const geometry = input.request[1] < 0 ? loader.getBaseGeometry(type.id, faceProfile)
                 : loader.getFrameGeometry(...input.request);
             if (!geometry) return undefined;
             loader.takeGeometry(geometry.key);

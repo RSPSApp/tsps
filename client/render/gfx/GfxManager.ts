@@ -80,6 +80,8 @@ export class GfxManager {
     private graceByChainKey: Map<string, number> = new Map();
     constructor(private renderer: WebGLOsrsRenderer) {}
 
+    activeInstances(): Iterable<GfxInstance> { return this.instances.values(); }
+
     private addInstance(id: number, instance: GfxInstance): void {
         this.instances.set(id, instance);
         for (const kind of ["player", "npc"] as const) {

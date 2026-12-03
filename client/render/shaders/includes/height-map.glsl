@@ -42,16 +42,28 @@ float getHeightInterp(vec2 pos, uint plane) {
     return max(h0, h1);
 }
 
-// Actors follow the native bilinear floor rather than the higher terrain diagonal.
+// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+int getTileSurface(int x, int z, uint plane) {
+    return texelFetch(u_heightMap, ivec3(u_sceneBorderSize + x, u_sceneBorderSize + z, plane + 4u), 0).r;
+}
+
+// Actors stand on the tile's own ground, as the native getTileHeight: on a plain tile the two
+// triangles it is drawn with (split south-east to north-west), otherwise the smooth blend of
+// its four corners.
 float getActorHeightInterp(vec2 pos, uint plane) {
     vec2 tilePos = pos / float(tileSize);
     ivec2 tile = ivec2(floor(tilePos));
     vec2 offset = fract(tilePos);
-    float row0 = mix(float(getTileHeight(tile.x, tile.y, plane)),
-        float(getTileHeight(tile.x + 1, tile.y, plane)), offset.x);
-    float row1 = mix(float(getTileHeight(tile.x, tile.y + 1, plane)),
-        float(getTileHeight(tile.x + 1, tile.y + 1, plane)), offset.x);
-    return mix(row0, row1, offset.y);
+    float hSW = float(getTileHeight(tile.x, tile.y, plane));
+    float hSE = float(getTileHeight(tile.x + 1, tile.y, plane));
+    float hNW = float(getTileHeight(tile.x, tile.y + 1, plane));
+    float hNE = float(getTileHeight(tile.x + 1, tile.y + 1, plane));
+    if (getTileSurface(tile.x, tile.y, plane) == 1) {
+        return offset.x + offset.y <= 1.0
+            ? hSW + (hSE - hSW) * offset.x + (hNW - hSW) * offset.y
+            : hNE + (hNW - hNE) * (1.0 - offset.x) + (hSE - hNE) * (1.0 - offset.y);
+    }
+    return mix(mix(hSW, hSE, offset.x), mix(hNW, hNE, offset.x), offset.y);
 }
 
 // The floor's y (local units, y down) under a local x/z, moved by the ground offset an actor

@@ -1,3 +1,4 @@
+import { HEIGHT_MAP_LAYERS } from "../../game/scene/TileSurface";
 import { VertexBuffer } from "../buffer/VertexBuffer";
 import { prepareMapTriangleCorners } from "../buffer/MapTriangleCorners";
 import { objSurfaceHeightAt } from "../../rs/scene/ObjSurfaceHeights";
@@ -179,18 +180,22 @@ function createHeightMapTexture(
     data: Int16Array,
     size: number,
 ): GPUTexture {
+    // Heights, then the tiles' surface kinds (game/scene/TileSurface.ts); a height map
+    // without the kinds leaves those layers zero.
     const expected = size * size * Scene.MAX_LEVELS;
+    const usable = data.length >= expected && size > 0;
+    const layers = usable && data.length >= size * size * HEIGHT_MAP_LAYERS ? HEIGHT_MAP_LAYERS : Scene.MAX_LEVELS;
     const texture = device.createTexture({
-        size: data.length >= expected && size > 0 ? [size, size, Scene.MAX_LEVELS] : [1, 1, 1],
+        size: usable ? [size, size, HEIGHT_MAP_LAYERS] : [1, 1, 1],
         format: "r16sint",
         usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
     });
-    if (data.length >= expected && size > 0) {
+    if (usable) {
         device.queue.writeTexture(
             { texture },
-            new Uint8Array(data.buffer, data.byteOffset, expected * 2),
+            new Uint8Array(data.buffer, data.byteOffset, size * size * layers * 2),
             { bytesPerRow: size * 2, rowsPerImage: size },
-            { width: size, height: size, depthOrArrayLayers: Scene.MAX_LEVELS },
+            { width: size, height: size, depthOrArrayLayers: layers },
         );
     } else {
         device.queue.writeTexture(
@@ -867,7 +872,8 @@ export class WebGPUMapSquare implements MapSquare {
     sampleHeightAtExactPlane(worldX: number, worldZ: number, plane: number): number {
         const data = this.heightMapData;
         if (!data) return 0;
-        const size = Math.max(1, Math.round(Math.sqrt(data.length / 4)));
+        // Not from the array's length: surface layers follow the four height layers.
+        const size = Math.max(1, this.heightMapSize | 0);
         const span = this.getLocalTileSpan();
         const border = Math.max(0, Math.floor((size - span) / 2));
 

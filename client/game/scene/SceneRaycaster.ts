@@ -1,3 +1,4 @@
+import { tileSurfaceKind } from "./TileSurface";
 import { getMapWarpActions } from "../../common/gamemode/GamemodeContentStore";
 import { mat4, vec3 } from "gl-matrix";
 
@@ -253,7 +254,7 @@ export class SceneRaycaster {
         const h01 = ((data[base + iy1 * size + ix] || 0) * Scene.UNITS_TILE_HEIGHT_BASIS) | 0;
         const h11 = ((data[base + iy1 * size + ix1] || 0) * Scene.UNITS_TILE_HEIGHT_BASIS) | 0;
         const interpolate = actor ? interpolateActorHeight : interpolateTerrainHeight;
-        const hWorld = interpolate(h00, h10, h01, h11, offX, offY);
+        const hWorld = interpolate(h00, h10, h01, h11, offX, offY, tileSurfaceKind(data, size, samplePlane, ix, iy));
         return -(hWorld / 128.0);
     }
 

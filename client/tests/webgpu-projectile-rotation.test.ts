@@ -69,7 +69,7 @@ test("projectile scene and shadow entries use WebGL's roll, pitch, yaw order", (
 
 test("nonflat projectile compensation cancels the same native actor floor in both backends", () => {
     const heights = new Int16Array(4 * 66 * 66);
-    heights[67] = 16; // One raised corner: bilinear centre32, terrain diagonal64.
+    heights[67] = 16; // One raised corner, no surface layers: blended centre 32, terrain diagonal 64.
     const slope = { ...map, mapX: 50, mapY: 50, heightMapSize: 66, borderSize: 0, heightMapData: heights };
     const renderer: any = { osrsClient: {}, mapManager: { getMapForWorldTile: () => slope } };
     const manager = new ProjectileManager(renderer);
@@ -79,7 +79,7 @@ test("nonflat projectile compensation cancels the same native actor floor in bot
         getPosition: () => position, getRotation: () => ({ yaw: 0, pitch: 0, roll: 0 }),
     };
     assert.equal((manager as any).getGroundHeight(position.x, position.y, 0), -32,
-        "projectile endpoints use the native bilinear floor");
+        "projectile endpoints use the actors' floor");
     const glOffset = (new ProjectileRenderer(renderer, manager) as any).resolveModelYOffset(projectile, position);
     assert.equal(glOffset, 68);
 

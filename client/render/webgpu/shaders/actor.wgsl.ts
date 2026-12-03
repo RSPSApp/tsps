@@ -214,16 +214,34 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// Actors follow native bilinear grounding; terrain-depth correction keeps its rendered floor.
+// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+    return textureLoad(
+        u_mapHeight,
+        vec2<i32>(actorU.u_sceneBorderSize + x, actorU.u_sceneBorderSize + z),
+        i32(plane) + 4,
+        0,
+    ).r;
+}
+
+// Actors stand on the tile's own ground, as the native getTileHeight: on a plain tile the two
+// triangles it is drawn with (split south-east to north-west), otherwise the smooth blend of
+// its four corners. Terrain-depth correction keeps the rendered floor.
 fn getActorHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     let tilePos = pos / f32(tileSize);
     let tile = vec2<i32>(floor(tilePos));
     let offset = fract(tilePos);
-    let row0 = mix(f32(getTileHeight(tile.x, tile.y, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y, plane)), offset.x);
-    let row1 = mix(f32(getTileHeight(tile.x, tile.y + 1, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y + 1, plane)), offset.x);
-    return mix(row0, row1, offset.y);
+    let hSW = f32(getTileHeight(tile.x, tile.y, plane));
+    let hSE = f32(getTileHeight(tile.x + 1, tile.y, plane));
+    let hNW = f32(getTileHeight(tile.x, tile.y + 1, plane));
+    let hNE = f32(getTileHeight(tile.x + 1, tile.y + 1, plane));
+    if (getTileSurface(tile.x, tile.y, plane) == 1) {
+        if (offset.x + offset.y <= 1.0) {
+            return hSW + (hSE - hSW) * offset.x + (hNW - hSW) * offset.y;
+        }
+        return hNE + (hNW - hNE) * (1.0 - offset.x) + (hSE - hNE) * (1.0 - offset.y);
+    }
+    return mix(mix(hSW, hSE, offset.x), mix(hNW, hNE, offset.x), offset.y);
 }
 
 ${SCENE_FOG_WGSL}

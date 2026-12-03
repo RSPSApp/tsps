@@ -182,6 +182,7 @@ function retrieve({ player, npc }) {
     if (caught.get(npc) !== state) return;
     collect(player, npc, state.def);
     xp(player, state.def.xp, "falconry", state.def.npc);
+    returnFlight(state);
     removeFalcon(state);
   });
   return true;
@@ -192,6 +193,20 @@ function removeFalcon(state) {
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
   if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+}
+
+/**
+ * The falcon's return flight: the same travel graphic as the outbound one, from the prey back to
+ * the glove, climbing from the prey's height to the glove's. Sent before the falcon NPC goes.
+ */
+function returnFlight(state) {
+  const { player, falcon } = state;
+  if (!player?.isRegistered?.() || !falcon?.isRegistered?.()) return;
+  const from = falcon.getLocation().clone(), to = player.getLocation().clone();
+  const area = player.getPrivateArea?.() ?? null;
+  const arrival = H.core.Projectile.arrivalCycles(from, player, FALCON_LAUNCH_CYCLES, FALCON_CYCLES_PER_TILE);
+  new H.core.Projectile(from, to, player, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
+    FALCON_END_HEIGHT, FALCON_START_HEIGHT, area).withAngle(FALCON_ANGLE).withProgress(FALCON_PROGRESS).sendProjectile();
 }
 
 function catchNpc({ player, npc, npcId }) {
@@ -530,7 +545,10 @@ function process() {
       state.appearAt = undefined;
     }
     if (H.tick < state.due && state.falcon.isRegistered()) continue;
-    if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);
+    if (H.tick >= state.due) {
+      state.player.sendMessage(LOST_PREY_MESSAGE);
+      returnFlight(state);
+    }
     removeFalcon(state);
   }
   for (const player of gloved) {
@@ -546,4 +564,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, loot, rewards, equipment, login, process, cleanup, returnFlight };

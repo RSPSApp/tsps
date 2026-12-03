@@ -21,8 +21,9 @@ const FUSE_TICKS = 4;
 const DISINTEGRATE_TICKS = 300;
 /** Washed-ore counts by noted id, waiting at the operator. */
 const SACK_ATTRIBUTE = "blast-mine:sack";
-/** The Mining level as the held ore spawned. */
-const LEVEL_ATTRIBUTE = "blast-mine:level";
+const ORE_META = "blast-mine:ore";
+const BATCH_META = "blast-mine:batch";
+let nextBatch = 0;
 /** Noted ore, Mining level needed here, xp each, weight (the Wiki's level 99 spread). */
 const ORES = [
   { id: 454, level: 43, xp: 33, weight: 45 },
@@ -36,8 +37,6 @@ let api;
 let core;
 /** Tile key -> the object standing there while a rock is being worked. */
 const worked = new Map();
-/** The player's latest blast: only its timer disintegrates. */
-const blasts = new WeakMap();
 
 const key = (at) => `${at.getX()},${at.getY()}`;
 
@@ -66,22 +65,41 @@ function explode(player, lit, kind) {
     player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(15, core.HitMask.RED)]);
   }
   const amount = 1 + Math.floor(Math.random() * 3);
-  player.setAttribute(LEVEL_ATTRIBUTE, player.getSkillManager().getCurrentLevel(core.Skill.MINING));
-  api.getItemOnGroundManager().registerNonGlobals(player, new core.Item(BLASTED_ORE, amount), at.clone());
-  const blast = {};
-  blasts.set(player, blast);
+  const level = player.getSkillManager().getCurrentLevel(core.Skill.MINING);
+  const batch = `${Date.now()}:${++nextBatch}`;
+  const drops = [];
+  for (let i = 0; i < amount; i++) {
+    const ore = new core.Item(BLASTED_ORE, 1, {
+      [ORE_META]: rollOre(level).id, [BATCH_META]: batch,
+      [core.Item.UNBANKABLE_META]: true, [core.Item.UNTRADEABLE_META]: true,
+    });
+    drops.push(api.getItemOnGroundManager().registerLocation(player, ore, at.clone(), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: DISINTEGRATE_TICKS }));
+  }
   later(DISINTEGRATE_TICKS, () => {
-    if (blasts.get(player) === blast && player.isRegistered() && disintegrate(player)) {
-      player.sendMessage("Your blasted ore has disintegrated.");
-    }
+    for (const drop of drops) core.ItemOnGroundManager.deregister(drop);
+    if (player.isRegistered() && disintegrate(player, batch)) player.sendMessage("Your blasted ore has disintegrated.");
   });
 }
 
-/** Removes the held blasted ore; whether any was held. */
-function disintegrate(player) {
-  const amount = player.getInventory().getAmount(BLASTED_ORE);
-  if (amount > 0) player.getInventory().deleteNumber(BLASTED_ORE, amount);
-  return amount > 0;
+/** Remove only the expired batch; another explosion must not refresh or reclassify it. */
+function disintegrate(player, batch) {
+  const inventory = player.getInventory();
+  let removed = false;
+  inventory.getItems().forEach((item, slot) => {
+    if (item.getId() !== BLASTED_ORE || (batch !== undefined && item.getMetaValue(BATCH_META) !== batch)) return;
+    inventory.setItem(slot, new core.Item(-1, 0));
+    removed = true;
+  });
+  if (removed) inventory.refreshItems();
+  return removed;
+}
+
+function logout({ player }) {
+  disintegrate(player);
+  for (const drop of [...core.World.getItems()]) {
+    if (drop.getItem().getId() === BLASTED_ORE && drop.getOwner() === player.getUsername()) core.ItemOnGroundManager.deregister(drop);
+  }
 }
 
 function rockAction(event) {
@@ -111,13 +129,13 @@ const sackOf = (player) => ({ ...(player.getAttribute(SACK_ATTRIBUTE) || {}) });
 function deposit({ player }) {
   const amount = player.getInventory().getAmount(BLASTED_ORE);
   if (amount < 1) return player.sendMessage("You have no blasted ore to deposit.");
-  player.getInventory().deleteNumber(BLASTED_ORE, amount);
-  const level = Math.max(43, Number(player.getAttribute(LEVEL_ATTRIBUTE)) || 0);
   const sack = sackOf(player);
-  for (let i = 0; i < amount; i++) {
-    const { id } = rollOre(level);
-    sack[id] = (sack[id] ?? 0) + 1;
+  for (const item of player.getInventory().getItems()) {
+    if (item.getId() !== BLASTED_ORE) continue;
+    const id = item.getMetaValue(ORE_META);
+    if (ORES.some((ore) => ore.id === id)) sack[id] = (sack[id] ?? 0) + item.getAmount();
   }
+  disintegrate(player);
   player.setAttribute(SACK_ATTRIBUTE, sack);
   player.sendMessage("You put the blasted ore in the sack.");
 }
@@ -151,14 +169,13 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     api.persistAttribute(SACK_ATTRIBUTE, {});
-    api.persistAttribute(LEVEL_ATTRIBUTE, 0);
     api.onObjectInteraction("Hard rock", { Excavate: rockAction });
     api.onObjectInteraction("Cavity", { Load: rockAction });
     api.onObjectInteraction("Pot of dynamite", { Light: rockAction });
     api.onObjectInteraction("Ore sack", { Deposit: deposit });
     api.onNpcInteraction("Operator", { Collect: collect });
-    api.onPlayerLogout(({ player }) => disintegrate(player));
-    api.onPlayerLogin(({ player }) => disintegrate(player));
+    api.onPlayerLogout(logout);
+    api.onPlayerLogin(logout);
   },
   _test: { rollOre },
 };

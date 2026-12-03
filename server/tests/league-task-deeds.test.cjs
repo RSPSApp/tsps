@@ -3778,23 +3778,38 @@ test("blast mining on a real rock: one light per pot, ore rolled at the spawn's 
   assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
   use(28581, "Load");
   assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
-  const dropped = t.mock.method(core.ItemOnGroundManager, "registerNonGlobals");
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
   use(28583, "Light");
   assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
   for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(dropped.mock.calls.length, 1);
+  assert.equal(dropped.mock.calls.length, 3);
   assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
   skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
-  inventory.adds(13575, 2);
+  for (const call of dropped.mock.calls.slice(0, 2)) inventory.add(call.arguments[1].clone());
   interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
   assert.equal(inventory.getAmount(13575), 0);
   PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
     definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
   assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
   assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
-  inventory.adds(13575, 3);
-  for (let i = 0; i < 300; i++) core.TaskManager.process();
-  assert.equal(inventory.getAmount(13575), 0, "disintegrated");
+  inventory.add(dropped.mock.calls[2].arguments[1].clone());
+  for (let i = 0; i < 100; i++) core.TaskManager.process();
+  inventory.adds(13573, 1);
+  use(28579, "Excavate"); use(28581, "Load"); use(28583, "Light");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls.length, 6);
+  for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
+  for (let i = 0; i < 192; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  assert.equal(inventory.getAmount(452), 2, "boosting at deposit cannot turn an earlier low-level blast into runite");
+  assert.equal(inventory.getAmount(448), 3);
+  inventory.add(dropped.mock.calls[3].arguments[1].clone());
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(inventory.getAmount(13575), 0, "logout destroys held blasted ore");
 });
 
 test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {

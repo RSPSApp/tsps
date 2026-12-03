@@ -651,8 +651,10 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (NED_NPC_IDS.has(npcId)) {
-      // Completed Dragon Slayer no longer owns Ned; Prince Ali or Ned's standard page decides.
-      if (stage >= STAGE_COMPLETE) return null;
+      // Completed Dragon Slayer: Prince Ali's wig request first, else Ned's post-quest page
+      // (rsprox 1718, 1000148, 1000359 open there, with the wool-for-rope option).
+      // Draynor Ned only: the page's hand-ins are keyed to him, not Captain Ned.
+      if (stage >= STAGE_COMPLETE) return npcId !== NpcIdentifiers.NED || princeNeedsWig(player) ? null : { page: NED_PAGE, variant: "standard-dialogue-after-completion-of-dragon-slayer-i" };
       // An active Prince Ali wig request outranks DS land dialogue. DS keeps only the
       // on-ship departure window so its voyage cannot be blocked by the other quest.
       if (princeNeedsWig(player) && !(stage === STAGE_NED_READY && onNedShip(player))) return null;

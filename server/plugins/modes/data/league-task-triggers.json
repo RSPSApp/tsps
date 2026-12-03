@@ -1,6 +1,9 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
+    "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
+    "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
     "complete-tzhaar-ket-raks-first-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 1}, "count": 1},
     "complete-tzhaar-ket-raks-second-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 2}, "count": 1},
     "complete-tzhaar-ket-raks-third-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 3}, "count": 1},
@@ -252,6 +255,9 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "5": {
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
+    "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
+    "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
     "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
     "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
     "harvest-an-irit-leaf": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "IRIT"}, "count": 1},
@@ -546,6 +552,7 @@
   },
   "6": {
     "defeat-awakened-duke-sucellus": {"kind": "ca-complete", "task": "Duke Sucellus Sleeper"},
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},

@@ -26,10 +26,15 @@ module.exports = {
         variant: teas().includes(event.itemId) ? VARIANT.tea : VARIANT.other, handled: false,
       });
     });
-    api.onCustomEvent("npc-dialogue:line", ({ player, npcId, text }) => {
-      if (npcId !== ELSIE_ID || !String(text).startsWith(TAKES_TEA)) return;
-      const tea = heldTea(player);
-      if (tea !== undefined) player.getInventory().deleteNumber(tea, 1);
+    // The event fires as the option's lines are queued; `before` runs when this one is reached.
+    api.onCustomEvent("npc-dialogue:line", (request) => {
+      if (request.npcId !== ELSIE_ID || !String(request.text).startsWith(TAKES_TEA)) return;
+      const prior = request.before;
+      request.before = () => {
+        prior?.();
+        const tea = heldTea(request.player);
+        if (tea !== undefined) request.player.getInventory().deleteNumber(tea, 1);
+      };
     });
   },
 };

@@ -283,6 +283,7 @@ test("deed: Elsie takes the tea through a real Talk-to, and the task waits for h
   assert.ok(core.MultiChatboxPrompt.getPending(f.player), "her tea offer");
   core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
   assert.equal(done(f, "have-elsie-tell-you-a-story"), false, "not as the story is queued");
+  assert.equal(f.player.getInventory().getAmount(tea), 1, "held until her tea line: closing the chat here keeps it");
   advance();
   assert.equal(f.player.getInventory().getAmount(tea), 0, "the tea is taken");
   assert.ok(done(f, "have-elsie-tell-you-a-story"), `${f.messages}`);

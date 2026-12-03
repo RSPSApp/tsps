@@ -3185,13 +3185,13 @@
     },
     {
       "name": "Rocks (Giants' Plateau) (1)",
-      "object": 62423,
-      "at": [2867,3428,0],
+      "object": 62403,
+      "at": [3392,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the movement and animation timing (no capture; the ids, tiles and ends come from the cache's placements and 2291/2296 params)",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
           {"anim":-1}
@@ -3200,13 +3200,13 @@
     },
     {
       "name": "Rocks (Giants' Plateau) (2)",
-      "object": 62424,
-      "at": [2868,3428,0],
+      "object": 62404,
+      "at": [3395,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the movement and animation timing (no capture; the ids, tiles and ends come from the cache's placements and 2291/2296 params)",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
           {"anim":-1}

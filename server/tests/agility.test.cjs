@@ -396,6 +396,28 @@ test("every shortcut plays out from either side without leaving the player locke
   }
 });
 
+test("Rocks (Giants' Plateau) climb both ways between the cache's 62403/62404 rocks", () => {
+  const entries = SHORTCUT_DATA.shortcuts.filter((shortcut) => shortcut.name.startsWith("Rocks (Giants' Plateau)"));
+  assert.deepEqual(entries.map((shortcut) => [shortcut.object, shortcut.at]), [
+    [62403, [3392, 3155, 0]],
+    [62404, [3395, 3155, 0]],
+  ]);
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const [objectId, at] of [[62403, [3392, 3155, 0]], [62404, [3395, 3155, 0]]]) {
+      for (const [start, landing] of [[[3391, 3155, 0], [3396, 3155, 0]], [[3396, 3155, 0], [3391, 3155, 0]]]) {
+        const player = createPlayer(...start);
+        operate(player, objectId, at);
+        assert.deepEqual(tileOf(player), landing, `object ${objectId} from ${start}`);
+        assert.equal(player.state.blocked, false);
+      }
+    }
+  } finally {
+    Math.random = random;
+  }
+});
+
 test("Karuulm Slayer Dungeon stepover rocks (34544) are shortcuts that cross two tiles in either direction", () => {
   const rocks = SHORTCUTS.filter((shortcut) => shortcut.object === 34544);
   assert.deepEqual(rocks.map((shortcut) => shortcut.at).sort(), [[1302, 10205, 0], [1311, 10215, 0], [1321, 10205, 0]]);

@@ -2406,6 +2406,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Galvek again** (overlay): Galvek killed in the Pool of Dreams "Reminisce" rematch.
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level

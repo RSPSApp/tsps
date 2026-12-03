@@ -293,6 +293,9 @@ test("floor spikes jump the whole span for 24 XP once, never fail at 50+ and ref
   settle();
   assert.equal(unlucky.xp, 0);
   assert.equal(unlucky.hits.length, 1);
+  // rsprox 75 13586: a miss knocks the player back off the spikes.
+  assert.deepEqual([unlucky.x, unlucky.y], [2772, 9550]);
+  assert.ok(unlucky.messages.includes("You were hit by some floor spikes!"));
   assert.equal(trapDamage(99), 6);
 });
 
@@ -581,4 +584,24 @@ test("the arena's giant bats fly: stuck over the void until a player's tick sees
   processPlayer(p);
   assert.equal(can(), 4);
   assert.ok(bat.getMovementQueue().canWalkTo(new Location(2802, 9593, 3)));
+});
+
+test("every plank rotation leaves exactly one unbroken lane in each bank", () => {
+  const { advancePlanks } = require("../plugins/minigames/brimhavenagilityarena/Obstacles.BrimhavenAgilityArena");
+  const { MapObjects } = PluginManager.getCoreApi();
+  const whole = (xs, y) => xs.every((x) => MapObjects.getType(new Location(x, y, 3), 22, null).getId() !== 3576);
+  for (let turn = 0; turn < 12; turn++) {
+    setRandom(() => (turn % 2 ? 0 : 0.99));
+    assert.equal(advancePlanks(), true);
+    assert.equal([9556, 9557, 9558].filter((y) => whole([2765, 2766, 2767, 2768], y)).length, 1, `west bank, turn ${turn}`);
+    assert.equal([9589, 9590, 9591].filter((y) => whole([2798, 2799, 2800, 2801], y)).length, 1, `east bank, turn ${turn}`);
+  }
+});
+
+test("a missed pressure pad knocks the player back off it", () => {
+  const p = player({ agility: 30, hitpoints: 99, x: 2800, y: 9557 });
+  setRandom(() => 0.99);
+  stepTrap(p, trapSpanAt(2800, 9557), { x: 2801, y: 9557 });
+  settle();
+  assert.deepEqual([p.x, p.y, p.hits.length, p.xp], [2801, 9557, 1, 0]);
 });

@@ -19,6 +19,7 @@ const BLADES_AFTER_SOUND = 2469;
 const KNOCKBACK = { ANIM: 1114, BLADES_DELAY: 11, DARTS_DELAY: 25, BLADES_SPEED: [30, 60], DARTS_SPEED: [44, 74] };
 const BLADES_HIT_SOUND = 1376;
 const DARTS_HIT_SOUND = 1382;
+const SPIKES_HIT_SOUND = 1383;
 /** rsprox 1735: pressure-pad tile graphic and darts projectile. */
 const PRESSURE_PAD_GRAPHIC = 271;
 const DARTS_PROJECTILE = 270;
@@ -255,9 +256,17 @@ function trapSteps(player, span, outcome, dir) {
     return steps;
   }
   if (outcome === "fail") {
-    // ponytail: no capture shows a spike or pad failing (the captured players were 73-77); the
-    // hit is the Wiki's, the player stays put and walks on.
-    steps.push({ run: () => Shared.hit(player, Shared.trapDamage(player.getHitpoints())) });
+    // Floor spikes: rsprox 75 13586-13588, knocked back a tile as they rise, hit two ticks later.
+    // ponytail: no capture shows a pressure pad failing; same knock-back with its own rocks, no
+    // message or hit sound until one does.
+    const spikes = span.kind === "FLOOR_SPIKES";
+    steps.push(
+      { move: [...back, z], anim: KNOCKBACK.ANIM, delay: KNOCKBACK.BLADES_DELAY, speed: KNOCKBACK.BLADES_SPEED, ticks: 1 },
+      { run: spikes ? animateFloorSpikes : (ctx) => animatePressurePad(ctx, 0) },
+      ...(spikes ? [{ msg: { spam: Shared.SPIKES_FAIL_MESSAGE } }, { sound: SPIKES_HIT_SOUND }] : []),
+      { wait: 1 },
+      { run: () => Shared.hit(player, Shared.trapDamage(player.getHitpoints())) },
+    );
     return steps;
   }
   steps.push({ sound: JUMP_SOUND[span.kind], delay: 20 });

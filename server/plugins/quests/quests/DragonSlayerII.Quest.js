@@ -185,6 +185,11 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_AREA = "dragon-slayer-ii:instance-area";
   const ATTR_KARAMJA_INSTANCE_ACTIVE = "dragon-slayer-ii:karamja-instance-active";
   const ATTR_BOSS = "dragon-slayer-ii:instance-boss";
+  const ATTR_REMATCH = "dragon-slayer-ii:galvek-rematch";
+  // Wiki "Pool of Dreams": Reminisce fights Galvek again after the quest, a death there being safe.
+  const POOL_OF_DREAMS = 31825;
+  const REMATCH_START = new Location(1633, 5734, 2);
+  const REMATCH_RETURN = new Location(2466, 2845, 0);
   const ATTR_ASSAULT_INDEX = "dragon-slayer-ii:assault-index";
   const ATTR_ASSAULT_CHECKPOINT = "dragon-slayer-ii:assault-checkpoint";
   const ATTR_ASSAULT_DEFENSE_ACTIVE = "dragon-slayer-ii:assault-defense-active";
@@ -331,7 +336,7 @@ module.exports = function registerDragonSlayerII(api) {
         }
         const boss = player.getAttribute(ATTR_BOSS);
         if (!boss) return;
-        if ((boss.getRealId?.() ?? boss.getId?.()) === N.GALVEK_2 && stage(player) === S.GALVEK) {
+        if ((boss.getRealId?.() ?? boss.getId?.()) === N.GALVEK_2 && (stage(player) === S.GALVEK || player.getAttribute(ATTR_REMATCH))) {
           const playerLocation = player.getLocation?.();
           const bossLocation = boss.getLocation?.();
           // Galvek is created when the final dragon falls, but the player may
@@ -2256,6 +2261,12 @@ module.exports = function registerDragonSlayerII(api) {
       return;
     }
     if (!killer || killer.getAttribute(ATTR_BOSS) !== npc || !(killer.getAttribute(ATTR_AREA) instanceof QuestArea)) return;
+    if (killer.getAttribute(ATTR_REMATCH)) {
+      endRematch(killer);
+      killer.sendMessage("Galvek falls once more, and the memory fades.");
+      api.emitCustomEvent("dragon-slayer-ii:galvek-defeated-again", { player: killer });
+      return;
+    }
     const s = stage(killer);
     if (s === S.FLEET) {
       const next = (Number(killer.getAttribute(ATTR_ASSAULT_INDEX)) || 0) + 1;
@@ -2541,7 +2552,27 @@ module.exports = function registerDragonSlayerII(api) {
       enterDeepLithkrenVault(p, { resume: true });
     }
   }
-  function onPlayerDeath({ player: p }) {
+  function endRematch(p) {
+    p.setAttribute(ATTR_REMATCH, false);
+    leaveArea(p);
+    p.moveTo(REMATCH_RETURN);
+  }
+  function reminisce(event) {
+    const { player: p, objectId, option } = event;
+    if (objectId !== POOL_OF_DREAMS || String(option ?? "").toLowerCase() !== "reminisce") return;
+    event.handled = true;
+    if (stage(p) < S.COMPLETE) return p.sendMessage("You have nothing here to reminisce about yet.");
+    enterFleetArea(p, REMATCH_START);
+    p.setAttribute(ATTR_REMATCH, true);
+    spawnGalvek(p);
+  }
+  function onPlayerDeath(event) {
+    const { player: p } = event;
+    if (p.getAttribute(ATTR_REMATCH)) {
+      endRematch(p);
+      event.handled = true;
+      return;
+    }
     const area = p.getAttribute(ATTR_AREA);
     if ((area instanceof QuestArea || area instanceof KaramjaArea || area instanceof UngaelLabArea || area instanceof KourendCryptArea) && !area.isDestroyed?.()) leaveArea(p);
     p.setAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE, false);
@@ -2551,6 +2582,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function onPlayerLogout({ player: p }) {
     clearVeosTravel({ player: p });
+    if (p.getAttribute(ATTR_REMATCH)) return endRematch(p);
     if (p.getAttribute(ATTR_AREA) instanceof QuestArea) {
       leaveArea(p);
       p.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
@@ -2825,6 +2857,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onPlayerLogout);
   api.onPlayerDeath(onPlayerDeath);
+  api.onObjectInteraction(reminisce);
   module.exports._test.cryptPuzzle = {
     createArea: (owner) => new KourendCryptArea(owner),
     reset: resetCryptPuzzle,
@@ -2847,6 +2880,7 @@ module.exports = function registerDragonSlayerII(api) {
   };
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
+  Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));
 };
 

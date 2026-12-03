@@ -625,6 +625,14 @@ test('rose seeds: Althric talks once after the ring is gone, then garden_picking
     await f.cont();
     f.step();
   }
+  // Seeds held, the ring back in the pack: the bush has none (ticks 3196, 3203).
+  f.p.getInventory().add(new core.Item(6465, 1));
+  const again = f.tick();
+  await f.clickLoc(9260, 3048, 3506, 1);
+  f.step(3);
+  assert.deepEqual(f.messages(again), ["There doesn't seem to be any seeds on this rosebush."]);
+  assert.equal(f.amount(6454), 4);
+  assert.equal(f.read(), null, 'no Althric');
 });
 
 test('the White Tree shoot: her line, then on continue garden_cut_shoot and the prune sound, 4 ticks later the message, varbit 976 and the shoot (ticks 2441-2449)', async (t) => {
@@ -961,3 +969,52 @@ for (const [name, id, x, y, line, ticks] of [
     assert.equal(lines[0][1], npcId('queen_ellamaria'));
   });
 }
+
+test('out of Falador\'s north gate: the trolley onto y 3392 fades to behind Varrock Palace 5 ticks later (ticks 6694-6702)', async (t) => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 962, 1);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  f.step(15);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(2965, 3391, 0));
+  f.place(2965, 3390);
+  await f.clickNpc(trolley, 4);
+  for (let i = 0; i < 4 && at(trolley)[1] < 3392; i++) f.step();
+  const crossed = f.tick();
+  assert.deepEqual(at(trolley), [2965, 3392]);
+  assert.equal(f.text(174, 4), 'Much puffing and panting later...');
+  f.step(5);
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+  assert.equal(f.tick() - crossed, 5);
+  assert.equal(f.varbit(965), 1, 'still loaded');
+});
+
+test('40 minutes after planting Lyra\'s onions: "Perhaps I should check the onions..." and 968 = 2; Kragen\'s cabbages likewise (ticks 4684, 5678; the Wiki\'s 40 minutes)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 40);
+  const g = garden();
+  g.vset(f.p, 968, 1);
+  g.vset(f.p, 971, 1);
+  const minute = 60 * 1000;
+  g.setTimer(f.p, 'lyra', Date.now() - 40 * minute + 3000); // due in 5 ticks
+  g.setTimer(f.p, 'kragen', Date.now() - 30 * minute); // ten minutes still to go
+  const from = f.tick();
+  g.scheduleCropNotice(f.p);
+  f.step(4);
+  assert.deepEqual(f.messages(from), [], 'not before the 40 minutes');
+  // The fixture's ticks don't move the clock: the 3 seconds pass by moving the planting back.
+  g.setTimer(f.p, 'lyra', g.timerOf(f.p, 'lyra') - 3000);
+  f.step(2);
+  assert.deepEqual(f.messages(from), ['Perhaps I should check the onions that I planted for Lyra...']);
+  assert.equal(f.varbit(968), 2);
+  assert.equal(f.varbit(971), 1, 'the cabbages not yet');
+  assert.ok(g.cropNotices.get(f.p), 'the cabbages still scheduled');
+  g.setTimer(f.p, 'kragen', Date.now() - 40 * minute);
+  g.scheduleCropNotice(f.p);
+  f.step(2);
+  assert.deepEqual(f.messages(from).slice(1), ['Perhaps I should check the cabbages that I planted for Kragen...']);
+  assert.equal(f.varbit(971), 2);
+});

@@ -618,6 +618,45 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return elapsedSince(player, "kragen", CROP_GROWTH_MS);
   }
 
+  /** player -> the pending crop reminder. */
+  const cropNotices = new WeakMap();
+
+  /** Schedules noticeCrops for the earlier of Lyra's and Kragen's 40 minutes still to come. */
+  function scheduleCropNotice(player) {
+    cropNotices.get(player)?.stop?.();
+    cropNotices.delete(player);
+    const waits = [["lyra", VARBIT_LYRA], ["kragen", VARBIT_KRAGEN]]
+      .filter(([key, varbit]) => vget(player, varbit) === 1 && timerOf(player, key) > 0)
+      .map(([key]) => timerOf(player, key) + CROP_GROWTH_MS - Date.now());
+    if (!waits.length) return;
+    const ticks = Math.max(1, Math.ceil(Math.min(...waits) / 600));
+    const task = new CountdownTask(player, ticks, () => {
+      if (cropNotices.get(player) !== task) return;
+      cropNotices.delete(player);
+      if (player.isRegistered?.() === false) return;
+      noticeCrops(player);
+      scheduleCropNotice(player);
+    });
+    cropNotices.set(player, task);
+    TaskManager.submit(task);
+  }
+
+  /**
+   * Once Lyra's onions or Kragen's cabbages have grown: the reminder and varbit 968/971 = 2 (recording ticks 4684,
+   * 5678). Live sends it as the crops finish (32-38 minutes after planting there, on the farming clock); the Wiki's
+   * condition is 40 minutes, which onionsGrown/cabbagesGrown use.
+   */
+  function noticeCrops(player) {
+    if (vget(player, VARBIT_LYRA) === 1 && timerOf(player, "lyra") > 0 && onionsGrown(player)) {
+      player.sendMessage("Perhaps I should check the onions that I planted for Lyra...");
+      vset(player, VARBIT_LYRA, 2);
+    }
+    if (vget(player, VARBIT_KRAGEN) === 1 && timerOf(player, "kragen") > 0 && cabbagesGrown(player)) {
+      player.sendMessage("Perhaps I should check the cabbages that I planted for Kragen...");
+      vset(player, VARBIT_KRAGEN, 2);
+    }
+  }
+
   function gardenPatchGrown(player, patch) {
     return patches.grown(player, patch);
   }
@@ -1526,7 +1565,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     if (itemId === ONION_SEED && inArea(location, LYRA_PATCH_AREA)) {
-      if (stage(player) >= STAGE_BUILDING && timerOf(player, "lyra") === 0) setTimer(player, "lyra", Date.now());
+      if (stage(player) >= STAGE_BUILDING && timerOf(player, "lyra") === 0) {
+        setTimer(player, "lyra", Date.now());
+        scheduleCropNotice(player);
+      }
       if (stage(player) >= STAGE_BUILDING) {
         vset(player, VARBIT_LYRA_PATCH_WEST, 1);
         vset(player, VARBIT_LYRA_PATCH_EAST, 1);
@@ -1534,7 +1576,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     if (itemId === CABBAGE_SEED && inArea(location, KRAGEN_PATCH_AREA)) {
-      if (stage(player) >= STAGE_BUILDING && timerOf(player, "kragen") === 0) setTimer(player, "kragen", Date.now());
+      if (stage(player) >= STAGE_BUILDING && timerOf(player, "kragen") === 0) {
+        setTimer(player, "kragen", Date.now());
+        scheduleCropNotice(player);
+      }
       if (stage(player) >= STAGE_BUILDING) {
         vset(player, VARBIT_KRAGEN_PATCH_NORTH, 1);
         vset(player, VARBIT_KRAGEN_PATCH_SOUTH, 1);
@@ -1768,6 +1813,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function pickRoseSeeds(player, objectId) {
     if (stage(player) < STAGE_BUILDING || roseTasks.get(player)) return;
     const [bush, seed] = ROSE_BUSHES.get(objectId);
+    // Holding this bush's seeds, the bush has none (recording ticks 3196, 3203: seeds held, the ring back, 977 = 2).
+    // The recording can't tell this from "the ring back after permission"; the Wiki covers neither.
+    if (player.getInventory().getAmount(seed) > 0) {
+      player.sendMessage("There doesn't seem to be any seeds on this rosebush.");
+      return;
+    }
     // While the player carries the ring he warns them off (Wiki); once it is gone he talks once and permits.
     if (carriesRing(player) || vget(player, VARBIT_ALTHRIC) < ALTHRIC_PERMITS) {
       if (!carriesRing(player)) vset(player, VARBIT_ALTHRIC, ALTHRIC_PERMITS);
@@ -1776,7 +1827,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     const inventory = player.getInventory();
-    if (inventory.isFull() && inventory.getAmount(seed) === 0) {
+    if (inventory.isFull()) {
       player.sendMessage("You don't have enough inventory space to do that.");
       return;
     }
@@ -1821,6 +1872,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     sendSubVarbits(player);
     refreshQuestList(player);
+    scheduleCropNotice(player);
   }
 
   /** The login bootstrap can clobber varps (553/554) that carry the sub-varbits. */
@@ -1834,6 +1886,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     statues.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
+    cropNotices.get(player)?.stop?.();
+    cropNotices.delete(player);
     stateCache.delete(player);
     interaction.delete(player);
   }
@@ -2056,7 +2110,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     VARBIT_WHITE_TREE, WHITE_TREE_FRUIT_TIMER, WHITE_TREE_FRUIT_DUE, whiteTreeFruitCount, refreshWhiteTreeFruit,
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
-    handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,
+    handleLogout, handleDisconnect, vget, vset, timerOf, setTimer, scheduleCropNotice, cropNotices,
     trolleyOf: (player) => trolleys.get(player), statues: () => statues, well: () => well,
   };
 };

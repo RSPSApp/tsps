@@ -2172,6 +2172,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   tasks (Leagues IV and V), the scythe's result id, charged or uncharged (Holy 25736/25738, Sanguine 25739/25741; the Holy kit also
   fits the Ghrazi rapier and Sanguinesti staff); "Recolour a piece of the Ancestral robes" (IV, V, VI) is the Twisted ancestral colour kit (Wiki:
   Twisted ancestral colour kit, Holy ornament kit, Sanguine ornament kit; no recording of these three tasks found).
+- **Dark Chest and Mark of Grace rows** (Leagues IV and V, overlay): the Isle of Souls Dark Chest is an `object-op` on
+  `chest:opened` (DarkChest.Thieving emits it as the loot is given; rsprox 1842 t1398); "Obtain a Mark of Grace" is
+  a deed on `agility:mark-obtained` { player, course } from Agility's course-mark pickup, the nine rooftop courses
+  only (not Shayzien or Werewolf marks; rsprox 1718 t8659).
 - **Fossil Island and Tears of Guthix deeds** (Leagues IV and V), from their content's events:
   `woodcutting:success` now carries `itemId` (the yield), so "Chop a Sulliuscep Cap" is a `deed` with
   `items` ["Sulliuscep cap"] (rsprox 1843 tick 10833, the cap lands with the mushroom line);

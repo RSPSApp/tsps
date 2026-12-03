@@ -3646,3 +3646,9 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("ca-complete: Leviathan Sleeper is Defeat Awakened Leviathan", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Leviathan Sleeper");
+  assert.ok(done(f, "defeat-awakened-leviathan"), `${f.messages.slice(-3)}`);
+});

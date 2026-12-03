@@ -1490,7 +1490,10 @@ test('EOG Brimstail replacement discs are random non-red non-circles after all c
   assert.equal(eligible(), true, 'the first extra-disc award is available');
   action(p);
   assert.deepEqual([p.items.get(9611), p.items.get(9614), p.items.get(9608)], [1, 1, 1]);
-  assert.equal(eligible(), false, 'holding the discs does not duplicate the bundle');
+  p.items.set(I.RED_SQUARE, 1);
+  p.items.set(I.YELLOW_TRIANGLE, 1);
+  p.items.set(I.VIOLET_PENTAGON, 1);
+  assert.equal(eligible(), false, 'a sufficient carried value closes the extra-bundle branch');
 
   for (const id of discIds) p.items.delete(id); // the guide says to drop the discs before asking again
   assert.equal(eligible(), true, 'the cache dialogue condition reopens after the carried discs are dropped');
@@ -1613,6 +1616,7 @@ test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked
     'stage 9 recovery reaches the existing dialogue action');
   assert.equal(h.quest.getStage(p), 9, 'the recovery does not regress puzzle progress');
 
+  inventory.adds(I.VIOLET_PENTAGON, 2);
   p.manager.reset();
   const normalOptions = talkOptions();
   assert.ok(normalOptions.includes("I think Oaknock's machine is now unlocked, what do I do now?"),
@@ -2073,5 +2077,40 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   assert.deepEqual(fresh.getInventory().getItems().map((item) => [item.getId(), item.getAmount(), item.getMeta()]), cancelled,
     'relogging restores the unconsumed input without a transient preview');
   assert.equal(fresh.getInterfaceId(), -1);
+  // Worst-case bundles must still complete the fixed panel without banking or dropping discs.
+  inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
+  for (const id of [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]) inventory.adds(id, 1);
+  quest.setStage(p, 9);
+  draw = 0;
+  for (let i = 0; i < 3; i++) PluginManager.emitCustomEvent('npc-dialogue:action', {
+    player: p, npcId: N.BRIMSTAIL_2, stepId: 'zghUpW', handled: false,
+  });
+  assert.equal(inventory.getAmount(I.ORANGE_TRIANGLE), 9, 'low rolls can be replenished while discs are held');
+  for (const desired of [[I.GREEN_SQUARE, I.ORANGE_CIRCLE], [I.BLUE_TRIANGLE, I.RED_TRIANGLE], [I.YELLOW_PENTAGON, I.RED_TRIANGLE]]) {
+    open();
+    const slot = inventory.getItems().findIndex((item) => item.getId() === I.ORANGE_TRIANGLE);
+    for (let i = 0; i < 3; i++) await insert(slot);
+    for (draw = 0; draw < 10000; draw++) {
+      await button(13);
+      if (JSON.stringify(output().sort()) === JSON.stringify(desired.slice().sort())) break;
+    }
+    assert.ok(draw < 10000, 'the required equal-value offer is reachable');
+    await button(17);
+  }
+  p.closeInterruptibleInterfaces();
+  const machineId = 17282, machineDefinition = ObjectDefinition.forPlayer(machineId, p);
+  PluginManager.emitObjectInteraction({ player: p, objectId: machineId, definition: machineDefinition,
+    clickType: machineDefinition.getInteractions().indexOf('Operate') + 1, option: 'operate',
+    object: new core.GameObject(machineId, new core.Location(2390, 9826, 0), 10, 0), handled: false });
+  assert.equal(p.getInterfaceId(), 189);
+  for (const [group, ids] of [[0, [I.GREEN_SQUARE]], [1, [I.BLUE_TRIANGLE, I.YELLOW_PENTAGON]],
+    [2, [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]]]) {
+    for (const id of ids) {
+      await click(185, 0, inventory.getItems().findIndex((item) => item.getId() === id), id);
+      await click(189, 24 + group);
+    }
+  }
+  await click(189, 39);
+  assert.equal(quest.getStage(p), 10, 'low rolls finish activation through the exchanger and native panel');
   assert.ok(packets.length > 0, 'all interactions produced actual PacketSender output');
 });

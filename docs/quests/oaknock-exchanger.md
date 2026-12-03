@@ -10,7 +10,10 @@ The [Wiki quest guide](https://oldschool.runescape.wiki/w/The_Eyes_of_Glouphrie)
 describes equal-value exchanges and the 35-point limit. It also establishes that
 Brimstail's random discs are neither circles nor red shapes, and that yellow circles
 cannot be obtained. His two initial fixed discs are unchanged; the later three-disc
-bundle and replacement bundles now draw from the 18 eligible shapes.
+bundle and replacement bundles now draw from the 18 eligible shapes. Until the fixed
+16/30/48 panel is randomised, Brimstail offers another bundle whenever the carried
+disc value is below its 94-point total, including after a low roll or lost discs.
+Players need three free slots; existing discs need not be dropped or banked.
 
 ## Native interface
 

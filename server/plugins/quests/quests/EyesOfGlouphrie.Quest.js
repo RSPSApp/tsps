@@ -221,8 +221,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     return (bits(player) & bit) !== 0;
   }
 
-  function hasAnyCrystalDisc(player) {
-    return [...DISC_VALUE_BY_ITEM.keys()].some((itemId) => held(player, itemId));
+  function needsExtraDiscs(player) {
+    // Until the fixed panel is randomised, low rolls must remain eligible for another bundle.
+    const value = [...DISC_VALUE_BY_ITEM].reduce((total, [id, points]) =>
+      total + player.getInventory().getAmount(id) * points, 0);
+    return value < OPERATE_VALUES.reduce((total, points) => total + points, 0);
   }
 
   function setBit(player, bit) {
@@ -307,7 +310,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function ensureExtraDiscs(player) {
-    if (hasBit(player, BIT_EXTRA_DISCS) && hasAnyCrystalDisc(player)) return;
+    if (hasBit(player, BIT_EXTRA_DISCS) && !needsExtraDiscs(player)) return;
     if (player.getInventory().getFreeSlots() < 3) {
       player.sendMessage("You need three free inventory slots.");
       return;
@@ -428,7 +431,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         : "assassination-talking-to-brimstail-after-activating-the-machine";
     }
     if (stage >= STAGE_PANEL_UNLOCKED) {
-      if (!hasAnyCrystalDisc(player)) {
+      if (needsExtraDiscs(player)) {
         return "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
       }
       return "the-anti-illusion-machine-talking-to-brimstail-after-unlocking-the-machine-s-front-panel";
@@ -511,7 +514,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       case "HXYWYK": // has a bucket of sap
         return held(player, BUCKET_OF_SAP_ITEM_ID);
       case "r8Ly0u": // has not received the three extra discs
-        return !hasBit(player, BIT_EXTRA_DISCS) || !hasAnyCrystalDisc(player);
+        return !hasBit(player, BIT_EXTRA_DISCS) || needsExtraDiscs(player);
       case "cHfg5Y": // progressed far enough into Monkey Madness I
         return false;
       case "b8Zhn0": // hasn't progressed far enough into Monkey Madness I

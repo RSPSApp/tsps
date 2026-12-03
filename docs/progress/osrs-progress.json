@@ -6330,7 +6330,8 @@
             "Transcript page is \"A Porcine of Interest\"; the Sourhog needs an NPC spawn and combat defs (npc-spawns.json / npc-combat-defs.json).",
             "Confirm the exact level and reward on the wiki before asserting a number.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4018 Porcine of Interest: cave rope runs the quest handler, rope messages, no blockage chat line. #3286 Porcine of Interest: fix facing and cutscene fade recovery.",
-            "2026-11-24, main 74609edfe: The player stays unconscious after the sourhog attack (https://github.com/RSPSApp/tsps/pull/4534). Verified by server/tests/p2p-skilling-parity.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The player stays unconscious after the sourhog attack (https://github.com/RSPSApp/tsps/pull/4534). Verified by server/tests/p2p-skilling-parity.test.cjs. All tasks were already done; no status change.",
+            "2026-12-02: Ned's transcript rope exchanges now charge 15 coins or four balls of wool and grant the rope, with inventory/resource guards; this completes the Wiki's rope acquisition routes. Source: server/plugins/quests/quests/PorcineOfInterest.Quest.js; evidence: https://oldschool.runescape.wiki/w/A_Porcine_of_Interest and docs/quests/a-porcine-of-interest/README.md. Syntax and diff checks passed; the full route was not replayed in-game."
           ],
           "taskDetails": [
             {
@@ -6371,7 +6372,7 @@
             {
               "name": "Implement objectives and world interactions",
               "steps": [
-                "Implement the objectives in order: no special quest items; combat gear for the Sourhog",
+                "Implement the objectives in order: use a rope to descend into the cave (obtainable from Ned for 15 coins, four balls of wool, or his shop); wear reinforced goggles and bring combat gear for the Sourhog.",
                 "Wire the world interactions with the existing hooks: pig pen, the Sourhog's den, the Lumbridge area",
                 "Validate the prerequisite stage and required items in the shared handler before advancing, and key Sarah, the Sourhog (level ?) to the cache ids listed in npc-dialogue-index.json."
               ],

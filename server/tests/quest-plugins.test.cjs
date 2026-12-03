@@ -24779,3 +24779,51 @@ test('RFD parent journal lists all council names once with truthful complete or 
   assert.match(mixed.open('Recipe for Disaster - Pirate Pete').text, /QUEST COMPLETE/);
   checkMembers(mixed, i => Boolean(85 & rfdJournalCases[i][2]));
 });
+
+test("A Porcine of Interest handles Ned's rope exchanges", () => {
+  const { api, handlers } = mockApi();
+  require('../plugins/quests/quests/PorcineOfInterest.Quest')(api);
+
+  const { BALL_OF_WOOL, COINS, ROPE } = api.core.ItemIdentifiers;
+  const items = new Map();
+  const messages = [];
+  let full = false;
+  const player = {
+    getInventory: () => ({
+      isFull: () => full,
+      getAmount: id => items.get(id) ?? 0,
+      deleteNumber: (id, amount) => items.set(id, (items.get(id) ?? 0) - amount),
+      adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
+    }),
+    sendMessage: message => messages.push(message),
+  };
+  const action = event => {
+    for (const handler of handlers.custom.get('npc-dialogue:action') ?? []) handler(event);
+    return event;
+  };
+
+  items.set(COINS, 20);
+  const bought = action({ player, npcId: api.core.NpcIdentifiers.NED, kind: 'message', stepId: 'iAbPH4' });
+  assert.equal(bought.handled, true);
+  assert.equal(items.get(COINS), 5);
+  assert.equal(items.get(ROPE), 1, 'the 15-coin transcript exchange gives a rope');
+
+  full = true;
+  items.set(COINS, 20);
+  action({ player, npcId: api.core.NpcIdentifiers.NED, kind: 'message', stepId: 'iAbPH4' });
+  assert.equal(items.get(COINS), 20, 'a full inventory does not charge for a rope it cannot receive');
+  assert.match(messages.at(-1), /inventory space/);
+
+  items.set(BALL_OF_WOOL, 4);
+  const wool = action({ player, npcId: api.core.NpcIdentifiers.NED, kind: 'message', stepId: 'pCcGIe' });
+  assert.equal(wool.handled, true);
+  assert.equal(items.get(BALL_OF_WOOL), 0);
+  assert.equal(items.get(ROPE), 2, 'consuming four wool creates room even when the inventory began full');
+
+  const sample = action({ player, npcId: api.core.NpcIdentifiers.NED, kind: 'action', action: 'receive', stepId: '337_6B' });
+  assert.equal(sample.handled, true);
+  assert.equal(items.get(ROPE), 2, 'a full inventory cannot receive Ned\'s free sample');
+  full = false;
+  action({ player, npcId: api.core.NpcIdentifiers.NED, kind: 'action', action: 'receive', stepId: '337_6B' });
+  assert.equal(items.get(ROPE), 3, 'Ned\'s free sample gives a rope when there is room');
+});

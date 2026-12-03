@@ -29,6 +29,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const Scenes = require("../QuestScenes").createQuestScenes(api);
 
   const SARAH_NPC_ID = NpcIdentifiers.SARAH; // 501, South Falador Farm
+  const NED_NPC_ID = NpcIdentifiers.NED; // 4280, Draynor Village
   const SPRIA_NPC_IDS = new Set([
     NpcIdentifiers.SPRIA, // 10432
     NpcIdentifiers.SPRIA_2, // 10433
@@ -74,6 +75,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   ]);
 
   const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
+  const BALL_OF_WOOL_ITEM_ID = ItemIdentifiers.BALL_OF_WOOL; // 1759
   const REINFORCED_GOGGLES_ITEM_ID = ItemIdentifiers.REINFORCED_GOGGLES; // 24942
   const SOURHOG_FOOT_ITEM_ID = ItemIdentifiers.SOURHOG_FOOT; // 24944
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
@@ -762,6 +764,10 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId, kind } = event;
+    if (npcId === NED_NPC_ID) {
+      handleNedRopeAction(event);
+      return;
+    }
     if (npcId !== SARAH_NPC_ID && !SPRIA_NPC_IDS.has(npcId) && npcId !== PIG_THING_NPC_ID) return;
     if (kind === "message") {
       if (stepId === "Um0TAs") {
@@ -814,6 +820,49 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       default:
         return;
     }
+  }
+
+  /** Ned's transcript messages describe exchanges; the dialogue runner only displays them. */
+  function handleNedRopeAction(event) {
+    const { player, stepId, kind } = event;
+    const inventory = player.getInventory();
+    let payment = null;
+
+    if (kind === "message" && stepId === "iAbPH4") payment = { itemId: COINS_ITEM_ID, amount: 15 };
+    else if (kind === "message" && stepId === "pCcGIe") payment = { itemId: BALL_OF_WOOL_ITEM_ID, amount: 4 };
+    else if (kind === "action" && event.action === "receive" && stepId === "337_6B") {
+      if (inventory.isFull()) {
+        player.sendMessage("You'll need to free up some inventory space before I can take any rope.");
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      inventory.adds(ROPE_ITEM_ID, 1);
+      event.handled = true;
+      return;
+    } else {
+      return;
+    }
+
+    if (inventory.isFull() && payment.itemId === COINS_ITEM_ID) {
+      player.sendMessage("You'll need to free up some inventory space before Ned can give you any rope.");
+      event.handled = true;
+      event.end = true;
+      return;
+    }
+    if (inventory.getAmount(payment.itemId) < payment.amount) {
+      player.sendMessage(payment.itemId === COINS_ITEM_ID
+        ? "You don't have enough coins to buy any rope!"
+        : "You need four balls of wool before Ned can make you some rope.");
+      event.handled = true;
+      event.end = true;
+      return;
+    }
+
+    event.handled = true;
+    event.box = { statement: true };
+    inventory.deleteNumber(payment.itemId, payment.amount);
+    inventory.adds(ROPE_ITEM_ID, 1);
   }
 
   // ==========================================================================

@@ -1455,8 +1455,8 @@ progress in `league:mastery-progress`.
   challenges for distinct Echo kills are still marked `_missing` and only available through
   `::mastery point`: those encounters, orbs and kill credit are Demonic Pacts only (league 6), and
   Raging Echoes' own (its equipment, its stats before the 23 April 2026 changes and Echo Sol
-  Heredit; Wiki Raging_Echoes_League/Echo_bosses_and_echo_equipment) are not made. Live gave the
-  point on the first Echo kill (rsprox 89 t5351, 95 t11114, 1754 t5637).
+  Heredit; Wiki Raging_Echoes_League/Echo_bosses_and_echo_equipment) are not made. Live gives each
+  point with its unique-Echo task (rsprox 89 t5351, 95 t11114, 1754 t5637: 1, 2 and 3 unique).
 - **The interface, as captured.** The league side panel's mastery button (656:32) opens
   `league_combat_mastery` (311) as the main modal with `if_setevents` on its clickzones (311:36,
   0-18), menu frame (311:78, 10-18) and style tabs (311:73, 0-26), then runs 3186 on the panel's
@@ -1642,8 +1642,7 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   pacts do not. Thorns pays combat XP for its damage like a melee hit, on the tick the NPC's hit
   lands: the current melee style's skills and Hitpoints, or Attack with a weapon that is no melee
   weapon or while autocasting, whatever style came before (rsprox captures, Leagues VI: 237/01104,
-  237/04057, 237/04099, 238/04142); its second hit pays too (238/04190: each 13 + 6 pair pays 19
-  damage's XP).
+  237/04057, 237/04099, 238/04142); its second hit pays too (ours: no capture on real stats shows it).
   How they show, as live does (238/04190: Thorns, its double hit, shield reflect and the block
   heal): a reflected hit is hitsplat 18 on the player (its pair 19 for others) with
   `leagues_6_fire_shield`; Thorns and the reflected hit are the player's max hits (43: fixed damage

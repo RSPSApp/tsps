@@ -165,6 +165,31 @@ module.exports = function createPatches(api, g) {
     growthTasks.get(player)?.stop?.();
     growthTasks.delete(player);
     raking.delete(player);
+    // A logout mid-planting: the seeds (or sapling) are already gone, so the planting is settled now.
+    for (const settle of plantings.get(player) ?? []) settle();
+    plantings.delete(player);
+  }
+
+  /** player -> the settle functions of plantings still waiting on their delay. */
+  const plantings = new WeakMap();
+
+  /** Runs `settle` after `ticks` (with `show` for what only the player sees), or at once if they log out first. */
+  function pendingPlanting(player, ticks, show, settle) {
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      const list = plantings.get(player);
+      if (list) list.splice(list.indexOf(once), 1);
+      settle();
+    };
+    if (!plantings.has(player)) plantings.set(player, []);
+    plantings.get(player).push(once);
+    later(player, ticks, () => {
+      if (done) return;
+      show();
+      once();
+    });
   }
 
   // --------------------------------------------------------------------------
@@ -239,11 +264,10 @@ module.exports = function createPatches(api, g) {
       later(player, 1, () => {
         animate(player, DIG_SEQ);
         sound(player, DIG_SOUND);
-        later(player, 1, () => {
-          player.getInventory().adds(I.EMPTY_PLANT_POT, 1);
-          spam(player, "You plant the plantpot in the white tree patch.");
-          finishPlanting(player, patch);
-        });
+      });
+      pendingPlanting(player, 2, () => spam(player, "You plant the plantpot in the white tree patch."), () => {
+        player.getInventory().forceAdd(player, new core.Item(I.EMPTY_PLANT_POT, 1));
+        finishPlanting(player, patch);
       });
       return true;
     }
@@ -251,10 +275,8 @@ module.exports = function createPatches(api, g) {
     player.getInventory().deleteNumber(itemId, count);
     animate(player, DIB_SEQ);
     sound(player, DIB_SOUND);
-    later(player, PLANT_DELAY, () => {
-      spam(player, `You plant ${count} seeds in the ${PLANT_NOUNS[patch.key]} patch.`);
-      finishPlanting(player, patch);
-    });
+    pendingPlanting(player, PLANT_DELAY, () => spam(player, `You plant ${count} seeds in the ${PLANT_NOUNS[patch.key]} patch.`),
+      () => finishPlanting(player, patch));
     return true;
   }
 

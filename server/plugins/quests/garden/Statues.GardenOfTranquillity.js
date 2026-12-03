@@ -66,32 +66,36 @@ module.exports = function createStatues(api, g) {
     const n = [Math.sign(at.getX() - statue.x), Math.sign(at.getY() - statue.y)];
     if (Math.abs(n[0]) + Math.abs(n[1]) !== 1) return;
     const side = n[0] === 0 ? [1, 0] : [0, 1];
-    const step = (dx, dy) => tile([statue.x + dx, statue.y + dy, 0]);
+    const near = (dx, dy) => tile([statue.x + dx, statue.y + dy, 0]);
     const path = [
-      step(n[0] + side[0], n[1] + side[1]),
-      step(side[0], side[1]),
-      step(-n[0] + side[0], -n[1] + side[1]),
-      step(-n[0], -n[1]),
+      near(n[0] + side[0], n[1] + side[1]),
+      near(side[0], side[1]),
+      near(-n[0] + side[0], -n[1] + side[1]),
+      near(-n[0], -n[1]),
     ];
     const trolleyAt = at.clone();
-    busy.set(player, true);
+    const token = {};
+    busy.set(player, token);
+    // Each step runs only while this load is still the player's (a trolley gone at +5 abandons it).
+    const step = (ticks, run) => later(player, ticks, () => { if (busy.get(player) === token) run(); });
     player.getMovementQueue().reset();
     player.getMovementQueue().addCheckpoint(path[0]);
-    later(player, 3, () => {
+    step(3, () => {
       player.setPositionToFace(trolleyAt);
       animate(player, PICKUP_SEQ);
     });
-    later(player, 5, () => {
+    step(5, () => {
       if (!g.held(player, g.TROLLEY)) return busy.delete(player);
       player.getInventory().deleteNumber(g.TROLLEY, 1);
       g.spawnTrolley(player, trolleyAt.getX(), trolleyAt.getY());
       sound(player, STATUE_SOUND);
       for (const next of path.slice(1)) player.getMovementQueue().addCheckpoint(next);
     });
-    later(player, 10, () => player.setPositionToFace(tile([statue.x, statue.y, 0])));
-    later(player, 11, () => animate(player, PUSH_SEQ));
-    later(player, 12, () => {
+    step(10, () => player.setPositionToFace(tile([statue.x, statue.y, 0])));
+    step(11, () => animate(player, PUSH_SEQ));
+    step(12, () => {
       busy.delete(player);
+      if (!g.trolleyOf(player)) return;
       loaded(player, site);
     });
   }
@@ -134,6 +138,17 @@ module.exports = function createStatues(api, g) {
     recaptures.get(player)?.stop?.();
     recaptures.delete(player);
     busy.delete(player);
+    returnTrolley(player);
+  }
+
+  /** player -> true between a Place's statue going up (+2) and the trolley coming back (+4). */
+  const placing = new WeakMap();
+
+  /** The trolley item back after a Place: to the ground with a full pack, as the ring is. */
+  function returnTrolley(player) {
+    if (!placing.get(player)) return;
+    placing.delete(player);
+    if (!g.held(player, g.TROLLEY)) player.getInventory().forceAdd(player, new core.Item(g.TROLLEY, 1));
   }
 
   // --------------------------------------------------------------------------
@@ -170,10 +185,12 @@ module.exports = function createStatues(api, g) {
     sound(player, PUSH_SOUND, PUSH_SOUND_DELAY);
     const tiles = route(player, npc, action);
     if (!tiles) return;
-    busy.set(player, true);
+    const token = {};
+    busy.set(player, token);
     const site = g.sites.byCargo(g.vget(player, g.VARBIT_TROLLEY));
+    // Once a tile crosses, puff takes the player over and the rest of a Big-push is dropped.
     tiles.forEach((next, index) => later(player, index + 1, () => {
-      if (!busy.get(player) || g.trolleyOf(player) !== npc) return;
+      if (busy.get(player) !== token || g.trolleyOf(player) !== npc) return;
       npc.moveTo(next);
       if (site && crossed(site, next)) return puff(player, npc);
       if (index === tiles.length - 1) busy.delete(player);
@@ -187,7 +204,7 @@ module.exports = function createStatues(api, g) {
   }
 
   function puff(player, npc) {
-    busy.set(player, true);
+    busy.set(player, {});
     player.getMovementQueue().reset().setBlockMovement(true);
     player.getPacketSender().sendString(PUFFING, FADE_TEXT);
     Scenes.fade(player, true);
@@ -223,6 +240,8 @@ module.exports = function createStatues(api, g) {
     player.setPositionToFace(location);
     animate(player, PUSH_SEQ);
     later(player, PLACE_VARBIT_DELAY, () => {
+      // From here the statue is placed; a logout before +4 still gets the trolley back (stop).
+      placing.set(player, true);
       recaptures.get(player)?.stop?.();
       recaptures.delete(player);
       g.vset(player, g.VARBIT_TROLLEY, 0);
@@ -237,7 +256,7 @@ module.exports = function createStatues(api, g) {
         ? "You place the statue of Saradomin on the plinth."
         : "You place the statue of a king on the plinth.");
       g.removeTrolley(player);
-      if (!g.held(player, g.TROLLEY)) player.getInventory().adds(g.TROLLEY, 1);
+      returnTrolley(player);
     });
   }
 

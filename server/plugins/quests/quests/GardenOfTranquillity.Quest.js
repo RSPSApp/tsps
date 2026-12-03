@@ -31,37 +31,29 @@
  * 5,000 Farming XP, the activated Ring of Charos, an acorn, an apple tree seed
  * and 5 guam seeds (the wiki also lists a compost potion(4), granted too).
  *
+ * Recorded behaviour (the revision 243 recording GardenOfTraquility; facts and ticks in
+ * docs/quests/garden-of-tranquillity/README.md) lives in the units under ../garden/:
+ * Quiz (the shuffled diplomacy test, six of seven right passes), List, Patches
+ * (the palace patches on Farming's clock), Statues (load, Push/Pull/Big-push,
+ * the fade over the Lum or Falador's gate, Place, the Wiki's five-minute
+ * recapture; a logout resets a haul), Well, Cures, and the Falador and Finale
+ * cutscenes.
+ *
  * Gaps/approximations:
- * - The 7-question diplomacy test answers are not in the transcript (the dump
- *   only carries the question messages), so the first attempt always fails and
- *   any retake passes; both transcript branches stay reachable.
- * - The trolley moves through ordinary collision-aware NPC steps for each
- *   Push/Pull/Big-push action. The Wiki's five-minute guard recapture and the
- *   transcript's two-minute timer text still conflict, so no timed recapture is
- *   simulated. Logging out during a haul resets its varbits and restores the
- *   original statue; Ellamaria's existing receipt action can issue another
- *   trolley. Placement is handled directly with the transcript's exact
- *   messages: the Saradomin variant nests its place conditions after an END
- *   step inside the "-McVRu" branch, so they can never be reached by the
- *   transcript runtime.
  * - The five pay-gardeners (Elstan, Lyra, Kragen, Dantaera, Alain) are claimed
  *   at Talk-to once the garden phase starts, because Services.Farming owns
  *   their Talk-to for its protect menu; their Pay/Trade options still reach the
  *   farming service. Before stage 40 the hook falls through to it.
- * - A failed diplomacy test retakes through the initial Wise Old Man
- *   conversation: the dedicated retake variant's lost wiki jump resolves to
- *   "end" before the test under NpcDialogues' same-branch guard.
  * - Elstan/Lyra/Dantaera/Alain have no standard transcript page (their index
  *   pages carry no variants), so before the garden phase they play their
  *   quest first-talk variant with the "not wearing the ring" answer instead of
  *   the unnamed generic gardener dialogue.
  * - The Elstan/Lyra/Kragen crop checks use the plugin's own planting timers
- *   (20/40/40 minutes per the wiki) rather than the Farming plugin's private
- *   state; the seeds are still planted/harvested through the real (Farming)
- *   patches. Growth is skipped with the agent:advance-time event.
- * - The List's "Read" interface (Transcript:List is all unavailable steps) and
- *   the guard cutscene actors are not spawned; the cutscene text steps that the
- *   page marks as prose actions are printed as messages.
+ *   (the Wiki's 20/40/40 minutes) rather than the Farming plugin's private
+ *   state. Growth is skipped with the agent:advance-time event.
+ * - The Wiki's "teleporting away after using the trolley can reset your
+ *   progress" isn't modelled: only the recapture and a logout reset a haul.
+ * - Locs' ops aren't hidden during the cutscenes (no server packet, #590).
  *
  * Source: OSRS Wiki (Garden of Tranquillity, Quick guide, Transcript:Garden of
  * Tranquillity); stage values from RuneLite quest-helper and cache script 7856;
@@ -1433,7 +1425,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
         return;
       case "UV3jly":
-        event.handled = true; // the trolley is handed back in placeStatueFor
+        event.handled = true; // Statues.place hands the trolley back
         return;
       case "JSUqhR":
         event.handled = true; // complete() sends the same line once
@@ -1827,6 +1819,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     // The recording can't tell this from "the ring back after permission"; the Wiki covers neither.
     if (player.getInventory().getAmount(seed) > 0) {
       player.sendMessage("There doesn't seem to be any seeds on this rosebush.");
+      return;
+    }
+    // Before his Charm talk (977 = 1, recording tick 2560) Brother Althric hasn't been met: not recorded, the default line.
+    if (vget(player, VARBIT_ALTHRIC) < 1) {
+      player.sendMessage("Nothing interesting happens.");
       return;
     }
     // While the player carries the ring he warns them off (Wiki); once it is gone he talks once and permits.

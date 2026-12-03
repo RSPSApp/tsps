@@ -666,7 +666,8 @@ test('the trellis after the quest: one tile each way between (3228,3471) and (32
 test('rose seeds: Althric talks once after the ring is gone, then garden_picking and 2 ticks later four seeds in an item box (ticks 2688-2732)', async (t) => {
   const f = fixture(t, [3055, 3504, 0]);
   setStage(f, 40);
-  garden().vset(f.p, 966, 1);
+  garden().vset(f.p, 977, 1); // his Charm talk done (2560)
+  garden().vset(f.p, 966, 1); // the ring down the well
   await f.clickLoc(9262, 3055, 3505, 1);
   const talk = await f.talk();
   assert.equal(talk[0][1], npcId('brother_althric'));
@@ -1124,6 +1125,7 @@ test('fishing the well, the line holding: after dum-de-dum the Wiki\'s three lin
 test('Take-seed with the ring still carried: Althric warns them off, no seeds; with a full pack, the space message (Wiki)', async (t) => {
   const f = fixture(t, [3055, 3504, 0]);
   setStage(f, 40);
+  garden().vset(f.p, 977, 1);
   f.p.getInventory().add(new core.Item(6465, 1));
   await f.clickLoc(9262, 3055, 3505, 1);
   const talk = await f.talk();
@@ -1155,5 +1157,87 @@ test('outside the quest: Inspect on a patch, raking before the start and Take-se
     assert.deepEqual(f.messages(at), ['Nothing interesting happens.'], `${id} op${op} at stage ${stg}`);
     assert.equal(f.read(), null);
     assert.deepEqual(animsSince(f, at), [], 'no raking');
+  }
+});
+
+test('Take-seed before Brother Althric\'s Charm talk: no permission and no seeds, with the ring banked or not (not recorded)', async (t) => {
+  const f = fixture(t, [3055, 3504, 0]);
+  setStage(f, 40);
+  const at = f.tick();
+  await f.clickLoc(9262, 3055, 3505, 1);
+  f.step(4);
+  assert.deepEqual(f.messages(at), ['Nothing interesting happens.']);
+  assert.equal(f.read(), null);
+  assert.equal(garden().vget(f.p, 977), 0);
+  assert.equal(f.amount(6453), 0);
+});
+
+test('a logout while seeds or the sapling go in still plants them: the varbit, the growth timer and the pot are kept', async (t) => {
+  for (const [x, y, item, loc, varbit, start, label] of [
+    [3232, 3483, I().SNOWDROP_SEED, SNOWDROP_PATCH, SNOWDROPS, 3, 'snowdrops'],
+    [3229, 3474, 6464, 9209, 985, 3, 'the sapling'],
+  ]) {
+    const f = fixture(t, [x, y - 1, 0]);
+    setStage(f, 40);
+    garden().vset(f.p, varbit, start);
+    f.p.getInventory().adds(item, item === 6464 ? 1 : 4);
+    await f.useOnLoc(item, loc, x, y);
+    f.step();
+    assert.equal(f.amount(item), 0, `${label}: taken on the click`);
+    garden().handleLogout({ player: f.p });
+    assert.equal(garden().vget(f.p, varbit), 4, `${label}: planted`);
+    if (item === 6464) assert.equal(f.amount(5350), 1, 'the pot back');
+    f.step(4);
+    assert.deepEqual(f.spam(0).filter((m) => /plant/.test(m)), [], `${label}: nothing more after the logout`);
+  }
+});
+
+test('Big-push over the Lum: one fade, and the player stays where they land (the rest of the push is dropped)', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(14);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3242, 3226, 0));
+  f.place(3241, 3226);
+  const from = f.tick();
+  await f.clickNpc(trolley, 4);
+  f.step(12);
+  assert.equal(f.since(from).filter((e) => e[1] === 'sendString' && e[2] === 'Much puffing and panting later...').length, 1, 'one fade');
+  assert.deepEqual(at(f.p), [3213, 3500]);
+  assert.deepEqual(at(trolley), [3214, 3500]);
+});
+
+test('the trolley gone before it is set down (+5): the load is abandoned, the statue stays where it was', async (t) => {
+  const f = atLumbridgeStatue(t);
+  await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+  f.step(2);
+  f.p.getInventory().delete(6478, 1);
+  f.step(14);
+  assert.equal(garden().trolleyOf(f.p), undefined);
+  assert.equal(f.varbit(965), 0);
+  assert.equal(garden().vget(f.p, 964), 0);
+});
+
+test('Place with a full pack drops the trolley on the ground; a logout after the statue goes up still returns it', async (t) => {
+  for (const mode of ['full', 'logout']) {
+    const f = atLumbridgeStatue(t);
+    await f.useOnLoc(6478, KING_STATUE, 3231, 3217);
+    f.step(14);
+    const trolley = trolleyOf(f);
+    trolley.moveTo(new core.Location(3233, 3488, 0));
+    f.place(3233, 3489);
+    if (mode === 'full') while (!f.p.getInventory().isFull()) f.p.getInventory().add(new core.Item(1511, 1));
+    await f.clickNpc(trolley, 5);
+    f.step(3);
+    if (mode === 'logout') {
+      garden().handleLogout({ player: f.p });
+      assert.equal(f.amount(6478), 1, 'logout: the trolley back');
+      continue;
+    }
+    f.step(3);
+    const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+    const dropped = ItemOnGroundManager.getOperableGroundItem(f.p, 6478, f.p.getLocation(), ItemOnGroundManager.takeOperation(6478));
+    assert.ok(dropped, 'full pack: the trolley on the ground');
+    ItemOnGroundManager.deregister(dropped);
   }
 });

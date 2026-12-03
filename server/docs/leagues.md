@@ -2406,6 +2406,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
 - **Boss jar** (overlay): a jar stored in the achievement gallery's boss lair display.
+- **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
+  (`fishing-guild:entered`, from `Guild.Fishing` as the player crosses; rsprox 1149 tick 9188, refusal box rsprox
+  1001592 t22789); a trip from one grown spirit tree (or the player's house tree) to another; any kill whose
+  final blow is Inferior Demonbane (only demons can be hit with it).
 - **Existing content, newly tasked** (overlay, Demonic Pacts): reading the Rite of vile transference
   (`arceuus:death-charge-upgraded`); Thurgo's redberry pie (`knights-sword:pie-given`); Grandpa Jack's rod
   (`fishing-contest:rod-bought`); a Corrupted Gauntlet under 4:30 (`gauntlet:timed`, Echo runs included: Wiki task note, rsprox 1158; recorded difference: the same recording's normal 4:24.00 run at tick 9688 was not awarded, we follow the Wiki); a Water Surge
@@ -2442,8 +2446,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   5975 (rsprox 1098).
 - **Entrances the game answers** (overlay): `object-op` on `object:operated`, which only a click that
   something handled sends: the Haunted Mine's stairs (loc 4919, Walk-down; rsprox 1149 t912) and the
-  Hunter Guild's cave (loc 51761, Enter; rsprox 1107 t1632). The Fishing Guild's door (rsprox 1149
-  t9188) is left out: a refused door would count too.
+  Hunter Guild's cave (loc 51761, Enter; rsprox 1107 t1632).
 - **Single deeds** (overlay), each sent only on success: `silk-merchant:sold` { player, amount }
   (the Ardougne haggle, and a silk sold into the Fortis Silk Stall by `shop:sale`, as rsprox 1098),
   `fremennik-trials:branch-cut` { player }, and Runecrafting's `runecrafting:brimstail-essence`.

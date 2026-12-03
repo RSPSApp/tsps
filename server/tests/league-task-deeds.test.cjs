@@ -3839,6 +3839,35 @@ test("a jar stored in the boss lair display", (t) => {
   assert.ok(done(f, "add-a-jar-to-a-display-case"));
 });
 
+test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", async (t) => {
+  const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
+  core.RegionManager.loadMapFiles(2611, 3394);
+  const click = () => send(f, { type: "object_option", id: 20925, x: 2611, y: 3394, clickType: 1 }, 4);
+  const level = (value) => f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, value);
+  level(67);
+  await click();
+  assert.ok(f.player.getDialogueManager().getCurrent()?.getText().startsWith("Hello, only the top fishers"), `${f.messages}`);
+  assert.ok(!done(f, "enter-the-fishing-guild"));
+  f.player.getDialogueManager().reset();
+  level(68);
+  await click();
+  assert.ok(done(f, "enter-the-fishing-guild"), `${f.player.getLocation()} ${f.messages}`);
+});
+
+test("Inferior Demonbane as the final blow; a trip between two grown spirit trees", (t) => {
+  const f = pactsCharacter(t);
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.DARK_DEMONBANE });
+  assert.ok(!done(f, "inferior-demonslaying"));
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.INFERIOR_DEMONBANE });
+  assert.ok(done(f, "inferior-demonslaying"), `${f.messages}`);
+  const trip = (planted, fromPlanted) => PM.emitCustomEvent("spirit-trees:travelled", { player: f.player, tree: "Hosidius", planted, fromPlanted });
+  trip(true, false);
+  trip(false, true);
+  assert.ok(!done(f, "travel-between-your-spirit-trees"));
+  trip(true, true);
+  assert.ok(done(f, "travel-between-your-spirit-trees"));
+});
+
 test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {
   // Two characters: a second sip on one would wait on the eat delay.
   const drinkAt = async (at) => {

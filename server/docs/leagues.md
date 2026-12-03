@@ -2407,6 +2407,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   `runecrafting:pouches-stitched` { player }.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
+- **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
+  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+  "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
+  version and emits no table (fix belongs in osrsreboxed-db).
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
   (`fishing-guild:entered`, from `Guild.Fishing` as the player crosses; rsprox 1149 tick 9188, refusal box rsprox
   1001592 t22789); a trip from one grown spirit tree (or the player's house tree) to another; any kill whose

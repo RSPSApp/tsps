@@ -294,6 +294,28 @@ export class DynamicNpcAnimLoader {
         return type ? this.npcModelLoader?.modelCache.get(type.id) : undefined;
     }
 
+    private readonly snowModelBottoms = new WeakMap<Model, number>();
+
+    getSnowModelBottom(npcTypeId: number): number {
+        this.getContextKey();
+        const type = this.getResolvedNpcType(npcTypeId);
+        if (!type) return 0;
+        this.getGeometryTypeId(type);
+        const loader = this.npcModelLoader;
+        if (!loader) return 0;
+        if (!loader.modelCache.has(type.id)) loader.getModel(type, -1, -1);
+        const model = loader.modelCache.get(type.id);
+        if (!model) return 0;
+        let bottom = this.snowModelBottoms.get(model);
+        if (bottom === undefined) {
+            bottom = -Infinity;
+            for (let i = 0; i < model.usedVertexCount; i++) bottom = Math.max(bottom, model.verticesY[i]);
+            if (!Number.isFinite(bottom)) bottom = 0;
+            this.snowModelBottoms.set(model, bottom);
+        }
+        return bottom * type.heightScale / 128;
+    }
+
     getGpuPoseSource(...request: NpcFrameRequest) {
         const resolved = this.resolveFrameRequest(...request);
         if (!resolved || !this.isSequenceFrameReady(request[1], resolved.normalizedFrame) ||

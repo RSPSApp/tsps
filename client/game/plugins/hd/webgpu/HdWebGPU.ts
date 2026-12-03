@@ -25,6 +25,10 @@ import {
 } from "../../../../render/webgpu/sceneExtension";
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
 import { environmentAt } from "../../../../render/render/environment";
+import { isOutdoorEnvironment } from "../../realweather/WeatherAtmosphere";
+import { weatherFogColor, weatherOwnsSurfaceFog } from "../../realweather/WeatherFogOptics";
+import { HD_FILMIC_EXPOSURE } from "./hd-tonemap";
+import { WeatherSceneLighting } from "../../realweather/WeatherSceneLighting";
 import { HdLights } from "../HdLights";
 import { HD_GROUND_MATERIALS, HD_MATERIALS, HD_DETAIL_TEXTURES, type HdMaterial } from "../HdMaterialData";
 import {
@@ -222,6 +226,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private readonly uniformBuffer: GPUBuffer;
     private readonly uniforms = new Float32Array(HD_UNIFORM_FLOATS);
     private readonly mist = new HdMist();
+    private readonly weatherLighting = new WeatherSceneLighting();
     private readonly inputs = new HdSceneInputs();
     private readonly lights = new HdLights();
     private readonly uniformInts = new DataView(this.uniforms.buffer);
@@ -238,7 +243,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private shadowPrepared = false;
     private refreshWorldShadow = false;
     private lastShadow?: { time: number; x: number; z: number; plane: number;
-        environment: unknown; distance: number; roof: number };
+        environment: unknown; distance: number; roof: number; weatherLight?: WeatherSceneLighting["source"] };
     /** Binding 9 is a 1x1 placeholder while drawing the shadow map into its own texture. */
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
     private readonly shadowPlaceholder: GPUTexture;
@@ -414,11 +419,14 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const x = renderer.playerPosUni[0];
         const z = renderer.playerPosUni[1];
         const environment = environmentAt(renderer, x, z);
+        const now = performance.now();
+        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
+        const weather = this.weatherLighting.update(renderer, environment, weatherOptions, now);
         mat4.invert(this.inverseView, renderer.osrsClient.camera.viewMatrix);
 
         const pitch = environment.lightPitch * Math.PI / 180;
         const yaw = environment.lightYaw * Math.PI / 180;
-        const direction = vec3.fromValues(
+        const direction = weather ? this.weatherLighting.lightDirection as vec3 : vec3.fromValues(
             Math.cos(pitch) * Math.sin(yaw),
             Math.sin(pitch),
             Math.cos(pitch) * Math.cos(yaw),
@@ -426,16 +434,17 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
 
         const fogEnd = Math.max(1, resolveWebGPURenderDistance(renderer));
         const plane = renderer.getPlayerRawPlane();
-        const now = performance.now();
         const revision = this.inputs.update(renderer, plane, environment, options);
         const roof = renderer.getRoofPlaneLimit();
         const previous = this.lastShadow;
         const refreshShadow = !previous || now - previous.time >= SHADOW_INTERVAL_MS ||
             Math.abs(x - previous.x) >= 2 || Math.abs(z - previous.z) >= 2 ||
             plane !== previous.plane || environment !== previous.environment ||
-            fogEnd !== previous.distance || roof !== previous.roof;
+            fogEnd !== previous.distance || roof !== previous.roof || this.weatherLighting.source !== previous.weatherLight;
 
-        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, options.surfaceFog, revision), OFF_MIST);
+        const weatherMist = isOutdoorEnvironment(environment.name, z) &&
+            weatherOwnsSurfaceFog(weatherOptions);
+        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, options.surfaceFog && !weatherMist, revision), OFF_MIST);
         if (refreshShadow) {
             const target = vec3.fromValues(x, renderer.sampleHeightAtExactPlane(x, z, plane), z);
             const eye = vec3.scaleAndAdd(vec3.create(), target, direction, 100);
@@ -447,7 +456,8 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
                     Math.round(this.shadowMatrix[component] * SHADOW_MAP_SIZE / 2) * 2 / SHADOW_MAP_SIZE;
             }
             this.shadowFrustum.setPlanes(this.shadowMatrix);
-            this.lastShadow = { time: now, x, z, plane, environment, distance: fogEnd, roof };
+            this.lastShadow = { time: now, x, z, plane, environment, distance: fogEnd, roof,
+                weatherLight: this.weatherLighting.source };
         }
 
         this.uniforms.set(this.inverseView, OFF_INVERSE_VIEW);
@@ -455,18 +465,22 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms[OFF_LIGHT_DIRECTION] = direction[0];
         this.uniforms[OFF_LIGHT_DIRECTION + 1] = direction[1];
         this.uniforms[OFF_LIGHT_DIRECTION + 2] = direction[2];
-        this.uniforms[OFF_AMBIENT] = environment.ambientColor[0] * environment.ambient * 0.74;
-        this.uniforms[OFF_AMBIENT + 1] = environment.ambientColor[1] * environment.ambient * 0.74;
-        this.uniforms[OFF_AMBIENT + 2] = environment.ambientColor[2] * environment.ambient * 0.74;
-        this.uniforms[OFF_DIRECTIONAL] = environment.directionalColor[0] * environment.lightStrength * 0.9;
-        this.uniforms[OFF_DIRECTIONAL + 1] = environment.directionalColor[1] * environment.lightStrength * 0.9;
-        this.uniforms[OFF_DIRECTIONAL + 2] = environment.directionalColor[2] * environment.lightStrength * 0.9;
+        if (weather) {
+            this.uniforms.set(this.weatherLighting.ambient, OFF_AMBIENT);
+            this.uniforms.set(this.weatherLighting.directional, OFF_DIRECTIONAL);
+        } else {
+            for (let i = 0; i < 3; i++) {
+                this.uniforms[OFF_AMBIENT + i] = environment.ambientColor[i] * environment.ambient * 0.74;
+                this.uniforms[OFF_DIRECTIONAL + i] = environment.directionalColor[i] * environment.lightStrength * 0.9;
+            }
+        }
         // The extended pipeline is linear HDR, so the display-referred fog colour is linearised
         // here; hdSceneShaders' fog blend re-encodes nothing.
-        this.uniforms[OFF_FOG_COLOR] = Math.pow(Math.max(environment.fogColor[0], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 1] = Math.pow(Math.max(environment.fogColor[1], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 2] = Math.pow(Math.max(environment.fogColor[2], 0), 2.2);
-        this.uniforms[OFF_FOG_COLOR + 3] = 1;
+        const fogColor = weather && weatherOptions
+            ? weatherFogColor(weather, weatherOptions, true, options.hdr ? HD_FILMIC_EXPOSURE : 0)
+            : environment.fogColor.map(value => Math.pow(Math.max(value, 0), 2.2));
+        this.uniforms.set(fogColor, OFF_FOG_COLOR);
+        this.uniforms[OFF_FOG_COLOR + 3] = Number(!!weather);
         // Same haze as the WebGL path (HdPlugin): one range for both backends.
         const fog = resolveFogRange({ renderDistance: fogEnd, ...fogSettings({ osrsClient: renderer.osrsClient,
             autoFogDepth: true, autoFogDepthFactor: HD_AUTO_FOG_DEPTH_FACTOR, fogDepth: 0 }), hd: true });
@@ -475,7 +489,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms[OFF_FOG + 2] = Math.max(0.6, Math.min(1.2, 1.2 - environment.fogDepth * environment.fogScale * 0.08));
         this.uniforms[OFF_GROUND_FOG] = environment.groundFogStart / 128;
         this.uniforms[OFF_GROUND_FOG + 1] = environment.groundFogEnd / 128;
-        this.uniforms[OFF_GROUND_FOG + 2] = environment.groundFogOpacity;
+        this.uniforms[OFF_GROUND_FOG + 2] = weatherMist ? 0 : environment.groundFogOpacity;
         // Saturation/contrast/exposure moved to the tonemap pass (hd-tonemap); only the rim
         // term is still applied per-surface in hdShade.
         this.uniforms[OFF_GRADING] = 1;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ConfigGroupDescriptor } from "@runelite/client/config/ConfigItem";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ConfigPanel } from "../config/ConfigPanel";
@@ -14,12 +14,14 @@ export function PluginConfigView({
     configManager,
     onBack,
     onReset,
+    children,
 }: {
     name: string;
     descriptor: ConfigGroupDescriptor;
     configManager: ConfigManager;
     onBack: () => void;
     onReset?: () => void;
+    children?: ReactNode;
 }): JSX.Element {
     // Redraw on the group's changes only when its labels may depend on them.
     const [, setVersion] = useState(0);
@@ -57,7 +59,7 @@ export function PluginConfigView({
                 </button>
             </div>
             <div className="rl-sidebar-scrollable rl-plugin-config-body">
-                <ConfigPanel descriptor={descriptor} configManager={configManager} />
+                {children ?? <ConfigPanel descriptor={descriptor} configManager={configManager} />}
             </div>
         </div>
     );

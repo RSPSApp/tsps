@@ -6,6 +6,9 @@ import { inject } from "@runelite/client/plugins/PluginInjector";
 import type { WebGLOsrsRenderer } from "../../../render/WebGLOsrsRenderer";
 import type { ProgramSource } from "../../../render/shaders/ShaderUtil";
 import { environmentAt } from "../../../render/render/environment";
+import { isOutdoorEnvironment } from "../realweather/WeatherAtmosphere";
+import { weatherFogColor, weatherOwnsSurfaceFog } from "../realweather/WeatherFogOptics";
+import { WeatherSceneLighting } from "../realweather/WeatherSceneLighting";
 import { HdConfig, type HdOptions } from "./HdConfig";
 import { createHdProgram } from "./HdShader";
 import { HdLights } from "./HdLights";
@@ -66,8 +69,9 @@ export class HdPlugin extends Plugin {
         lights: HdLights;
         inputs: HdSceneInputs;
         mist: HdMist;
+        weatherLighting: WeatherSceneLighting;
         lastLights?: { time: number; x: number; z: number; plane: number; revision: number };
-        lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number; roof: number | undefined };
+        lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number; roof: number | undefined; weatherLight?: WeatherSceneLighting["source"] };
     }>();
     private readonly shadowMatrix = mat4.create();
     private readonly inverseView = mat4.create();
@@ -122,7 +126,7 @@ export class HdPlugin extends Plugin {
         this.renderers.set(renderer, {
             programs: programs as SceneProgram[], hd: this.compilingHd, rebuilding: false, placeholder, placeholderArray, shadowPass: false, shadowFrustum: new Frustum(),
             lightPositions: new Float32Array(LIGHT_LIMIT * 4), lightColors: new Float32Array(LIGHT_LIMIT * 4), lightCount: 0,
-            lights: new HdLights(), inputs: new HdSceneInputs(), mist,
+            lights: new HdLights(), inputs: new HdSceneInputs(), mist, weatherLighting: new WeatherSceneLighting(),
         });
     }
 
@@ -165,21 +169,26 @@ export class HdPlugin extends Plugin {
 
         const [x, z] = renderer.playerPosUni;
         const environment = environmentAt(renderer, x, z);
+        const now = performance.now();
+        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
+        const weather = state.weatherLighting.update(renderer, environment, weatherOptions, now);
         const pitch = environment.lightPitch * Math.PI / 180;
         const yaw = environment.lightYaw * Math.PI / 180;
-        const direction = vec3.fromValues(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw));
+        const direction = weather ? state.weatherLighting.lightDirection as vec3 : vec3.fromValues(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw));
         set("u_hdLightDirection", direction);
-        set("u_hdAmbient", environment.ambientColor.map(c => c * environment.ambient * 0.74));
-        set("u_hdDirectional", environment.directionalColor.map(c => c * environment.lightStrength * 0.9));
-        set("u_hdFogColor", environment.fogColor);
+        set("u_hdAmbient", weather ? state.weatherLighting.ambient : environment.ambientColor.map(c => c * environment.ambient * 0.74));
+        set("u_hdDirectional", weather ? state.weatherLighting.directional : environment.directionalColor.map(c => c * environment.lightStrength * 0.9));
+        set("u_hdFogColor", weather && weatherOptions ? weatherFogColor(weather, weatherOptions, false) : environment.fogColor);
         const fogEnd = Math.max(1, renderer.getFrameRenderDistanceTiles());
         const fog = resolveFogRange({ renderDistance: fogEnd, ...fogSettings(renderer), hd: true });
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, Math.max(0.6, Math.min(1.2,
             1.2 - environment.fogDepth * environment.fogScale * 0.08))]);
-        set("u_hdGroundFog", [environment.groundFogStart / 128, environment.groundFogEnd / 128, environment.groundFogOpacity]);
+        const weatherMist = isOutdoorEnvironment(environment.name, z) &&
+            weatherOwnsSurfaceFog(weatherOptions);
+        set("u_hdGroundFog", [environment.groundFogStart / 128, environment.groundFogEnd / 128,
+            weatherMist ? 0 : environment.groundFogOpacity]);
         set("u_hdGrading", [1.12, 1, 0.6, 0]);
         set("u_hdSpecular", 1);
-        const now = performance.now();
         const plane = renderer.getPlayerRawPlane();
         const revision = state.inputs.update(renderer, plane, environment, this.options);
         const lastLights = state.lastLights;
@@ -189,7 +198,7 @@ export class HdPlugin extends Plugin {
             state.lightCount = state.lights.collect(renderer, state.lightPositions, state.lightColors, Date.now(), revision);
             state.lastLights = { time: now, x, z, plane, revision };
         }
-        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, this.options.surfaceFog, revision));
+        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, this.options.surfaceFog && !weatherMist, revision));
         set("u_hdLightCount", state.lightCount);
         set("u_hdLightPositions[0]", state.lightPositions);
         set("u_hdLightColors[0]", state.lightColors);
@@ -199,7 +208,8 @@ export class HdPlugin extends Plugin {
         const reuseWorldShadow = previous && now - previous.time < SHADOW_INTERVAL_MS &&
             Math.abs(x - previous.x) < 2 && Math.abs(z - previous.z) < 2 &&
             plane === previous.plane && environment === previous.environment &&
-            fogEnd === previous.distance && renderer.roofPlaneLimit === previous.roof;
+            fogEnd === previous.distance && renderer.roofPlaneLimit === previous.roof &&
+            state.weatherLighting.source === previous.weatherLight;
 
         if (!state.shadow) {
             state.shadow = renderer.app.createTexture2D(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, {
@@ -247,7 +257,8 @@ export class HdPlugin extends Plugin {
                 renderer.gl.clear(PicoGL.DEPTH_BUFFER_BIT);
                 renderer.renderOpaquePass();
                 renderer.renderTransparentPass();
-                state.lastShadow = { time: now, x, z, plane, environment, distance: fogEnd, roof: renderer.roofPlaneLimit };
+                state.lastShadow = { time: now, x, z, plane, environment, distance: fogEnd,
+                    roof: renderer.roofPlaneLimit, weatherLight: state.weatherLighting.source };
             }
             // Reset actor depth every frame so an old pose cannot shadow the
             // current pose. A native depth blit keeps world geometry cached.

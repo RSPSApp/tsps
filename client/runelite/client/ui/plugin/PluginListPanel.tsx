@@ -65,14 +65,17 @@ export function PluginListPanel({
     }
     if (view.kind === "plugin" && view.pluginClass.config) {
         const { pluginClass } = view;
+        const plugin = pluginManager.getPlugin(pluginClass);
         return (
             <PluginConfigView
                 name={pluginClass.descriptor.name}
                 descriptor={pluginClass.config!}
                 configManager={configManager}
                 onBack={back}
-                onReset={() => pluginManager.getPlugin(pluginClass)?.resetConfiguration()}
-            />
+                onReset={() => plugin?.resetConfiguration()}
+            >
+                {plugin?.renderConfigurationPanel()}
+            </PluginConfigView>
         );
     }
 

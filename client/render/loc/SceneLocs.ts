@@ -1,3 +1,4 @@
+import { isWeatherCanopyTree } from "../../game/plugins/realweather/WeatherCanopy";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { LocType } from "../../rs/config/loctype/LocType";
 import { LocTypeLoader } from "../../rs/config/loctype/LocTypeLoader";
@@ -174,6 +175,7 @@ export function createSceneModel(
 
     return {
         model,
+        weatherCanopy: type === LocModelType.NORMAL && isWeatherCanopyTree(locType),
         doubleSided: isRoofLocModelType(type),
         groundConforming: locType.contourGroundType > 0,
         sceneHeight,

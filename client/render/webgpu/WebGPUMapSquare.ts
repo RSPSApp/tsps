@@ -418,6 +418,7 @@ export class WebGPUMapSquare implements MapSquare {
     /** CPU-side height/flag data other systems sample (bridge camera, route finding). */
     tileRenderFlags!: Uint8Array[][];
     objSurfaceHeights?: Int16Array[][];
+    weatherObjectTops?: SdMapData["weatherObjectTops"];
     tileOverlays?: Int16Array[][];
     /** HD ground recipe grid copied from SdMapData, [level][x][y], full heightmap grid incl. border. */
     tileGroundMaterials?: Uint8Array[][];
@@ -554,6 +555,7 @@ export class WebGPUMapSquare implements MapSquare {
         square.tilePresenceByLevel = mapData.tilePresenceByLevel;
         square.tileRenderFlags = mapData.tileRenderFlags;
         square.objSurfaceHeights = mapData.objSurfaceHeights;
+        square.weatherObjectTops = mapData.weatherObjectTops;
         square.tileOverlays = mapData.tileOverlays;
         square.tileGroundMaterials = mapData.groundMaterials;
         square.tileGroundColors = mapData.groundColors;
@@ -766,6 +768,7 @@ export class WebGPUMapSquare implements MapSquare {
         } else {
             this.setGroup("loc", mapData);
             this.objSurfaceHeights = mapData.objSurfaceHeights;
+            this.weatherObjectTops = mapData.weatherObjectTops;
             this.initAnimatedLocs(mapData, seqTypeLoader, cycle);
         }
     }

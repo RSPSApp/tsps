@@ -88,6 +88,31 @@ test("WebGPU batches keep extended, MSAA and depth player pipelines and label bi
     assert.ok(f.draws.every(draw => draw.pipeline === depth));
 });
 
+test("WebGPU snow reads the submitted opaque and alpha bodies, including every instanced NPC", () => {
+    const g = geometry(), npc = {}, player = {};
+    const f = harness([
+        state([
+            { geometry: g, pipeline: npc, entry: 0, npcEcsId: 10 },
+            { geometry: g, pipeline: npc, entry: 1, npcEcsId: 11 },
+            { geometry: g, pipeline: npc, entry: 2 },
+            { geometry: g, pipeline: npc, entry: 3, cosmetic: true },
+            { geometry: g, pipeline: player, entry: 4, playerPid: 2 },
+        ], [
+            { geometry: g, pipeline: npc, entry: 1, npcEcsId: 11 },
+            { geometry: g, pipeline: npc, entry: 5, npcEcsId: 12 },
+            { geometry: g, pipeline: player, entry: 6, playerPid: 7 },
+        ]),
+        { ...state([{ geometry: g, pipeline: npc, entry: 0, npcEcsId: 99 }]), uniforms: { bindGroupFor: () => undefined } },
+    ]);
+    const snowActors = { players: new Set<number>(), npcs: new Set<number>() };
+    f.actors.drawOpaque(f.pass, snowActors);
+    f.actors.drawAlpha(f.pass, snowActors);
+
+    assert.deepEqual(f.draws[0].entries, [0, 1, 2]);
+    assert.deepEqual([...snowActors.npcs], [10, 11, 12]);
+    assert.deepEqual([...snowActors.players], [2, 7]);
+});
+
 test("WebGPU a spot effect shares one actor record between opaque and alpha geometry", () => {
     const f = harness([]);
     const mesh = { vertices: new Uint8Array(20), indices: new Int32Array([0, 1, 2]) };

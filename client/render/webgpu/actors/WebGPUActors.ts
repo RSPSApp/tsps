@@ -1,7 +1,7 @@
 import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResolver";
 import type { Frustum } from "../../../game/Frustum";
-import { actorBoundsVisible, type ActorBounds } from "../../ActorVisibility";
+import { actorBoundsVisible, actorTouchesSnow, type ActorBounds } from "../../ActorVisibility";
 import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
 import type { IProjectileManager } from "../../../game/interfaces/IProjectileManager";
 import type { OsrsClient } from "../../../game/OsrsClient";
@@ -86,7 +86,13 @@ interface ActorDrawItem {
     /** A player's ECS index, for the Shader Effects silhouette. */
     playerPid?: number;
     gearTextureIds?: readonly number[];
+    /** A visible NPC body's ECS index, absent for cosmetic and fully faded models. */
+    npcEcsId?: number;
+    npcBottom?: number;
+    npcLift?: number;
 }
+
+type SnowActorSubmissions = { players: Set<number>; npcs: Set<number> };
 
 interface MapActorState {
     id: number;
@@ -546,12 +552,12 @@ export class WebGPUActors {
         this.actorData?.updatePoses(this.renderer.device, this.poseUpload, this.poseTexels, this.poseRows);
     }
 
-    drawOpaque(pass: GPURenderPassEncoder): void {
-        this.draw(pass, false, false);
+    drawOpaque(pass: GPURenderPassEncoder, snowActors?: SnowActorSubmissions | null): void {
+        this.draw(pass, false, false, snowActors);
     }
 
-    drawAlpha(pass: GPURenderPassEncoder): void {
-        this.draw(pass, true, false);
+    drawAlpha(pass: GPURenderPassEncoder, snowActors?: SnowActorSubmissions | null): void {
+        this.draw(pass, true, false, snowActors);
     }
 
     /**
@@ -647,7 +653,8 @@ export class WebGPUActors {
         return false;
     }
 
-    private draw(pass: GPURenderPassEncoder, alpha: boolean, depth: boolean): void {
+    private draw(pass: GPURenderPassEncoder, alpha: boolean, depth: boolean,
+        snowActors?: SnowActorSubmissions | null): void {
         const world = this.world;
         if (!world || !this.actorData) return;
         pass.setBindGroup(0, world.sceneBindGroup);
@@ -707,6 +714,17 @@ export class WebGPUActors {
                     updateGearVisuals(world, this.renderer.osrsClient.textureLoader, item.gearTextureIds);
                 }
                 pass.drawIndexed(item.geometry.indexCount, instances, 0, 0, item.entry);
+                if (snowActors && item.geometry.indexCount > 0) {
+                    for (let j = i - instances + 1; j <= i; j++) {
+                        const { playerPid, npcEcsId, npcBottom, npcLift } = items[j];
+                        if (playerPid !== undefined) snowActors.players.add(playerPid);
+                        if (npcEcsId !== undefined && !snowActors.npcs.has(npcEcsId)) {
+                            const bottom = npcBottom ?? this.dynamicNpcLoader?.getSnowModelBottom(
+                                this.renderer.osrsClient.npcEcs.getNpcTypeId(npcEcsId)) ?? 0;
+                            if (actorTouchesSnow(bottom, npcLift ?? 0)) snowActors.npcs.add(npcEcsId);
+                        }
+                    }
+                }
                 if (priorityPasses) {
                     // The first draw tests against scene depth. This draw updates depth only.
                     boundPipeline = withSampleCount(priorityPasses[1], world.sampleCount);
@@ -952,11 +970,13 @@ export class WebGPUActors {
         let alpha: GpuGeometry | null | undefined;
         let poseRow = -1;
         let priorityPass = false;
+        let npcBottom: number | undefined;
         try {
             request = getNpcGeometryRequest(client, ecsId);
             if (usesNpcPriorityPass(request[0]) && client.npcEcs.getWorldViewId(ecsId) < 0) {
                 const geometry = loader.getFrameGeometry(...request);
                 if (geometry) {
+                    npcBottom = geometry.bounds?.[2];
                     const sorted = getNpcPriorityGeometry(geometry, client.camera.viewMatrix,
                         client.npcEcs.getRotation(ecsId));
                     opaque = this.priorityGeometry?.getOrCreate(sorted.key, sorted.opaqueVertices, sorted.opaqueIndices) ?? null;
@@ -974,6 +994,7 @@ export class WebGPUActors {
                 if (key) {
                     const bounds = this.npcBounds.get(key);
                     if (bounds) {
+                        npcBottom = bounds[2];
                         this.stats.npcBoundsTests++;
                         if (!this.actorVisible(bounds, map, dataIndex, -modelYOffset,
                             (client.npcEcs.getWorldViewId(ecsId) | 0) >= 0)) {
@@ -995,6 +1016,7 @@ export class WebGPUActors {
             const geometry = this.asyncNpcPoses?.get(request, ecsId);
             if (geometry) {
                 if (geometry.bounds) {
+                    npcBottom = geometry.bounds[2];
                     this.npcBounds.delete(geometry.key);
                     this.npcBounds.set(geometry.key, geometry.bounds);
                     if (this.npcBounds.size > ACTOR_GEOMETRY_CACHE_ENTRIES) this.npcBounds.delete(this.npcBounds.keys().next().value!);
@@ -1006,15 +1028,21 @@ export class WebGPUActors {
                 if (!key || !this.hasResidentNpcPose(key)) return;
                 opaque = this.geometry?.get(`${key}|o`);
                 alpha = this.geometry?.get(`${key}|a`);
+                npcBottom = this.npcBounds.get(key)?.[2];
             }
         }
         const timeLoaded = map.timeLoaded;
+        const npcEcsId = this.writer.data[dataIndex * 8 + 6] < 255 ? ecsId : undefined;
+        const npcLift = modelYOffset + ((this.writer.data[dataIndex * 8 + 7] << 16) >> 16);
         let entry: number | undefined;
         if (opaque && this.pipelines.get("npc")?.[0]) {
             state.opaque.push({
                 pipeline: this.pipelines.get("npc")![0],
                 geometry: opaque,
                 priorityPass,
+                npcEcsId,
+                npcBottom,
+                npcLift,
                 entry: entry ??= this.actorEntry(
                     state,
                     map,
@@ -1032,6 +1060,9 @@ export class WebGPUActors {
             state.alpha.push({
                 pipeline: this.pipelines.get("npc")![1],
                 geometry: alpha,
+                npcEcsId,
+                npcBottom,
+                npcLift,
                 entry: entry ??= this.actorEntry(
                     state,
                     map,

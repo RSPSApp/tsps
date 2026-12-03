@@ -218,6 +218,7 @@ function shade(skip: string): string {
             surface = pow(max(surface, vec3<f32>(0.0)), vec3<f32>(2.2));
             fogColor = pow(max(fogColor, vec3<f32>(0.0)), vec3<f32>(2.2));
         }
+        if (hd.u_hdFogColor.w > 0.5) { fogColor = hd.u_hdFogColor.rgb; }
         // Low-lying mist settles over everything in the hollow, floor water included.
         surface = mix(surface, hd.u_hdFogColor.rgb, hdMistAmount(input.v_hdPosition));
     }

@@ -229,6 +229,12 @@ export class SoundEffectSystem {
         }
     }
 
+    /** Shares the game's volume and tab lifecycle with procedural area ambience. */
+    ambientOutput(): GainNode | undefined {
+        if (this.disposed || !this.ensureContext()) return undefined;
+        return this.ambientGainNode;
+    }
+
     private ensureContext(): AudioContext | undefined {
         if (typeof window === "undefined") return undefined;
         if (this.context) {

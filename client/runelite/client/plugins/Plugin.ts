@@ -1,4 +1,5 @@
 import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
+import type { ReactNode } from "react";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { inject } from "./PluginInjector";
 import { PluginManager } from "./PluginManager";
@@ -83,6 +84,9 @@ export abstract class Plugin {
     }
 
     resetConfiguration(): void {}
+
+    /** Optional controls inside the plugin hub's standard settings view. */
+    renderConfigurationPanel(): ReactNode { return undefined; }
 
     protected async startUp(): Promise<void> {}
 

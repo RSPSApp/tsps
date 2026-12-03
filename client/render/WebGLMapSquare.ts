@@ -398,6 +398,7 @@ export class WebGLMapSquare {
     }
     readonly locDataChangedListeners = new Set<() => void>();
     tileOverlays?: Int16Array[][];
+    tileGroundMaterials?: Uint8Array[][];
 
     static readonly IDENTITY_MAT4 = mat4.create() as Float32Array;
 
@@ -431,6 +432,7 @@ export class WebGLMapSquare {
     drawCallNpc?: DrawCallRange;
 
     objSurfaceHeights?: Int16Array[][];
+    weatherObjectTops?: SdMapData["weatherObjectTops"];
 
     npcEntityIds: number[] = [];
     npcIdleFrames: AnimationFrames[] = [];
@@ -1066,6 +1068,7 @@ export class WebGLMapSquare {
             mapData.tilePresenceByLevel,
         );
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
+        mapSquare.weatherObjectTops = mapData.weatherObjectTops;
         mapSquare.tileOverlays = mapData.tileOverlays;
         // Initialize occupancy counters to match initial flags
         for (const c of occInit) {
@@ -1229,6 +1232,10 @@ export class WebGLMapSquare {
 
     getObjSurfaceHeight(level: number, tileX: number, tileY: number): number {
         return objSurfaceHeightAt(this.objSurfaceHeights, level, tileX + this.borderSize, tileY + this.borderSize);
+    }
+
+    getGroundMaterial(level: number, tileX: number, tileY: number): number {
+        return this.tileGroundMaterials?.[level]?.[tileX + this.borderSize]?.[tileY + this.borderSize] ?? 0;
     }
 
     getTileRenderFlag(level: number, tileX: number, tileY: number): number {
@@ -1938,6 +1945,7 @@ export class WebGLMapSquare {
 
         this.refreshLocSceneMetadata(mapData);
         this.objSurfaceHeights = mapData.objSurfaceHeights;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.clearLocGeometry();
 
         const loadTime = time ?? this.timeLoaded;
@@ -2236,6 +2244,8 @@ export class WebGLMapSquare {
         this.heightMapTexture.data(mapData.heightMapTextureData);
         this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileOverlays = mapData.tileOverlays;
+        this.tileGroundMaterials = mapData.groundMaterials;
+        this.weatherObjectTops = mapData.weatherObjectTops;
         this.terrainPickTileOffsets = mapData.terrainPickTileOffsets;
         this.terrainPickVertices = mapData.terrainPickVertices;
         this.terrainPickPlanes = mapData.terrainPickPlanes;

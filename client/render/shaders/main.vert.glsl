@@ -51,6 +51,7 @@ flat out float v_plane;
 #include "./includes/height-map.glsl";
 
 #include "./includes/vertex.glsl";
+#include "./includes/weather-wind.glsl";
 
 struct ModelInfo {
     vec2 tilePos;
@@ -81,7 +82,8 @@ ModelInfo decodeModelInfo(int offset) {
 }
 
 void main() {
-    int offset = int(texelFetch(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId() + u_drawIdOffset), 0).r);
+    uvec4 drawInfo = texelFetch(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId() + u_drawIdOffset), 0);
+    int offset = int(drawInfo.r);
 
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, vec4(-1, -1, -1, 0));
 
@@ -131,10 +133,13 @@ void main() {
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
-    localPos /= 128.0;
-
-    localPos += vec3(u_mapPos.x, 0, u_mapPos.y) * vec3(64);
+    vec3 weatherOffset = vec3(0.0);
+    if (u_worldEntityTransform == mat4(1.0)) {
+        weatherOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
+    localPos = localPos / 128.0 + vec3(u_mapPos.x, 0, u_mapPos.y) * 64.0;
     v_worldUv = localPos.xz;
+    localPos += weatherOffset;
     v_worldPos = localPos;
 
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));

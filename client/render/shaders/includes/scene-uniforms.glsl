@@ -18,4 +18,5 @@ uniform SceneUniforms {
     float u_brightness;
     float u_colorBanding;
     float u_isNewTextureAnim;
+    vec4 u_weatherWind; // horizontal force, travel, gust
 };

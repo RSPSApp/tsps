@@ -15,6 +15,7 @@ import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
+import { WEATHER_MERGED_CANOPY, WEATHER_TREE_MODE } from "../../game/plugins/realweather/WeatherCanopy";
 import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
 import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "./ActorNormals";
@@ -41,6 +42,7 @@ export type ModelInfo = {
 };
 
 export type DrawCommand = {
+    wind?: { flags: number; modelHeight: number };
     offset: number;
     elements: number;
     instances: ModelInfo[];
@@ -50,6 +52,7 @@ export type DrawCommand = {
 
 export type SceneModel = {
     model: Model;
+    weatherCanopy?: boolean;
     // ModelData can bake contouring directly into verticesY before lighting,
     // leaving contourVerticesY unset. Keep that classification for far meshes.
     groundConforming?: boolean;
@@ -65,6 +68,7 @@ export type ModelMergeGroup = {
     priority: number;
     planeCullLevel: number;
     models: SceneModel[];
+    weatherCanopyHeight?: number;
 };
 
 /** Every draw command list of a SceneBuffer, in the order a SceneFragment stores them. */
@@ -245,13 +249,14 @@ export class SceneBuffer {
             const base = command.bounds ?? this.geometryBounds(command.offset, command.elements);
             if (!base) return range;
             const bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+            const margin = command.wind ? 0.35 : 0.05;
             for (const instance of command.instances) {
                 const heights = instance.contourGround < ContourGroundType.NONE ? this.heightBounds[instance.level] ?? [-16384, 16384] : [0, 0];
                 const height = Math.round(instance.heightOffset / 8) * 8;
                 const shift = [instance.sceneX, -height, instance.sceneZ];
                 for (let axis = 0; axis < 3; axis++) {
-                    bounds[axis] = Math.min(bounds[axis], (base[axis] + shift[axis] + (axis === 1 ? heights[0] : 0)) / 128 - 0.05);
-                    bounds[axis + 3] = Math.max(bounds[axis + 3], (base[axis + 3] + shift[axis] + (axis === 1 ? heights[1] : 0)) / 128 + 0.05);
+                    bounds[axis] = Math.min(bounds[axis], (base[axis] + shift[axis] + (axis === 1 ? heights[0] : 0)) / 128 - margin);
+                    bounds[axis + 3] = Math.max(bounds[axis + 3], (base[axis + 3] + shift[axis] + (axis === 1 ? heights[1] : 0)) / 128 + margin);
                 }
             }
             if (bounds.every(Number.isFinite)) range.bounds = bounds;
@@ -419,19 +424,22 @@ export class SceneBuffer {
         }
         const bounds = cachedBounds ?? undefined;
 
+        const wind = loc.weatherCanopy && bounds
+            ? { flags: WEATHER_TREE_MODE, modelHeight: Math.max(1, Math.abs(bounds[1]), Math.abs(bounds[4])) } : undefined;
+
         // Normal (merged)
         const drawRangeIndex = this.drawCommands.length;
         this.drawCommands.push({
             offset: 0,
             elements: 0,
-            instances: [loc], bounds,
+            instances: [loc], bounds, wind,
         });
         const drawRangeAlphaIndex = this.drawCommandsAlpha.length;
         if (anim.framesAlpha) {
             this.drawCommandsAlpha.push({
                 offset: 0,
                 elements: 0,
-                instances: [loc], bounds,
+                instances: [loc], bounds, wind,
             });
         }
         // Lod (merged)
@@ -442,14 +450,14 @@ export class SceneBuffer {
             this.drawCommandsLod.push({
                 offset: 0,
                 elements: 0,
-                instances: [loc], bounds,
+                instances: [loc], bounds, wind,
             });
             if (anim.framesAlpha) {
                 drawRangeLodAlphaIndex = this.drawCommandsLodAlpha.length;
                 this.drawCommandsLodAlpha.push({
                     offset: 0,
                     elements: 0,
-                    instances: [loc], bounds,
+                    instances: [loc], bounds, wind,
                 });
             }
         }
@@ -574,6 +582,8 @@ export class SceneBuffer {
             const drawCommand: DrawCommand = {
                 offset: groupOffset,
                 elements: groupElements,
+                wind: group.weatherCanopyHeight === undefined ? undefined
+                    : { flags: WEATHER_MERGED_CANOPY, modelHeight: group.weatherCanopyHeight },
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
                 instances: [
                     {
@@ -994,6 +1004,10 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16A
     let dataOffset = 0;
     drawCommands.forEach((cmd, index) => {
         textureData[index * 4] = drawCommands.length + dataOffset;
+        if (cmd.wind) {
+            textureData[index * 4 + 1] = cmd.wind.flags;
+            textureData[index * 4 + 2] = clamp(Math.round(cmd.wind.modelHeight), 1, 65535);
+        }
 
         dataOffset += cmd.instances.length;
     });

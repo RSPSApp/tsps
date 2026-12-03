@@ -289,6 +289,7 @@ export async function init(host: WebGLOsrsRendererHost, ): Promise<void> {
             PicoGL.FLOAT, // float u_brightness;
             PicoGL.FLOAT, // float u_colorBanding;
             PicoGL.FLOAT, // float u_isNewTextureAnim;
+            PicoGL.FLOAT_VEC4, // vec4 u_weatherWind;
         ]);
 
         host.initFramebuffers();

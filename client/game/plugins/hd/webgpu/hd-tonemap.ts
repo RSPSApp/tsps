@@ -11,7 +11,7 @@ import { HD_TONEMAP_WGSL } from "./hd-tonemap.wgsl";
 
 const UNIFORM_FLOATS = 12;
 const UNIFORM_BYTES = UNIFORM_FLOATS * 4;
-const EXPOSURE = 0.6;
+export const HD_FILMIC_EXPOSURE = 0.6;
 const SATURATION = 1.12;
 const CONTRAST = 1.0;
 const BLOOM_STRENGTH = 0.35;
@@ -137,7 +137,7 @@ export class HdTonemapPass {
         const uniforms = this.uniforms;
         if (!this.uniformsReady || uniforms[8] !== width || uniforms[9] !== height || uniforms[5] !== Number(hdr)) {
             // EXPOSURE is tuned for ACES; without it the scene is shown as rendered, clipped at 1.
-            uniforms[0] = hdr ? EXPOSURE : 1;
+            uniforms[0] = hdr ? HD_FILMIC_EXPOSURE : 1;
             uniforms[1] = SATURATION;
             uniforms[2] = CONTRAST;
             uniforms[3] = BLOOM_STRENGTH;

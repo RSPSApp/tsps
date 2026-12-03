@@ -1,3 +1,4 @@
+import { WEATHER_WIND_WGSL } from "./weatherWind.wgsl";
 /**
  * WGSL port of client/render/shaders/main.vert.glsl and the includes it pulls in:
  * multi-draw, scene-uniforms, branchless-logic, hsl-to-rgb, unpack-float, fog, material,
@@ -30,7 +31,8 @@ fn vs_main_depth(
     @location(0) a_vertex: vec3<u32>,
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -74,8 +76,10 @@ fn vs_main_depth(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
-    localPos /= 128.0;
-    localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
+    if (mapU.u_isWorldEntity == 0u) {
+        localPos += 128.0 * weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
+    localPos = localPos / 128.0 + vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 
     var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -112,9 +116,12 @@ struct SceneUniforms {
     u_brightness: f32,
     u_colorBanding: f32,
     u_isNewTextureAnim: f32,
+    u_weatherWind: vec4<f32>, // horizontal force, travel, gust
 };
 
 @group(0) @binding(0) var<uniform> scene: SceneUniforms;
+
+${WEATHER_WIND_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -518,7 +525,8 @@ fn vs_main(
     @location(0) a_vertex: vec3<u32>,
     @builtin(instance_index) instance_index: u32,
 ) -> VertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -577,9 +585,10 @@ fn vs_main(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
-    localPos /= 128.0;
-
-    localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
+    if (mapU.u_isWorldEntity == 0u) {
+        localPos += 128.0 * weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
+    localPos = localPos / 128.0 + vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
     out.v_worldUv = localPos.xz;
     out.v_worldPos = localPos;
 

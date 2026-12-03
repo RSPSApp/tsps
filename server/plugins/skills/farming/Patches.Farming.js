@@ -1248,7 +1248,8 @@ const immediate = new Set();
 const dirty = new Set(); // players whose patches changed; rescheduled on the next tick
 const tracked = new WeakSet();
 // The crops harvested and replanted automatically: those picked from the patch, vines included.
-const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED", "SPIRIT_TREE"]);
+const AUTO_TYPES = new Set(["HERB", "ALLOTMENT", "HOPS", "FLOWER", "BELLADONNA", "GRAPES", "BUSH", "CACTUS", "MUSHROOM", "SEAWEED", "SPIRIT_TREE",
+    "FRUIT_TREE", "CALQUAT", "CELASTRUS"]);
 // What a patch must have been treated with for the cycle: ultracompost (3), or saltpetre (1) on a vine patch.
 // Wiki (Overgrown): saltpetre "will be automatically re-applied to grapes", from no banked stock.
 const autoTreatment = (crop) => (crop?.type === "GRAPES" ? 1 : 3);
@@ -1273,10 +1274,15 @@ function cancelAuto(player, patch) {
     if (!pending.size) AUTO_PENDING.delete(player);
 }
 
-function autoEnabled(player) {
+/** Whether content harvests this player's crops at all (a league relic), switched off or not. */
+function autoOffered(player) {
     const request = { player, enabled: false };
     core.PluginManager.emitCustomEvent("farming:auto-harvest-rules", request);
     return request.enabled === true;
+}
+
+function autoEnabled(player) {
+    return autoOffered(player) && farmFor(player).autoHarvestOff !== true;
 }
 
 function syncAutomaticPatch(player, patch) {
@@ -1513,6 +1519,20 @@ function advanceTime(event) {
     refresh(player);
     event.handledBy.push("Farming");
 }
+/**
+ * "farming:growth-clock" { player, at, weeds, nextAt, period }: answered with the first of the player's growth
+ * ticks after `at` and the time between them. Crops another plugin grows grow on this same clock: the Varrock
+ * palace garden of Garden of Tranquillity advanced on the ticks the player's allotments did (RSProx
+ * GardenOfTraquility ticks 4684, 5678, 6186). `weeds` keeps OSRS's speed, as the patches' own weeds do.
+ * Store `nextAt` and step it by `period`, as patches do with theirs, so "agent:advance-time" can shift it.
+ */
+function growthClock(request) {
+    const { player, at } = request;
+    if (!player || !Number.isFinite(at)) return;
+    const minutes = Data.FORMULAS.growth.tickMinutes;
+    request.period = request.weeds ? minutes * Model.MINUTE : Model.growthDuration(minutes);
+    request.nextAt = Model.nextGrowth(at, minutes, farmFor(player).offset, request.weeds ? 1 : undefined);
+}
 function noteSeedling(player, at) {
     if (!tracked.has(player) || !Number.isFinite(at)) return;
     seedlingDue.set(player, Math.min(seedlingDue.get(player) ?? Infinity, at));
@@ -1625,6 +1645,7 @@ function attach(api) {
     api.onCustomEvent("farming:use-water", useWater);
     api.onCustomEvent("magic:humidified", Services.humidified);
     api.onCustomEvent("agent:advance-time", advanceTime);
+    api.onCustomEvent("farming:growth-clock", growthClock);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);
     api.onCustomEvent("npc-dialogue:action", Hespori.reentryAction);
     api.onCustomEvent("npc-dialogue:action", Services.gardenerProtection);
@@ -1655,5 +1676,5 @@ function attach(api) {
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });
 }
 
-Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, attach, tick: farmingTick, retrievalItems, startBinWork,
+Object.assign(module.exports, { findPatch, article, addFarmerSetText, FARM_ATTRIBUTE, SCARECROW_LEVEL, SCARECROW_SOUND, farmFor, readGrowthMultiplier, hasLevel, stateFor, hasTool, requireTool, award, give, choose, clearPatch, syncPatch, nearPatch, water, fertilize, pourCompost, cure, harvest, noteSeedling, advanceTime, advanceFarm, cancelAuto, autoBusy, autoOffered, attach, tick: farmingTick, retrievalItems, startBinWork,
     startClear, after, spam, sound, awardPendingPlantExperience });

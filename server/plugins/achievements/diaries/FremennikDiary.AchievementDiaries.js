@@ -164,7 +164,7 @@ function onGroundItemsTaken(event) {
   const previous = Number(player.getAttribute(SNAPE_GRASS_ATTRIBUTE)) || 0;
   player.setAttribute(SNAPE_GRASS_ATTRIBUTE, Math.min(total, 5));
   if (total >= 5) complete(player, "collect-5-snape-grass-on-waterbirth-island");
-  else if (total > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island");
+  else if (total > previous) DiaryProgress.notifyTaskUpdated(player, DIARY_DATA, "collect-5-snape-grass-on-waterbirth-island");
 }
 
 function onMiningSuccess({ player, itemId }) {

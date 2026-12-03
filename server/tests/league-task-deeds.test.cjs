@@ -3499,3 +3499,17 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
+
+test("past league rows: the Dark Chest, and a Mark of Grace picked up on a rooftop course", (t) => {
+  const chest = core.CacheDefinitions.getLocId("sw_dungeon_key_chest_closed");
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: 170 });
+    PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: item("Coins"), amount: 10 });
+    assert.ok(!done(f, "open-the-dark-chest") && !done(f, "obtain-a-mark-of-grace"), "another chest, another item");
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: chest });
+    PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: item("Mark of grace"), amount: 2 });
+    assert.ok(done(f, "open-the-dark-chest") && done(f, "obtain-a-mark-of-grace"), `league ${type}`);
+  }
+});

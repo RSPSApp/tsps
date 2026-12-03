@@ -135,9 +135,9 @@ function offerRoom(player, house, room, furniture, next, up) {
 
 function buildRoomThrough(player, house, room, furniture, next, template) {
   if (House.houseFor(player) !== house || !House.isBuildingMode(player)) return;
-  const problem = house.canPlaceRoom(template, next, House.constructionLevel(player));
-  if (problem) return Menu.refuse(player, problem);
   const creative = House.isCreative(player);
+  const problem = house.canPlaceRoom(template, next, creative ? 99 : House.constructionLevel(player));
+  if (problem) return Menu.refuse(player, problem);
   if (!creative && player.getInventory().getAmount(COINS) < template.cost) return player.sendMessage("You can't afford to build that room.");
   const candidates = STAIRS[furniture.buildableKey].pair ? [STAIRS[furniture.buildableKey].pair] : DUNGEON_STAIRCASES;
   // Place the room to test its stair space, and take it back out if no staircase can be built.
@@ -158,7 +158,7 @@ function buildRoomThrough(player, house, room, furniture, next, template) {
   }
   house.setFurniture(target, staircase);
   // `construction:room-built` { player, room }, as a room built from the viewer or a door sends it.
-  api.emitCustomEvent("construction:room-built", { player, room: template.key });
+  if (!creative) api.emitCustomEvent("construction:room-built", { player, room: template.key });
   if (!creative) player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, staircase.experience));
   House.rebuildHouse(player, house);
 }

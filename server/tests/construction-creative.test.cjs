@@ -49,7 +49,7 @@ test("on: the same build needs nothing, and the toggle turns it back off", (t) =
   const p = newbie(t);
   p.setAttribute("construction:creative", true);
   assert.equal(House.isCreative(p), true);
-  assert.equal(House.constructionLevel(p), 99);
+  assert.equal(House.constructionLevel(p), 1);
   const materials = House.getBuildMaterials(p, emptyHouse, hotspot, piece());
   assert.ok(materials instanceof Map);
   assert.equal(materials.size, 0);
@@ -60,16 +60,34 @@ test("on: the same build needs nothing, and the toggle turns it back off", (t) =
 test("on: flatpacks (no hotspot) still cost their materials", (t) => {
   const p = newbie(t);
   p.setAttribute("construction:creative", true);
-  assert.equal(typeof House.getBuildMaterials(p, emptyHouse, null, piece()), "string");
+  assert.match(House.getBuildMaterials(p, emptyHouse, null, piece()), /^You need Construction level/);
 });
 
 test("on: a hotspot build places the piece without taking items or giving experience", (t) => {
   const p = newbie(t);
   p.setAttribute("construction:creative", true);
   const placed = [];
+  const events = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => { events.push(name); return emit(name, event); });
   const house = { getFurnitureAtTarget: () => undefined, setFurniture: (target, b) => placed.push(b.key) };
   const before = p.getSkillManager().getExperience(core.Skill.CONSTRUCTION);
   House.completeFurniture(p, house, hotspot, piece(), new Map());
   assert.deepEqual(placed, [piece().key]);
+  assert.equal(events.includes("construction:furniture-built"), false);
+  assert.equal(p.getSkillManager().getExperience(core.Skill.CONSTRUCTION), before);
+});
+
+test("creative does not let a level-1 player make level-99 workbench flatpacks", (t) => {
+  const p = newbie(t);
+  p.setAttribute("construction:creative", true);
+  const buildable = Data.BUILDABLE_BY_KEY.get("MAGICAL_CAPE_RACK");
+  const messages = [];
+  t.mock.method(p, "sendMessage", (message) => messages.push(message));
+  const house = {};
+  t.mock.method(House, "houseFor", () => house);
+  const before = p.getSkillManager().getExperience(core.Skill.CONSTRUCTION);
+  require("../plugins/skills/construction/Workbench.Construction")._test.makeFlatpack(p, { house, limit: 99 }, buildable);
+  assert.deepEqual(messages, ["You need Construction level 99 to build that."]);
   assert.equal(p.getSkillManager().getExperience(core.Skill.CONSTRUCTION), before);
 });

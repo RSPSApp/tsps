@@ -748,7 +748,6 @@ function handleAdvertisementInterface(event) {
 }
 
 function constructionLevel(player) {
-  if (isCreative(player)) return CREATIVE_LEVEL;
   return player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION);
 }
 
@@ -842,7 +841,7 @@ function selectRoomFromInterface(event) {
   if (!room) { event.player.sendMessage("That room is not available yet."); return true; }
   const copy = pending.house.getOnlyCopy(room);
   // Too few coins is a chat line, and the room list stays open.
-  if (!copy && !pending.house.canPlaceRoom(room, pending.target, constructionLevel(event.player))
+  if (!copy && !pending.house.canPlaceRoom(room, pending.target, isCreative(event.player) ? CREATIVE_LEVEL : constructionLevel(event.player))
     && !isCreative(event.player) && event.player.getInventory().getAmount(COINS_ID) < room.cost) {
     event.player.sendMessage(CANT_AFFORD_ROOM);
     sendRoomList(event.player);
@@ -889,7 +888,7 @@ function roomMenu(player, house, target, room, rotation, moving = null) {
 
 /** rsprox captures (poh_add_room:list): the coins are checked when the room is picked, in the chat. */
 function roomProblem(player, house, target, room) {
-  return house.canPlaceRoom(room, target, constructionLevel(player))
+  return house.canPlaceRoom(room, target, isCreative(player) ? CREATIVE_LEVEL : constructionLevel(player))
     ?? (!isCreative(player) && player.getInventory().getAmount(COINS_ID) < room.cost ? CANT_AFFORD_ROOM : null);
 }
 
@@ -969,7 +968,7 @@ function buildRoom(player, viewer, reopenViewer = true) {
     if (!isCreative(player)) player.getInventory().delete(COINS_ID, room.cost);
     house.placeRoom(target, room, rotation);
     // `construction:room-built` { player, room }: a new room paid for (a league's "Build a room"), not a move.
-    api.emitCustomEvent("construction:room-built", { player, room: room.key ?? room.name ?? null });
+    if (!isCreative(player)) api.emitCustomEvent("construction:room-built", { player, room: room.key ?? room.name ?? null });
   }
   rebuildRooms(player, house, reopenViewer ? () => openHouseViewer(player) : undefined);
 }
@@ -1431,7 +1430,7 @@ function getBuildMaterials(player, house, target, buildable) {
   if (buildable.invalidLevels) return "This build has an unsupported skill requirement.";
   // Creative building covers builds on a hotspot; flatpacks (no target) still cost their materials.
   const creative = target != null && isCreative(player);
-  if (furnitureLevel(player, buildable) < buildable.level) return `You need Construction level ${buildable.level} to build that.`;
+  if (!creative && furnitureLevel(player, buildable) < buildable.level) return `You need Construction level ${buildable.level} to build that.`;
   for (const requirement of creative ? [] : buildable.secondaryLevels ?? []) {
     const skill = Skill.values().find(candidate => candidate.getClientId() === requirement.statId);
     if (!skill || !Number.isInteger(requirement.level) || requirement.level < 1) return "This build has an unsupported skill requirement.";
@@ -1616,7 +1615,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 function placeFurniture(player, house, target, buildable) {
   house.setFurniture(target, buildable);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
-  api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
+  if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
   TaskManager.submit(new CountdownTask(house, 1, () => {
     if (houseFor(player) === house) rebuildHouse(player, house);

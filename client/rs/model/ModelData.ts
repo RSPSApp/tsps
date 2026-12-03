@@ -2989,8 +2989,7 @@ export class ModelData extends Entity {
                     }
                     let var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors1[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
 
@@ -3001,8 +3000,7 @@ export class ModelData extends Entity {
                     }
                     var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors2[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
 
@@ -3013,16 +3011,14 @@ export class ModelData extends Entity {
                     }
                     var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors3[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
                 } else if (type === 1 && this.faceNormals) {
                     const normal = this.faceNormals[i];
                     const var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                ((lightIntensity >> 1) + lightIntensity)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / ((lightIntensity >> 1) + lightIntensity)) | 0)) <<
                         17;
                     model.faceColors1[i] =
                         var14 | ModelData.adjustLightness(this.faceColors[i] & 0xffff, var14 >> 17);
@@ -3043,8 +3039,7 @@ export class ModelData extends Entity {
 
                 let var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors1[i] = ModelData.clampLightness(var14);
                 if (this.mergedNormals && this.mergedNormals[this.indices2[i]]) {
                     normal = this.mergedNormals[this.indices2[i]];
@@ -3054,8 +3049,7 @@ export class ModelData extends Entity {
 
                 var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors2[i] = ModelData.clampLightness(var14);
                 if (this.mergedNormals && this.mergedNormals[this.indices3[i]]) {
                     normal = this.mergedNormals[this.indices3[i]];
@@ -3065,15 +3059,13 @@ export class ModelData extends Entity {
 
                 var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors3[i] = ModelData.clampLightness(var14);
             } else if (type === 1 && this.faceNormals) {
                 const normal = this.faceNormals[i];
                 const var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        ((lightIntensity >> 1) + lightIntensity);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / ((lightIntensity >> 1) + lightIntensity)) | 0);
                 model.faceColors1[i] = ModelData.clampLightness(var14);
                 model.faceColors3[i] = -1;
             } else {

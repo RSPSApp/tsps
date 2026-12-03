@@ -407,7 +407,8 @@ export class Scene {
                     normalizedTileNormalX * LIGHT_DIR_X +
                     normalizedTileNormalY * LIGHT_DIR_Y +
                     normalizedTileNormalZ * LIGHT_DIR_Z;
-                const sunLight = (dot / lightIntensity + LIGHT_INTENSITY_BASE) | 0;
+                // Integer division first, then the base, as the native client: -12.02 + 96 is 84, not 83.
+                const sunLight = ((dot / lightIntensity) | 0) + LIGHT_INTENSITY_BASE;
 
                 // Now that we have the computed light contribution, take light occlusion from other objects
                 // into account. These tile light occlusions are computed dinamically based on walls, roofs

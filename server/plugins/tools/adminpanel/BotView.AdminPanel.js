@@ -8,6 +8,7 @@ const C = {
   LOCATION: 7030, LOCATION_LABEL: 7031, LOCATION_INFO: 7032, LEVELS: 7033, LEVELS_LABEL: 7034,
   OPTION: 7040, OPTION_LABEL: 7050, HEIGHT: 7060, MANAGE: 7070, MANAGE_LABEL: 7110,
   PRIMARY: 7150, PRIMARY_LABEL: 7151, BACK: 7152, BACK_LABEL: 7153, FEEDBACK: 7154,
+  DEPLOYMENTS: 7155, DEPLOYMENTS_LABEL: 7156,
 };
 const CATEGORIES = ["Spawn bots", "Active bots", "My character"];
 const MANAGE_SLOTS = 32;
@@ -17,11 +18,13 @@ const setupComponents = [C.COUNT_LABEL, C.MINUS, C.MINUS_LABEL, C.COUNT, C.PLUS,
   ...Array.from({ length: 3 }, (_, i) => [C.OPTION + i, C.OPTION_LABEL + i]).flat()];
 const managementComponents = Array.from({ length: MANAGE_SLOTS }, (_, i) => [C.MANAGE + i, C.MANAGE_LABEL + i]).flat();
 const components = [C.BACKGROUND, C.BORDER, ...categoryComponents, C.VIEW, C.SCROLLBAR, C.TITLE, C.NOTE, C.FEEDBACK,
-  C.PRIMARY, C.PRIMARY_LABEL, C.BACK, C.BACK_LABEL, ...setupComponents, ...managementComponents];
+  C.PRIMARY, C.PRIMARY_LABEL, C.BACK, C.BACK_LABEL, C.DEPLOYMENTS, C.DEPLOYMENTS_LABEL,
+  ...setupComponents, ...managementComponents];
 const hidden = { hidden: true, isHidden: true };
 
 function build(add, root, text, box, button) {
-  CATEGORIES.forEach((name, i) => button(C.CATEGORY + i, C.CATEGORY_LABEL + i, root, 18 + i * 126, 88, 122, 22, name, hidden));
+  CATEGORIES.forEach((name, i) => button(C.CATEGORY + i, C.CATEGORY_LABEL + i, root, 18 + i * 114, 88, 110, 22, name, hidden));
+  button(C.DEPLOYMENTS, C.DEPLOYMENTS_LABEL, root, 18 + CATEGORIES.length * 114, 88, 110, 22, "Routines and plans", hidden);
   add(C.BACKGROUND, root, box(18, 32, 36, 112, { widthMode: 1, heightMode: 1, ...hidden }));
   add(C.BORDER, root, box(18, 32, 36, 112, { widthMode: 1, heightMode: 1, filled: false, color: 0x806845, ...hidden }));
   const view = add(C.VIEW, root, { rawX: 18, rawY: 32, rawWidth: 54, rawHeight: 112,
@@ -51,6 +54,7 @@ function render(api, player, state, uid, hide) {
   const sender = player.getPacketSender(), send = (component, value) => sender.sendString(String(value ?? ""), uid(component));
   hide(components, true);
   hide(categoryComponents, !active || form);
+  hide([C.DEPLOYMENTS, C.DEPLOYMENTS_LABEL], !active || form || !data.allowed || !!data.error);
   CATEGORIES.forEach((name, i) => send(C.CATEGORY_LABEL + i, `${Bots.CATEGORIES[i] === config.category ? "<col=ffffff>" : "<col=ffd27f>"}${name}</col>`));
   if (!form) return;
   hide([C.BACKGROUND, C.BORDER, C.VIEW, C.SCROLLBAR, C.TITLE, C.NOTE, C.FEEDBACK, C.BACK, C.BACK_LABEL], false);

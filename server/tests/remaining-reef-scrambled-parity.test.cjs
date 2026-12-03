@@ -452,9 +452,11 @@ test('Red Reef receptionist, displays and Paxton follow 14/16/18 and the pirate 
   finish(h, p);
   // The box comes up on the boat as it sails into Last Light's waters (capture tick 695).
   const ashore = p.getArea();
-  p.setArea({ boat: { tileX: 2820, tileY: 2390 } }); h.hooks.onPlayerProcess[0]({ player: p });
+  assert.equal(h.hooks.onPlayerProcess, undefined, 'no per-player hook for the approach (rule 7)');
+  const boatTick = () => core.BoatManager.afterTickListeners.forEach(fn => fn());
+  p.setArea({ boat: { tileX: 2820, tileY: 2390 } }); boatTick();
   assert.ok(!spoke(p, 'As you approach the island, you spot some pirate boats circling.'), 'not yet north of the island');
-  p.setArea({ boat: { tileX: 2820, tileY: 2382 } }); h.hooks.onPlayerProcess[0]({ player: p });
+  p.setArea({ boat: { tileX: 2820, tileY: 2382 } }); boatTick();
   p.setArea(ashore);
   assert.equal(h.quest.getStage(p), 18);
   assert.ok(spoke(p, 'As you approach the island, you spot some pirate boats circling.'), 'the approach is a message box');
@@ -725,7 +727,9 @@ test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables pr
   const bethel = h.npcs.find(npc => npc.id === N.BLACK_EYE_BETHEL && !npc.removed);
   assert.ok(bethel);
   bethel.hitpoints = 180; bethel.maxHitpoints = 180;
-  p.moveTo(bethel.getLocation());
+  // Rec 4152 tick 1402-1405: Bethel on 2864,2327 facing the player on 2863,2327.
+  bethel.moveTo(new core.Location(2864, 2327, 2));
+  p.moveTo(new core.Location(2863, 2327, 2));
   const area = h.areas[0];
   for (let tick = 0; tick < 19; tick++) area.process(p);
   assert.ok(bethel.animations.includes(13131));
@@ -747,11 +751,20 @@ test('Red Reef Bethel sweeps after a wind-up, switches scimitars and disables pr
   area.process(p);
   assert.ok(bethel.animations.includes(1872));
   assert.ok(p.messages.some(text => text.includes('protection prayers have been disabled')));
-  bethel.hitpoints = 180;
-  for (let tick = 0; tick < 19; tick++) area.process(p);
-  p.moveTo(new core.Location(3000, 3000, 0));
-  h.tick(3);
-  assert.ok(p.messages.some(text => text.includes('dodge out of the way')));
+  // Stepping back along her row still takes it; a step to the side does not (Wiki, Strategy).
+  const sweep = (to) => {
+    p.damage = undefined;
+    p.moveTo(new core.Location(2863, 2327, 2));
+    bethel.hitpoints = 180;
+    for (let tick = 0; tick < 19; tick++) area.process(p);
+    p.moveTo(to);
+    h.tick(3);
+    return p.damage?.length ?? 0;
+  };
+  assert.equal(sweep(new core.Location(2861, 2327, 2)), 1, 'three tiles back along the row is still hit');
+  assert.equal(sweep(new core.Location(2863, 2328, 2)), 0, 'one tile to the side is clear');
+  assert.equal(sweep(new core.Location(2860, 2327, 2)), 0, 'past the dust is clear');
+  assert.ok(!p.messages.some(text => text.includes('dodge out of the way')), 'no unsourced dodge message');
 });
 
 test('Red Reef Bethel waits out her greeting and a death leaves one Bethel behind', () => {
@@ -763,7 +776,8 @@ test('Red Reef Bethel waits out her greeting and a death leaves one Bethel behin
   p.moveTo(bethel.getLocation());
   const area = h.areas[0];
   area.postEnter(p);
-  const asks = (attacker, target) => { const event = { attacker, target, allow: null }; h.hooks.onCanAttack[0](event); return event.allow; };
+  assert.equal(h.hooks.onCanAttack, undefined, 'no global attack hook (rule 7)');
+  const asks = (attacker, target) => area.canAttack(attacker, target);
   assert.equal(asks(bethel, p), false, 'she holds off while her line is up (capture ticks 1374-1398)');
   assert.equal(asks(p, bethel), false);
   for (let tick = 0; tick < 12; tick++) area.process(p);
@@ -779,6 +793,64 @@ test('Red Reef Bethel waits out her greeting and a death leaves one Bethel behin
   h.death(p); h.tick(2);
   assert.equal(live().length, 1, 'the old Bethel went with the death');
   assert.notEqual(live()[0], bethel);
+});
+
+test('Red Reef lets a player back down to the seabed at 32-36 and ignores held boxes after a teleport', () => {
+  const h = harness('RedReef'), p = player();
+  const worn = new Set([I.DEEP_SEA_HELMET_4, I.DEEP_SEA_APPARATUS_4]);
+  p.getEquipment = () => ({ refreshItems: noop, get: () => null, getItems: () => [...worn].map(id => ({ getId: () => id })), deleteNumber: id => worn.delete(id) });
+  const lumbridge = new core.Location(3222, 3218, 0);
+  try {
+    // A teleport inside the first-repair box leaves 30 alone (it is set on the seabed only).
+    h.quest.setStage(p, 30);
+    p.moveTo(new core.Location(2837, 8922, 1));
+    h.talk(p, 15018);
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger before moving on to the next one.'));
+    p.moveTo(lumbridge);
+    h.tick(5);
+    assert.equal(h.quest.getStage(p), 30, 'no 32 off the seabed');
+    finish(h, p);
+
+    // Left the seabed at 34 (a death to the lobster): Spencer on the Zenith offers the way back down.
+    h.quest.setStage(p, 34);
+    h.death(p); h.tick(2);
+    const zenith = StaticShips.all().find(ship => ship.id === 'the_zenith' && ship.boat.ownerPlayerId === p.getIndex());
+    assert.ok(zenith);
+    p.moveTo(new core.Location(2870, 2504, 0));
+    h.emit('sailing:static-ship-boarding', { player: p, ship: zenith, cancel: false });
+    assert.equal(StaticShips.board(p, zenith), null);
+    h.emit('sailing:static-ship-boarded', { player: p, ship: zenith });
+    finish(h, p);
+    h.talk(p, N.SPENCER_BRENTWOOD);
+    assert.ok(spoke(p, 'Shall we return to the seabed?'), 'the after-going-underwater variant');
+    h.continueToMenu(p);
+    h.choose(p, "Let's go.");
+    h.drive(p, () => p.getLocation().getY() === 8922);
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2837, 8922, 1]);
+    assert.equal(h.quest.getStage(p), 34, 'going back down changes nothing');
+    const east = h.npcs.find(npc => npc.id === 15019 && !npc.removed);
+    assert.deepEqual([east?.x, east?.y, east?.z], [2857, 8915, 1], 'Spencer waits at the eastern dredger');
+    const said = () => p.log.filter(row => row[0] === 'text' && String(row[2]).includes('Beautiful down here')).length;
+    const before = said();
+    h.tick(6);
+    assert.equal(said(), before, 'his first seabed talk is only at 30');
+    finish(h, p);
+
+    // A teleport inside the surfacing box does not pull the player onto the Zenith.
+    h.quest.setStage(p, 36);
+    p.moveTo(new core.Location(2855, 8917, 1));
+    h.talk(p, 15020);
+    h.drive(p, () => spoke(p, 'Spencer fixes the coral dredger and the two of you return to the surface.'));
+    p.moveTo(lumbridge);
+    h.tick(5);
+    assert.equal(h.quest.getStage(p), 36, 'no 38 off the seabed');
+    assert.notEqual(p.getArea()?.boat, zenith.boat, 'not pulled aboard the Zenith');
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
+  } finally {
+    for (const ship of StaticShips.all()) {
+      if (ship.boat.ownerPlayerId === p.getIndex()) StaticShips.dispose(ship);
+    }
+  }
 });
 
 test('Scrambled and Red Reef versioned migrations map old saves once and keep rewards single', () => {

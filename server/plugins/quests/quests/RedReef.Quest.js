@@ -52,7 +52,7 @@
  */
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   const StaticShips = require("../../skills/sailing/StaticShips.Sailing");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -275,6 +275,9 @@ module.exports = function registerRedReefQuest(api) {
   const UNDERWATER_VARIANT = "underwater-talking-to-spencer";
   const REPAIR_DREDGER_VARIANT = "underwater-repairing-the-dredger";
   const SURFACE_VARIANT = "back-on-the-surface-talking-to-spencer";
+  const REDIVE_VARIANT = "aboard-the-zenith-talking-to-spencer-again-after-going-underwater";
+  const SPENCER_AGAIN_VARIANT = "aboard-the-zenith-talking-to-spencer-again";
+  const GEAR_ON_OPTION = "Will do.";
   const NO_REBOARD_VARIANT = "back-on-the-surface-attempting-to-board-the-zenith-again";
   const SURFACE_PLAN_LAST_LINE = "Thank you. I'd best be on my way.";
   const FINALE_GIFT_LINE = "Now, before you go I had something to give you that you might find useful.";
@@ -725,8 +728,10 @@ module.exports = function registerRedReefQuest(api) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_ZENITH_KNOWN && stage < STAGE_DIVE_OFFERED) return ZENITH_FIRST_VARIANT;
     if (stage === STAGE_SURFACE_PLAN) return SURFACE_VARIANT;
+    // A player who left the seabed mid-repair is asked "Shall we return to the seabed?".
+    if (stage > STAGE_DIVE_OFFERED && stage <= STAGE_REPORT_EAST) return REDIVE_VARIANT;
     // After the surface talk Spencer's aboard variant still offers the way off the ship.
-    if (stage >= STAGE_DIVE_OFFERED && stage < STAGE_COMPLETE) return "aboard-the-zenith-talking-to-spencer-again";
+    if (stage >= STAGE_DIVE_OFFERED && stage < STAGE_COMPLETE) return SPENCER_AGAIN_VARIANT;
     return null;
   }
 
@@ -808,6 +813,30 @@ module.exports = function registerRedReefQuest(api) {
     player.sendMessage(questStartMessage(player, "The Red Reef"));
   }
 
+  /**
+   * "Shall we return to the seabed?" continues into the menu above it on the page ({{tact|above}}).
+   * The dump keeps that variant's gear-in-inventory menu ("Will do.") at the top level and its
+   * wearing-gear menu ("Let's go.") inside its condition, so the runtime finds the first; a player
+   * already in the gear is offered the second, as the variant reads.
+   */
+  function handleMenu(notice) {
+    if (!SPENCER_DECK_NPC_IDS.has(notice.npcId)) return;
+    const stage = quest.getStage(notice.player);
+    if (stage <= STAGE_DIVE_OFFERED || stage > STAGE_REPORT_EAST || !wearingDivingGear(notice.player)) return;
+    if (!(notice.options ?? []).some((option) => option.text === GEAR_ON_OPTION)) return;
+    const ready = readyToDiveMenu();
+    if (ready) notice.options = ready.options;
+  }
+
+  let readyMenu;
+  function readyToDiveMenu() {
+    if (readyMenu !== undefined) return readyMenu;
+    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[SPENCER_AGAIN_VARIANT] ?? [];
+    const wearing = steps.find((step) => step.type === "condition" && step.id === WEARING_GEAR_CONDITION_ID);
+    readyMenu = (wearing?.steps ?? []).find((step) => step.type === "choice") ?? null;
+    return readyMenu;
+  }
+
   function handleChoice(event) {
     if (!SPENCER_DECK_NPC_IDS.has(event.npcId)) return;
     const { player } = event;
@@ -819,12 +848,20 @@ module.exports = function registerRedReefQuest(api) {
     StaticShips.leave(player);
   }
 
-  /** "Let's go.": the screen fades, the player is on the seabed beside Spencer and he starts talking. */
+  function canDive(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_DIVE_OFFERED && stage <= STAGE_REPORT_EAST;
+  }
+
+  /**
+   * "Let's go.": the screen fades and the player is on the seabed. At 30 Spencer starts talking
+   * there; at 32-36 (back down after leaving) he is already at the eastern dredger.
+   */
   function dive(player) {
-    if (quest.getStage(player) !== STAGE_DIVE_OFFERED || !wearingDivingGear(player) || !aboardZenith(player)) return;
+    if (!canDive(player) || !wearingDivingGear(player) || !aboardZenith(player)) return;
     Scenes.fade(player, true);
     Scenes.later(player, DIVE_TICKS, () => {
-      if (quest.getStage(player) !== STAGE_DIVE_OFFERED || !aboardZenith(player)) return Scenes.fade(player, false);
+      if (!canDive(player) || !aboardZenith(player)) return Scenes.fade(player, false);
       player.getArea().leave(player, false);
       player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
       sendDiving(player, 1);
@@ -839,7 +876,7 @@ module.exports = function registerRedReefQuest(api) {
 
   /** Back on the Zenith: trr 38, the borrowed gear gone, at the boarding tile beside Spencer. */
   function surface(player) {
-    if (quest.getStage(player) !== STAGE_REPORT_EAST) return;
+    if (quest.getStage(player) !== STAGE_REPORT_EAST || !inRedReefSeabed(player)) return;
     const zenith = ownedShips(player).get(ZENITH_SHIP_ID) ?? spawnOwnedShip(player, ZENITH_SHIP_ID);
     if (zenith) {
       api.core.BoatManager.getDeck(zenith.boat)?.enter(player);
@@ -933,14 +970,16 @@ module.exports = function registerRedReefQuest(api) {
         event.box = { statement: true, holdTicks: REPAIR_HOLD_TICKS };
         Scenes.later(player, 1, () => player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 40, 0));
         Scenes.later(player, REPAIR_HOLD_TICKS - 1, () => {
-          if (quest.getStage(player) === STAGE_DIVE_OFFERED) quest.setStage(player, STAGE_FIXING_DREDGER);
+          if (quest.getStage(player) === STAGE_DIVE_OFFERED && inRedReefSeabed(player)) quest.setStage(player, STAGE_FIXING_DREDGER);
         });
         return;
       case SURFACE_RETURN_MESSAGE_ID:
         if (quest.getStage(player) !== STAGE_REPORT_EAST) return;
         event.box = { statement: true, holdTicks: SURFACE_HOLD_TICKS };
         Scenes.later(player, 1, () => player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 40, 0));
-        Scenes.later(player, SURFACE_HOLD_TICKS - 2, () => Scenes.fade(player, true, 1));
+        Scenes.later(player, SURFACE_HOLD_TICKS - 2, () => {
+          if (inRedReefSeabed(player)) Scenes.fade(player, true, 1);
+        });
         Scenes.later(player, SURFACE_HOLD_TICKS - 1, () => surface(player));
         Scenes.later(player, SURFACE_HOLD_TICKS, () => Scenes.fade(player, false));
         // Spencer carries straight on when the box is continued (2041).
@@ -1266,14 +1305,32 @@ module.exports = function registerRedReefQuest(api) {
   const BETHEL_SWEEP_DELAY_TICKS = 3;
   const BETHEL_SWEEP_MIN_HIT = 18;
   const BETHEL_SWEEP_MAX_HIT = 27;
+  // The wave's dust (map_anim 2953) on the three tiles in front of her, delays 3/6/9, and synth
+  // 519 (delay 20) with the hit. The Wiki: "you must stand to the left or right of the row of
+  // tiles she's facing"; stepping back along it does not help. The hit covers those three tiles.
+  const BETHEL_SWEEP_DUST_GFX = 2953;
+  const BETHEL_SWEEP_SOUND = 519;
+  const BETHEL_SWEEP_SOUND_DELAY = 20;
+  const BETHEL_SWEEP_REACH = 3;
 
   /** Bethel and the player she is greeting leave each other alone until the box is gone. */
-  function greetingHoldsTheFight(event) {
-    const { attacker, target } = event;
+  function greetingHoldsTheFight(attacker, target) {
     const player = attacker?.isPlayer?.() ? attacker : target?.isPlayer?.() ? target : null;
-    if (!player || !bethelGreetings.has(player)) return;
+    if (!player || !bethelGreetings.has(player)) return null;
     const npc = questSpawns.get(player)?.bethel;
-    if (npc && (attacker === npc || target === npc)) event.allow = false;
+    return npc && (attacker === npc || target === npc) ? false : null;
+  }
+
+  /** The three tiles in front of Bethel, toward where the player stood at the wind-up. */
+  function sweepRow(from, toward) {
+    const dx = Math.sign(toward.getX() - from.getX());
+    const dy = Math.sign(toward.getY() - from.getY());
+    if (dx === 0 && dy === 0) return [];
+    const row = [];
+    for (let step = 1; step <= BETHEL_SWEEP_REACH; step++) {
+      row.push(new Location(from.getX() + dx * step, from.getY() + dy * step, from.getZ()));
+    }
+    return row;
   }
 
   function bethelState(player) {
@@ -1333,15 +1390,16 @@ module.exports = function registerRedReefQuest(api) {
     fight.sweepAt = fight.ticks;
     npc.forceChat(BETHEL_SWEEP_LINES[Math.floor(Math.random() * BETHEL_SWEEP_LINES.length)]);
     npc.performAnimation(new api.core.Animation(BETHEL_CHARGE_ANIM));
-    const target = player.getLocation().clone();
+    const row = sweepRow(npc.getLocation(), player.getLocation());
     api.core.TaskManager.submit(
       new api.core.CountdownTask(player, BETHEL_SWEEP_DELAY_TICKS, () => {
         fight.sweepAt = 0;
         if (!npc.isRegistered?.() || (npc.getHitpoints?.() ?? 0) <= 0) return;
-        if (player.getLocation().getDistance(target) > 1) {
-          player.sendMessage("You dodge out of the way of Bethel's sweep.");
-          return;
-        }
+        const sender = player.getPacketSender();
+        row.forEach((tile, index) => sender.sendGraphic(new api.core.Graphic(BETHEL_SWEEP_DUST_GFX, (index + 1) * 3), tile));
+        sender.sendSoundEffect(BETHEL_SWEEP_SOUND, 1, BETHEL_SWEEP_SOUND_DELAY, 0);
+        const at = player.getLocation();
+        if (!row.some((tile) => tile.getX() === at.getX() && tile.getY() === at.getY() && tile.getZ() === at.getZ())) return;
         // One hit through prayer: 27, 18 and 18 in the recording.
         const damage = BETHEL_SWEEP_MIN_HIT + Math.floor(Math.random() * (BETHEL_SWEEP_MAX_HIT - BETHEL_SWEEP_MIN_HIT + 1));
         player.getCombat().getHitQueue().addPendingDamage(
@@ -1364,6 +1422,10 @@ module.exports = function registerRedReefQuest(api) {
 
     process(mobile) {
       if (mobile.isPlayer?.()) handleBethelProcess(mobile);
+    }
+
+    canAttack(attacker, target) {
+      return greetingHoldsTheFight(attacker, target);
     }
   }
 
@@ -1391,15 +1453,31 @@ module.exports = function registerRedReefQuest(api) {
     ensureSpawns(player);
   }
 
+  /** Players with Paxton's job who haven't had the approach box; only they are looked at. */
+  const approachWatch = new Set();
+
+  function watchApproach(player) {
+    if (quest.getStage(player) === STAGE_PAXTON_TASKED && !player.getAttribute(NAVAL_STARTED_ATTRIBUTE)) approachWatch.add(player);
+    else approachWatch.delete(player);
+  }
+
   /** Sailing into Last Light's waters with Paxton's job starts the sea fight's opening box. */
-  function handleProcess({ player }) {
+  function checkApproach(player) {
+    if (player.isRegistered?.() === false || quest.getStage(player) !== STAGE_PAXTON_TASKED
+      || player.getAttribute(NAVAL_STARTED_ATTRIBUTE)) {
+      approachWatch.delete(player);
+      return;
+    }
     const boat = player.getArea()?.boat;
     if (!boat || boat.tileY > LAST_LIGHT_APPROACH.maxY || boat.tileY < LAST_LIGHT_APPROACH.minY
       || boat.tileX < LAST_LIGHT_APPROACH.minX || boat.tileX > LAST_LIGHT_APPROACH.maxX) return;
-    if (!quest || quest.getStage(player) !== STAGE_PAXTON_TASKED) return;
-    if (player.getAttribute(NAVAL_STARTED_ATTRIBUTE)) return;
+    approachWatch.delete(player);
     player.setAttribute(NAVAL_STARTED_ATTRIBUTE, true);
     startTranscript(api, player, BLACK_EYE_BETHEL_NPC_ID, PAGE, APPROACHING_LAST_LIGHT_VARIANT);
+  }
+
+  function checkApproaches() {
+    for (const player of [...approachWatch]) checkApproach(player);
   }
 
   function handleMapSquareChange({ player }) {
@@ -1419,6 +1497,7 @@ module.exports = function registerRedReefQuest(api) {
   function handleStageChanged(event) {
     if (!event || event.key !== "the_red_reef" || !event.player) return;
     event.player.setAttribute(VERSION_ATTRIBUTE, VERSION);
+    watchApproach(event.player);
     ensureSpawns(event.player);
   }
 
@@ -1438,6 +1517,7 @@ module.exports = function registerRedReefQuest(api) {
     ensureSpawns(player);
     refreshQuestList(player);
     syncDivingState(player);
+    watchApproach(player);
   }
 
   /**
@@ -1461,6 +1541,7 @@ module.exports = function registerRedReefQuest(api) {
       lastLightDoorCrossings.delete(player);
     }
     finaleRewardPending.delete(player);
+    approachWatch.delete(player);
     displaysJustSeen.delete(player);
     clearSpawns(player);
     playerShips.delete(player);
@@ -1518,6 +1599,7 @@ module.exports = function registerRedReefQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onObjectInteraction(handleObjectInteraction);
@@ -1529,12 +1611,11 @@ module.exports = function registerRedReefQuest(api) {
   api.onCustomEvent("troubled-tortugans:floopa-house", answerFloopaHouse);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerDeath(handlePlayerDeath);
-  api.onCanAttack(greetingHoldsTheFight);
   api.onCustomEvent("sailing:ship-sunk", handleShipSunk);
   api.onZoneEnter(RED_ROCK_ZONE, handleRedRockEnter);
   api.onZoneEnter(LAST_LIGHT_ZONE, handleLastLightEnter);
   api.onPlayerMapSquareChange(handleMapSquareChange);
-  api.onPlayerProcess(handleProcess);
+  api.core.BoatManager.onAfterTick(checkApproaches);
   api.registerArea(new BethelArea([new api.core.Boundary(BETHEL_ZONE.minX, BETHEL_ZONE.maxX, BETHEL_ZONE.minY, BETHEL_ZONE.maxY, BETHEL_ZONE.level)]));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

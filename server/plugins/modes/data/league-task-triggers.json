@@ -546,7 +546,7 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
-    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
+    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
     "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
     "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},

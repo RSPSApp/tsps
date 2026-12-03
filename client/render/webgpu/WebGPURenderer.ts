@@ -305,6 +305,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.actors?.invalidateAnimations();
     }
 
+    override invalidatePaletteCaches(): void {
+        this.ui?.invalidateDefinitionCaches();
+    }
+
     override invalidateDefinitionCaches(): void {
         this.mapLoadEpoch++;
         this.cancelObsoleteSceneBuilds();

@@ -1,3 +1,5 @@
+import { setPaletteBrightness } from "../rs/util/ColorUtil";
+
 /**
  * The Settings "Screen brightness" slider: OSRS keeps it as device option 6, on the client (no
  * varp, and no cache script reads the old `option_brightness` varp 166 any more).
@@ -42,4 +44,13 @@ export function saveScreenBrightness(value: number): void {
     } catch {
         // Private mode or blocked storage: the setting lasts for this session only.
     }
+}
+
+/**
+ * Native updateBrightness rebuilds the palette and clears what was drawn from it. Item icons and
+ * interface models are drawn from the palette here as well, so it follows the setting and the
+ * renderer drops those once per change.
+ */
+export function applyPaletteBrightness(gamma: number, renderer?: { invalidatePaletteCaches(): void }): void {
+    if (setPaletteBrightness(gamma)) renderer?.invalidatePaletteCaches();
 }

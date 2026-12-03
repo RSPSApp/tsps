@@ -247,6 +247,7 @@ import {
     loadScreenBrightness,
     normalizeScreenBrightness,
     saveScreenBrightness,
+    applyPaletteBrightness,
 } from "../ui/ScreenBrightness";
 import {
     setHelmSteeringHandler,
@@ -632,6 +633,8 @@ export class OsrsClient {
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
     deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
+    /** The palette starts at the saved brightness too, before the first icon is drawn. */
+    private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
 
     // Client-side gameplay/UI preferences that affect input semantics.
     // Exposed for UI semantics (e.g., tap-to-drop, left-click menu). Shift-click drop is
@@ -4929,7 +4932,10 @@ export class OsrsClient {
         const brightness = normalizeScreenBrightness(value);
         this.deviceOptions.set(DEVICE_OPTION_SCREEN_BRIGHTNESS, brightness);
         saveScreenBrightness(brightness);
-        if (this.renderer) this.renderer.brightness = gammaFromScreenBrightness(brightness);
+        const gamma = gammaFromScreenBrightness(brightness);
+        if (this.renderer) this.renderer.brightness = gamma;
+        // Item icons and interface models are drawn from the palette, which follows the setting too.
+        applyPaletteBrightness(gamma, this.renderer);
         this.screenBrightnessListener?.(brightness);
     }
 

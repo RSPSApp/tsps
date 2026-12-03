@@ -1476,6 +1476,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.clearDynamicNpcAnimRuntimeState();
     }
 
+    override invalidatePaletteCaches(): void {
+        this.chatheadFactory?.clear();
+        this.widgetsOverlay?.invalidateDefinitionCaches();
+    }
+
     override invalidateDefinitionCaches(): void {
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();

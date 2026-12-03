@@ -1,5 +1,6 @@
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { GearVisualRegistry, isGearTextureId } from "../../custom/items/GearVisualRegistry";
+import { VertexBuffer as PackedVertexBuffer } from "../buffer/VertexBuffer";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
 import { vec2 } from "gl-matrix";
@@ -15,7 +16,10 @@ import { ActorAnimationClip } from "../../game/actor/ActorAnimation";
 import type { PlayerAnimKey } from "../../game/ecs/PlayerEcs";
 import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
 import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../DrawRange";
-import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "../buffer/ActorNormals";
+import { HD_WIREFRAME } from "../../game/plugins/hd/HdWireframe";
+import { packTriangleCorners } from "../buffer/TriangleCorners";
+import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE, buildActorNormalData } from "../buffer/ActorNormals";
 import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL } from "./LabelPose";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
@@ -509,6 +513,9 @@ export class PlayerRenderer {
         labels?: Uint8Array,
     ): PlayerGpuPass | undefined {
         if (!program || indices.length <= 0) return undefined;
+        if (HD_WIREFRAME) {
+            ({ vertices, indices, labels } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE, labels));
+        }
 
         const r: any = this.renderer as any;
         const vb = r.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices, PicoGL.STATIC_DRAW);
@@ -528,6 +535,10 @@ export class PlayerRenderer {
             .vertexAttributeBuffer(3, vb, {
                 type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
                 offset: 16, integer: true as any,
+            })
+            .vertexAttributeBuffer(4, vb, {
+                type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
+                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
             })
             .instanceAttributeBuffer(1, r.playerSlotBuffer, {
                 type: PicoGL.INT,
@@ -602,8 +613,18 @@ export class PlayerRenderer {
         return rig ?? undefined;
     }
 
+    private get removeVertexSnapping(): boolean | undefined {
+        return this.renderer.osrsClient.clientPlugins?.hdSettings?.()?.removeVertexSnapping;
+    }
+
+    private get preserveVanillaNormals(): boolean {
+        return this.renderer.osrsClient.clientPlugins?.hdSettings?.()?.preserveVanillaNormals === true;
+    }
+
     /** The group's pose matrices, or undefined when it must be posed on the CPU. */
     private poseFor(batchKey: string, baseRec: any, group: any): Float32Array | undefined {
+        if (this.removeVertexSnapping === false && !group.interpolation?.base) return undefined;
+        if (this.preserveVanillaNormals && baseRec.baseModel.faceColors3.includes(-1)) return undefined;
         if (GearVisualRegistry.hasAlignment(baseRec.baseModel, group.seqId, group.overlaySeqId)) return undefined;
         const cached = this.poseCache.get(batchKey);
         if (cached !== undefined) {
@@ -626,6 +647,7 @@ export class PlayerRenderer {
                         : undefined;
                 if (!seqType?.isSkeletalSeq?.() && !overlayType?.isSkeletalSeq?.()) {
                     const pose = new LabelPose(rig);
+                    if (this.removeVertexSnapping) pose.enableFractionalAnimation();
                     keep = this.applySequenceTransformationsToModel(
                         pose,
                         seqType,
@@ -673,7 +695,7 @@ export class PlayerRenderer {
         const isTrans = SceneBufferMod.isModelFaceTransparent;
         const faces = SceneBufferMod.getModelFaces(baseModel);
         const vertexLabel = rig.vertexLabelOf();
-        const normals = buildActorNormals(baseModel);
+        const normals = buildActorNormalData(baseModel, baseModel, false);
         const build = (passFaces: any[]) => {
             // Unshared vertices: each face corner is its own vertex, so it carries its label.
             const sceneBuf = new SceneBufferMod.SceneBuffer(
@@ -1011,14 +1033,14 @@ export class PlayerRenderer {
         const rAny: any = this.renderer as any;
         const app = rAny.app;
         const program = transparent ? rAny.npcProgram : (rAny.npcProgramOpaque ?? rAny.npcProgram);
-        const vb = app.createInterleavedBuffer(12, vertices);
+        const vb = app.createInterleavedBuffer(PackedVertexBuffer.STRIDE, vertices);
         const ib = app.createIndexBuffer(PicoGL.UNSIGNED_INT as number, indices);
         const vao = app
             .createVertexArray()
             .vertexAttributeBuffer(0, vb, {
                 type: PicoGL.UNSIGNED_INT,
                 size: 3,
-                stride: 12,
+                stride: PackedVertexBuffer.STRIDE,
                 integer: true as any,
             })
             .indexBuffer(ib);
@@ -1087,10 +1109,12 @@ export class PlayerRenderer {
             transparent ? isTrans(textureLoader, f) : !isTrans(textureLoader, f),
         );
         if (faces.length > 0) sceneBuf.addModel(model, faces);
-        return {
+        const geometry = {
             vertices: sceneBuf.vertexBuf.byteArray(),
             indices: new Int32Array(sceneBuf.indices),
         };
+        prepareTriangleCorners(geometry);
+        return geometry;
     }
 
     // kept for reference; not used after switching to ephemeral buffers
@@ -1514,8 +1538,7 @@ export class PlayerRenderer {
         if (!r.playerInterleavedBuffer || !r.playerIndexBuffer)
             return { countOpaque: 0, countAlpha: 0 };
         const controlled = this.isControlledPid(pid);
-        // Opaque, alpha and shadow passes must share the same resampled pose.
-        if (cacheKey) cacheKey += interpolationKey(interpolation);
+        // The batch key includes frame interpolation and vertex precision for all passes.
         const uploadOpaque = uploadTarget === "both" || uploadTarget === "opaqueOnly";
         const uploadAlpha = uploadTarget === "both" || uploadTarget === "alphaOnly";
         const opaqueUploadKey = cacheKey && uploadOpaque ? `opaque:${cacheKey}` : undefined;
@@ -1568,7 +1591,7 @@ export class PlayerRenderer {
         const ModelMod = require("../../rs/model/Model").Model;
         // Do not shallow-copy face alpha: sequences (frame-based or skeletal) can mutate faceAlphas via ALPHA transforms.
         // Sharing would leak those mutations back into the cached base model and cause visual artifacts (e.g., "blur"/ghosting).
-        let model = ModelMod.copyAnimated(baseModel, false, true);
+        let model = ModelMod.copyAnimated(baseModel, false, true, this.removeVertexSnapping === true);
         let animationApplied = false;
         try {
             const mv = this.renderer.osrsClient as any;
@@ -1706,7 +1729,7 @@ export class PlayerRenderer {
         };
 
         // Build opaque geometry. For local player, reuse SceneBuffer + typed index arrays.
-        const actorNormals = buildActorNormals(model, baseModel);
+        const actorNormals = buildActorNormalData(model, baseModel, this.preserveVanillaNormals);
         let vertices: Uint8Array;
         let indices: Int32Array;
         if (controlled) {
@@ -1729,6 +1752,7 @@ export class PlayerRenderer {
             indices = new Int32Array(sceneBuf.indices);
         }
 
+        if (HD_WIREFRAME) ({ vertices, indices } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE));
         // Ensure GPU buffers have enough capacity. Recreate and rebind VAO if needed.
         if (uploadOpaque) {
             this.ensurePlayerGpuCapacity(vertices, indices);
@@ -1787,6 +1811,10 @@ export class PlayerRenderer {
                 sceneBufA.addModel(model, facesAlpha, undefined, true, actorNormals);
                 verticesAlpha = sceneBufA.vertexBuf.byteArray();
                 indicesAlpha = new Int32Array(sceneBufA.indices);
+            }
+            if (HD_WIREFRAME) {
+                ({ vertices: verticesAlpha, indices: indicesAlpha } =
+                    packTriangleCorners(verticesAlpha, indicesAlpha, ACTOR_VERTEX_STRIDE));
             }
             if (uploadAlpha) {
                 this.ensurePlayerGpuCapacityAlpha(verticesAlpha, indicesAlpha);
@@ -1871,7 +1899,7 @@ export class PlayerRenderer {
             const pow2Bytes = nextPow2(requiredBytes);
             const capBytes = Math.ceil(pow2Bytes / strideBytes) * strideBytes;
             const newBuf = app.createInterleavedBuffer(strideBytes, capBytes);
-            // Rebind VAO attribute 0 to new buffer
+            // Rebind packed vertex attributes to the new buffer.
             r.playerVertexArray = vao.vertexAttributeBuffer(0, newBuf, {
                 type: PicoGL.UNSIGNED_INT,
                 size: 4,
@@ -1881,6 +1909,10 @@ export class PlayerRenderer {
             .vertexAttributeBuffer(3, newBuf, {
                 type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
                 offset: 16, integer: true as any,
+            })
+            .vertexAttributeBuffer(4, newBuf, {
+                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
+                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
             });
             r.playerInterleavedBuffer = newBuf;
             oldBuf?.delete();
@@ -1965,6 +1997,10 @@ export class PlayerRenderer {
             .vertexAttributeBuffer(3, newBuf, {
                 type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
                 offset: 16, integer: true as any,
+            })
+            .vertexAttributeBuffer(4, newBuf, {
+                type: PicoGL.UNSIGNED_INT, size: 1, stride: strideBytes,
+                offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
             });
             r.playerInterleavedBufferAlpha = newBuf;
             oldBuf?.delete();
@@ -2354,7 +2390,9 @@ export class PlayerRenderer {
             const interpolation = forcedSeq !== undefined || unanimatedIdle ? undefined
                 : playerInterpolation(this.renderer.osrsClient, pid, seqId, frameIdx, overlaySeqId, overlayFrameIdx);
             const cycleKey = interpolationKey(interpolation);
-            const batchKey = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}`;
+            const precisionKey = this.removeVertexSnapping ? ":precise" : "";
+            const normalKey = this.preserveVanillaNormals ? ":vanilla-normals" : "";
+            const batchKey = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`;
 
             // Add player to batch group
             let group = this.batchGroups.get(batchKey);
@@ -2698,7 +2736,9 @@ export class PlayerRenderer {
                 const interpolation = forcedSeq !== undefined || unanimatedIdle ? undefined
                 : playerInterpolation(this.renderer.osrsClient, pid, seqId, frameIdx, overlaySeqId, overlayFrameIdx);
                 const cycleKey = interpolationKey(interpolation);
-                const batchKey = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}`;
+                const precisionKey = this.removeVertexSnapping ? ":precise" : "";
+                const normalKey = this.preserveVanillaNormals ? ":vanilla-normals" : "";
+                const batchKey = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`;
 
                 // Add to alpha batch group
                 let group = alphaBatchGroups.get(batchKey);

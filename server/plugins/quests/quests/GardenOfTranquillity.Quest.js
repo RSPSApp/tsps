@@ -1761,6 +1761,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "starting-off-inspecting-the-plantpots");
       return;
     }
+    // The grown White Tree's op1 is Pick-fruit; the client still sends the patch's base id (recording tick 8324).
+    if (objectId === PATCH_WHITE_TREE && clickType === 1 && vget(player, VARBIT_WHITE_TREE) >= WHITE_TREE_GROWN) {
+      const location = event.object?.getLocation?.() ?? new Location(event.x ?? 0, event.y ?? 0, 0);
+      event.handled = true;
+      pickWhiteTreeFruit(player, location);
+      return;
+    }
     if (palacePatch && clickType === 1 && !patches.POTS.has(palacePatch.key)) {
       event.handled = true;
       patches.startRake(player, palacePatch);
@@ -1771,13 +1778,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       event.handled = true;
       setCtx(player, { kind: "inspect", target: objectId === GARDEN_SARADOMIN_STATUE ? "south" : "north" });
       startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "starting-off-inspecting-the-statue-plinth");
-      return;
-    }
-    if (objectId === PATCH_WHITE_TREE && option === "pick-fruit") {
-      const location = event.object?.getLocation?.();
-      if (!inArea(location, WHITE_TREE_FRUIT_AREA)) return;
-      event.handled = true;
-      pickWhiteTreeFruit(player, location);
       return;
     }
     if (objectId === ROSES_RED || objectId === ROSES_PINK || objectId === ROSES_WHITE) {

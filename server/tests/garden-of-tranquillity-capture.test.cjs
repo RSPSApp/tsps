@@ -1047,3 +1047,17 @@ test('40 minutes after planting Lyra\'s onions: "Perhaps I should check the onio
   assert.deepEqual(f.messages(from).slice(1), ['Perhaps I should check the cabbages that I planted for Kragen...']);
   assert.equal(f.varbit(971), 2);
 });
+
+test('picking a White Tree fruit: picking_high, 2 ticks later the spam line, farming_pick and the fruit (ticks 8328-8330)', async (t) => {
+  const f = fixture(t, [3229, 3473, 0]);
+  setStage(f, 60);
+  garden().vset(f.p, 985, 12); // four fruit
+  await f.clickLoc(9209, 3229, 3474, 1);
+  let picked;
+  for (let i = 0; i < 4 && picked === undefined; i++) { f.step(); picked = animsSince(f, 0).find(([, id]) => id === 2280)?.[0]; }
+  assert.ok(picked !== undefined, 'picking_high');
+  f.step(3);
+  assert.deepEqual(f.since(picked).filter((e) => e[1] === 'sendTypedMessage').map((e) => [e[0] - picked, e[3]]), [[2, 'You pick a white fruit.']]);
+  assert.deepEqual(soundsSince(f, picked), [[2, 2437, 0]]);
+  assert.equal(f.amount(6469), 1);
+});

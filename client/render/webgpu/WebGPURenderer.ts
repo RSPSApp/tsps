@@ -47,7 +47,7 @@ import {
     scheduleWorldEntityLocRebuild,
     type WorldEntityOverlay,
 } from "./worldEntity";
-import { environmentAt } from "../render/environment";
+import { skyColorTarget } from "../render/environment";
 import { getCanvasResolutionScale, syncCameraViewportUnitScale } from "../render/quality";
 import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
@@ -876,7 +876,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const playerX = this.playerPosUni[0];
         const playerZ = this.playerPosUni[1];
         // In an instance, the region its template chunk was copied from (environmentAt).
-        const target = environmentAt(this, playerX, playerZ).fogColor;
+        const target = skyColorTarget(this, this.osrsClient.clientPlugins, playerX, playerZ);
         const blend = Math.min(1, SKY_BLEND_PER_FRAME * deltaFrames);
         for (let i = 0; i < 3; i++) {
             const delta = target[i] - this.skyColor[i];

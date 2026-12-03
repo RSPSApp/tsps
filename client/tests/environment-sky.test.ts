@@ -12,6 +12,8 @@ function host(overrides: Record<string, unknown> = {}): any {
         instanceActive: false, instanceTemplateChunks: null, instanceRegionX: 0, instanceRegionY: 0,
         skyColor: new Float32Array([185 / 255, 214 / 255, 1, 1]), skyColorOverride: false,
         playerPosUni: new Float32Array([0, 0]),
+        // The area's sky only applies while a plugin draws an atmosphere; here the GPU plugin is on.
+        osrsClient: { clientPlugins: { gpuSettings: () => ({}), hdEnabled: () => false } },
         ...overrides,
     };
 }
@@ -60,7 +62,36 @@ function roomsOffTheSurfaceMapSitInTheVoid(): void {
     assert.equal(Math.round(surface.skyColor[0] * 255), 185, "Lumbridge keeps its sky");
 }
 
+// The native client has no sky colour: with no GPU plugin, 117 HD or Distant World fog, the void
+// is black everywhere, and each of those brings the area's colour back.
+function thePlainClientHasABlackVoid(): void {
+    const plugins = { gpuSettings: (): unknown => undefined, hdEnabled: () => false,
+        scenerySettings: (): any => undefined };
+    const lumbridge = host({ playerPosUni: new Float32Array([3222, 3218]), osrsClient: { clientPlugins: plugins } });
+    for (let frame = 0; frame < 60; frame++) updateSkyColor(lumbridge);
+    assert.deepEqual(Array.from(lumbridge.skyColor.slice(0, 3)), [0, 0, 0], "no plugin: black void");
+
+    lumbridge.skyColorOverride = true;
+    lumbridge.skyColor.set([1, 0, 0]);
+    updateSkyColor(lumbridge);
+    assert.equal(lumbridge.skyColor[0], 1, "a picked colour still stays");
+    lumbridge.skyColorOverride = false;
+
+    for (const enable of [
+        () => { plugins.hdEnabled = () => true; },
+        () => { plugins.hdEnabled = () => false; plugins.scenerySettings = () => ({ fog: { mode: "relative", endFraction: 1, fadeFraction: 0.5 } }); },
+    ]) {
+        enable();
+        for (let frame = 0; frame < 60; frame++) updateSkyColor(lumbridge);
+        assert.equal(Math.round(lumbridge.skyColor[0] * 255), 185, "an atmosphere plugin brings Lumbridge's sky back");
+    }
+    plugins.scenerySettings = () => ({ fog: { mode: "off" } });
+    for (let frame = 0; frame < 60; frame++) updateSkyColor(lumbridge);
+    assert.deepEqual(Array.from(lumbridge.skyColor.slice(0, 3)), [0, 0, 0], "Distant World with fog off: black again");
+}
+
 instanceTilesUseTheirTemplateRegion();
+thePlainClientHasABlackVoid();
 theSkyFollowsTheAreaUnlessPicked();
 roomsOffTheSurfaceMapSitInTheVoid();
 console.log("Environment sky tests passed");

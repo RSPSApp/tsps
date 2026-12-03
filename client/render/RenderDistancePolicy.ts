@@ -20,6 +20,8 @@ type FogRangeOptions = {
     manualFogDepth: number;
     hd?: boolean;
     sceneryFog?: SceneryFog;
+    /** False draws no fog at all, as the native client. Left out, the stock fog applies. */
+    fogEnabled?: boolean;
 };
 
 export function resolveTerrainCutoff(renderDistance: number, fogEnd: number, fogHeight = 0): number {
@@ -60,12 +62,31 @@ export function resolveNextEffectiveRenderDistanceTiles(
     return current;
 }
 
+type AtmospherePlugins = {
+    gpuSettings(): unknown;
+    hdEnabled?(): boolean;
+    scenerySettings?(): Pick<ScenerySettings, "fog"> | undefined;
+};
+
+/**
+ * Whether anything asked for fog and a sky colour. The native client has neither: geometry
+ * stops at the draw distance and the void behind it is black. The GPU plugin, 117 HD and
+ * Distant World each bring their own, so the plain client draws none.
+ */
+export function sceneAtmosphereEnabled(plugins: AtmospherePlugins | undefined): boolean {
+    if (!plugins) return false;
+    if (plugins.gpuSettings() || plugins.hdEnabled?.()) return true;
+    const fog = plugins.scenerySettings?.()?.fog;
+    return !!fog && fog.mode !== "off";
+}
+
 /** The fog options resolveFogRange takes: the GPU plugin's while it is on, else the renderer's own. */
 export function fogSettings(host: {
     osrsClient: {
         editorRenderDistance?: number;
         clientPlugins: {
             gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
+            hdEnabled?(): boolean;
             scenerySettings?(): Pick<ScenerySettings, "fog" | "fogHeight"> | undefined;
         };
     };
@@ -79,6 +100,7 @@ export function fogSettings(host: {
         autoFogDepthFactor: gpu.autoFogDepthFactor,
         manualFogDepth: gpu.fogDepth,
         sceneryFog: scenery?.fog,
+        fogEnabled: !!host.osrsClient.clientPlugins.gpuSettings() || !!host.osrsClient.clientPlugins.hdEnabled?.(),
         fogHeight: scenery?.fog && scenery.fog.mode !== "off" ? scenery.fogHeight ?? 0 : 0,
     };
 }
@@ -95,6 +117,7 @@ export function resolveSceneryFogRange(fog: SceneryFog, renderDistance: number):
 
 export function resolveFogRange(options: FogRangeOptions): { fogEnd: number; fogDepth: number } {
     if (options.sceneryFog) return resolveSceneryFogRange(options.sceneryFog, options.renderDistance);
+    if (options.fogEnabled === false && !options.hd) return { fogEnd: -1, fogDepth: 0 };
     // Short views keep most nearby scenery clear. Longer views spread haze
     // over the distance and leave a larger obscured margin for cheap culling.
     const longView = clamp((options.renderDistance - 25) / 135, 0, 1);

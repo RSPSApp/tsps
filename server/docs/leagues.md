@@ -2409,6 +2409,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
   bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
   Paramaya ticket (ours: no sleeping scene exists).
+- **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
+  (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
+  "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one
+  version and emits no table (fix belongs in osrsreboxed-db).
 - **Fishing Guild, own spirit trees, Inferior Demonbane** (overlay): coming in through the guild door
   (`fishing-guild:entered`, from `Guild.Fishing` as the player crosses; rsprox 1149 tick 9188, refusal box rsprox
   1001592 t22789); a trip from one grown spirit tree (or the player's house tree) to another; any kill whose

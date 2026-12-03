@@ -53,7 +53,7 @@ import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
 import { GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT, SCENE_GROUP, WORLD_TEXTURES_GROUP } from "./bindings";
 import { getControlledPlayerEcsIndex, updateFollowCamera } from "./camera";
-import { resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapStreaming } from "./frameConfig";
+import { getPlayerBasePlane, resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapStreaming } from "./frameConfig";
 import { FxaaPass } from "./fxaa";
 import { ShaderFxPass } from "./shaderFxPass";
 import { PlayerMaskTarget } from "./playerMask";
@@ -894,8 +894,17 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const renderDistance = resolveWebGPURenderDistance(this);
         // HD spreads haze over long views, as on WebGL (render/render/frame/render.ts).
         const policy = getPerformancePolicy();
-        const { fogEnd, fogDepth } = resolveFogRange({ renderDistance, ...fogSettings({ osrsClient: this.osrsClient, autoFogDepth: true,
-            autoFogDepthFactor: policy.autoFogDepthFactor, fogDepth: 0 }), hd: this.osrsClient.clientPlugins.hdEnabled() });
+        const fogOptions = {
+            renderDistance,
+            ...fogSettings({ osrsClient: this.osrsClient, autoFogDepth: true,
+                autoFogDepthFactor: policy.autoFogDepthFactor, fogDepth: 0 }),
+            hd: this.osrsClient.clientPlugins.hdEnabled(),
+        };
+        const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
+        const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        const fogBaseHeight = fogHeight > 0 ? this.sampleHeightAtExactPlane(
+            this.playerPosUni[0], this.playerPosUni[1], getPlayerBasePlane(this),
+        ) : 0;
 
         const data = this.world.sceneData;
         data.set(camera.viewProjMatrix as Float32Array, 0);
@@ -915,6 +924,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // colorBanding: the GPU plugin's explicit value, else the Performance preset's default.
         data[64] = this.osrsClient.clientPlugins.gpuSettings()?.colorBanding ?? getPerformancePolicy().colorBanding;
         data[65] = this.osrsClient.isNewTextureAnim ? 1.0 : 0.0;
+        data[66] = fogHeight;
+        data[67] = fogBaseHeight;
         this.world.flushSceneUniforms();
     }
 
@@ -1255,7 +1266,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const cycle = getClientCycle() | 0;
         // Loaded off-screen geometry can still cast into the light's view.
         for (const map of this.mapManager.mapSquares.values()) {
-            if (map.canRender(this.stats.frameCount)) {
+            if (!this.mapManager.isRetainedSceneryMap(map.id) && map.canRender(this.stats.frameCount)) {
                 map.updateAnimatedLocs(this.osrsClient.seqFrameLoader, cycle);
                 map.drawDepth(pass, this.frameRoofPlaneLimit, visibility);
             }

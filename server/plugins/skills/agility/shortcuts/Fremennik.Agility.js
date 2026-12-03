@@ -93,16 +93,21 @@ module.exports = {
 
   /**
    * Low rocks on the paths to Trollheim, stepped over along y near `alongY`, otherwise along x.
-   * `delay` and `speed` override the climb's timing where a capture gives it.
+   * `delay`, `speed`, and `ticks` override the climb's timing where a capture gives them.
    */
-  trollheimRockStep: ({ alongY, delay, speed }) => ({
+  trollheimRockStep: ({ alongY, delay, speed, ticks, successMessage, landOnStart }) => ({
     steps: ({ pos, obj }) => {
       const vertical = alongY.some(([x, y]) => Math.max(Math.abs(obj.x - x), Math.abs(obj.y - y)) <= 3);
       const destination = vertical
         ? [obj.x, obj.y + (pos.y > obj.y ? -1 : 1)]
         : [obj.x + (pos.x > obj.x ? -1 : 1), obj.y];
       const climb = climbOver(destination);
-      return [speed ? { ...climb, delay, speed } : climb];
+      return [
+        ...(successMessage ? [{ msg: successMessage }] : []),
+        ...(landOnStart
+          ? [{ ...climb, delay, speed, ticks: 0 }, { tele: destination, preserveForceMovement: true }, { wait: ticks }]
+          : [speed ? { ...climb, delay, speed, ...(ticks == null ? {} : { ticks }) } : climb]),
+      ];
     },
   }),
 

@@ -26,7 +26,6 @@ const ZANIK = 11260;
 const LAB = [2704, 5366, 0];
 const ARRIVAL = [2610, 9807, 0];
 const BITS = "quest.land_of_the_goblins.bits";
-const GRUBFOOT_LEFT = 1 << 2;
 const ASKED_OLDAK = 1 << 4;
 const AGAIN = "Can you teleport me to the temple again?";
 const PRICE = "I can, but I can't afford to keep doing it for free. If you get me two law runes and a piece of molten glass, I'll make a sphere to take you there.";
@@ -57,7 +56,7 @@ function actor({ stage, bits = 0, items = [] }) {
   p.setAttribute("quest.land_of_the_goblins.stage", stage);
   p.setAttribute(BITS, bits);
   p.setAttribute("quest.another_slice_of_ham.stage", 11);
-  p.setAttribute("land-of-the-goblins:migration", 2); // a current save: its stages are not an old one's
+  p.setAttribute("land-of-the-goblins:migration", 3); // a current save: its stages are not an old one's
   items.forEach((item, slot) => p.getInventory().setItem(slot, item));
   const connection = new ClientConnection(channel);
   connection.player = p;
@@ -125,7 +124,7 @@ function assertTripStarts(f) {
 }
 
 test("the free trip: Zanik's \"I'm ready.\" breaks the spheres, and the player and Zanik arrive 11 ticks later at stage 10 (rsprox 1694)", async () => {
-  const f = actor({ stage: 6, bits: GRUBFOOT_LEFT });
+  const f = actor({ stage: 8 });
   const zanik = f.zanik();
   assert.ok(zanik, "Zanik waits in the lab");
   const zanikAnimations = [];
@@ -142,7 +141,7 @@ test("the free trip: Zanik's \"I'm ready.\" breaks the spheres, and the player a
   assert.deepEqual(zanikGraphics, [1034]);
   tick(10);
   assert.deepEqual(f.at(), LAB, "still in the lab on the 10th tick");
-  assert.equal(f.stage(), 6);
+  assert.equal(f.stage(), 8);
   tick(1);
   assert.deepEqual(f.at(), ARRIVAL);
   assert.equal(f.stage(), 10);
@@ -156,6 +155,17 @@ test("the free trip: Zanik's \"I'm ready.\" breaks the spheres, and the player a
     assert.equal(guard.getFace().getDirection(), core.Direction.SOUTH, "the other quest NPCs keep the default facing");
   }
   assert.equal(core.NPC.ownedBy(f.p).filter((npc) => [11314, 11315].includes(npc.getId())).length, 2, "both entrance guards");
+});
+
+test("Oldak's Talk-to at stage 8 gives the same \"I'm ready.\" and the same free trip", async () => {
+  const f = actor({ stage: 8 });
+  f.talkTo();
+  await f.choose("I'm ready.");
+  await f.toMenuOrEnd();
+  assertTripStarts(f);
+  tick(11);
+  assert.deepEqual(f.at(), ARRIVAL);
+  assert.equal(f.stage(), 10);
 });
 
 for (const [stage, bits, name] of [

@@ -12,17 +12,24 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
 - Taking an attack starts the retreat cycle. He becomes the cache's non-attackable faded form,
   glides through obstacles, and reappears on connected, walkable ground. Existing HP is retained;
   pending incoming damage is denied while intangible. Freezes cannot stop the encounter movement.
-- The hint arrow follows the same NPC. The default melee pursuit is disabled so it cannot pin
-  him behind crates or add unintended attacks alongside the scripted encounter.
-- Off machinery, pickaxe projectiles roll Ranged damage up to 15. Protect from Missiles reduces
+- The hint arrow follows the same NPC. Normal combat targeting supplies facing while visible;
+  movement is blocked and the scripted combat method adds no generic hits or attack sounds.
+  Fading and suspension release the target; reappearance and re-entry reacquire it.
+- Outside an active crane or cart lane, pickaxe projectiles roll Ranged damage up to 15. Protect from Missiles reduces
   the damage to two thirds (maximum 10), rather than fully blocking it. A nearby visible Treus
   sometimes uses a standard melee roll up to 8 instead.
-- An adjacent loading-crane footprint causes a visible swing, followed by a positional impact
-  up to 10 typeless damage; moving away before impact avoids it.
+- An adjacent loading crane turns gradually for two ticks, then starts its swing and applies
+  up to 10 typeless damage on that same tick. Damage checks the committed eight-way attack
+  sector at impact; moving away or to another side during the windup avoids it. Shared cranes
+  cannot apply an opposite-side hit without a matching visible swing.
 - Carts move along the straight cache-placed rail run they guard while an engaged fighter is
   on that run. Overlap deals up to 9 typeless damage per cart per tick. They do not follow off-track
   targets. Their visual position advances once per world cycle, while each owner's collision is
   checked on that owner's post-movement turn. Players without an active encounter take no damage.
+- The innocent-looking key stays on its existing crate spawn (2788,4455), with wandering and
+  ordinary NPC stepping disabled by the room Area. It is reachable from beside the crate.
+- Reappearance clears the shrinking animation instead of replaying sequence 1438, which has
+  the same cached frames as the shrink sequence. Attacks cannot overwrite the faded animation.
 - Leaving the room suspends damage and clears pending impacts while preserving boss HP.
   Re-entry resumes the same fight. Logout, death, timeout and shutdown remove owned Treus,
   pending work and hints. Idle machinery returns home when no active fights remain.
@@ -53,17 +60,21 @@ Verified against `osrs-242_2026-11-03` gamevals and actual map/NPC placements:
 This is a functional implementation, not a claim of frame-perfect retail reproduction.
 The Wiki does not specify all clocks or probabilities. These choices are explicit estimates:
 
-- Four-tick attack opportunities, a one-tick crane/projectile impact delay and a 25% melee
-  choice when adjacent. The melee prayer path uses normal combat rules; machinery hits are typeless.
-- Visible windows shorten from eight to two ticks with remaining HP; fading lasts four ticks.
+- Four-tick attack opportunities, one-tick pickaxe impacts, and a 25% adjacent melee choice.
+  Crane turning takes two ticks; its hit lands at swing start. The cached 30-client-cycle
+  sequence length, including its terminal-frame boundary, sets recovery, not contact timing.
+  Crane sector geometry and contact timing were calibrated in private browser playtests.
+- Visible windows are twice `max(2, ceil(8 * currentHP / maxHP))`: 16 ticks at full health,
+  falling to a minimum of four; fading lasts four ticks. These are estimates adjusted through
+  private testing, not timings established by a retail recording.
 - Idle fights expire after 1,000 ticks (ten minutes). The Wiki establishes eventual reset, not its timer.
 - Carts currently guard straight runs inferred from their cache starting rail. Retail curve/branch
   selection, exact cart activation ranges and the low-HP acceleration schedule remain unpinned.
 - Exact pickaxe accuracy/range tuning and encounter sound timing need a modern capture. The
   implementation uses the existing NPC's combat stats; it does not invent or override generated stats.
 
-These limits should be checked during visual playtesting before claiming full OSRS parity or
-submitting the whole encounter upstream. The test world has no production player data.
+These limits remain open for retail capture comparison; this PR does not claim exact OSRS parity.
+Private browser testing verified the encounter is playable and informed the above timing choices.
 
 ## Verification
 
@@ -74,22 +85,9 @@ resume / expiry, lifecycle cleanup, stale replacement callbacks and the real que
 death / key progression. A real hit-queue test forces a successful roll and verifies a
 protected 15-damage pickaxe attack removes 10 HP.
 
-## Live-test adjustments
 
-Visible windows doubled at the operator's request: 16 ticks at full health, falling to a minimum 4 ticks. Faded duration remains 4 ticks. These are testing choices, not measured retail timings. Cranes now snap toward their target side before animating; damage is limited to that swing's eight-way sector and checked again at impact. Exact retail crane hit geometry remains unverified. Shared cranes cannot damage the opposite side without a corresponding swing.
-
-## Second live-test adjustment
-
-Cranes use gradual face-angle updates (instant=false), wait two ticks for turning, then play sequence 1452. Damage follows its cached 30-client-cycle duration plus the terminal-frame boundary, rounded to two server ticks. The end-of-sequence contact choice is a test approximation, not retail capture evidence. The innocent-looking key is held at its upstream configured crate spawn (2788,4455), with wandering and ordinary NPC steps disabled in the room area. No cache collision or generated spawn export is changed.
-
-## Third live-test adjustment
-
-Crane impact moved one tick earlier at the operator's request (one tick after the swing begins, following its separate turning windup). Treus sends a face-tile update toward the owner while visible. On reappearance, the shrinking animation is explicitly cleared; sequence 1438 is not used because its cache frames match the shrink sequence. Attack/summon animations no longer overwrite the faded body or the reappearance reset. A real HitQueue-to-actor-update regression verifies hazard damage generates an own-player red hitsplat; browser visibility still requires live verification.
-
-## Final timing calibration
-
-At the operator's next live-test request, crane damage moved one additional tick earlier: it now lands on the swing-animation start tick, after the separate two-tick turning windup. The cached swing length still sets recovery; contact timing is an explicit live-test calibration.
-
-## Engagement adjustment
-
-Treus acquires the owner through ordinary combat targeting when his introduction ends and when reappearing, releases it while faded or suspended, and no longer sends a per-tick face-tile override. The scripted CombatMethod permits target retention but returns no generic hits or attack sounds; movement remains blocked and the encounter supplies all damage. A rail suppresses pickaxes only if a real cart can serve that lane. This removes a passive-start gap without enabling relocation before the player first attacks.
+Additional regressions cover stationary key behavior, gradual/directional crane swings, target
+retention through the engine's real combat loop, immediate attacks after the intro before the
+player retaliates, unserved rails, facing and clean reappearance. Actual hazard damage is checked
+through HitQueue and PlayerSession's outgoing own-player hitsplat. Player hitsplats were also
+visually verified in the browser.

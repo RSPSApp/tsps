@@ -2408,6 +2408,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Statues, bells and Bardur** (overlay): all six statues of Ates activated
   (`ates-statues:activated` from the pendant; the Aldarin one is Death on the Isle's, so the single Aldarin task stays unmapped); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
   traded to Bardur after The Fremennik Trials (`bardur:traded`).
+- **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
+  nest; a Penguin Agility Course lap (the four sections in order).
 - **Chasm and bandits** (overlay): a recorded lift ride ending on the Chasm of Fire's third level
   (`areas/ChasmOfFireLifts`); a desert bandit shouting at a Saradomin or Zamorak item (`npcs/BanditInsults`).
   "Get a Gem from a Gorak" stays unmapped: the drop dumper reads the page's `dropversion = Gems,Full` as one

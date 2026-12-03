@@ -1842,3 +1842,41 @@ test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and
 test('the Odd Figure respawn keeps the Wiki 30 ticks', () => {
     assert.equal(Common.data.respawnTicks,30);
 });
+test('awakened: five shots, eight special thresholds, 16 souls, five screeches and its own kill count', () => {
+    const f = fixture();
+    f.session.awakened = true;
+    f.boss.setMaxHitpoints(2700);
+    f.boss.setHitpoints(2700);
+    const fight = f.session.fight = new Fight(f.session, f.boss);
+    f.boss.__whispererFight = fight;
+    assert.equal(fight.thresholds.length, 8);
+    assert.equal(fight.rotation.length, 8);
+    assert.deepEqual(fight.pattern('ranged'), ['ranged', 'ranged', 'ranged', 'magic', 'magic']);
+    fight.completed = 2;
+    assert.deepEqual(fight.pattern('ranged'), ['ranged', 'magic', 'magic', 'ranged', 'ranged']);
+    fight.completed = 7;
+    assert.deepEqual(fight.pattern('ranged'), ['ranged', 'magic', 'ranged', 'magic', 'ranged']);
+    fight.sanity = 50;
+    fight.sanityClock = 3;
+    fight.sanityTick();
+    assert.equal(fight.sanity, 50, 'no recovery outside the Shadow Realm');
+    startSpecial(fight, 'souls');
+    assert.equal(fight.special.souls.length, 16);
+    startSpecial(fight, 'screech');
+    assert.equal(fight.special.blasts, 5);
+    startSpecial(fight, 'seeds');
+    assert.equal(fight.special.left, 26);
+    Specials.clear(fight);
+    const awarded = [];
+    Common.init({ core, emitCustomEvent(name, event) { if (name === 'combat-achievements:complete') awarded.push(event.task); }, removeNpc() { } });
+    fight.entrance = () => {};
+    fight.over = true;
+    require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
+        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {}, onCustomEvent() {},
+        onNpcDeath(handler) { handler({ npc: f.boss }); },
+    });
+    assert.equal(f.player.getAttribute('whisperer:awakened-kills'), 1);
+    assert.equal(f.player.getAttribute('whisperer:kills') ?? 0, 0);
+    assert.deepEqual(awarded, ['Whispered']);
+    Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
+});

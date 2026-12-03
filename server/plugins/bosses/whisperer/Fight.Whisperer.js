@@ -23,7 +23,10 @@ class Fight {
     this.nextAttack = 3;
     this.events = [];
     this.tentacles = [];
-    this.rotation = Common.random(0, 1) ? ['screech', 'souls', 'seeds'] : ['seeds', 'screech', 'souls'];
+    this.awakened = session.awakened ? Common.data.awakened : null;
+    this.thresholds = this.awakened?.thresholds ?? Common.data.thresholds;
+    this.rotation = this.awakened ? this.awakened.rotations[Common.random(0, 1)]
+      : Common.random(0, 1) ? ['screech', 'souls', 'seeds'] : ['seeds', 'screech', 'souls'];
     this.startCycle = Common.core.World.getProcessCycle();
     this.boundUntil = 0;
     this.bindingFormUntil = 0;
@@ -78,6 +81,11 @@ class Fight {
     if (this.enraged)
       return [Math.floor(this.attacks / 2) % 2 ? 'magic' : 'ranged'];
     const other = base === 'magic' ? 'ranged' : 'magic';
+    // Awakened: five shots, 3+2, after two specials 1+2+2, after the seventh alternating (Wiki).
+    if (this.awakened) {
+      if (this.completed >= 7) return [base, other, base, other, base];
+      return this.completed >= 2 ? [base, other, other, base, base] : [base, base, base, other, other];
+    }
     return this.completed >= 3 ? [base, other, base] : this.completed > 0 ? [base, base, other] : [base, base, base];
   }
   at(delay, action, launched = false, binding = false) {
@@ -99,12 +107,12 @@ class Fight {
     if (++this.sanityClock % 4 !== 0)
       return;
     if (this.shadow) {
-      this.changeSanity(-3);
+      this.changeSanity(-(this.awakened?.shadowDrain ?? 3));
       const { Skill } = Common.core;
       const skills = this.player.getSkillManager();
       skills.setCurrentLevel(Skill.PRAYER, Math.max(0, skills.getCurrentLevel(Skill.PRAYER) - 3), true);
     }
-    else
+    else if (!this.awakened)
       this.changeSanity(1);
   }
   setShadow(shadow) {
@@ -156,7 +164,7 @@ class Fight {
       Specials.process(this);
       return;
     }
-    if (!this.enraged && this.startedSpecials < 3 && this.tick >= this.nextAttack && this.boss.getHitpoints() <= Common.data.thresholds[this.startedSpecials]) {
+    if (!this.enraged && this.startedSpecials < this.thresholds.length && this.tick >= this.nextAttack && this.boss.getHitpoints() <= this.thresholds[this.startedSpecials]) {
       this.clearTentacles();
       Specials.start(this, this.rotation[this.startedSpecials++]);
       return;
@@ -210,7 +218,7 @@ class Fight {
         this.spawnTentacles();
     }));
     if (!this.enraged)
-      this.at(5, () => this.spawnTentacles());
+      this.at(pattern.length + 2, () => this.spawnTentacles());
     this.nextAttack = this.tick + (this.enraged ? 2 : 10);
   }
   impact(style) {
@@ -230,7 +238,7 @@ class Fight {
     // reactions once; the constructor still performs the accuracy roll.
     Common.sound(this.player, Common.data.sounds[style === 'magic' ? 'magicImpact' : 'rangedImpact']);
     const hit = new PendingHit(this.boss, this.player, method, { delay: 0, damage: 0 });
-    CombatFactory.applyStyleDamage(hit, Common.data.maxHit[style]);
+    CombatFactory.applyStyleDamage(hit, (this.awakened ?? Common.data).maxHit[style]);
     if (Common.protectedFrom(this.player, style)) {
       for (const part of hit.getHits())
         part.setDamage(0);
@@ -257,11 +265,13 @@ class Fight {
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.melee));
     Common.sounds(this.player, Common.data.sounds.meleeHit);
     // Provisional lower bound: the Wiki establishes max42, not this28 minimum.
-    const damage = Common.random(28, 42);
     const protectedMelee = Common.protectedFrom(this.player, 'melee');
+    const damage = this.awakened
+      ? Common.random(...(protectedMelee ? this.awakened.protectedMelee : this.awakened.melee))
+      : Common.random(28, 42);
     // Tentacular describes roughly one-third mitigation. Exact rounding and
     // the ordinary roll distribution remain unmeasured.
-    const amount = protectedMelee ? Math.floor(damage * 2 / 3) : damage;
+    const amount = protectedMelee && !this.awakened ? Math.floor(damage * 2 / 3) : damage;
     Common.meleeDamage(this, amount, !protectedMelee);
     this.at(1, () => Common.meleeDamage(this, amount, !protectedMelee));
   }
@@ -333,11 +343,13 @@ class Fight {
       return;
     const p = this.player.getLocation();
     const x = p.getX(), y = p.getY();
-    const plus = this.completed >= 2 && Common.random(0, 1);
+    const plus = this.completed >= (this.awakened ? 4 : 2) && Common.random(0, 1);
     const directions = [[-4, -4], [0, -4], [4, -4], [4, 0], [4, 4], [0, 4], [-4, 4], [-4, 0]];
     const offsets = this.enraged ? [directions[Common.random(0, 7)]] : plus ? [[0, -4], [4, 0], [0, 4], [-4, 0]] : [[-4, -4], [4, -4], [4, 4], [-4, 4]];
     const wave = { hit: false };
-    for (const [dx, dy] of offsets) {
+    // Awakened: the X is seven tentacles around the player, the + six side by side (Wiki).
+    const waveOffsets = !this.awakened || this.enraged ? offsets : plus ? [-3, -2, -1, 0, 1, 2].map(dx => [dx, -4]) : directions.slice(0, 7);
+    for (const [dx, dy] of waveOffsets) {
       const sx = x + dx, sy = y + dy;
       if (!this.validTentacleTile(sx, sy))
         continue;
@@ -348,7 +360,7 @@ class Fight {
       npc.performGraphic(new Common.core.Graphic(2452));
       if (this.shadow)
         Common.models(npc, Common.data.models.tentacleShadow);
-      this.tentacles.push({ npc, x: sx, y: sy, targetX: x, targetY: y, spawned: this.tick, wave });
+      this.tentacles.push({ npc, x: sx, y: sy, targetX: this.awakened && plus && !this.enraged ? sx : x, targetY: y, spawned: this.tick, wave });
     }
     // One spawn sound per wave (41 waves, 108 tentacles in capture 3281).
     if (this.tentacles.some(t => t.wave === wave))
@@ -386,7 +398,7 @@ class Fight {
         for (let step = 1; step <= 4; step++) {
           if (p.getX() === t.x + dx * step && p.getY() === t.y + dy * step) {
             t.wave.hit = true;
-            Common.damage(this, 20, 20);
+            Common.damage(this, this.awakened?.tentacleDamage ?? 20, this.awakened?.tentacleDamage ?? 20);
             break;
           }
         }
@@ -508,6 +520,9 @@ function onDeath({ npc }) {
     return;
   fight.wonAlready = true;
   const player = fight.player;
+  const ticks = fight.elapsedTicks;
+  if (fight.awakened)
+    return wonAwakened(fight);
   // The existing CA death listener counts this normal NPC already. Query its
   // canonical count rather than emitting an additional kill event.
   const known = { player, monster: Common.MONSTER, total: 0 };
@@ -516,7 +531,6 @@ function onDeath({ npc }) {
   player.setAttribute(Common.KILLS_ATTRIBUTE, count);
   player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
   sendBossKillCount(player, `Your Whisperer kill count is: <col=ff0000>${count}</col>.`);
-  const ticks = fight.elapsedTicks;
   const best = Number(player.getAttribute(Common.BEST_ATTRIBUTE)) || 0;
   if (!best || ticks < best)
     player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
@@ -526,6 +540,18 @@ function onDeath({ npc }) {
   const duration = value => `${Math.floor(value * .6 / 60)}:${String(Math.floor(value * .6) % 60).padStart(2, '0')}`;
   player.sendMessage(`Fight duration: <col=ff0000>${duration(ticks)}</col>${!best || ticks < best ? ' (new personal best)' : `. Personal best: ${duration(best)}`}`);
   Rewards.complete(fight);
+  leaveArenaOpen(fight);
+}
+/** Its own kill count and Combat Achievement; the normal count and records stay put. */
+function wonAwakened(fight) {
+  const { player } = fight;
+  const count = (Number(player.getAttribute(Common.AWAKENED_KILLS_ATTRIBUTE)) || 0) + 1;
+  player.setAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, count);
+  sendBossKillCount(player, `Your Whisperer (Awakened) kill count is: <col=ff0000>${count}</col>.`);
+  Common.api.emitCustomEvent('combat-achievements:complete', { player, task: 'Whispered' });
+  leaveArenaOpen(fight);
+}
+function leaveArenaOpen(fight) {
   fight.entrance(Common.data.objects.exit, 0);
   // Wiki: 30 ticks. Recorded kills (3281, 3299) show the Odd Figure again after 15; the Wiki wins.
   Common.later(Common.data.respawnTicks, () => {

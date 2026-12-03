@@ -478,6 +478,15 @@ test('the exit ladder: the HUD reset, Pete\'s line, out at (3816,3808), Mining X
   assert.deepEqual(hooks.tasks, ['complete-a-volcanic-mine-game'], 'rsprox 1858 t1047: the Leagues task lands with Pete\'s reward');
 });
 
+test('leaving from the lobby is no game: no Leagues task', () => {
+  const p = enter();
+  hooks.tasks.length = 0;
+  click(p, Common.data.locs.exit, 1);
+  ticks(1);
+  assert.equal(Game.gameOf(p), null);
+  assert.deepEqual(hooks.tasks, []);
+});
+
 test('a runite fragment completes the Leagues task, an iron one does not (rsprox 1858 t2451)', () => {
   const p = enter();
   const game = Game.gameOf(p);

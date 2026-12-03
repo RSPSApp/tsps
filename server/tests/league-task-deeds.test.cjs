@@ -3763,8 +3763,11 @@ test("statues of Ates (the pendant's activation) and Prifddinas bells count dist
     object: { getId: () => id }, definition: { id, getName: () => "Statue", getInteractions: () => ["Activate"] }, handled: false });
   for (const statue of [54544, 54544, 54547, 54550, 56918, 56921]) activate(statue);
   assert.ok(!done(f, "activate-all-statues-of-ates"), "five distinct");
-  sender.sendVarbit(11178, 1); // Death on the Isle's Aldarin statue
-  activate(56921);
+  // Death on the Isle's Aldarin statue, found last: nothing left to Activate.
+  PM.emitCustomEvent("death-on-the-isle:icon-found", { player: f.player });
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "no icon yet");
+  f.player.setAttribute("quest.death_on_the_isle.icon.found", true);
+  PM.emitCustomEvent("death-on-the-isle:icon-found", { player: f.player });
   assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
   const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
     object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });

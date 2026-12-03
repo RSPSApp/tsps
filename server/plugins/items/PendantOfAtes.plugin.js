@@ -83,19 +83,32 @@ function activated(player, destination) {
  * Activating a statue unlocks its teleport for good; its varbit is what the client swaps the statue by.
  * The click carries the multiloc's parent id, so the inactive statue is read from its definition.
  */
+function box(player, dialogue) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(dialogue));
+}
+
 function activateStatue({ player, definition }) {
   const index = DESTINATIONS.findIndex((destination) => destination.statue === definition?.id && !destination.quest);
   if (index < 0) return false;
   player.setAttribute(STATUES_ATTRIBUTE, (Number(player.getAttribute(STATUES_ATTRIBUTE)) || 0) | statueBit(index));
   player.getPacketSender().sendVarbit(DESTINATIONS[index].varbit, 1);
-  player.sendMessage("You activate the statue. You can now teleport here with a Pendant of Ates.");
+  // rsprox 1098: a message box and sound 9530.
+  box(player, new core.StatementDialogue(0, "You activate the statue with a simple touch of your hand."));
+  player.getPacketSender().sendSoundEffect(9530, 1, 0, 255);
   countStatues(player);
   return true;
 }
 
-/** "ates-statues:activated" { player, total }: the Aldarin statue's is Death on the Isle's varbit. */
+/**
+ * "ates-statues:activated" { player, total }. Counted from saved state, not the client varbits, so
+ * no login order matters: the Aldarin statue is Death on the Isle's to answer.
+ */
 function countStatues(player) {
-  const total = DESTINATIONS.filter((destination) => activated(player, destination)).length;
+  const saved = Number(player.getAttribute(STATUES_ATTRIBUTE)) || 0;
+  const aldarin = { player, found: false };
+  api.emitCustomEvent("death-on-the-isle:aldarin-statue", aldarin);
+  const total = DESTINATIONS.filter((destination, index) =>
+    destination.quest ? aldarin.found : saved & statueBit(index)).length;
   if (total > 0) api.emitCustomEvent("ates-statues:activated", { player, total });
 }
 
@@ -117,7 +130,8 @@ function teleport(player, pendant, destination) {
     return;
   }
   if (!activated(player, destination)) {
-    player.sendMessage(`You have not activated the statue at ${destination.label} yet.`);
+    // rsprox 1162: an item box.
+    box(player, new core.ItemStatementDialogue(0, pendant.getId(), "You must activate the Statue of Ates at that location to teleport there."));
     return;
   }
   const { Location, TeleportHandler, TeleportType } = core;
@@ -199,6 +213,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   pluginApi.persistAttribute(STATUES_ATTRIBUTE, 0);
   pluginApi.onPlayerLogin(sendStatues);
+  pluginApi.onCustomEvent("death-on-the-isle:icon-found", ({ player }) => countStatues(player));
   pluginApi.onObjectInteraction("Statue", { Activate: activateStatue });
   pluginApi.onItemOnItem("Frozen tear", "Pendant of Ates (inert)", chargeWithTears);
   pluginApi.onItemOnItem("Frozen tear", "Pendant of Ates", chargeWithTears);

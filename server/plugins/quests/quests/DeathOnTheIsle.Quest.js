@@ -1396,6 +1396,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         setFlag(player, "icon.found");
         if (!hasItem(player, ICON)) addItem(player, ICON);
         player.getPacketSender().sendVarbit(VARBIT_ATES_PIECE_HUNT, 2);
+        player.getPacketSender().sendVarbit(VARBIT_ALDARIN_PENDANT, 1);
+        api.emitCustomEvent("death-on-the-isle:icon-found", { player });
         return;
       case "Q8AJrp":
         api.getItemOnGroundManager().registerLocation(player, new Item(WATER_RUNE, 1), player.getLocation().clone());
@@ -2076,6 +2078,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("death-on-the-isle:aldarin-statue", (request) => { request.found = hasFlag(request.player, "icon.found"); });
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDeath(handleNpcDeath);

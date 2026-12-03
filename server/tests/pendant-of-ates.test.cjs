@@ -232,7 +232,7 @@ test("a statue that is not activated refuses, and costs nothing", (t) => {
   const { player, messages, teleports } = actor(t);
   const [item] = give(player, pendant(2));
   inventoryOption(player, item, "Rub", TWILIGHT + 1);
-  assert.equal(messages.at(-1), "You have not activated the statue at Twilight Temple yet.");
+  assert.equal(player.getDialogueManager().getCurrent().getText?.()?.replace(/\s+/g, " "), "You must activate the Statue of Ates at that location to teleport there.");
   assert.deepEqual(teleports, []);
   assert.equal(Pendant._test.charges(item), 2);
 });

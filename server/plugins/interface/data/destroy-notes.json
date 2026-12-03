@@ -1,5 +1,5 @@
 {
- "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Quest items are not listed yet, except At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
+ "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Few quest items are listed: Garden of Tranquillity's list and trolley (recorded, GardenOfTraquility ticks 1788 and 1795), and At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). An item not listed gets DestroyItem's own default note.",
  "items": {
   "afl_fur": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "afl_fur_prepped": "You can obtain some more from Atza in Outer Fortis.",
@@ -23,6 +23,8 @@
    "question": "Destroy the entire stack?",
    "note": "You will have to gather more tears underwater around Fossil Island."
   },
+  "garden_list": "You can get another list from Queen Ellamaria in Varrock.",
+  "garden_trolley_obj": "You can get another trolley from Queen Ellamaria in Varrock.",
   "gauntlets_of_chaos": "You can obtain another set of chaos gauntlets from Johnathon.",
   "gauntlets_of_goldsmithing": "You can obtain another set of goldsmithing gauntlets from Avan.",
   "gotr_guardian_fragment": "You can get more from mining Guardian remains.",

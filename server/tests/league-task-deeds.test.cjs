@@ -3646,3 +3646,23 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("memoriam crystals fill the device; its rematch with the Fragment counts as the memory of Seren", (t) => {
+  const f = pactsCharacter(t, [3264, 6076, 0], [7]);
+  f.player.setLocation(new core.Location(3264, 6076, 2));
+  const use = (objectId) => PM.emitObjectInteraction({ player: f.player, objectId, option: "x", clickType: 1, location: f.player.getLocation(), object: { getId: () => objectId, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  for (const spot of [36604, 36605, 36606]) use(spot);
+  use(36491);
+  assert.ok(!done(f, "find-every-memoriam-crystal"), "three of four");
+  use(36607);
+  use(36491);
+  assert.ok(done(f, "find-every-memoriam-crystal"), `${f.messages.slice(-3)}`);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Song of the Elves");
+  quest.setStage(f.player, quest.completionValue);
+  use(36491);
+  const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
+  assert.ok(boss, "the Fragment stands in the arena");
+  PM.emitNpcDeath({ killer: f.player, npc: boss });
+  assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+});

@@ -3499,3 +3499,22 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
 });
+
+test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const applied = (kit, result) => PM.emitCustomEvent("ornament-kits:applied", { player: f.player, kit, result });
+    applied("Holy ornament kit", 25734); // the Ghrazi rapier
+    applied("Sanguine ornament kit", 25741); // the Justiciar
+    assert.ok(!done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && !done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), "not the scythe");
+    if (type !== 6) {
+      applied("Holy ornament kit", 25736);
+      applied("Sanguine ornament kit", 25739);
+      assert.ok(done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), `league ${type}`);
+    }
+    assert.ok(!done(f, "recolour-a-piece-of-the-ancestral-robes"));
+    applied("Twisted ancestral colour kit", 21018);
+    assert.ok(done(f, "recolour-a-piece-of-the-ancestral-robes"), `league ${type}`);
+  }
+});

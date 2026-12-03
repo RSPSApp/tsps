@@ -60,7 +60,7 @@ Matches the WebGL `main`/`mainAlpha` programs. Changes here need both a shader a
 
 | group | binding | resource | format / type |
 | --- | --- | --- | --- |
-| 0 | 0 | `SceneUniforms` uniform | struct, 264 bytes (see below) |
+| 0 | 0 | `SceneUniforms` uniform | struct, 288 bytes (see below) |
 | 1 | 0 | `u_textures` | `texture_2d_array<f32>`, `rgba8unorm` |
 | 1 | 1 | `u_textureMaterials` | `texture_2d<u32>`, `rgba8uint` |
 | 1 | 2 | `u_waterTextures` | `texture_2d_array<f32>`, `rgba8unorm` |
@@ -77,8 +77,8 @@ Chrome's WebGPU adapter caps `maxBindGroups` at 4, so a scene extension extends 
 of taking a fifth bind group: its pipelines use an extended group(1) layout, and
 `WorldResources.selectExtension` swaps the pipeline pair and the map-draw bind group per frame.
 
-`SceneUniforms` byte layout (std140-compatible; 264 bytes of data, WGSL fixes the struct size at
-272 bytes, which is what the buffer and `minBindingSize` use):
+`SceneUniforms` uses a std140-compatible layout with 276 bytes of data. The buffer and
+`minBindingSize` use 288 bytes after padding.
 
 | offset | field |
 | --- | --- |
@@ -95,6 +95,9 @@ of taking a fifth bind group: its pipelines use an extended group(1) layout, and
 | 252 | `u_brightness: f32` |
 | 256 | `u_colorBanding: f32` |
 | 260 | `u_isNewTextureAnim: f32` |
+| 264 | `u_fogHeight: f32` |
+| 268 | `u_fogBaseHeight: f32` |
+| 272 | `u_cameraHeight: f32` |
 
 `MapUniforms` element layout (96 bytes used, 256-byte stride):
 

@@ -197,7 +197,8 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
 
         const shadow = !!host.hdShadowFrustum;
         // Shadow casters use the light volume, including loaded off-screen maps.
-        const maps = shadow ? Array.from(host.mapManager.mapSquares.values()).filter(map => map.canRender(host.stats.frameCount)) : host.mapManager.visibleMaps;
+        const maps = shadow ? Array.from(host.mapManager.mapSquares.values()).filter(map =>
+            !host.mapManager.isRetainedSceneryMap(map.id) && map.canRender(host.stats.frameCount)) : host.mapManager.visibleMaps;
         const count = shadow ? maps.length : host.mapManager.visibleMapCount;
         if (count === 0) {
             if (!transparent && !shadow) {

@@ -11,6 +11,7 @@
  * ../sceneExtension.ts. `depth` appends vs_main_depth for the extension's depth pipelines.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 /**
  * Depth-pass vertex entry (scene extensions with a `depth` shader). The view-space position is
@@ -113,6 +114,8 @@ struct SceneUniforms {
     u_brightness: f32,
     u_colorBanding: f32,
     u_isNewTextureAnim: f32,
+    u_fogHeight: f32,
+    u_fogBaseHeight: f32,
     u_cameraHeight: f32,
 };
 
@@ -398,23 +401,7 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// fog.glsl
-fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
-}
-
-fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
-    let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
-    let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
-    let rounding = min(FOG_CORNER_ROUNDING, fogEnd);
-    let d = sdRoundedBox(playerOffset, vec2<f32>(fogEnd), rounding);
-    return clamp(d / (fogEnd - fogStart) + 1.0, 0.0, 1.0);
-}
-
-fn fogFactorLinear(dist: f32, start: f32, end: f32) -> f32 {
-    return 1.0 - clamp((dist - start) / (end - start), 0.0, 1.0);
-}
+${SCENE_FOG_WGSL}
 
 // vertex.glsl
 struct Vertex {
@@ -597,13 +584,10 @@ fn vs_main(
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    let playerOffset = vec2<f32>(localPos.x - scene.u_playerPos.x, localPos.z - scene.u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     let isWorldEntityDraw = mapU.u_isWorldEntity != 0u;
-    var fogAmount = select(fogFactorOSRS(playerOffset), 0.0, isWorldEntityDraw);
+    var fogAmount = select(sceneFogFactor(localPos), 0.0, isWorldEntityDraw);
     fogAmount = isLoading * max(1.0 - loadAlpha, fogAmount)
         + (1.0 - isLoading) * fogAmount;
     out.v_fogAmount = fogAmount;

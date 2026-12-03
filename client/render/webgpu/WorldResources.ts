@@ -22,6 +22,7 @@ import {
     GPU_TEXTURE_USAGE,
     MAP_TEXTURE_BINDINGS,
     SCENE_DEPTH_FORMAT,
+    SCENE_UNIFORM_BYTES,
     SCENE_UNIFORM_FLOATS,
     WORLD_TEXTURE_BINDINGS,
 } from "./bindings";
@@ -35,8 +36,6 @@ import {
     createMainShaderModule,
 } from "./shaders";
 
-const SCENE_UNIFORM_BYTES =
-    Math.ceil((SCENE_UNIFORM_FLOATS * 4) / 16) * 16;
 const MAP_UNIFORM_MIN_BINDING_SIZE = 96;
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 
@@ -593,7 +592,7 @@ export class WorldResources {
         return world;
     }
 
-    /** 66 floats matching the SceneUniforms layout in bindings.ts. */
+    /** Float array matching the SceneUniforms layout in bindings.ts. */
     readonly sceneData: Float32Array;
 
     /** Selected per frame by `selectExtension`; map draws always read these fields. */

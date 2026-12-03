@@ -199,17 +199,17 @@ test('Garden stage 0 -> 40: start hook, list, Ring of Charos and diplomacy test'
   h.action(p, N.QUEEN_ELLAMARIA, 'm-VVpe');
   assert.equal(p.inventory.getAmount(I.LIST), 1, 'list 6479');
 
+  h.condition(p, 'vIsD1i', N.WISE_OLD_MAN);
+  assert.equal(h.quest.getStage(p), 20, 'without the ring at hand WOM asks for it');
   p.inventory.adds(I.RING_OF_CHAROS, 1);
-  h.condition(p, 'IvLJx8', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 20, 'WOM asks for the ring');
-  h.condition(p, 'uBaVsz', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 30, 'first test fails');
+  // The diplomacy test itself (interface 133) is covered by garden-of-tranquillity-capture.test.cjs.
+  h.quest.setStage(p, 30);
   h.itemOnObject(p, I.DELPHINIUM_SEED, 9165, 3225, 3475);
   assert.equal(p.varbits.get(982) ?? 0, 0, 'garden patches gated before stage 40');
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   assert.equal(p.varbits.get(976) ?? 0, 0, 'white tree gated before the garden phase');
-  h.condition(p, 'p6_fVN', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 40, 'retake passes');
+  h.action(p, N.WISE_OLD_MAN, 'vOan_E');
+  assert.equal(h.quest.getStage(p), 40, 'the activation box after a pass');
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS), 0);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'same ring activated, 6465');
 

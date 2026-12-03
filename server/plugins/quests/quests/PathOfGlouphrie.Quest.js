@@ -616,6 +616,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const reward = LAMP_XP.get(itemId);
     if (!reward) return false;
     event.handled = true;
+    const lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
+    if (lampIndex !== -1 && (redeemedLampBits(player) & (1 << lampIndex)) !== 0) {
+      player.sendMessage("You have already claimed this experience.");
+      return true;
+    }
     const manager = player.getSkillManager();
     const before = manager.getExperience(reward.skill);
     manager.addExperiences(reward.skill, reward.amount);
@@ -624,7 +629,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     player.getInventory().deleteAtSlot(slot, 1);
-    const lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
     if (lampIndex !== -1) {
       player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemedLampBits(player) | (1 << lampIndex));
     }
@@ -1971,8 +1975,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     player.setAttribute(MACHINE_MIGRATION_ATTRIBUTE, MACHINE_MIGRATION_VERSION);
   }
 
+  /**
+   * Before redeemed-lamp tracking existed, missing lamps could not be reclaimed. Treat
+   * previously granted lamps that are no longer held as spent on existing saves, so this
+   * update cannot award duplicate XP. Held lamps stay available to use normally.
+   */
+  function migrateRedeemedLamps(player) {
+    if (player.getAttribute(REDEEMED_LAMPS_ATTRIBUTE) != null) return;
+    let redeemed = 0;
+    for (let index = 0; index < Math.min(lampCount(player), LAMP_ITEM_IDS.length); index++) {
+      if (!ownsAnywhere(player, LAMP_ITEM_IDS[index])) redeemed |= 1 << index;
+    }
+    player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemed);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
+    migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
     if (hasBit(player, BIT_GATE)) removeStrongroomGate();
     if (stage >= STAGE_TREE_CHIMED) treeHealed = true;
@@ -2026,7 +2045,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(LAMPS_ATTRIBUTE);
-  api.persistAttribute(REDEEMED_LAMPS_ATTRIBUTE, 0);
+  api.persistAttribute(REDEEMED_LAMPS_ATTRIBUTE, null);
   api.persistAttribute(MONOLITH_ATTRIBUTE, null);
   api.persistAttribute(MACHINE_MIGRATION_ATTRIBUTE, 0);
 

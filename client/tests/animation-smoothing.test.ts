@@ -153,11 +153,14 @@ assert.equal(plugin.smoothsNpc(3106, 808, false), true);
 // Graphics: blend keyframes while enabled; keep one precise held pose for the last frame.
 let skeletal = false;
 let graphicsOn = true;
+let removeVertexSnapping = false;
 const gfxCache = new GfxCache({
     osrsClient: {
-        spotAnimTypeLoader: { load: () => ({ sequenceId: 5 }) },
+        spotAnimTypeLoader: { load: () => ({ sequenceId: 5, widthScale: 128, heightScale: 128 }) },
         seqTypeLoader: { load: () => ({ frameIds: [1, 2, 3], isSkeletalSeq: () => skeletal }) },
-        clientPlugins: { smoothsGraphics: () => graphicsOn },
+        seqFrameLoader: { load: () => a },
+        textureLoader: {},
+        clientPlugins: { smoothsGraphics: () => graphicsOn, hdSettings: () => ({ removeVertexSnapping }) },
     },
 } as any);
 assert.equal(gfxCache.smoothingCycle(100, 0, 3), 3);
@@ -169,6 +172,24 @@ assert.equal(gfxCache.smoothingCycle(100, 0, 3), 0, "skeletal animations");
 skeletal = false;
 graphicsOn = false;
 assert.equal(gfxCache.smoothingCycle(100, 0, 3), 0, "plugin off");
+
+const graphic = model();
+graphic.faceCount = 1;
+graphic.indices1 = Int32Array.of(0);
+graphic.indices2 = Int32Array.of(1);
+graphic.indices3 = Int32Array.of(2);
+graphic.faceColors1 = graphic.faceColors2 = graphic.faceColors3 = Int32Array.of(100);
+gfxCache.ensureBase = () => graphic;
+for (const kind of ["gfx", "projectile"] as const) {
+    const snapped = gfxCache.ensureFrameGeometry(100, 0, false, 0, kind)!;
+    removeVertexSnapping = true;
+    const precise = gfxCache.ensureFrameGeometry(100, 0, false, 0, kind)!;
+    assert.notEqual(precise.key, snapped.key);
+    assert.equal(precise.key, gfxCache.getFrameGeometryKey(100, 0, false, 0, kind));
+    assert.notDeepEqual(precise.vertices, snapped.vertices, "graphic geometry retains fractional positions with smoothing off");
+    removeVertexSnapping = false;
+    assert.equal(gfxCache.ensureFrameGeometry(100, 0, false, 0, kind), snapped);
+}
 
 // A graphic's cycle into its frame, from its age (20 ms per cycle), counted 1..length as the
 // game does: frames of 4, 5 and 3 cycles.
@@ -222,7 +243,7 @@ for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
     assert.equal(deduplicated.offset, expected.size);
 }
 
-// Hash collisions must compare packed bytes, including actor data and sub-tile positions.
+// Hash collisions must compare every packed word, including authored material data.
 for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
     const buffer = new VertexBuffer(1, stride);
     const first = () => buffer.addVertex(1, 2, 3, 0x7fff, 255, 0, 0, -1);
@@ -230,9 +251,8 @@ for (const stride of [12, 16, ACTOR_VERTEX_STRIDE]) {
     const expected = buffer.bytes.slice(original * stride, (original + 1) * stride);
     const key = buffer.vertexIndices.keys().next().value!;
     const different = buffer.addVertex(
-        stride === ACTOR_VERTEX_STRIDE ? 1.25 : 1, 2, 3,
-        stride === 12 ? 0x7ffe : 0x7fff, 255, 0, 0, -1,
-        false, 0, false, stride === 16 ? 0xffffffff : 0,
+        1, 2, 3, stride === 12 ? 0x7ffe : 0x7fff, 255, 0, 0, -1,
+        false, 0, false, 0, undefined, 0, false, false, false, 0xffffffff,
     );
     buffer.vertexIndices.set(key, different);
     const result = first();

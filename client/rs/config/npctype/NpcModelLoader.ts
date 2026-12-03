@@ -36,6 +36,7 @@ export class NpcModelLoader {
         movementSeqId: number = -1,
         movementFrame: number = -1,
         interpolation?: ActorInterpolation,
+        removeVertexSnapping = false,
     ): Model | undefined {
         if (npcType.transforms) {
             const transformed = npcType.transform(this.varManager, this.npcTypeLoader);
@@ -49,6 +50,7 @@ export class NpcModelLoader {
                 movementSeqId | 0,
                 movementFrame | 0,
                 interpolation,
+                removeVertexSnapping,
             );
         }
 
@@ -125,7 +127,7 @@ export class NpcModelLoader {
                 : undefined;
 
         if (actionSeqType || movementSeqType) {
-            model = Model.copyAnimated(model, false, true);
+            model = Model.copyAnimated(model, false, true, removeVertexSnapping);
             const sampledAction = SampledAnimationRegistry.isSampledSequence(actionSeqType);
             const sampledMovement = SampledAnimationRegistry.isSampledSequence(movementSeqType);
             const sampled = sampledAction || !actionSeqType && sampledMovement;
@@ -148,6 +150,7 @@ export class NpcModelLoader {
                     movementSeqId | 0,
                     movementFrame | 0,
                     interpolation,
+                    removeVertexSnapping,
                 );
             }
         } else if (hasScale) {
@@ -170,7 +173,9 @@ export class NpcModelLoader {
         overlaySeqId: number,
         overlayFrame: number,
         interpolation?: ActorInterpolation,
+        removeVertexSnapping = false,
     ): void {
+        if (removeVertexSnapping && (baseType || overlayType)) model.enableFractionalAnimation();
         if (!baseType) {
             if (overlayType) {
                 this.applySingleSequenceToModel(

@@ -96,7 +96,7 @@ async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
     const host: any = {
         osrsClient: {
             loadedCache: {},
-            clientPlugins: { objectSettings: () => ({}) },
+            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false },
             workerPool: { queueLoad: () => new Promise((resolve) => builds.push(resolve)) },
             clearMinimapImageUrls() {},
             rehomeNpcs(refreshMapId?: number) { host.rehomed = (host.rehomed ?? 0) + 1; host.refreshedMapId = refreshMapId; },

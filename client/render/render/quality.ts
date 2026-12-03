@@ -4,11 +4,10 @@ import { computeSceneViewportRect, type SceneViewportInput } from "./viewportRec
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
 import { Schema } from "leva/dist/declarations/src/types";
-import {
+import type {
     DrawCall,
     Framebuffer,
     App as PicoApp,
-    PicoGL,
     Program,
     Renderbuffer,
     Texture,
@@ -500,7 +499,7 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
 export function getSceneRenderSize(host: WebGLOsrsRendererHost, ): { width: number; height: number } {
 
         const scale = host.getSceneResolutionScale();
-        const maxDimension = scale > 1 ? Number(host.gl.getParameter(PicoGL.MAX_RENDERBUFFER_SIZE)) || Infinity : Infinity;
+        const maxDimension = scale > 1 ? Number(host.gl.getParameter(host.gl.MAX_RENDERBUFFER_SIZE)) || Infinity : Infinity;
         const maxPixels = scale > 1 ? (isMobileMode ? 6_000_000 : 12_000_000) : Infinity;
         return resolveSceneRenderSize(host.app.width, host.app.height, scale, maxDimension, maxPixels);
     

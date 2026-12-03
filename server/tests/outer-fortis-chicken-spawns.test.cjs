@@ -9,3 +9,9 @@ test("the chickens by Outer Fortis' cabbage patch spawn", () => {
   const coop = spawns.filter((s) => s.name === "Chicken" && s.x >= 1729 && s.x <= 1765 && s.y >= 3049 && s.y <= 3062);
   assert.equal(coop.length, 16);
 });
+
+test("the pen's four eggs lie on the ground", () => {
+  const eggs = require("../data/definitions/ground-items.json")
+    .filter((s) => s.id === 1944 && s.location.x >= 1729 && s.location.x <= 1741 && s.location.y >= 3050 && s.location.y <= 3058);
+  assert.equal(eggs.length, 4);
+});

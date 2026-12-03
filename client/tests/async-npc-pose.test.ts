@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { AsyncNpcPoseCache } from "../render/npc/AsyncNpcPoseCache";
 import { DynamicNpcAnimLoader, npcAppearanceKey } from "../render/npc/DynamicNpcAnimLoader";
 import { NpcPoseJob } from "../game/worker/NpcPoseJob";
+import { resolveHdFaceProfile } from "../game/plugins/hd/HdFaceOverrides";
 import { runWithSparseRetry } from "../game/worker/SparseRetry";
 import { Model } from "../rs/model/Model";
 import { SeqType } from "../rs/config/seqtype/SeqType";
@@ -23,8 +24,10 @@ function fixture() {
     const cache = new Map();
     const models: any = { modelCache: cache, modelLoader: {},
         clearCache: () => cache.clear(), getModel: () => { throw Error("Main-thread pose build"); } };
+    let removeVertexSnapping = false, preserveVanillaNormals = false;
     const loader = new DynamicNpcAnimLoader({ load: () => type } as any, undefined, {} as any,
-        { load: () => seq } as any, { load: () => ({}) } as any, undefined, {} as any, models);
+        { load: () => seq } as any, { load: () => ({}) } as any, undefined, {} as any, models,
+        () => ({ removeVertexSnapping, preserveVanillaNormals }));
     loader.setTextureIdIndexMap(new Map([[10, 1]]));
     const calls: Array<{ input: any; resolve: (result: any) => void; reject: (error: any) => void; signal: AbortSignal }> = [];
     const pool = { npcPoseGeneration: 0, npcPoseConcurrency: 1, loadNpcPose: (input: any, signal: AbortSignal) =>
@@ -33,7 +36,9 @@ function fixture() {
     const geometry = (input: any) => ({ key: input.key, npcTypeId: input.request[0], seqId: input.request[1], frameId: input.request[2],
         opaqueVertices: new Uint8Array(12), opaqueIndices: new Int32Array([0]),
         alphaVertices: new Uint8Array(), alphaIndices: new Int32Array(), approxBytes: 16 });
-    return { type, loader, pool, calls, queue, geometry };
+    return { type, loader, pool, calls, queue, geometry,
+        setRemoveVertexSnapping: (enabled: boolean) => { removeVertexSnapping = enabled; },
+        setPreserveVanillaNormals: (enabled: boolean) => { preserveVanillaNormals = enabled; } };
 }
 
 test("first spawn schedules a worker base, retains it until the current pose arrives, then hits synchronously", async () => {
@@ -76,7 +81,7 @@ test("queued current poses replace an actor's older work and stay ahead of bound
     } finally { f.queue.dispose(); }
 });
 
-test("renderer reset, texture replacement, custom appearance and pool generation cannot publish stale poses", async () => {
+test("renderer context changes cannot publish stale poses", async () => {
     const f = fixture();
     try {
         f.queue.get([1, 1, 0], 1); await turn();
@@ -100,7 +105,21 @@ test("renderer reset, texture replacement, custom appearance and pool generation
         f.pool.npcPoseGeneration++;
         assert.notEqual(f.queue.getKey([1, 1, 0]), appearanceKey);
         f.queue.get([1, 1, 0], 1); await turn();
+        const snapped = f.calls[f.calls.length - 1];
+        const snappedKey = f.queue.getKey([1, 1, 0]);
+        f.setRemoveVertexSnapping(true);
+        assert.notEqual(f.queue.getKey([1, 1, 0]), snappedKey);
+        assert.equal(snapped.signal.aborted, true);
+        f.queue.get([1, 1, 0], 1); await turn();
+        const precise = f.calls[f.calls.length - 1];
+        assert.equal(precise.input.removeVertexSnapping, true);
+        const preciseKey = f.queue.getKey([1, 1, 0]);
+        f.setPreserveVanillaNormals(true);
+        assert.notEqual(f.queue.getKey([1, 1, 0]), preciseKey);
+        assert.equal(precise.signal.aborted, true);
+        f.queue.get([1, 1, 0], 1); await turn();
         const pending = f.calls[f.calls.length - 1];
+        assert.equal(pending.input.preserveVanillaNormals, true);
         f.queue.dispose(); pending.resolve(f.geometry(pending.input)); await turn();
         assert.equal(f.loader.getCachedGeometry(pending.input.key), undefined);
         assert.equal(f.queue.get([1, 1, 0], 1), undefined);
@@ -176,9 +195,14 @@ test("worker poses preserve synchronous packing bytes, transfer ownership, defer
         textureLoader: {}, seqTypeLoader: (f.loader as any).seqTypeLoader,
         seqFrameLoader: (f.loader as any).seqFrameLoader, varManager: {},
         js5: { store: { missCount: 0 } }, npcModelLoader: f.loader.getModelLoader() };
-    state.npcModelLoader.getModel = (type: any) => {
+    state.npcModelLoader.getModel = (type: any, _seq: number, _frame: number, _overlay: number,
+        _overlayFrame: number, _interpolation: unknown, removeVertexSnapping: boolean) => {
         if (incomplete) state.js5.store.missCount++;
-        state.npcModelLoader.modelCache.set(type.id, model); return model;
+        state.npcModelLoader.modelCache.set(type.id, model);
+        if (!removeVertexSnapping) return model;
+        const precise = Model.copyAnimated(model, true, true, true);
+        precise.verticesX[0] += 0.5;
+        return precise;
     };
     const source = f.loader.getFrameGeometry(1, 1, 0)!;
     const job = new NpcPoseJob(state);
@@ -187,6 +211,12 @@ test("worker poses preserve synchronous packing bytes, transfer ownership, defer
     try {
         const output = (await job.load(input))! as any;
         for (const name of ["opaqueVertices", "opaqueIndices", "alphaVertices", "alphaIndices"] as const) assert.deepEqual(output[name], source[name]);
+        const profile = resolveHdFaceProfile("npc", 1874, 2304, 3840, 0);
+        const scopedRequest = f.loader.getAsyncPoseRequest(1, 1, 0, -1, -1, undefined, profile)!;
+        const scopedOutput = await job.load({ ...input, appearance: scopedRequest.appearance, request: scopedRequest.request });
+        assert.ok(scopedOutput && !("busy" in scopedOutput));
+        assert.deepEqual(scopedOutput.opaqueVertices, f.loader.getFrameGeometry(...scopedRequest.request)?.opaqueVertices);
+        assert.notDeepEqual(scopedOutput.opaqueVertices, source.opaqueVertices, "the worker packs the effective area material");
         const transferred = structuredClone(output, { transfer: [output.opaqueVertices.buffer, output.opaqueIndices.buffer,
             output.alphaVertices.buffer, output.alphaIndices.buffer] });
         assert.equal(output.opaqueVertices.byteLength, 0);
@@ -196,6 +226,13 @@ test("worker poses preserve synchronous packing bytes, transfer ownership, defer
         state.sceneJobs = 0; incomplete = true;
         assert.equal(await job.load(input), undefined, "a partial build is never transferred or cached");
         incomplete = false; assert.ok(await job.load(input));
+        f.setRemoveVertexSnapping(true);
+        const preciseSource = f.loader.getFrameGeometry(1, 1, 0)!;
+        const preciseOutput = await job.load({ ...input, context: "precise", removeVertexSnapping: true });
+        assert.ok(preciseOutput && !("busy" in preciseOutput));
+        assert.notDeepEqual(preciseOutput.opaqueVertices, source.opaqueVertices);
+        assert.deepEqual(preciseOutput.opaqueVertices, preciseSource.opaqueVertices);
+        f.setRemoveVertexSnapping(false);
         const interpolated = { ...input, request: f.loader.getAsyncPoseRequest(1, 1, 0, -1, -1,
             { base: { next: 1, alpha: 0.5 } })!.request };
         const frameLoad = state.seqFrameLoader.load;

@@ -31,6 +31,7 @@ function withFakeDom(run: (contexts: Array<{ options: unknown }>) => void): void
                     canvas,
                     imageSmoothingQuality: "low",
                     drawImage() {},
+                    setTransform() {},
                     getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
                 };
             },
@@ -52,13 +53,14 @@ function withFakeDom(run: (contexts: Array<{ options: unknown }>) => void): void
     }
 }
 
-const fakeTexture = () => ({ data() { return this; }, delete() {} });
+const fakeTexture = (width: number) => ({ width, texture: {}, bind() {}, data() { return this; }, delete() {} });
 
 test("117 HD (WebGL) reads its texture images back through CPU-backed canvases", () => {
     withFakeDom((contexts) => {
         const app = {
+            gl: { getExtension: () => null, getParameter: () => null, bindTexture() {}, texSubImage3D() {}, texParameteri() {} },
             createTexture2D: fakeTexture,
-            createTextureArray: fakeTexture,
+            createTextureArray: (_mips: unknown[], width: number) => fakeTexture(width),
         } as unknown as App;
         const materials = new HdMaterials(app);
         materials.update(new Map());

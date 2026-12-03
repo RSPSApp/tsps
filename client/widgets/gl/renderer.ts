@@ -1,4 +1,6 @@
 import { createGL, createProgram } from "./gl-utils";
+import { WIDGET_CUBIC_SCALING, WIDGET_UI_SCALING, type WidgetUiScalingMode } from "./uiScaling";
+import { WIDGET_XBR_SCALING } from "./uiXbrScaling";
 
 type Texture = { tex: WebGLTexture; w: number; h: number };
 
@@ -16,6 +18,11 @@ export class GLRenderer {
     uProj_tex!: WebGLUniformLocation;
     uSampler_tex!: WebGLUniformLocation;
     uTexSize_tex!: WebGLUniformLocation;
+    private uScalingMode_tex!: WebGLUniformLocation;
+    private uiScalingMode: WidgetUiScalingMode = "HYBRID";
+    private basicTextureProgram!: WebGLProgram;
+    private advancedTextureProgram?: WebGLProgram;
+    private compileAdvancedTextureProgram!: () => WebGLProgram;
     aPos_col = -1;
     aColor_col = -1;
     uProj_col!: WebGLUniformLocation;
@@ -94,13 +101,14 @@ void main(){ vUV=aUV; vTint=aTint; vTextureMeta=aTextureMeta; gl_Position=uProj*
         // exactly one destination pixel instead of duplicating columns unevenly.
         // Uploads are premultiplied so filtering across transparent texels cannot
         // produce dark fringes; the shader returns to straight alpha for blending.
-        const fsTex = `#version 300 es
+        const fsTex = (advanced: boolean) => `#version 300 es
 precision highp float;
 in vec2 vUV;
 flat in vec4 vTint;
 flat in vec2 vTextureMeta;
 uniform sampler2D uSampler[${GLRenderer.TEXTURE_BATCH_TEXTURES}];
 uniform vec2 uTexSize[${GLRenderer.TEXTURE_BATCH_TEXTURES}];
+uniform int uScalingMode;
 out vec4 o;
 vec2 texelAaUv(vec2 uv, vec2 size) {
     if (size.x < 0.5 || size.y < 0.5) return uv;
@@ -115,9 +123,25 @@ vec4 sampleTexture(int slot, vec2 uv) {
 ${Array.from({ length: GLRenderer.TEXTURE_BATCH_TEXTURES }, (_, i) => `    if (slot == ${i}) return texture(uSampler[${i}], uv);`).join("\n")}
     return texture(uSampler[0], uv);
 }
+${advanced ? WIDGET_CUBIC_SCALING + WIDGET_XBR_SCALING : ""}
+vec4 sampleWidget(int slot, vec2 uv, vec2 size) {
+    if (uScalingMode == ${WIDGET_UI_SCALING.HYBRID} || min(size.x, size.y) < 0.5) {
+        return sampleTexture(slot, texelAaUv(uv, size));
+    }
+    if (uScalingMode == ${WIDGET_UI_SCALING.NEAREST}) {
+        return sampleTexture(slot, (floor(uv * size) + 0.5) / size);
+    }
+${advanced ? `    if (uScalingMode == ${WIDGET_UI_SCALING.LINEAR}) return sampleTexture(slot, uv);
+    if (uScalingMode == ${WIDGET_UI_SCALING.XBR}) {
+        float scale = ceil(1.0 / max(fwidth(uv.x * size.x), 0.00001));
+        return widgetXbr(slot, uv, size, xbr_vert(uv, size), scale);
+    }
+    return widgetCubicSample(slot, uv, size, uScalingMode == ${WIDGET_UI_SCALING.CATMULL_ROM});`
+        : "    return sampleTexture(slot, uv);"}
+}
 void main(){
     int slot = int(vTextureMeta.y);
-    vec4 c = sampleTexture(slot, texelAaUv(vUV, uTexSize[slot]));
+    vec4 c = sampleWidget(slot, vUV, uTexSize[slot]);
     c.rgb /= max(c.a, 1e-4);
     c.rgb = mix(c.rgb, vTint.rgb, clamp(vTint.a, 0.0, 1.0));
     c.a *= vTextureMeta.x;
@@ -184,13 +208,12 @@ void main(){
     // Show content with its alpha
     o = content;
 }`;
-        this.progTex = createProgram(gl, vsTex, fsTex);
+        this.basicTextureProgram = createProgram(gl, vsTex, fsTex(false));
+        this.compileAdvancedTextureProgram = () => createProgram(gl, vsTex, fsTex(true));
+        this.setTextureProgram(this.basicTextureProgram);
         this.progSolid = createProgram(gl, vsCol, fsCol);
         this.progGrad = createProgram(gl, vsGrad, fsGrad);
         this.progMasked = createProgram(gl, vsMasked, fsMasked);
-        this.uProj_tex = gl.getUniformLocation(this.progTex, "uProj")!;
-        this.uSampler_tex = gl.getUniformLocation(this.progTex, "uSampler[0]")!;
-        this.uTexSize_tex = gl.getUniformLocation(this.progTex, "uTexSize[0]")!;
         this.uProj_col = gl.getUniformLocation(this.progSolid, "uProj")!;
         // Gradient program uniforms
         this.uProj_grad = gl.getUniformLocation(this.progGrad, "uProj")!;
@@ -509,6 +532,7 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, tex.tex);
         gl.uniform1i(this.uSampler_tex, 0);
         gl.uniform2f(this.uTexSize_tex, tex.w, tex.h);
+        gl.uniform1i(this.uScalingMode_tex, WIDGET_UI_SCALING[this.uiScalingMode]);
         gl.vertexAttrib4f(2, tintColor[0], tintColor[1], tintColor[2], tintStrength);
         gl.vertexAttrib2f(3, alpha, 0);
 
@@ -866,6 +890,29 @@ void main(){
         this.solidBatchFloatCount = 0;
     }
 
+    setUiScalingMode(mode: WidgetUiScalingMode): boolean {
+        if (this.uiScalingMode === mode) return false;
+        this.flushTextureBatch();
+        const filter = WIDGET_UI_SCALING[mode];
+        // Compile the larger kernels only when an advanced filter is selected.
+        const advance = filter >= WIDGET_UI_SCALING.MITCHELL;
+        const program = advance
+            ? (this.advancedTextureProgram ??= this.compileAdvancedTextureProgram())
+            : this.basicTextureProgram;
+        if (program !== this.progTex) this.setTextureProgram(program);
+        this.uiScalingMode = mode;
+        return true;
+    }
+
+    private setTextureProgram(program: WebGLProgram): void {
+        const gl = this.gl;
+        this.progTex = program;
+        this.uProj_tex = gl.getUniformLocation(program, "uProj")!;
+        this.uSampler_tex = gl.getUniformLocation(program, "uSampler[0]")!;
+        this.uTexSize_tex = gl.getUniformLocation(program, "uTexSize[0]")!;
+        this.uScalingMode_tex = gl.getUniformLocation(program, "uScalingMode")!;
+    }
+
     private flushTextureBatch() {
         if (this.textureBatchQuadCount === 0) return;
         const gl = this.gl;
@@ -882,6 +929,7 @@ void main(){
         }
         gl.uniform1iv(this.uSampler_tex, this.textureBatchSamplers);
         gl.uniform2fv(this.uTexSize_tex, this.textureBatchSizes);
+        gl.uniform1i(this.uScalingMode_tex, WIDGET_UI_SCALING[this.uiScalingMode]);
         gl.bindVertexArray(this.vaoTexBatch);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
 

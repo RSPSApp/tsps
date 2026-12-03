@@ -868,7 +868,13 @@ export class WidgetsOverlay implements Overlay {
         }
 
         // A plugin may supply an alternate gameframe (e.g. the classic 317 frame).
-        const gameFrame = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.activeGameFrame?.();
+        const plugins = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins;
+        const uiScalingMode = plugins?.hdSettings?.()?.uiScalingMode ?? "HYBRID";
+        if (this.glRenderer.setUiScalingMode(uiScalingMode)) {
+            this.hasPresentedFrame = false;
+            this.rootSetChanged = true;
+        }
+        const gameFrame = plugins?.activeGameFrame?.();
         const allWidgetOverlays: WidgetOverlay[] =
             this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? [];
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.

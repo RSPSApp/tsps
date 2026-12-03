@@ -1581,6 +1581,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         {
             mapProfileEnabled = false,
             farOnly: requestedFarOnly = false,
+            weatherGround = false,
             mapX,
             mapY,
             maxLevel,
@@ -1906,7 +1907,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
         const sceneModels: SceneModel[] = [];
         const doorSceneModels: SceneModel[] = [];
-        const waterBearingLocs: WeatherTopModel[] | undefined = !farOnly && !shouldLoadDoorOnly && !overrideRenderPos ? [] : undefined;
+        const waterBearingLocs: WeatherTopModel[] | undefined =
+            weatherGround && !farOnly && !shouldLoadDoorOnly && !overrideRenderPos ? [] : undefined;
         if (!shouldLoadDoorOnly) {
             for (const locModel of sceneLocs.locs) {
                 const locType = locTypeLoader.load(locModel.interactId);
@@ -2434,13 +2436,12 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
-
         const objSurfaceHeights = collectObjSurfaceHeights(scene);
         const weatherObjectTops = waterBearingLocs
             ? await build.run(buildWeatherObjectTops([...sceneModels, ...waterBearingLocs], coreSize, textureLoader,
                 { scene, border: usedBorderSize, maxLevel }))
             : undefined;
+        if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
 
         const transferables = [
             ...objSurfaceHeights.flat().map((buf) => buf.buffer),

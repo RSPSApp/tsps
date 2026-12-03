@@ -24,8 +24,10 @@ import {
     weatherGroundRunoff,
 } from "../game/plugins/realweather/WeatherGround";
 import { actorTouchesSnow } from "../render/ActorVisibility";
+import { getMapSquareId } from "../rs/map/MapFileIndex";
 import type { SceneModel } from "../render/buffer/SceneBuffer";
 import { buildWeatherObjectTops, OBJECT_TOP_RESOLUTION } from "../render/loader/WeatherObjectTopData";
+import { WeatherMapRefresh } from "../render/loader/WeatherMapRefresh";
 
 const origin = 3200;
 const span = 16;
@@ -312,6 +314,73 @@ function face(x: number, y: number, water = false, upsideDown = false): SceneMod
         },
     } as SceneModel;
 }
+
+test("enabling weather refreshes local resident maps one at a time", () => {
+    const refresh = new WeatherMapRefresh();
+    const square = (mapX: number, mapY: number, farOnly = false) => ({
+        mapX, mapY, farOnly, canRender: () => true, delete() {},
+    });
+    const local = square(50, 50);
+    const adjacent = square(51, 50);
+    const far = square(49, 50, true);
+    const deck = square(50, 51);
+    const outside = square(58, 50);
+    const pending = new Set<number>();
+    const requests: [number, number][] = [];
+    let pendingInstance = true, instanceRebuilds = 0;
+    const host = {
+        playerPosUni: new Float32Array([3240, 3240]),
+        instanceActive: false,
+        instanceSceneMap: { mapX: 50, mapY: 50 },
+        hasPendingMapStreamingWork: () => pendingInstance,
+        scheduleInstanceLocRebuild: () => { instanceRebuilds++; },
+        mapManager: {
+            visibleMaps: [far, deck, outside, local, adjacent],
+            getMap: () => local,
+            isMapInTargetGrid: () => true,
+            worldEntityMapIds: new Set([getMapSquareId(deck.mapX, deck.mapY)]),
+            loadingMapIds: pending,
+            loadMap(x: number, y: number, force: boolean) {
+                assert.equal(force, true, "a resident square is rebuilt in place");
+                requests.push([x, y]);
+                pending.add(getMapSquareId(x, y));
+            },
+        },
+    };
+    refresh.update(host, 0);
+    refresh.update(host, 300);
+    assert.deepEqual(requests, [[50, 50]]);
+    assert.ok(host.mapManager.visibleMaps.includes(local));
+    Object.assign(local, { weatherObjectTops: {} });
+    pending.clear();
+    refresh.update(host, 600);
+    assert.deepEqual(requests, [[50, 50], [51, 50]]);
+
+    delete (local as typeof local & { weatherObjectTops?: unknown }).weatherObjectTops;
+    host.instanceActive = true;
+    refresh.update(host, 900);
+    assert.equal(instanceRebuilds, 0, "an instance already building is left to finish");
+    pendingInstance = false;
+    refresh.update(host, 1200);
+    assert.equal(instanceRebuilds, 1);
+    refresh.update(host, 1500);
+    assert.equal(instanceRebuilds, 1, "failed instance backfills do not retry every frame");
+});
+
+test("ground weather picks up object coverage when a replacement square finishes", () => {
+    const host = testTerrain();
+    const ground = new WeatherGround();
+    ground.update(host, snowfall, 0);
+    ground.update(host, snowfall, 500);
+    assert.equal(ground.objectTopsActive, false);
+    const oldRevision = ground.objectRevision;
+
+    const weatherObjectTops = finishBuild(buildWeatherObjectTops([face(1, -64)], span, { isTransparent: () => false }));
+    host.mapManager.visibleMaps[0] = { ...host.mapManager.visibleMaps[0], weatherObjectTops } as typeof host.mapManager.visibleMaps[number];
+    assert.equal(ground.update(host, snowfall, 1000), true);
+    assert.equal(ground.objectTopsActive, true);
+    assert.ok(ground.objectRevision > oldRevision);
+});
 
 test("snow settles near scenery before it whitens open ground", () => {
     const terrain = testTerrain();

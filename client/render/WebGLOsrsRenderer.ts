@@ -1,4 +1,5 @@
 import { actorTouchesSnow } from "./ActorVisibility";
+import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
 import { LocAnimated } from "./loc/LocAnimated";
 import type { MultiLocReloadGroup } from "./loc/MultiLocVarps";
@@ -424,6 +425,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     textureFramebuffer?: Framebuffer;
     /** Presents the last scene while the player's square builds (SceneFrameHold). */
     sceneFrameHold = new SceneFrameHold();
+    readonly weatherMapRefresh = new WeatherMapRefresh();
     /** The frame texture holding the last scene drawn over a ready square, and its size. */
     heldSceneFramebuffer?: Framebuffer;
     heldSceneWidth = 0;

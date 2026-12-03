@@ -251,6 +251,7 @@ export async function doInstanceSceneBuild(host: WebGLOsrsRendererHost,
         const input: SdMapLoaderInput = {
             mapX: playerMapX,
             mapY: playerMapY,
+            weatherGround: !!host.osrsClient.clientPlugins.realWeather(),
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, host.maxLevel | 0)),
             loadNpcs: host.loadNpcs,
             smoothTerrain: host.smoothTerrain,

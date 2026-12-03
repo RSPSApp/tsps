@@ -13,8 +13,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 29: retain weather object tops and terrain coverage for snow, and wind metadata for scenery.
+ * 30: cache weather ground coverage only for builds that request it.
  */
-export const CACHE_FORMAT = 29;
+export const CACHE_FORMAT = 30;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -107,6 +108,7 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.smoothTerrain,
         input.minimizeDrawCalls,
         ...(input.farOnly ? ["farOnly:v2"] : []),
+        ...(input.weatherGround && !input.farOnly ? ["weatherGround"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),
         ...(definitionArchiveKey ? [`definitionArchives:${definitionArchiveKey}`] : []),

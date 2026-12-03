@@ -57,6 +57,7 @@ import { resolveWebGPULodDistance, resolveWebGPURenderDistance, updateWebGPUMapS
 import { FxaaPass } from "./fxaa";
 import { ShaderFxPass } from "./shaderFxPass";
 import { WeatherPass } from "../../game/plugins/realweather/webgpu/WeatherPass";
+import { WeatherMapRefresh } from "../loader/WeatherMapRefresh";
 import { HdConfig } from "../../game/plugins/hd/HdConfig";
 import { HD_FILMIC_EXPOSURE } from "../../game/plugins/hd/webgpu/hd-tonemap";
 import { weatherColorForScene, weatherFogColor } from "../../game/plugins/realweather/WeatherFogOptics";
@@ -139,6 +140,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     /** The Shader Effects plugin's pass on the base path (117 HD runs its own in the HDR chain). */
     private shaderFxPass?: ShaderFxPass;
     private weatherPass?: WeatherPass;
+    private readonly weatherMapRefresh = new WeatherMapRefresh();
     private readonly submittedSnowActors = { players: new Set<number>(), npcs: new Set<number>() };
     frameSnowActors: typeof this.submittedSnowActors | null = null;
     private playerMask?: PlayerMaskTarget;
@@ -678,7 +680,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         try {
             return await this.osrsClient.workerPool.queueLoad<SdMapLoaderInput, SdMapData | undefined, SdMapDataLoader>(
                 this.dataLoader,
-                { ...input, loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>() },
+                { ...input, weatherGround: !!this.osrsClient.clientPlugins.realWeather(),
+                    loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>() },
                 controller.signal,
             );
         } catch (error) {
@@ -791,6 +794,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             if (queued.locVersion !== undefined && !this.locUpdates.isCurrent(mapX, mapY, queued.locVersion)) {
                 this.mapsToLoad.shift();
                 WebGPUMapSquare.cancelPreparedLoad(mapData);
+                // The upcoming loc reload can be partial, leaving a resident square in place.
+                if (queued.streamGeneration !== undefined && this.mapManager.getMap(mapX, mapY)) {
+                    this.mapManager.loadingMapIds.delete(getMapSquareId(mapX, mapY));
+                }
                 continue;
             }
             if (!mapData.doorOnly && !mapData.locOnly && !WebGPUMapSquare.prepareLoad(this.device, mapData)) break;
@@ -1022,6 +1029,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
 
         const [playerX, playerZ] = this.playerPosUni;
+        if (weatherOptions) this.weatherMapRefresh.update(this, time);
         const weatherSky = weatherOptions?.lighting
             ? sampleWeatherSceneSky(this, environmentAt(this, playerX, playerZ), weatherOptions) : undefined;
         const weatherSkyColor = weatherSky && weatherOptions ? weatherFogColor(weatherSky, weatherOptions, false) : undefined;

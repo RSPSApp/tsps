@@ -441,6 +441,9 @@ export function scheduleLocReload(host: WebGLOsrsRendererHost, mapX: number, map
             if (discarded) void host.queueLoadMap(mapX, mapY);
             return;
         }
+        // A queued in-place streaming refresh was discarded. A loc-only or
+        // door-only replacement may leave the resident square in place.
+        if (discarded) host.mapManager.loadingMapIds.delete(id);
         host.pendingLocReloadMaps.set(id, { mapX: mapX | 0, mapY: mapY | 0 });
         if (host.pendingLocReloadFlushTimer) return;
         const flush = () => {

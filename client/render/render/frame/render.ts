@@ -652,6 +652,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         const [playerX, playerZ] = host.playerPosUni;
         const weatherOptions = host.osrsClient.isLoggedIn() ? host.osrsClient.clientPlugins.realWeather() : undefined;
+        if (weatherOptions) host.weatherMapRefresh.update(host, time);
         const weatherSky = weatherOptions?.lighting
             ? sampleWeatherSceneSky(host, environmentAt(host, playerX, playerZ), weatherOptions) : undefined;
         const sceneSkyColor = weatherSky && weatherOptions

@@ -225,6 +225,8 @@ export function takePreparedQueuedMap(host: WebGLOsrsRendererHost): SdMapData | 
 
 export function hasPendingMapStreamingWork(host: WebGLOsrsRendererHost, ): boolean {
 
+        if (host.instanceActive && (host.instanceBuildsInFlight > 0 || host.instanceLocRebuildTimer !== null ||
+            host.pendingInstanceScene !== null)) return true;
         if (host.mapsToLoad.length > 0) return true;
         if (host.mapManager.loadingMapIds.size > 0) return true;
         if (host.mapManager.hasPendingMapLoads(host.stats.frameCount)) return true;

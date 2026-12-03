@@ -5,6 +5,7 @@ const INSIDE_ATTRIBUTE = "duke-sucellus:inside";
 const KILLS_ATTRIBUTE = "duke-sucellus:kills";
 const BEST_ATTRIBUTE = "duke-sucellus:best-ticks";
 const AWAKENED_KILLS_ATTRIBUTE = "duke-sucellus:awakened-kills";
+const AWAKENED_BEST_ATTRIBUTE = "duke-sucellus:awakened-best-ticks";
 const DEMONBANE_ATTRIBUTE = "combat:demonbane-vulnerability";
 const combatMethods = new Map();
 let api;
@@ -81,10 +82,10 @@ function track(fight, hit, avoidable, evenZero = false) {
       fight.perfect = false;
   });
 }
-function hurt(fight, maximum, { min = 0, avoidable = true, evenZero = false } = {}) {
+function hurt(fight, maximum, { min = 0, avoidable = true, evenZero = false, mask = api.core.HitMask.RED } = {}) {
   if (fight.over || fight.stopped || fight.session.ended || fight.player.getHitpoints() <= 0)
     return;
-  const hit = new api.core.HitDamage(min + random(maximum - min), api.core.HitMask.RED);
+  const hit = new api.core.HitDamage(min + random(maximum - min), mask);
   hit.setSource(fight.boss);
   track(fight, hit, avoidable, evenZero);
   fight.player.getCombat().getHitQueue().addPendingDamage([hit]);
@@ -146,7 +147,7 @@ function clearSupplies(player) {
 module.exports = {
   init, data, sessions, sessionOf, random, count, kills, source, protectedFrom,
   graphic, areaSound, formatTicks, messageBox, sound, give, hurt, strike, cancelPending, drainPrayer, faceCovered, clearSupplies,
-  INSIDE: INSIDE_ATTRIBUTE, KILLS: KILLS_ATTRIBUTE, AWAKENED_KILLS: AWAKENED_KILLS_ATTRIBUTE, BEST: BEST_ATTRIBUTE, DEMONBANE: DEMONBANE_ATTRIBUTE,
+  INSIDE: INSIDE_ATTRIBUTE, KILLS: KILLS_ATTRIBUTE, AWAKENED_KILLS: AWAKENED_KILLS_ATTRIBUTE, BEST: BEST_ATTRIBUTE, AWAKENED_BEST: AWAKENED_BEST_ATTRIBUTE, DEMONBANE: DEMONBANE_ATTRIBUTE,
   get api() {
     return api;
   },

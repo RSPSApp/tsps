@@ -134,11 +134,11 @@ test('perfect reward context only belongs to dead current boss and its owner',t=
   const copied={};F.context({player:h.p,npc:{__dukeSucellusFight:h.fight,getHitpoints:()=>0},context:copied});assert.deepEqual(copied,{});
   h.fight.perfect=false;F.context({player:h.p,npc:s.boss,context});assert.equal(context.perfectKill,false);
 });
-test('kill time runs from waking to the kill count message and reconciles existing generic kill counts',t=>{
+test('kill time runs from waking to the kill count message and adds to the existing kill count',t=>{
   const h=H.harness(t);let total=41;
   h.api.onCustomEvent('combat-achievements:count',e=>{if(e.monster==='Duke Sucellus')e.total=total;});
   const s=h.enter();s.fight.wake();s.fight.nextAttack=Infinity;h.step(3);s.fight.fell();
-  total=42;h.step(4);s.fight.won(h.p);
+  h.step(4);s.fight.won(h.p); // counted by event: the death itself adds nothing
   assert.equal(h.p.getAttribute(h.C.KILLS),42);
   assert.equal(h.p.getAttribute(h.C.BEST),7);
   assert.ok(h.messages.includes('Fight duration: <col=ff0000>0:04.20</col> (new personal best)'));
@@ -200,7 +200,17 @@ test("awakened: an orb at the gate, three poisons to wake 1,697 hitpoints, its o
   h.step(3);
   assert.ok(fight.orb,'the orb crosses below 32%');
   assert.ok(fight.pools.size>0);
+  assert.ok([...fight.pools.values()].every(pool=>pool.loc.getId()===30032),'acid pool locs');
+  assert.ok(h.p.isPoisoned(),'standing in bile poisons');
+  assert.equal(fight.orb.y,6451,'the row he is fought from');
+  const rules=[],eligible={player:h.p,npc:s.boss,eligible:true};
+  h.api.emitCustomEvent('npc-drops:chance',{player:h.p,npc:s.boss,rules});
+  h.api.emitCustomEvent('slayer:target-eligible',eligible);
+  assert.equal(rules[0].multiplier,3);
+  assert.equal(eligible.eligible,false);
   fight.fell();fight.won(h.p);
+  assert.ok(h.messages.some(line=>line.startsWith('Fight duration:')),'its own duration line');
+  assert.ok(h.packets.some(([name,id,value])=>name==='sendConfig'&&id===3974&&value===1));
   assert.equal(h.p.getAttribute('duke-sucellus:awakened-kills'),1);
   assert.equal(h.p.getAttribute('duke-sucellus:kills')??0,0);
   assert.deepEqual(done,['Duke Sucellus Sleeper']);

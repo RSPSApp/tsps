@@ -101,7 +101,7 @@ function clear(fight) {
         fight.session.removePassive(npc);
     }
 }
-const BILE_LINE = "Duke Sucellus covers you in bile. It slowly drips off your body and onto the floor.";
+const BILE_LINE = "<col=e00a19>Duke Sucellus covers you in bile. It slowly drips off your body and onto the floor.</col>";
 /** Awakened: the player drips pools for `bileTicks`. */
 function bile(fight) {
   fight.bileUntil = fight.session.tick + fight.stats.bileTicks;
@@ -116,14 +116,17 @@ function awakened(fight) {
   const s = fight.session, stats = fight.stats;
   const here = Common.source(s, s.player.getLocation());
   const key = here.join(",");
-  for (const [tile, until] of fight.pools)
-    if (s.tick >= until)
-      fight.pools.delete(tile);
-  if (fight.pools.has(key))
-    Common.hurt(fight, 12, { min: 9 });
+  for (const [tile, pool] of fight.pools)
+    if (s.tick >= pool.until)
+      removePool(fight, tile);
+  if (fight.pools.has(key)) {
+    Common.hurt(fight, 12, { min: 9, mask: Common.core.HitMask.GREEN });
+    // Poisons from 2 damage unless immune (Wiki; rsprox 1000277).
+    Common.core.CombatFactory.poisonEntity(s.player, stats.poisonSeverity);
+  }
   if (s.tick < fight.bileUntil) {
-    fight.pools.set(key, s.tick + stats.bileTicks);
-    Common.graphic(s, Common.data.graphics.gasIdle, here);
+    const loc = fight.pools.get(key)?.loc ?? s.place(stats.poolLoc, here);
+    fight.pools.set(key, { until: s.tick + stats.bileTicks, loc });
   }
   if (fight.orb) {
     const orb = fight.orb;
@@ -143,9 +146,7 @@ function awakened(fight) {
   }
   if (fight.boss.getHitpoints() > stats.hitpoints * 0.32 || s.tick < fight.nextOrb)
     return;
-  const { vents, site } = Common.data;
-  const columns = vents.map(([x]) => x);
-  const west = Math.min(...columns), east = Math.max(...columns), y = site.boss[1] - 2;
+  const [west, east] = stats.orbColumns, y = stats.orbRow;
   const step = Common.random(1) === 0 ? 1 : -1;
   const x = step === 1 ? west : east;
   const npc = s.spawnPassive(stats.orbNpc, [x, y], 0);
@@ -160,9 +161,14 @@ function clearOrb(fight) {
   fight.session.removePassive(fight.orb.npc);
   fight.orb = null;
 }
+function removePool(fight, tile) {
+  Common.core.ObjectManager.deregister(fight.pools.get(tile).loc, true);
+  fight.pools.delete(tile);
+}
 function clearAwakened(fight) {
   clearOrb(fight);
-  fight.pools.clear();
+  for (const tile of [...fight.pools.keys()])
+    removePool(fight, tile);
   fight.bileUntil = 0;
 }
 module.exports = { gas, eye, ice, preparation, clear, bile, awakened, clearAwakened };

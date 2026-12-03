@@ -324,6 +324,7 @@ function disconnect({ player }) {
   Common.sessionOf(player)?.end();
 }
 function login({ player }) {
+  player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
   if (!player.getAttribute(Common.INSIDE) || Common.sessionOf(player))
     return;
   player.setAttribute(Common.INSIDE, false);
@@ -352,6 +353,7 @@ function attach(api) {
   api.persistAttribute(Common.KILLS, 0);
   api.persistAttribute(Common.AWAKENED_KILLS, 0);
   api.persistAttribute(Common.BEST, 0);
+  api.persistAttribute(Common.AWAKENED_BEST, 0);
   api.onObjectInteraction(postquestDoor);
   api.onObjectInteraction("Gate", { Open: gate, Escape: gate, "Quick-escape": gate, Leave: gate });
   api.onObjectInteraction("Arder mushrooms", { Pick: preparationObject });

@@ -304,17 +304,19 @@ class Fight {
     this.finishedTicks = Math.max(1, Common.core.World.getProcessCycle() - this.started);
     if (this.stats.awakened)
       return this.wonAwakened();
-    const count = Math.max(this.baselineKills + 1, Common.count(this.player, Common.KILLS) + 1, Common.kills(this.player)), ticks = this.finishedTicks;
+    const ticks = this.finishedTicks;
+    // Counted by event, not by the NPC's death: an awakened kill is not one of these.
+    const own = Math.max(this.baselineKills, Common.kills(this.player)) + 1;
+    let announced = false;
+    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${kills}.`); };
+    const request = { player: this.player, monster: "Duke Sucellus", count: own, announce };
+    Common.api.emitCustomEvent('combat-achievements:kill', request);
+    const count = Number.isInteger(request.total) ? request.total : own;
+    if (!announced) announce(count);
     this.player.setAttribute(Common.KILLS, count);
     this.player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
-    sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${count}.`);
-    const previous = Common.count(this.player, Common.BEST);
-    if (!previous || ticks < previous)
-      this.player.setAttribute(Common.BEST, ticks);
+    this.duration(Common.BEST, ticks);
     Records.kill(ticks);
-    this.player.sendMessage(!previous || ticks < previous
-      ? `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col> (new personal best)`
-      : `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col>. Personal best: ${Common.formatTicks(previous)}`);
     // Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285).
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
@@ -335,11 +337,21 @@ class Fight {
     this.boss.setNpcTransformationId(Common.data.npcs.dead);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
-  /** Its own kill count and Combat Achievement; the normal count, records and timers stay put. */
+  duration(key, ticks) {
+    const previous = Common.count(this.player, key);
+    if (!previous || ticks < previous)
+      this.player.setAttribute(key, ticks);
+    this.player.sendMessage(!previous || ticks < previous
+      ? `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col> (new personal best)`
+      : `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col>. Personal best: ${Common.formatTicks(previous)}`);
+  }
+  /** Its own kill count, best time and Combat Achievement; the normal count and records stay put (rsprox 1751, 1000277). */
   wonAwakened() {
     const count = Common.count(this.player, Common.AWAKENED_KILLS) + 1;
     this.player.setAttribute(Common.AWAKENED_KILLS, count);
-    sendBossKillCount(this.player, `Your Duke Sucellus (Awakened) kill count is: ${count}.`);
+    sendBossKillCount(this.player, `Your Duke Sucellus (Awakened) kill count is: <col=ff0000>${count}</col>.`);
+    this.player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
+    this.duration(Common.AWAKENED_BEST, this.finishedTicks);
     Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: 'Duke Sucellus Sleeper' });
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
@@ -400,7 +412,18 @@ function noDefaultCombat() {
     }
   };
 }
+/** Wiki, Duke Sucellus: the awakened kill rolls the tradeable unique table at 1/30, not 1/90. */
+function dropChance({ npc, rules }) {
+  if (!fightOf(npc)?.stats.awakened || !Array.isArray(rules)) return;
+  rules.push({ pattern: /^tradeable_uniques$/, multiplier: 3 });
+}
+/** Wiki: Slayer tasks (and so the helmet's boost) no longer apply to the awakened version. */
+function slayerEligible(request) {
+  if (fightOf(request?.npc)?.stats.awakened) request.eligible = false;
+}
 function attach(api) {
+  api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider(Common.data.npcs.awake, noDefaultCombat());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);

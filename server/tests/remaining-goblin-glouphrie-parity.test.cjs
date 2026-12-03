@@ -363,7 +363,7 @@ test('LOTG start requires only Another Slice of H.A.M. and Fishing Contest plus 
   assert.equal(p.varbits.get(13599), 2);
 });
 
-test('LOTG early route walks 2 -> 4 -> 6 -> 8 -> 10 through Zanik, Grubfoot and Oldak', () => {
+test('LOTG early route walks 2 -> 4 -> 6 through Zanik and Grubfoot', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
   h.quest.setStage(p, 2);
@@ -374,11 +374,7 @@ test('LOTG early route walks 2 -> 4 -> 6 -> 8 -> 10 through Zanik, Grubfoot and 
 
   h.action(p, N.ZANIK_17, '5Ck1fo');
   assert.equal(h.quest.getStage(p), 6);
-  h.choice(p, N.OLDAK, 'Can you teleport me to the temple again?');
-  assert.equal(h.quest.getStage(p), 8);
-  h.action(p, N.OLDAK, '8mebE2');
-  assert.equal(h.quest.getStage(p), 10);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2617, 9797]);
+  // Oldak's free trip (8mebE2) and its arrival at stage 10: tests/land-of-the-goblins-oldak-trips.test.cjs.
   // The cave entrance (loc 2, mcannoncave) is LocTeleports' captured crawl to (2620, 9797), not this quest's.
   p.moveTo(new core.Location(2624, 3393, 0));
   assert.equal(object(h, p, 2).handled, undefined, 'the quest leaves the cave entrance to LocTeleports');

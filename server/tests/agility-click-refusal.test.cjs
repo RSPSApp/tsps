@@ -233,3 +233,30 @@ test("Stalker Den cave logout while hidden leaves a safe tile and clears the ani
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
   assert.equal(p.getCombat().isAnimationStalled(), false);
 });
+
+test("Shilo Village rocks cross both ways, tick by tick as captured (rsprox 2950 ticks 136-144, 371-377)", (t) => {
+  RegionManager.loadMapFiles(2871, 3004);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Shilo Village");
+  const cross = (id, fromY, locY, endY) => {
+    const f = actor(t, 2871, fromY, 99);
+    quest.setStage(f.p, quest.completionValue);
+    const walkRun = [], moving = [], sounds = [], stance = [];
+    let tick = 0;
+    t.mock.method(f.p, "setTemporaryMovementType", (type) => walkRun.push([tick, type]));
+    t.mock.method(f.p.getPacketSender(), "sendSoundEffect", (sound) => { sounds.push([tick, sound]); return f.p.getPacketSender(); });
+    const trace = click(f, id, 2871, locY, () => {
+      if (f.p.getForceMovement()) moving.push(tick);
+      if (f.p.getSkillAnimation() === 737) stance.push(tick);
+      tick++;
+      return f.p.getLocation().getY() === endY;
+    });
+    return { y: trace.map((at) => at[1]), moving: moving[0], sounds, walkRun, stance };
+  };
+  const north = cross(53240, 3003, 3004, 3008);
+  const south = cross(53238, 3008, 3007, 3003);
+  // North (capture 139, 141, 144): the step onto 3004, the exact move two ticks later, off to 3008 three after that.
+  assert.deepEqual(north, { y: [3003, 3004, 3004, 3004, 3004, 3004, 3008], moving: 3, sounds: [[3, 2454]], walkRun: [], stance: [] });
+  // South (capture 373, 374, 377): stance and sound, two two-tile walks, the reset and step three ticks later.
+  assert.deepEqual(south, { y: [3008, 3006, 3004, 3004, 3004, 3003], moving: undefined, sounds: [[1, 2454]],
+    walkRun: [[1, 1], [2, 1]], stance: [1, 2, 3, 4] });
+});

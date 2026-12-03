@@ -812,7 +812,7 @@ struct ActorVertexOutput {
     @location(4) v_fogAmount: f32,
     // The fade sits at the last location, clear of the extensions' (from 5 up).
     // Screen-space (noperspective) like the native rasteriser.
-    @location(13) @interpolate(linear) v_hsl: f32,
+    @location(13) @interpolate(linear, centroid) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };

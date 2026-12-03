@@ -22,7 +22,7 @@ uniform float u_worldEntityOpacity;
 #include "./includes/material.glsl";
 
 in vec4 v_color;
-in vec2 v_hslScreen;
+centroid in vec2 v_hslScreen;
 in vec2 v_texCoord;
 in vec2 v_worldUv;
 in vec3 v_worldPos;

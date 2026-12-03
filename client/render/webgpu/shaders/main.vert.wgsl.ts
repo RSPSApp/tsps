@@ -511,7 +511,7 @@ struct VertexOutput {
     @location(6) v_fogAmount: f32,
     @location(7) @interpolate(flat) v_plane: f32,
     // Screen-space (noperspective) like the native rasteriser; clear of the extensions' 8-11.
-    @location(12) @interpolate(linear) v_hsl: f32,${ext?.world.varyings ?? ""}
+    @location(12) @interpolate(linear, centroid) v_hsl: f32,${ext?.world.varyings ?? ""}
 };
 
 @vertex

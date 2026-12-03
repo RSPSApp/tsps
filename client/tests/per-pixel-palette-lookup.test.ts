@@ -24,7 +24,7 @@ for (const file of [
     "render/shaders/projectile.vert.glsl", "game/plugins/editmode/loc-placement-preview.vert.glsl",
 ]) {
     const source = read(file);
-    assert.match(source, /out vec2 v_hslScreen;/, file);
+    assert.match(source, /centroid out vec2 v_hslScreen;/, file);
     assert.match(source, /gl_Position = u_projectionMatrix \* viewPos;\n(?:\s*gl_Position\.z = [^\n]*\n)?\s*v_hslScreen = vec2\(vertex\.hsl, 1\.0\) \* gl_Position\.w;/, file);
 }
 assert.match(read("render/shaders/includes/vertex.glsl"), /return Vertex\(vec3\(x, y, z\), color, float\(hsl\),/,
@@ -33,7 +33,7 @@ assert.match(read("render/shaders/includes/vertex.glsl"), /return Vertex\(vec3\(
 // The fragment shaders look untextured faces up per pixel unless smooth banding is on.
 for (const file of ["render/shaders/main.frag.glsl", "render/shaders/player.frag.glsl"]) {
     const source = read(file);
-    assert.match(source, /in vec2 v_hslScreen;/, file);
+    assert.match(source, /centroid in vec2 v_hslScreen;/, file);
     assert.match(source, /if \(v_texId == 0u && u_smoothBanding < 0\.5\) \{[^}]*hslToRgb\(int\(v_hslScreen\.x \/ v_hslScreen\.y \+ 0\.02\), u_brightness\)/, file);
     // 117 HD patches these lines.
     assert.ok(source.includes("    float banding ="), file);
@@ -43,7 +43,7 @@ for (const file of ["render/webgpu/shaders/main.frag.wgsl.ts", "render/webgpu/sh
 }
 for (const file of ["render/webgpu/shaders/main.vert.wgsl.ts", "render/webgpu/shaders/actor.wgsl.ts"]) {
     const source = read(file);
-    assert.match(source, /@interpolate\(linear\) v_hsl: f32/, `${file}: screen-space interpolation`);
+    assert.match(source, /@interpolate\(linear, centroid\) v_hsl: f32/, `${file}: screen-space interpolation`);
     assert.match(source, /out\.v_hsl = vertex\.hsl;/, file);
     assert.match(source, /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\};/, `${file}: uniform at the end of the block`);
 }

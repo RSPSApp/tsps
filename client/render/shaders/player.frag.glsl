@@ -15,7 +15,7 @@ uniform highp isampler2D u_textureMaterials;
 #include "./includes/material.glsl";
 
 in vec4 v_color;
-in vec2 v_hslScreen;
+centroid in vec2 v_hslScreen;
 in vec2 v_texCoord;
 flat in uint v_texId;
 flat in float v_alphaCutOff;

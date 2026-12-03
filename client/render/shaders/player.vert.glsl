@@ -54,7 +54,7 @@ uniform bool u_usePlayerSlotAttribute;
 out vec4 v_color;
 // (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
 // space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
-out vec2 v_hslScreen;
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 flat out uint v_texId;
 flat out float v_alphaCutOff;

@@ -167,9 +167,21 @@ function createArea() {
 }
 
 /** Checks the tile the player ended the tick on; a trap span sets off its obstacle once. */
+/**
+ * The bats round the arena hang over ground nothing walks on, and live's wander it freely
+ * (rsprox 1735, 1738). Flagged as they come into view: spawns load region by region.
+ */
+const GIANT_BAT = 5791;
+function fly(player) {
+  for (const npc of player.getLocalNpcs?.() ?? []) {
+    if (npc.getId() === GIANT_BAT) npc.setFlag("movement:flying");
+  }
+}
+
 function processPlayer(mobile) {
   if (!mobile.isPlayer()) return;
   const player = mobile.getAsPlayer();
+  fly(player);
   const at = player.getLocation();
   const key = Shared.tileKey(at.getX(), at.getY());
   const state = Shared.stateOf(player);

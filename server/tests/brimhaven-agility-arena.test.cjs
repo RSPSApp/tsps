@@ -566,3 +566,19 @@ test("a Climbing rope on the lower floor takes a player who fell through a plank
   assert.equal(plugin._test.climbRope({ player: away, object: rope(2805, 9591, 0), objectId: 3576 }), false);
   assert.deepEqual([away.x, away.y, away.z], [3200, 3200, 0]);
 });
+
+test("the arena's giant bats fly: stuck over the void until a player's tick sees them (rsprox 1735, 1738)", () => {
+  const core = PluginManager.getCoreApi();
+  core.RegionManager.loadMapFiles(2801, 9593);
+  const bat = core.NPC.create(5791, new Location(2801, 9593, 3));
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const can = () => steps.filter(([x, y]) => bat.getMovementQueue().canWalk(x, y)).length;
+  assert.equal(can(), 0, "nothing walks out there");
+  const p = player();
+  p.isPlayer = () => true;
+  p.getAsPlayer = () => p;
+  p.getLocalNpcs = () => [bat];
+  processPlayer(p);
+  assert.equal(can(), 4);
+  assert.ok(bat.getMovementQueue().canWalkTo(new Location(2802, 9593, 3)));
+});

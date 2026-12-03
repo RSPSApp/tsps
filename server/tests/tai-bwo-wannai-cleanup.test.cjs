@@ -193,8 +193,11 @@ test('a miss gives 1 XP and leaves the jungle', (t) => {
 test('cut to the ground: stage 5 ends the hack with the message, and the jungle grows back 149 ticks after its last change', (t) => {
   const p = villager(t);
   mockRandom(t, () => 0);
+  const emit = t.mock.method(Common.api, 'emitCustomEvent');
   click(p, DENSE, 'Hack');
   tick(9 * 3 + 7);
+  assert.deepEqual(emit.mock.calls.map((call) => call.arguments).filter(([name]) => name === 'tai-bwo-wannai-cleanup:jungle-cleared')
+    .map(([, { jungle }]) => jungle), ['dense'], 'the league deed');
   assert.equal(locAt(DENSE), loc('tai_bwo_jungle_vegetation_hard_5'));
   assert.equal(Jungle._sessions.has(p), false);
   tick(3);

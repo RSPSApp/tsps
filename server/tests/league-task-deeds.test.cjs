@@ -3738,7 +3738,8 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   const f = pactsCharacter(t);
   const inventory = f.player.getInventory();
   const useOn = (itemId, objectId) => {
-    const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object: { getId: () => objectId }, handled: false };
+    const object = { getId: () => objectId, getDefinition: () => core.CacheDefinitions.getObject(objectId) };
+    const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object, objectId, handled: false };
     PM.emitItemOnObject(event);
   };
   inventory.adds(1635, 1);
@@ -3759,7 +3760,19 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(!done(f, "fully-clear-a-dense-jungle"));
   jungle("dense");
   assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
-  PM.emitCustomEvent("shop:purchase", { player: f.player, shopId: 1265, itemId: 619, amount: 1 });
+  f.player.getInventory().adds(995, 100);
+  const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+  PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  for (let i = 0; i < 20 && f.player.getInventory().getAmount(619) === 0; i++) {
+    const options = prompt.getPending(f.player)?.options;
+    const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+    if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+    else manager.advance();
+  }
+  assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
+  assert.equal(f.player.getInventory().getAmount(995), 65);
   assert.ok(done(f, "sleep-in-paramaya-inn"));
   PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
   assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");

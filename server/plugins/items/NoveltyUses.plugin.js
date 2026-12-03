@@ -4,16 +4,12 @@
  *   darkness it lifts in Zamorak's Fortress is not drawn here, so only the flag is kept.
  * - A gold ring used on the Volcanic Forge is lost ("My Precious!!! NOOOOO!!!", Wiki: Gold ring;
  *   the punching goblin is not spawned).
- * - A herring used on the Grand Tree's doors: "It can't be done." (Wiki: Grand Tree).
+ * - A herring used on the Grand Tree's doors: "It can't be done!" (Wiki: Grand Tree).
  * - Purple sweets used on a ghast are eaten by it (ours: the Wiki gives no line).
  * Each emits "novelty:used" { player, use }.
  */
-const LIGHT = 13256;
+const LIGHT = 13256; // Saradomin's light
 const LIGHT_ATTRIBUTE = "saradomins-light:consumed";
-const GOLD_RING = 1635;
-const FORGE_LOC = "wilderness_volcanoforge";
-const HERRINGS = [345, 347];
-const GRAND_TREE_DOORS = [1967, 1968];
 const PURPLE_SWEETS = [4561, 10476];
 
 const ASK = "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and "
@@ -45,20 +41,18 @@ function consumeLight({ player }) {
   return true;
 }
 
-function onObject(event) {
-  const { player, itemId, object } = event;
-  if (event.handled) return;
-  const id = object?.getId?.();
-  if (itemId === GOLD_RING && id === core.CacheDefinitions.getLocId(FORGE_LOC)) {
-    event.handled = true;
-    player.getInventory().deleteNumber(GOLD_RING, 1);
-    player.sendMessage("My Precious!!! NOOOOO!!!");
-    used(player, "ring-destroyed");
-  } else if (HERRINGS.includes(itemId) && GRAND_TREE_DOORS.includes(id)) {
-    event.handled = true;
-    player.sendMessage("It can't be done.");
-    used(player, "herring-on-grand-tree");
-  }
+function loseRing(event) {
+  const { player, itemId } = event;
+  event.handled = true;
+  player.getInventory().deleteNumber(itemId, 1);
+  player.sendMessage("My Precious!!! NOOOOO!!!");
+  used(player, "ring-destroyed");
+}
+
+function herringOnGrandTree(event) {
+  event.handled = true;
+  event.player.sendMessage("It can't be done!");
+  used(event.player, "herring-on-grand-tree");
 }
 
 function onNpc(event) {
@@ -79,7 +73,8 @@ module.exports = {
     core = pluginApi.core;
     api.persistAttribute(LIGHT_ATTRIBUTE, false);
     api.onItemAction("Saradomin's light", { Consume: consumeLight });
-    api.onItemOnObject(onObject);
+    api.onItemOnObject("Gold ring", "Volcanic Forge", loseRing, { noted: false });
+    for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
     api.onItemOnNpc(onNpc);
   },
 };

@@ -216,7 +216,7 @@ test("after Dragon Slayer I, Ned takes four balls of wool for rope; the task lan
   // Captain Ned keeps the standard page: no hand-over he can't honour.
   player.getDialogueManager().reset();
   core.MultiChatboxPrompt.close?.(player);
-  talk(player, N.CAPTAIN_NED_2, new core.Location(3048, 3208, 1));
-  const captain = spoken(player);
+  const captain = talk(player, N.CAPTAIN_NED_2, new core.Location(3048, 3208, 1));
   assert.ok(!captain.some((line) => line.startsWith("Hello again")), captain.join("\n"));
+  assert.ok(!pending(player).options.some((option) => /How did you get back from Crandor/.test(option)), JSON.stringify(pending(player).options));
 });

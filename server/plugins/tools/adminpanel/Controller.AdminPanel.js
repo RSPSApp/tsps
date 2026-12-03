@@ -735,6 +735,13 @@ function clickBot({ player, buttonId, opId = 1 }) {
   if (!state || state.tab !== TAB.BOTS || opId !== 1) return true;
   cancelPrompt(player, state);
   const B = BotView.C, component = buttonId & 65535, config = Bots.config(state);
+  if ([B.DEPLOYMENTS, B.DEPLOYMENTS_LABEL].includes(component)) {
+    if (config.view !== "browse") return true;
+    const request = { player, handled: false };
+    api.emitCustomEvent("admin:bots-open-deployments", request);
+    if (!request.handled) tell(player, request.error ?? "Bot routines and deployment plans are unavailable.");
+    return true;
+  }
   const category = component >= B.CATEGORY_LABEL && component < B.CATEGORY_LABEL + Bots.CATEGORIES.length
     ? component - B.CATEGORY_LABEL : component - B.CATEGORY;
   if (category >= 0 && category < Bots.CATEGORIES.length) {

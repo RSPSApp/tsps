@@ -2570,7 +2570,7 @@ test("Troll Country rocks match captured message and animation timing (rsprox 3,
   assert.deepEqual(ticks[0].messages, ["You climb onto the rock...", "...and step down the other side."]);
   assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(839)), [0], "the captured sequence starts on the click tick");
   assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(RESET)), [3], "the delayed sequence is reset after the captured move");
-  assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [3], "the runner lands after three ticks");
+  assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [0], "the captured teleport lands on the click tick");
   assert.deepEqual(tileOf(player), [2909, 3686, 0]);
 });
 

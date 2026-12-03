@@ -323,7 +323,7 @@ test("scoped animated multilocs use the selected variant and render center in bo
     };
     const models: any[] = [];
     const groups: any[] = [...addLocEntities(false, loader, vars, setup.scene, models, [],
-        buffer, setup.locs, false, 4, false, undefined, undefined, profileAt)];
+        buffer, setup.locs, false, 4, false, undefined, profileAt)];
     const selectedLocations = setup.locs.map((loc, i) => [
         26261, i === 3 ? loc.entity.tileX : loc.sceneLoc.x >> 7,
         i === 3 ? loc.entity.tileY : loc.sceneLoc.y >> 7, loc.entity.level,
@@ -346,7 +346,7 @@ test("scoped animated multilocs use the selected variant and render center in bo
     locations.length = 0;
     const farModels: any[] = [];
     const farGroups = [...addLocEntities(false, loader, vars, setup.scene, farModels, [],
-        buffer, setup.locs, false, 4, true, undefined, undefined, profileAt)];
+        buffer, setup.locs, false, 4, true, undefined, profileAt)];
     assert.deepEqual(farGroups, []);
     assert.deepEqual(locations, selectedLocations, "far rest meshes keep the animated center for scope lookup");
     assert.deepEqual(farModels.map(model => model.hdFaceProfile), [-1, profile, -1, profile]);

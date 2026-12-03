@@ -307,24 +307,14 @@ function plantRoute(h, p) {
   p.inventory.adds(I.PLANT_CURE, 2);
   h.choice(p, N.BERNALD, 'I accept the deal.');
   h.itemOnObject(p, I.PLANT_CURE, 9254, 2914, 3534);
-  h.condition(p, '7O53gr', N.BERNALD);
+  flush(h);
   assert.equal(p.varbits.get(988), 2);
   h.choice(p, N.ALAIN, 'Are you sure there\'s nothing you can suggest?');
   assert.equal(p.varbits.get(988), 3);
-  p.inventory.adds(I.HAMMER, 1);
-  p.inventory.adds(I.PESTLE_AND_MORTAR, 1);
-  p.inventory.adds(I.RUNE_ESSENCE, 1);
-  h.itemOnItem(p, I.HAMMER, I.RUNE_ESSENCE);
-  h.action(p, N.ALAIN, 'TJjHns');
-  assert.equal(p.inventory.getAmount(I.RUNE_SHARDS), 1);
-  h.itemOnItem(p, I.PESTLE_AND_MORTAR, I.RUNE_SHARDS);
-  h.action(p, N.ALAIN, '1bplqz');
-  assert.equal(p.inventory.getAmount(I.RUNE_DUST), 1);
-  h.itemOnItem(p, I.RUNE_DUST, I.PLANT_CURE);
-  h.action(p, N.ALAIN, 'yUlUJi');
-  assert.equal(p.inventory.getAmount(I.PLANT_CURE_3), 1, 'strong plant cure 6468');
+  // Making the strong cure (hammer, pestle, mix) is in garden-of-tranquillity-capture.test.cjs.
+  p.inventory.adds(I.PLANT_CURE_3, 1);
   h.itemOnObject(p, I.PLANT_CURE_3, 9254, 2914, 3534);
-  h.condition(p, 'UvOYOt', N.BERNALD);
+  flush(h);
   assert.equal(p.varbits.get(988), 4);
   h.action(p, N.BERNALD, 'i06M8V');
   assert.equal(p.varbits.get(988), 5);

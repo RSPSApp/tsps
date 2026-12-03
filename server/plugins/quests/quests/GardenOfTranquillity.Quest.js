@@ -93,6 +93,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
   const createStatues = require("../garden/Statues.GardenOfTranquillity");
   const createWell = require("../garden/Well.GardenOfTranquillity");
+  const createCures = require("../garden/Cures.GardenOfTranquillity");
 
   // ==========================================================================
   // Ids
@@ -509,6 +510,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   let patches;
   let statues;
   let well;
+  let cures;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -1052,18 +1054,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // Bernald / Alain.
       case "RV6jQC": return ctx.kind !== "bernald-cure" && !wearingCharosA(player);
       case "EjzGhc": return ctx.kind !== "bernald-cure" && wearingCharosA(player);
-      case "7O53gr": return ctx.kind === "bernald-cure";
-      case "UvOYOt": return ctx.kind === "bernald-strong";
       case "FGN0NU": return vget(player, VARBIT_BERNALD) === 4 && ctx.kind !== "bernald-strong";
       case "IdCT0T": return vget(player, VARBIT_BERNALD) !== 4 && ctx.kind !== "bernald-strong";
       case "ZyMUXw": case "MjQth1": return inventory.isFull();
       case "2SAIrr": case "VsX4SB": return !inventory.isFull();
       case "XWelxT": return !hasVineSeedsAnywhere(player);
       case "-_9mwd": return hasVineSeedsAnywhere(player);
-      case "PBebcs": return ctx.kind === "alain" && ctx.craft === "pestle-essence";
-      case "Ce3SnJ": return ctx.kind === "alain" && ctx.craft === "hammer";
-      case "ixshUo": return ctx.kind === "alain" && ctx.craft === "shards";
-      case "Pgl-Rj": return ctx.kind === "alain" && ctx.craft === "dust";
 
       // Planting the palace patches.
       case "6Ke5IK": return ctx.kind === "plant" && ctx.correct === true;
@@ -1155,15 +1151,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         return;
       case "zPDfLG":
         if (vget(player, VARBIT_ALTHRIC) < 1) vset(player, VARBIT_ALTHRIC, 1);
-        return;
-      case "7O53gr":
-        if (held(player, PLANT_CURE)) player.getInventory().deleteNumber(PLANT_CURE, 1);
-        vset(player, VARBIT_BERNALD, 2);
-        return;
-      case "UvOYOt":
-        if (held(player, STRONG_PLANT_CURE)) player.getInventory().deleteNumber(STRONG_PLANT_CURE, 1);
-        vset(player, VARBIT_BERNALD, 4);
-        refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES);
         return;
       case "PZVJvu":
         if (!hasWhiteTreeShoot(player)) player.getInventory().adds(WHITE_TREE_SHOOT, 1);
@@ -1386,25 +1373,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         player.getInventory().adds(SNOWDROP_SEED, 4);
         vset(player, VARBIT_KRAGEN, 3);
         return;
-      case "TJjHns": {
-        event.handled = true;
-        const ctx = ctxOf(player);
-        const essence = ctx.essence === PURE_ESSENCE ? PURE_ESSENCE : RUNE_ESSENCE;
-        if (held(player, essence)) player.getInventory().deleteNumber(essence, 1);
-        player.getInventory().adds(RUNE_SHARDS, 1);
-        return;
-      }
-      case "1bplqz":
-        event.handled = true;
-        if (held(player, RUNE_SHARDS)) player.getInventory().deleteNumber(RUNE_SHARDS, 1);
-        player.getInventory().adds(RUNE_DUST, 1);
-        return;
-      case "yUlUJi":
-        event.handled = true;
-        if (held(player, RUNE_DUST)) player.getInventory().deleteNumber(RUNE_DUST, 1);
-        if (held(player, PLANT_CURE)) player.getInventory().deleteNumber(PLANT_CURE, 1);
-        player.getInventory().adds(STRONG_PLANT_CURE, 1);
-        return;
       case "i06M8V": case "WFJQ9O":
         event.handled = true;
         player.getInventory().adds(VINE_SEED, 4);
@@ -1592,14 +1560,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     const value = vget(player, VARBIT_BERNALD);
     if (itemId === PLANT_CURE && value === 1) {
       event.handled = true;
-      setCtx(player, { kind: "bernald-cure" });
-      startTranscript(api, player, BERNALD_NPC_ID, PAGE, "talking-to-bernald");
+      cures.treat(player, event.itemSlot ?? -1, false);
       return;
     }
     if (itemId === STRONG_PLANT_CURE && value >= 3 && value < 5) {
       event.handled = true;
-      setCtx(player, { kind: "bernald-strong" });
-      startTranscript(api, player, BERNALD_NPC_ID, PAGE, "talking-to-alain-talking-to-bernald-with-the-stronger-plant-cure");
+      cures.treat(player, event.itemSlot ?? -1, true);
     }
   }
 
@@ -1647,34 +1613,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Item on item
   // ==========================================================================
 
-  function craftPair(player, craft, essence) {
-    setCtx(player, { kind: "alain", craft, essence });
-    startTranscript(api, player, ALAIN_NPC_ID, PAGE, "talking-to-alain-making-a-stronger-plant-cure");
-  }
-
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
     const isPair = (a, b) => pair.has(a) && pair.has(b) && usedItemId !== usedWithItemId;
 
-    if (isPair(PESTLE_AND_MORTAR, RUNE_ESSENCE) || isPair(PESTLE_AND_MORTAR, PURE_ESSENCE)) {
+    if (cures.combine(event)) {
       event.handled = true;
-      craftPair(player, "pestle-essence", pair.has(PURE_ESSENCE) ? PURE_ESSENCE : RUNE_ESSENCE);
-      return;
-    }
-    if (isPair(HAMMER, RUNE_ESSENCE) || isPair(HAMMER, PURE_ESSENCE)) {
-      event.handled = true;
-      craftPair(player, "hammer", pair.has(PURE_ESSENCE) ? PURE_ESSENCE : RUNE_ESSENCE);
-      return;
-    }
-    if (isPair(PESTLE_AND_MORTAR, RUNE_SHARDS)) {
-      event.handled = true;
-      craftPair(player, "shards", null);
-      return;
-    }
-    if (isPair(RUNE_DUST, PLANT_CURE)) {
-      event.handled = true;
-      craftPair(player, "dust", null);
       return;
     }
     // Potting and watering the shoot: a spam line each, the item swapped on the same tick (recording ticks 2454, 2457).
@@ -2000,6 +1945,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   quiz = createQuiz(api, { onFinish: finishTest });
   createList(api, { isDone: listLineDone });
+  cures = createCures(api, {
+    vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
+    items: {
+      PLANT_CURE, STRONG_PLANT_CURE, VIAL: ItemIdentifiers.VIAL, RUNE_ESSENCE, PURE_ESSENCE, HAMMER, PESTLE_AND_MORTAR,
+      RUNE_SHARDS, RUNE_DUST,
+    },
+  });
   well = createWell(api, { vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },

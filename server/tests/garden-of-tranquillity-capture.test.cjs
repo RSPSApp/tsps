@@ -756,3 +756,72 @@ test('fishing the well: the catch clears varbit 966 and shows the ring in an ite
   ItemOnGroundManager.deregister(dropped);
   assert.ok(cast !== undefined);
 });
+
+/** Stage 40 beside Bernald's vines with `items`, varbit 988 at `bernald`. */
+function atVines(t, bernald, items) {
+  const f = fixture(t, [2915, 3533, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 988, bernald);
+  for (const id of items) f.p.getInventory().add(new core.Item(id, 1));
+  return f;
+}
+
+/** Uses `itemId` on the vines; returns the tick the treatment began. */
+async function treatVines(f, itemId) {
+  await f.useOnLoc(itemId, 9254, 2915, 3534);
+  let begun;
+  for (let i = 0; i < 4 && begun === undefined; i++) { f.step(); begun = f.log.find((e) => e[1] === 'anim' && e[2] === 2288)?.[0]; }
+  f.step(7);
+  return begun;
+}
+
+test('plant cure on the vines: the treat line, farming_plant_cure and its sound, 6 ticks later "no difference", the vial and 988 = 2 (ticks 3368-3374)', async (t) => {
+  const f = atVines(t, 1, [6036]);
+  const begun = await treatVines(f, 6036);
+  assert.ok(begun !== undefined);
+  assert.deepEqual(f.since(begun).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - begun, e[2]]), [
+    [0, 'You treat the diseased grapevines with plant cure ...'], [6, "... but it doesn't seem to make any difference."]]);
+  assert.deepEqual(soundsSince(f, begun), [[0, 2438, 0]]);
+  assert.deepEqual(f.varbitLog(988, begun).map(([tick, value]) => [tick - begun, value]), [[6, 2]]);
+  assert.equal(f.amount(229), 1, 'the empty vial');
+  assert.equal(f.amount(6036), 0);
+});
+
+test('the strong cure: hammer, pestle, mix, each on the click with live\'s line and sound, the result in the ingredient\'s slot (ticks 3489-3497)', async (t) => {
+  const f = atVines(t, 3, [2347, 233, 1436, 6036]);
+  const useOn = (a, b) => f.send({ type: 'inventory_use_on', slot: f.slot(a), itemId: a, target: { kind: 'inventory', slot: f.slot(b) } });
+  const essenceSlot = f.slot(1436);
+  const start = f.tick();
+  await useOn(233, 1436);
+  f.step();
+  assert.deepEqual(f.messages(start), ['The rune essence is too big to grind. You might want to break it up into shards first.'], 'Wiki');
+  let at = f.tick();
+  await useOn(2347, 1436);
+  f.step();
+  assert.equal(f.slot(6466), essenceSlot, 'shards where the essence was');
+  assert.deepEqual(f.messages(at), ['You break up the rune essence into shards.']);
+  assert.deepEqual(soundsSince(f, at).map(([, id]) => id), [2589]);
+  at = f.tick();
+  await useOn(233, 6466);
+  f.step();
+  assert.equal(f.slot(6467), essenceSlot);
+  assert.deepEqual(f.spam(at), ['You grind the rune shards into dust.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [364]);
+  at = f.tick();
+  await useOn(6467, 6036);
+  f.step();
+  assert.equal(f.slot(6468), essenceSlot, 'the strong cure where the dust was');
+  assert.equal(f.amount(6036), 0, 'the plant cure used');
+  assert.deepEqual(f.messages(at), ['You mix the rune dust into the plant cure.']);
+  assert.deepEqual(animsSince(f, at).map(([, id]) => id), [363]);
+  assert.deepEqual(soundsSince(f, at).map(([, id]) => id), [1127]);
+});
+
+test('strong cure on the vines: "blossom with new found life!" 6 ticks later, the vial, 988 = 4 (ticks 3618-3625)', async (t) => {
+  const f = atVines(t, 3, [6468]);
+  const begun = await treatVines(f, 6468);
+  assert.deepEqual(f.since(begun).filter((e) => e[1] === 'sendMessage').map((e) => [e[0] - begun, e[2]]), [
+    [0, 'You treat the diseased grapevines with strong plant cure ...'], [6, '... and they blossom with new found life!']]);
+  assert.deepEqual(f.varbitLog(988, begun).map(([tick, value]) => [tick - begun, value]), [[6, 4]]);
+  assert.equal(f.amount(229), 1);
+});

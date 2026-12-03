@@ -82,6 +82,7 @@ test("the first player sync starts the same scene workers before interface rende
         const renderer = {
             mapManager: maps, stats: { frameCount: 0 }, playerPosUni: new Float32Array([3079.5, 3490.5]),
             resolveEffectiveRenderDistanceTiles: () => 25,
+            syncHdMapStreamingPolicy: GameRenderer.prototype.syncHdMapStreamingPolicy,
             osrsClient: {
                 mapRadius: 1, expandedMapLoading: 0, renderDistance: 25,
                 camera: { getPosX: () => 3079.5, getPosZ: () => 3490.5 },

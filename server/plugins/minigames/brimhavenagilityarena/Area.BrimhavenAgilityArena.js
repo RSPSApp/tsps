@@ -296,7 +296,7 @@ function trapSteps(player, span, outcome, dir) {
 }
 
 /**
- * Rolls a trap and plays it. Below the obstacle's level the player is told and walks on. The
+ * Rolls a trap and plays it. Below the obstacle's level the player is told and always fails. The
  * pressure pads pay twice in a row, then nothing for eight ticks (Wiki, 2024); they still jump.
  */
 function stepTrap(player, span, previous = null) {
@@ -304,12 +304,11 @@ function stepTrap(player, span, previous = null) {
   const state = Shared.stateOf(player);
   const requirement = Shared.OBSTACLE_LEVEL[kind];
   const level = Shared.agilityLevel(player);
-  if (level < requirement) {
-    player.sendMessage(Shared.levelRefusal(requirement));
-    return null;
-  }
+  // Wiki: the level is "required to pass", so below it the trap always catches the player.
+  const underLevel = level < requirement;
+  if (underLevel) player.sendMessage(Shared.levelRefusal(requirement));
   let pays = true;
-  if (kind === "PRESSURE_PAD") {
+  if (kind === "PRESSURE_PAD" && !underLevel) {
     if (Shared.cycle.tick < state.padCooldownUntil) {
       pays = false;
     } else {
@@ -321,7 +320,7 @@ function stepTrap(player, span, previous = null) {
     }
   }
   state.lastTrap = kind;
-  const outcome = rollTrap(kind, level) ? "pass" : "fail";
+  const outcome = !underLevel && rollTrap(kind, level) ? "pass" : "fail";
   const at = player.getLocation();
   const dir = heading(span, { x: at.getX(), y: at.getY() }, previous);
   const core = Shared.core();

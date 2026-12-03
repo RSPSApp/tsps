@@ -286,6 +286,7 @@ test("floor spikes jump the whole span for 24 XP once, never fail at 50+ and ref
   settle();
   assert.equal(low.xp, 0);
   assert.ok(low.messages.some((message) => message.includes("at least 20")));
+  assert.deepEqual([low.hits.length, low.x, low.y], [1, 2772, 9550], "under level: hurt and thrown back");
 
   const unlucky = player({ agility: 30, hitpoints: 99, x: 2772, y: 9551 });
   setRandom(() => 0.99);
@@ -321,6 +322,8 @@ test("spinning blades need 40 Agility, use their own chart and knock a miss back
   const low = player({ agility: 30, x: 2783, y: 9573 });
   stepTrap(low, trapSpanAt(2783, 9573), { x: 2783, y: 9572 });
   assert.ok(low.messages.some((message) => message.includes("at least 40")));
+  settle();
+  assert.deepEqual([low.hits.length, low.xp], [1, 0]);
   assert.equal(low.xp, 0);
 
   // rsprox 4308 2173-2175: 1114 back to 9572, the message, then the hit.

@@ -23,7 +23,9 @@
  *                                     `ticks: 0` starts the move and leaves landing to a `tele`;
  *                                     `from` starts it on another tile than the player's
  *                                     (the Varrock broken fence's move starts on the fence line)
- *   { tele: [x, y, z?] }              place the player on a tile (plane changes)
+ *   { tele: [x, y, z?], preserveForceMovement?: true }
+ *                                     place the player on a tile (plane changes); retain an exact
+ *                                     move that started on this tick when the capture teleports on landing
  *   { wait: ticks }                   continue after this many ticks
  *   { face: [x, y] } | { faceDir: "north" | ... }
  *   { hit: n | [min, max] | { percent, plus, max? } }
@@ -317,7 +319,7 @@ function createObstacleTask(Task) {
         player.setForceMovement(null);
         player.moveTo(toLocation(player, step.land));
       } else if (step.tele) {
-        player.setForceMovement(null);
+        if (!step.preserveForceMovement) player.setForceMovement(null);
         player.moveTo(toLocation(player, step.tele));
       } else if (step.face) {
         player.setPositionToFace(toLocation(player, step.face));

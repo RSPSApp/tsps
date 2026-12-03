@@ -3897,6 +3897,39 @@ test("statues of Ates (the pendant's activation) and Prifddinas bells count dist
   assert.ok(done(f, "trade-with-bardur"));
 });
 
+test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
+  core.RegionManager.loadMapFiles(1437, 10094);
+  core.RegionManager.loadMapFiles(1458, 10075);
+  const f = pactsCharacter(t, [1437, 10094, 0], [20]);
+  const ride = async (x, y, z) => {
+    f.player.moveTo(new core.Location(x, y, z));
+    f.player.needsPlacement = false;
+    await send(f, { type: "object_option", id: 30258, x, y, clickType: 1 }, 6);
+  };
+  await ride(1437, 10094, 2);
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()} ${f.messages}`);
+  assert.ok(!done(f, "enter-level-3-of-the-chasm-of-fire"));
+  await ride(1458, 10075, 1);
+  assert.equal(f.player.getLocation().getZ(), 0);
+  assert.ok(done(f, "enter-level-3-of-the-chasm-of-fire"), `${f.messages}`);
+});
+
+test("a desert bandit takes offence at a god item, once", (t) => {
+  const f = pactsCharacter(t, [3170, 2980, 0], [6]);
+  const bandit = npcAt(t, f, "Bandit", 1, 0);
+  const shouts = [];
+  t.mock.method(bandit, "forceChat", (line) => shouts.push(line));
+  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE,
+    getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getHits: () => [] } });
+  hit();
+  assert.deepEqual(shouts, [], "no god item, no offence");
+  f.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(item("Holy symbol")));
+  hit();
+  hit();
+  assert.deepEqual(shouts, ["Time to die, Saradominist filth!"]);
+  assert.ok(done(f, "offend-some-bandits"), `${f.messages}`);
+});
+
 test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", async (t) => {
   const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
   core.RegionManager.loadMapFiles(2611, 3394);

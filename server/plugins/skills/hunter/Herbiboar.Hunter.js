@@ -148,6 +148,7 @@ function harvest({ player, npc }) {
     if (hunts.get(player) !== hunt || !C.requireLevel(player, 31, H.core.Skill.HERBLORE) || !harvestInto(player, hunt.rewards)) return;
     player.getSkillManager().addExperiences(H.core.Skill.HERBLORE, (hunt.rewards.length - 1) * 25);
     H.api.emitCustomEvent("hunter:success", { player, skill: H.core.Skill.HUNTER, method: "herbiboar", npcId: H.core.NpcIdentifiers.HERBIBOAR, petChance: 6500, xp: 0 });
+    for (const [itemId] of hunt.rewards) H.api.emitCustomEvent("hunter:herbiboar-herb", { player, itemId });
     const count = Number(player.getAttribute(COUNT_ATTRIBUTE) ?? 0) + 1;
     player.setAttribute(COUNT_ATTRIBUTE, count);
     player.getPacketSender().sendSound(HARVEST_SOUND, 1, 0);

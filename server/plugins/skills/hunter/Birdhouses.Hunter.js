@@ -81,6 +81,8 @@ function place(player, object, tier) {
   pickup(player);
   state[object.getId()] = { tier: tier.index, seeds: 0, filled: 0 };
   sync({ player });
+  // `birdhouse:placed` { player, itemId }: the birdhouse item set up (a league's "Set up a Yew Bird House").
+  H.api.emitCustomEvent("birdhouse:placed", { player, itemId: tier.item });
 }
 
 function seedValue(itemId) {
@@ -309,6 +311,8 @@ function collect(event, destroy = false, rebuild = false) {
     xp(player, hunterXp, "birdhouse");
     const feathers = items.find(([id]) => id === H.core.ItemIdentifiers.FEATHER)[1];
     player.sendMessage(`You dismantle and discard the trap, retrieving ${nests(items)}, ${BIRDS} dead birds, ${feathers} feathers and ${hunterXp} Hunter XP.`);
+    // `birdhouse:emptied` { player }: a filled birdhouse dismantled for its catch (a league's "Dismantle 20 Filled Bird Houses"), not the empty one's destroy above.
+    H.api.emitCustomEvent("birdhouse:emptied", { player });
     if (rebuild) makeAndPlace(player, object, 2, held);
   });
   return true;

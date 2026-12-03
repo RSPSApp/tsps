@@ -28,7 +28,7 @@ export function syncSceneryDetail<T extends MapSquare>(renderer: GameRenderer<T>
     // Approaching squares must upgrade before optional memory-saving downgrades.
     const maps = [...renderer.mapManager.mapSquares.entries()].sort((a, b) => Number(!!b[1].farOnly) - Number(!!a[1].farOnly));
     for (const [id, map] of maps) {
-        if (renderer.mapManager.worldEntityMapIds.has(id)) continue;
+        if (renderer.mapManager.worldEntityMapIds.has(id) || renderer.mapManager.isRetainedSceneryMap(id)) continue;
         const expected = sceneryBuildOptions(renderer.osrsClient, map.mapX, map.mapY).farOnly;
         if (!!map.farOnly === expected) { state.requested.delete(id); continue; }
         // Leave a full square detailed for one more square of travel to avoid boundary churn.

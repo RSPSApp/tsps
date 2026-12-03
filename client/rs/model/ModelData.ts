@@ -14,7 +14,6 @@ export class ModelData extends Entity {
 
     private static mergedNormalsModel0Cache: Int32Array = new Int32Array(10000);
     private static mergedNormalsModel1Cache: Int32Array = new Int32Array(10000);
-    private static readonly MERGE_NORMAL_Y_TOLERANCE = 2;
 
     version: number;
 
@@ -165,7 +164,7 @@ export class ModelData extends Entity {
             model0.minX - offsetX > model1.maxX ||
             model0.maxZ - offsetZ < model1.minZ ||
             model0.minZ - offsetZ > model1.maxZ ||
-            model0.minY - offsetY > model1.minHeight + ModelData.MERGE_NORMAL_Y_TOLERANCE
+            model0.minY - offsetY > model1.minHeight
         ) {
             return;
         }
@@ -179,9 +178,8 @@ export class ModelData extends Entity {
                 if (model1.normals![v1].magnitude === 0) {
                     continue;
                 }
-                // Cache-authored wall models can differ vertically by one or two units while
-                // still sharing the same geometric boundary. Hash X/Z exactly, then apply
-                // a narrow Y tolerance when comparing candidates.
+                // Hashed on X/Z; Y is compared per candidate. All three must match exactly, as
+                // the native client compares them.
                 const key = model1.verticesX[v1] * 0x80000000 + model1.verticesZ[v1];
                 let indices = map.get(key);
                 if (!indices) {
@@ -199,7 +197,7 @@ export class ModelData extends Entity {
                 continue;
             }
             const y = verticesY0[v0] - offsetY;
-            if (y > model1.minHeight + ModelData.MERGE_NORMAL_Y_TOLERANCE) {
+            if (y > model1.minHeight) {
                 continue;
             }
             const x = model0.verticesX[v0] - offsetX;
@@ -211,8 +209,7 @@ export class ModelData extends Entity {
                 continue;
             }
 
-            // OPTIMIZATION: Hash lookup instead of nested loop. Y is checked separately
-            // so tiny cache-authored vertical offsets do not break seam merging.
+            // OPTIMIZATION: Hash lookup instead of nested loop.
             vertexMap ??= buildVertexMap();
             const matchingIndices = vertexMap.get(x * 0x80000000 + z);
             if (!matchingIndices) {
@@ -220,7 +217,7 @@ export class ModelData extends Entity {
             }
 
             for (const v1 of matchingIndices) {
-                if (Math.abs(y - verticesY1[v1]) > ModelData.MERGE_NORMAL_Y_TOLERANCE) {
+                if (y !== verticesY1[v1]) {
                     continue;
                 }
 

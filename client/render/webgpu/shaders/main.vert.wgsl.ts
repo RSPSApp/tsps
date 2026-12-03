@@ -156,6 +156,7 @@ const GROUND_SNAP_RANGE: f32 = 4.0;
 const GROUND_SNAP_LIFT: f32 = 1.0;
 const CONTOUR_GROUND_VERTEX: f32 = 1.0;
 const CONTOUR_GROUND_NONE: f32 = 2.0;
+const CONTOUR_GROUND_TERRAIN: f32 = 3.0;
 const FOG_CORNER_ROUNDING: f32 = 0.0;
 
 const MATERIAL_FLAG_WATER: i32 = 1;
@@ -445,7 +446,8 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     // Actor override first, then scene override, then hslToRgb (OSRS order).
     // Textured faces are never overridden natively, and one override applies, not both.
     let texturedLight = hsl & 0x7F;
-    let sceneOverride = scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
+    // A negative actor amount marks terrain, which the native client draws without any override.
+    let sceneOverride = actorHslOverride.w >= 0.0 && scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
     if (sceneOverride) {
         hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
     } else {
@@ -521,12 +523,16 @@ fn vs_main(
 ) -> VertexOutput {
     let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
 
+    let modelInfo = decodeModelInfo(offset, instance_index);
+
+    // Terrain takes no colour override (the negative amount tells decodeVertex so).
+    let overrideAmount = select(0.0, -1.0, modelInfo.contourGround == CONTOUR_GROUND_TERRAIN);
     let vertex = decodeVertex(
         a_vertex.x,
         a_vertex.y,
         a_vertex.z,
         scene.u_brightness,
-        vec4<f32>(-1.0, -1.0, -1.0, 0.0),
+        vec4<f32>(-1.0, -1.0, -1.0, overrideAmount),
     );
 
     var out: VertexOutput;
@@ -546,8 +552,6 @@ fn vs_main(
     }
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = material.alphaCutOff;
-
-    let modelInfo = decodeModelInfo(offset, instance_index);
 
     // Roof culling: use planeCullLevel for culling decision, not plane
     // planeCullLevel accounts for force-level-0 flags and bridge adjustments

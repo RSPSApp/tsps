@@ -9,6 +9,7 @@
 #define GROUND_SNAP_LIFT 1.0
 #define CONTOUR_GROUND_VERTEX 1.0
 #define CONTOUR_GROUND_NONE 2.0
+#define CONTOUR_GROUND_TERRAIN 3.0
 #define FOG_CORNER_ROUNDING 0.0
 
 precision highp float;
@@ -86,7 +87,11 @@ ModelInfo decodeModelInfo(int offset) {
 void main() {
     int offset = int(texelFetch(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId() + u_drawIdOffset), 0).r);
 
-    Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, vec4(-1, -1, -1, 0));
+    ModelInfo modelInfo = decodeModelInfo(offset);
+
+    // Terrain takes no colour override (the negative amount tells decodeVertex so).
+    float overrideAmount = modelInfo.contourGround == CONTOUR_GROUND_TERRAIN ? -1.0 : 0.0;
+    Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, vec4(-1, -1, -1, overrideAmount));
 
     v_color = vertex.color;
 
@@ -101,7 +106,6 @@ void main() {
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 
-    ModelInfo modelInfo = decodeModelInfo(offset);
 
     // Roof culling: use planeCullLevel for culling decision, not plane
     // planeCullLevel accounts for force-level-0 flags and bridge adjustments

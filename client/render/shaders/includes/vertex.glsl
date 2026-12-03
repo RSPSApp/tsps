@@ -55,7 +55,8 @@ Vertex decodeVertex(uint v0, uint v1, uint v2, float brightness, vec4 actorHslOv
 
     // One override applies, not both: the scene's (RasterizerClip.colorOverride) when it has
     // one, else the actor's own (poison/freeze/venom tint).
-    bool sceneOverride = u_sceneHslOverride.w > 0.0 && u_sceneHslOverride.w <= 127.0;
+    // A negative actor amount marks terrain, which the native client draws without any override.
+    bool sceneOverride = actorHslOverride.w >= 0.0 && u_sceneHslOverride.w > 0.0 && u_sceneHslOverride.w <= 127.0;
     hsl = applyHslOverride(hsl, sceneOverride ? u_sceneHslOverride : actorHslOverride);
 
     float z = float(int((v2 >> 17u) & 0x7FFFu) - 0x4000);

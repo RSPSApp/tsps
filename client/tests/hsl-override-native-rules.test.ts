@@ -66,4 +66,13 @@ for (const file of ["render/webgpu/shaders/main.vert.wgsl.ts", "render/webgpu/sh
     assert.match(source, /f32\(texturedLight\) \/ 128\.0/, file);
 }
 
+// Terrain is drawn without the scene override natively (models go through it, tiles do not).
+// The world shaders mark terrain with a negative actor amount, which switches the override off.
+assert.match(glsl, /bool sceneOverride = actorHslOverride\.w >= 0\.0 && u_sceneHslOverride\.w > 0\.0/);
+assert.match(read("render/shaders/main.vert.glsl"),
+    /overrideAmount = modelInfo\.contourGround == CONTOUR_GROUND_TERRAIN \? -1\.0 : 0\.0;\s*Vertex vertex = decodeVertex\([^;]*vec4\(-1, -1, -1, overrideAmount\)\);/);
+const worldWgsl = read("render/webgpu/shaders/main.vert.wgsl.ts");
+assert.match(worldWgsl, /let sceneOverride = actorHslOverride\.w >= 0\.0 && scene\.u_sceneHslOverride\.w > 0\.0/);
+assert.match(worldWgsl, /overrideAmount = select\(0\.0, -1\.0, modelInfo\.contourGround == CONTOUR_GROUND_TERRAIN\);/);
+
 console.log("hsl-override-native-rules: ok");

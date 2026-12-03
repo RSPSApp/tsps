@@ -3506,11 +3506,11 @@ test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twis
     f.player.setAttribute("league:type", type);
     const applied = (kit, result) => PM.emitCustomEvent("ornament-kits:applied", { player: f.player, kit, result });
     applied("Holy ornament kit", 25734); // the Ghrazi rapier
-    applied("Sanguine ornament kit", 25741); // the Justiciar
+    applied("Holy ornament kit", 25731); // the Sanguinesti staff
     assert.ok(!done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && !done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), "not the scythe");
     if (type !== 6) {
-      applied("Holy ornament kit", 25736);
-      applied("Sanguine ornament kit", 25739);
+      applied("Holy ornament kit", 25738); // uncharged
+      applied("Sanguine ornament kit", 25741); // onto the uncharged scythe
       assert.ok(done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), `league ${type}`);
     }
     assert.ok(!done(f, "recolour-a-piece-of-the-ancestral-robes"));

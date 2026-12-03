@@ -194,7 +194,10 @@ test('Redeem: 200 XP a ticket up to 10, then 210, 220 and 230 (Wiki); the record
   op(p, 'Redeem');
   assert.equal(p.messages.at(-1), 'You redeem 1 Wilderness agility ticket and have been awarded 200 Agility XP!');
   p.inv.add(new core.Item(TICKET, 3));
+  const redeemed = [];
+  hooks.events['agility-dispenser:tickets-redeemed'] = (event) => redeemed.push(event.count);
   op(p, 'Redeem');
+  assert.deepEqual(redeemed, [3], 'the league task counts the tickets of one trade');
   assert.equal(p.messages.at(-1), 'You redeem 3 Wilderness agility tickets and have been awarded 600 Agility XP!');
   assert.deepEqual(p.xp, [200, 600]);
   assert.deepEqual(p.sounds, [2655, 2655]);

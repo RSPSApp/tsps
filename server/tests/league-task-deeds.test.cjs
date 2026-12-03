@@ -3663,6 +3663,25 @@ test("near a loc: Sit by Outer Fortis' stolen cabbage (RSProx 237/1098 tick 1564
   assert.ok(done(f, "sit-near-a-stolen-cabbage"), `sat beside it: ${f.messages}`);
 });
 
+test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const applied = (kit, result) => PM.emitCustomEvent("ornament-kits:applied", { player: f.player, kit, result });
+    applied("Holy ornament kit", 25734); // the Ghrazi rapier
+    applied("Holy ornament kit", 25731); // the Sanguinesti staff
+    assert.ok(!done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && !done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), "not the scythe");
+    if (type !== 6) {
+      applied("Holy ornament kit", 25738); // uncharged
+      applied("Sanguine ornament kit", 25741); // onto the uncharged scythe
+      assert.ok(done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), `league ${type}`);
+    }
+    assert.ok(!done(f, "recolour-a-piece-of-the-ancestral-robes"));
+    applied("Twisted ancestral colour kit", 21018);
+    assert.ok(done(f, "recolour-a-piece-of-the-ancestral-robes"), `league ${type}`);
+  }
+});
+
 test("Trailblazer Reloaded deed rows: Ket-Rak's challenges by number, STASH fills by tier, Irit and Prifddinas sweetcorn", (t) => {
   for (const type of [4, 5]) {
     const f = pactsCharacter(t);

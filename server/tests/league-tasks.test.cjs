@@ -1029,6 +1029,19 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
   }
 });
 
+test("a Slayer task assigned by a master completes 'Receive a Slayer Task' and that master's own task (Trailblazer Reloaded)", () => {
+  const slayer = character("slayerassign");
+  const assign = (master) => { for (const handler of custom["slayer:task-assigned"] ?? []) handler({ player: slayer, master, task: "Crawling hands", taskId: 1 }); };
+  assign(9); // Spria
+  const done = () => completed(slayer);
+  assert.ok(done().includes("receive-a-slayer-task") && done().includes("receive-a-slayer-task-from-turael-or-spria"));
+  assert.ok(!done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(3);
+  assert.ok(done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(8);
+  assert.ok(done().includes("receive-a-konar-slayer-task") && !done().includes("receive-a-slayer-task-from-duradel"));
+});
+
 test("health checks of a grown cactus, calquat, palm, mahogany and potato cactus complete their tasks, in the place named (Trailblazer Reloaded, Raging Echoes)", () => {
   const byId = (type, id) => catalog.leagues[type].tasks.find((task) => task.id === id);
   assert.deepEqual(byId("4", "check-a-grown-cactus").trigger, { kind: "check-health", crops: ["CACTUS"], count: 1 });

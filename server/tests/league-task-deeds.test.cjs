@@ -248,6 +248,21 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1757 tick 22778-22780)", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (payload) => PM.emitCustomEvent("npc-dialogue:line", { player: f.player, step: { player: f.player }, ...payload });
+  emit({ npcId: 2923, text: "You! Get to work!" });
+  emit({ npcId: 1, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "another line, another NPC");
+  const smithing = (level) => f.player.getSkillManager().setMaxLevel(core.Skill.SMITHING, level);
+  smithing(59);
+  emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "the line plays below 60 too");
+  smithing(60);
+  emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), true);
+});
+
 test("deed: a Prifddinas lap of 1:10 or less (a 114-tick clock) completes the timed task, a slower one does not (RSProx 1149: 1:12.60 no, 1:04.80 yes)", (t) => {
   const f = pactsCharacter(t);
   const lap = (ticks, course = "prifddinas") => PM.emitCustomEvent("agility:lap", { player: f.player, course, laps: 1, count: 1, ticks });

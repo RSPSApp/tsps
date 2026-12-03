@@ -1012,6 +1012,11 @@ export abstract class Mobile extends Entity {
         return this.followedTeleportSerial;
     }
 
+    /** Updates the recorded leader teleport counter after a follower teleports with its leader. */
+    syncFollowedTeleportSerial(following: Mobile): void {
+        this.followedTeleportSerial = following.getTeleportSerial();
+    }
+
     getCombatFollowing(): Mobile | null {
         return this.getCombat().getTarget();
     }

@@ -5,8 +5,11 @@
 const ROOM = Object.freeze({ minX: 2778, maxX: 2798, minY: 4443, maxY: 4463, plane: 0 });
 const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ATTACK_PERIOD = 4;
-const FADED_TICKS = 4;
-const CRANE_TURN_TICKS = 2;
+// RSProx recording 1768: fade-in occurs 5-17 ticks after fade-out; faded steps cover 1-2 tiles.
+const MIN_GLIDE_TICKS = 5;
+const MAX_GLIDE_TICKS = 17;
+const PICKAXE_START_CYCLE = 20;
+const SOUND = Object.freeze({ summon: 1594, fadeOut: 1599, glide: 1598, fadeIn: 1601, pickaxe: 1611, crane: 1608 });
 const EXIT_TIMEOUT = 1000;
 const key = at => `${at.getX()},${at.getY()}`;
 const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -32,6 +35,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     attack: id('getSeqId', 'ghost_update_tendrill_attack'),
     summon: id('getSeqId', 'ghost_update_tendrill_summoning'),
     fadeOut: id('getSeqId', 'bossghost_fade_out'),
+    fadeIn: id('getSeqId', 'bossghost_fade_in'),
+    pickaxeSummon: id('getSpotanimId', 'pickaxe_summon_effect_spotanim'),
     craneAttack: id('getSeqId', 'mining_crane_attack'),
     cartTravel: id('getSeqId', 'hauntedmine_cart_travel'),
     pickaxe: id('getSpotanimId', 'pickaxe_travel_spotanim'),
@@ -156,7 +161,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     resetMachinery();
   }
 
-  function start(player, npc, { introTicks = 10 } = {}) {
+  function start(player, npc, { introTicks = 3 } = {}) {
     // Replacing a stale encounter must not clear the quest's newly assigned actor.
     stop(player, { retire: false });
     loadMachinery();
@@ -230,11 +235,6 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   function stepMachinery() {
     if (machineryCycle === now()) return;
     machineryCycle = now();
-    for (const crane of cranes) {
-      if (crane.swing && !crane.swing.started && now() >= crane.swing.animateAt && crane.npc.isRegistered()) {
-        animate(crane.npc, ids.craneAttack); crane.swing.started = true;
-      }
-    }
     const fighters = [...states.values()].filter(state => active(state) && now() >= state.readyAt);
     for (const cart of carts) {
       cart.motion = null;
@@ -278,22 +278,42 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
           || key(player.getLocation()) === key(motion.to))) deal(state, 'cart', 9);
     }
     for (const hit of state.pending.filter(h => h.due <= now())) {
-      if (hit.kind !== 'crane' || hit.source.npc.isRegistered() && craneDistance(hit.source, player.getLocation()) <= 1 && craneBearing(hit.source, player.getLocation()) === hit.bearing) deal(state, hit.kind, hit.max);
+      if (hit.kind !== 'crane' || hit.source.npc.isRegistered()) deal(state, hit.kind, hit.max);
     }
     state.pending = state.pending.filter(h => h.due > now());
     let reappeared = false;
-    if (state.phase === 'faded' && now() >= state.appearAt) {
+    if (state.phase === 'fading' && now() > state.fadeAt) {
+      state.npc.setNpcTransformationId(ids.faded);
+      state.player.getPacketSender().sendSoundEffect(SOUND.glide);
+      state.phase = 'faded';
+    }
+    if (state.phase === 'faded') {
+      // Replay small per-tick displacements through scenery, rather than one long exactMove.
+      const ticksLeft = Math.max(1, state.appearAt - now() + 1);
+      const steps = Math.min(2, Math.ceil(state.glidePath.length / ticksLeft));
+      let tile;
+      for (let i = 0; i < steps; i++) tile = state.glidePath.shift();
+      if (tile) state.npc.moveTo(tile);
+      if (now() >= state.appearAt && !state.glidePath.length) {
+        state.npc.getCombat().attack(player);
+        animate(state.npc, ids.fadeIn);
+        player.getPacketSender().sendSoundEffect(SOUND.fadeIn);
+        state.phase = 'appearing'; state.visibleAt = now() + 1;
+      }
+    } else if (state.phase === 'appearing' && now() >= state.visibleAt) {
       state.npc.setNpcTransformationId(-1); state.npc.setUntargetable(false);
-      animate(state.npc, c.Animation.DEFAULT_RESET_ANIMATION.getId());
       reappeared = true;
-      state.phase = 'visible'; state.npc.getCombat().attack(player);
+      state.phase = 'visible';
       state.nextFade = now() + visibleTicks(state);
     } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
-      const landing = chooseLanding(state);
+      const landing = chooseGlideLanding(state);
       if (landing) {
-        animate(state.npc, ids.fadeOut); state.npc.setNpcTransformationId(ids.faded); state.npc.setUntargetable(true);
-        state.npc.getCombat().clearInteraction(false); state.npc.exactMove(landing, { endCycles: FADED_TICKS * 30 });
-        state.phase = 'faded'; state.appearAt = now() + FADED_TICKS;
+        animate(state.npc, ids.fadeOut);
+        player.getPacketSender().sendSoundEffect(SOUND.fadeOut);
+        state.npc.setUntargetable(true); state.npc.getCombat().clearInteraction(false);
+        state.glidePath = glidePath(state.npc.getLocation(), landing);
+        state.phase = 'fading'; state.fadeAt = now();
+        state.appearAt = now() + Math.max(MIN_GLIDE_TICKS, Math.ceil(state.glidePath.length / 2));
       }
     }
     if (now() < state.nextAttack) return;
@@ -302,26 +322,63 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (crane) {
       if (crane.next <= now()) {
         const bearing = craneBearing(crane, player.getLocation());
-        crane.npc.setFaceAngle(bearing, false);
-        const animateAt = now() + CRANE_TURN_TICKS;
-        crane.next = animateAt + craneSwingTicks + 2;
-        crane.swing = { startAt: now(), animateAt, due: animateAt, bearing, started: false };
+        crane.npc.setFaceAngle(bearing, true);
+        animate(crane.npc, ids.craneAttack);
+        player.getPacketSender().sendSoundEffect(SOUND.crane);
+        crane.next = now() + craneSwingTicks + 2;
+        crane.swing = { startAt: now(), due: now() + 1, bearing };
       }
       if (crane.swing?.startAt === now() && craneBearing(crane, player.getLocation()) === crane.swing.bearing) {
-        state.pending.push({ kind: 'crane', due: crane.swing.due, bearing: crane.swing.bearing, source: crane, max: 10 });
+        // The recorded hit follows a moving player. Eligibility is committed when the swing starts.
+        state.pending.push({ kind: 'crane', due: crane.swing.due, source: crane, max: 10 });
       }
     } else if (!carts.some(cart => cart.npc.isRegistered() && cartStep(cart, player.getLocation()) !== null)) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
-      if (state.phase === 'visible' && !reappeared) animate(state.npc, kind === 'melee' ? ids.attack : ids.summon);
-      if (kind === 'pickaxe') player.getPacketSender().sendProjectile(state.npc.getLocation(), player.getLocation(), 0, 30,
-        ids.pickaxe, 40, 20, player, 0, 16, 0, state.npc);
-      state.pending.push({ kind, due: now() + 1, max: kind === 'melee' ? 8 : 15 });
+      if (kind === 'pickaxe') {
+        if (state.phase === 'visible' && !reappeared) {
+          animate(state.npc, ids.summon);
+          player.getPacketSender().sendSoundEffect(SOUND.summon);
+        }
+        const target = player.getLocation().clone();
+        const tiles = reachable(player).filter(at => distance(at, target) >= 4 && distance(at, target) <= 12
+          && !at.equals(state.npc.getLocation()));
+        const source = tiles.length ? tiles[Math.floor(Math.random() * tiles.length)] : target;
+        // 20-cycle launch delay is captured; distance tuning remains an explicit estimate.
+        const endCycle = PICKAXE_START_CYCLE + 4 * Math.max(1, distance(source, target));
+        const sender = player.getPacketSender();
+        sender.sendGlobalGraphic(c.Graphic.atHeight(ids.pickaxeSummon, 50), source);
+        sender.sendProjectile(source, target, 0, endCycle, ids.pickaxe, 40, 20, player, PICKAXE_START_CYCLE, 16, 0);
+        sender.sendSoundEffect(SOUND.pickaxe);
+        state.pending.push({ kind, due: now() + Math.ceil(endCycle / 30), max: 15 });
+      } else {
+        if (state.phase === 'visible' && !reappeared) animate(state.npc, ids.attack);
+        state.pending.push({ kind, due: now() + 1, max: 8 });
+      }
     }
   }
 
+  function glidePath(from, to) {
+    const path = [];
+    let x = from.getX(), y = from.getY();
+    // Collision is intentionally ignored only while intangible. Landing remains walkable.
+    while (x !== to.getX()) { x += Math.sign(to.getX() - x); path.push(new c.Location(x, y, ROOM.plane)); }
+    while (y !== to.getY()) { y += Math.sign(to.getY() - y); path.push(new c.Location(x, y, ROOM.plane)); }
+    return path;
+  }
+
+  function chooseGlideLanding(state) {
+    const from = state.npc.getLocation();
+    const candidates = reachable(state.player).filter(at => {
+      const length = Math.abs(at.getX() - from.getX()) + Math.abs(at.getY() - from.getY());
+      return length >= MIN_GLIDE_TICKS && length <= MAX_GLIDE_TICKS * 2
+        && !cranes.some(crane => craneDistance(crane, at) === 0);
+    });
+    return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+  }
+
   function visibleTicks(state) {
-    return 2 * Math.max(2, Math.ceil(8 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
+    return Math.max(1, Math.ceil(16 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
   }
 
   function attacked({ npc, hit }) {

@@ -79,7 +79,7 @@ let treusIndex = 2400;
 function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const real = PluginManager.getCoreApi();
-  const tasks = [], npcs = [], removed = [], retired = [], hooks = {};
+  const tasks = [], npcs = [], removed = [], retired = [], hooks = {}, animations = [], sounds = [], graphics = [];
   let cycle = 100;
   t.mock.method(real.World, 'getProcessCycle', () => cycle);
   t.mock.method(real.World, 'getNpcs', () => npcs);
@@ -87,6 +87,8 @@ function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   const actor = (id, x, y, owner = null) => {
     const n = core.NPC.create(id, new core.Location(x, y, 0));
     n.setIndex(treusIndex++); n.setRegistered(true); if(owner)n.setOwner(owner);
+    const animate = n.performAnimation.bind(n);
+    t.mock.method(n, 'performAnimation', animation => { animations.push({ npc: n, cycle, id: animation.getId() }); return animate(animation); });
     npcs.push(n); return n;
   };
   if (machinery) {
@@ -124,9 +126,11 @@ function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   }
   if (observeHits) record(p);
   t.mock.method(p.getPacketSender(),'sendProjectile',(...args)=>projectiles.push(args));
+  t.mock.method(p.getPacketSender(),'sendSoundEffect',(...args)=>sounds.push({ cycle, args }));
+  t.mock.method(p.getPacketSender(),'sendGlobalGraphic',(...args)=>graphics.push({ cycle, args }));
   function tick(advance = 1, target = p) { cycle+=advance; hooks.area.process(target); }
   t.after(()=>{hooks.shutdown();for(const n of npcs)n.setRegistered(false);p.setRegistered(false);});
-  return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,tick,cycle:()=>cycle};
+  return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,animations,sounds,graphics,tick,cycle:()=>cycle};
 }
 
 test('Treus is stationary during the introduction, then materializes on connected walkable floor', t => {
@@ -152,8 +156,8 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
   assert.equal(state.phase,'faded');assert.equal(f.boss.getNpcTransformationId(),f.encounter.ids.faded);
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
   f.hooks.hit({npc:f.boss,hit});assert.equal(hit.damage,0);
+  while (state.phase !== 'visible') f.tick();
   const landing=f.boss.getLocation().clone();
-  for(let i=0;i<4;i++)f.tick();
   assert.equal(state.phase,'visible');assert.equal(f.boss.getHitpoints(),53);assert.equal(f.boss.getNpcTransformationId(),-1);
   assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(landing)));
 });
@@ -161,7 +165,7 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
 for(const hp of [100,10])test(`Treus visibility window shortens with ${hp} HP remaining`,t=>{
   const f=treusFixture(t),s=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(hp);
   f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
-  assert.equal(s.nextFade-f.cycle(),hp===100?16:4);
+  assert.equal(s.nextFade-f.cycle(),hp===100?16:2);
 });
 
 for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged damage, missiles prayer=${prayer}`,t=>{
@@ -170,20 +174,21 @@ for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged
   t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>prayer&&id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   assert.equal(f.projectiles.length,1);assert.equal(f.projectiles[0][4],f.encounter.ids.pickaxe);
+  const delay = Math.ceil(f.projectiles[0][3] / 30);
+  f.tick(delay - 1); assert.equal(f.rolled.length, 0);
   f.tick();assert.equal(f.rolled.length,1);
   assert.equal(f.rolled[0].hit.getCombatType(),f.core.CombatType.RANGED);
   assert.equal(f.rolled[0].hit.getTotalDamage(),prayer?10:15);
 });
 
-for(const dodge of [false,true])test(`loading crane checks the player's impact position, dodge=${dodge}`,t=>{
+for(const dodge of [false,true])test(`loading crane commits its target and hits next tick even if they move, moved=${dodge}`,t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
   t.mock.method(Math,'random',()=>0.999);
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   assert.equal(f.damage.length,0,'no damage before the crane swing lands');
   assert.equal(f.projectiles.length,0,'no pickaxe attack stacked on a crane swing');
   if(dodge)f.p.setLocation(new f.core.Location(2798,4453,0));
-  f.tick();assert.equal(f.damage.length,0,'turn windup does not deal early damage');
-  f.tick(2);assert.deepEqual(f.damage.map(x=>x.damage),dodge?[]:[10]);
+  f.tick();assert.deepEqual(f.damage.map(x=>x.damage),[10], 'committed hit follows the player');
 });
 
 test('mine carts move along cache rails, damage on overlap, and stop pursuing off-track players',t=>{
@@ -254,7 +259,7 @@ test('real pickaxe impact reaches the player hit queue with reduced missiles-pra
   t.mock.method(f.core.PrayerHandler,'isActivated',(_p,id)=>id===f.core.PrayerHandler.PROTECT_FROM_MISSILES);
   const apply=f.core.CombatFactory.applyStyleDamage;
   t.mock.method(f.core.CombatFactory,'applyStyleDamage',(hit,max,options)=>{assert.equal(hit.isAccurate(),true);apply(hit,max,options);hit.setTotalDamage(15);});
-  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick();
+  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.tick(Math.ceil(f.projectiles[0][3] / 30));
   f.p.getCombat().getHitQueue().process(f.cycle());
   assert.equal(f.p.getHitpoints(),89);
 });
@@ -285,6 +290,9 @@ test('the quest summon starts the controller and only its owned boss death unloc
   for(const fn of events.get('npc-dialogue:action')??[])fn(summon);
   assert.equal(summon.handled,true);assert.equal(quest.getStage(f.p),8);
   const boss=f.npcs.at(-1);assert.ok(boss.__hauntedMineEncounter,'the real quest hook starts the encounter');
+  assert.equal(f.animations.find(a => a.npc === boss).id, f.core.CacheDefinitions.getSeqId('bossghost_summon'));
+  assert.ok(f.sounds.some(s => s.args[0] === 1595), 'recorded summon sound on spawn');
+  assert.equal(boss.__hauntedMineEncounter.readyAt - f.cycle(), 3);
   for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.player()});
   assert.equal(quest.getStage(f.p),8,'another killer cannot advance the owner quest');
   for(const fn of deaths)fn({npcId:boss.getId(),npc:boss,killer:f.p});
@@ -303,15 +311,15 @@ for (const [dx,dy,angle] of [[-1,1,512],[3,1,1536],[1,-1,0],[1,3,1024]]) {
     const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane);
     f.p.setLocation(new f.core.Location(2787+dx,4446+dy,0));
     f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-    assert.deepEqual(crane.getFaceAngle(),{angle,instant:false});
+    assert.deepEqual(crane.getFaceAngle(),{angle,instant:true});
     assert.equal(f.damage.length,0);
   });
 }
-test('moving around a crane to another adjacent side dodges the committed swing',t=>{
+test('moving around a crane does not cancel a committed swing',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   f.p.setLocation(new f.core.Location(2790,4447,0));f.tick(4);
-  assert.equal(f.damage.length,0,'opposite side is not hit by westward swing');
+  assert.equal(f.damage.length,1,'the selected player still receives the captured delayed hit');
 });
 test('a shared crane does not deal damage opposite its visible swing or invent swings during cooldown',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2786,4447,0));
@@ -329,18 +337,17 @@ test('the key remains on its configured crate rather than wandering into the enc
   assert.equal(f.hooks.area.canNpcStep(key),false);
   assert.equal(key.getLocation().toString(),'[2788, 4455, 0]');
 });
-test('crane turns first, starts its animation afterward, and damages on the swing-start tick',t=>{
-  const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane),animations=[];
-  t.mock.method(crane,'performAnimation',a=>animations.push({cycle:f.cycle(),id:a.getId()}));
+test('crane faces and swings on the same tick; sound and damage follow the recorded timeline',t=>{
+  const f=treusFixture(t),crane=f.npcs.find(n=>n.getId()===f.encounter.ids.crane);
   t.mock.method(Math,'random',()=>0.999);
   f.p.setLocation(new f.core.Location(2786,4447,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
-  assert.equal(animations.length,0,'no swing while starting to turn');
-  assert.equal(f.damage.length,0);
-  f.tick();assert.equal(animations.length,0);
-  f.tick();assert.equal(animations.length,1);assert.equal(animations[0].id,f.encounter.ids.craneAttack);
-  assert.deepEqual(f.damage.map(h=>h.damage),[10],'hit lands on the animation-start tick');
-  f.tick();assert.equal(f.damage.length,1,'no duplicate hit');
+  const swings = f.animations.filter(a => a.npc === crane && a.id === f.encounter.ids.craneAttack);
+  assert.equal(swings.length, 1); assert.equal(swings[0].cycle, f.cycle());
+  assert.ok(crane.getFaceAngle()); assert.equal(f.damage.length, 0);
+  assert.ok(f.sounds.some(s => s.args[0] === 1608 && s.cycle === f.cycle()));
+  f.tick(); assert.deepEqual(f.damage.map(h => h.damage), [10]);
+  f.tick(); assert.equal(f.damage.length, 1, 'no duplicate hit');
 });
 
 test('Treus uses one persistent combat interaction instead of sending facing tiles every tick',t=>{
@@ -355,16 +362,35 @@ test('Treus uses one persistent combat interaction instead of sending facing til
   assert.equal(f.boss.getInteractingMobile(),f.p);
   assert.equal(targets.length,1,'set the target on engagement, not every tick');
 });
-test('reappearance clears the shrinking animation without playing another shrink or summon over it',t=>{
-  const f=treusFixture(t,{machinery:false}),state=f.encounter.start(f.p,f.boss,{introTicks:0}),animations=[];
-  f.tick();f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
-  f.tick(state.nextFade-f.cycle());assert.equal(state.phase,'faded');
-  t.mock.method(f.boss,'performAnimation',a=>animations.push(a.getId()));
-  f.tick();assert.deepEqual(animations,[],'faded body must not play attack or summoning animations');
-  state.nextAttack=state.appearAt;
-  f.tick(state.appearAt-f.cycle());
-  assert.equal(state.phase,'visible');assert.equal(f.boss.getNpcTransformationId(),-1);
-  assert.deepEqual(animations,[f.core.Animation.DEFAULT_RESET_ANIMATION.getId()]);
+test('fade-out, gliding, fade-in and body restoration follow distinct recorded ticks', t => {
+  const f = treusFixture(t, { machinery: false });
+  const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  f.hooks.hit({ npc: f.boss, hit: { getAttacker: () => f.p, setTotalDamage() {} } });
+  f.tick(state.nextFade - f.cycle());
+  const fadeAt = f.cycle();
+  assert.equal(state.phase, 'fading'); assert.equal(f.boss.getNpcTransformationId(), -1);
+  assert.equal(f.animations.at(-1).id, f.encounter.ids.fadeOut);
+  assert.ok(f.sounds.some(s => s.args[0] === 1599 && s.cycle === fadeAt));
+  assert.ok(state.appearAt - fadeAt >= 5 && state.appearAt - fadeAt <= 17);
+  let from = f.boss.getLocation().clone();
+  while (state.phase !== 'appearing') {
+    f.tick();
+    const at = f.boss.getLocation();
+    const steps = Math.abs(at.getX() - from.getX()) + Math.abs(at.getY() - from.getY());
+    assert.ok(steps >= 1 && steps <= 2, `glide advances one or two tiles, got ${steps}`);
+    assert.equal(f.boss.getNpcTransformationId(), f.encounter.ids.faded);
+    assert.equal(f.hooks.area.canAttack(f.p, f.boss), false);
+    from = at.clone();
+  }
+  assert.equal(f.cycle(), state.appearAt);
+  assert.equal(f.animations.at(-1).id, f.encounter.ids.fadeIn);
+  assert.equal(f.boss.getInteractingMobile(), f.p);
+  assert.ok(f.sounds.some(s => s.args[0] === 1601 && s.cycle === f.cycle()));
+  state.nextAttack = f.cycle() + 1;
+  const priorAnimations = f.animations.length;
+  f.tick();
+  assert.equal(state.phase, 'visible'); assert.equal(f.boss.getNpcTransformationId(), -1);
+  assert.equal(f.animations.length, priorAnimations, 'attack does not overwrite fade-in at restoration');
 });
 test('real hazard damage produces a visible own-player hitsplat in the outgoing actor update',t=>{
   const f=treusFixture(t,{observeHits:false});
@@ -387,13 +413,14 @@ test('an unserved rail does not suppress the first attack before the player atta
   f.tick();assert.equal(state.engaged,false,'player has not attacked yet');
   assert.equal(f.boss.getCombat().getTarget(),f.p);
   assert.equal(f.projectiles.length,1,'Treus attacks immediately after introduction');
-  f.tick();assert.equal(f.rolled.length,1,'first attack reaches the player without retaliation');
+  f.tick(Math.ceil(f.projectiles[0][3] / 30));assert.equal(f.rolled.length,1,'first attack reaches the player without retaliation');
 });
 test('Treus reacquires his combat-facing target after fading and releases it on leaving',t=>{
   const f=treusFixture(t,{machinery:false}),state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
   f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
   f.tick(state.nextFade-f.cycle());assert.equal(f.boss.getCombat().getTarget(),null);
-  f.tick(state.appearAt-f.cycle());assert.equal(f.boss.getCombat().getTarget(),f.p);
+  while (state.phase !== 'visible') f.tick();
+  assert.equal(f.boss.getCombat().getTarget(),f.p);
   f.hooks.area.postLeave(f.p,false);assert.equal(f.boss.getCombat().getTarget(),null);
 });
 test('ordinary NPC combat processing retains the scripted target without adding a second attack',t=>{
@@ -407,4 +434,51 @@ test('ordinary NPC combat processing retains the scripted target without adding 
     assert.equal(f.boss.getInteractingMobile(),f.p);
   }
   assert.deepEqual(method.hits(f.boss,f.p),[]);
+});
+
+test('floor-summoned pickaxes have graphic, sound, no NPC source and flight-based impacts', t => {
+  const f = treusFixture(t, { machinery: false });
+  f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  const projectile = f.projectiles[0], graphic = f.graphics[0];
+  assert.equal(graphic.args[0].id, f.encounter.ids.pickaxeSummon);
+  assert.ok(graphic.args[1].equals(projectile[0]));
+  assert.equal(projectile[0].equals(f.boss.getLocation()), false);
+  assert.equal(graphic.args[0].height, 50);
+  assert.equal(projectile[8], 20); assert.equal(projectile[11], undefined, 'floor source is not attached to Treus');
+  assert.ok(projectile[3] >= 36 && projectile[3] <= 68, 'flight spans the captured two/three tick impact windows');
+  assert.ok(f.sounds.some(s => s.args[0] === 1611));
+  const expected = f.cycle() + Math.ceil(projectile[3] / 30);
+  while (f.cycle() < expected - 1) f.tick();
+  assert.equal(f.rolled.length, 0); f.tick(); assert.equal(f.rolled.length, 1);
+});
+test('default introduction accepts player attacks at tick three and hazards are active by four', t => {
+  const f = treusFixture(t, { machinery: false }); const s = f.encounter.start(f.p, f.boss);
+  f.tick(2); assert.equal(f.hooks.area.canAttack(f.p, f.boss), false);
+  f.tick(); assert.equal(f.hooks.area.canAttack(f.p, f.boss), null);
+  assert.equal(s.phase, 'visible'); assert.ok(f.projectiles.length);
+});
+
+for (const duration of [5, 17]) test(`recorded ${duration}-tick glide window keeps individual steps within two tiles`, t => {
+  const f = treusFixture(t, { machinery: false });
+  const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  f.boss.moveTo(new f.core.Location(2778, 4443, 0));
+  const length = at => Math.abs(at.getX() - 2778) + Math.abs(at.getY() - 4443);
+  const choices = f.encounter.reachable(f.p).filter(at => length(at) >= 5 && length(at) <= 34);
+  const index = choices.findIndex(at => Math.max(5, Math.ceil(length(at) / 2)) === duration);
+  assert.ok(index >= 0, 'real room has a reachable endpoint for this recorded window');
+  t.mock.method(Math, 'random', () => (index + 0.5) / choices.length);
+  f.hooks.hit({ npc: f.boss, hit: { getAttacker: () => f.p, setTotalDamage() {} } });
+  f.tick(state.nextFade - f.cycle());
+  const began = f.cycle(); assert.equal(state.appearAt - began, duration);
+  let prior = f.boss.getLocation().clone();
+  for (let i = 1; i <= duration; i++) {
+    f.tick(); const at = f.boss.getLocation();
+    const moved = Math.abs(at.getX() - prior.getX()) + Math.abs(at.getY() - prior.getY());
+    assert.ok(moved >= 1 && moved <= 2);
+    assert.equal(f.boss.getNpcTransformationId(), f.encounter.ids.faded);
+    prior = at.clone();
+  }
+  assert.equal(state.phase, 'appearing');
+  assert.equal(f.animations.filter(a => a.id === f.encounter.ids.fadeIn).at(-1).cycle, began + duration);
+  f.tick(); assert.equal(state.phase, 'visible'); assert.equal(f.boss.getNpcTransformationId(), -1);
 });

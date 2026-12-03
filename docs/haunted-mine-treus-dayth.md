@@ -3,7 +3,7 @@
 ## Scope
 
 The quest's existing key/cutscene summons the owner-only Treus at its captured spawn tile.
-A room Area drives combat after the ten-tick introduction, using the real room map and its
+A room Area drives combat after the three-tick introduction, using the real room map and its
 already-spawned loading cranes / mine carts. No generated definitions or map data are edited.
 The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchanged.
 
@@ -18,18 +18,20 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
 - Outside an active crane or cart lane, pickaxe projectiles roll Ranged damage up to 15. Protect from Missiles reduces
   the damage to two thirds (maximum 10), rather than fully blocking it. A nearby visible Treus
   sometimes uses a standard melee roll up to 8 instead.
-- An adjacent loading crane turns gradually for two ticks, then starts its swing and applies
-  up to 10 typeless damage on that same tick. Damage checks the committed eight-way attack
-  sector at impact; moving away or to another side during the windup avoids it. Shared cranes
-  cannot apply an opposite-side hit without a matching visible swing.
+- An adjacent loading crane faces and begins its swing on the same tick, plays sound 1608,
+  and applies up to 10 typeless damage on the next tick. The target is committed when the
+  swing starts: moving around the crane does not cancel that pending impact. Shared cranes
+  cannot select an opposite-side player without a matching visible swing.
 - Carts move along the straight cache-placed rail run they guard while an engaged fighter is
   on that run. Overlap deals up to 9 typeless damage per cart per tick. They do not follow off-track
   targets. Their visual position advances once per world cycle, while each owner's collision is
   checked on that owner's post-movement turn. Players without an active encounter take no damage.
 - The innocent-looking key stays on its existing crate spawn (2788,4455), with wandering and
   ordinary NPC stepping disabled by the room Area. It is reachable from beside the crate.
-- Reappearance clears the shrinking animation instead of replaying sequence 1438, which has
-  the same cached frames as the shrink sequence. Attacks cannot overwrite the faded animation.
+- Fade-out 1439 starts on T; transformation to faded form 3617 begins on T+1 with the first
+  glide step. Gliding sends one or two tiles per tick. Arrival plays fade-in 1438, sound 1601,
+  and faces the player; the body restores to 3616 on the following tick. Attacks cannot replace
+  fade-out, fade-in or the faded body's animation on those transitions.
 - Leaving the room suspends damage and clears pending impacts while preserving boss HP.
   Re-entry resumes the same fight. Logout, death, timeout and shutdown remove owned Treus,
   pending work and hints. Idle machinery returns home when no active fights remain.
@@ -49,28 +51,48 @@ Verified against `osrs-242_2026-11-03` gamevals and actual map/NPC placements:
 - `ghost_update_tendrill_attack` 5540 / `_summoning` 5545;
   `bossghost_fade_in` 1438 / `_fade_out` 1439.
 - `mining_crane_attack` 1452, `hauntedmine_cart_travel` 1453,
-  `pickaxe_travel_spotanim` 309.
+  `pickaxe_summon_effect_spotanim` 308 / `pickaxe_travel_spotanim` 309.
 - `lotr_trackstraight`, curves and point tiles come directly from the room's cache placements.
   Machinery anchors come from its registered static NPCs; no replacement actors are spawned.
-- Existing `npc-captured-animations.json` records Treus's 5545 summon, 1439 fade, 5541 block
-  and 5542 death. The quest previously used the old 1437 summon.
+- `bossghost_summon` 1437 is the initial appearance, with sound 1595. Sequence 5545 is a
+  pickaxe-summoning attack, not the initial summon.
+
+The [PR review's transcript excerpts](https://github.com/RSPSApp/tsps/pull/7216#issuecomment-7364806745)
+from [RSProx recording 1768](https://rsprox.net/download/1768) (revision 227, Leagues V) establish:
+
+- Initial summon at 5917: 1437 and sound 1595; Attack input at 5920, attacks/machinery at 5921.
+- Fade-out at 5924, faded body and first step at 5925, fade-in and sound 1601 at 5929,
+  normal body at 5930. Later fade-in windows span 17 ticks. Fade sounds are 1599/1598.
+- A floor summon graphic 308 at 5939, projectile 309 with start/end cycles 20/36 and sound
+  1611; impact at 5941. End cycle 68 at 5944 has its impact at 5947. Accordingly impacts use
+  `ceil(endCycle / 30)`, never a fixed single tick. Visible Treus uses 5545 and sound 1594.
+- Crane face and swing share a tick; its recorded impacts land on T+1. A captured moving
+  target still receives a hit, so the previous synthetic turning windup/dodge check is removed.
+
+The excerpts were supplied by the reviewer; this follow-up does not claim an independent
+complete transcription or a new live-client playtest.
 
 ## Parity limits requiring live comparison
 
 This is a functional implementation, not a claim of frame-perfect retail reproduction.
 The Wiki does not specify all clocks or probabilities. These choices are explicit estimates:
 
-- Four-tick attack opportunities, one-tick pickaxe impacts, and a 25% adjacent melee choice.
-  Crane turning takes two ticks; its hit lands at swing start. The cached 30-client-cycle
-  sequence length, including its terminal-frame boundary, sets recovery, not contact timing.
-  Crane sector geometry and contact timing were calibrated in private browser playtests.
-- Visible windows are twice `max(2, ceil(8 * currentHP / maxHP))`: 16 ticks at full health,
-  falling to a minimum of four; fading lasts four ticks. These are estimates adjusted through
-  private testing, not timings established by a retail recording.
+- Four-tick attack opportunities and a 25% adjacent melee choice remain tuning assumptions.
+  Pickaxes now originate at a reachable floor tile 4-12 tiles from the player, with graphic 308
+  at height 50 and sound 1611. Their launch delay is the recorded 20 client cycles; the
+  `20 + 4 * distance` end-cycle formula and source-selection distribution are estimates.
+- Visible windows use `max(1, ceil(16 * currentHP / maxHP))`; the exact HP-to-window formula
+  remains an estimate. Low HP permits the recording's one-tick reappearance window.
+- Faded movement uses collision-ignoring cardinal paths to reachable endpoints. Path selection
+  and its axis order are estimates. One/two-tile steps and a 5-17-tick fade-out-to-fade-in
+  window reproduce the observed bounds, not a claim that recording 1768 proves those bounds
+  for every possible fight. The normal body returns one tick after fade-in.
+- Crane target-selection range/sector and its recovery timer remain estimates. The face/swing
+  ordering, sound and next-tick impact now follow recording 1768 rather than private calibration.
 - Idle fights expire after 1,000 ticks (ten minutes). The Wiki establishes eventual reset, not its timer.
 - Carts currently guard straight runs inferred from their cache starting rail. Retail curve/branch
   selection, exact cart activation ranges and the low-HP acceleration schedule remain unpinned.
-- Exact pickaxe accuracy/range tuning and encounter sound timing need a modern capture. The
+- Exact pickaxe accuracy and the unobserved sound variants still need comparison. The
   implementation uses the existing NPC's combat stats; it does not invent or override generated stats.
 
 These limits remain open for retail capture comparison; this PR does not claim exact OSRS parity.
@@ -80,13 +102,13 @@ Private browser testing verified the encounter is playable and informed the abov
 
 `haunted-mine-terrain.test.cjs` now covers the real cache's reachable landing component, intro
 lock, fading/invulnerability/HP preservation, faster low-HP fades, projectile/prayer damage,
-crane dodging, rail-bound cart movement, multi-fighter ordering, spectator isolation, suspend /
+committed crane impacts, rail-bound cart movement, multi-fighter ordering, spectator isolation, suspend /
 resume / expiry, lifecycle cleanup, stale replacement callbacks and the real quest summon /
 death / key progression. A real hit-queue test forces a successful roll and verifies a
 protected 15-damage pickaxe attack removes 10 HP.
 
 
-Additional regressions cover stationary key behavior, gradual/directional crane swings, target
+Additional regressions cover stationary key behavior, same-tick face/swing and next-tick crane impacts, target
 retention through the engine's real combat loop, immediate attacks after the intro before the
 player retaliates, unserved rails, facing and clean reappearance. Actual hazard damage is checked
 through HitQueue and PlayerSession's outgoing own-player hitsplat. Player hitsplats were also

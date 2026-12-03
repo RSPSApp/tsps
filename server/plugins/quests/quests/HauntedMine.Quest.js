@@ -557,6 +557,8 @@ module.exports = function registerHauntedMineQuest(api) {
   // Treus Dayth and the mischievous ghost
   // ==========================================================================
 
+  const TREUS_SUMMON_SOUND = 1595; // RSProx 1768, tick 5917.
+
   function spawnTreus(player) {
     const existing = liveTreus.get(player);
     if (existing?.isRegistered?.()) return;
@@ -571,12 +573,13 @@ module.exports = function registerHauntedMineQuest(api) {
     });
     if (!treus) return;
     liveTreus.set(player, treus);
-    treus.performAnimation?.(new Animation(CacheDefinitions.getSeqId("ghost_update_tendrill_summoning")));
+    treus.performAnimation?.(new Animation(CacheDefinitions.getSeqId("bossghost_summon")));
+    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND); // RSProx 1768: summon tick.
     treusEncounter.start(player, treus);
     Scenes.camera(player, TREUS_CAMERA[0], TREUS_CAMERA[1], { rate: 0, rate2: 100 });
     Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_CLOSE[0], TREUS_CAMERA_CLOSE[1], { rate: 1, rate2: 50 }));
     Scenes.later(player, 4, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 10, () => player.getPacketSender().sendCameraReset());
+    Scenes.later(player, 4, () => player.getPacketSender().sendCameraReset());
   }
 
   function removeTreus(player) {

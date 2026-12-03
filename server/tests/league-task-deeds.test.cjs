@@ -3490,6 +3490,11 @@ test("past leagues' deed rows: Mahogany Homes contracts by tier and total, a mil
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", type);
     PM.emitCustomEvent("mahogany-homes:completed", { player: f.player, tier: "Adept", completed: 50 });
+    f.player.setAttribute("league:areas", [1, 3]); // else a locked area bounces them home
+    f.player.setLocation(new core.Location(3034, 3303, 0)); // South Falador farm
+    PM.emitCustomEvent("dairy-cow:milked", { player: f.player });
+    assert.equal(done(f, "milk-a-cow"), false, "not in Lumbridge");
+    f.player.setLocation(new core.Location(3254, 3270, 0));
     PM.emitCustomEvent("dairy-cow:milked", { player: f.player });
     for (const id of ["complete-a-mahogany-homes-adept-contract", "complete-50-mahogany-homes-contracts", "milk-a-cow"]) {
       assert.equal(done(f, id), true, `league ${type} ${id}`);

@@ -106,7 +106,8 @@ test('Quest MCP authors parallel branches, conversations and cutscenes, protects
  assert.match(installed,/Human review ready/);
  const restored=await ok('quest_restore',{projectId:id,revision:saved.revision,version:initial}),copy=await ok('quest_restore',{projectId:id,revision:restored.revision,copyName:'Copied favour'});assert.notEqual(copy.projectId,id);const json=await ok('quest_export',{projectId:id,revision:restored.revision,format:'project'}),imported=await ok('quest_import',{project:JSON.parse(fs.readFileSync(json.path,'utf8')),name:'Imported favour'});assert.notEqual(imported.projectId,id);const importedProject=(await ok('quest_inspect',{projectId:imported.projectId,view:'project'})).project;assert.notEqual(importedProject.entities[0].definitionId,project.entities[0].definitionId);
  const session=await ok('quest_playtest',{projectId:id,revision:restored.revision,operation:'start'});
- assert.match(session.gameUrl,/quest-test=temporary-quest-test/);
+ const playtest = new URLSearchParams(new URL(session.gameUrl).hash.slice(1));
+ assert.equal(playtest.get('playtest'),'temporary-quest-test');
  assert.equal(session.revision,restored.revision);
  const start=requests.find(input=>input.operation==='start');
  assert.match(start.code,/module.exports/);assert.deepEqual(start.animations,[]);

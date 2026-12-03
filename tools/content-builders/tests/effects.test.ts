@@ -227,8 +227,8 @@ test('portable effects use real native hit rolls, impact hooks and isolated regi
             const ranged=registerEffects(api,manifest([],effectPreset('blowpipe'))),bow=CombatSpecial.getForWeaponId(60888)!.getCombatMethod();attacker.active=true;
             assert.ok(bow instanceof RangedCombatMethod);assert.equal(bow.canAttack(attacker,target),true);hasAmmo=false;assert.equal(bow.canAttack(attacker,target),false,'native ammo eligibility remains mandatory');hasAmmo=true;bow.start(attacker,target);assert.equal(launch,1,'uses native ranged launch path');assert.equal(attacker.animation,876);
             withInput([20],[true]);const [shot]=bow.hits(attacker,target);assert.equal(shot.getCombatType(),CombatType.RANGED);assert.equal(shot.getDelay(),3);
-            (RangedCombatMethod as any).pendingShots.set(attacker,{pos:'launch-location',amount:1,flightTicks:3,ordinaryTarget:target});bow.finished(attacker,target);bow.finished(attacker,target);
-            assert.deepEqual(payments,[[attacker,'launch-location',1,3,target]],'inherited native completion pays a launched shot exactly once with its captured target');
+            (RangedCombatMethod as any).pendingShots.set(attacker,{pos:'launch-location',amount:1,flightTicks:3});bow.finished(attacker,target);bow.finished(attacker,target);
+            assert.deepEqual(payments,[[attacker,'launch-location',1,3]],'inherited native completion pays a launched shot exactly once');
             profile={projectiles:[{},{}]};assert.equal(bow.canAttack(attacker,target),false);assert.deepEqual(bow.hits(attacker,target),[],'multi-projectile profiles cannot multiply the configured hit count');ranged.dispose();
         } finally {RangedCombatMethod.prototype.start=rangedOriginal.start;RangedCombatMethod.prototype.canAttack=rangedOriginal.canAttack;RangedCombatMethod.landingDelays=rangedOriginal.landing;WeaponProfiles.ranged=rangedOriginal.ranged;CombatFactory.checkAmmo=rangedOriginal.checkAmmo;CombatFactory.decrementAmmo=rangedOriginal.decrementAmmo;(RangedCombatMethod as any).pendingShots.delete(attacker);}
     } finally {

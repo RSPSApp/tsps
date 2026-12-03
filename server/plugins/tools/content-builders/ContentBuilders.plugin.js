@@ -101,28 +101,27 @@ function registerCreatorTools(server, kind, registerTools) {
     registerTools(server, call, readArtifact);
 }
 function registerAnimationMcp(event) {
-    if (!localHost() || !editorEnabled('animation')) return;
+    if (!running || !editorEnabled('animation')) return;
     const contract = require(path.join(root, 'tools/content-builders/animation-mcp.cjs'));
     registerCreatorTools(event.server, 'animation', contract.registerAnimationTools);
 }
 function registerQuestMcp(event) {
-    if (!localHost() || !editorEnabled('quest')) return;
+    if (!running || !editorEnabled('quest')) return;
     const contract = require(path.join(root, 'tools/content-builders/quest-mcp.cjs'));
     registerCreatorTools(event.server, 'quest', contract.registerQuestTools);
 }
 function registerGearMcp(event) {
-    if (!localHost()) return;
+    if (!running) return;
     const contract = require(path.join(root, 'tools/content-builders/gear-mcp.cjs'));
     registerCreatorTools(event.server, 'gear', contract.registerGearTools);
 }
 function registerNpcMcp(event) {
-    if (!localHost()) return;
+    if (!running) return;
     const contract = require(path.join(root, 'tools/content-builders/npc-mcp.cjs'));
     registerCreatorTools(event.server, 'npc', contract.registerNpcTools);
 }
 function start(api) {
-    if (running) return;
-    if (!localHost() || (!cacheEditorEnabled() && process.env.AGENT_MCP !== '1')) return;
+    if (running || !cacheEditorEnabled()) return;
     running = true; failures = 0;
     if(api.core?.TransientClients){
         if(editorEnabled('quest'))try{questWorkbench=require('./QuestWorkbench.ContentBuilders')(api);}catch(error){api.log?.('Quest playtest bridge unavailable',{error:error.message});}

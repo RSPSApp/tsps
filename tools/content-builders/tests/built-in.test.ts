@@ -12,11 +12,15 @@ const {readPluginZip}=require(path.join(root,'server/plugins/tools/worldadmin/Pl
 test('the built-in Creator starts from its source tree and serves all four tools', {timeout:30000},async()=>{
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'tsps-creator-built-in-'));
     let child;
+    let stop;
     const probe=http.createServer();await new Promise<void>(r=>probe.listen(0,'127.0.0.1',r));const port=(probe.address() as any).port;await new Promise<void>(r=>probe.close(()=>r()));
     try{
         const entry = path.join(root, 'server/plugins/tools/content-builders/ContentBuilders.plugin.js');
         const projects = path.join(temp, 'projects');
         const hooks:any = {}, custom:any = {}, module = { exports: {} as any };
+        const env: Record<string, string> = {
+            AGENT_MCP: '1', WT_SLOT: String(port - 3890), CONTENT_BUILDERS_PROJECTS: projects,
+        };
         let log = '';
         const pluginRequire = name => name === 'node:child_process' ? { spawn: (exe, args, options) => {
             assert.equal(args[0], path.join(root, 'tools/content-builders/start.cjs'));
@@ -27,12 +31,23 @@ test('the built-in Creator starts from its source tree and serves all four tools
         } } : require(name);
         vm.runInNewContext(fs.readFileSync(entry, 'utf8'), {
             module, Buffer, fetch, AbortSignal, require: pluginRequire, __dirname: path.dirname(entry),
-            process: { execPath: process.execPath, env: {
-                CACHE_EDITOR_ENABLED: '1', WT_SLOT: String(port - 3890), CONTENT_BUILDERS_PROJECTS: projects,
-            } }, console, setTimeout, clearTimeout,
+            process: { execPath: process.execPath, env }, console, setTimeout, clearTimeout,
         });
         module.exports.register({onServerStartup:fn=>hooks.start=fn,onServerShutdown:fn=>hooks.stop=fn,onCustomEvent:(key,fn)=>(custom[key]??=[]).push(fn),log:()=>{}});
-        assert.equal(child,undefined,'registration only attaches hooks');hooks.start();
+        stop = hooks.stop;
+        const mcpTools = new Map();
+        const registerMcp = () => {
+            for (const register of custom['agent-mcp:register']) {
+                register({ server: { registerTool: (name, config, handler) => mcpTools.set(name, handler) } });
+            }
+        };
+        assert.equal(child,undefined,'registration only attaches hooks');
+        hooks.start();
+        assert.equal(child,undefined,'Agent MCP alone does not start the Creator service');
+        registerMcp();
+        assert.equal(mcpTools.size,0,'Creator tools require a started Creator service');
+        env.CACHE_EDITOR_ENABLED = '1';
+        hooks.start();
         const tabs={tools:[]};for(const contribute of custom['cache-editor:tools'])contribute(tabs);
         const url=`http://127.0.0.1:${port}`;let ready=false;
         for(let n=0;n<100;n++){try{if((await fetch(url+'/api/info')).ok){ready=true;break;}}catch{}if(child.exitCode!==null)break;await new Promise(r=>setTimeout(r,100));}
@@ -44,10 +59,7 @@ test('the built-in Creator starts from its source tree and serves all four tools
             assert.match(response.headers.get('content-type'), /text\/html/);
         }
         assert.equal((await fetch(url + '/api/info', { headers: { Origin: 'https://example.com' } })).status, 403);
-        const mcpTools = new Map();
-        for (const register of custom['agent-mcp:register']) {
-            register({ server: { registerTool: (name, config, handler) => mcpTools.set(name, handler) } });
-        }
+        registerMcp();
         for (const kind of ['npc', 'gear', 'animation', 'quest']) assert.ok(mcpTools.has(kind + '_edit'));
         const questGuide = await mcpTools.get('quest_guide')({ topic: 'cutscenes' });
         assert.ok(!questGuide.isError, JSON.stringify(questGuide));
@@ -90,7 +102,7 @@ test('the built-in Creator starts from its source tree and serves all four tools
         hooks.stop();
         await stopped;
     }finally{
-        if(child&&child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}
+        if(child&&child.exitCode===null&&child.signalCode===null){const done=new Promise(r=>child.once('exit',r));stop();await done;}
         fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
     }
 });

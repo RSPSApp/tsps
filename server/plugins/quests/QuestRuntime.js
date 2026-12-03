@@ -590,12 +590,6 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
-/** A quest declares only its actual combat opponents, never all its scene actors. */
-function describeEncounters(quest, { npcIds }) {
-  const ids = typeof quest.combatNpcIds === "function" ? quest.combatNpcIds() : quest.combatNpcIds ?? [];
-  for (const id of ids) npcIds.add(id);
-}
-
 /** Imported quests share the journal runtime without importing source-tree files. */
 function registerFromEvent(api, request) {
   if (!request?.definition || request.quest) return;

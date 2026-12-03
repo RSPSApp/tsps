@@ -6,5 +6,6 @@ export interface WeatherFrameTargets {
     height: number;
     clip: { x: number; y: number; width: number; height: number };
     linearColor: boolean;
+    filmicExposure: number;
     now: number;
 }

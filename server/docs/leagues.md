@@ -2172,6 +2172,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - `desert-quarry:claimed` { player, amount } on Drew's claim, `atLeast` 500 in one claim (the Raging Echoes
     Wiki row: "All buckets of sand must be claimed in one go"); `waterskins:cactus-cut` { player } on every cut
     (Ours: watered or not); `zulrah:unique-dismantled` { player, itemId } on the blowpipe's Dismantle.
+- **Ornament kit rows** (overlay): `ornament-kits:applied` { player, kit, result } with `where` kit and, for the two scythe
+  tasks (Leagues IV and V), the scythe's result id, charged or uncharged (Holy 25736/25738, Sanguine 25739/25741; the Holy kit also
+  fits the Ghrazi rapier and Sanguinesti staff); "Recolour a piece of the Ancestral robes" (IV, V, VI) is the Twisted ancestral colour kit (Wiki:
+  Twisted ancestral colour kit, Holy ornament kit, Sanguine ornament kit; no recording of these three tasks found).
 - **Dark Chest and Mark of Grace rows** (Leagues IV and V, overlay): the Isle of Souls Dark Chest is an `object-op` on
   `chest:opened` (DarkChest.Thieving emits it as the loot is given; rsprox 1842 t1398); "Obtain a Mark of Grace" is
   a deed on `agility:mark-obtained` { player, course } from Agility's course-mark pickup, the nine rooftop courses
@@ -2401,6 +2405,20 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **Existing content, newly tasked** (overlay, Demonic Pacts): reading the Rite of vile transference
+  (`arceuus:death-charge-upgraded`); Thurgo's redberry pie (`knights-sword:pie-given`); Grandpa Jack's rod
+  (`fishing-contest:rod-bought`); a Corrupted Gauntlet under 4:30 (`gauntlet:timed`, Echo runs included: Wiki task note, rsprox 1158; recorded difference: the same recording's normal 4:24.00 run at tick 9688 was not awarded, we follow the Wiki); a Water Surge
+  hit or splash on a Black dragon in Kandarin (`hit` with `npcs`); climbing Civitas' secret passage out
+  (loc 52624; rsprox 1098 tick 28178).
+- **Sit near a stolen cabbage** (overlay): the Sit down emote (tab slot 54) within 2 tiles of the Stolen cabbage by
+  Outer Fortis (rsprox 1098 tick 15647, done 1 tile away; the 2-tile reach is ours).
+- **Redwood shafts and the Karamja Spirit tree** (overlay): "Fletch 250 Redwood logs into arrow shafts" counts one
+  `fletching:made` per redwood log in League IV and sums the shafts in VI (its task note: 250 shafts, not logs); "grow a Spirit tree on Karamja" is `check-health` of
+  SPIRIT_TREE in area 2. Wiki only, no recording.
+- **Overlay-only places** (generator `PLACE_DEFS`): Auburn Valley (the Wiki's highlighted area, less Auburnvale), the Deep Wilderness and
+  Wilderness God Wars Dungeons and Ungael (map squares), Hosidius and Kourend Castle (boxes of ours). Used by: a cup
+  of tea in Auburn Valley (rsprox 1104 tick 1286), exactly 14 Prayer at a Hosidius altar, steel smithed at the castle
+  anvil, and 15 Vorkath without leaving Ungael. The dungeon entry and Golovanova theft rows are the generator's own.
 - **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
   wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is

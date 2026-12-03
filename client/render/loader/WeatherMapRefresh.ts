@@ -15,12 +15,12 @@ type WeatherMapHost = {
     scheduleInstanceLocRebuild(): void;
 };
 
-/** Backfill squares already drawn when Real Weather was enabled, without clearing the scene. */
+/** Refresh resident squares after a weather toggle without clearing the scene. */
 export class WeatherMapRefresh {
     private nextCheck = -Infinity;
     private pendingMapId?: number;
 
-    update(renderer: WeatherMapHost, now: number): void {
+    update(renderer: WeatherMapHost, now: number, weatherGround: boolean): void {
         if (now < this.nextCheck) return;
         this.nextCheck = now + 250;
 
@@ -28,7 +28,7 @@ export class WeatherMapRefresh {
         if (renderer.instanceActive) {
             const scene = renderer.instanceSceneMap;
             const map = scene && mapManager.getMap(scene.mapX, scene.mapY);
-            if (map && !map.weatherObjectTops && !renderer.hasPendingMapStreamingWork()) {
+            if (map && !!map.weatherObjectTops !== weatherGround && !renderer.hasPendingMapStreamingWork()) {
                 renderer.scheduleInstanceLocRebuild();
                 this.nextCheck = now + 1000;
             }
@@ -43,7 +43,7 @@ export class WeatherMapRefresh {
         const size = Scene.MAP_SQUARE_SIZE;
         const candidates: { map: WeatherMap; id: number; coversGround: boolean; distance: number }[] = [];
         for (const map of mapManager.visibleMaps) {
-            if (map.farOnly || map.weatherObjectTops) continue;
+            if (map.farOnly || !!map.weatherObjectTops === weatherGround) continue;
             const id = getMapSquareId(map.mapX, map.mapY);
             if (mapManager.worldEntityMapIds.has(id) || mapManager.loadingMapIds.has(id)) continue;
             if (!mapManager.isMapInTargetGrid(map.mapX, map.mapY)) continue;
@@ -54,7 +54,7 @@ export class WeatherMapRefresh {
             const dz = Math.max(z - playerZ, playerZ - z - size, 0);
             candidates.push({ map, id, coversGround, distance: dx * dx + dz * dz });
         }
-        // Fill ground coverage first, then refresh wind geometry across the rest of the view.
+        // Update ground coverage first, then wind geometry across the rest of the view.
         candidates.sort((a, b) => Number(b.coversGround) - Number(a.coversGround) || a.distance - b.distance);
         for (const { map, id } of candidates) {
             mapManager.loadMap(map.mapX, map.mapY, true);

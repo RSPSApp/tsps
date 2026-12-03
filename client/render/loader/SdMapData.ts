@@ -34,6 +34,7 @@ export interface MinimapIcon {
  * the map-square terrain mesh.
  */
 export type LocGeometryData = {
+    vertexStride?: number;
     vertices: Uint8Array;
     indices: Int32Array;
 
@@ -114,6 +115,7 @@ export type SdMapData = {
     minimapIcons: MinimapIcon[][];
     worldMapIcons: MinimapIcon[][];
 
+    vertexStride?: number;
     vertices: Uint8Array;
     indices: Int32Array;
     /** Static and animated non-door locs, kept separate from terrain. */

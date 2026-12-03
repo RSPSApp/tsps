@@ -3,8 +3,6 @@ import { environmentAt } from "../../../../render/render/environment";
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE } from "../../../../render/webgpu/bindings";
 import { resolveWebGPURenderDistance } from "../../../../render/webgpu/frameConfig";
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
-import { HdConfig } from "../../hd/HdConfig";
-import { HD_FILMIC_EXPOSURE } from "../../hd/webgpu/hd-tonemap";
 import { ambientMotesActive } from "../WeatherAmbientMotes";
 import { weatherFogDensity } from "../WeatherAtmosphere";
 import type { WeatherOptions } from "../WeatherConfig";
@@ -173,8 +171,7 @@ export class WeatherPass {
             this.uniformData.set(weather.lightTint, 32);
             this.uniformData[35] = weather.brightness;
         }
-        const filmicExposure = frame.linearColor && renderer.osrsClient.clientPlugins.hdEnabled() &&
-            renderer.osrsClient.runeLite.configManager.getConfig(HdConfig).hdr() ? HD_FILMIC_EXPOSURE : 0;
+        const { filmicExposure } = frame;
         const fogColor = weatherFogColor(weather, options, frame.linearColor, filmicExposure);
         this.uniformData.set(fogColor, 36);
         this.uniformData[39] = weatherFogDensity(weather, options);

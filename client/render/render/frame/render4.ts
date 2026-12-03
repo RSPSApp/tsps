@@ -50,6 +50,7 @@ import { getMapIndexFromTile, getMapPlaneId, getMapSquareId } from "../../../rs/
 import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
+import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import { getUiScale } from "../../../ui/UiScale";
 import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
@@ -305,14 +306,18 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                                 )
                                 : undefined;
 
-                        if (dynamicMeta) {
-                            const geometry = host.dynamicNpcAnimLoader?.getFrameGeometry(
+                        const loader = host.dynamicNpcAnimLoader;
+                        const faceProfile = resolveLiveNpcFaceProfile(loader, host, map, id);
+                        if (dynamicMeta || faceProfile !== undefined) {
+                            const geometry = loader?.getFrameGeometry(
                                 npcTypeId,
                                 renderSeqId | 0,
                                 frameId,
                                 overlaySeqId | 0,
                                 overlayFrameId | 0,
-                            );
+                                undefined,
+                                faceProfile,
+                            ) ?? (faceProfile !== undefined ? loader?.getBaseGeometry(npcTypeId, faceProfile) : undefined);
                             const hasDynamicGraphics =
                                 !!geometry &&
                                 ((geometry.opaqueVertices.length > 0 &&
@@ -448,9 +453,12 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
             ) {
                 continue;
             }
-            const geometry = entry.cosmetic
-                ? host.dynamicNpcAnimLoader?.getFrameGeometry(entry.cosmetic.typeId, entry.cosmetic.seqId, entry.cosmetic.frameId)
-                : host.resolveUnbatchedNpcGeometry(entry.ecsId);
+            const { cosmetic, map } = entry;
+            const loader = host.dynamicNpcAnimLoader;
+            const geometry = cosmetic
+                ? loader?.getFrameGeometry(cosmetic.typeId, cosmetic.seqId, cosmetic.frameId, -1, -1, undefined,
+                    resolveNpcFaceProfile(loader, host, map, cosmetic.typeId, Math.floor(cosmetic.x), Math.floor(cosmetic.y), cosmetic.plane))
+                : host.resolveUnbatchedNpcGeometry(entry.ecsId, map);
             if (!geometry) continue;
             dynamicNpcs.push({
                 map: entry.map,

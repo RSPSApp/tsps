@@ -349,37 +349,42 @@ test("enabling weather refreshes nearby and distant resident maps one at a time"
             },
         },
     };
-    refresh.update(host, 0);
-    refresh.update(host, 300);
+    refresh.update(host, 0, true);
+    refresh.update(host, 300, true);
     assert.deepEqual(requests, [[50, 50]]);
     assert.ok(host.mapManager.visibleMaps.includes(local));
     Object.assign(local, { weatherObjectTops: {} });
     pending.clear();
-    refresh.update(host, 600);
+    refresh.update(host, 600, true);
     assert.deepEqual(requests, [[50, 50], [51, 50]]);
     Object.assign(adjacent, { weatherObjectTops: {} });
     pending.clear();
-    refresh.update(host, 900);
-    refresh.update(host, 1200);
+    refresh.update(host, 900, true);
+    refresh.update(host, 1200, true);
     assert.deepEqual(requests, [[50, 50], [51, 50], [52, 50]]);
     Object.assign(east, { weatherObjectTops: {} });
     pending.clear();
-    refresh.update(host, 1500);
+    refresh.update(host, 1500, true);
     assert.deepEqual(requests, [[50, 50], [51, 50], [52, 50], [48, 50]]);
     Object.assign(west, { weatherObjectTops: {} });
     pending.clear();
-    refresh.update(host, 1800);
+    refresh.update(host, 1800, true);
     assert.equal(requests.length, 4, "only detailed squares in the target grid are refreshed");
 
     delete (local as typeof local & { weatherObjectTops?: unknown }).weatherObjectTops;
     host.instanceActive = true;
-    refresh.update(host, 2100);
+    refresh.update(host, 2100, true);
     assert.equal(instanceRebuilds, 0, "an instance already building is left to finish");
     pendingInstance = false;
-    refresh.update(host, 2400);
+    refresh.update(host, 2400, true);
     assert.equal(instanceRebuilds, 1);
-    refresh.update(host, 2700);
+    refresh.update(host, 2700, true);
     assert.equal(instanceRebuilds, 1, "failed instance backfills do not retry every frame");
+
+    host.instanceActive = false;
+    refresh.update(host, 3500, false);
+    refresh.update(host, 3800, false);
+    assert.deepEqual(requests.slice(4), [[51, 50]], "disabling restores ordinary geometry one square at a time");
 });
 
 test("ground weather picks up object coverage when a replacement square finishes", () => {

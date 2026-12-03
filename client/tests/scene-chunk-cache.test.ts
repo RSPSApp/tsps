@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { hdWindFlags } from "../game/plugins/hd/HdWindProfiles";
+import { WEATHER_MERGED_CANOPY } from "../game/plugins/realweather/WeatherCanopy";
 import { finishBuild } from "../common/utils/BuildSteps";
 import { ModelHashBuffer } from "../render/buffer/ModelHashBuffer";
 import { InteractType } from "../render/InteractType";
@@ -212,8 +214,8 @@ test("weather-off trees keep normal batching and weather toggles invalidate chun
     const trees = Array.from({ length: 30 }, (_, i) => sceneModel(makeModel(60), i * 16, 0, {
         interactId: 1276, weatherCanopy: true, level: 0, priority: 0, lowDetail: false, forceMerge: false,
     }));
-    const build = (weather: boolean, minimize: boolean, cache?: SceneChunkCache) => {
-        const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+    const build = (weather: boolean, minimize: boolean, cache?: SceneChunkCache, hd = false) => {
+        const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd);
         finishBuild(cache
             ? addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather)
             : addSceneModels(hashBuf, textureLoader, buffer, trees, minimize, false, false, weather));
@@ -222,7 +224,14 @@ test("weather-off trees keep normal batching and weather toggles invalidate chun
     assert.equal(build(false, false).drawCommands.length, 1);
     assert.equal(build(false, true).drawCommands.length, 1);
     assert.equal(build(true, false).drawCommands.length, 30);
-    assert.equal(build(true, true).drawCommands.length, 1, "the low draw-call preset keeps batching");
+    for (const hd of [false, true]) {
+        const buffer = build(true, true, undefined, hd);
+        assert.equal(buffer.vertexBuf.stride, hd ? 16 : 12);
+        assert.equal(buffer.drawCommands.length, 1, "the low draw-call preset keeps batching");
+        const texture = buffer.createModelInfoTextureData(buffer.drawCommands);
+        assert.equal(texture[1], WEATHER_MERGED_CANOPY | (hd ? hdWindFlags(1276) : 0));
+        assert.ok(texture[2] > 0, "the merged canopy height reaches the shader in both layouts");
+    }
     const cache = new SceneChunkCache(2, 1 << 30);
     assert.equal(build(false, false, cache).drawCommands.length, 1);
     assert.equal(build(true, false, cache).drawCommands.length, 30);

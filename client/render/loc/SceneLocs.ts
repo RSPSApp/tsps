@@ -12,6 +12,8 @@ import { embeddedWallDecorationShift, wallDecorationNudge } from "../../rs/scene
 import { getIdFromTag } from "../../rs/scene/entity/EntityTag";
 import { LocEntity } from "../../rs/scene/entity/LocEntity";
 import { INVALID_HSL_COLOR } from "../../rs/util/ColorUtil";
+import { hasHdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
+import type { HdLocFaceProfileResolver } from "../../game/plugins/hd/HdFaceOverrides";
 import { getBridgeAdjustedPlane, getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { clampPlane } from "../../game/utils/PlaneUtil";
 import { InteractType } from "../../render/InteractType";
@@ -160,6 +162,8 @@ export function createSceneModel(
     tileY: number,
     priority: number,
     planeCullLevel?: number,
+    faceProfileAt?: HdLocFaceProfileResolver,
+    weatherGround = false,
 ): SceneModel {
     const id = getIdFromTag(sceneLoc.tag);
     const type: LocModelType = sceneLoc.flags & 0x3f;
@@ -175,7 +179,9 @@ export function createSceneModel(
 
     return {
         model,
-        weatherCanopy: type === LocModelType.NORMAL && isWeatherCanopyTree(locType),
+        hdFaceProfile: faceProfileAt?.(id, tileX, tileY, level),
+        hdGroundTile: faceProfileAt && hasHdGroundObjectColor(id) ? [tileX, tileY] : undefined,
+        weatherCanopy: weatherGround && type === LocModelType.NORMAL && isWeatherCanopyTree(locType),
         doubleSided: isRoofLocModelType(type),
         groundConforming: locType.contourGroundType > 0,
         sceneHeight,
@@ -262,6 +268,8 @@ export function getSceneLocs(
     maxLevel: number,
     coreSize: number = Scene.MAP_SQUARE_SIZE,
     worldTileOffset: number = borderSize,
+    faceProfileAt?: HdLocFaceProfileResolver,
+    weatherGround = false,
 ): SceneLocs {
     const locs: SceneModel[] = [];
     const locEntities: SceneLocEntity[] = [];
@@ -352,6 +360,7 @@ export function getSceneLocs(
                             tileY,
                             3,
                             planeCullLevel,
+                            faceProfileAt,
                         ),
                     );
                 } else if (sourceTile.floorDecoration.entity instanceof LocEntity) {
@@ -385,6 +394,7 @@ export function getSceneLocs(
                             tileY,
                             1,
                             planeCullLevel,
+                            faceProfileAt,
                         ),
                     );
                 } else if (sourceTile.wall.entity0 instanceof LocEntity) {
@@ -416,6 +426,7 @@ export function getSceneLocs(
                             tileY,
                             1,
                             planeCullLevel,
+                            faceProfileAt,
                         ),
                     );
                 } else if (sourceTile.wall.entity1 instanceof LocEntity) {
@@ -481,6 +492,7 @@ export function getSceneLocs(
                             tileY,
                             10,
                             planeCullLevel,
+                            faceProfileAt,
                         ),
                     );
                 } else if (sourceTile.wallDecoration.entity0 instanceof LocEntity) {
@@ -512,6 +524,7 @@ export function getSceneLocs(
                             tileY,
                             10,
                             planeCullLevel,
+                            faceProfileAt,
                         ),
                     );
                 } else if (sourceTile.wallDecoration.entity1 instanceof LocEntity) {
@@ -554,6 +567,8 @@ export function getSceneLocs(
                             tileY,
                             1,
                             locPlaneCullLevel,
+                            faceProfileAt,
+                            weatherGround,
                         ),
                     );
                 } else if (loc.entity instanceof LocEntity) {

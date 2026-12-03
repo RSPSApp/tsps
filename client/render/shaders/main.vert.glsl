@@ -35,7 +35,6 @@ layout(location = 0) in uvec3 a_vertex;
 
 out vec4 v_color;
 out vec2 v_texCoord;
-out vec2 v_worldUv;
 out vec3 v_worldPos;
 flat out uint v_texId;
 flat out float v_alphaCutOff;
@@ -107,7 +106,6 @@ void main() {
     if (float(modelInfo.planeCullLevel) > u_roofPlaneLimit + 0.5) {
         v_color = vec4(0.0);
         v_texCoord = vec2(0.0);
-        v_worldUv = vec2(0.0);
         v_worldPos = vec3(0.0);
         v_texId = 0u;
         v_alphaCutOff = 1.0;
@@ -133,13 +131,12 @@ void main() {
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
-    vec3 weatherOffset = vec3(0.0);
+    vec3 windOffset = vec3(0.0);
     if (u_worldEntityTransform == mat4(1.0)) {
-        weatherOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
     }
     localPos = localPos / 128.0 + vec3(u_mapPos.x, 0, u_mapPos.y) * 64.0;
-    v_worldUv = localPos.xz;
-    localPos += weatherOffset;
+    localPos += clamp(windOffset, vec3(-2.0), vec3(2.0));
     v_worldPos = localPos;
 
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));

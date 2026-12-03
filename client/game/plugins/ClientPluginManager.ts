@@ -26,6 +26,8 @@ import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
+import type { HdOptions } from "./hd/HdConfig";
+import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
 import type { AtmosphereFrame } from "./realweather/WeatherAtmosphere";
 import type { WeatherOptions } from "./realweather/WeatherConfig";
@@ -269,6 +271,7 @@ export interface ClientPlugin {
     transformSceneProgram?(source: ProgramSource): ProgramSource;
     sceneProgramsReady?(renderer: WebGLOsrsRenderer, programs: Program[]): void;
     beforeSceneRender?(renderer: WebGLOsrsRenderer, drawActors: () => void): void;
+    drawSceneBackground?(renderer: WebGLOsrsRenderer): boolean;
     /**
      * A frame is drawn, scene and interface (WebGL and WebGPU). The scene canvas holds it only
      * until this task ends, so read it here (a screenshot).
@@ -277,6 +280,7 @@ export interface ClientPlugin {
     /** Draws over the finished scene (depth test and blending still active). */
     afterSceneRender?(renderer: WebGLOsrsRenderer): void;
     configureSceneDrawCall?(renderer: WebGLOsrsRenderer, drawCall: DrawCall): void;
+    hdAuthoredAlphaReady?(renderer: WebGLOsrsRenderer, slot: number): boolean;
     disposeRenderer?(renderer: WebGLOsrsRenderer): void;
     /** WebGPU: extra scene pipelines, resources and passes (see render/webgpu/sceneExtension.ts). */
     createWebGPUSceneExtension?(context: WebGPUSceneExtensionContext): WebGPUSceneExtension | undefined;
@@ -365,8 +369,10 @@ export interface ClientPlugin {
     realWeather?(): WeatherOptions | undefined;
     writeWeatherWind?(data: Float32Array, offset: number, renderer: OsrsRendererType): void;
     reportRealWeatherFrame?(frame: AtmosphereFrame, renderer: OsrsRendererType): void;
-    /** Whether HD lighting is on, which widens draw distance and fog. */
+    /** Whether HD lighting is on. */
     hdEnabled?(): boolean;
+    hdSettings?(): Readonly<HdOptions> | undefined;
+    hdColorGrade?(): Readonly<HdColorGradeOptions> | undefined;
     /** How scenery animations are baked when a map square loads (first answer wins). */
     objectSettings?(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number };
     smoothsPlayer?(seqId: number): boolean;
@@ -415,8 +421,8 @@ export interface ClientPlugin {
 
 export class ClientPluginManager {
     scenerySettings(): ScenerySettings | undefined {
-        // Graphics plugins own the scenery pipeline while active. Cosmetic actors are independent.
-        if (this.gpuSettings() || this.hdEnabled()) return undefined;
+        // The legacy GPU plugin owns its rendering policy. HD supports a separate scenery provider.
+        if (this.gpuSettings() && !this.hdEnabled()) return undefined;
         for (const plugin of this.implementing("scenerySettings")) {
             const settings = plugin.scenerySettings!();
             if (settings) return settings;
@@ -499,6 +505,10 @@ export class ClientPluginManager {
 
     beforeSceneRender(renderer: WebGLOsrsRenderer, drawActors: () => void): void {
         for (const plugin of this.plugins) plugin.beforeSceneRender?.(renderer, drawActors);
+    }
+
+    drawSceneBackground(renderer: WebGLOsrsRenderer): boolean {
+        return this.implementing("drawSceneBackground").some(plugin => plugin.drawSceneBackground!(renderer));
     }
 
     afterSceneRender(renderer: WebGLOsrsRenderer): void {
@@ -713,6 +723,27 @@ export class ClientPluginManager {
     hdEnabled(): boolean {
         for (const plugin of this.implementing("hdEnabled")) if (plugin.hdEnabled!()) return true;
         return false;
+    }
+
+    hdAuthoredAlphaReady(renderer: WebGLOsrsRenderer, slot: number): boolean {
+        for (const plugin of this.implementing("hdAuthoredAlphaReady")) {
+            if (plugin.hdAuthoredAlphaReady!(renderer, slot)) return true;
+        }
+        return false;
+    }
+
+    hdSettings(): Readonly<HdOptions> | undefined {
+        for (const plugin of this.implementing("hdSettings")) {
+            const settings = plugin.hdSettings!();
+            if (settings) return settings;
+        }
+    }
+
+    hdColorGrade(): Readonly<HdColorGradeOptions> | undefined {
+        for (const plugin of this.implementing("hdColorGrade")) {
+            const grade = plugin.hdColorGrade!();
+            if (grade) return grade;
+        }
     }
 
     objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {

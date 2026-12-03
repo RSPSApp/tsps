@@ -15,6 +15,11 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { RegionManager } = require('../dist/game/collision/RegionManager');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+// This walk runs on a stub player, which Farming's module can't load against: its tool check is stubbed to "held".
+// The real check (dibber, spade, refusal) is in garden-of-tranquillity-capture.
+require.cache[require.resolve('../plugins/skills/farming/Patches.Farming.js')] = {
+  id: 'farming-patches-stub', loaded: true, exports: { requireTool: () => true },
+};
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
 let nextIndex = 1;
@@ -75,6 +80,11 @@ function harness() {
     action(p, npcId, stepId, extra = {}) {
       const event = { player: p, npcId, stepId, text: '', kind: 'action', pages: [{ page: h.quest.name }], ...extra };
       (events['npc-dialogue:action'] ?? []).forEach(fn => fn(event));
+      return event;
+    },
+    line(p, npcId, text) {
+      const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] };
+      (events['npc-dialogue:line'] ?? []).forEach(fn => fn(event));
       return event;
     },
     choice(p, npcId, option) {
@@ -166,11 +176,11 @@ function player() {
     getInventory: () => inventory, getEquipment: () => equipment, getBank: tab => banks[tab],
     getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, setBlockMovement() { return this; } }),
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => null, getPrivateArea: () => null, setArea: noop,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'q047', getDisplayName: () => 'q047', getIndex: () => p.index, setUntargetable: noop, setPositionToFace: noop,
-    performAnimation: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
+    performAnimation: noop, forceChat: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
   };
   manager = new DialogueManager(p);
@@ -183,6 +193,8 @@ function player() {
 function garden() {
   const h = harness(), p = player();
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'creature_of_fenkenstrain') event.complete = true; });
+  // Farming pours a charge for the shoot; it isn't loaded here.
+  (h.events['farming:use-water'] ??= []).push(event => { event.used = true; });
   return { h, p };
 }
 
@@ -199,17 +211,17 @@ test('Garden stage 0 -> 40: start hook, list, Ring of Charos and diplomacy test'
   h.action(p, N.QUEEN_ELLAMARIA, 'm-VVpe');
   assert.equal(p.inventory.getAmount(I.LIST), 1, 'list 6479');
 
+  h.condition(p, 'vIsD1i', N.WISE_OLD_MAN);
+  assert.equal(h.quest.getStage(p), 20, 'without the ring at hand WOM asks for it');
   p.inventory.adds(I.RING_OF_CHAROS, 1);
-  h.condition(p, 'IvLJx8', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 20, 'WOM asks for the ring');
-  h.condition(p, 'uBaVsz', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 30, 'first test fails');
+  // The diplomacy test itself (interface 133) is covered by garden-of-tranquillity-capture.test.cjs.
+  h.quest.setStage(p, 30);
   h.itemOnObject(p, I.DELPHINIUM_SEED, 9165, 3225, 3475);
   assert.equal(p.varbits.get(982) ?? 0, 0, 'garden patches gated before stage 40');
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   assert.equal(p.varbits.get(976) ?? 0, 0, 'white tree gated before the garden phase');
-  h.condition(p, 'p6_fVN', N.WISE_OLD_MAN);
-  assert.equal(h.quest.getStage(p), 40, 'retake passes');
+  h.action(p, N.WISE_OLD_MAN, 'vOan_E');
+  assert.equal(h.quest.getStage(p), 40, 'the activation box after a pass');
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS), 0);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'same ring activated, 6465');
 
@@ -253,6 +265,7 @@ function plantRoute(h, p) {
   h.choice(p, N.DANTAERA, 'Unless you allow me to do this she will die anyway.');
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   h.condition(p, 'cjBRaq', N.DANTAERA);
+  h.action(p, N.DANTAERA, 'GsLa9l'); // the cut message sets varbit 976
   h.action(p, N.DANTAERA, 'qr_hUI');
   assert.equal(p.varbits.get(976), 2);
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SHOOT), 1);
@@ -269,36 +282,35 @@ function plantRoute(h, p) {
   h.logout(p);
   const state = JSON.parse(p.attrs.get(STATE_KEY));
   state.t.sapling = Date.now() - 6 * 60 * 1000;
+  state.v[985] = 3; // raked
   p.attrs.set(STATE_KEY, JSON.stringify(state));
   h.itemOnObject(p, I.WHITE_TREE_SHOOT_W_, 9209, 3229, 3474);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SHOOT_W_), 0, 'watered shoot consumed');
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SAPLING), 0, 'sapling planted');
   assert.equal(p.varbits.get(985), 4, 'white tree patch planted');
 
   p.inventory.clear();
   h.choice(p, N.BROTHER_ALTHRIC, 'These are the most beautiful rosebushes I\'ve ever seen.');
+  // He tells the player about the well; varbit 977 = 1 as his answer shows (capture tick 2560).
+  h.line(p, N.BROTHER_ALTHRIC, 'Nonsense, you reek of this evil power! I suggest that you throw whatever dark talisman it is that you are using down the Edgeville well, and never think of it again! Either that or just simply destroy it!');
   p.inventory.adds(I.RING_OF_CHAROS_A_, 1);
   h.itemOnObject(p, I.RING_OF_CHAROS_A_, 884, 3085, 3503);
-  h.condition(p, 'N0eqXG', N.BROTHER_ALTHRIC);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 0, 'ring dropped in the well');
   assert.equal(p.varbits.get(966), 1);
-  h.object(p, 9260, 'Take-seed');
-  h.condition(p, 'HAhsGB', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, 'eMqaFw');
-  h.object(p, 9262, 'Take-seed');
-  h.condition(p, 'Nj1EU9', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, '3mb09S');
-  h.object(p, 9261, 'Take-seed');
-  h.condition(p, 'RoQujd', N.BROTHER_ALTHRIC);
-  h.action(p, N.BROTHER_ALTHRIC, 'eYOoGS');
+  h.object(p, 9260, 'Take-seed'); // Althric's talk once the ring is gone; the picks are in the capture test
+  assert.equal(p.varbits.get(977), 2, 'Althric permits');
+  for (const bush of [9260, 9262, 9261]) { h.object(p, bush, 'Take-seed'); flush(h); }
   assert.equal(p.inventory.getAmount(I.RED_ROSE_SEED), 4, 'red bush 6454');
   assert.equal(p.inventory.getAmount(I.WHITE_ROSE_SEED), 4, 'white bush 6453');
   assert.equal(p.inventory.getAmount(I.PINK_ROSE_SEED), 4, 'pink bush 6455');
   assert.equal(h.variant(p, N.BROTHER_ALTHRIC), 'talking-to-brother-althric-talking-to-brother-althric-again', 'Althric quest dialogue during the garden phase');
 
   p.inventory.adds(I.FISHING_ROD, 1);
-  h.itemOnObject(p, I.FISHING_ROD, 884, 3085, 3503);
-  h.condition(p, '82BstK', N.BROTHER_ALTHRIC);
+  // The cast's timing and odds are in the capture test; here a roll that comes up at once.
+  require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.well().fish(p, () => 0);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'ring fished back');
   assert.equal(p.varbits.get(966), 0);
 
@@ -306,68 +318,80 @@ function plantRoute(h, p) {
   p.inventory.adds(I.PLANT_CURE, 2);
   h.choice(p, N.BERNALD, 'I accept the deal.');
   h.itemOnObject(p, I.PLANT_CURE, 9254, 2914, 3534);
-  h.condition(p, '7O53gr', N.BERNALD);
+  flush(h);
   assert.equal(p.varbits.get(988), 2);
   h.choice(p, N.ALAIN, 'Are you sure there\'s nothing you can suggest?');
   assert.equal(p.varbits.get(988), 3);
-  p.inventory.adds(I.HAMMER, 1);
-  p.inventory.adds(I.PESTLE_AND_MORTAR, 1);
-  p.inventory.adds(I.RUNE_ESSENCE, 1);
-  h.itemOnItem(p, I.HAMMER, I.RUNE_ESSENCE);
-  h.action(p, N.ALAIN, 'TJjHns');
-  assert.equal(p.inventory.getAmount(I.RUNE_SHARDS), 1);
-  h.itemOnItem(p, I.PESTLE_AND_MORTAR, I.RUNE_SHARDS);
-  h.action(p, N.ALAIN, '1bplqz');
-  assert.equal(p.inventory.getAmount(I.RUNE_DUST), 1);
-  h.itemOnItem(p, I.RUNE_DUST, I.PLANT_CURE);
-  h.action(p, N.ALAIN, 'yUlUJi');
-  assert.equal(p.inventory.getAmount(I.PLANT_CURE_3), 1, 'strong plant cure 6468');
+  // Making the strong cure (hammer, pestle, mix) is in garden-of-tranquillity-capture.test.cjs.
+  p.inventory.adds(I.PLANT_CURE_3, 1);
   h.itemOnObject(p, I.PLANT_CURE_3, 9254, 2914, 3534);
-  h.condition(p, 'UvOYOt', N.BERNALD);
+  flush(h);
   assert.equal(p.varbits.get(988), 4);
   h.action(p, N.BERNALD, 'i06M8V');
   assert.equal(p.varbits.get(988), 5);
   assert.equal(p.inventory.getAmount(I.VINE_SEED), 4);
 }
 
+/** Runs the short scripted tasks (planting, loading, pushing, placing); growth ticks and the recapture stay queued. */
+function flush(h, within = 12) {
+  for (let pass = 0; pass < 10; pass++) {
+    const due = h.tasks.filter((task) => task.isRunning() && task.getDelay() <= within);
+    if (!due.length) return;
+    due.forEach((task) => task.execute());
+  }
+}
+
 function plantNinePatches(h, p) {
+  // Raked first (0 -> 3); raking itself is covered with real ticks in garden-of-tranquillity-capture.test.cjs.
+  const garden = require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test;
+  for (const varbit of [982, 983, 987, 979, 980, 981, 985]) garden.vset(p, varbit, 3);
   p.inventory.clear();
   p.inventory.adds(I.DELPHINIUM_SEED, 1);
   h.itemOnObject(p, I.DELPHINIUM_SEED, 9165, 3225, 3475);
+  flush(h);
   assert.equal(p.varbits.get(982), 4);
 
   p.inventory.adds(I.SNOWDROP_SEED, 1);
   h.itemOnObject(p, I.SNOWDROP_SEED, 9223, 3232, 3479);
+  flush(h);
   assert.equal(p.varbits.get(983), 4);
 
   p.inventory.adds(I.VINE_SEED, 1);
   h.itemOnObject(p, I.VINE_SEED, 9232, 3227, 3480);
+  flush(h);
   assert.equal(p.varbits.get(987), 4);
 
   p.inventory.adds(I.COMPOST, 1);
   h.itemOnObject(p, I.COMPOST, 9197, 3229, 3486);
+  flush(h);
   assert.equal(p.varbits.get(984), 1);
   assert.equal(p.inventory.getAmount(I.BUCKET), 1, 'compost bucket returned');
   p.inventory.adds(I.ORCHID_SEED, 1);
   h.itemOnObject(p, I.ORCHID_SEED, 9197, 3229, 3486);
+  flush(h);
   assert.equal(p.varbits.get(984), 4);
 
   p.inventory.adds(I.COMPOST, 1);
   h.itemOnObject(p, I.COMPOST, 9198, 3231, 3486);
+  flush(h);
   assert.equal(p.varbits.get(986), 1);
   p.inventory.adds(I.ORCHID_SEED_2, 1);
   h.itemOnObject(p, I.ORCHID_SEED_2, 9198, 3231, 3486);
+  flush(h);
   assert.equal(p.varbits.get(986), 4);
 
   p.inventory.adds(I.RED_ROSE_SEED, 1);
   h.itemOnObject(p, I.RED_ROSE_SEED, 9175, 3229, 3471);
-  assert.equal(p.varbits.get(979), 5);
+  flush(h);
+  assert.equal(p.varbits.get(979), 4);
   p.inventory.adds(I.WHITE_ROSE_SEED, 1);
   h.itemOnObject(p, I.WHITE_ROSE_SEED, 9174, 3232, 3471);
-  assert.equal(p.varbits.get(980), 5);
+  flush(h);
+  assert.equal(p.varbits.get(980), 4);
   p.inventory.adds(I.PINK_ROSE_SEED, 1);
   h.itemOnObject(p, I.PINK_ROSE_SEED, 9176, 3226, 3471);
-  assert.equal(p.varbits.get(981), 5);
+  flush(h);
+  assert.equal(p.varbits.get(981), 4);
 
   h.advance(p, 20 * 60 * 1000);
   assert.equal(p.varbits.get(982), 7);
@@ -381,29 +405,26 @@ function plantNinePatches(h, p) {
   assert.equal(p.varbits.get(985), 8);
 }
 
+/** The trolley used on a statue from the tile beside it (the capture's tick 6243), then the load played out. */
+function loadStatue(h, p, objectId, x, y) {
+  // The guards' scene at Falador is in garden-of-tranquillity-scenes.test.cjs; marked seen, this is the plain load.
+  if (objectId === 9250) require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.vset(p, 962, 1);
+  p.moveTo(new core.Location(x, y + 1, 0));
+  h.itemOnObject(p, I.TROLLEY, objectId, x, y);
+  flush(h);
+}
+
 function moveStatue(h, p, objectId, x, y, contentId) {
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, objectId, x, y);
+  loadStatue(h, p, objectId, x, y);
   const trolley = h.npcs.at(-1);
   assert.ok(trolley, 'trolley spawned');
+  // The haul itself (pushes, the crossing fade) is covered in garden-of-tranquillity-capture.test.cjs.
   const stop = objectId === 9250 ? { x: 3229, y: 3480 } : { x: 3233, y: 3488 };
-  for (const axis of ['x', 'y']) {
-    while (trolley.getLocation()[axis === 'x' ? 'getX' : 'getY']() !== stop[axis]) {
-      const at = trolley.getLocation();
-      const delta = Math.sign(stop[axis] - at[axis === 'x' ? 'getX' : 'getY']());
-      const current = axis === 'x' ? at.getX() : at.getY();
-      const remaining = Math.abs(stop[axis] - current);
-      const distance = remaining > 4 ? 4 : 1;
-      const behind = new core.Location(
-        at.getX() - (axis === 'x' ? delta : 0),
-        at.getY() - (axis === 'y' ? delta : 0),
-        0
-      );
-      p.moveTo(behind);
-      h.npc(p, contentId, distance === 4 ? 'Big-push' : 'Push', trolley);
-    }
-  }
+  trolley.moveTo(new core.Location(stop.x, stop.y, 0));
+  p.moveTo(new core.Location(stop.x, stop.y + 1, 0));
   h.npc(p, contentId, 'Place', trolley);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.TROLLEY), 1, 'trolley returned');
 }
 
@@ -411,16 +432,19 @@ test('Garden trolley Push, Pull and Big-push move by their documented distances'
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   const trolley = h.npcs.at(-1);
   const position = () => [trolley.getLocation().getX(), trolley.getLocation().getY()];
 
   p.moveTo(new core.Location(2964, 3382, 0));
   h.npc(p, N.TROLLEY, 'Push', trolley);
+  flush(h);
   assert.deepEqual(position(), [2966, 3382], 'Push advances one tile on the dominant cardinal axis');
   h.npc(p, N.TROLLEY, 'Pull', trolley);
+  flush(h);
   assert.deepEqual(position(), [2965, 3382], 'Pull moves one tile toward player');
   h.npc(p, N.TROLLEY, 'Big-push', trolley);
+  flush(h);
   assert.deepEqual(position(), [2969, 3382], 'Big-push advances four tiles away from player');
 
   h.npc(p, N.TROLLEY, 'Place', trolley);
@@ -428,29 +452,30 @@ test('Garden trolley Push, Pull and Big-push move by their documented distances'
   assert.equal(p.inventory.getAmount(I.TROLLEY), 0, 'the trolley is returned only at a plinth');
 });
 
-test('a blocked tile refuses the whole trolley push instead of routing around it', () => {
+test('a blocked tile stops the whole trolley push silently instead of routing around it', () => {
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   const trolley = h.npcs.at(-1);
   const original = RegionManager.canMovestart;
   RegionManager.canMovestart = (from, to) => to.getY() !== 3384;
   try {
     p.moveTo(new core.Location(2965, 3381, 0));
     h.npc(p, N.TROLLEY, 'Big-push', trolley);
+    flush(h);
   } finally {
     RegionManager.canMovestart = original;
   }
   assert.deepEqual([trolley.getLocation().getX(), trolley.getLocation().getY()], [2965, 3382]);
-  assert.ok(p.messages.some(message => /trolley is blocked/.test(message)));
+  assert.ok(!p.messages.some(message => /trolley/i.test(message)), 'live says nothing when the trolley cannot move');
 });
 
 test('relogging during a statue haul resets the statue and allows Ellamaria to reissue the trolley', () => {
   const { h, p } = garden();
   h.quest.setStage(p, 40);
   p.inventory.adds(I.TROLLEY, 1);
-  h.itemOnObject(p, I.TROLLEY, 9250, 2965, 3381);
+  loadStatue(h, p, 9250, 2965, 3381);
   assert.equal(p.varbits.get(963), 1, 'Saradomin is attached to the trolley');
   assert.equal(p.varbits.get(965), 1, 'the Saradomin cargo is active');
   const trolley = h.npcs.at(-1);
@@ -511,26 +536,7 @@ test('Garden stage 40 -> 60: all nine patches, both statues, Roald and rewards o
   assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'post-quest-dialogue-talking-to-queen-ellamaria');
 });
 
-test('Garden: a full bag fishing success drops the ring and clears the well only after delivery', () => {
-  const { h, p } = garden();
-  h.quest.setStage(p, 40);
-  p.inventory.clear();
-  p.inventory.setItem(0, new core.Item(I.FISHING_ROD, 1));
-  p.inventory.setItem(1, new core.Item(I.RING_OF_CHAROS_A_, 1));
-  for (let slot = 2; slot < 28; slot++) p.inventory.setItem(slot, new core.Item(995, 1));
-
-  h.itemOnObject(p, I.RING_OF_CHAROS_A_, 884, 3085, 3503);
-  h.condition(p, 'N0eqXG', N.BROTHER_ALTHRIC);
-  assert.equal(p.varbits.get(966), 1, 'ring is in the well');
-  p.inventory.setItem(1, new core.Item(995, 1));
-  assert.equal(p.inventory.getFreeSlots(), 0, 'bag is full before the success branch');
-
-  h.itemOnObject(p, I.FISHING_ROD, 884, 3085, 3503);
-  h.condition(p, '82BstK', N.BROTHER_ALTHRIC);
-  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 0, 'full bag cannot hold the ring');
-  assert.equal(p.varbits.get(966), 0, 'well state clears after the ring is delivered');
-  assert.ok(p.ground.some(item => item.getId() === I.RING_OF_CHAROS_A_), 'ring dropped at the player tile');
-});
+// The well (throw, fishing, a full pack on the catch) is in garden-of-tranquillity-capture.test.cjs.
 
 test('Garden: completion with a full bag delivers rewards to the ground, not into limbo', () => {
   const { h, p } = garden();

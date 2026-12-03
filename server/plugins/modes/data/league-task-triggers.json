@@ -1,6 +1,10 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "4": {
+    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
+    "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
+    "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
     "complete-tzhaar-ket-raks-first-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 1}, "count": 1},
     "complete-tzhaar-ket-raks-second-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 2}, "count": 1},
     "complete-tzhaar-ket-raks-third-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 3}, "count": 1},
@@ -252,6 +256,9 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "5": {
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
+    "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
+    "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},
     "fill-a-medium-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "medium"}},
     "fill-a-hard-stash-unit": {"kind": "deed", "event": "stash:filled", "count": 1, "where": {"tier": "hard"}},
     "harvest-an-irit-leaf": {"kind": "deed", "event": "farming:harvested", "where": {"crop": "IRIT"}, "count": 1},
@@ -452,7 +459,6 @@
     "mine-a-shooting-star": {"kind": "deed", "event": "shooting-stars:mined", "count": 1},
     "snare-a-bird": {"kind": "hunt", "npcs": ["Crimson swift", "Copper longtail", "Cerulean twitch", "Golden warbler", "Tropical wagtail"], "count": 1},
     "steal-a-fish": {"kind": "steal", "stalls": ["Fish stall"], "count": 1},
-    "steal-a-golovanova-fruit-top": {"kind": "steal", "stalls": ["Fruit stall"], "items": ["Golovanova fruit top"], "count": 1, "area": 20},
     "steal-from-the-fortis-spice-stall": {"kind": "steal", "stalls": ["Spice stall"], "objectIds": [51936], "count": 1, "area": 21},
     "trap-a-sabre-toothed-kyatt": {"kind": "hunt", "npcs": ["Sabre-toothed kyatt"], "count": 1},
     "trap-a-spined-larupia-in-the-feldip-hills": {"kind": "hunt", "npcs": ["Spined larupia"], "count": 1, "area": 4},
@@ -545,6 +551,13 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
+    "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
+    "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
+    "restore-14-prayer-points-in-hosidius": {"kind": "deed", "event": "altars:prayed", "where": {"restored": 14}, "place": "hosidius", "count": 1},
+    "smith-steel-in-kourend-castle": {"kind": "deed", "event": "smithing:success", "where": {"metal": "steel"}, "place": "kourend-castle", "count": 1},
+    "defeat-vorkath-15-times-without-leaving": {"kind": "kill-each", "npcs": {"Vorkath": 15}, "noLeave": true, "place": "ungael"},
+    "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "defeat-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "bury-some-wyrm-bones-near-a-wyrm-skeleton": {"kind": "bury", "items": ["Wyrm bones", "Wyrmling bones"], "count": 1, "place": "colossal-wyrm-remains"},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
@@ -782,7 +795,6 @@
     "snare-a-bird": {"kind": "hunt", "npcs": ["Crimson swift", "Copper longtail", "Cerulean twitch", "Golden warbler", "Tropical wagtail"], "count": 1},
     "snare-a-bird-20-times": {"kind": "hunt", "npcs": ["Crimson swift", "Copper longtail", "Cerulean twitch", "Golden warbler", "Tropical wagtail"], "count": 20},
     "steal-a-fish": {"kind": "steal", "stalls": ["Fish stall"], "count": 1},
-    "steal-a-golovanova-fruit-top": {"kind": "steal", "stalls": ["Fruit stall"], "items": ["Golovanova fruit top"], "count": 1, "area": 20},
     "steal-from-the-fortis-spice-stall": {"kind": "steal", "stalls": ["Spice stall"], "objectIds": [51936], "count": 1, "area": 21},
     "trap-a-sabre-toothed-kyatt": {"kind": "hunt", "npcs": ["Sabre-toothed kyatt"], "count": 1},
     "trap-a-spined-larupia-in-the-feldip-hills": {"kind": "hunt", "npcs": ["Spined larupia"], "count": 1, "area": 4},
@@ -823,6 +835,13 @@
     "redeem-50-wilderness-agility-tickets": {"kind": "deed", "event": "agility-dispenser:tickets-redeemed", "atLeast": {"count": 50}, "count": 1},
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
-    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "sit-near-a-stolen-cabbage": {"kind": "emote", "slots": [54], "near": {"objects": ["Stolen cabbage"], "distance": 2}, "count": 1, "area": 21},
+    "read-the-rite-of-vile-transference": {"kind": "deed", "event": "arceuus:death-charge-upgraded", "count": 1},
+    "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},
+    "buy-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
+    "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
+    "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
+    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1}
   }
 }

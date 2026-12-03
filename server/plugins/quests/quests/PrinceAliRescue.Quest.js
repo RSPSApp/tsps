@@ -538,6 +538,8 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       }
       inventory.deleteNumber(currency, amount);
       inventory.adds(ROPE_ITEM_ID, 1);
+      // Recorded (rsprox 1718 t8378/8379): the task lands once the wool-for-rope box is continued.
+      if (currency === BALL_OF_WOOL_ITEM_ID) event.after = () => api.emitCustomEvent("league:complete-task", { player, id: "have-ned-make-you-some-rope" });
       event.box = { statement: true };
       return;
     }

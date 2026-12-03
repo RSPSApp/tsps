@@ -166,7 +166,6 @@ module.exports = function registerHauntedMineQuest(api) {
   const CART_ONE_START = { x: 2778, y: 4507 };
   const CART_TWO_START = { x: 2779, y: 4535 };
   const TREUS_CAMERA = [[2788, 4454, 400], [2788, 4458, 80]];
-  const TREUS_CAMERA_CLOSE = [[2788, 4454, 400], [2788, 4455, 80]];
   const TREUS_CAMERA_WIDE = [[2782, 4455, 800], [2788, 4455, 80]];
   const TREUS_TILE = { x: 2788, y: 4458 };
   const GHOST_START = { x: 2802, y: 4516 };
@@ -337,6 +336,9 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /** Live owner-only spawns/timers per player, never persisted. */
   const liveTreus = new WeakMap();
+  const treusEncounter = require("../hauntedmine/Encounter.HauntedMine").createTreusEncounter(api, {
+    onRetire: player => liveTreus.delete(player),
+  });
   const liveGhost = new WeakMap();
   const ghostTimer = new WeakMap();
   const liveCarts = new WeakMap();
@@ -554,28 +556,32 @@ module.exports = function registerHauntedMineQuest(api) {
   // Treus Dayth and the mischievous ghost
   // ==========================================================================
 
+  const TREUS_SUMMON_SOUND = 1595; // RSProx 1768, tick 5917.
+
   function spawnTreus(player) {
     const existing = liveTreus.get(player);
-    if (existing) return;
+    if (existing?.isRegistered?.()) return;
     const treus = api.spawnNpc({
       id: TREUS_DAYTH_NPC_ID,
       x: TREUS_TILE.x,
       y: TREUS_TILE.y,
       z: LEVEL_6_LIGHT_LEVEL,
-      wanderRadius: 6,
+      wanderRadius: 0,
       owner: player,
       ownerOnly: true,
     });
     if (!treus) return;
     liveTreus.set(player, treus);
-    treus.performAnimation?.(new Animation(1437));
+    treus.performAnimation?.(new Animation(CacheDefinitions.getSeqId("bossghost_summon")));
+    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND); // RSProx 1768: summon tick.
+    treusEncounter.start(player, treus);
     Scenes.camera(player, TREUS_CAMERA[0], TREUS_CAMERA[1], { rate: 0, rate2: 100 });
-    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_CLOSE[0], TREUS_CAMERA_CLOSE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 4, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 10, () => player.getPacketSender().sendCameraReset());
+    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
+    Scenes.later(player, 7, () => player.getPacketSender().sendCameraReset());
   }
 
   function removeTreus(player) {
+    treusEncounter.stop(player);
     const treus = liveTreus.get(player);
     if (treus) api.removeNpc(treus);
     liveTreus.delete(player);
@@ -652,6 +658,7 @@ module.exports = function registerHauntedMineQuest(api) {
     if (event.npcId !== TREUS_DAYTH_NPC_ID) return;
     const killer = event.killer?.isPlayer?.() ? event.killer : null;
     if (!killer || liveTreus.get(killer) !== event.npc) return;
+    treusEncounter.stop(killer, { removeNpc: false, retire: false });
     liveTreus.delete(killer);
     if (quest.getStage(killer) < STAGE_TREUS_DEAD) {
       quest.setStage(killer, STAGE_TREUS_DEAD);
@@ -702,7 +709,7 @@ module.exports = function registerHauntedMineQuest(api) {
       startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_KEY_AGAIN);
       return;
     }
-    if (liveTreus.has(player)) {
+    if (liveTreus.get(player)?.isRegistered?.()) {
       startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_KEY_WHILE_TREUS);
       return;
     }

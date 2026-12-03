@@ -2380,6 +2380,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **One-off uses and places** (overlay): Saradomin's light consumed, a gold ring lost in the Volcanic
+  Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
+  bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
+  Paramaya ticket (ours: no sleeping scene exists).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is
   `regicide:trap-passed` { player, trap } (a snagged tripwire is no hop; rsprox 1103); the moon
   chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is

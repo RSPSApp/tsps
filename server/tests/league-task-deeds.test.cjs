@@ -3631,3 +3631,45 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a ghast, Saradomin's light", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const useOn = (itemId, objectId) => {
+    const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object: { getId: () => objectId }, handled: false };
+    PM.emitItemOnObject(event);
+  };
+  inventory.adds(1635, 1);
+  useOn(1635, core.CacheDefinitions.getLocId("wilderness_volcanoforge"));
+  assert.equal(inventory.getAmount(1635), 0, "the ring is gone");
+  assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
+  useOn(347, 1967);
+  assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  inventory.adds(10476, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  assert.ok(done(f, "feed-a-ghast-some-sweets"));
+});
+
+test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the Volcanic Furnace only", (t) => {
+  const f = pactsCharacter(t);
+  const jungle = (type) => PM.emitCustomEvent("tai-bwo-wannai-cleanup:jungle-cleared", { player: f.player, jungle: type });
+  jungle("medium");
+  assert.ok(!done(f, "fully-clear-a-dense-jungle"));
+  jungle("dense");
+  assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  PM.emitCustomEvent("shop:purchase", { player: f.player, shopId: 1265, itemId: 619, amount: 1 });
+  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
+  assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Saradomin's light is spent once, after confirming", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInventory().adds(13256, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
+  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  assert.ok(!done(f, "consume-a-saradomin-s-light"));
+  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
+  assert.equal(f.player.getInventory().getAmount(13256), 0);
+  assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+});

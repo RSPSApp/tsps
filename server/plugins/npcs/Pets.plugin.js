@@ -1028,6 +1028,10 @@ const CAT_PURR_SOUND = 340; // purr, the same sound the Stroke interaction uses
 const CAT_GOBBLE = "The kitten gobbles up the fish.";
 const CAT_LAP = "The kitten laps up the milk.";
 const CAT_WOOL_LINE = "That kitten loves to play with that ball of wool. I think it is its favourite.";
+/** The recorded item-on-kitten sequence: the player reaches down, the kitten rolls over, the line uses chathap2. */
+const CAT_PICKUP_SEQ = "human_pickupfloor";
+const CAT_ROLL_SEQ = "cat_rollingover";
+const CAT_ITEM_LINE_HEAD = 568;
 // Wiki "Wily cat" / "Lazy cat": a 50% and about 33% base success rate. Their extra
 // activity-level roll is not modelled. Wiki "Overgrown cat": it "will lose its ability to
 // catch vermin", so its chase never succeeds.
@@ -1466,6 +1470,26 @@ function kittenPurr(player, npc, line) {
   player.getPacketSender().sendSoundEffect(CAT_PURR_SOUND, 1, 0);
 }
 
+function catSeq(name) {
+  return pluginApi.core.CacheDefinitions.getSeqId(name);
+}
+
+function startWoolLine(player) {
+  const { DialogueChainBuilder, PlayerDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new PlayerDialogue(0, CAT_WOOL_LINE, CAT_ITEM_LINE_HEAD)));
+}
+
+/** Reverts a hell-kitten to its original colour and purrs on the replacement, not the removed NPC. */
+function revertHellKitten(player, npc, state) {
+  const baseStage = CAT_BASE_OF[state.stage];
+  const { npcId, itemId: baseItemId } = stagePetIds(baseStage, state.colour);
+  state.stage = baseStage;
+  setCatState(player, state);
+  replaceFollowerNpc(player, npc, npcId, baseItemId);
+  kittenPurr(player, player.getAttribute(CURRENT_PET_ATTRIBUTE), CAT_MILK_PURR);
+}
+
 function handleItemOnCat(event) {
   const { player, target: npc, itemId } = event;
   const pet = getPetByNpcId(npc?.getId?.());
@@ -1475,26 +1499,44 @@ function handleItemOnCat(event) {
   if (!state || state.stage !== info.stage) return;
 
   // Wiki (Transcript:Kitten, Ball of wool): the kitten purrs and the player comments; the wool
-  // stays in the inventory and the attention timer is put back 51 minutes.
+  // stays in the inventory and the attention timer is put back 51 minutes. Captures 3213/3216/
+  // 3219: the reach and face at once, the roll a tick later, the purr a tick after that and the
+  // player's line (chathap2) six ticks after the click.
   if (itemId === ItemIdentifiers.BALL_OF_WOOL) {
     if (state.stage !== "kitten" && state.stage !== "hellkitten") return;
     event.handled = true;
     state.attentionAt = Date.now() + CAT_WOOL_MS;
     state.attentionStage = 0;
     setCatState(player, state);
-    kittenPurr(player, npc, CAT_PURR);
-    const { DialogueChainBuilder, PlayerDialogue } = pluginApi.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, CAT_WOOL_LINE)));
+    CatInteract.playItemResponse(player, npc, [
+      { at: 1, run: () => npc.performAnimation(new Animation(catSeq(CAT_ROLL_SEQ))) },
+      { at: 2, run: () => kittenPurr(player, npc, CAT_PURR) },
+      { at: 6, run: () => startWoolLine(player) },
+    ]);
     return;
   }
 
   if (itemId === ItemIdentifiers.BUCKET_OF_MILK) {
+    if (state.stage === "hellkitten") {
+      event.handled = true;
+      player.getInventory().deleteNumber(itemId, 1);
+      player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
+      // The lap and purr are the kitten's (Transcript:Kitten); the reversion follows them.
+      CatInteract.playItemResponse(player, npc, [{
+        at: 1,
+        run: () => {
+          player.sendMessage(CAT_LAP);
+          revertHellKitten(player, npc, state);
+          player.sendMessage("Your cat returns to its original colour.");
+        },
+      }]);
+      return;
+    }
+    // An adult hell-cat only transforms (Transcript:Hellcat: no lap line and no overhead).
     if (CAT_HELL_STAGES.has(state.stage)) {
       event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
       player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
-      player.sendMessage(CAT_LAP);
-      kittenPurr(player, npc, CAT_MILK_PURR);
       const baseStage = CAT_BASE_OF[state.stage];
       const { npcId, itemId: baseItemId } = stagePetIds(baseStage, state.colour);
       state.stage = baseStage;
@@ -1510,8 +1552,10 @@ function handleItemOnCat(event) {
       state.hungerAt = Date.now() + CAT_FEED_MS;
       state.hungerStage = 0;
       setCatState(player, state);
-      player.sendMessage(CAT_LAP);
-      kittenPurr(player, npc, CAT_MILK_PURR);
+      // Captures 3219: the reach and swap at once, the lap and purr a tick later.
+      CatInteract.playItemResponse(player, npc, [
+        { at: 1, run: () => { player.sendMessage(CAT_LAP); kittenPurr(player, npc, CAT_MILK_PURR); } },
+      ]);
     }
     return;
   }
@@ -1522,8 +1566,10 @@ function handleItemOnCat(event) {
   state.hungerAt = Date.now() + CAT_FEED_MS;
   state.hungerStage = 0;
   setCatState(player, state);
-  player.sendMessage(CAT_GOBBLE);
-  kittenPurr(player, npc, CAT_PURR);
+  // Captures 3213/3216/3219: the reach and item removal at once, the gobble and purr a tick later.
+  CatInteract.playItemResponse(player, npc, [
+    { at: 1, run: () => { player.sendMessage(CAT_GOBBLE); kittenPurr(player, npc, CAT_PURR); } },
+  ]);
 }
 
 /** Feeding Gull raw or cooked fish counts toward the 50 needed for Gulliver (Wiki). */

@@ -52,7 +52,7 @@
  */
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const StaticShips = require("../../skills/sailing/StaticShips.Sailing");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -277,7 +277,7 @@ module.exports = function registerRedReefQuest(api) {
   const SURFACE_VARIANT = "back-on-the-surface-talking-to-spencer";
   const REDIVE_VARIANT = "aboard-the-zenith-talking-to-spencer-again-after-going-underwater";
   const SPENCER_AGAIN_VARIANT = "aboard-the-zenith-talking-to-spencer-again";
-  const GEAR_ON_OPTION = "Will do.";
+  const REDIVE_LINE = "Shall we return to the seabed?";
   const NO_REBOARD_VARIANT = "back-on-the-surface-attempting-to-board-the-zenith-again";
   const SURFACE_PLAN_LAST_LINE = "Thank you. I'd best be on my way.";
   const FINALE_GIFT_LINE = "Now, before you go I had something to give you that you might find useful.";
@@ -814,27 +814,24 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   /**
-   * "Shall we return to the seabed?" continues into the menu above it on the page ({{tact|above}}).
-   * The dump keeps that variant's gear-in-inventory menu ("Will do.") at the top level and its
-   * wearing-gear menu ("Let's go.") inside its condition, so the runtime finds the first; a player
-   * already in the gear is offered the second, as the variant reads.
+   * "Shall we return to the seabed?" continues ({{tact|above}}) into the whole "Talking to Spencer
+   * again" section, whose conditions hand over the gear, ask for it to be put on, or ask if the
+   * player is ready. The runtime resolves "above" to the first menu before it ("Will do."), which
+   * skips the gear for a player who no longer has it, so the section is played from its start.
    */
-  function handleMenu(notice) {
-    if (!SPENCER_DECK_NPC_IDS.has(notice.npcId)) return;
-    const stage = quest.getStage(notice.player);
-    if (stage <= STAGE_DIVE_OFFERED || stage > STAGE_REPORT_EAST || !wearingDivingGear(notice.player)) return;
-    if (!(notice.options ?? []).some((option) => option.text === GEAR_ON_OPTION)) return;
-    const ready = readyToDiveMenu();
-    if (ready) notice.options = ready.options;
-  }
+  const rediveContinues = new WeakSet();
 
-  let readyMenu;
-  function readyToDiveMenu() {
-    if (readyMenu !== undefined) return readyMenu;
-    const steps = loadTranscripts(api)?.[PAGE]?.variants?.[SPENCER_AGAIN_VARIANT] ?? [];
-    const wearing = steps.find((step) => step.type === "condition" && step.id === WEARING_GEAR_CONDITION_ID);
-    readyMenu = (wearing?.steps ?? []).find((step) => step.type === "choice") ?? null;
-    return readyMenu;
+  function handleMenu(notice) {
+    if (!SPENCER_DECK_NPC_IDS.has(notice.npcId) || !rediveContinues.has(notice.player)) return;
+    rediveContinues.delete(notice.player);
+    const stage = quest.getStage(notice.player);
+    if (stage <= STAGE_DIVE_OFFERED || stage > STAGE_REPORT_EAST) return;
+    notice.handled = true;
+    const player = notice.player;
+    Scenes.later(player, 1, () => {
+      if (!aboardZenith(player)) return;
+      startTranscript(api, player, notice.npcId, PAGE, SPENCER_AGAIN_VARIANT, undefined, questSpawns.get(player)?.spencerDeck ?? null);
+    });
   }
 
   function handleChoice(event) {
@@ -941,6 +938,7 @@ module.exports = function registerRedReefQuest(api) {
     if (SPENCER_DECK_NPC_IDS.has(npcId)) {
       if (text === SURFACE_PLAN_LAST_LINE) event.after = () => reboardOwnBoat(player);
       if (text === DIVE_CONFIRM_LINE) event.after = () => dive(player);
+      if (text === REDIVE_LINE) rediveContinues.add(player);
       return;
     }
     if (text === FINALE_GIFT_LINE && (npcId === ELDER_RALEY_NPC_ID || FLOOPA_HOUSE_NPC_IDS.has(npcId))) {

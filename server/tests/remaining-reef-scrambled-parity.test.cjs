@@ -811,9 +811,11 @@ test('Red Reef lets a player back down to the seabed at 32-36 and ignores held b
     assert.equal(h.quest.getStage(p), 30, 'no 32 off the seabed');
     finish(h, p);
 
-    // Left the seabed at 34 (a death to the lobster): Spencer on the Zenith offers the way back down.
+    // Left the seabed at 34 and lost the gear (a death to the lobster): Spencer on the Zenith offers
+    // the way back down and, as his "Talking to Spencer again" section does, hands the gear over again.
     h.quest.setStage(p, 34);
     h.death(p); h.tick(2);
+    worn.clear();
     const zenith = StaticShips.all().find(ship => ship.id === 'the_zenith' && ship.boat.ownerPlayerId === p.getIndex());
     assert.ok(zenith);
     p.moveTo(new core.Location(2870, 2504, 0));
@@ -823,6 +825,13 @@ test('Red Reef lets a player back down to the seabed at 32-36 and ignores held b
     finish(h, p);
     h.talk(p, N.SPENCER_BRENTWOOD);
     assert.ok(spoke(p, 'Shall we return to the seabed?'), 'the after-going-underwater variant');
+    h.drive(p, () => spoke(p, 'Spencer gives you some diving equipment.'));
+    assert.deepEqual([p.items.get(I.DEEP_SEA_HELMET_4), p.items.get(I.DEEP_SEA_APPARATUS_4)], [1, 1], 'the gear again');
+    finish(h, p);
+    p.items.set(I.DEEP_SEA_HELMET_4, 0); p.items.set(I.DEEP_SEA_APPARATUS_4, 0);
+    worn.add(I.DEEP_SEA_HELMET_4); worn.add(I.DEEP_SEA_APPARATUS_4);
+    h.talk(p, N.SPENCER_BRENTWOOD);
+    h.drive(p, () => spoke(p, 'Are you ready to go diving?'));
     h.continueToMenu(p);
     h.choose(p, "Let's go.");
     h.drive(p, () => p.getLocation().getY() === 8922);

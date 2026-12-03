@@ -3631,3 +3631,22 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
     assert.equal(done(f, id), true, id);
   }
 });
+
+test("statues of Ates and Prifddinas bells count distinct ones; Bardur trades a shark", (t) => {
+  const f = pactsCharacter(t);
+  const use = (objectId, option, x) => PM.emitObjectInteraction({ player: f.player, objectId, option, clickType: 1, object: { getId: () => objectId, getDefinition: () => undefined, getLocation: () => new core.Location(x, 3000, 0) }, handled: false });
+  for (const statue of [54545, 54545, 54548, 54551, 56919, 56922]) use(statue, "Activate", 1);
+  assert.ok(!done(f, "activate-the-statue-of-ates"), "not Aldarin's");
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "five distinct");
+  use(54554, "Activate", 1);
+  assert.ok(done(f, "activate-the-statue-of-ates"), `${f.messages}`);
+  assert.ok(done(f, "activate-all-statues-of-ates"));
+  for (const x of [1, 2, 3, 4, 5, 6, 7, 7]) use(36553, "Ring", x);
+  assert.ok(!done(f, "ring-all-of-the-prifddinas-bells"), "seven distinct");
+  use(36553, "Ring", 8);
+  assert.ok(done(f, "ring-all-of-the-prifddinas-bells"));
+  f.player.getInventory().adds(3748, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(3748), itemId: 3748, npcId: 2263, slot: 0, handled: false });
+  assert.equal(f.player.getInventory().getAmount(385), 1);
+  assert.ok(done(f, "trade-with-bardur"));
+});

@@ -396,6 +396,10 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "activate-the-statue-of-ates": {"kind": "deed", "event": "ates-statue:activated", "where": {"statue": 54554}, "count": 1},
+    "activate-all-statues-of-ates": {"kind": "deed", "event": "ates-statue:activated", "atLeast": {"total": 6}, "count": 1},
+    "ring-all-of-the-prifddinas-bells": {"kind": "deed", "event": "prifddinas-bell:rung", "atLeast": {"total": 8}, "count": 1},
+    "trade-with-bardur": {"kind": "deed", "event": "bardur:traded", "count": 1},
     "unlock-free-use-of-the-blast-furnace": {"kind": "deed", "event": "npc-dialogue:line", "where": {"npcId": 2923, "text": "A human has level 60 smithing? How extraordinary!"}, "level": {"skill": "SMITHING", "level": 60}, "count": 1},
     "complete-the-prifddinas-agility-course-in-1-10": {"kind": "deed", "event": "agility:lap", "where": {"course": "prifddinas"}, "atMost": {"ticks": 114}, "count": 1},
     "purchase-a-reward-from-the-hallowed-sepulchre": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Mysterious Hallowed Goods"}, "count": 1},

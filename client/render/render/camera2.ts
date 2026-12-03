@@ -1,3 +1,4 @@
+import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP } from "../../game/Camera";
 import { followPitchFloor } from "../CameraPitchFloor";
 import Denque from "denque";
 import { syncCameraViewportUnitScale } from "./quality";
@@ -195,6 +196,7 @@ import { projectDeckToWorld } from "./worldEntityMotion";
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
 
         const pe = host.osrsClient.playerEcs;
+        host.osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;
         const playerEcsIndex = host.getControlledPlayerEcsIndex();
         if (playerEcsIndex === undefined) return;
 
@@ -310,6 +312,7 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         ) {
             return;
         }
+        camera.nearClip = NATIVE_NEAR_CLIP;
         // OSRS uses the effective viewport height after viewport-shape clamping,
         // not the raw canvas height, to derive follow-camera distance.
         syncCameraViewportUnitScale(host);

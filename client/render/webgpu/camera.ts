@@ -7,7 +7,7 @@ import { mat4, vec3 } from "gl-matrix";
 import { clamp } from "../../common/utils/MathUtil";
 import { getClientCycle } from "../../network/ServerConnection";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
-import { ProjectionType } from "../../game/Camera";
+import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP, ProjectionType } from "../../game/Camera";
 import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
 import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import { LoadingRequirement } from "../../game/state/LoadingTracker";
@@ -123,6 +123,7 @@ export function updateFollowCamera(
 ): void {
     const osrsClient = renderer.osrsClient;
     const playerEcs = osrsClient.playerEcs;
+    osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;
     const playerEcsIndex = getControlledPlayerEcsIndex(renderer);
     if (playerEcsIndex === undefined) return;
 
@@ -233,6 +234,7 @@ export function updateFollowCamera(
         );
         return;
     }
+    camera.nearClip = NATIVE_NEAR_CLIP;
     // 117 HD camera feel. Without the plugin (and in first person, whose view pitch override
     // drives the view, or in ortho) this stays exactly as before: raw pitch override, raw yaw
     // and an unscaled follow distance.

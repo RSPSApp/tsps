@@ -269,8 +269,10 @@ function plantRoute(h, p) {
   h.logout(p);
   const state = JSON.parse(p.attrs.get(STATE_KEY));
   state.t.sapling = Date.now() - 6 * 60 * 1000;
+  state.v[985] = 3; // raked
   p.attrs.set(STATE_KEY, JSON.stringify(state));
   h.itemOnObject(p, I.WHITE_TREE_SHOOT_W_, 9209, 3229, 3474);
+  flush(h);
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SHOOT_W_), 0, 'watered shoot consumed');
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SAPLING), 0, 'sapling planted');
   assert.equal(p.varbits.get(985), 4, 'white tree patch planted');
@@ -330,44 +332,66 @@ function plantRoute(h, p) {
   assert.equal(p.inventory.getAmount(I.VINE_SEED), 4);
 }
 
+/** Runs the short tasks planting queues (dibbing, then the patch 3 ticks later); growth ticks stay queued. */
+function flush(h) {
+  for (let pass = 0; pass < 10; pass++) {
+    const due = h.tasks.filter((task) => task.isRunning() && task.getDelay() <= 4);
+    if (!due.length) return;
+    due.forEach((task) => task.execute());
+  }
+}
+
 function plantNinePatches(h, p) {
+  // Raked first (0 -> 3); raking itself is covered with real ticks in garden-of-tranquillity-capture.test.cjs.
+  const garden = require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test;
+  for (const varbit of [982, 983, 987, 979, 980, 981, 985]) garden.vset(p, varbit, 3);
   p.inventory.clear();
   p.inventory.adds(I.DELPHINIUM_SEED, 1);
   h.itemOnObject(p, I.DELPHINIUM_SEED, 9165, 3225, 3475);
+  flush(h);
   assert.equal(p.varbits.get(982), 4);
 
   p.inventory.adds(I.SNOWDROP_SEED, 1);
   h.itemOnObject(p, I.SNOWDROP_SEED, 9223, 3232, 3479);
+  flush(h);
   assert.equal(p.varbits.get(983), 4);
 
   p.inventory.adds(I.VINE_SEED, 1);
   h.itemOnObject(p, I.VINE_SEED, 9232, 3227, 3480);
+  flush(h);
   assert.equal(p.varbits.get(987), 4);
 
   p.inventory.adds(I.COMPOST, 1);
   h.itemOnObject(p, I.COMPOST, 9197, 3229, 3486);
+  flush(h);
   assert.equal(p.varbits.get(984), 1);
   assert.equal(p.inventory.getAmount(I.BUCKET), 1, 'compost bucket returned');
   p.inventory.adds(I.ORCHID_SEED, 1);
   h.itemOnObject(p, I.ORCHID_SEED, 9197, 3229, 3486);
+  flush(h);
   assert.equal(p.varbits.get(984), 4);
 
   p.inventory.adds(I.COMPOST, 1);
   h.itemOnObject(p, I.COMPOST, 9198, 3231, 3486);
+  flush(h);
   assert.equal(p.varbits.get(986), 1);
   p.inventory.adds(I.ORCHID_SEED_2, 1);
   h.itemOnObject(p, I.ORCHID_SEED_2, 9198, 3231, 3486);
+  flush(h);
   assert.equal(p.varbits.get(986), 4);
 
   p.inventory.adds(I.RED_ROSE_SEED, 1);
   h.itemOnObject(p, I.RED_ROSE_SEED, 9175, 3229, 3471);
-  assert.equal(p.varbits.get(979), 5);
+  flush(h);
+  assert.equal(p.varbits.get(979), 4);
   p.inventory.adds(I.WHITE_ROSE_SEED, 1);
   h.itemOnObject(p, I.WHITE_ROSE_SEED, 9174, 3232, 3471);
-  assert.equal(p.varbits.get(980), 5);
+  flush(h);
+  assert.equal(p.varbits.get(980), 4);
   p.inventory.adds(I.PINK_ROSE_SEED, 1);
   h.itemOnObject(p, I.PINK_ROSE_SEED, 9176, 3226, 3471);
-  assert.equal(p.varbits.get(981), 5);
+  flush(h);
+  assert.equal(p.varbits.get(981), 4);
 
   h.advance(p, 20 * 60 * 1000);
   assert.equal(p.varbits.get(982), 7);

@@ -69,7 +69,10 @@
  */
 module.exports = function registerGardenOfTranquillityQuest(api) {
   const {
+    Animation,
     Bank,
+    ChatType,
+    CountdownTask,
     Equipment,
     Item,
     ItemIdentifiers,
@@ -85,6 +88,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const createQuiz = require("../garden/Quiz.GardenOfTranquillity");
   const createList = require("../garden/List.GardenOfTranquillity");
+  const createPatches = require("../garden/Patches.GardenOfTranquillity");
 
   // ==========================================================================
   // Ids
@@ -277,15 +281,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Timing
   // ==========================================================================
 
-  const GARDEN_GROWTH_MS = 15 * 60 * 1000; // the palace patches: 10-15 min per wiki
   /** Post-quest the white tree holds four fruits and grows one more every five minutes. */
   const WHITE_TREE_GROWN = 8;
   const WHITE_TREE_MAX_FRUIT = 4;
-  const WHITE_TREE_FRUIT_GROWTH_MS = 5 * 60 * 1000;
+  const PICK_SEQ = 2280; // picking_high
+  const PICK_SOUND = 2437; // farming_pick
+  const PICK_DELAY = 2;
   /** The server's 600 ms tick: five minutes is 500 ticks. */
   const TICK_MS = 600;
-  const WHITE_TREE_FRUIT_GROWTH_TICKS = WHITE_TREE_FRUIT_GROWTH_MS / TICK_MS;
-  const WHITE_TREE_FRUIT_TIMER = "wt";
+  const WHITE_TREE_FRUIT_TIMER = "wt"; // saves from before: when the fruit last changed, the next due 5 minutes on
+  const WHITE_TREE_FRUIT_DUE = "wtd"; // the growth tick the next fruit comes on
   const WHITE_TREE_FRUIT_AREA = { x1: 3228, y1: 3473, x2: 3230, y2: 3475 };
   const MARIGOLD_GROWTH_MS = 20 * 60 * 1000;
   const CROP_GROWTH_MS = 40 * 60 * 1000; // onions/cabbages at Lyra/Kragen
@@ -300,14 +305,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       tiles: [[3225, 3475], [3225, 3476], [3225, 3477], [3225, 3478], [3226, 3475], [3226, 3476], [3226, 3477], [3226, 3478], [3227, 3474], [3227, 3475], [3227, 3476]] },
     { key: "snowdrop", varbit: VARBIT_SNOWDROP, objectId: PATCH_SNOWDROP, seed: SNOWDROP_SEED, grown: 7, label: "snowdrops",
       tiles: [[3232, 3479], [3232, 3480], [3232, 3481], [3232, 3482], [3232, 3483], [3232, 3484], [3233, 3479], [3233, 3480], [3233, 3481], [3233, 3482], [3233, 3483], [3233, 3484]] },
-    // Rose patches share the varbit with the Edgeville bushes: picking seeds sets
-    // it to 4, so planting starts at 5 (the 0-4 transform table still shows weeds
-    // at 0-3 and a seedling at 4).
-    { key: "white_rose", varbit: VARBIT_ROSE_WHITE, objectId: ROSE_PATCH_WHITE, seed: ROSE_WHITE_SEED, planted: 5, grown: 7, label: "the white rosebush",
+    // Rose patches rake and plant like the rest (3 -> 4, RSProx GardenOfTraquility ticks 6126-6183); picking the
+    // Edgeville seeds sets nothing. Saves from before kept a rose at 4 for the picked seeds (`legacyRose`).
+    { key: "white_rose", varbit: VARBIT_ROSE_WHITE, objectId: ROSE_PATCH_WHITE, seed: ROSE_WHITE_SEED, legacyRose: true, grown: 7, label: "the white rosebush",
       tiles: [[3232, 3471], [3232, 3472], [3233, 3471], [3233, 3472]] },
-    { key: "red_rose", varbit: VARBIT_ROSE_RED, objectId: ROSE_PATCH_RED, seed: ROSE_RED_SEED, planted: 5, grown: 7, label: "the red rosebush",
+    { key: "red_rose", varbit: VARBIT_ROSE_RED, objectId: ROSE_PATCH_RED, seed: ROSE_RED_SEED, legacyRose: true, grown: 7, label: "the red rosebush",
       tiles: [[3229, 3471], [3229, 3472], [3230, 3471], [3230, 3472]] },
-    { key: "pink_rose", varbit: VARBIT_ROSE_PINK, objectId: ROSE_PATCH_PINK, seed: ROSE_PINK_SEED, planted: 5, grown: 7, label: "the pink rosebush",
+    { key: "pink_rose", varbit: VARBIT_ROSE_PINK, objectId: ROSE_PATCH_PINK, seed: ROSE_PINK_SEED, legacyRose: true, grown: 7, label: "the pink rosebush",
       tiles: [[3226, 3471], [3226, 3472], [3227, 3471], [3227, 3472]] },
     { key: "pink_orchid", varbit: VARBIT_ORCHID_PINK, objectId: ORCHID_POT_PINK, seed: ORCHID_PINK_SEED, grown: 7, label: "the pink orchids",
       tiles: [[3229, 3486]] },
@@ -364,6 +368,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // ==========================================================================
 
   const GARDEN_CONDITION_IDS = new Set([
+    "gtIDel", "gtISnw", "gtIVin", "gtITre", "gtIRsP", "gtIRsR", "gtIRsW",
     "-GHnLE", "-McVRu", "-O8CtU", "-T8hZe", "-_9mwd", "0NoXjB", "15eFr0", "1Jm_e8",
     "2SAIrr", "2bZE3g", "5m3Bor", "6Ke5IK", "6vva1d", "747GEi", "7BOj2X", "7O53gr",
     "7rSFk_", "82BstK", "8f8ovQ", "96Yxsb", "9jX7Nq", "A1V4Dc", "C2l964", "CEvbLN",
@@ -491,6 +496,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   let quest;
   let quiz;
+  let patches;
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -594,8 +600,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function gardenPatchGrown(player, patch) {
-    const at = patchTimer(player, patch.objectId);
-    return at > 0 && Date.now() - at >= GARDEN_GROWTH_MS;
+    return patches.grown(player, patch);
   }
 
   function unfinishedPatches(player) {
@@ -631,13 +636,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function refreshGrowth(player) {
     convertSapling(player);
-    for (const patch of GARDEN_PATCHES) {
-      if (!gardenPatchGrown(player, patch)) continue;
-      if (vget(player, patch.varbit) >= 4 && vget(player, patch.varbit) < patch.grown) {
-        vset(player, patch.varbit, patch.grown);
-        refreshPatchObjects(player, patch.objectId, patch.tiles);
-      }
-    }
+    patches.refresh(player);
     refreshWhiteTreeFruit(player);
     ensureWhiteTreeFruitTask(player);
   }
@@ -657,30 +656,43 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   /**
-   * The quest's own growth stops at the bare tree (8). Post-quest the Wiki's tree starts with
-   * four fruits and regrows one every five minutes; the pick itself records the last change.
+   * The quest's own growth stops at the bare tree (8). Once the quest is complete the tree grows a fruit on each
+   * of the player's growth ticks, up to four (the Wiki: "one fruit approximately every 5 minutes"); live's first
+   * came on the first growth tick after completing (RSProx GardenOfTraquility, complete at tick 8032, 8 -> 9 at
+   * tick 8181).
    */
   function refreshWhiteTreeFruit(player) {
     if (stage(player) < STAGE_COMPLETE || vget(player, VARBIT_WHITE_TREE) < WHITE_TREE_GROWN) return;
     let fruits = whiteTreeFruitCount(player);
-    let at = timerOf(player, WHITE_TREE_FRUIT_TIMER);
-    if (fruits === 0 && at <= 0) {
-      setWhiteTreeFruit(player, WHITE_TREE_MAX_FRUIT);
+    if (fruits >= WHITE_TREE_MAX_FRUIT) {
+      if (timerOf(player, WHITE_TREE_FRUIT_DUE) > 0) setTimer(player, WHITE_TREE_FRUIT_DUE, 0);
       return;
     }
-    if (fruits >= WHITE_TREE_MAX_FRUIT || at <= 0) return;
-    const grown = Math.floor((Date.now() - at) / WHITE_TREE_FRUIT_GROWTH_MS);
+    const now = Date.now();
+    const due = nextFruitDue(player, now);
+    const { period } = patches.clock(player, now);
+    const grown = patches.ticksBy(due, now, period);
     if (grown <= 0) return;
     fruits = Math.min(WHITE_TREE_MAX_FRUIT, fruits + grown);
-    setTimer(player, WHITE_TREE_FRUIT_TIMER, fruits >= WHITE_TREE_MAX_FRUIT ? 0 : at + grown * WHITE_TREE_FRUIT_GROWTH_MS);
+    setTimer(player, WHITE_TREE_FRUIT_DUE, fruits >= WHITE_TREE_MAX_FRUIT ? 0 : due + grown * period);
     setWhiteTreeFruit(player, fruits);
+  }
+
+  /** The next fruit's growth tick, started from now if nothing is counting (a save from before keeps its timer). */
+  function nextFruitDue(player, now = Date.now()) {
+    let due = timerOf(player, WHITE_TREE_FRUIT_DUE);
+    if (due > 0) return due;
+    const legacy = timerOf(player, WHITE_TREE_FRUIT_TIMER);
+    due = legacy > 0 ? legacy + 5 * 60 * 1000 : patches.clock(player, now).nextAt;
+    if (legacy > 0) setTimer(player, WHITE_TREE_FRUIT_TIMER, 0);
+    setTimer(player, WHITE_TREE_FRUIT_DUE, due);
+    return due;
   }
 
   /** Ticks until the next fruit is due; the task re-arms itself with this after each refill. */
   function whiteTreeNextFruitDelayTicks(player) {
-    const at = timerOf(player, WHITE_TREE_FRUIT_TIMER);
-    const due = at > 0 ? at + WHITE_TREE_FRUIT_GROWTH_MS : Date.now() + WHITE_TREE_FRUIT_GROWTH_MS;
-    return Math.max(1, Math.ceil((due - Date.now()) / TICK_MS));
+    const now = Date.now();
+    return Math.max(1, Math.ceil((nextFruitDue(player, now) - now) / TICK_MS));
   }
 
   /** Refills one fruit per Wiki interval while the player stays online and below four. */
@@ -722,7 +734,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     const current = whiteTreeFruitTasks.get(player);
     if (current?.isRunning?.()) return;
-    if (whiteTreeFruitCount(player) >= WHITE_TREE_MAX_FRUIT) {
+    if (whiteTreeFruitCount(player) >= WHITE_TREE_MAX_FRUIT || vget(player, VARBIT_WHITE_TREE) < WHITE_TREE_GROWN) {
       stopWhiteTreeFruitTask(player);
       return;
     }
@@ -743,13 +755,22 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       player.sendMessage("You need a free inventory slot to pick a fruit.");
       return;
     }
+    // picking_high, then two ticks later the fruit, its sound and the message (capture ticks 8328-8330).
+    player.performAnimation(new Animation(PICK_SEQ));
+    TaskManager.submit(new CountdownTask(player, PICK_DELAY, () => takeWhiteTreeFruit(player)));
+  }
+
+  function takeWhiteTreeFruit(player) {
+    if (!player.isRegistered?.()) return;
+    refreshWhiteTreeFruit(player);
+    const fruits = whiteTreeFruitCount(player);
+    if (fruits <= 0 || player.getInventory().isFull()) return;
     player.getInventory().adds(WHITE_TREE_FRUIT, 1);
     player.getSkillManager().addExperiences(Skill.FARMING, 12);
     setWhiteTreeFruit(player, fruits - 1);
-    if (fruits - 1 < WHITE_TREE_MAX_FRUIT && timerOf(player, WHITE_TREE_FRUIT_TIMER) <= 0) {
-      setTimer(player, WHITE_TREE_FRUIT_TIMER, Date.now());
-    }
-    player.sendMessage("You pick a white tree fruit.");
+    nextFruitDue(player);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You pick a white fruit.");
+    player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
     ensureWhiteTreeFruitTask(player);
     api.emitCustomEvent("garden-of-tranquillity:white-tree-fruit", { player });
   }
@@ -894,6 +915,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "ie_X6K": return ctx.kind === "inspect" && ctx.target === "north";
       case "ED_1a4": return ctx.kind === "inspect" && ctx.target === "east-pot";
       case "rR0Uxm": return ctx.kind === "inspect" && ctx.target === "west-pot";
+      case "gtIDel": return ctx.kind === "inspect" && ctx.target === "delphinium";
+      case "gtISnw": return ctx.kind === "inspect" && ctx.target === "snowdrop";
+      case "gtIVin": return ctx.kind === "inspect" && ctx.target === "vine";
+      case "gtITre": return ctx.kind === "inspect" && ctx.target === "white-tree";
+      case "gtIRsP": return ctx.kind === "inspect" && ctx.target === "pink-rose";
+      case "gtIRsR": return ctx.kind === "inspect" && ctx.target === "red-rose";
+      case "gtIRsW": return ctx.kind === "inspect" && ctx.target === "white-rose";
 
       // Wise Old Man.
       case "IvLJx8": case "ykJrJ-": return hasAnyCharos(player, { wore: true, inventory: false, bank: false });
@@ -1355,17 +1383,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "eMqaFw":
         event.handled = true;
         player.getInventory().adds(ROSE_RED_SEED, 4);
-        vset(player, VARBIT_ROSE_RED, 4);
         return;
       case "3mb09S":
         event.handled = true;
         player.getInventory().adds(ROSE_WHITE_SEED, 4);
-        vset(player, VARBIT_ROSE_WHITE, 4);
         return;
       case "eYOoGS":
         event.handled = true;
         player.getInventory().adds(ROSE_PINK_SEED, 4);
-        vset(player, VARBIT_ROSE_PINK, 4);
         return;
       case "UV3jly":
         event.handled = true; // the trolley is handed back in placeStatueFor
@@ -1575,44 +1600,25 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (patch.objectId === ORCHID_POT_PINK || patch.objectId === ORCHID_POT_YELLOW) {
       const expected = patch.objectId === ORCHID_POT_PINK ? ORCHID_PINK_SEED : ORCHID_YELLOW_SEED;
       const other = patch.objectId === ORCHID_POT_PINK ? ORCHID_YELLOW_SEED : ORCHID_PINK_SEED;
-      if (COMPOSTS.has(itemId)) {
-        player.getInventory().deleteNumber(itemId, 1);
-        player.getInventory().adds(BUCKET, 1);
-        vset(player, patch.varbit, 1);
-        refreshPatchObjects(player, patch.objectId, patch.tiles);
-        player.sendMessage("You fill the plantpot with compost.");
-        return;
-      }
+      if (COMPOSTS.has(itemId)) return patches.compostPot(player, patch, itemId);
       if (itemId === FILLED_PLANT_POT) return showPlantingStep(player, "pot-soil");
       if (itemId === other) return showPlantingStep(player, "pot-wrong-seeds");
       if (itemId === expected) {
         if (vget(player, patch.varbit) < 1) return showPlantingStep(player, "pot-seeds-first");
-        return plantGardenPatch(player, patch);
+        return patches.plant(player, patch, itemId);
       }
       return;
     }
     if (WATERING_CANS.has(itemId)) return showPlantingStep(player, "plant-water");
     if (COMPOSTS.has(itemId)) return showPlantingStep(player, "plant-compost");
     if (itemId === ItemIdentifiers.SPADE) return showPlantingStep(player, "plant-spade");
-    if (itemId === patch.seed) return plantGardenPatch(player, patch);
+    if (itemId === patch.seed) return patches.plant(player, patch, itemId);
     // The watered shoot turns into the sapling on the next item-on-object use;
     // the click still carries the watered id, so accept it once the conversion ran.
     if (patch.seed === WHITE_TREE_SAPLING && itemId === WHITE_TREE_SHOOT_WATERED &&
         held(player, WHITE_TREE_SAPLING)) {
-      return plantGardenPatch(player, patch);
+      return patches.plant(player, patch, WHITE_TREE_SAPLING);
     }
-  }
-
-  function plantGardenPatch(player, patch) {
-    const planted = patch.planted ?? 4;
-    if (vget(player, patch.varbit) >= planted) return;
-    if (!held(player, patch.seed)) return;
-    player.getInventory().deleteNumber(patch.seed, 1);
-    setPatchTimer(player, patch.objectId, Date.now());
-    vset(player, patch.varbit, planted);
-    refreshPatchObjects(player, patch.objectId, patch.tiles);
-    setCtx(player, { kind: "plant", correct: true, patchKey: patch.key });
-    startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "planting-the-seeds");
   }
 
   function useItemOnVines(event) {
@@ -1747,18 +1753,24 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
     const option = String(event.definition?.getInteractions?.()?.[clickType - 1] ?? "").toLowerCase();
+    // The client sends the patches' multiloc base: op1 rakes the weeds, op2 is Inspect (capture ticks 185, 5916-6177).
+    const palacePatch = GARDEN_PATCH_BY_OBJECT.get(objectId);
+    if (palacePatch && clickType === 2) {
+      event.handled = true;
+      setCtx(player, { kind: "inspect", target: patches.INSPECT_TARGETS[palacePatch.key] });
+      startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "starting-off-inspecting-the-plantpots");
+      return;
+    }
+    if (palacePatch && clickType === 1 && !patches.POTS.has(palacePatch.key)) {
+      event.handled = true;
+      patches.startRake(player, palacePatch);
+      return;
+    }
     if (objectId === GARDEN_SARADOMIN_STATUE || objectId === GARDEN_KING_STATUE) {
       if (option !== "inspect") return;
       event.handled = true;
       setCtx(player, { kind: "inspect", target: objectId === GARDEN_SARADOMIN_STATUE ? "south" : "north" });
       startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "starting-off-inspecting-the-statue-plinth");
-      return;
-    }
-    if (objectId === ORCHID_POT_PINK || objectId === ORCHID_POT_YELLOW) {
-      if (option !== "inspect") return;
-      event.handled = true;
-      setCtx(player, { kind: "inspect", target: objectId === ORCHID_POT_YELLOW ? "east-pot" : "west-pot" });
-      startTranscript(api, player, NpcIdentifiers.QUEEN_ELLAMARIA, PAGE, "starting-off-inspecting-the-plantpots");
       return;
     }
     if (objectId === PATCH_WHITE_TREE && option === "pick-fruit") {
@@ -1832,12 +1844,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleLogout({ player }) {
     removeTrolley(player);
     stopWhiteTreeFruitTask(player);
+    patches.stop(player);
     stateCache.delete(player);
     interaction.delete(player);
   }
 
   function handleDisconnect({ player }) {
     stopWhiteTreeFruitTask(player);
+    patches.stop(player);
   }
 
   function handleAdvanceTime(event) {
@@ -1856,6 +1870,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     };
     shift(state.t);
     if (state.t.gp && typeof state.t.gp === "object") shift(state.t.gp);
+    if (state.t.wk && typeof state.t.wk === "object") shift(state.t.wk);
+    if (state.t.gd && typeof state.t.gd === "object") shift(state.t.gd);
     if (!moved) return;
     saveState(player);
     refreshGrowth(player);
@@ -1946,11 +1962,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function grantReward(player) {
     activateRing(player);
-    if (vget(player, VARBIT_WHITE_TREE) >= WHITE_TREE_GROWN) {
-      vset(player, VARBIT_WHITE_TREE, WHITE_TREE_GROWN + WHITE_TREE_MAX_FRUIT);
-      setTimer(player, WHITE_TREE_FRUIT_TIMER, 0);
-      refreshPatchObjects(player, PATCH_WHITE_TREE, [[3229, 3474]]);
-    }
+    // The tree is bare at completion; fruit starts on the next growth tick (capture ticks 8032, 8181).
+    TaskManager.submit(new CountdownTask(player, 1, () => refreshGrowth(player)));
     player.getSkillManager().addExperiences(Skill.FARMING, 5000);
     const inventory = player.getInventory();
     inventory.forceAdd(player, new Item(ACORN, 1));
@@ -1967,6 +1980,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   quiz = createQuiz(api, { onFinish: finishTest });
   createList(api, { isDone: listLineDone });
+  patches = createPatches(api, {
+    patches: GARDEN_PATCHES, stateOf, saveState, vget, vset, patchTimer, setPatchTimer, refreshPatchObjects, held,
+    onGrowth: refreshGrowth,
+  });
+  api.onCustomEvent("player:world-input", patches.cancelRake);
+  api.onCustomEvent("player:interaction-cleared", patches.cancelRake);
 
   quest = registerQuest(api, {
     key: "garden_of_tranquillity",
@@ -2014,8 +2033,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onPlayerDisconnect(handleDisconnect);
 
   module.exports._test = {
-    WHITE_TREE_FRUIT_GROWTH_MS, WHITE_TREE_FRUIT_GROWTH_TICKS, WHITE_TREE_MAX_FRUIT,
-    VARBIT_WHITE_TREE, WHITE_TREE_FRUIT_TIMER, whiteTreeFruitCount, refreshWhiteTreeFruit,
+    WHITE_TREE_MAX_FRUIT, takeWhiteTreeFruit, patches: () => patches,
+    VARBIT_WHITE_TREE, WHITE_TREE_FRUIT_TIMER, WHITE_TREE_FRUIT_DUE, whiteTreeFruitCount, refreshWhiteTreeFruit,
     pickWhiteTreeFruit, whiteTreeNextFruitDelayTicks, ensureWhiteTreeFruitTask,
     stopWhiteTreeFruitTask, WhiteTreeFruitTask, refreshGrowth, whiteTreeFruitTasks,
     handleLogout, handleDisconnect, vget, vset, timerOf, setTimer,

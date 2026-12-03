@@ -50,12 +50,14 @@ function fixture(t, [x, y, z]) {
   const log = [];
   const tick = () => log.tick ?? 0;
   const sender = p.getPacketSender();
-  for (const name of ['sendMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface', 'sendAreaSound',
-    'sendInterfaceDisplayState']) {
+  for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
+    'sendAreaSound', 'sendSound', 'sendInterfaceDisplayState']) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
   }
+  const performAnimation = p.performAnimation.bind(p);
+  t.mock.method(p, 'performAnimation', (animation) => { log.push([tick(), 'anim', animation?.getId?.() ?? animation?.id]); return performAnimation(animation); });
   const spawned = [];
   t.after(() => {
     for (const npc of spawned) core.World.getNpcs().remove(npc);
@@ -135,6 +137,12 @@ function fixture(t, [x, y, z]) {
     return lines;
   };
   const clickNpc = (target, clickType) => send({ type: 'npc_option', index: target.getIndex(), clickType });
+  const clickLoc = (id, x, y, clickType = 1) => send({ type: 'object_option', id, x, y, clickType });
+  const useOnLoc = (itemId, id, x, y) => send({ type: 'item_on_object', itemId, slot: slot(itemId), widgetId: 149 << 16, objectId: id, x, y });
+  const place = (x, y, z = 0) => { p.moveTo(new core.Location(x, y, z)); step(); };
+  /** [tick, value] for each change sent to a varbit since `from`. */
+  const varbitLog = (id, from = 0) => since(from).filter((e) => e[1] === 'sendVarbit' && e[2] === id).map((e) => [e[0], e[3]]);
+  const spam = (from = 0) => since(from).filter((e) => e[1] === 'sendTypedMessage').map((e) => e[3]);
   const slot = (id) => p.getInventory().getItems().findIndex((item) => item?.getId() === id);
   const itemOption = (itemId, option) => send({ type: 'inventory_action', slot: slot(itemId), itemId, widgetId: 3214, option });
   const since = (from) => log.filter((entry) => entry[0] >= from);
@@ -145,8 +153,8 @@ function fixture(t, [x, y, z]) {
   const text = (group, child) => [...log].reverse().find((e) => e[1] === 'sendString' && e[3] === ((group << 16) | child))?.[2];
   /** Clicks quiz button a/b/c (0-2). */
   const quizClick = (child) => send({ type: 'widget_action', widgetId: (QUIZ << 16) | child, groupId: QUIZ, childId: child, buttonNum: 1, simple: true });
-  return { p, log, tick, step, send, npc, talk, read, cont, choose, clickNpc, slot, itemOption, since, messages, varbit, amount, current, text,
-    quizClick, sender };
+  return { p, log, tick, step, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
+    varbitLog, spam, amount, current, text, quizClick, sender };
 }
 
 const texts = (lines) => lines.filter((l) => l[0] !== 'options').map((l) => l[2]);
@@ -286,4 +294,150 @@ test('five of seven right fails again; "can I have another go?" retakes it at on
   assert.equal(texts(lines).at(-1), 'Well, if you think it will do any good ... here goes then-');
   assert.equal(f.sender.getChatboxGroupId(), QUIZ, 'straight into the test again');
   assert.equal(quest.getStage(f.p), 30);
+});
+
+test('stage 20 with the ring back: the returned-ring option, his story, then the test (Wiki, not recorded)', async (t) => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 20);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  const wom = f.npc(WOM(), [3088, 3255, 0]);
+  await f.clickNpc(wom, 1);
+  const lines = await f.talk([1, 1, 1, 1, 1]);
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ, 'the test opens');
+  assert.equal(texts(lines).at(-1), 'Okay, go ahead...');
+});
+
+const garden = () => require('../plugins/quests/quests/GardenOfTranquillity.Quest.js')._test;
+const SNOWDROPS = 983;
+const SNOWDROP_PATCH = 9223;
+const advance = (f, ms) => PM.emitCustomEvent('agent:advance-time', { player: f.p, ms, handledBy: [] });
+
+test('raking a palace patch: a swing a tick after arriving, then 0 -> 3 a stroke every 4 ticks, weeds and 4 XP each (ticks 185-200)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RAKE, 1);
+  const xp = f.p.getSkillManager().getExperience(core.Skill.FARMING);
+  const from = f.tick();
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  const changes = f.varbitLog(SNOWDROPS, from);
+  assert.deepEqual(changes.map(([, value]) => value), [1, 2, 3]);
+  const [first, second, third] = changes.map(([at]) => at);
+  assert.equal(second - first, 4);
+  assert.equal(third - second, 4);
+  const swings = f.since(from).filter((e) => e[1] === 'anim' && e[2] === 2273).map((e) => e[0]);
+  assert.equal(swings.length, 3, 'a swing before each stroke but the last');
+  assert.equal(first - swings[0], 4);
+  assert.ok(f.since(third).some((e) => e[1] === 'anim' && e[2] === 65535), 'the last stroke stops the animation');
+  assert.equal(f.amount(I().WEEDS), 3);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.FARMING) - xp, 12);
+  assert.equal(f.since(from).filter((e) => e[1] === 'sendSound' && e[2] === 2442).length, 3, 'farming_raking with each swing');
+});
+
+test('a full pack still rakes, without weeds (ticks 196-200)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  f.p.getInventory().adds(I().RAKE, 1);
+  f.p.getInventory().adds(995, 1);
+  for (let i = 0; i < 26; i++) f.p.getInventory().adds(I().BRONZE_DAGGER, 1);
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  assert.equal(f.varbit(SNOWDROPS), 3);
+  assert.equal(f.amount(I().WEEDS), 0);
+});
+
+test('raked weeds grow back a stage each growth tick while the patch is empty (ticks 678, 1197, 1695)', async (t) => {
+  const f = fixture(t, [3232, 3478, 0]);
+  f.p.getInventory().adds(I().RAKE, 1);
+  await f.clickLoc(SNOWDROP_PATCH, 3232, 3479, 1);
+  f.step(16);
+  assert.equal(f.varbit(SNOWDROPS), 3);
+  advance(f, 5 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 2);
+  advance(f, 10 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 0);
+});
+
+test('seeds on a raked patch: dibbing, the stack used, then 3 ticks later the patch at 4 and the spam line (ticks 6010-6013)', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, SNOWDROPS, 3);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  const from = f.tick();
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step();
+  assert.equal(f.amount(I().SNOWDROP_SEED), 0, 'all four go');
+  assert.ok(f.since(from).some((e) => e[1] === 'anim' && e[2] === 2291));
+  f.step(4);
+  assert.deepEqual(f.spam(from), ['You plant 4 seeds in the snowdrop patch.']);
+  const [at] = f.varbitLog(SNOWDROPS, from).find(([, value]) => value === 4) ?? [];
+  assert.ok(at, 'the patch goes to 4');
+  const dib = f.since(from).find((e) => e[1] === 'anim' && e[2] === 2291)[0];
+  assert.equal(at - dib, 3);
+});
+
+test('weeds must be raked first', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  const from = f.tick();
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step(4);
+  assert.equal(f.amount(I().SNOWDROP_SEED), 4);
+  assert.equal(f.varbit(SNOWDROPS), 0);
+  assert.ok(f.messages(from).includes('This patch needs weeding first.'));
+});
+
+test('planted patches grow a stage on each of the player\'s growth ticks, to 7 (ticks 6186, 6686, 7186)', async (t) => {
+  const f = fixture(t, [3232, 3482, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, SNOWDROPS, 3);
+  f.p.getInventory().adds(I().SNOWDROP_SEED, 4);
+  await f.useOnLoc(I().SNOWDROP_SEED, SNOWDROP_PATCH, 3232, 3483);
+  f.step(5);
+  assert.equal(f.varbit(SNOWDROPS), 4);
+  // Planted just before a growth tick it still grows on it (the white rosebush, planted at 6183, was 5 at 6186).
+  const clock = { player: f.p, at: Date.now(), nextAt: null, period: null };
+  PM.emitCustomEvent('farming:growth-clock', clock);
+  assert.ok(Number.isFinite(clock.nextAt), 'Farming answers the clock');
+  assert.equal(clock.period, 5 * 60 * 1000);
+  advance(f, clock.nextAt - Date.now() + 1);
+  assert.equal(f.varbit(SNOWDROPS), 5);
+  advance(f, 5 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 6);
+  advance(f, 60 * 60 * 1000);
+  assert.equal(f.varbit(SNOWDROPS), 7, 'grown, and no further');
+});
+
+test('the orchid pots: compost (0 -> 1, the bucket back), then the seeds (1 -> 4) on the click\'s tick (ticks 5920-5937)', async (t) => {
+  const f = fixture(t, [3229, 3485, 0]);
+  setStage(f, 40);
+  f.p.getInventory().adds(I().ULTRACOMPOST, 1);
+  f.p.getInventory().adds(I().ORCHID_SEED, 3);
+  const from = f.tick();
+  await f.useOnLoc(I().ULTRACOMPOST, 9197, 3229, 3486);
+  f.step();
+  assert.equal(f.varbit(984), 1);
+  assert.equal(f.amount(I().BUCKET), 1);
+  assert.deepEqual(f.spam(from), ['You fill the plantpot with ultracompost.']);
+  await f.useOnLoc(I().ORCHID_SEED, 9197, 3229, 3486);
+  f.step();
+  assert.equal(f.varbit(984), 4);
+  assert.equal(f.amount(I().ORCHID_SEED), 0);
+  assert.ok(f.messages(from).includes('You plant 3 pink orchid seeds in the plantpot.'));
+});
+
+test('an old save\'s rosebush at 4 from picking Edgeville seeds is an empty patch again', async (t) => {
+  const f = fixture(t, [3229, 3470, 0]);
+  setStage(f, 40);
+  f.p.setAttribute(STATE, JSON.stringify({ v: { 979: 4 }, t: {}, f: {} }));
+  garden().refreshGrowth(f.p);
+  assert.equal(garden().vget(f.p, 979), 0);
+});
+
+test('Inspect on a plantpot: Queen Ellamaria\'s line, from where the player stands (tick 5916)', async (t) => {
+  const f = fixture(t, [3229, 3485, 0]);
+  setStage(f, 40);
+  await f.clickLoc(9197, 3229, 3486, 2);
+  const lines = await f.talk();
+  assert.deepEqual(lines[0], ['npc', npcId('queen_ellamaria'), 'I want you to grow pink orchids there.']);
 });

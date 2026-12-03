@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 38 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 51 · untested: 71
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 54 · untested: 69
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -74,7 +74,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Fight Arena](fight-arena/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [Fishing Contest](fishing-contest/README.md) | ✅ passed |  | agent |  |  |
 | Forgettable Tale... | untested |  |  |  |  |
-| [Garden of Tranquillity](garden-of-tranquillity/README.md) | untested |  |  |  |  |
+| [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔄 in progress |  | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
 | [Getting Ahead](getting-ahead/README.md) | ⚠️ passed with issues | 2026-10-23 | agent |  | 3 |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
@@ -184,9 +184,9 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Knight's Sword](the-knights-sword/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 6 |
 | [The Lost Tribe](the-lost-tribe/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
-| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-10-25 | agent |  | 2 |
-| [The Red Reef](the-red-reef/README.md) | untested |  |  |  |  |
-| [The Restless Ghost](the-restless-ghost/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
+| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 4 |
+| [The Red Reef](the-red-reef/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 |  |
+| [The Restless Ghost](the-restless-ghost/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 2 |
 | [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |
 | [The Slug Menace](the-slug-menace/README.md) | untested |  |  |  |  |
 | [The Tourist Trap](the-tourist-trap/README.md) | untested |  |  |  |  |
@@ -197,7 +197,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Romance](troll-romance/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
-| [Troubled Tortugans](troubled-tortugans/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
+| [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | Underground Pass | untested |  |  |  |  |
 | Vale Totems | untested |  |  |  |  |

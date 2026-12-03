@@ -368,6 +368,19 @@ class BarbarianAssaultMatch {
     return ground;
   }
 
+  /**
+   * A stack that belongs to the whole team. ItemOnGroundManager.canSee shows a non-owner a revealed stack only if it is
+   * ownerless, static, or tradeable and droppable, and eggs are none of those (they have "Destroy"), so an egg owned by
+   * one player stays invisible to the rest. An ownerless stack in this area is seen and taken by every player in it.
+   */
+  addTeamGroundItem(itemId, at) {
+    const core = this.core;
+    const ground = core.ItemOnGroundManager.register(new core.ItemOnGround(
+      core.GroundItemState.SEEN_BY_EVERYONE, undefined, at.clone(), new core.Item(itemId, 1), false, -1, this.area));
+    if (ground) this.groundItems.add(ground);
+    return ground;
+  }
+
   /** The north wall's hammer and two logs, shared by the team and picked up as arena items. */
   spawnRepairSupplies() {
     const owner = [...this.players.keys()][0];
@@ -402,7 +415,7 @@ class BarbarianAssaultMatch {
 
   dropEgg(npc) {
     const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation());
+    this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
   }
 
   processOnce() {
@@ -569,7 +582,7 @@ class BarbarianAssaultMatch {
     if (!this.queen || this.queen.getHitpoints() <= 0) return;
     if (this.elapsedTicks >= this.queenNextEgg) {
       this.queenNextEgg = this.elapsedTicks + data.QUEEN_EGG_TICKS;
-      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
+      this.addTeamGroundItem(data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
     }
     if (this.queenSpawned && this.elapsedTicks >= this.queenNextSpawn) {
       this.queenNextSpawn = this.elapsedTicks + 25;
@@ -1425,6 +1438,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
     this.match = match;
   }
 
+  /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
+  isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
   allowSummonPet() { return false; }
   /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */

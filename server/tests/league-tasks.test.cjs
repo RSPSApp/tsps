@@ -675,7 +675,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.equal(trigger("steal-from-the-fortis-spice-stall"), undefined, "no loc of that name");
   emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Cake") });
   assert.ok(!completed(doer).includes("steal-some-bread"), "another item from the stall");
-  emit("thieving:success", { player: doer, method: "stall", stall: "Bakery stall", itemId: itemId("Bread") });
+  emit("thieving:success", { player: doer, method: "stall", stall: "Baker's stall", itemId: itemId("Bread") });
   assert.ok(completed(doer).includes("steal-some-bread"));
 
   // Fields: the plant picked; several crops each that many; a minigame's sq'irk is none, a ground item picked up is a take.
@@ -1027,6 +1027,67 @@ test("the trigger overlay's NPC and item names are the cache's (a misspelt name 
       for (const each of (Array.isArray(trigger.wearing) ? trigger.wearing : trigger.wearing?.items) ?? []) assert.ok(items.has(String(each).toLowerCase()), `${type}/${id}: worn ${each}`);
     }
   }
+});
+
+test("a Slayer task assigned by a master completes 'Receive a Slayer Task' and that master's own task (Trailblazer Reloaded)", () => {
+  const slayer = character("slayerassign");
+  const assign = (master) => { for (const handler of custom["slayer:task-assigned"] ?? []) handler({ player: slayer, master, task: "Crawling hands", taskId: 1 }); };
+  assign(9); // Spria
+  const done = () => completed(slayer);
+  assert.ok(done().includes("receive-a-slayer-task") && done().includes("receive-a-slayer-task-from-turael-or-spria"));
+  assert.ok(!done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(3);
+  assert.ok(done().includes("receive-a-slayer-task-from-vannaka"));
+  assign(8);
+  assert.ok(done().includes("receive-a-konar-slayer-task") && !done().includes("receive-a-slayer-task-from-duradel"));
+});
+
+test("health checks of a grown cactus, calquat, palm, mahogany and potato cactus complete their tasks, in the place named (Trailblazer Reloaded, Raging Echoes)", () => {
+  const byId = (type, id) => catalog.leagues[type].tasks.find((task) => task.id === id);
+  assert.deepEqual(byId("4", "check-a-grown-cactus").trigger, { kind: "check-health", crops: ["CACTUS"], count: 1 });
+  assert.deepEqual(byId("4", "check-a-grown-palm-tree").trigger.crops, ["PALM"]);
+  assert.equal(byId("4", "check-a-grown-magic-tree-in-lumbridge").trigger, undefined, "no Lumbridge place bounds it");
+  assert.equal(byId("5", "check-a-grown-magic-tree-in-lumbridge").trigger, undefined);
+
+  // The league areas as the areas plugin places the cache's patches.
+  require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").init(api);
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const areaAt = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = Regions.areaAt(query.league, query.x, query.y); }];
+  try {
+    const farmer = character("farmcheck");
+    const check = (crop, type, x, y) => {
+      farmer.setLocation(new core.Location(x, y, 0));
+      for (const handler of custom["farming:check-health"] ?? []) handler({ player: farmer, crop, type });
+    };
+    const done = (id) => completed(farmer).includes(id);
+    check("OAK", "TREE", 3229, 3459);
+    assert.ok(!done("check-a-grown-cactus"));
+    // The named patch's crop elsewhere: Kastori, the Summer Shore, the Locus Oasis, Anglers' Retreat, the Farming Guild.
+    check("CALQUAT", "CALQUAT", 1366, 3031);
+    check("CALQUAT", "CALQUAT", 3127, 2404);
+    check("MAHOGANY", "HARDWOOD_TREE", 1686, 2971);
+    check("MAHOGANY", "HARDWOOD_TREE", 2470, 2702);
+    check("POTATO_CACTUS", "CACTUS", 1264, 3747);
+    for (const id of ["calquat-tree", "mahogany-tree", "potato-cactus"]) assert.ok(!done(`check-a-grown-${id}`), id);
+    check("CALQUAT", "CALQUAT", 2795, 3100); // Tai Bwo Wannai
+    check("MAHOGANY", "HARDWOOD_TREE", 3714, 3834); // Fossil Island
+    check("POTATO_CACTUS", "CACTUS", 3315, 3202); // Al Kharid
+    check("CACTUS", "CACTUS", 1264, 3747); // the Wiki lets a Cactus in any patch count
+    check("PALM", "FRUIT_TREE", 2860, 3433);
+    for (const id of ["calquat-tree", "mahogany-tree", "potato-cactus", "cactus", "palm-tree"]) assert.ok(done(`check-a-grown-${id}`), id);
+  } finally {
+    if (areaAt) custom["league:area-at"] = areaAt; else delete custom["league:area-at"];
+  }
+});
+
+test("the kill-count tasks named \"N <boss> Kills\" (Raging Echoes, Trailblazer Reloaded) are mapped like their Defeat twins", () => {
+  const byId = (type, id) => catalog.leagues[type].tasks.find((task) => task.id === id);
+  assert.deepEqual(byId("5", "10-skotizo-kills").trigger, { kind: "kill", npcs: ["Skotizo"], count: 10 });
+  assert.deepEqual(byId("5", "50-sarachnis-kills").trigger, { kind: "kill", npcs: ["Sarachnis"], count: 50 });
+  assert.deepEqual(byId("5", "10-tempoross-kills").trigger, { kind: "tempoross", count: 10 });
+  assert.deepEqual(byId("5", "25-wintertodt-kills").trigger, { kind: "kill", npcs: ["Wintertodt"], count: 25, credited: true });
+  assert.equal(byId("4", "1500-lizardmen-shaman-kills").trigger.count, 1500);
 });
 
 test("Combat Achievement points tasks (Trailblazer Reloaded) complete at their points; '1 Combat Achievement' at one task", () => {

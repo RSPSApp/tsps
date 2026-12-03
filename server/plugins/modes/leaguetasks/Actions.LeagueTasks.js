@@ -441,6 +441,9 @@ function hunted({ player, npcId }) {
   if (player) count(player, "hunt", npcName(npcId));
 }
 
+/** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */
+const stallKey = (name) => key(name).replace("baker's stall", "bakery stall");
+
 function stole({ player, method, target, stall, itemId, objectId }) {
   if (!player) return;
   if (method === "pickpocket") count(player, "pickpocket", target);
@@ -450,7 +453,7 @@ function stole({ player, method, target, stall, itemId, objectId }) {
   const stolen = key(itemName(itemId));
   // `objectIds`: that stall only, where another of the same name stands in the same area (Civitas' and
   // Port Roberts' Spice stalls are both in Varlamore).
-  const tasks = indexOf(type).steal.filter((task) => task.trigger.stalls.some((each) => key(each) === key(stall))
+  const tasks = indexOf(type).steal.filter((task) => task.trigger.stalls.some((each) => stallKey(each) === stallKey(stall))
     && (!task.trigger.objectIds || task.trigger.objectIds.includes(Number(objectId)))
     && (!task.trigger.items || task.trigger.items.some((each) => key(each) === stolen)));
   countTasks(player, type, tasks);
@@ -849,8 +852,18 @@ function didDeed(name, event) {
     && Object.entries(task.trigger.atLeast ?? {}).every(([field, value]) => Number(event[field]) >= Number(value))
     && Object.entries(task.trigger.atMost ?? {}).every(([field, value]) => Number(event[field]) <= Number(value))
     && Object.entries(task.trigger.where ?? {}).every(([field, value]) => (Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase()))
+    // `level`: the skill's real (unboosted) level, for a line that plays whatever the level is.
+    && (!task.trigger.level || player.getSkillManager().getMaxLevel(Common.core.Skill[task.trigger.level.skill]) >= task.trigger.level.level)
     // `notWhere`: none of those values ("Smith a Runite Item": rune dart tips and the like don't count).
     && Object.entries(task.trigger.notWhere ?? {}).every(([field, value]) => !(Array.isArray(value) ? value : [value]).some((each) => String(event[field]).toLowerCase() === String(each).toLowerCase())));
+  // A spoken line is queued with the whole run of dialogue: its deed lands when the player continues
+  // past it, as live awards it (rsprox 1858 t7707, 1723 t10863).
+  if (name === "npc-dialogue:line") {
+    if (!tasks.length) return;
+    const prior = event.after;
+    event.after = (...args) => { prior?.(...args); countTasks(player, type, tasks); };
+    return;
+  }
   // `sum`: the event's field adds that much ("Steal 25 Valuables": a shiny object is 14), else one per event.
   const summed = tasks.filter((task) => task.trigger.sum);
   countTasks(player, type, tasks.filter((task) => !task.trigger.sum));

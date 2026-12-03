@@ -287,6 +287,24 @@ test("demonic gorillas count for Black Demons as well as Monkeys", () => {
   }
 });
 
+// Sand crabs carry the cache's separate "Sand Crabs" task id (118), but the Wiki lists them under the Crabs
+// task (Slayer_task/Crabs: Sand Crab, 60 Slayer XP; Sand_Crab: "cat = Crabs"), which Vannaka assigns.
+test("sand crabs count for a Crabs task and give Slayer XP", () => {
+  const crabs = taskId("Crabs");
+  const beach = { getX: () => 1750, getY: () => 3470, getZ: () => 0 };
+  for (const id of [core.NpcIdentifiers.SAND_CRAB, core.NpcIdentifiers.SAND_CRAB_2]) {
+    const name = CacheDefinitions.getNpc(id).name;
+    assert.equal(name, "Sand Crab");
+    assert.ok(Data.npcCountsFor(crabs, id, name), "variant " + id + " counts for Crabs");
+  }
+  const player = createPlayer();
+  giveTask(player, Data.get().masterByName.get("Vannaka").id, "Crabs", 10);
+  kill(player, npc(core.NpcIdentifiers.SAND_CRAB, beach));
+  assert.equal(varp(player, "slayer_count"), 9, "the kill counts down the task");
+  assert.equal(player.xp.length, 1);
+  assert.deepEqual(player.xp[0], [Skill.SLAYER, 60], "a sand crab's 60 Slayer XP");
+});
+
 test("the Royal Titans count for Fire and Ice Giants as they died, though their death turns them into corpses", () => {
   const arena = { getX: () => 2951, getY: () => 9574, getZ: () => 0 };
   const titans = [

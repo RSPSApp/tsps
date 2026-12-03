@@ -40,12 +40,17 @@ function player({ weapon = I.ANCIENT_STAFF, pieces = 5, hitpoints = 99, current 
 }
 
 /** Registers the plugins under test and routes the core's custom events to them, in the given order. */
-function plugins(t, { sceptreFirst = false } = {}) {
+function plugins(t, { sceptreFirst = false, sunlit = false } = {}) {
   const handlers = new Map();
   const api = { core, onCustomEvent: (name, fn) => handlers.set(name, [...(handlers.get(name) ?? []), fn]), registerMagicAccuracyPercentModifier() {} };
   const sceptre = () => require("../plugins/items/AncientSceptre.plugin").register(api);
   const bloodbark = () => require("../plugins/combat/effects/BloodbarkArmour.EquipmentEffects")(api);
   if (sceptreFirst) { sceptre(); bloodbark(); } else { bloodbark(); sceptre(); }
+  if (sunlit) {
+    // Grid Master's Sunlit bracers double base healing (stats:heal), not a modifier of it.
+    require("../plugins/modes/gridmaster/Common.GridMaster").init({ core, getPluginConfig: () => true, setWorldProfile() {} });
+    require("../plugins/modes/gridmaster/Items.GridMaster")(api);
+  }
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => (handlers.get(name) ?? []).forEach((fn) => fn(event)));
 }
 
@@ -146,4 +151,21 @@ test("without EquipmentEffects registered, the blood sceptre's overheal gets no 
   const p = player({ weapon: I.BLOOD_ANCIENT_SCEPTRE_2, current: 80 });
   core.CombatSpells.BLOOD_BARRAGE.onHitCalc(hit(p, 40)); // floor(40 × 0.275) = 11, no armour
   assert.equal(p.getHitpoints(), 91);
+});
+
+test("Sunlit bracers double a Blood spell's base heal and leave bloodbark's extra alone (Wiki: not modifiers)", (t) => {
+  plugins(t, { sunlit: true });
+  const wearing = (bracers) => {
+    const p = player({ pieces: 0 });
+    for (const [slot, id] of SET()) if (slot !== core.Equipment.HANDS_SLOT) p.getEquipment().setItem(slot, new core.Item(id, 1));
+    if (bracers) p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(core.CacheDefinitions.getObjId("sunlight_cuffs"), 1));
+    return p;
+  };
+  // 40 damage, four bloodbark pieces: base 10, scaled floor(10 x 33 / 25) = 13, so an extra 3.
+  const plain = wearing(false);
+  core.CombatSpells.BLOOD_BARRAGE.onHitCalc(hit(plain, 40));
+  assert.equal(plain.getHitpoints(), 63, "without bracers");
+  const bracers = wearing(true);
+  core.CombatSpells.BLOOD_BARRAGE.onHitCalc(hit(bracers, 40));
+  assert.equal(bracers.getHitpoints(), 73, "base 10 doubled to 20, plus the undoubled 3");
 });

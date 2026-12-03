@@ -248,6 +248,116 @@ test("bird-nest: a nest falls from a tree being chopped (Obtain a Bird Nest)", a
   assert.ok(done(f, "obtain-a-bird-nest"), `the real Woodcutting drops a nest: ${f.messages}`);
 });
 
+test("deed: Elsie's story, Aggie's insult and Ali's tea are credited at their recorded lines (RSProx 1723 t10862, 1718 t9439, 1858 t7706)", (t) => {
+  for (const league of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    const emit = (payload) => { const line = { player: f.player, step: { player: f.player }, ...payload }; PM.emitCustomEvent("npc-dialogue:line", line); line.after?.(); }; // continued past
+    const elsie = { npcId: 2900, text: "Thank you. I'll leave you to your knitting now." };
+    const aggie = { npcId: 120, text: "You mad old witch, you can't help me." };
+    const ali = { npcId: 12102, text: "Of course! I'll get the water boiling at once. Is there anything else I can do for you while you wait?" };
+    emit({ ...elsie, npcId: 1 });
+    emit({ ...aggie, text: "What can I help you with?" });
+    emit({ ...ali, npcId: 1 });
+    for (const id of ["have-elsie-tell-you-a-story", "insult-aggie-the-witch", "drink-some-of-ali-s-tea"]) assert.ok(!done(f, id), `league ${league}: ${id} on another line or NPC`);
+    emit(elsie);
+    emit(aggie);
+    emit(ali);
+    assert.equal(done(f, "have-elsie-tell-you-a-story"), league !== 6, `league ${league}: Elsie`);
+    assert.equal(done(f, "insult-aggie-the-witch"), league !== 6, `league ${league}: Aggie`);
+    assert.equal(done(f, "drink-some-of-ali-s-tea"), league !== 4, `league ${league}: Ali`);
+  }
+});
+
+test("deed: Elsie takes the tea through a real Talk-to, and the task waits for her story to be continued past", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  const tea = core.ItemIdentifiers.CUP_OF_TEA_2;
+  f.player.getInventory().add(new core.Item(tea, 1), true);
+  const npc = core.NPC.create(2900, f.player.getLocation().clone());
+  const clickType = npc.getDefinition().getActions().indexOf("Talk-to") + 1;
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: 2900, definition: npc.getDefinition(), clickType, handled: false });
+  const manager = f.player.getDialogueManager();
+  const advance = () => { for (let i = 0; i < 40 && manager.isActive() && !core.MultiChatboxPrompt.getPending(f.player); i++) manager.advance(); };
+  advance();
+  assert.ok(core.MultiChatboxPrompt.getPending(f.player), "her tea offer");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
+  assert.equal(done(f, "have-elsie-tell-you-a-story"), false, "not as the story is queued");
+  assert.equal(f.player.getInventory().getAmount(tea), 1, "held until her tea line: closing the chat here keeps it");
+  advance();
+  assert.equal(f.player.getInventory().getAmount(tea), 0, "the tea is taken");
+  assert.ok(done(f, "have-elsie-tell-you-a-story"), `${f.messages}`);
+});
+
+test("deed: the Blast Furnace Foreman's level 60 line unlocks free use (RSProx 1757 tick 22778-22780)", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (payload) => { const line = { player: f.player, step: { player: f.player }, ...payload }; PM.emitCustomEvent("npc-dialogue:line", line); line.after?.(); }; // continued past
+  emit({ npcId: 2923, text: "You! Get to work!" });
+  emit({ npcId: 1, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "another line, another NPC");
+  const smithing = (level) => f.player.getSkillManager().setMaxLevel(core.Skill.SMITHING, level);
+  smithing(59);
+  emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), false, "the line plays below 60 too");
+  smithing(60);
+  emit({ npcId: 2923, text: "A human has level 60 smithing? How extraordinary!" });
+  assert.equal(done(f, "unlock-free-use-of-the-blast-furnace"), true);
+});
+
+test("deed: a Mysterious Hallowed Goods purchase completes the Sepulchre reward task; another shop's does not (RSProx 1862 tick 22483)", (t) => {
+  const f = pactsCharacter(t);
+  const buy = (shopName, name) => PM.emitCustomEvent("shop:purchase", { player: f.player, shopName, itemId: item(name), amount: 1 });
+  buy("Lumbridge General Store", "Hammer");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), false);
+  buy("Mysterious Hallowed Goods", "Hallowed token");
+  assert.equal(done(f, "purchase-a-reward-from-the-hallowed-sepulchre"), true);
+});
+
+test("deed: buying the Ectoplasmator from Nomad's own shop completes the Trailblazer Reloaded task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 40, false).setMaxLevels(core.Skill.PRAYER, 40, false);
+  require("../plugins/minigames/soulwars/Common.SoulWars").addVarp(f.player, "zeal_tokens", 250);
+  assert.equal(done(f, "purchase-an-ectoplasmator"), false);
+  require("../plugins/minigames/soulwars/Rewards.SoulWars").buyOther({ player: f.player, slot: 1 });
+  assert.equal(done(f, "purchase-an-ectoplasmator"), true);
+});
+
+test("deed: the Ash Covered Tome and a Castle Wars halo, bought through their shops", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  ShopManager.initialize();
+  const stock = require("../data/definitions/shops.json");
+  f.player.setAttribute("shop-currency:Volcanic Mine points", 100_000);
+  for (const [shopId, itemName, task] of [
+    [1457, "Ash covered tome", "buy-an-ash-covered-tome"],
+    [1432, "Saradomin halo", "purchase-a-halo-from-castlewars"],
+  ]) {
+    f.player.getInventory().resetItems();
+    f.player.getInventory().add(new core.Item(core.ItemIdentifiers.CASTLE_WARS_TICKET, 1_000_000), true);
+    ShopManager.open(f.player, shopId);
+    assert.equal(done(f, task), false, task);
+    const slot = stock.find((shop) => shop.id === shopId).originalStock.findIndex((entry) => core.ItemDefinition.forId(entry.id).getName() === itemName);
+    ShopManager.handleItemContainerAction(f.player, { kind: "buy_sell", containerId: ShopManager.ITEMS_INTERFACE_ID, slot, amount: 1, itemId: 0 });
+    assert.equal(done(f, task), true, `${task}: ${f.messages}`);
+  }
+});
+
+test("deed: a Prifddinas lap of 1:10 or less (a 114-tick clock) completes the timed task, a slower one does not (RSProx 1149: 1:12.60 no, 1:04.80 yes)", (t) => {
+  const f = pactsCharacter(t);
+  const lap = (ticks, course = "prifddinas") => PM.emitCustomEvent("agility:lap", { player: f.player, course, laps: 1, count: 1, ticks });
+  lap(116);
+  lap(115);
+  lap(60, "draynor");
+  lap(undefined);
+  assert.equal(done(f, "complete-the-prifddinas-agility-course-in-1-10"), false);
+  lap(114);
+  assert.equal(done(f, "complete-the-prifddinas-agility-course-in-1-10"), true);
+});
+
 test("travel and catches: a fairy ring, two charter routes, the Molch boat and two Hunter catches", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
@@ -1023,6 +1133,31 @@ test("conditional kill: the target must not have damaged a player (Defeat a Jagu
   assert.ok(!done(f, "defeat-a-jaguar-without-taking-any-damage-from-it"), "it hurt a player");
   killWith(f, "Jaguar");
   assert.ok(done(f, "defeat-a-jaguar-without-taking-any-damage-from-it"), f.messages.join(" | "));
+});
+
+test("conditional kill: a Kalphite killed with a Keris partisan, in Trailblazer Reloaded and Raging Echoes", (t) => {
+  for (const league of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", league);
+    killWith(f, "Kalphite Worker");
+    assert.ok(!done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: an unarmed blow`);
+    f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(25979));
+    killWith(f, "Scorpion");
+    assert.ok(!done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: a Keris on a Scorpion`);
+    killWith(f, "Kalphite Soldier");
+    assert.ok(done(f, "kill-a-kalphite-with-the-keris-partisan"), `league ${league}: ${f.messages.join(" | ")}`);
+  }
+});
+
+test("kill: a Slayer boss and one of Fenkenstrain's experiments (Trailblazer Reloaded)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  kill(f, "Goblin");
+  assert.ok(!done(f, "defeat-a-slayer-boss") && !done(f, "defeat-one-of-fenkenstrain-s-experiments"));
+  kill(f, "Experiment");
+  assert.ok(done(f, "defeat-one-of-fenkenstrain-s-experiments"));
+  kill(f, "Cerberus");
+  assert.ok(done(f, "defeat-a-slayer-boss"));
 });
 
 test("conditional kill: the equipment worn at the death (Defeat a Jubster while dressed like it)", (t) => {
@@ -2062,6 +2197,20 @@ test("obtain: a source says an item was obtained, by amount and only from the ri
   assert.ok(!done(g, "obtain-an-old-boot-from-a-fishing-spot"), "nor an old boot");
 });
 
+test("obtain: house keys landed by Fishing.landCatch from the Fishing Trawler's park fishing complete Fish a House Key", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  assert.ok(!done(f, "fish-a-house-key"));
+  f.player.getInventory().add(new core.Item(item("Big fishing net"), 1));
+  Fishing.landCatch(f.player, Fishing.TOOLS.PARK_NET, Fishing.findTool(f.player, Fishing.TOOLS.PARK_NET), [Fishing.FISH.PARK_HOUSE_KEYS]);
+  assert.ok(f.player.getInventory().contains(item("House keys")), "the keys were landed");
+  assert.ok(done(f, "fish-a-house-key"), f.messages.join(" | "));
+  // The same keys obtained another way are no fishing deed.
+  const g = pactsCharacter(t);
+  PM.emitCustomEvent("collection-log:obtain", { player: g.player, itemId: item("House keys"), amount: 1 });
+  assert.ok(!done(g, "fish-a-house-key"));
+});
+
 test("obtain: a mining gem counts, a gem from a drop does not (Obtain a Gem While Mining)", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("mining:gem", { player: f.player, itemId: item("Uncut sapphire") });
@@ -2661,6 +2810,9 @@ test("batch 2: hunter catches, area produce, snelms, ammo, stall thefts and shoo
   at(2550, 2910); // the Feldip Hills
   hunt("Spined larupia");
   assert.ok(done(f, "trap-a-spined-larupia-in-the-feldip-hills"), `Kandarin at ${player.getLocation()}`);
+  at(1634, 3661); // the Kourend Castle courtyard stalls: Kourend, but not Hosidius
+  PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Golovanova fruit top") });
+  assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "the castle courtyard");
   at(1750, 3600); // Hosidius
   PM.emitCustomEvent("thieving:success", { player, method: "stall", stall: "Fruit Stall", itemId: item("Cooking apple") });
   assert.ok(!done(f, "steal-a-golovanova-fruit-top"), "an apple");
@@ -3413,6 +3565,38 @@ test("Wilderness and leftover deeds through their events: the key, the bracelet,
   assert.ok(done(f, "have-drew-create-500-buckets"));
 });
 
+// ---- deeds reported by their content: Fossil Island and the Tears of Guthix (Leagues IV and V) ----
+
+test("Fossil Island and Tears of Guthix deeds through their events: sulliuscep cap, bird houses, the strange machine, the tears", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 4);
+  const emit = (name, payload = {}) => PM.emitCustomEvent(name, { player, ...payload });
+  emit("woodcutting:success", { itemId: item("Mushroom") });
+  assert.ok(!done(f, "chop-a-sulliuscep-cap"), "the mushroom table");
+  emit("woodcutting:success", { itemId: item("Sulliuscep cap") });
+  assert.ok(done(f, "chop-a-sulliuscep-cap"));
+  emit("birdhouse:placed", { itemId: item("Oak bird house") });
+  assert.ok(!done(f, "set-up-a-yew-bird-house"), "an oak one");
+  emit("birdhouse:placed", { itemId: item("Yew bird house") });
+  assert.ok(done(f, "set-up-a-yew-bird-house") && !done(f, "set-up-a-magic-bird-house"));
+  emit("birdhouse:placed", { itemId: item("Magic bird house") });
+  assert.ok(done(f, "set-up-a-magic-bird-house"));
+  for (let i = 0; i < 19; i++) emit("birdhouse:emptied");
+  assert.ok(!done(f, "dismantle-20-filled-bird-houses"), "19");
+  emit("birdhouse:emptied");
+  assert.ok(done(f, "dismantle-20-filled-bird-houses"));
+  emit("strange-machine:fed", { itemId: item("Small enriched bone") });
+  assert.ok(done(f, "use-enriched-bones-on-the-strange-machine"));
+  emit("tears-of-guthix:drank");
+  assert.ok(done(f, "drink-from-the-tears-of-guthix"));
+  // Raging Echoes (V) has the same rows.
+  const echoes = pactsCharacter(t);
+  echoes.player.setAttribute("league:type", 5);
+  PM.emitCustomEvent("strange-machine:fed", { player: echoes.player });
+  assert.ok(done(echoes, "use-enriched-bones-on-the-strange-machine"));
+});
+
 // ---- small content built for its task: the Alpaca and Karamja's pineapples (issue 6108) ----
 
 test("Shear an Alpaca: the real Shear, without shears refused, the wool two ticks on, the sheared form back after 50 (rsprox 1105)", async (t) => {
@@ -3469,4 +3653,194 @@ test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, a
   assert.equal(bare.object.getId(), 1413, "bare");
   ticks(f, Pineapple.REGROW_TICKS + 1);
   assert.equal(Pineapple.plants.size, 0, "full again in one step");
+});
+
+test("deed: redwood arrow shafts count per log in League IV and per shaft in VI, and a Spirit tree checked on Karamja", (t) => {
+  const task = "fletch-250-redwood-logs-into-arrow-shafts";
+  const fletch = (f, log) => PM.emitCustomEvent("fletching:made", { player: f.player, itemId: 52, outputItemId: 52, amount: 105, inputItemIds: [item(log)] });
+  const four = pactsCharacter(t);
+  four.player.setAttribute("league:type", 4);
+  for (let i = 0; i < 250; i++) fletch(four, "Magic logs");
+  for (let i = 0; i < 249; i++) fletch(four, "Redwood logs");
+  assert.equal(done(four, task), false, "249 logs, and other logs do not count");
+  fletch(four, "Redwood logs");
+  assert.ok(done(four, task));
+
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:areas", [1, 2]);
+  fletch(f, "Magic logs");
+  fletch(f, "Redwood logs");
+  fletch(f, "Redwood logs");
+  assert.equal(done(f, task), false, "210 shafts");
+  fletch(f, "Redwood logs");
+  assert.ok(done(f, task), "315 shafts");
+
+  const check = () => PM.emitCustomEvent("farming:check-health", { player: f.player, crop: "SPIRIT_TREE", type: "SPIRIT_TREE" });
+  check(); // in Yama's Lair, no Karamja
+  assert.equal(done(f, "grow-a-spirit-tree-on-karamja"), false);
+  f.player.moveTo(new core.Location(2802, 3204, 0)); // the Brimhaven patch
+  check();
+  assert.ok(done(f, "grow-a-spirit-tree-on-karamja"), `${f.messages}`);
+});
+
+test("ornament kit rows: the Holy and Sanguine kits on the scythe only, the twisted colour kit on any ancestral piece", (t) => {
+  for (const type of [4, 5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const applied = (kit, result) => PM.emitCustomEvent("ornament-kits:applied", { player: f.player, kit, result });
+    applied("Holy ornament kit", 25734); // the Ghrazi rapier
+    applied("Holy ornament kit", 25731); // the Sanguinesti staff
+    assert.ok(!done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && !done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), "not the scythe");
+    if (type !== 6) {
+      applied("Holy ornament kit", 25738); // uncharged
+      applied("Sanguine ornament kit", 25741); // onto the uncharged scythe
+      assert.ok(done(f, "attach-a-holy-ornament-kit-to-the-scythe-of-vitur") && done(f, "attach-a-sanguine-ornament-kit-to-the-scythe"), `league ${type}`);
+    }
+    assert.ok(!done(f, "recolour-a-piece-of-the-ancestral-robes"));
+    applied("Twisted ancestral colour kit", 21018);
+    assert.ok(done(f, "recolour-a-piece-of-the-ancestral-robes"), `league ${type}`);
+  }
+});
+
+test("Trailblazer Reloaded deed rows: Ket-Rak's challenges by number, STASH fills by tier, Irit and Prifddinas sweetcorn", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const emit = (event, data) => PM.emitCustomEvent(event, { player: f.player, ...data });
+    if (type === 4) {
+      emit("tzhaar-ket-rak:challenge-completed", { number: 3 });
+      emit("stash:filled", { tier: "easy" });
+      assert.ok(done(f, "complete-tzhaar-ket-raks-third-challenge") && !done(f, "complete-tzhaar-ket-raks-first-challenge"));
+      assert.ok(!done(f, "fill-a-medium-s-t-a-s-h-unit"), "an easy unit is neither");
+      emit("stash:filled", { tier: "hard" });
+      assert.ok(done(f, "fill-a-hard-s-t-a-s-h-unit") && !done(f, "fill-a-medium-s-t-a-s-h-unit"));
+      emit("stash:filled", { tier: "medium" });
+      assert.ok(done(f, "fill-a-medium-s-t-a-s-h-unit"));
+    }
+    if (type === 5) {
+      emit("stash:filled", { tier: "hard" });
+      emit("stash:filled", { tier: "medium" });
+      assert.ok(done(f, "fill-a-medium-stash-unit") && done(f, "fill-a-hard-stash-unit"));
+    }
+    emit("farming:harvested", { crop: "SWEETCORN", region: 12853, itemId: 1, amount: 1 });
+    assert.ok(!done(f, "harvest-some-sweetcorn-in-prifddinas"), "sweetcorn elsewhere");
+    emit("farming:harvested", { crop: "SWEETCORN", region: 13151, itemId: 1, amount: 1 });
+    emit("farming:harvested", { crop: "IRIT", region: 12853, itemId: 1, amount: 1 });
+    assert.ok(done(f, "harvest-some-sweetcorn-in-prifddinas") && done(f, "harvest-an-irit-leaf"), `league ${type}`);
+  }
+});
+
+test("past leagues' deed rows: Mahogany Homes contracts by tier and total, a milked cow", (t) => {
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("mahogany-homes:completed", { player: f.player, tier: "Adept", completed: 50 });
+    f.player.setAttribute("league:areas", [1, 3]); // else a locked area bounces them home
+    f.player.setLocation(new core.Location(3034, 3303, 0)); // South Falador farm
+    PM.emitCustomEvent("dairy-cow:milked", { player: f.player });
+    assert.equal(done(f, "milk-a-cow"), false, "not in Lumbridge");
+    f.player.setLocation(new core.Location(3254, 3270, 0));
+    PM.emitCustomEvent("dairy-cow:milked", { player: f.player });
+    for (const id of ["complete-a-mahogany-homes-adept-contract", "complete-50-mahogany-homes-contracts", "milk-a-cow"]) {
+      assert.equal(done(f, id), true, `league ${type} ${id}`);
+    }
+    assert.equal(done(f, "complete-a-mahogany-homes-expert-contract"), false);
+  }
+});
+
+test("past league rows: the Dark Chest, and a Mark of Grace picked up on a rooftop course", (t) => {
+  const chest = core.CacheDefinitions.getLocId("sw_dungeon_key_chest_closed");
+  for (const type of [4, 5]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: 170 });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "werewolf" });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "shayzien-basic" });
+    assert.ok(!done(f, "open-the-dark-chest") && !done(f, "obtain-a-mark-of-grace"), "another chest, courses that are no rooftop");
+    PM.emitCustomEvent("chest:opened", { player: f.player, objectId: chest });
+    PM.emitCustomEvent("agility:mark-obtained", { player: f.player, course: "draynor" });
+    assert.ok(done(f, "open-the-dark-chest") && done(f, "obtain-a-mark-of-grace"), `league ${type}`);
+  }
+});
+
+test("hand-in and field deeds: real glasses to Osman, then the other content events", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  const Juice = require("../plugins/minigames/SorceresssGarden.plugin.js")._test;
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 9), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), false, "nine in one go is not ten");
+  player.getInventory().add(new core.Item(item("Spring sq'irkjuice"), 10), true);
+  Juice.talkToSpymaster({ player, npcId: 4286 });
+  assert.equal(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), true);
+  for (const [event, payload, id] of [
+    ["world:picked", { plant: "Wheat", region: 11318 }, "pick-wheat-in-catherby"],
+    ["magic-carpets:arrived", { from: "pollnivneach-south", to: "sophanem" }, "take-a-carpet-ride-from-pollnivneach-to-sophanem"],
+    ["agility-dispenser:tickets-redeemed", { count: 50 }, "redeem-50-wilderness-agility-tickets"],
+    ["wyson:mole-claws-traded", { amount: 100 }, "turn-in-100-mole-claws-to-wyson-the-gardener"],
+  ]) {
+    PM.emitCustomEvent(event, { player, ...payload });
+    assert.equal(done(f, id), true, id);
+  }
+});
+
+test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {
+  // Two characters: a second sip on one would wait on the eat delay.
+  const drinkAt = async (at) => {
+    const f = pactsCharacter(t, at, [1, 21]);
+    f.player.getInventory().adds(1978, 1);
+    const [held] = f.player.getInventory().getItems();
+    assert.ok(PM.emitItemAction({ player: f.player, item: held, itemId: 1978, slot: 0, clickType: 1, handled: false }), "the real Food takes the Drink");
+    await ticks(f, 6);
+    assert.equal(f.player.getInventory().getAmount(1978), 0, "drunk");
+    return done(f, "drink-a-cup-of-tea-in-auburn-valley");
+  };
+  assert.ok(!(await drinkAt([1500, 5608, 0])), "not in the valley");
+  assert.ok(await drinkAt([1368, 3317, 0]), "on the recorded tile");
+  assert.ok(!(await drinkAt([1380, 3352, 0])), "not in Auburnvale (the Wiki's task note)");
+});
+
+test("places: exactly 14 Prayer restored in Hosidius, steel smithed at Kourend Castle", (t) => {
+  const f = pactsCharacter(t, [1743, 3500, 0], [1, 10, 20]);
+  const prayed = (restored) => PM.emitCustomEvent("altars:prayed", { player: f.player, restored });
+  prayed(13);
+  prayed(15);
+  assert.ok(!done(f, "restore-14-prayer-points-in-hosidius"), "exactly 14");
+  prayed(14);
+  assert.ok(done(f, "restore-14-prayer-points-in-hosidius"));
+  const smith = (metal) => PM.emitCustomEvent("smithing:success", { player: f.player, metal, itemId: 1 });
+  smith("steel");
+  assert.ok(!done(f, "smith-steel-in-kourend-castle"), "Hosidius is not the castle");
+  f.player.moveTo(new core.Location(1596, 3663, 0));
+  smith("iron");
+  assert.ok(!done(f, "smith-steel-in-kourend-castle"));
+  smith("steel");
+  assert.ok(done(f, "smith-steel-in-kourend-castle"), `${f.messages}`);
+});
+
+test("places: 15 Vorkath without leaving Ungael; leaving starts the count again", (t) => {
+  const f = pactsCharacter(t, [2272, 4058, 0], [1, 8]);
+  const go = (x, y) => { f.player.moveTo(new core.Location(x, y, 0)); f.player.needsPlacement = false; ticks(f, 2); };
+  for (let i = 0; i < 14; i++) kill(f, "Vorkath");
+  go(2640, 3693); // Rellekka
+  go(2272, 4058);
+  kill(f, "Vorkath");
+  assert.ok(!done(f, "defeat-vorkath-15-times-without-leaving"), "the 14 before leaving are gone");
+  for (let i = 0; i < 14; i++) kill(f, "Vorkath");
+  assert.ok(done(f, "defeat-vorkath-15-times-without-leaving"), `${f.messages}`);
+});
+
+test("a Port Sarim jail pirate counts in the cells, not elsewhere", (t) => {
+  const outside = pactsCharacter(t, [3040, 3240, 0], [3]);
+  killWith(outside, "Pirate");
+  assert.ok(!done(outside, "defeat-a-port-sarim-prisoner"));
+  const f = pactsCharacter(t, [3012, 3188, 0], [3]);
+  killWith(f, "Pirate");
+  assert.ok(done(f, "defeat-a-port-sarim-prisoner"), `${f.messages}`);
+});
+
+test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
+  const f = pactsCharacter(t, [1640, 2915, 0], [21]);
+  PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
+  assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
 });

@@ -86,6 +86,10 @@ Wiki leaves out.
 - **Return-Home** (Bill 4014 op 3, 1050-1087): "No, I need to go back now." fades to black and
   lands the player on the port ship at 3714,3497. The port Bill's "Let's go Cap'n!" fades back
   to 1815,4833, and Bill greets them with the stage's returning line.
+- **Travel** (after the quest; public rsprox recording 378, revision 231, SHA-256
+  `28b40e08…f3` of the `.bin`): 4016 op 3 on either ship, with no dialogue. The fade out comes on
+  reaching Bill, the player moves 3 ticks on and the fade back in is a tick later. It lands at
+  3714,3497,1 at Port Phasmatys (6645-6651) and 3683,2948,1 at Mos Le'Harmless (6710-6716).
 - **End cutscene** (2124-2307), played by `plugins/quests/cabinfever/Scenes.CabinFever.js`:
   - 2124 and 2127: Bill's two deck lines, held (no "Click here to continue"); the player is held.
   - 2130: fade out. 2133: the cutscene (cutscene_status, minimap off, NPC/loc/obj ops hidden,
@@ -125,8 +129,14 @@ Wiki leaves out.
 - **open** The battle is the static map at 1813-1827,4824-4842, not live's instance, so other
   players can see the ship's NPCs. The per-player varbits and owned locs (open lockers, the swing
   rope) keep each player's ship apart.
-- **open** The port-ship Bill is still swapped to 4014 so the server sees Talk-to; 4014 also
-  shows Return-Home at the port, which does nothing there.
+- **fixed** (#7145) The port-ship Bill was swapped to 4014, which showed a Return-Home that did
+  nothing at the port. The 4013 row now stays and resolves per player. Travel (4016 op 3) is wired
+  on both ships.
+- **open** (#7145) The encounter cutscene is missing. "Let's go Cap'n!" plays the "they've found us"
+  conversation on the port ship, then moves the player to the battle deck. The Wiki's guide has an
+  enemy ship firing on the Adventurous in a cutscene. This likely needs a capture to be accurate.
+- **open** The "Yes Cap'n, I'd like a lift." dialogue lands at The Other Inn and outside The Green
+  Ghost, not on the ships' decks as Travel does.
 - **known difference** The capture words some lines differently from the Wiki, and the Wiki's
   wording is kept: "You nail the Planks over the the hole!", "You attach the new barrel to the
   cannon." (live: "...cannon base."), "You have plunder to deposit." (live: "You have no plunder

@@ -3838,8 +3838,13 @@ test("blast mining on a real rock: one light per pot, ore rolled at the spawn's 
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   assert.equal(dropped.mock.calls.length, 6);
   for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
+  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[0].arguments[1].clone()); // first batch, dropped again
+  const batch = dropped.mock.calls[0].arguments[1].getMetaValue("blast-mine:batch");
+  const lying = () => core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getMetaValue("blast-mine:batch") === batch).length;
+  assert.ok(lying() > 0, "the re-dropped ore is on the ground");
   for (let i = 0; i < 192; i++) core.TaskManager.process();
   assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  assert.equal(lying(), 0, "re-dropped ore disintegrates with its batch");
   skills.setCurrentLevel(core.Skill.MINING, 75);
   interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
   PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,

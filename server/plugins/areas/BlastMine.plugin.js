@@ -78,6 +78,10 @@ function explode(player, lit, kind) {
   }
   later(DISINTEGRATE_TICKS, () => {
     for (const drop of drops) core.ItemOnGroundManager.deregister(drop);
+    // Ore picked up and dropped again is a new ground item carrying the same batch.
+    for (const drop of [...core.World.getItems()]) {
+      if (drop.getItem().getMetaValue(BATCH_META) === batch) core.ItemOnGroundManager.deregister(drop);
+    }
     if (player.isRegistered() && disintegrate(player, batch)) player.sendMessage("Your blasted ore has disintegrated.");
   });
 }

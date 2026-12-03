@@ -36,6 +36,8 @@ module.exports = function attachBoat(context) {
   const BOAT_BROKEN = 17953; // sang_boat_broken "Inspect"
   const BOAT_FIXED = 17954; // sang_boat_fixed "Push"
   const SEA_BOAT_MULTI = 12945; // sang_boat_water_multiloc (2587)
+  const SINS_VARBIT = 7255; // myq5
+  const SINS_BOATS_STAGE = 42;
   const SEA_BOAT = 17955; // sang_boat_in_water "Board"
   const CHUTE_MULTI = 12947; // sang_boathouse_chute_broken_multiloc (2586)
   const CHUTE_BROKEN = 17956; // sang_boathouse_chute_broken "Inspect"
@@ -569,21 +571,18 @@ module.exports = function attachBoat(context) {
   // Board, the ride, the dock
   // ---------------------------------------------------------------------------
 
-  function sinsComplete(player) {
-    const request = { player, key: "sins_of_the_father", complete: false };
-    api.emitCustomEvent("quest:is-complete", request);
-    return request.complete === true;
-  }
+  /** Sins of the Father's boat menu (the Morytania boats, from its stage 42) has this dock. */
+  const sinsBoats = (player) => player.getPacketSender().getVarbit(SINS_VARBIT) >= SINS_BOATS_STAGE;
 
   /**
    * Board: the first ride (up to stage 40) is the boat map; later trips while the quest runs are the
-   * Morytania boats' fade trip (t5420-5434). Once Sins of the Father is done the ferries own the dock.
+   * Morytania boats' fade trip (t5420-5434). From Sins of the Father's stage 42 the ferries own the dock.
    * Ours: after this quest, before Sins of the Father, the same trip (the Wiki's way into Meiyerditch).
    */
   function board({ player }) {
     if (!player || state.get(player, VARBIT.SEA_BOAT_VISIBLE) !== 1) return false;
+    if (sinsBoats(player)) return false;
     const complete = stage(player) >= STAGE.COMPLETE;
-    if (complete && sinsComplete(player)) return false;
     if (riding.has(player)) return true;
     if (!complete && stage(player) < STAGE.ARRIVED) firstRide(player);
     else sail(player);

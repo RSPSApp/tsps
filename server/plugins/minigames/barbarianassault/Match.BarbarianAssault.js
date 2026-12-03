@@ -368,6 +368,19 @@ class BarbarianAssaultMatch {
     return ground;
   }
 
+  /**
+   * A stack that belongs to the whole team. ItemOnGroundManager.canSee shows a non-owner a revealed stack only if it is
+   * ownerless, static, or tradeable and droppable, and eggs are none of those (they have "Destroy"), so an egg owned by
+   * one player stays invisible to the rest. An ownerless stack in this area is seen and taken by every player in it.
+   */
+  addTeamGroundItem(itemId, at) {
+    const core = this.core;
+    const ground = core.ItemOnGroundManager.register(new core.ItemOnGround(
+      core.GroundItemState.SEEN_BY_EVERYONE, undefined, at.clone(), new core.Item(itemId, 1), false, -1, this.area));
+    if (ground) this.groundItems.add(ground);
+    return ground;
+  }
+
   /** The north wall's hammer and two logs, shared by the team and picked up as arena items. */
   spawnRepairSupplies() {
     const owner = [...this.players.keys()][0];
@@ -402,7 +415,7 @@ class BarbarianAssaultMatch {
 
   dropEgg(npc) {
     const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation());
+    this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
   }
 
   processOnce() {
@@ -569,7 +582,7 @@ class BarbarianAssaultMatch {
     if (!this.queen || this.queen.getHitpoints() <= 0) return;
     if (this.elapsedTicks >= this.queenNextEgg) {
       this.queenNextEgg = this.elapsedTicks + data.QUEEN_EGG_TICKS;
-      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
+      this.addTeamGroundItem(data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
     }
     if (this.queenSpawned && this.elapsedTicks >= this.queenNextSpawn) {
       this.queenNextSpawn = this.elapsedTicks + 25;
@@ -1271,17 +1284,20 @@ class BarbarianAssaultMatch {
     const rewards = this.scoreWave();
     for (const [player, state] of this.players) {
       const reward = rewards.get(player) ?? 0;
+      let received = Math.max(0, reward); // what the closing line says: after any "minigame:points" boost
       if (this.wave >= 10) {
         const gains = Points.awardQueen(player, state.role);
+        received = gains[state.role];
         const others = data.ROLES.filter((role) => role !== state.role).map((role) => `${data.ROLE_LABEL[role]} +${gains[role] ?? 0}`).join(", ");
         player.sendMessage(`Queen bonus: ${data.ROLE_LABEL[state.role]} +${gains[state.role] ?? 0}; ${others}.`);
       } else if (reward > 0) {
         const award = { player, minigame: "barbarian-assault", points: reward };
         this.api.emitCustomEvent("minigame:points", award);
         Points.award(player, state.role, award.points);
+        received = award.points;
       }
       this.api.emitCustomEvent("barbarian-assault:wave-complete", { player, wave: this.wave, queen: this.wave >= 10 });
-      player.sendMessage(`Wave ${this.wave} complete. You receive ${Math.max(0, reward)} Honour Points in the ${data.ROLE_LABEL[state.role]} role.`);
+      player.sendMessage(`Wave ${this.wave} complete. You receive ${received} Honour Points in the ${data.ROLE_LABEL[state.role]} role.`);
       state.bag = { red: 0, green: 0, blue: 0 };
       state.medic = false;
       Items.clear(player);
@@ -1422,6 +1438,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
     this.match = match;
   }
 
+  /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
+  isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
   allowSummonPet() { return false; }
   /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */

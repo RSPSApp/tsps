@@ -319,6 +319,7 @@ export abstract class Mobile extends Entity {
         this.slotGraphics?.clear();
         this.displayedHealth = null;
         this.healthBarHidden = false;
+        this.healthBarShown = false;
         this.tintState = null;
     }
 
@@ -341,19 +342,26 @@ export abstract class Mobile extends Entity {
     private displayedHealth: { current: number; max: number; bar?: { id: number; width: number } } | null = null;
     /** This tick's hits go out without a health bar (`showHitsplat(..., false)`). */
     private healthBarHidden = false;
+    /** The health bar goes out this tick even without a hit (`showHealthBar`). */
+    private healthBarShown = false;
 
     /**
      * Shows a hitsplat that changes nothing - a meter other than hitpoints, such as the
      * Wintertodt's cold on the warmth meter. `splat` is the cache hitsplat for the target and
-     * for everyone else; `health`, when given, is what the health bar shows with it, and `false`
-     * sends the splat with no health bar at all.
+     * for everyone else; null uses the normal hitmask, source and max-hit rules. `health`, when
+     * given, is what the health bar shows with it, and `false` sends the splat with no health bar.
      */
     showHitsplat(
         damage: number,
-        splat: { mine: number; others: number },
+        splat: { mine: number; others: number } | null,
         health?: { current: number; max: number; bar?: { id: number; width: number } } | false,
+        source?: Mobile | null,
+        maxHit?: number,
     ): void {
-        const hit = new HitDamage(Math.max(0, Math.trunc(damage)), HitMask.RED).setSplatTypes(splat.mine, splat.others);
+        const hit = new HitDamage(Math.max(0, Math.trunc(damage)), HitMask.RED);
+        if (splat) hit.setSplatTypes(splat.mine, splat.others);
+        if (source) hit.setSource(source);
+        if (maxHit != null) hit.setRolledMaximum(maxHit);
         this.addTickHit(hit);
         if (health === false) this.healthBarHidden = true;
         else if (health) this.displayedHealth = health;
@@ -361,6 +369,19 @@ export abstract class Mobile extends Entity {
 
     isHealthBarHidden(): boolean {
         return this.healthBarHidden;
+    }
+
+    /**
+     * Sends the health bar with this tick's update though nothing hit the actor: its hitpoints
+     * changed some other way (a pool of hitpoints shared with another NPC).
+     */
+    showHealthBar(): void {
+        this.healthBarShown = true;
+        this.getUpdateFlag().flag(Flag.HIT);
+    }
+
+    isHealthBarShown(): boolean {
+        return this.healthBarShown;
     }
 
     getDisplayedHealth(): { current: number; max: number; bar?: { id: number; width: number } } | null {
@@ -989,6 +1010,11 @@ export abstract class Mobile extends Entity {
     /** The leader's teleport counter when this actor started following it. */
     getFollowedTeleportSerial(): number {
         return this.followedTeleportSerial;
+    }
+
+    /** Updates the recorded leader teleport counter after a follower teleports with its leader. */
+    syncFollowedTeleportSerial(following: Mobile): void {
+        this.followedTeleportSerial = following.getTeleportSerial();
     }
 
     getCombatFollowing(): Mobile | null {

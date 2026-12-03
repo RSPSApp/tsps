@@ -48,6 +48,7 @@ before(async () => {
   LOAR = CacheDefinitions.getObjId("shade_bones1");
   PHRIN = CacheDefinitions.getObjId("shade_bones2");
   StorageItems.register(PluginManager.createApi("ShadesCoffinBagTest"));
+  require("../plugins/items/StorageItemsMembers.plugin").register(PluginManager.createApi("ShadesCoffinBagMembersTest"));
   COFFIN = Storage.FAMILIES.get("coffin");
   BAG = Storage.FAMILIES.get("flamtaer-bag");
 });

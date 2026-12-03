@@ -39,25 +39,27 @@
  * 125 Sedridor's debrief; 130 complete (captured 125 -> 130)
  *
  * The Guardians of the Rift tutorial keeps its own progress attribute so the
- * quest varbit stays at 115 for its whole duration (`varbit 13759` in OSRS). The third
- * power-up moves the quest to 120 and the closing scene to 125, as captured.
+ * quest varbit stays at 115 for its whole duration. Live's finer tutorial varbit
+ * 13759 is sent from a second attribute that moves as the captured lines show.
+ * The third power-up moves the quest to 120 and the closing scene to 125. tote
+ * stays 105 through the vision and moves to 110 with the rift scene.
  *
  * Rewards per the OSRS Wiki: 1 Quest Point, 5,000 Runecraft experience (a further
  * 4,210 is gained during the quest; capture 1693 gives it step by step: 30 for each weak cell
  * placed or assembled, 230 and 250 at the altars, 750, 750 and 1,650 for the power-ups, 100 for
- * the medium guardian and 110 for the strengthened barrier), access to the Guardians of the Rift minigame and a medium pouch
+ * the medium guardian and 110 for the strengthened barrier. The rev 242 captures 105707, 105815,
+ * 106125 and 106181 give only the 3,880 from the altars and power-ups; the Wiki's 4,210 is kept),
+ * access to the Guardians of the Rift minigame and a medium pouch
  * (if not already owned).
  *
  * Source: OSRS Wiki (https://oldschool.runescape.wiki/w/Temple_of_the_Eye and
  * /Quick_guide, /Transcript:Temple_of_the_Eye); ids from scripts/lookup-gameval.ts,
  * the cache dumps and the npc/item/object identifier files.
  *
- * Temple scenes follow capture 1693 and Quest Helper's tiles. Live builds an instance from two
- * template squares that are also real, unreachable map: the untouched temple (2368-2431,
- * 5632-5695, stages 95-110 and the closing scene; the vision is just north of it) and the
- * temple with its rift, cells and fallen guardians (2432-2495, 5696-5759, the tutorial). Those
- * are the source coordinates the captured cameras point at, so the player stands on them with
- * owner-only NPCs and locs. Nobody meets the minigame's own world spawns.
+ * Scenes follow captures 105707, 105815, 106125, 106181 (rev 242) and 1693: each cut
+ * fades to black, swaps the private instance two ticks later and fades back in. The
+ * temple, vision, tutorial and incantation basement are copies of cache template
+ * squares; coordinates here are those source tiles.
  *
  * Gaps / approximations:
  * - Enter the Abyss is a real prerequisite. The Mage of Zamorak is left to that
@@ -65,10 +67,12 @@
  *   Temple of the Eye before Enter the Abyss existed can still complete it.
  *   The 10 Runecrafting requirement is enforced through the transcript's own
  *   condition (unboosted level).
- * - The temple squares are shared map rather than a per-player instance: two players on the same
- *   step can see each other, though never each other's NPCs or locs.
- * - The tutorial's fight is staged: one abyssal creature at a time walks to the barrier and the
- *   player's rift guardians kill it. Live's numbers aren't captured.
+ * - The rift tutorial's fight uses the captured casts, paths, sequences and cadence,
+ *   but the damage rolls are ranges seen in the captures, not live's formula.
+ * - Live also plays its tutorial music inside the two altars; here the altars keep
+ *   their own.
+ * - The arriving party's southern portal loc and the loc live adds along the temple's
+ *   y=5680 while exploring are not placed.
  * - The three apprentice riddles use cache interface 291 (captured if_opensub
  *   id=291, text children 5-16, close child 3); "see the puzzle again" reopens it.
  * - Cut-scene speech is chatbox dialogue with the captured chatheads and camera tracks.
@@ -92,10 +96,10 @@
  * - The six journal objectives are ordered by the canonical stage. Every
  *   state-changing transcript action and hand-in checks that stage and the items
  *   the step consumes, so a skipped or replayed line cannot advance the quest.
- * - The eye amulet and Abyssal incantation are reclaimable from Persten, the
- *   Dark Mage or Sedridor while their hand-over is still current. They are
- *   destroyed on hand-in, on completion, and on the next login of a completed
- *   save; the tutorial's buckets, tea and cells are consumed by their steps.
+ * - A lost eye amulet or Abyssal incantation comes back through the transcript's own
+ *   "lost it" branches (Persten, the Dark Mage). Both are destroyed on hand-in, on
+ *   completion, and on the next login of a completed save; the tutorial's buckets,
+ *   tea and cells are consumed by their steps.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 
@@ -208,6 +212,18 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const TUTORIAL_WATER_STONES_TWO = 65;
   const TUTORIAL_MEDIUM_CELL = 70;
   const TUTORIAL_CLOSED = 115;
+  const AIR_GUARDIAN_MADE_VARBIT = 13761;
+  const MIND_GUARDIAN_MADE_VARBIT = 13760;
+  const WORKBENCH_FOUND_VARBIT = 13763;
+  const BARRIER_CHAT_VARBIT = 13764;
+  // The live step each progress value has reached at the least.
+  const PROGRESS_STEPS = {
+    [TUTORIAL_FELIX]: 15, [TUTORIAL_TAMARA]: 20, [TUTORIAL_CELL]: 30, [TUTORIAL_PILE_ONE]: 45,
+    [TUTORIAL_PILES]: 50, [TUTORIAL_ESSENCE]: 55, [TUTORIAL_MIND_STONES]: 60, [TUTORIAL_REPOWERED]: 70,
+    [TUTORIAL_POWERED_ONE]: 75, [TUTORIAL_WATER_STONES]: 80, [TUTORIAL_POWERED_TWO]: 85,
+    [TUTORIAL_MEDIUM_GUARDIAN]: 95, [TUTORIAL_WATER_STONES_TWO]: 100, [TUTORIAL_MEDIUM_CELL]: 105,
+    [TUTORIAL_CLOSED]: 115,
+  };
 
   // NPC ids.
   const PERSTEN_ALKHARID_NPC_ID = NpcIdentifiers.WIZARD_PERSTEN; // 11436
@@ -252,6 +268,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const SCENE_WALKER_NPC_ID = 11454;
   const SCENE_ABYSSAL_GUARDIAN_NPC_ID = 11453;
   const ABYSSAL_LEECH_NPC_ID = 11407;
+  const ABYSSAL_WALKER_NPC_ID = 11406;
+  const ABYSSAL_GUARDIAN_NPC_ID = 11405;
+  const STRONG_BARRIER_NPC_ID = 11421;
   const WEAK_BARRIER_NPC_ID = 11419; // captured under the tutorial's barrier
   const WEAK_ELEMENTAL_GUARDIAN_NPC_ID = NpcIdentifiers.WEAK_ELEMENTAL_GUARDIAN; // 11414
   const WEAK_CATALYTIC_GUARDIAN_NPC_ID = NpcIdentifiers.WEAK_CATALYTIC_GUARDIAN; // 11408
@@ -395,7 +414,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const CORDELIA_TOWER_TILE = { x: 3110, y: 3161, z: 1 };
   const FELIX_TOWER_TILE = { x: 3111, y: 3163, z: 1 };
   const TAMARA_TOWER_TILE = { x: 3113, y: 3163, z: 1 };
-  const ABYSS_CENTRE_TILE = { x: 3040, y: 4839, z: 0 };
   const MIND_ALTAR_TILE = { x: 2793, y: 4828, z: 0 };
   const WATER_ALTAR_TILE = { x: 2726, y: 4832, z: 0 };
   const MINIGAME_LOBBY_TILE = { x: 3615, y: 9470, z: 0 }; // Wiki: in front of the temple's portal
@@ -403,6 +421,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   // The untouched temple (capture 1693 rebased onto its template square).
   const TEMPLE_ARRIVAL_TILE = { x: 2399, y: 5651, z: 0 };
   const TEMPLE_EXPLORE_TILE = { x: 2399, y: 5639, z: 0 };
+  const ARRIVAL_PORTAL_TILE = { x: 2400, y: 5630, z: 0 };
+  const TEMPLE_ARRIVAL_STOP_TILE = { x: 2400, y: 5637, z: 0 };
   const PERSTEN_TEMPLE_TILE = { x: 2400, y: 5667, z: 0 };
   const FELIX_TEMPLE_TILE = { x: 2401, y: 5644, z: 0 };
   const TAMARA_TEMPLE_TILE = { x: 2384, y: 5657, z: 0 };
@@ -427,17 +447,22 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       arrival: { spawn: 25, walk: 27, x: 2398, y: 5630, faceX: 2398, faceY: 5635 } },
   ];
   const RIFT_CAST = [
-    { key: "rift-cordelia", id: CORDELIA_CUTSCENE_NPC_ID, x: 2397, y: 5670, z: 0 },
-    { key: "rift-persten", id: PERSTEN_CUTSCENE_NPC_ID, x: 2399, y: 5672, z: 0 },
-    { key: "rift-tamara", id: TAMARA_CUTSCENE_NPC_ID, x: 2400, y: 5669, z: 0 },
-    { key: "rift-felix", id: FELIX_CUTSCENE_NPC_ID, x: 2401, y: 5670, z: 0 },
+    { key: "rift-cordelia", id: CORDELIA_CUTSCENE_NPC_ID, x: 2397, y: 5670, z: 0, faceTile: { x: 2398, y: 5671, z: 0 } },
+    { key: "rift-persten", id: PERSTEN_CUTSCENE_NPC_ID, x: 2399, y: 5672, z: 0, faceTile: { x: 2399, y: 5671, z: 0 } },
+    { key: "rift-tamara", id: TAMARA_CUTSCENE_NPC_ID, x: 2400, y: 5669, z: 0, faceTile: { x: 2400, y: 5670, z: 0 } },
+    { key: "rift-felix", id: FELIX_CUTSCENE_NPC_ID, x: 2401, y: 5670, z: 0, faceTile: { x: 2400, y: 5671, z: 0 } },
   ];
+  // The six creatures that pour out of the rift, each `delay` ticks after the first, walking south.
   const RIFT_CREATURES = [
-    // Capture 1693 has them a tile further out, past this server's 15-tile NPC view.
-    { key: "rift-walker", id: SCENE_WALKER_NPC_ID, x: 2398, y: 5682, z: 0 },
-    { key: "rift-guardian-1", id: SCENE_ABYSSAL_GUARDIAN_NPC_ID, x: 2401, y: 5682, z: 0 },
-    { key: "rift-guardian-2", id: SCENE_ABYSSAL_GUARDIAN_NPC_ID, x: 2395, y: 5682, z: 0 },
+    { key: "rift-guardian-1", id: SCENE_ABYSSAL_GUARDIAN_NPC_ID, x: 2400, y: 5685, z: 0, delay: 0 },
+    { key: "rift-walker-1", id: SCENE_WALKER_NPC_ID, x: 2398, y: 5685, z: 0, delay: 0 },
+    { key: "rift-guardian-2", id: SCENE_ABYSSAL_GUARDIAN_NPC_ID, x: 2397, y: 5685, z: 0, delay: 1 },
+    { key: "rift-walker-2", id: SCENE_WALKER_NPC_ID, x: 2399, y: 5685, z: 0, delay: 2 },
+    { key: "rift-walker-3", id: SCENE_WALKER_NPC_ID, x: 2401, y: 5685, z: 0, delay: 3 },
+    { key: "rift-guardian-3", id: SCENE_ABYSSAL_GUARDIAN_NPC_ID, x: 2398, y: 5685, z: 0, delay: 3 },
   ];
+  const RIFT_CREATURE_ROW = 5678;
+  const CREATURE_DEATHS = new Map([[SCENE_ABYSSAL_GUARDIAN_NPC_ID, 2189], [SCENE_WALKER_NPC_ID, 2194]]);
   const SCENE_GUARDIAN_TILE = { x: 2397, y: 5661, z: 0 };
   const CLOSING_CAST = [
     { key: "closing-guardian", id: GREAT_GUARDIAN_SCENE_NPC_ID, ...SCENE_GUARDIAN_TILE, face: 1,
@@ -462,13 +487,55 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const BARRIER_TILE = { x: 2462, y: 5735, z: 0 };
   const CREATURE_SPAWN_TILE = { x: 2463, y: 5746, z: 0 };
   const CREATURE_ATTACK_TILE = { x: 2463, y: 5738, z: 0 };
-  const GUARDIAN_POST_TILE = { x: 2465, y: 5738, z: 0 };
-  const WEAK_CELLS_TILE = { x: 2466, y: 5710, z: 0 };
-  const UNCHARGED_CELLS_TILE = { x: 2466, y: 5712, z: 0 };
-  const WORKBENCH_TILE = { x: 2459, y: 5710, z: 0 };
-  const REMAINS_TILE = { x: 2449, y: 5714, z: 0 };
+  const BARRIER_TARGET_TILE = { x: 2463, y: 5736, z: 0 };
+  // Where each risen guardian fights from, and the walk from its pile there (captured).
+  const GUARDIAN_POSTS = {
+    "guardian-elemental": { x: 2464, y: 5738 },
+    "guardian-catalytic": { x: 2458, y: 5737 },
+    "guardian-medium": { x: 2465, y: 5739 },
+  };
+  const GUARDIAN_PATHS = {
+    "guardian-elemental": [[2466, 5715], [2470, 5715], [2474, 5719], [2474, 5722], [2475, 5723], [2475, 5731],
+      [2476, 5732], [2476, 5733], [2471, 5738], [2470, 5739], [2467, 5739], [2466, 5738], [2464, 5738]],
+    "guardian-catalytic": [[2459, 5715], [2456, 5715], [2454, 5717], [2454, 5719], [2451, 5722], [2451, 5734],
+      [2454, 5737], [2458, 5737]],
+    "guardian-medium": [[2466, 5715], [2470, 5715], [2473, 5718], [2473, 5721], [2476, 5724], [2476, 5733],
+      [2471, 5738], [2470, 5739], [2469, 5739], [2468, 5738], [2467, 5739], [2466, 5740], [2465, 5739]],
+  };
+  // The cast live rebuilds after each altar trip: [key, npc, spawn x/y, then walk x/y].
+  const RETURN_CASTS = {
+    mind: {
+      creatures: [["creature-a", ABYSSAL_LEECH_NPC_ID, 2464, 5739, 2464, 5738], ["creature-b", ABYSSAL_LEECH_NPC_ID, 2462, 5739, 2460, 5738]],
+      guardians: { "guardian-elemental": [2468, 5737, 2465, 5738], "guardian-catalytic": [2458, 5737, 2458, 5737] },
+    },
+    water: {
+      creatures: [["creature-a", ABYSSAL_WALKER_NPC_ID, 2464, 5739, 2464, 5738], ["creature-b", ABYSSAL_WALKER_NPC_ID, 2462, 5739, 2460, 5738]],
+      guardians: { "guardian-elemental": [2468, 5737, 2465, 5738], "guardian-catalytic": [2458, 5737, 2458, 5737] },
+    },
+    last: {
+      creatures: [["creature-a", ABYSSAL_GUARDIAN_NPC_ID, 2464, 5739, 2463, 5738], ["creature-b", ABYSSAL_GUARDIAN_NPC_ID, 2462, 5739, 2461, 5740]],
+      guardians: { "guardian-medium": [2468, 5737, 2465, 5738], "guardian-catalytic": [2458, 5737, 2458, 5737] },
+    },
+  };
+  const FIGHT_KEYS = ["creature-a", "creature-b", "guardian-elemental", "guardian-catalytic", "guardian-medium"];
   const ELEMENTAL_PILE_TILE = { x: 2466, y: 5714, z: 0 };
   const CATALYTIC_PILE_TILE = { x: 2459, y: 5714, z: 0 };
+  // The hint arrow's captured tile, height and place on the tile (2 centre, 3 west, 4 east, 6 north).
+  const HINTS = {
+    weakCells: [2466, 5710, 128, 6],
+    elementalPile: [2466, 5714, 64, 6],
+    catalyticPile: [2460, 5714, 64, 6],
+    cellTile: [2463, 5734, 32, 2],
+    remains: [2450, 5715, 128, 3],
+    workbench: [2460, 5710, 128, 6],
+    unchargedCells: [2466, 5712, 128, 4],
+    mindPortal: [2460, 5719, 128, 4],
+    waterPortal: [2471, 5724, 128, 6],
+  };
+  const ALTAR_HINTS = {
+    mind: { near: [2793, 4828], altar: [2786, 4841, 128], exit: [2793, 4827, 32] },
+    water: { near: [2726, 4832], altar: [2716, 4836, 128], exit: [2727, 4832, 32] },
+  };
   const MIND_GUARDIAN_LOC = { x: 2460, y: 5718, z: 0, face: 2 };
   const WATER_GUARDIAN_LOC = { x: 2471, y: 5724, z: 0, face: 1 };
   const MIND_RETURN_TILE = { x: 2461, y: 5720, z: 0 };
@@ -481,14 +548,21 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const TEMPLE_SCENE_SOURCE = { x: 2368, y: 5632, widthChunks: 8, heightChunks: 8 };
   const VISION_SCENE_SOURCE = { x: 2368, y: 5696, widthChunks: 8, heightChunks: 8 };
   const TUTORIAL_SCENE_SOURCE = { x: 2432, y: 5696, widthChunks: 8, heightChunks: 8 };
-  // Persten calls the player back from the vision here (the temple's markings).
-  const VISION_RETURN_TILE = { x: 2400, y: 5670, z: 0 };
+  // "Jas!" puts the player back at the markings, beside Persten (live shows the temple on the
+  // vision instance's upper floor).
+  const VISION_RETURN_TILE = { x: 2399, y: 5667, z: 0 };
+  // The incantation plays in a private copy of the basement (capture 105815's rebuild).
+  const INCANTATION_SCENE_SOURCE = { x: 3088, y: 9544, widthChunks: 6, heightChunks: 6 };
+  const INCANTATION_PLAYER_TILE = { x: 3102, y: 9570, z: 0 };
+  const MARKINGS_TILE = { x: 2399, y: 5667, z: 0 };
 
   // Captured sequences, sounds and scripts (ids from rsprox 1693 and the minigame's own captures).
   const SEQ_TAKE_FROM_TABLE = 9401;
   const SEQ_PICKUP_FLOOR = 827;
   const SEQ_CARVE_GUARDIAN = 9462;
   const SEQ_GUARDIAN_RISES = 9380;
+  const GUARDIAN_RISE_TICKS = 4;
+  const RISEN_RESET_DELAY = 95;
   const SEQ_CHISEL_ESSENCE = 9365;
   const SEQ_RUNECRAFT = 791;
   const SEQ_POWER_UP = 9361;
@@ -496,6 +570,21 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const SEQ_LEECH_ATTACK = 9387;
   const SEQ_RIFT_GUARDIAN_ATTACK = 9383;
   const SEQ_CATALYTIC_GUARDIAN_ATTACK = 9382;
+  const BARRIER_HEADBAR = { id: 16, width: 50 };
+  const SPLAT_DAMAGE = 17;
+  const SPLAT_BLOCKED = 13;
+  const SPLAT_HEAL = 6;
+  const PROJECTILE_ABYSSAL_SPIT = 2065;
+  const SOUND_ABYSSAL_SPIT = 5452;
+  // Per fighter: its attack and defend sequences, and the hitpoints live's bars run on.
+  const FIGHTERS = new Map([
+    [ABYSSAL_LEECH_NPC_ID, { attack: SEQ_LEECH_ATTACK, defend: 9388, hitpoints: 5 }],
+    [ABYSSAL_WALKER_NPC_ID, { attack: 9390, defend: 9391, hitpoints: 30, floor: 8 }],
+    [ABYSSAL_GUARDIAN_NPC_ID, { attack: 9394, defend: 9395, hitpoints: 50, floor: 8 }],
+    [WEAK_ELEMENTAL_GUARDIAN_NPC_ID, { attack: SEQ_RIFT_GUARDIAN_ATTACK, defend: 9384, hitpoints: 10 }],
+    [WEAK_CATALYTIC_GUARDIAN_NPC_ID, { attack: SEQ_CATALYTIC_GUARDIAN_ATTACK, defend: 9385, hitpoints: 10, ranged: true }],
+    [MEDIUM_ELEMENTAL_GUARDIAN_NPC_ID, { attack: SEQ_RIFT_GUARDIAN_ATTACK, defend: 9384, hitpoints: 20, floor: 15 }],
+  ]);
   const GFX_RUNECRAFT = 186;
   const SOUND_TABLE = 2581;
   const SOUND_CELL_PLACED = 5455;
@@ -510,9 +599,82 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const SOUND_POWER_UP = 5369;
   const SOUND_RIFT_BEAM = 5406;
   const SOUND_RIFT_SEALS = 5474;
+  // Temple cutscenes (captures 105707, 105815, 106125, 106181 and 1693).
+  const MUSIC_TEMPLE = 719;
+  const MUSIC_VISION = 147;
+  const MUSIC_PREPARE = 718; // "The Guardians Prepare"
+  const MUSIC_GUARDIANS = 720; // "Guardians of the Rift"
+  const SCENE_MUSIC = { temple: MUSIC_TEMPLE, vision: MUSIC_VISION, tutorial: MUSIC_GUARDIANS };
+  const VISION_TINT = [0, 0, 5461, 170, 80]; // script 948: fade in to a dim blue and stay
+  const SOUND_PORTAL_ARRIVAL = 198;
+  const SOUND_CAST = 202;
+  const SOUND_RUMBLE = 1465;
+  const SOUND_DEBRIS = 360;
+  const SOUND_RIFT_OPENS = 5349;
+  const SOUND_DRAGGED = 1629;
+  const SOUND_CORDELIA_CAST = 1659;
+  const SOUND_CORDELIA_HITS = [237, 234];
+  const SOUND_GUARDIAN_RETURNS = 4497;
+  const SOUND_BASEMENT_PORTAL = 5350;
+  const SEQ_REVEAL = 725;
+  const GFX_REVEAL = 2069;
+  const SEQ_DRAGGED = 9398;
+  const SEQ_CORDELIA_CAST = 811;
+  const GFX_CREATURE_ARRIVES = 409;
+  const GFX_CREATURE_STRUCK = 76;
+  const SEQ_GUARDIAN_SEALS = 9371;
+  const PROJECTILE_DEBRIS = 645;
+  const GFX_DEBRIS_LANDS = 305;
+  const GFX_BEAM = 2064;
+  const GFX_BEAM_END = 157;
+  const SEQ_RIFT_CLOSES = 9357;
+  const RIFT_LOC = { id: 43713, x: 2396, y: 5686, face: 0 };
+  const RIFT_CLOSED_LOC_ID = 29733;
+  const RIFT_OPEN_EDGE_ID = 43688;
+  const RIFT_EDGE_TILES = [2397, 2398, 2399];
+  const RIFT_EDGE_Y = 5684;
+  // [ticks after the rumble starts, from x, from y, to x, to y, landing cycle]
+  const RUMBLE_DEBRIS = [
+    [0, 2403, 5670, 2404, 5671, 23], [0, 2396, 5678, 2397, 5677, 26], [1, 2394, 5671, 2393, 5672, 20],
+    [1, 2406, 5676, 2407, 5675, 30], [1, 2398, 5672, 2398, 5673, 16], [2, 2401, 5674, 2402, 5674, 16],
+    [2, 2390, 5675, 2391, 5675, 31], [3, 2404, 5677, 2403, 5677, 25], [3, 2395, 5675, 2395, 5676, 25],
+  ];
+  // Stages 0-95 (captures 105707, 105815, 106125, 106181 and 1693).
+  const SOUND_AMULET_APPRAISED = 142;
+  const SOUND_TEA_DRUNK = 2401;
+  const SOUND_WATER_THROWN = 2496;
+  const SOUND_DARK_MAGE_CAST = 144;
+  const SOUND_ENERGIES_APPEAR = 5346;
+  const SOUND_ENERGY_RIGHT = 4794;
+  const SOUND_ENERGY_WRONG = 5348;
+  const SOUND_ENERGIES_SOLVED = 5347;
+  const SOUND_PERSTEN_CAST = 141;
+  const SOUND_INCANTATION = 199;
+  const SOUND_INCANTATION_PORTAL = 203;
+  const SOUND_FIREWORK = 2396;
+  const SOUND_FIREWORK_BURST = 2384;
+  const SEQ_FIREWORKS = 818;
+  const GFX_FIREWORK = 199;
+  // Captured firework pairs, two ticks apart, on the tower's first floor.
+  const FIREWORK_TILES = [
+    [[3111, 3164], [3112, 3161]],
+    [[3110, 3161], [3113, 3163]],
+    [[3113, 3161], [3111, 3163]],
+  ];
+  // The one-time teleports, from the "Yes." click: the cast at +1, the player at +3, arrival at +6.
+  const TELEPORT_CAST = { animation: 1818, graphic: 343, sound: 199 };
+  const TELEPORT_LEAVE = { animation: 1816, graphic: 342, height: 92, sound: 200 };
+  const TELEPORT_LINE = "Veniens! Sallakar! Rinnesset!";
+  const ABYSS_ARRIVAL_AREA = { minX: 3039, maxX: 3040, minY: 4836, maxY: 4838 };
+  const TOWER_ARRIVAL_AREA = { minX: 3112, maxX: 3114, minY: 3168, maxY: 3169 };
+  const EMPTY_BUCKET_ITEM_ID = ItemIdentifiers.BUCKET; // 1925
+  const START_PROMPT = "Start the Temple of the Eye quest?";
   const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
   const OVERLAY_INTERFACE = 745; // gotr_overlay
   const OVERLAY_PORTAL_SCRIPT = 5984;
+  const FADE_UID = (161 << 16) | 1;
+  const FADE_INTERFACE = 174;
+  const FADE_SCRIPT = 948;
   const OVERLAY_REMOVE_SCRIPT = 5985;
   const MIND_OVERLAY = [44092, 16293385];
   const WATER_OVERLAY = [44091, 527582];
@@ -522,9 +684,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const MINING_XP = 5;
   const PILE_CRAFTING_XP = 80;
   const PILE_RESPAWN_TICKS = 6;
-  const FIGHT_TICK_INTERVAL = 4;
   const NPC_VIEW_TILES = 15;
-  const CREATURE_SWINGS_TO_DIE = 4;
 
   // Persisted attributes.
   const ASKED_WHO_ATTRIBUTE = "quest.temple_of_the_eye.asked-who";
@@ -541,9 +701,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const TEMPLE_SEEN_ATTRIBUTE = "quest.temple_of_the_eye.temple-apprentices";
   const MIND_BRIEFED_ATTRIBUTE = "quest.temple_of_the_eye.mind-briefed";
   const MAGE_POSTQUEST_ATTRIBUTE = "quest.temple_of_the_eye.mage-postquest";
-  const FELIX_POST_ATTRIBUTE = "quest.temple_of_the_eye.felix-post-cutscene";
   const FELIX_CELLS_ATTRIBUTE = "temple-of-the-eye:felix-cells";
   const FELIX_BENCH_ATTRIBUTE = "temple-of-the-eye:felix-bench";
+  const TUTORIAL_STEP_ATTRIBUTE = "temple-of-the-eye:tutorial-step"; // live's tote_rift_tutorial
+  const WATER_CLOSED_ATTRIBUTE = "temple-of-the-eye:water-portal-closed";
 
   const ABYSS_TELEPORT_BIT = 1;
   const TOWER_TELEPORT_BIT = 2;
@@ -595,8 +756,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       // Extra recorded scenery is visible; ordinary movement retains the original room boundary.
       const x = location.getX() - this.getBaseX() + this.sourceX;
       const y = location.getY() - this.getBaseY() + this.sourceY;
+      // The arriving player comes out of the portal six tiles south of the room.
+      const south = arrivals.get(this.owner)?.outside ? 4 : 0;
       return x >= this.playable.x && x < this.playable.x + this.playable.widthChunks * 8
-        && y >= this.playable.y && y < this.playable.y + this.playable.heightChunks * 8
+        && y >= this.playable.y - south && y < this.playable.y + this.playable.heightChunks * 8
         && location.getZ() >= 0 && location.getZ() < 4;
     }
     process(actor) {
@@ -612,6 +775,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       super.postLeave(actor, logout);
     }
     getName() { return this.sceneName; }
+    getMusicTrack() { return this.musicTrack ?? null; }
     /** Whether a source-map tile belongs to this copy. */
     coversSource(tile) {
       return tile.x >= this.sourceX && tile.x < this.sourceX + this.sourceWidth
@@ -635,8 +799,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     let area = scenes[kind];
     if (!area || area.isDestroyed()) {
       const source = kind === "tutorial" ? TUTORIAL_SCENE_SOURCE
-        : kind === "vision" ? VISION_SCENE_SOURCE : TEMPLE_SCENE_SOURCE;
+        : kind === "vision" ? VISION_SCENE_SOURCE
+        : kind === "incantation" ? INCANTATION_SCENE_SOURCE : TEMPLE_SCENE_SOURCE;
       const name = kind === "tutorial" ? "Temple of the Eye (tutorial)"
+        : kind === "incantation" ? "Temple of the Eye (incantation)"
         : kind === "vision" ? "Temple of the Eye (vision)" : "Temple of the Eye";
       area = new TempleSceneArea(player, name, source, CAPTURE_TEMPLATES[kind]);
       scenes[kind] = area;
@@ -656,6 +822,45 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   }
 
   /** Swaps the player's copy; the caller moves them in afterwards. */
+  function setSceneMusic(player, track) {
+    const area = currentSceneArea(player);
+    if (area) area.musicTrack = track;
+  }
+
+  /** A cutscene's client side: no movement or minimap, hidden menus and closed side tabs. */
+  const cinematicTabs = new WeakSet();
+
+  function cinematic(player, on) {
+    Scenes.controls(player, on, true);
+    if (on) {
+      cinematicTabs.add(player);
+      Scenes.hideTabs?.(player);
+    } else if (cinematicTabs.delete(player) && player.getSpellbook) {
+      Scenes.restoreTabs?.(player);
+    }
+  }
+
+  /**
+   * A cutscene ends from its own last lines: Escape or a world click that dropped the chat would
+   * leave the player in it, locked, tinted and with the side tabs closed.
+   */
+  function protectScene(event) {
+    // Only while the scene's chat is up: with none, there is nothing for a close to end.
+    if (cinematicTabs.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
+  }
+
+  /** Live's cut: fade to black, the change two ticks later, then the fade back in. */
+  function transition(player, change, then) {
+    Scenes.fade?.(player, true);
+    Scenes.later(player, 2, () => {
+      change();
+      Scenes.later(player, 2, () => {
+        Scenes.fade?.(player, false);
+        then?.();
+      });
+    });
+  }
+
   function switchScene(player, kind) {
     if (!kind) return leaveScene(player);
     if (currentSceneKind(player) === kind && currentSceneArea(player)) return currentSceneArea(player);
@@ -667,6 +872,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (old && !old.isDestroyed() && player.getPrivateArea?.() === old) old.leave(player, false);
     sceneKinds.delete(player);
     const area = ensureSceneArea(player, kind);
+    area.musicTrack = SCENE_MUSIC[kind];
     area.enter(player);
     sceneKinds.set(player, kind);
     return area;
@@ -751,21 +957,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
-  /**
-   * The eye amulet and the Abyssal incantation are reclaimable from the NPCs
-   * that issued them. The persisted "given" flag proves the hand-over happened,
-   * so a replacement is only created when the item is actually missing.
-   */
-  function recoverQuestItems(player) {
-    const stage = stageOf(player);
-    if (stageBetween(player, STAGE_STARTED, STAGE_INCANTATION) && flag(player, AMULET_GIVEN_ATTRIBUTE)) {
-      giveQuestItem(player, EYE_AMULET_ITEM_ID);
-    }
-    if (stageBetween(player, STAGE_INCANTATION, STAGE_SEDRIDOR) && flag(player, INCANTATION_GIVEN_ATTRIBUTE)) {
-      giveQuestItem(player, ABYSSAL_INCANTATION_ITEM_ID);
-    }
-  }
-
   function objectiveLines(stage) {
     return OBJECTIVES.map((objective, index) => {
       const done = stage >= objective.at;
@@ -831,11 +1022,43 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
 
   function setTutorialProgress(player, value) {
     player.setAttribute(TUTORIAL_ATTRIBUTE, value);
-    player.getPacketSender().sendVarbit(TUTORIAL_VARBIT, value);
+    sendTutorialVarbits(player);
     if (inTutorial(player)) {
       syncTutorialScene(player);
       tutorialHint(player);
     }
+  }
+
+  /**
+   * Live's tote_rift_tutorial counts finer steps than the quest's own progress (most move as a
+   * conversation line shows). It is never behind what the progress already proves.
+   */
+  function tutorialStep(player) {
+    const progress = tutorialProgress(player);
+    const recorded = attributeNumber(player, TUTORIAL_STEP_ATTRIBUTE);
+    // A save from before the steps were recorded already had these portals open.
+    const earlier = (progress === TUTORIAL_ESSENCE && flag(player, MIND_BRIEFED_ATTRIBUTE) && 60)
+      || (recorded === 0 && progress === TUTORIAL_POWERED_ONE && 80) || 0;
+    return Math.max(recorded, PROGRESS_STEPS[progress] ?? 0, earlier);
+  }
+
+  function setTutorialStep(player, value) {
+    if (!inTutorial(player) || value <= attributeNumber(player, TUTORIAL_STEP_ATTRIBUTE)) return;
+    player.setAttribute(TUTORIAL_STEP_ATTRIBUTE, value);
+    sendTutorialVarbits(player);
+    syncTutorialScene(player);
+    tutorialHint(player);
+  }
+
+  function sendTutorialVarbits(player) {
+    const step = tutorialStep(player);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(TUTORIAL_VARBIT, step);
+    const progress = tutorialProgress(player);
+    sender.sendVarbit(AIR_GUARDIAN_MADE_VARBIT, progress >= TUTORIAL_PILE_ONE ? 1 : 0);
+    sender.sendVarbit(MIND_GUARDIAN_MADE_VARBIT, progress >= TUTORIAL_PILES ? 1 : 0);
+    sender.sendVarbit(WORKBENCH_FOUND_VARBIT, flag(player, FELIX_BENCH_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(BARRIER_CHAT_VARBIT, step >= PROGRESS_STEPS[TUTORIAL_MEDIUM_CELL] ? 1 : 0);
   }
 
   function inTutorial(player) {
@@ -906,6 +1129,17 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function variantSteps(variant) {
     const steps = questPage()?.variants?.[variant];
     return Array.isArray(steps) ? steps : [];
+  }
+
+  /** The NPC a player last talked to, so a step's cast animation lands on the right one. */
+  const talkingTo = new WeakMap();
+
+  /** The quest's own spawn under `npcId` if there is one, else the world NPC being talked to. */
+  function actorFor(player, npcId) {
+    for (const npc of spawns.get(player)?.values() ?? []) {
+      if (npc.getId?.() === npcId) return npc;
+    }
+    return talkingTo.get(player) ?? null;
   }
 
   function play(player, npcId, variant, select) {
@@ -995,13 +1229,16 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       return;
     }
     if (existing) return;
+    // In the incantation's private copy when that is where the chant plays.
+    const area = player.getPrivateArea?.() ?? null;
     const portal = new GameObject(
       BLUE_PORTAL_OBJECT_ID,
-      new Location(BASEMENT_PORTAL_TILE.x, BASEMENT_PORTAL_TILE.y, BASEMENT_PORTAL_TILE.z),
+      sceneLocation(player, BASEMENT_PORTAL_TILE),
       10,
       2,
-      null
+      area
     ).setOwner(player);
+    if (area && typeof area.add === "function") area.add(portal);
     ObjectManager.register(portal, true);
     basementPortalByPlayer.set(player, portal);
   }
@@ -1009,7 +1246,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function faceIncantationScene(player) {
     const owned = spawns.get(player);
     if (!owned) return;
-    const portal = new Location(BASEMENT_PORTAL_TILE.x, BASEMENT_PORTAL_TILE.y, BASEMENT_PORTAL_TILE.z);
+    const portal = sceneLocation(player, BASEMENT_PORTAL_TILE);
     for (const actor of INCANTATION_SCENE) owned.get(actor.key)?.faceTile?.(portal);
   }
 
@@ -1105,14 +1342,14 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     setSpawn(
       player,
       "persten-alkharid",
-      { id: PERSTEN_ALKHARID_NPC_ID, x: PERSTEN_ALKHARID_TILE.x, y: PERSTEN_ALKHARID_TILE.y, z: PERSTEN_ALKHARID_TILE.z, wanderRadius: 0 },
-      // She stays at the oasis until the riddle is solved; her teleport to the tower is offered there.
-      stage < STAGE_RIDDLE_DONE
+      { id: PERSTEN_ALKHARID_NPC_ID, x: PERSTEN_ALKHARID_TILE.x, y: PERSTEN_ALKHARID_TILE.y, z: PERSTEN_ALKHARID_TILE.z, wanderRadius: 1 },
+      // Cache multi 11457: she stays at the oasis until tote passes 60.
+      stage <= STAGE_TOWER
     );
     setSpawn(
       player,
       "persten-tower",
-      { id: PERSTEN_TOWER_NPC_ID, x: BASEMENT_PERSTEN_TILE.x, y: BASEMENT_PERSTEN_TILE.y, z: BASEMENT_PERSTEN_TILE.z, wanderRadius: 0 },
+      { id: PERSTEN_TOWER_NPC_ID, x: BASEMENT_PERSTEN_TILE.x, y: BASEMENT_PERSTEN_TILE.y, z: BASEMENT_PERSTEN_TILE.z, wanderRadius: 1 },
       // 11458: 11437 from tote 85 to 90 (cache), at 3105,9570 (capture 1693).
       stage >= STAGE_RIDDLE_DONE && !flag(player, BASEMENT_PORTAL_OPEN_ATTRIBUTE) && !incantationPlaying.has(player) && stage <= STAGE_INCANTATION_READY
     );
@@ -1132,12 +1369,12 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       ["felix-tower", FELIX_TOWER_NPC_ID, FELIX_TOWER_TILE],
       ["tamara-tower", TAMARA_TOWER_NPC_ID, TAMARA_TOWER_TILE],
     ]) {
-      setSpawn(player, key, { id, x: tile.x, y: tile.y, z: tile.z, wanderRadius: 0 }, stage >= STAGE_TRAIBORN && stage <= STAGE_INCANTATION_READY);
+      setSpawn(player, key, { id, x: tile.x, y: tile.y, z: tile.z, wanderRadius: 1 }, stage >= STAGE_TRAIBORN && stage <= STAGE_INCANTATION_READY);
     }
     setCast(player, ARRIVAL_CAST, inScene && stage === STAGE_PORTAL_OPEN && !arrivals.get(player)?.held);
     const exploring = stage === STAGE_TEMPLE || stage === STAGE_APPRENTICES;
     // Persten is back with the player on the markings once the vision ends.
-    const afterVision = stage === STAGE_VISION && phase === "vision-ended";
+    const afterVision = stage === STAGE_APPRENTICES && phase === "vision-ended";
     setSpawn(
       player,
       "persten-temple",
@@ -1153,22 +1390,16 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     for (const other of exploring ? ["tutorial"] : ["explore"]) {
       for (const name of ["cordelia", "felix", "tamara"]) setSpawn(player, `${name}-${other}`, null, false);
     }
-    setSpawn(player, `cordelia-${place}`, { id: CORDELIA_TEMPLE_NPC_ID, x: cordeliaTile.x, y: cordeliaTile.y, z: 0, wanderRadius: 0 }, inTemple);
-    setSpawn(player, `felix-${place}`, { id: FELIX_TEMPLE_NPC_ID, x: felixTile.x, y: felixTile.y, z: 0, wanderRadius: 0 }, inTemple);
-    setSpawn(player, `tamara-${place}`, { id: TAMARA_TEMPLE_NPC_ID, x: tamaraTile.x, y: tamaraTile.y, z: 0, wanderRadius: 0 }, inTemple);
-    setSpawn(
-      player,
-      "great-guardian",
-      { id: GREAT_GUARDIAN_NPC_ID, x: GREAT_GUARDIAN_TILE.x, y: GREAT_GUARDIAN_TILE.y, z: GREAT_GUARDIAN_TILE.z, wanderRadius: 0, face: 1,
-        faceTile: { x: 2463, y: 5744, z: 0 } },
-      inScene && stage === STAGE_GUARDIAN
-    );
+    setSpawn(player, `cordelia-${place}`, { id: CORDELIA_TEMPLE_NPC_ID, x: cordeliaTile.x, y: cordeliaTile.y, z: 0, wanderRadius: 1 }, inTemple);
+    setSpawn(player, `felix-${place}`, { id: FELIX_TEMPLE_NPC_ID, x: felixTile.x, y: felixTile.y, z: 0, wanderRadius: 1 }, inTemple);
+    setSpawn(player, `tamara-${place}`, { id: TAMARA_TEMPLE_NPC_ID, x: tamaraTile.x, y: tamaraTile.y, z: 0, wanderRadius: 1 }, inTemple);
     const riftScene = inScene && stage === STAGE_VISION
-      && (phase === "rift" || phase === "rift-open" || phase === "rift-cleared");
-    // Persten falls into the rift ("Persten!"); Cordelia then deals with what comes out.
+      && (phase === "rift" || phase === "rift-dragged" || phase === "rift-open" || phase === "rift-cleared");
+    // Persten is dragged into the rift; Cordelia then deals with what comes out.
     setCast(player, RIFT_CAST.filter(({ key }) => key !== "rift-persten"), riftScene);
     setCast(player, RIFT_CAST.filter(({ key }) => key === "rift-persten"), riftScene && phase === "rift");
-    setCast(player, RIFT_CREATURES, inScene && stage === STAGE_VISION && phase === "rift-open");
+    // The creatures are spawned one by one as they come out; here they only go.
+    if (!riftScene || phase !== "rift-open") setCast(player, RIFT_CREATURES, false);
     setCast(player, CLOSING_CAST, inScene && stage === STAGE_CLOSED);
     syncTutorialScene(player);
   }
@@ -1239,14 +1470,22 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       for (let step = 0; step < nextProgress; step++) values[order[step]] = 2;
       setEnergyVarbits(player, values);
       player.sendMessage(`The ${spot.name} energy reacts strangely to your touch.`);
+      player.getPacketSender().sendSound(SOUND_ENERGY_RIGHT, 1, 0);
       if (nextProgress >= ENERGY_SPOTS.length) {
         player.setAttribute(DARK_MAGE_ATTRIBUTE, 2);
         setEnergyVarbits(player, [0, 0, 0, 0, 0, 0]);
         setStage(player, STAGE_ENERGY_DONE);
+        player.getPacketSender().sendSound(SOUND_ENERGIES_SOLVED, 1, 0);
+        Scenes.later(player, 1, () => {
+          if (stageOf(player) !== STAGE_ENERGY_DONE) return;
+          talkingTo.set(player, null);
+          play(player, DARK_MAGE_NPC_ID, "herbert-and-the-dark-mage-obtaining-the-incantation");
+        });
       }
     } else {
       player.setAttribute(ENERGY_PROGRESS_ATTRIBUTE, 0);
       player.sendMessage(`The ${spot.name} energy does not respond to your touch.`);
+      player.getPacketSender().sendSound(SOUND_ENERGY_WRONG, 1, 0);
     }
     event.handled = true;
   }
@@ -1299,8 +1538,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
           ? "an-eye-for-a-favour-talking-to-wizard-persten-again"
           : "an-eye-for-a-favour-talking-to-wizard-persten-again-before-getting-the-amulet";
       }
-      if (stage === STAGE_INCANTATION) return "help-from-some-wizards-talking-to-wizard-persten";
-      if (stage > STAGE_INCANTATION && stage < STAGE_RIDDLE_DONE) {
+      // Her long copy conversation is the only way to stage 60, so it resumes until then.
+      if (stage < STAGE_TOWER) return "help-from-some-wizards-talking-to-wizard-persten";
+      if (stage === STAGE_TOWER) {
         return (teleports(player) & TOWER_TELEPORT_BIT) !== 0
           ? "help-from-some-wizards-talking-to-wizard-persten-after-using-the-one-time-teleport"
           : "help-from-some-wizards-talking-to-wizard-persten-again-before-using-the-one-time-teleport";
@@ -1321,6 +1561,19 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return null;
   }
 
+  /** Where Persten's copy conversation picks up for a player who closed it part way. */
+  function perstenResume(player, npcId) {
+    if (npcId !== PERSTEN_ALKHARID_NPC_ID) return undefined;
+    const stage = stageOf(player);
+    if (stage === STAGE_COPIED) {
+      return (raw) => raw.slice(raw.findIndex((step) => step.id === "qOBPPr") + 1);
+    }
+    if (stage === STAGE_AMULET_RETURNED) {
+      return (raw) => raw.slice(raw.findIndex((step) => /give me a moment/.test(step.text ?? step.npc ?? "")));
+    }
+    return undefined;
+  }
+
   function selectMageVariant(player) {
     const stage = stageOf(player);
     if (stage === STAGE_COMPLETE) {
@@ -1330,15 +1583,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (stage >= STAGE_INCANTATION && stage < STAGE_TOWER) {
       return "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-after-getting-the-incantation";
     }
-    if (stage >= STAGE_TEA_DRUNK && stage < STAGE_IN_ABYSS) {
+    if (stage >= STAGE_TEA_DRUNK && stage < STAGE_INCANTATION) {
       return (teleports(player) & ABYSS_TELEPORT_BIT) !== 0
         ? "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-again-after-he-drinks-the-tea-talking-to-the-mage-of-zamorak-again-after-using-the-one-time-teleport"
         : "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-again-after-he-drinks-the-tea";
-    }
-    if (stage >= STAGE_TEA_GIVEN && stage < STAGE_TEA_DRUNK) {
-      return has(player, BUCKET_OF_WATER_ITEM_ID) && has(player, STRONG_CUP_OF_TEA_ITEM_ID)
-        ? "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-after-getting-the-tea"
-        : "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-talking-to-the-mage-of-zamorak-again";
     }
     if (stage >= STAGE_TEA_GIVEN && stage < STAGE_TEA_DRUNK) {
       return has(player, BUCKET_OF_WATER_ITEM_ID) && has(player, STRONG_CUP_OF_TEA_ITEM_ID)
@@ -1361,15 +1609,17 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
 
   function selectDarkMageVariant(player) {
     const stage = stageOf(player);
+    if (stageBetween(player, STAGE_INCANTATION, STAGE_SEDRIDOR)
+      && flag(player, INCANTATION_GIVEN_ATTRIBUTE) && !has(player, ABYSSAL_INCANTATION_ITEM_ID)) {
+      return "herbert-and-the-dark-mage-obtaining-the-incantation-reclaiming-the-incantation";
+    }
     if (stage < STAGE_IN_ABYSS || stage >= STAGE_INCANTATION) return null;
     const state = darkMageState(player);
-    if (state === 2) {
-      if (flag(player, INCANTATION_GIVEN_ATTRIBUTE) && !has(player, ABYSSAL_INCANTATION_ITEM_ID)) {
-        return "herbert-and-the-dark-mage-obtaining-the-incantation-reclaiming-the-incantation";
-      }
-      return "herbert-and-the-dark-mage-obtaining-the-incantation";
+    if (state === 2) return "herbert-and-the-dark-mage-obtaining-the-incantation";
+    // A talk closed between his spell and his request replays the spell, which raises the energies.
+    if (state === 1 && stage === STAGE_ENERGY) {
+      return "herbert-and-the-dark-mage-talking-to-the-dark-mage-after-the-energy-spawns";
     }
-    if (state === 1) return "herbert-and-the-dark-mage-talking-to-the-dark-mage-after-the-energy-spawns";
     if (stage >= STAGE_DARK_MAGE) return "herbert-and-the-dark-mage-talking-to-the-dark-mage-after-using-the-bucket-of-water";
     return "herbert-and-the-dark-mage-talking-to-the-dark-mage";
   }
@@ -1412,17 +1662,24 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function selectTowerApprenticeVariant(player, apprentice) {
     const stage = stageOf(player);
     const name = apprentice.key;
-    if (stage < STAGE_SEDRIDOR || stage >= STAGE_RIDDLE_DONE) return null;
+    if (stage < STAGE_SEDRIDOR || stage > STAGE_INCANTATION_READY) return null;
+    if (stage >= STAGE_RIDDLE_DONE) return `help-from-some-wizards-after-solving-the-riddle-talking-to-apprentice-${name}`;
     if (stage < STAGE_RIDDLE) {
       return `help-from-some-wizards-talking-to-the-apprentices-before-speaking-to-traiborn-${name}`;
     }
     if (bitSet(player, TOWER_SEEN_ATTRIBUTE, apprentice.bit)) {
       return `help-from-some-wizards-talking-to-the-apprentices-after-speaking-to-traiborn-${name}-talking-to-${name}-again`;
     }
+    return `help-from-some-wizards-talking-to-the-apprentices-after-speaking-to-traiborn-${name}`;
+  }
+
+  /** Live opens the card once the player continues past "I'll show you the puzzle". */
+  function showTowerPuzzle(player, apprentice) {
+    openPuzzleLater(player, apprentice.key);
+    if (stageOf(player) !== STAGE_RIDDLE) return;
     setBit(player, TOWER_SEEN_ATTRIBUTE, apprentice.bit);
     player.getPacketSender().sendVarbit(TOWER_PUZZLE_VARBITS[apprentice.key], 1);
     if (allTowerRiddlesSeen(player)) setStage(player, STAGE_RIDDLE_TOLD);
-    return `help-from-some-wizards-talking-to-the-apprentices-after-speaking-to-traiborn-${name}`;
   }
 
   function felixTempleVariant(player) {
@@ -1443,7 +1700,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
     if (progress <= TUTORIAL_TAMARA) return "guardians-of-the-rift-talking-to-felix-talking-to-apprentice-felix-again";
     if (progress <= TUTORIAL_PILE_ONE) {
-      setFlag(player, FELIX_POST_ATTRIBUTE);
+      setTutorialStep(player, 45);
       Scenes.later(player, 1, () => player.isRegistered() && tutorialHint(player));
       return "guardians-of-the-rift-talking-to-felix-after-placing-the-weak-cell";
     }
@@ -1479,9 +1736,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       if (bitSet(player, TEMPLE_SEEN_ATTRIBUTE, apprentice.bit)) {
         return TEMPLE_APPRENTICE_REPEATS[name];
       }
-      setBit(player, TEMPLE_SEEN_ATTRIBUTE, apprentice.bit);
-      player.getPacketSender().sendVarbit(TEMPLE_SEEN_VARBITS[apprentice.key], 1);
-      if (allTempleApprenticesSeen(player)) setStage(player, STAGE_APPRENTICES);
       return `enter-the-gate-talking-to-apprentice-${name}`;
     }
     if (stage < STAGE_GUARDIAN) return TEMPLE_APPRENTICE_REPEATS[name];
@@ -1500,20 +1754,21 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       return "guardians-of-the-rift-talking-to-tamara";
     }
     if (progress === TUTORIAL_TAMARA) {
+      setTutorialStep(player, 25);
       return "guardians-of-the-rift-talking-to-tamara-talking-to-tamara-again";
     }
     if (progress <= TUTORIAL_PILE_ONE) {
+      setTutorialStep(player, 40);
       return "guardians-of-the-rift-after-placing-the-weak-cell-in-the-inactive-cell-tile-talking-to-tamara-again";
     }
     if (progress === TUTORIAL_PILES) return "guardians-of-the-rift-talking-to-tamara-after-assembling-both-essence-piles";
-    if (progress === TUTORIAL_ESSENCE) {
-      setFlag(player, MIND_BRIEFED_ATTRIBUTE);
-      syncTutorialScene(player);
-      return "guardians-of-the-rift-talking-to-tamara-after-making-guardian-essence";
-    }
+    if (progress === TUTORIAL_ESSENCE) return "guardians-of-the-rift-talking-to-tamara-after-making-guardian-essence";
     if (progress === TUTORIAL_MIND_STONES) return "guardians-of-the-rift-talking-to-tamara-after-returning-from-the-mind-altar";
     if (progress === TUTORIAL_REPOWERED) return "guardians-of-the-rift-talking-to-tamara-after-replacing-the-weak-cell";
-    if (progress === TUTORIAL_POWERED_ONE) return "guardians-of-the-rift-talking-to-tamara-again-after-getting-essence";
+    if (progress === TUTORIAL_POWERED_ONE) {
+      setTutorialStep(player, 80);
+      return "guardians-of-the-rift-talking-to-tamara-again-after-getting-essence";
+    }
     if (progress === TUTORIAL_WATER_STONES) return "guardians-of-the-rift-talking-to-tamara-after-returning-from-the-water-altar";
     if (progress === TUTORIAL_POWERED_TWO) return "guardians-of-the-rift-talking-to-tamara-after-powering-the-great-guardian";
     if (progress === TUTORIAL_MEDIUM_GUARDIAN) {
@@ -1522,6 +1777,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (progress === TUTORIAL_WATER_STONES_TWO) {
       return "guardians-of-the-rift-talking-to-tamara-again-after-returning-from-the-water-altar";
     }
+    setTutorialStep(player, 110);
     return "guardians-of-the-rift-placing-the-medium-cell-talking-to-tamara-again";
   }
 
@@ -1595,7 +1851,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     c_EtH5: (player) => flag(player, INCANTATION_GIVEN_ATTRIBUTE) && !has(player, ABYSSAL_INCANTATION_ITEM_ID),
     GBgxX8: (player) => has(player, ABYSSAL_INCANTATION_ITEM_ID),
     "HMdE8-": (player) => has(player, EYE_AMULET_ITEM_ID),
-    azV7CN: (player) => !has(player, EYE_AMULET_ITEM_ID),
+    // Not after she has just taken it back: the transcript tests both branches in turn.
+    azV7CN: (player) => stageOf(player) < STAGE_AMULET_RETURNED && !has(player, EYE_AMULET_ITEM_ID),
     "9WBjIy": (player) => flag(player, INCANTATION_GIVEN_ATTRIBUTE) && !has(player, ABYSSAL_INCANTATION_ITEM_ID),
     d1t8nh: (player) => has(player, ABYSSAL_INCANTATION_ITEM_ID),
     IZ4en0: (player) => flag(player, INCANTATION_GIVEN_ATTRIBUTE) && !has(player, ABYSSAL_INCANTATION_ITEM_ID),
@@ -1608,6 +1865,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     gOiPkU: (player) => !has(player, GUARDIAN_FRAGMENTS_ITEM_ID),
     ISndPO: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     ZaSvlD: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    // The Mage of Zamorak page's "About that incantation..." (offered after Enter the Abyss).
+    wTIyaP: (player) => stageOf(player) >= STAGE_COMPLETE,
   };
 
   function answerCondition({ player, stepId }) {
@@ -1621,26 +1880,25 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   // ---------------------------------------------------------------------------
 
   const SCENE_LINES = new Map([
-    ["Let me cast a locator spell!", (player) => camera(player, [2391, 5641, 720], [2403, 5634, 480])],
-    ["[player name]?", (player) => {
-      if (stageOf(player) !== STAGE_VISION || scenePhases.get(player) !== "vision") return;
-      // Persten calls the player back: the vision ends at once, the player is back in the
-      // temple and the camera returns to them, as live cuts back to reality.
+    ["Let me cast a locator spell!", (player) => {
+      camera(player, [2391, 5641, 720], [2403, 5634, 480]);
+    }],
+    ["Come, let's look around.", (player) => {
+      const persten = spawns.get(player)?.get("arrival-persten");
+      persten?.getMovementQueue().addSteps(sceneLocation(player, { x: 2398, y: 5640, z: 0 }));
+    }],
+    ["Jas!", (player) => {
+      if (stageOf(player) !== STAGE_APPRENTICES || scenePhases.get(player) !== "vision") return;
+      // The tint lifts and the player is back at the markings, looking at Persten.
+      Scenes.closeFade?.(player);
       scenePhases.set(player, "vision-ended");
       switchScene(player, "temple");
       moveTo(player, VISION_RETURN_TILE);
       syncSpawns(player);
-      player.getPacketSender().sendCameraReset();
+      camera(player, [2388, 5670, 879], [2402, 5664, 679]);
     }],
-    ["Huh... now that is a problem.", (player) => scene(player, "rift")],
-    ["Persten!", (player) => player.getPacketSender().sendSound(1629, 1, 0)],
-    ["You don't belong in this temple, accursed filth!", (player) => {
-      Scenes.later(player, 4, () => player.isRegistered() && scene(player, "rift-cleared"));
-    }],
-    ["And so the rift to the Scar is open once more. Humans, fight with us. Let us hold back the Abyss!", (player) => {
-      setSpawn(player, "scene-guardian", { id: GREAT_GUARDIAN_SCENE_NPC_ID, ...SCENE_GUARDIAN_TILE, wanderRadius: 0 }, true);
-      spawns.get(player)?.get("scene-guardian")?.performAnimation(new Animation(SEQ_GUARDIAN_APPEARS));
-      camera(player, [2386, 5663, 970], [2408, 5667, 170]);
+    ["Huh... now that is a problem.", (player) => {
+      if (scenePhases.get(player) !== "rift") scene(player, "rift");
     }],
     ["We are safe, for now.", (player) => camera(player, [2386, 5663, 970], [2408, 5667, 170])],
   ]);
@@ -1664,7 +1922,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     syncSpawns(player);
   }
 
-  function camera(player, move, look, rates = { rate: 232, rate2: 100 }) {
+  function camera(player, move, look, rates = { rate: 232, rate2: 100 }, lookRates = rates) {
     const area = currentSceneArea(player);
     // Camera points are always source-map tiles. Translate them against the scene origin
     // even when a look target sits just outside the copied square (the arrival camera
@@ -1678,29 +1936,121 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const from = at(move);
     const to = at(look);
     player.getPacketSender().sendCameraMoveTo(from[0], from[1], from[2], rates)
-      .sendCameraLookAt(to[0], to[1], to[2], rates);
+      .sendCameraLookAt(to[0], to[1], to[2], lookRates);
   }
 
   function endScene(player) {
     finishArrival(player);
     player.getPacketSender().sendCameraReset();
     Scenes.controls(player, false);
+    cinematic(player, false);
   }
+
+  const TEA_SELLER_LINE = "That's right. The tea seller just north east";
+
+  // Stage changes live makes as a line is shown, keyed by the start of the line.
+  const TIMED_LINES = [
+    [TEA_SELLER_LINE, (player) => {
+      if (stageOf(player) === STAGE_APPRAISED) setStage(player, STAGE_TEA_GIVEN);
+    }],
+    ["Exactly. Now, are you ready to be teleported?", offerAbyssTeleport],
+    ["Are you ready to be teleported there?", offerAbyssTeleport],
+    ["Meaning I'll need you to help, you fool!", revealEnergies],
+    ["Oh, and whatever you do, don't mention the Z.M.I.", (player) => {
+      if (stageBetween(player, STAGE_COPIED, STAGE_TOWER)) setStage(player, STAGE_TOWER);
+    }],
+    ["However, Traiborn has three new apprentices", handleSedridorBriefLine],
+    ["Right... I'll speak to the apprentices.", handleTraibornBriefLine],
+    ["Well then what are we waiting for?", (player) => {
+      if (stageOf(player) === STAGE_RIDDLE_DONE) setStage(player, STAGE_INCANTATION_READY);
+    }],
+  ];
 
   const LINES = {
     "Try making another rune guardian using that cell. In the meantime, I'll see if I can work out what this talisman does.":
       handleTalismanTaken,
-    "However, Traiborn has three new apprentices who could help. This might be a good learning opportunity for them. Speak to him while I inspect this incantation.":
-      handleSedridorBriefLine,
-    "Right... I'll speak to the apprentices. Perhaps together we can figure this out.":
-      handleTraibornBriefLine,
   };
+
+  function offerAbyssTeleport(player) {
+    if (stageOf(player) === STAGE_TEA_DRUNK) setStage(player, STAGE_IN_ABYSS);
+  }
+
+  /** The six energies rise as the Dark Mage asks for help with them. */
+  function revealEnergies(player) {
+    if (stageOf(player) !== STAGE_DARK_MAGE || darkMageState(player) !== 1) return;
+    setStage(player, STAGE_ENERGY);
+    syncEnergyObjects(player);
+    player.getPacketSender().sendSound(SOUND_ENERGIES_APPEAR, 1, 0);
+  }
 
   const PUZZLE_INTROS = new Map([
     [FELIX_TOWER_NPC_ID, "Okay, I'll show you the puzzle."],
     [TAMARA_TOWER_NPC_ID, "Sure! Just please don't tell the others you helped me."],
     [CORDELIA_TOWER_NPC_ID, "Here it is."],
   ]);
+
+  // The tutorial's steps live moves as a line shows (`before`) or is continued past (`after`):
+  // [the NPC whose conversation it is (null: any of the cast), the line's start, when, change].
+  const TUTORIAL_LINE_STEPS = [
+    [null, "Well don't think I'll be stopping them all again!", "before", (player) => setTutorialStep(player, 10)],
+    [null, "Tamara! ", "before", (player) => setTutorialStep(player, 15)],
+    [FELIX_TEMPLE_NPC_ID, "Alright, thanks for the warning.", "after", (player) => setTutorialStep(player, 20)],
+    [TAMARA_TEMPLE_NPC_ID, "Alright.", "after", (player) => {
+      if (tutorialProgress(player) === TUTORIAL_TAMARA) setTutorialStep(player, 25);
+    }],
+    [TAMARA_TEMPLE_NPC_ID, "And just in time too. Here come more of them!", "before", (player) => setTutorialStep(player, 35)],
+    [TAMARA_TEMPLE_NPC_ID, "I'll see if Felix can help.", "after", (player) => setTutorialStep(player, 40)],
+    [FELIX_TEMPLE_NPC_ID, "Right, I'll get to work.", "after", (player) => setTutorialStep(player, 45)],
+    [TAMARA_TEMPLE_NPC_ID, "Exactly! Hopefully you can find a pickaxe", "after", (player) => setTutorialStep(player, 55)],
+    [FELIX_TEMPLE_NPC_ID, "Yes! That would be perfect!", "before", (player) => {
+      setFlag(player, FELIX_BENCH_ATTRIBUTE);
+      sendTutorialVarbits(player);
+    }],
+    [TAMARA_TEMPLE_NPC_ID, "Well... I guess that's your answer.", "before", (player) => {
+      setFlag(player, MIND_BRIEFED_ATTRIBUTE);
+      setTutorialStep(player, 60);
+    }],
+    [TAMARA_TEMPLE_NPC_ID, "I'll get right on it.", "after", (player) => {
+      if (tutorialProgress(player) === TUTORIAL_MIND_STONES) setTutorialStep(player, 65);
+    }],
+    [GREAT_GUARDIAN_NPC_ID, "Looks like the portal to the Mind Altar has closed.", "before", (player) => setTutorialStep(player, 80)],
+    [TAMARA_TEMPLE_NPC_ID, "Try making another rune guardian using that cell.", "before", (player) => setTutorialStep(player, 90)],
+    [TAMARA_TEMPLE_NPC_ID, "I must conserve my power.", "before", (player) => {
+      setFlag(player, WATER_CLOSED_ATTRIBUTE);
+      syncTutorialScene(player);
+    }],
+    [TAMARA_TEMPLE_NPC_ID, "Now, let's charge the guardian with those stones", "after", (player) => setTutorialStep(player, 110)],
+  ];
+
+  function hearTempleApprentice(player, apprentice) {
+    if (stageOf(player) !== STAGE_TEMPLE) return;
+    setBit(player, TEMPLE_SEEN_ATTRIBUTE, apprentice.bit);
+    player.getPacketSender().sendVarbit(TEMPLE_SEEN_VARBITS[apprentice.key], 1);
+    if (allTempleApprenticesSeen(player)) setStage(player, STAGE_APPRENTICES);
+  }
+
+  /** Live marks an apprentice heard as their last line shows. */
+  function timeApprenticeLine(event) {
+    const { player, npcId } = event;
+    const apprentice = TEMPLE_APPRENTICES.get(npcId);
+    if (!apprentice || stageOf(player) !== STAGE_TEMPLE) return false;
+    const last = variantSteps(`enter-the-gate-talking-to-apprentice-${apprentice.key}`)
+      .filter((step) => step.text ?? step.npc ?? step.player).at(-1);
+    if (!last || (event.step?.text ?? event.text) !== (last.text ?? last.npc ?? last.player)) return false;
+    event.before = () => hearTempleApprentice(player, apprentice);
+    return true;
+  }
+
+  function timeTutorialLine(event) {
+    const { player, npcId } = event;
+    if (!inTutorial(player)) return false;
+    const match = TUTORIAL_LINE_STEPS.find(([speaker, start]) =>
+      (speaker === null || speaker === npcId) && String(event.text).startsWith(start));
+    if (!match) return false;
+    const [, , when, change] = match;
+    event[when] = () => change(player);
+    return true;
+  }
 
   function handleLine(event) {
     const { player, npcId } = event;
@@ -1732,8 +2082,13 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       return;
     }
     if (PUZZLE_INTROS.get(npcId) === event.text) {
-      const key = [...TOWER_APPRENTICES].find(([id]) => id === npcId)?.[1]?.key;
-      if (key) openPuzzleLater(player, key);
+      const apprentice = TOWER_APPRENTICES.get(npcId);
+      if (apprentice) event.after = () => showTowerPuzzle(player, apprentice);
+      return;
+    }
+    // The teleport sequence says it, as the cast starts.
+    if (event.text === TELEPORT_LINE && MAGE_OF_ZAMORAK_NPC_IDS.has(npcId)) {
+      event.skip = true;
       return;
     }
     const speakerId = SCENE_SPEAKERS.get(event.step?.speaker);
@@ -1749,8 +2104,13 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       event.before = () => sceneLine(player);
       return;
     }
-    const handler = LINES[event.text];
-    if (handler) handler(player);
+    LINES[event.text]?.(player);
+    if (timeApprenticeLine(event) || timeTutorialLine(event)) return;
+    const timed = TIMED_LINES.find(([prefix]) => String(event.text).startsWith(prefix));
+    if (timed) {
+      event.before = () => timed[1](player);
+      return;
+    }
   }
 
   function handleTalismanTaken(player) {
@@ -1803,8 +2163,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         Scenes.later(player, 1, () => {
           if (!player.isRegistered()) return;
           player.getDialogueManager().reset?.();
-          teleportToTower(player);
+          player.getPacketSender().sendInterfaceRemoval();
         });
+        teleportToTower(player);
       }
       return;
     }
@@ -1814,10 +2175,55 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
   }
 
+  const teleporting = new WeakSet();
+
+  function randomTile(area) {
+    const pick = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    return { x: pick(area.minX, area.maxX), y: pick(area.minY, area.maxY), z: 0 };
+  }
+
+  /** A one-time teleport as live plays it: cast, the player's teleport animation, then arrival. */
+  function castTeleport(player, caster, line, area, bit, varbit) {
+    if (teleporting.has(player) || (teleports(player) & bit) !== 0) return;
+    teleporting.add(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    const sound = (id) => player.getPacketSender().sendSound(id, 1, 0);
+    Scenes.later(player, 1, () => {
+      if (line) caster?.forceChat?.(line);
+      caster?.performAnimation?.(new Animation(TELEPORT_CAST.animation));
+      caster?.performGraphic?.(new Graphic(TELEPORT_CAST.graphic));
+      sound(TELEPORT_CAST.sound);
+    });
+    Scenes.later(player, 3, () => {
+      player.performAnimation(new Animation(TELEPORT_LEAVE.animation));
+      player.performGraphic(new Graphic(TELEPORT_LEAVE.graphic, 0, TELEPORT_LEAVE.height));
+      sound(TELEPORT_LEAVE.sound);
+    });
+    Scenes.later(player, 6, () => {
+      teleporting.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | bit);
+      player.getPacketSender().sendVarbit(varbit, 1);
+      moveTo(player, randomTile(area));
+    });
+  }
+
   function teleportToTower(player) {
-    player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | TOWER_TELEPORT_BIT);
-    player.getPacketSender().sendVarbit(13753, 1);
-    moveTo(player, TOWER_ENTRANCE_TILE);
+    castTeleport(player, actorFor(player, PERSTEN_ALKHARID_NPC_ID), null,
+      TOWER_ARRIVAL_AREA, TOWER_TELEPORT_BIT, 13753);
+  }
+
+  function teleportToAbyssCentre(player) {
+    castTeleport(player, talkingTo.get(player), TELEPORT_LINE, ABYSS_ARRIVAL_AREA, ABYSS_TELEPORT_BIT, 13740);
+  }
+
+  /** Live titles the start menu; the transcript's choice has no title of its own. */
+  function titleStartMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (!player || npcId !== PERSTEN_ALKHARID_NPC_ID || stageOf(player) !== 0) return;
+    const texts = (options ?? []).map((option) => option.text);
+    if (texts.length === 2 && texts.includes("Yes.") && texts.includes("No.")) notice.prompt = START_PROMPT;
   }
 
   function handleCondition(event) {
@@ -1834,10 +2240,57 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
   }
 
+  // The boxes live shows for the transcript's narrated steps: an item, or a statement.
+  const EYE_AMULET_BOX = ["vQW58O", "MMRv1P", "pNBge3", "wIL3wh", "ZlYy2B", "FJLAsS", "RUIb_M", "Ip8_hY",
+    "5f9QJZ", "PRt-AR", "MZvnSC", "7fimNu"];
+  const MESSAGE_BOXES = new Map([
+    ...EYE_AMULET_BOX.map((id) => [id, { items: [EYE_AMULET_ITEM_ID] }]),
+    ...["QDRpz2", "L04HOi", "4t9kd_"].map((id) => [id, { items: [STRONG_CUP_OF_TEA_ITEM_ID] }]),
+    ...["3jxb65", "9mZfyI", "SzAddC", "qOBPPr", "VVjWKh", "dFEOfF", "anGHDo"]
+      .map((id) => [id, { items: [ABYSSAL_INCANTATION_ITEM_ID] }]),
+    ["BOdA6N", { items: [BUCKET_OF_WATER_ITEM_ID] }],
+    ["azT3ne", { items: [WEAK_CELL_ITEM_ID] }],
+    ["4BZ1aw", { items: [WEAK_CELL_ITEM_ID] }],
+    ["Z3WBoi", { items: [GUARDIAN_ESSENCE_ITEM_ID] }],
+    ["cYvP1S", { items: [CATALYTIC_GUARDIAN_STONE_ITEM_ID] }],
+    ["UFmstw", { items: [MEDIUM_CELL_ITEM_ID, PORTAL_TALISMAN_WATER_ITEM_ID] }],
+    ["LUkI-K", { items: [PORTAL_TALISMAN_WATER_ITEM_ID] }],
+    ["DKaEl4", { statement: true }],
+    ["hW5ZdH", { statement: true, holdTicks: 3 }],
+    ["ocx51_", { items: [MEDIUM_POUCH_ITEM_ID] }],
+    ["iIiIu4", { statement: true }],
+  ]);
+  const FIREWORKS_BOX_STEP = "toe-fireworks";
+  const FIREWORKS_HOLD_TICKS = 8;
+
+  /** Three bursts of two, two ticks apart, as Traiborn finishes with a bang. */
+  function fireworks(player) {
+    const traiborn = actorFor(player, TRAIBORN_NPC_ID);
+    FIREWORK_TILES.forEach((tiles, burst) => {
+      const fire = () => {
+        const sender = player.getPacketSender();
+        traiborn?.performAnimation?.(new Animation(SEQ_FIREWORKS));
+        sender.sendSound(SOUND_FIREWORK, 1, 0).sendSound(SOUND_FIREWORK_BURST, 1, 25);
+        for (const [x, y] of tiles) {
+          sender.sendGlobalGraphic?.(new Graphic(GFX_FIREWORK, 0, 62), new Location(x, y, 1));
+        }
+      };
+      if (burst === 0) fire();
+      else Scenes.later(player, burst * 2, fire);
+    });
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player || !stepId || !MY_NPC_IDS.has(npcId)) return;
+    if (stepId === FIREWORKS_BOX_STEP) {
+      event.box = { statement: true, holdTicks: FIREWORKS_HOLD_TICKS };
+      fireworks(player);
+      return;
+    }
     if (event.kind === "message" || MESSAGE_STEP_IDS.has(stepId)) {
+      const box = MESSAGE_BOXES.get(stepId);
+      if (box) event.box = { ...box };
       handleMessageStep(player, stepId);
       return;
     }
@@ -1850,55 +2303,31 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         return;
       case "5SxUiq":
       case "YdNgEz": // the Mage of Zamorak's one-time teleport
-        if (stageOf(player) !== STAGE_TEA_DRUNK) return;
+        if (!stageBetween(player, STAGE_TEA_DRUNK, STAGE_DARK_MAGE)) return;
         if (!has(player, EYE_AMULET_ITEM_ID) || !has(player, BUCKET_OF_WATER_ITEM_ID)) return;
-        player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | ABYSS_TELEPORT_BIT);
-        player.getPacketSender().sendVarbit(13740, 1);
-        moveTo(player, ABYSS_CENTRE_TILE);
-        setStage(player, STAGE_IN_ABYSS);
+        offerAbyssTeleport(player);
+        teleportToAbyssCentre(player);
         event.handled = true;
+        event.end = true;
         return;
       case "5mu1Ni":
       case "ZOWKkY": // Persten teleports the player to the Wizards' Tower entrance
         if (stageOf(player) !== STAGE_TOWER || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
         teleportToTower(player);
         event.handled = true;
+        event.end = true;
         return;
       case "DLPFdT":
       case "XJ8F74":
-      case "itFyK-": { // "Incantation cutscene begins below."
+      case "itFyK-": // "Incantation cutscene begins below."
         if (stageOf(player) !== STAGE_RIDDLE_DONE && stageOf(player) !== STAGE_INCANTATION_READY) return;
-        Scenes.cancel(player);
-        incantationPlaying.add(player);
-        setStage(player, STAGE_INCANTATION_READY);
-        syncSpawns(player);
-        Scenes.controls(player, true, true);
-        camera(player, [3107, 9563, 550], [3104, 9573, 250]);
         event.handled = true;
-        // Publish the new cast in native NPC sync before queued Continues can reach its overhead chant.
-        Scenes.hold(player);
-        const manager = player.getDialogueManager();
-        const held = manager.getCurrent();
-        const area = player.getPrivateArea();
-        const interfaceId = player.getInterfaceId();
-        Scenes.later(player, 1, () => {
-          if (!player.isRegistered()) return;
-          if (manager.getCurrent() !== held || player.getInterfaceId() !== interfaceId
-            || player.getPrivateArea() !== area || stageOf(player) !== STAGE_INCANTATION_READY) {
-            incantationPlaying.delete(player);
-            syncSpawns(player);
-            if (player.getPrivateArea() === area) endScene(player);
-            return;
-          }
-          play(player, npcId, "enter-the-gate-incantation-cutscene");
-        });
+        startIncantation(player, npcId);
         return;
-      }
       case "I_aoEy": // "Temple of the Eye cutscene continues below."
         if (stageOf(player) !== STAGE_INCANTATION_READY) return;
         event.handled = true;
-        incantationPlaying.delete(player);
-        startArrival(player);
+        leaveForTemple(player);
         return;
       case "42nlhf": // Recorded two-part pan, held for24 ticks before Tamara speaks.
         if (stageOf(player) !== STAGE_PORTAL_OPEN || !arrivals.has(player)) return;
@@ -1918,6 +2347,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         holdArrival(player);
         spawns.get(player)?.get("arrival-tamara")?.performAnimation(new Animation(LOCATOR_ANIMATION));
         spawns.get(player)?.get("arrival-tamara")?.performGraphic(new Graphic(LOCATOR_GRAPHIC, 0, 92));
+        player.getPacketSender().sendSound?.(SOUND_CAST, 1, 25);
         { const state = arrivals.get(player);
           Scenes.later(player, 3, () => resumeArrival(player, state, "YPA4SV"));
         }
@@ -1925,95 +2355,117 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "MKvLzs": // "The cutscene ends." (the group is at the temple)
         if (stageOf(player) !== STAGE_PORTAL_OPEN) return;
         event.handled = true;
-        switchScene(player, "temple");
-        moveTo(player, TEMPLE_EXPLORE_TILE);
-        setStage(player, STAGE_TEMPLE);
-        endScene(player);
+        // The arrival is over as the dialogue closes; the fade then hides the change.
+        finishArrival(player);
+        transition(player, () => {
+          if (!player.isRegistered() || stageOf(player) !== STAGE_PORTAL_OPEN) return;
+          switchScene(player, "temple");
+          moveTo(player, TEMPLE_EXPLORE_TILE);
+          setStage(player, STAGE_TEMPLE);
+          endScene(player);
+        });
         return;
       case "Wc3Ys0": // the vision begins
         if (stageOf(player) !== STAGE_APPRENTICES) return;
         event.handled = true;
         scenePhases.set(player, "vision");
-        switchScene(player, "vision");
-        moveTo(player, VISION_TILE);
-        setStage(player, STAGE_VISION);
-        Scenes.controls(player, true, true);
-        camera(player, [2389, 5734, 760], [2403, 5739, 560]);
-        walkToStone(player, npcId);
+        cinematic(player, true);
+        Scenes.hold(player);
+        Scenes.fade?.(player, true);
+        Scenes.later(player, 2, () => {
+          if (!player.isRegistered() || stageOf(player) !== STAGE_APPRENTICES) return;
+          switchScene(player, "vision");
+          moveTo(player, VISION_TILE);
+          syncSpawns(player);
+          camera(player, [2389, 5734, 760], [2403, 5739, 560]);
+          walkToStone(player, npcId);
+          Scenes.later(player, 2, () => tintVision(player));
+        });
         return;
       case "9R5c1w":
       case "9kzaP8": // "Abyssal rift cutscene continues below."
+        if (stageOf(player) !== STAGE_APPRENTICES && stageOf(player) !== STAGE_VISION) return;
+        holdScene(event, player, (resume, alive) => {
+          setStage(player, STAGE_VISION);
+          cinematic(player, true);
+          transition(player, () => {
+            if (!player.isRegistered()) return;
+            switchScene(player, "temple");
+            moveTo(player, RIFT_SCENE_TILE);
+            setSceneMusic(player, MUSIC_TEMPLE);
+            scene(player, "rift");
+            camera(player, [2395, 5662, 470], [2401, 5675, 270]);
+          }, () => {
+            if (alive()) play(player, PERSTEN_CUTSCENE_NPC_ID, "enter-the-gate-abyssal-rift-cutscene");
+          });
+        });
+        return;
+      case "dUuNRU": // Persten's revealing spell, and the temple rumbles
         if (stageOf(player) !== STAGE_VISION) return;
-        event.handled = true;
-        switchScene(player, "temple");
-        moveTo(player, RIFT_SCENE_TILE);
-        scene(player, "rift");
-        camera(player, [2395, 5662, 470], [2401, 5675, 270]);
-        event.steps = variantSteps("enter-the-gate-abyssal-rift-cutscene");
+        holdScene(event, player, (resume) => revealRift(player, resume));
         return;
-      case "9rf0HU": { // "Persten is dragged into the rift."
+      case "A-fHIW": // "An abyssal rift opens."
+        if (stageOf(player) !== STAGE_VISION) return;
+        holdScene(event, player, (resume) => openRift(player, resume));
+        return;
+      case "9rf0HU": // "Persten is dragged into the rift."
         if (stageOf(player) !== STAGE_VISION || scenePhases.get(player) !== "rift") return;
-        event.handled = true;
-        const persten = spawns.get(player)?.get("rift-persten");
-        if (persten) {
-          const into = sceneLocation(player, { x: 2398, y: 5670, z: 0 });
-          persten.setPositionToFace(into);
-          persten.getMovementQueue().addFirstStep(into);
-        }
-        player.getPacketSender().sendSound(SOUND_PORTAL, 1, 0);
+        holdScene(event, player, (resume) => dragPersten(player, resume));
         return;
-      }
       case "U01fby": // "Abyssal creatures begin coming out of the rift."
         if (stageOf(player) !== STAGE_VISION) return;
-        event.handled = true;
-        scene(player, "rift-open");
-        player.getPacketSender().sendSound(SOUND_RIFT_BEAM, 1, 0);
+        holdScene(event, player, (resume) => releaseCreatures(player, resume));
         return;
-      case "dUuNRU": // the temple rumbles as the rift opens
+      case "OWkr_z": // Cordelia kills them and the Great Guardian appears
         if (stageOf(player) !== STAGE_VISION) return;
-        event.handled = true;
-        shakeRift(player);
+        holdScene(event, player, (resume) => repelCreatures(player, resume));
         return;
       case "2OgBfc": // "Great Guardian cutscene continues below."
         if (stageOf(player) !== STAGE_VISION) return;
-        event.handled = true;
-        startTutorial(player);
-        event.steps = variantSteps("enter-the-gate-great-guardian-cutscene");
+        holdScene(event, player, (resume, alive) => {
+          transition(player, () => {
+            if (player.isRegistered() && stageOf(player) === STAGE_VISION) startTutorial(player);
+          }, () => {
+            if (alive()) play(player, CORDELIA_CUTSCENE_NPC_ID, "enter-the-gate-great-guardian-cutscene");
+          });
+        });
         return;
       case "PUnmxV": // Traiborn sets off fireworks
         if (stageOf(player) !== STAGE_RIDDLE_TOLD) return;
         event.handled = true;
         setStage(player, STAGE_RIDDLE_DONE);
+        event.steps = [{ type: "message", id: FIREWORKS_BOX_STEP, text: event.text ?? event.action }];
         return;
       case "Gs6Qdo": // Cordelia's "see the puzzle again"
-        if (stageOf(player) !== STAGE_RIDDLE) return;
+        if (!stageBetween(player, STAGE_RIDDLE, STAGE_RIDDLE_DONE)) return;
         event.handled = true;
         openPuzzleLater(player, "cordelia");
         return;
       case "t_zXOj": // Felix's
-        if (stageOf(player) !== STAGE_RIDDLE) return;
+        if (!stageBetween(player, STAGE_RIDDLE, STAGE_RIDDLE_DONE)) return;
         event.handled = true;
         openPuzzleLater(player, "felix");
         return;
       case "HDrYiF": // Tamara's
-        if (stageOf(player) !== STAGE_RIDDLE) return;
+        if (!stageBetween(player, STAGE_RIDDLE, STAGE_RIDDLE_DONE)) return;
         event.handled = true;
         openPuzzleLater(player, "tamara");
         return;
-      case "9lBe0i": // the Guardian's beam (capture: 2 ticks of sound, then the rift seals)
+      case "9lBe0i": // the Guardian's beam seals the rift
         if (stageOf(player) !== STAGE_CLOSED) return;
-        event.handled = true;
-        player.getPacketSender().sendSound(SOUND_RIFT_BEAM, 1, 0);
-        camera(player, [2399, 5667, 820], [2399, 5684, 380]);
-        Scenes.later(player, 5, () => player.isRegistered() && player.getPacketSender().sendSound(SOUND_RIFT_SEALS, 1, 0));
+        holdScene(event, player, (resume) => sealRift(player, resume));
         return;
       case "wd6dSZ": // "The player returns to the Wizards' Tower."
         if (stageOf(player) !== STAGE_CLOSED) return;
-        event.handled = true;
-        leaveScene(player);
-        moveTo(player, BASEMENT_LANDING_TILE);
-        setStage(player, STAGE_FINAL);
-        endScene(player);
+        holdScene(event, player, (resume) => {
+          transition(player, () => {
+            if (!player.isRegistered() || stageOf(player) !== STAGE_CLOSED) return;
+            leaveScene(player);
+            moveTo(player, BASEMENT_LANDING_TILE);
+            setStage(player, STAGE_FINAL);
+            endScene(player);
+          }, resume);
+        });
         return;
       case "_nVw7q": // "Sedridor cutscene continues below."
       case "m2nPIk":
@@ -2034,6 +2486,87 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
   }
 
+  /** The incantation: fade into the private basement copy, then the chant. */
+  function startIncantation(player, npcId) {
+    Scenes.cancel(player);
+    incantationPlaying.add(player);
+    setStage(player, STAGE_INCANTATION_READY);
+    cinematic(player, true);
+    Scenes.hold(player);
+    const manager = player.getDialogueManager();
+    const held = manager.getCurrent();
+    const interfaceId = player.getInterfaceId();
+    let area = player.getPrivateArea();
+    const stillOurs = () => player.isRegistered() && manager.getCurrent() === held
+      && player.getInterfaceId() === interfaceId && player.getPrivateArea() === area
+      && stageOf(player) === STAGE_INCANTATION_READY;
+    const abandon = () => {
+      incantationPlaying.delete(player);
+      const ownScene = player.getPrivateArea() === area;
+      const inCopy = currentSceneKind(player) === "incantation" && ownScene;
+      if (inCopy) leaveIncantation(player);
+      syncSpawns(player);
+      Scenes.closeFade?.(player);
+      if (ownScene) endScene(player);
+      else cinematicTabs.delete(player);
+    };
+    Scenes.fade?.(player, true);
+    Scenes.later(player, 2, () => {
+      if (!stillOurs()) return abandon();
+      switchScene(player, "incantation");
+      area = player.getPrivateArea();
+      moveTo(player, INCANTATION_PLAYER_TILE);
+      syncSpawns(player);
+      camera(player, [3107, 9563, 550], [3104, 9573, 250]);
+      // Publish the new cast in native NPC sync before queued Continues can reach its overhead chant.
+      Scenes.later(player, 2, () => {
+        if (!stillOurs()) return abandon();
+        Scenes.fade?.(player, false);
+        play(player, npcId, "enter-the-gate-incantation-cutscene");
+      });
+    });
+  }
+
+  /** Back to the real basement, on the tile the incantation was watched from. */
+  function leaveIncantation(player) {
+    leaveScene(player);
+    player.moveTo(new Location(INCANTATION_PLAYER_TILE.x, INCANTATION_PLAYER_TILE.y, INCANTATION_PLAYER_TILE.z));
+  }
+
+  /** "The five of you enter the portal.": fade out, and the temple arrival two ticks later. */
+  function leaveForTemple(player) {
+    incantationPlaying.delete(player);
+    // Without the incantation's copy (a replayed step) there is nothing to fade out of.
+    if (currentSceneKind(player) !== "incantation") return startArrival(player);
+    Scenes.hold(player);
+    const manager = player.getDialogueManager();
+    const held = manager.getCurrent();
+    Scenes.fade?.(player, true);
+    Scenes.later(player, 2, () => {
+      if (!player.isRegistered() || manager.getCurrent() !== held || stageOf(player) !== STAGE_INCANTATION_READY) {
+        Scenes.closeFade?.(player);
+        if (currentSceneKind(player) === "incantation") leaveIncantation(player);
+        syncSpawns(player);
+        endScene(player);
+        return;
+      }
+      startArrival(player);
+      Scenes.later(player, 2, () => Scenes.fade?.(player, false));
+    });
+  }
+
+  /** Holds the transcript while `scene` plays; it carries on when `scene` calls resume. */
+  function holdScene(event, player, scene) {
+    event.handled = true;
+    event.wait = (resume) => {
+      const manager = player.getDialogueManager();
+      const waiting = manager.getCurrent();
+      // A new conversation or a bank opened meanwhile owns the chat: the transcript stays put.
+      const alive = () => player.isRegistered() && (manager.getCurrent() === waiting || !manager.getCurrent());
+      scene(() => alive() && resume(), alive);
+    };
+  }
+
   function finishArrival(player) {
     const state = arrivals.get(player);
     if (!state) return;
@@ -2043,6 +2576,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       npc?.removeFlag?.(IGNORE_CLIPPING_FLAG);
       npc?.setScriptedMovement?.(false);
     }
+    player.removeFlag?.(IGNORE_CLIPPING_FLAG);
     if (player.getNpcTransformationId?.() === ARRIVAL_CAMERA_NPC) player.setNpcTransformationId?.(state.model);
     if (player.getNpcViewDistance?.() === state.viewDistance) player.setNpcViewDistance?.(state.previousViewDistance);
   }
@@ -2057,8 +2591,14 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
           && player.getInterfaceId() === state.interfaceId)) return true;
     finishArrival(player);
     if (sameArea) {
+      // Interrupted while still out by the portal: back inside the room.
+      const south = state.area.sourceTile?.(TEMPLE_SCENE_SOURCE.x, TEMPLE_SCENE_SOURCE.y, 0)?.getY?.();
+      if (south !== undefined && player.getLocation().getY() < south) moveTo(player, TEMPLE_ARRIVAL_STOP_TILE);
       for (const actor of ARRIVAL_CAST) setSpawn(player, actor.key, null, false);
       endScene(player);
+    } else {
+      // Another scene has the player now; its controls are its own.
+      cinematicTabs.delete(player);
     }
     return false;
   }
@@ -2092,7 +2632,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     // Hold before stage publication so syncSpawns does not populate the final cast early.
     holdArrival(player);
     setStage(player, STAGE_PORTAL_OPEN);
-    Scenes.controls(player, true, true);
+    cinematic(player, true);
     player.setNpcTransformationId?.(ARRIVAL_CAMERA_NPC);
     player.setNpcViewDistance(state.viewDistance);
     Scenes.later(player, 5, () => {
@@ -2108,6 +2648,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         const npc = spawns.get(player)?.get(actor.key);
         npc?.faceTile?.(sceneLocation(player, { x: cue.faceX, y: cue.faceY, z: 0 }));
         npc?.performGraphic(new Graphic(ARRIVAL_PORTAL_GRAPHIC));
+        player.getPacketSender().sendSound?.(SOUND_PORTAL_ARRIVAL, 1, 0);
       });
       Scenes.later(player, cue.walk, () => {
         if (!validArrival(player, state)) return;
@@ -2119,6 +2660,29 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         if (validArrival(player, state)) spawns.get(player)?.get(actor.key)?.removeFlag?.(IGNORE_CLIPPING_FLAG);
       });
     }
+    // The player too: moved to the portal behind the camera, out of it at +16, and up the steps.
+    Scenes.later(player, 3, () => {
+      if (!validArrival(player, state)) return;
+      state.outside = true;
+      moveTo(player, ARRIVAL_PORTAL_TILE);
+    });
+    Scenes.later(player, 16, () => {
+      if (!validArrival(player, state)) return;
+      player.setNpcTransformationId?.(state.model);
+      player.performGraphic(new Graphic(ARRIVAL_PORTAL_GRAPHIC));
+      player.getPacketSender().sendSound?.(SOUND_PORTAL_ARRIVAL, 1, 0);
+    });
+    Scenes.later(player, 20, () => {
+      if (!validArrival(player, state)) return;
+      player.setFlag?.(IGNORE_CLIPPING_FLAG);
+      player.getMovementQueue().setBlockMovement(false).addSteps(sceneLocation(player, TEMPLE_ARRIVAL_STOP_TILE));
+    });
+    Scenes.later(player, 28, () => {
+      if (!validArrival(player, state)) return;
+      state.outside = false;
+      player.removeFlag?.(IGNORE_CLIPPING_FLAG);
+      player.getMovementQueue().reset().setBlockMovement(true);
+    });
     Scenes.later(player, 33, () => resumeArrival(player, state, "lpMRVQ"));
   }
 
@@ -2129,7 +2693,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function walkToStone(player, npcId) {
     Scenes.hold(player);
     const area = currentSceneArea(player);
-    const inVision = () => player.isRegistered() && stageOf(player) === STAGE_VISION
+    const inVision = () => player.isRegistered() && stageOf(player) === STAGE_APPRENTICES
       && scenePhases.get(player) === "vision" && currentSceneArea(player) === area;
     Scenes.later(player, VISION_WALK_TICKS, () => {
       if (!inVision()) return;
@@ -2147,44 +2711,188 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     });
   }
 
-  function shakeRift(player) {
-    const sender = player.getPacketSender();
-    CameraShake.send(sender, "atmospheric", 0, 5);
-    Scenes.later(player, 1, () => player.isRegistered() && CameraShake.send(sender, "atmospheric", 0, 4));
-    Scenes.later(player, 2, () => player.isRegistered() && CameraShake.send(sender, "atmospheric", 0, 3));
-    Scenes.later(player, 3, () => {
-      if (!player.isRegistered()) return;
-      CameraShake.send(sender, "atmospheric", 0, 2);
-      camera(player, [2399, 5667, 470], [2399, 5684, 270], { rate: 3, rate2: 1 });
-    });
-    Scenes.later(player, 4, () => player.isRegistered() && CameraShake.send(sender, "atmospheric", 0, 1));
-    Scenes.later(player, 5, () => player.isRegistered() && CameraShake.send(sender, "atmospheric", 0, 0));
-    Scenes.later(player, 6, () => {
-      if (!player.isRegistered()) return;
-      camera(player, [2399, 5667, 710], [2399, 5684, 270], { rate: 3, rate2: 1 });
-    });
-    Scenes.later(player, 8, () => {
-      if (!player.isRegistered()) return;
-      camera(player, [2399, 5667, 400], [2399, 5684, 270], { rate: 3, rate2: 1 });
+  function tintVision(player) {
+    if (!player.isRegistered() || scenePhases.get(player) !== "vision") return;
+    player.getPacketSender().mountSubInterface?.(FADE_UID, FADE_INTERFACE, 1, {
+      postScripts: [{ scriptId: FADE_SCRIPT, args: VISION_TINT }],
     });
   }
 
+  /** A temple scene still running for the player, in the copy it started in. */
+  function sceneGuard(player) {
+    const area = currentSceneArea(player);
+    return () => player.isRegistered() && currentSceneArea(player) === area;
+  }
+
+  const shake = (player, amplitude) => CameraShake.send(player.getPacketSender(), "atmospheric", 0, amplitude);
+
+  function riftLocs(player, edgeId) {
+    setTutorialLoc(player, "rift", { ...RIFT_LOC, z: 0 });
+    for (const x of RIFT_EDGE_TILES) {
+      setTutorialLoc(player, `rift-edge-${x}`, { id: edgeId, x, y: RIFT_EDGE_Y, z: 0, face: edgeId === RIFT_OPEN_EDGE_ID ? 2 : 0 });
+    }
+  }
+
+  function revealRift(player, resume) {
+    const here = sceneGuard(player);
+    const persten = spawns.get(player)?.get("rift-persten");
+    const sender = player.getPacketSender();
+    persten?.performAnimation(new Animation(SEQ_REVEAL));
+    persten?.performGraphic(new Graphic(GFX_REVEAL, 0, 92));
+    sender.sendSound?.(SOUND_CAST, 1, 25);
+    persten?.getMovementQueue().addSteps(sceneLocation(player, { x: 2399, y: 5676, z: 0 }));
+    camera(player, [2399, 5667, 470], [2399, 5684, 270], { rate: 3, rate2: 0 }, { rate: 1, rate2: 0 });
+    Scenes.later(player, 3, () => {
+      if (!here()) return;
+      sender.sendSound?.(SOUND_RUMBLE, 1, 0);
+      setSceneMusic(player, MUSIC_PREPARE);
+      api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC_GUARDIANS });
+      shake(player, 5);
+      for (const [at, fromX, fromY, toX, toY, lands] of RUMBLE_DEBRIS) {
+        const fall = () => {
+          if (!here()) return;
+          const from = sceneLocation(player, { x: fromX, y: fromY, z: 0 });
+          const to = sceneLocation(player, { x: toX, y: toY, z: 0 });
+          sender.sendProjectile?.(from, to, 0, lands, PROJECTILE_DEBRIS, 225, 6, null, 10, 0, 0);
+          sender.sendGlobalGraphic?.(new Graphic(GFX_DEBRIS_LANDS, lands), to);
+          sender.sendAreaSound?.(SOUND_DEBRIS, to.getX(), to.getY(), to.getZ(), 1, lands, 10);
+        };
+        if (at === 0) fall();
+        else Scenes.later(player, at, fall);
+      }
+      Scenes.later(player, 1, () => here() && shake(player, 4));
+      Scenes.later(player, 2, () => here() && shake(player, 3));
+      Scenes.later(player, 3, () => here() && resume());
+    });
+  }
+
+  function openRift(player, resume) {
+    const here = sceneGuard(player);
+    shake(player, 2);
+    camera(player, [2399, 5667, 470], [2399, 5684, 270], { rate: 3, rate2: 0 }, { rate: 1, rate2: 0 });
+    Scenes.later(player, 1, () => here() && shake(player, 1));
+    Scenes.later(player, 2, () => here() && shake(player, 0));
+    Scenes.later(player, 6, () => here()
+      && camera(player, [2399, 5667, 710], [2399, 5684, 270], { rate: 3, rate2: 0 }, { rate: 1, rate2: 0 }));
+    Scenes.later(player, 9, () => {
+      if (!here()) return;
+      riftLocs(player, RIFT_OPEN_EDGE_ID);
+      player.getPacketSender().sendSound?.(SOUND_RIFT_OPENS, 1, 0);
+    });
+    Scenes.later(player, 11, () => here() && resume());
+  }
+
+  function dragPersten(player, resume) {
+    const here = sceneGuard(player);
+    const persten = spawns.get(player)?.get("rift-persten");
+    persten?.performAnimation(new Animation(SEQ_DRAGGED));
+    persten?.exactMove?.(sceneLocation(player, { x: 2399, y: 5687, z: 0 }), { startCycles: 0, endCycles: 30 });
+    player.getPacketSender().sendSound?.(SOUND_DRAGGED, 1, 0);
+    Scenes.later(player, 1, () => {
+      if (!here()) return;
+      scene(player, "rift-dragged");
+      resume();
+    });
+  }
+
+  function releaseCreatures(player, resume) {
+    const here = sceneGuard(player);
+    scene(player, "rift-open");
+    for (const creature of RIFT_CREATURES) {
+      const appear = () => {
+        if (!here() || scenePhases.get(player) !== "rift-open") return;
+        setSpawn(player, creature.key, { id: creature.id, x: creature.x, y: creature.y, z: 0, wanderRadius: 0 }, true);
+        const npc = spawns.get(player)?.get(creature.key);
+        npc?.performGraphic(new Graphic(GFX_CREATURE_ARRIVES));
+        npc?.setFlag?.(IGNORE_CLIPPING_FLAG);
+        npc?.setScriptedMovement?.(true);
+        npc?.getMovementQueue().addSteps(sceneLocation(player, { x: creature.x, y: RIFT_CREATURE_ROW, z: 0 }));
+        player.getPacketSender().sendSound?.(SOUND_PORTAL_ARRIVAL, 1, 0);
+      };
+      if (creature.delay === 0) appear();
+      else Scenes.later(player, creature.delay, appear);
+    }
+    camera(player, [2399, 5667, 400], [2399, 5684, 270], { rate: 3, rate2: 0 }, { rate: 1, rate2: 0 });
+    Scenes.later(player, 2, () => {
+      const cordelia = spawns.get(player)?.get("rift-cordelia");
+      if (here()) cordelia?.getMovementQueue().addSteps(sceneLocation(player, { x: 2399, y: 5672, z: 0 }));
+    });
+    Scenes.later(player, 5, () => here() && resume());
+  }
+
+  function repelCreatures(player, resume) {
+    const here = sceneGuard(player);
+    const sender = player.getPacketSender();
+    const creatures = () => RIFT_CREATURES.map(({ key }) => spawns.get(player)?.get(key)).filter(Boolean);
+    spawns.get(player)?.get("rift-cordelia")?.performAnimation(new Animation(SEQ_CORDELIA_CAST));
+    sender.sendSound?.(SOUND_CORDELIA_CAST, 1, 2);
+    Scenes.later(player, 1, () => {
+      if (here()) for (const npc of creatures()) npc.performGraphic(new Graphic(GFX_CREATURE_STRUCK, 22, 128));
+    });
+    Scenes.later(player, 2, () => {
+      if (here()) for (const id of SOUND_CORDELIA_HITS) sender.sendSound?.(id, 1, 4);
+    });
+    Scenes.later(player, 3, () => {
+      if (here()) for (const npc of creatures()) npc.performAnimation(new Animation(CREATURE_DEATHS.get(npc.getId())));
+    });
+    Scenes.later(player, 5, () => here() && scene(player, "rift-cleared"));
+    Scenes.later(player, 7, () => here() && camera(player, [2386, 5663, 970], [2408, 5667, 170]));
+    Scenes.later(player, 9, () => {
+      if (!here()) return;
+      setSpawn(player, "scene-guardian", { id: GREAT_GUARDIAN_SCENE_NPC_ID, ...SCENE_GUARDIAN_TILE, wanderRadius: 0, face: 1,
+        faceTile: { x: 2397, y: 5662, z: 0 } }, true);
+      spawns.get(player)?.get("scene-guardian")?.performAnimation(new Animation(SEQ_GUARDIAN_APPEARS));
+      sender.sendSound?.(SOUND_GUARDIAN_RETURNS, 1, 0);
+    });
+    Scenes.later(player, 12, () => here() && resume());
+  }
+
+  /** The closing beam: from the Guardian to the rift a tile at a time, then the rift shrinks away. */
+  function sealRift(player, resume) {
+    const here = sceneGuard(player);
+    const sender = player.getPacketSender();
+    spawns.get(player)?.get("closing-guardian")?.performAnimation(new Animation(SEQ_GUARDIAN_SEALS));
+    sender.sendSound(SOUND_RIFT_BEAM, 1, 0);
+    for (let y = 5667; y <= 5685; y++) {
+      const height = y === 5667 ? 122 : y === 5668 ? 182 : 242;
+      sender.sendGlobalGraphic?.(new Graphic(GFX_BEAM, 90 + (y - 5667), height), sceneLocation(player, { x: 2399, y, z: 0 }));
+    }
+    sender.sendGlobalGraphic?.(new Graphic(GFX_BEAM_END, 109, 242), sceneLocation(player, { x: 2399, y: 5686, z: 0 }));
+    Scenes.later(player, 2, () => here() && camera(player, [2399, 5667, 820], [2399, 5684, 380]));
+    Scenes.later(player, 5, () => {
+      if (!here()) return;
+      const rift = tutorialLocs.get(player)?.get("rift");
+      if (rift) sender.sendObjectAnimation?.(rift, new Animation(SEQ_RIFT_CLOSES));
+      sender.sendSound(SOUND_RIFT_SEALS, 1, 0);
+    });
+    Scenes.later(player, 9, () => {
+      if (here()) setTutorialLoc(player, "rift", { ...RIFT_LOC, id: RIFT_CLOSED_LOC_ID, z: 0 });
+    });
+    Scenes.later(player, 11, () => here() && setSceneMusic(player, MUSIC_TEMPLE));
+    Scenes.later(player, 12, () => here() && resume());
+  }
+
   function handleMessageStep(player, stepId) {
+    const sound = (id) => player.getPacketSender().sendSound(id, 1, 0);
     switch (stepId) {
+      case "hW5ZdH": // the player steps up to the markings
+        if (stageOf(player) !== STAGE_APPRENTICES || !currentSceneArea(player)) return;
+        player.getMovementQueue().addSteps(sceneLocation(player, MARKINGS_TILE));
+        return;
       case "MMRv1P":
       case "pNBge3":
       case "wIL3wh": // Persten hands you the amulet
         if (!stageBetween(player, STAGE_STARTED, STAGE_INCANTATION)) return;
         if (freeSlots(player) === 0 && !has(player, EYE_AMULET_ITEM_ID)) return;
         giveQuestItem(player, EYE_AMULET_ITEM_ID);
+        player.getPacketSender().sendVarbit(13739, 1);
         setFlag(player, AMULET_GIVEN_ATTRIBUTE);
         setFlag(player, DECLINED_ATTRIBUTE, false);
         if (stageOf(player) < STAGE_APPRAISED) setStage(player, STAGE_APPRAISED);
         return;
-      case "FJLAsS": // the Mage of Zamorak appraises the amulet and asks for tea
+      case "FJLAsS": // the Mage of Zamorak casts a spell on the amulet before asking for tea
         if (stageOf(player) !== STAGE_APPRAISED || !has(player, EYE_AMULET_ITEM_ID)) return;
-        player.getPacketSender().sendVarbit(13739, 1);
-        setStage(player, STAGE_TEA_GIVEN);
+        sound(SOUND_AMULET_APPRAISED);
         return;
       case "QDRpz2":
       case "L04HOi": // the Tea Seller hands you a strong cup of tea
@@ -2199,22 +2907,24 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         if (!has(player, STRONG_CUP_OF_TEA_ITEM_ID) || !has(player, BUCKET_OF_WATER_ITEM_ID)) return;
         takeAll(player, STRONG_CUP_OF_TEA_ITEM_ID);
         player.setAttribute(TEA_ATTRIBUTE, 2);
+        sound(SOUND_TEA_DRUNK);
         setStage(player, STAGE_TEA_DRUNK);
         return;
       case "BOdA6N": // the player throws the bucket of water over the Dark Mage
         if (stageOf(player) !== STAGE_IN_ABYSS) return;
         if (!has(player, BUCKET_OF_WATER_ITEM_ID) || !has(player, EYE_AMULET_ITEM_ID)) return;
-        takeAll(player, BUCKET_OF_WATER_ITEM_ID);
+        take(player, BUCKET_OF_WATER_ITEM_ID);
+        give(player, EMPTY_BUCKET_ITEM_ID);
+        sound(SOUND_WATER_THROWN);
         setStage(player, STAGE_DARK_MAGE);
         return;
       case "5f9QJZ":
       case "PRt-AR": // the Dark Mage casts the spell on the amulet
-        if (stageOf(player) !== STAGE_DARK_MAGE || darkMageState(player) !== 0) return;
+        if (stageOf(player) !== STAGE_DARK_MAGE) return;
         if (!has(player, EYE_AMULET_ITEM_ID)) return;
         player.setAttribute(DARK_MAGE_ATTRIBUTE, 1);
         energyOrder(player);
-        setStage(player, STAGE_ENERGY);
-        syncEnergyObjects(player);
+        sound(SOUND_DARK_MAGE_CAST);
         return;
       case "qOBPPr": // Persten copies the incantation
         if (stageOf(player) !== STAGE_INCANTATION || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
@@ -2242,9 +2952,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         giveQuestItem(player, ABYSSAL_INCANTATION_ITEM_ID);
         setFlag(player, INCANTATION_GIVEN_ATTRIBUTE);
         return;
-      case "7fimNu": // Persten finishes inspecting the amulet
+      case "7fimNu": // Persten casts on the amulet
         if (!stageBetween(player, STAGE_COPIED, STAGE_TOWER)) return;
-        setStage(player, STAGE_TOWER);
+        sound(SOUND_PERSTEN_CAST);
         return;
       case "anGHDo": // you give the incantation to Sedridor
         if (stageOf(player) !== STAGE_TOWER || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
@@ -2255,6 +2965,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         if (!inTutorial(player) || tutorialProgress(player) !== TUTORIAL_MEDIUM_GUARDIAN) return;
         if (freeSlots(player) === 0 && !has(player, PORTAL_TALISMAN_WATER_ITEM_ID)) return;
         giveQuestItem(player, PORTAL_TALISMAN_WATER_ITEM_ID);
+        setTutorialStep(player, 100);
         return;
       default:
         return;
@@ -2371,22 +3082,24 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     tutorialLocs.delete(player);
   }
 
+  // Mind opens on Tamara's "your answer" and closes as Water opens (step 80); Water closes on the
+  // Great Guardian's "I must conserve my power".
   function mindGuardianOpen(player) {
-    const progress = tutorialProgress(player);
-    return (progress === TUTORIAL_ESSENCE && flag(player, MIND_BRIEFED_ATTRIBUTE))
-      || progress === TUTORIAL_MIND_STONES || progress === TUTORIAL_REPOWERED;
+    const step = tutorialStep(player);
+    return step >= 60 && step < 80;
   }
 
   function waterGuardianOpen(player) {
-    const progress = tutorialProgress(player);
-    return progress >= TUTORIAL_POWERED_ONE && progress < TUTORIAL_MEDIUM_GUARDIAN;
+    return tutorialStep(player) >= 80 && !flag(player, WATER_CLOSED_ATTRIBUTE)
+      && tutorialProgress(player) < TUTORIAL_WATER_STONES_TWO;
   }
 
   /** The tile, barrier, opened Guardians, rift guardians and tools for the tutorial's progress. */
   function syncTutorialScene(player) {
     if (!inTutorial(player) || !currentSceneArea(player)) {
-      clearTutorialLocs(player);
-      for (const key of ["barrier-npc", "creature", "guardian-elemental", "guardian-catalytic", "guardian-medium"]) setSpawn(player, key, null, false);
+      // Only the tutorial's own locs: the cutscenes' rift stays (a change of copy clears everything).
+      for (const key of ["tile", "barrier", "mind", "water"]) setTutorialLoc(player, key, null);
+      for (const key of ["barrier-npc", "great-guardian", ...FIGHT_KEYS]) setSpawn(player, key, null, false);
       setSpawn(player, "scene-guardian", null, false);
       tutorialFights.delete(player);
       return;
@@ -2395,22 +3108,25 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const placed = progress >= TUTORIAL_CELL;
     const strong = progress >= TUTORIAL_MEDIUM_CELL;
     const tileId = strong ? MEDIUM_CELL_TILE_OBJECT_ID : placed ? WEAK_CELL_TILE_OBJECT_ID : INACTIVE_CELL_TILE_OBJECT_ID_2;
-    setTutorialLoc(player, "tile", progress >= TUTORIAL_TAMARA ? { ...CELL_TILE, id: tileId, type: 22 } : null);
+    setTutorialLoc(player, "tile", tutorialStep(player) >= 25 ? { ...CELL_TILE, id: tileId, type: 22 } : null);
     setTutorialLoc(player, "barrier", placed ? { ...BARRIER_TILE, id: strong ? MEDIUM_BARRIER_OBJECT_ID : WEAK_BARRIER_OBJECT_ID } : null);
     setTutorialLoc(player, "mind", mindGuardianOpen(player)
       ? { ...MIND_GUARDIAN_LOC, id: GUARDIAN_OF_MIND_OPEN_OBJECT_ID, restoreId: GUARDIAN_OF_MIND_CLOSED_OBJECT_ID } : null);
     setTutorialLoc(player, "water", waterGuardianOpen(player)
       ? { ...WATER_GUARDIAN_LOC, id: GUARDIAN_OF_WATER_OPEN_OBJECT_ID, restoreId: GUARDIAN_OF_WATER_CLOSED_OBJECT_ID } : null);
-    setSpawn(player, "barrier-npc", { id: WEAK_BARRIER_NPC_ID, ...BARRIER_TILE, wanderRadius: 0 }, placed);
-    const post = { ...GUARDIAN_POST_TILE, wanderRadius: 0 };
-    // One rift guardian stands from the first pile; a relog brings them back at their posts.
-    const owned = spawns.get(player);
-    const risen = (key) => progress >= TUTORIAL_PILES || (progress >= TUTORIAL_PILE_ONE && owned?.has(key));
-    setSpawn(player, "guardian-elemental", { id: WEAK_ELEMENTAL_GUARDIAN_NPC_ID, ...post }, risen("guardian-elemental"));
-    setSpawn(player, "guardian-catalytic", { id: WEAK_CATALYTIC_GUARDIAN_NPC_ID, ...post, x: post.x - 4 }, risen("guardian-catalytic"));
-    setSpawn(player, "guardian-medium", { id: MEDIUM_ELEMENTAL_GUARDIAN_NPC_ID, ...post, x: post.x + 2 }, progress >= TUTORIAL_MEDIUM_GUARDIAN);
+    riftLocs(player, RIFT_OPEN_EDGE_ID);
+    syncGreatGuardian(player);
+    syncFight(player);
     ensureTutorialTools(player);
-    if (placed) startTutorialFight(player);
+  }
+
+  /** The Great Guardian has no "Power-up" (11455) until the first altar trip is made. */
+  function syncGreatGuardian(player) {
+    const id = tutorialProgress(player) >= TUTORIAL_MIND_STONES ? GREAT_GUARDIAN_NPC_ID : GREAT_GUARDIAN_SCENE_NPC_ID;
+    const existing = spawns.get(player)?.get("great-guardian");
+    if (existing && existing.getId?.() !== id) setSpawn(player, "great-guardian", null, false);
+    setSpawn(player, "great-guardian", { id, ...GREAT_GUARDIAN_TILE, wanderRadius: 0, face: 1,
+      faceTile: { x: 2463, y: 5744, z: 0 } }, true);
   }
 
   /** Capture 1693: a chisel and a bronze pickaxe lie by the tables for the taking. */
@@ -2433,19 +3149,154 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     setSpawn(player, "scene-guardian", null, false);
     switchScene(player, "tutorial");
     moveTo(player, TUTORIAL_ARRIVAL_TILE);
-    setFlag(player, FELIX_POST_ATTRIBUTE, false);
     setFlag(player, FELIX_CELLS_ATTRIBUTE, false);
     setFlag(player, FELIX_BENCH_ATTRIBUTE, false);
+    setFlag(player, MIND_BRIEFED_ATTRIBUTE, false);
+    setFlag(player, WATER_CLOSED_ATTRIBUTE, false);
+    player.setAttribute(TUTORIAL_STEP_ATTRIBUTE, 0);
     setTutorialProgress(player, TUTORIAL_START);
     setStage(player, STAGE_GUARDIAN);
-    tutorialHint(player);
+    setTutorialStep(player, 5);
     endScene(player);
   }
 
-  // A staged fight: one creature at a time comes to the barrier, the guardians go to it.
-  function startTutorialFight(player) {
-    if (tutorialFights.get(player)) return;
-    const fight = { swings: 0 };
+  // ---------------------------------------------------------------------------
+  // The fight behind the barrier. Nobody dies in the tutorial: live runs a fresh cast after
+  // each altar trip, whose hits only move health bars.
+  // ---------------------------------------------------------------------------
+
+  function fightRound(player) {
+    const progress = tutorialProgress(player);
+    if (progress < TUTORIAL_CELL) return null;
+    if (progress < TUTORIAL_MIND_STONES) return "first";
+    if (progress < TUTORIAL_WATER_STONES) return "mind";
+    if (progress < TUTORIAL_WATER_STONES_TWO) return "water";
+    return "last";
+  }
+
+  /** A scripted fighter or barrier at a source tile: it stays where the script puts it. */
+  function spawnFighter(player, key, id, x, y, walkTo) {
+    const existing = spawns.get(player)?.get(key);
+    if (existing && existing.getId?.() !== id) setSpawn(player, key, null, false);
+    if (spawns.get(player)?.has(key)) return spawns.get(player).get(key);
+    setSpawn(player, key, { id, x, y, z: 0, wanderRadius: 0 }, true);
+    const npc = spawns.get(player)?.get(key);
+    if (!npc) return undefined;
+    const hitpoints = FIGHTERS.get(id)?.hitpoints;
+    npc.setFlag?.("combat:no-regen");
+    npc.setFlag?.(IGNORE_CLIPPING_FLAG);
+    npc.setScriptedMovement?.(true);
+    if (hitpoints) {
+      npc.setMaxHitpoints?.(hitpoints);
+      npc.setHitpoints?.(hitpoints);
+    }
+    if (walkTo) walkFighter(player, npc, [walkTo]);
+    return npc;
+  }
+
+  function walkFighter(player, npc, path) {
+    for (const [x, y] of path) npc.getMovementQueue().addSteps(sceneLocation(player, { x, y, z: 0 }));
+  }
+
+  /** Which rift guardians the progress has made; each new round puts them where live does. */
+  function guardianMade(player, key) {
+    const progress = tutorialProgress(player);
+    const owned = spawns.get(player)?.has(key) === true;
+    if (key === "guardian-medium") return progress >= TUTORIAL_MEDIUM_GUARDIAN || (progress === TUTORIAL_POWERED_TWO && owned);
+    if (fightRound(player) === "last" && key === "guardian-elemental") return false;
+    if (key === "guardian-catalytic") return progress >= TUTORIAL_PILES || (progress === TUTORIAL_PILE_ONE && owned);
+    return progress >= TUTORIAL_PILES || (progress >= TUTORIAL_PILE_ONE && owned);
+  }
+
+  const GUARDIAN_NPC_BY_KEY = {
+    "guardian-elemental": WEAK_ELEMENTAL_GUARDIAN_NPC_ID,
+    "guardian-catalytic": WEAK_CATALYTIC_GUARDIAN_NPC_ID,
+    "guardian-medium": MEDIUM_ELEMENTAL_GUARDIAN_NPC_ID,
+  };
+
+  function syncFight(player) {
+    const round = fightRound(player);
+    const previous = tutorialFights.get(player);
+    if (!round) {
+      for (const key of ["barrier-npc", ...FIGHT_KEYS]) setSpawn(player, key, null, false);
+      tutorialFights.delete(player);
+      return;
+    }
+    // A round starts again only when there is no fight: after an altar trip, a login or a re-entry.
+    const fight = previous ?? { round, tick: 0, engaged: false, barrierHits: 0, queued: [] };
+    fight.round = round;
+    const cast = previous ? undefined : RETURN_CASTS[round];
+    setupBarrier(player);
+    for (const key of ["guardian-elemental", "guardian-catalytic", "guardian-medium"]) {
+      if (!guardianMade(player, key)) {
+        setSpawn(player, key, null, false);
+        continue;
+      }
+      if (spawns.get(player)?.has(key)) continue;
+      const post = GUARDIAN_POSTS[key];
+      const [x, y, toX, toY] = cast?.guardians[key] ?? [post.x, post.y, post.x, post.y];
+      spawnFighter(player, key, GUARDIAN_NPC_BY_KEY[key], x, y, x === toX && y === toY ? undefined : [toX, toY]);
+    }
+    if (cast) {
+      for (const [key, id, x, y, toX, toY] of cast.creatures) spawnFighter(player, key, id, x, y, [toX, toY]);
+    } else if (round === "first" && tutorialStep(player) >= 35) {
+      spawnFighter(player, "creature-a", ABYSSAL_LEECH_NPC_ID, CREATURE_SPAWN_TILE.x, CREATURE_SPAWN_TILE.y,
+        [CREATURE_ATTACK_TILE.x, CREATURE_ATTACK_TILE.y]);
+    }
+    if (!previous) startFight(player, fight);
+  }
+
+  function setupBarrier(player) {
+    const strong = tutorialProgress(player) >= TUTORIAL_MEDIUM_CELL;
+    const existing = spawns.get(player)?.get("barrier-npc");
+    if (existing) return;
+    setSpawn(player, "barrier-npc", { id: strong ? STRONG_BARRIER_NPC_ID : WEAK_BARRIER_NPC_ID, ...BARRIER_TILE, wanderRadius: 0 }, true);
+    const barrier = spawns.get(player)?.get("barrier-npc");
+    if (!barrier) return;
+    barrier.setFlag?.("combat:no-regen");
+    barrier.setMaxHitpoints?.(strong ? 100 : 50);
+    barrier.setHitpoints?.(strong ? 50 : 20);
+    barrier.setHealthBar?.(BARRIER_HEADBAR);
+    showBarrierBar(barrier);
+  }
+
+  function showBarrierBar(barrier) {
+    if (!barrier.getHitpoints) return;
+    const max = barrier.getMaxHitpoints?.() || 1;
+    barrier.showHeadbar?.(BARRIER_HEADBAR.id, { fill: Math.round((barrier.getHitpoints() * BARRIER_HEADBAR.width) / max) });
+  }
+
+  function splat(npc, damage) {
+    const { HitDamage, HitMask } = api.core;
+    if (!npc?.addTickHit || !HitDamage) return;
+    if (!npc.getHitpoints) return;
+    const floor = FIGHTERS.get(npc.getId?.())?.floor ?? 1;
+    const dealt = npc.getHitpoints() - damage >= floor ? damage : 0;
+    const hit = new HitDamage(dealt, dealt > 0 ? HitMask.RED : HitMask.BLUE);
+    const type = dealt > 0 ? SPLAT_DAMAGE : SPLAT_BLOCKED;
+    hit.setSplatTypes?.(type, type);
+    npc.addTickHit(dealt > 0 ? npc.decrementHealth(hit) : hit);
+  }
+
+  function healBarrier(player, hitpoints) {
+    const barrier = spawns.get(player)?.get("barrier-npc");
+    const { HitDamage, HitMask } = api.core;
+    if (!barrier?.addTickHit || !barrier.getHitpoints || !HitDamage) return;
+    const gain = Math.max(0, hitpoints - barrier.getHitpoints());
+    barrier.setHitpoints(hitpoints);
+    barrier.addTickHit(new HitDamage(gain, HitMask.GREEN).setSplatTypes(SPLAT_HEAL, SPLAT_HEAL));
+  }
+
+  /** The medium cell: the barrier becomes the stronger one, healed to half of 100. */
+  function strengthenBarrier(player) {
+    const barrier = spawns.get(player)?.get("barrier-npc");
+    if (!barrier) return;
+    barrier.setNpcTransformationId?.(STRONG_BARRIER_NPC_ID);
+    barrier.setMaxHitpoints?.(100);
+    healBarrier(player, 50);
+  }
+
+  function startFight(player, fight) {
     tutorialFights.set(player, fight);
     const tick = () => {
       if (tutorialFights.get(player) !== fight || !player.isRegistered() || !inTutorial(player)
@@ -2454,51 +3305,114 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         return;
       }
       stepTutorialFight(player, fight);
-      Scenes.later(player, FIGHT_TICK_INTERVAL, tick);
+      Scenes.later(player, 1, tick);
     };
-    Scenes.later(player, FIGHT_TICK_INTERVAL, tick);
+    Scenes.later(player, 1, tick);
   }
+
+  const walking = (npc) => npc.getMovementQueue?.().hasPendingWork?.() === true;
 
   function tileGap(a, x, y) {
     const location = a.getLocation();
     return Math.max(Math.abs(location.getX() - x), Math.abs(location.getY() - y));
   }
 
+  /** One attacker's blow: its sequence, the target's flinch, and the splat as it lands. */
+  function strike(fight, attacker, target, damage) {
+    const mine = FIGHTERS.get(attacker.getId?.());
+    const theirs = FIGHTERS.get(target.getId?.());
+    if (!mine || !theirs) return;
+    attacker.setPositionToFace?.(target.getLocation());
+    attacker.performAnimation(new Animation(mine.attack));
+    target.performAnimation(new Animation(theirs.defend, mine.ranged ? 60 : 0));
+    fight.queued.push({ at: fight.tick + (mine.ranged ? 2 : 1), npc: target, damage });
+  }
+
+  const roll = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+
+  /** Live's damage: nothing lands in the first two rounds, then the later casts take a little. */
+  function fightDamage(round, key) {
+    if (round === "water") {
+      if (key === "creature-b") return roll(1, 3);
+      return key === "creature-a" || key === "guardian-medium" ? 1 : 0;
+    }
+    if (round === "last") {
+      if (key === "guardian-medium") return roll(0, 5);
+      return key === "creature-a" || key === "creature-b" ? roll(1, 3) : 0;
+    }
+    return 0;
+  }
+
   function stepTutorialFight(player, fight) {
     const owned = spawns.get(player);
     if (!owned) return;
-    if (!owned.has("creature")) {
-      setSpawn(player, "creature", { id: ABYSSAL_LEECH_NPC_ID, ...CREATURE_SPAWN_TILE, wanderRadius: 0 }, true);
-      fight.swings = 0;
-    }
-    const creature = owned.get("creature");
-    if (!creature) return;
-    const { PathFinder } = api.core;
-    const attackTile = sceneLocation(player, CREATURE_ATTACK_TILE);
-    if (tileGap(creature, attackTile.getX(), attackTile.getY()) > 0) {
-      PathFinder.calculateWalkRoute(creature, attackTile.getX(), attackTile.getY());
-    } else {
-      creature.performAnimation(new Animation(SEQ_LEECH_ATTACK));
-    }
-    const guardians = ["guardian-elemental", "guardian-catalytic", "guardian-medium"].map((key) => owned.get(key)).filter(Boolean);
-    let striking = false;
-    for (const guardian of guardians) {
+    fight.tick++;
+    for (const hit of fight.queued.filter((entry) => entry.at <= fight.tick)) splat(hit.npc, hit.damage);
+    fight.queued = fight.queued.filter((entry) => entry.at > fight.tick);
+
+    const first = owned.get("creature-a");
+    const second = owned.get("creature-b");
+    const duels = [
+      ["creature-a", owned.has("guardian-medium") && fight.round === "last" ? "guardian-medium"
+        : owned.has("guardian-elemental") ? "guardian-elemental" : "guardian-medium"],
+      [second ? "creature-b" : "creature-a", "guardian-catalytic"],
+    ];
+    let creatureBusy = new Set();
+    for (const [creatureKey, guardianKey] of duels) {
+      const creature = owned.get(creatureKey);
+      const guardian = owned.get(guardianKey);
+      if (!creature || !guardian) continue;
+      const range = FIGHTERS.get(guardian.getId?.())?.ranged ? 6 : 2;
       const at = creature.getLocation();
-      if (tileGap(guardian, at.getX(), at.getY()) <= 2) {
-        guardian.performAnimation(new Animation(guardian.getId() === WEAK_CATALYTIC_GUARDIAN_NPC_ID ? SEQ_CATALYTIC_GUARDIAN_ATTACK : SEQ_RIFT_GUARDIAN_ATTACK));
-        striking = true;
-      } else {
-        PathFinder.calculateWalkRoute(guardian, at.getX(), at.getY() - 1);
-      }
+      if (tileGap(guardian, at.getX(), at.getY()) > range || walking(guardian)) continue;
+      fight.engaged = true;
+      creatureBusy.add(creatureKey);
+      if (fight.tick % 4 === 0) strike(fight, creature, guardian, fightDamage(fight.round, guardianKey));
+      if (fight.tick % 4 === 2) strike(fight, guardian, creature, fightDamage(fight.round, creatureKey));
     }
-    if (striking && ++fight.swings >= CREATURE_SWINGS_TO_DIE) setSpawn(player, "creature", null, false);
+    hitBarrier(player, fight, first, second, creatureBusy);
+    const barrier = owned.get("barrier-npc");
+    if (barrier && fight.tick % 5 === 0) showBarrierBar(barrier);
+  }
+
+  /** The creatures' own blows on the barrier, with each round's captured cadence. */
+  function hitBarrier(player, fight, first, second, busy) {
+    const barrier = spawns.get(player)?.get("barrier-npc");
+    if (!barrier || !first) return;
+    const strong = tutorialProgress(player) >= TUTORIAL_MEDIUM_CELL;
+    if (fight.round === "last") {
+      // The second guardian of the Abyss spits at the barrier from behind.
+      if (!second || fight.tick < 3 || fight.tick % 4 !== 1) return;
+      const from = second.getLocation();
+      const to = sceneLocation(player, BARRIER_TARGET_TILE);
+      const attack = FIGHTERS.get(second.getId?.())?.attack;
+      if (attack) second.performAnimation(new Animation(attack));
+      const sender = player.getPacketSender();
+      sender.sendProjectile?.(from, to, 0, 60, PROJECTILE_ABYSSAL_SPIT, 25, 36, null, 25, 15, 11);
+      sender.sendAreaSound?.(SOUND_ABYSSAL_SPIT, from.getX(), from.getY(), from.getZ(), 1, 25, 8);
+      const damage = strong ? (Math.random() < 0.5 ? 0 : 3) : ((barrier.getHitpoints?.() ?? 0) > 8 ? 4 : 0);
+      fight.queued.push({ at: fight.tick + 2, npc: barrier, damage });
+      return;
+    }
+    const arrived = !walking(first);
+    if (!arrived || busy.has("creature-a") || (fight.round === "first" && fight.engaged)) return;
+    if (fight.round !== "first" && fight.barrierHits >= (fight.round === "mind" ? 2 : 1)) return;
+    if (fight.tick % 2 !== 0) return;
+    const attack = FIGHTERS.get(first.getId?.())?.attack;
+    if (attack) first.performAnimation(new Animation(attack));
+    fight.barrierHits++;
+    splat(barrier, (barrier.getHitpoints?.() ?? 0) > 10 ? 1 : 0);
   }
 
   /** Where the capture's hint arrow points for the tutorial's progress. */
   function tutorialHint(player) {
     const sender = player.getPacketSender();
     sender.clearHintArrow();
-    if (!inTutorial(player) || !currentSceneArea(player)) return;
+    if (!inTutorial(player)) return;
+    if (!currentSceneArea(player)) {
+      altarHint(player);
+      return;
+    }
     const owned = spawns.get(player);
     const npc = (key) => {
       const target = owned?.get(key);
@@ -2508,17 +3422,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       if (tileGap(player, at.getX(), at.getY()) > NPC_VIEW_TILES) sender.sendPositionalHint(at, 2, 128, at.getZ());
       else sender.sendEntityHint(target);
     };
-    const tile = (at, height = 128) => {
-      const location = tutorialLocation(player, at);
-      sender.sendPositionalHint(location, 2, height, at.z ?? 0);
+    const at = (hint) => {
+      const [x, y, height, place] = HINTS[hint];
+      sender.sendPositionalHint(sceneLocation(player, { x, y, z: 0 }), place, height, 0);
     };
-    // A multi-tile loc's arrow belongs over the middle of it, not its south-west corner.
-    const objectTile = (at, objectId, height = 128) => {
-      const definition = ObjectDefinition.forId(objectId);
-      const offsetX = (definition?.getSizeX?.() ?? 1) >> 1;
-      const offsetY = (definition?.getSizeY?.() ?? 1) >> 1;
-      return tile({ x: at.x + offsetX, y: at.y + offsetY, z: at.z ?? 0 }, height);
-    };
+    const step = tutorialStep(player);
+    if (step < 15) return;
+    // The arrow stays on Tamara until her conversation has said what comes next.
+    if ((step >= 30 && step < 40) || (step >= 50 && step < 55 && !has(player, GUARDIAN_FRAGMENTS_ITEM_ID)) || (step >= 75 && step < 80)
+      || (step >= 95 && step < 100) || (step >= 105 && step < 110)) return npc("tamara-tutorial");
     const progress = tutorialProgress(player);
     const fragments = player.getInventory().getAmount(GUARDIAN_FRAGMENTS_ITEM_ID);
     const essence = player.getInventory().getAmount(GUARDIAN_ESSENCE_ITEM_ID);
@@ -2526,49 +3438,56 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const uncharged = has(player, UNCHARGED_CELL_ITEM_ID);
     const medium = has(player, MEDIUM_CELL_ITEM_ID);
     const lost = lostAltarItems(player, progress).length > 0;
-    const pile = (at, id) => objectTile(at, id, 64);
+    const gather = (portal) => {
+      if (fragments > 0 && fragments < FRAGMENTS_A_ROUND) return at("remains");
+      if (fragments >= FRAGMENTS_A_ROUND) return at("workbench");
+      if (essence === 0) return at("remains");
+      return uncharged ? at(portal) : at("unchargedCells");
+    };
     switch (progress) {
       case TUTORIAL_START: return npc("felix-tutorial");
-      case TUTORIAL_FELIX: return weak ? npc("tamara-tutorial") : objectTile(WEAK_CELLS_TILE, WEAK_CELLS_OBJECT_ID);
-      case TUTORIAL_TAMARA: return tile(CELL_TILE, 32);
+      case TUTORIAL_FELIX:
+        if (step < 20) return npc("felix-tutorial");
+        return weak ? npc("tamara-tutorial") : at("weakCells");
+      case TUTORIAL_TAMARA: return step < 25 ? npc("tamara-tutorial") : at("cellTile");
       case TUTORIAL_CELL:
-        if (!flag(player, FELIX_POST_ATTRIBUTE)) return npc("felix-tutorial");
-        return weak ? pile(ELEMENTAL_PILE_TILE, ESSENCE_PILE_ELEMENTAL_OBJECT_ID) : objectTile(WEAK_CELLS_TILE, WEAK_CELLS_OBJECT_ID);
-      case TUTORIAL_PILE_ONE: return weak
-        ? pile(owned?.has("guardian-elemental") ? CATALYTIC_PILE_TILE : ELEMENTAL_PILE_TILE,
-          owned?.has("guardian-elemental") ? ESSENCE_PILE_CATALYTIC_OBJECT_ID : ESSENCE_PILE_ELEMENTAL_OBJECT_ID)
-        : objectTile(WEAK_CELLS_TILE, WEAK_CELLS_OBJECT_ID);
+        if (step < 45) return npc("felix-tutorial");
+        return weak ? at("elementalPile") : at("weakCells");
+      case TUTORIAL_PILE_ONE:
+        if (!weak) return at("weakCells");
+        return at(owned?.has("guardian-elemental") ? "catalyticPile" : "elementalPile");
       case TUTORIAL_PILES:
         if (fragments >= FRAGMENTS_A_ROUND) {
           // Felix explains the workbench first; once he has, the arrow moves to it.
-          return flag(player, FELIX_BENCH_ATTRIBUTE)
-            ? objectTile(WORKBENCH_TILE, WORKBENCH_OBJECT_ID, 64)
-            : npc("felix-tutorial");
+          return flag(player, FELIX_BENCH_ATTRIBUTE) ? at("workbench") : npc("felix-tutorial");
         }
-        return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
+        return at("remains");
       case TUTORIAL_ESSENCE:
-        if (essence === 0 && fragments < FRAGMENTS_A_ROUND) return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
-        if (fragments > 0) return objectTile(WORKBENCH_TILE, WORKBENCH_OBJECT_ID, 64);
-        if (!flag(player, MIND_BRIEFED_ATTRIBUTE)) return npc("tamara-tutorial");
-        return uncharged ? objectTile(MIND_GUARDIAN_LOC, GUARDIAN_OF_MIND_OPEN_OBJECT_ID) : objectTile(UNCHARGED_CELLS_TILE, UNCHARGED_CELLS_OBJECT_ID);
-      case TUTORIAL_MIND_STONES: return weak ? tile(CELL_TILE, 32) : npc("tamara-tutorial");
+        if (essence === 0 && fragments < FRAGMENTS_A_ROUND) return at("remains");
+        if (fragments > 0) return at("workbench");
+        if (step < 60) return npc("tamara-tutorial");
+        return uncharged ? at("mindPortal") : at("unchargedCells");
+      case TUTORIAL_MIND_STONES: return weak ? at("cellTile") : npc("tamara-tutorial");
       case TUTORIAL_REPOWERED: return lost ? npc("tamara-tutorial") : npc("great-guardian");
-      case TUTORIAL_POWERED_ONE:
-        if (fragments > 0 && fragments < FRAGMENTS_A_ROUND) return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
-        if (fragments >= FRAGMENTS_A_ROUND) return objectTile(WORKBENCH_TILE, WORKBENCH_OBJECT_ID, 64);
-        if (essence === 0) return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
-        return uncharged ? objectTile(WATER_GUARDIAN_LOC, GUARDIAN_OF_WATER_OPEN_OBJECT_ID) : objectTile(UNCHARGED_CELLS_TILE, UNCHARGED_CELLS_OBJECT_ID);
+      case TUTORIAL_POWERED_ONE: return gather("waterPortal");
       case TUTORIAL_WATER_STONES: return lost ? npc("tamara-tutorial") : npc("great-guardian");
-      case TUTORIAL_POWERED_TWO: return medium ? pile(ELEMENTAL_PILE_TILE, ESSENCE_PILE_ELEMENTAL_OBJECT_ID) : npc("tamara-tutorial");
+      case TUTORIAL_POWERED_TWO: return medium ? at("elementalPile") : npc("tamara-tutorial");
       case TUTORIAL_MEDIUM_GUARDIAN:
         if (!has(player, PORTAL_TALISMAN_WATER_ITEM_ID)) return npc("tamara-tutorial");
-        if (fragments > 0 && fragments < FRAGMENTS_A_ROUND) return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
-        if (fragments >= FRAGMENTS_A_ROUND) return objectTile(WORKBENCH_TILE, WORKBENCH_OBJECT_ID, 64);
-        if (essence === 0) return objectTile(REMAINS_TILE, ObjectIdentifiers.GUARDIAN_REMAINS);
-        return uncharged ? objectTile(WATER_GUARDIAN_LOC, GUARDIAN_OF_WATER_OPEN_OBJECT_ID) : objectTile(UNCHARGED_CELLS_TILE, UNCHARGED_CELLS_OBJECT_ID);
-      case TUTORIAL_WATER_STONES_TWO: return lost ? npc("tamara-tutorial") : tile(CELL_TILE, 32);
+        return gather("waterPortal");
+      case TUTORIAL_WATER_STONES_TWO: return lost ? npc("tamara-tutorial") : at("cellTile");
       case TUTORIAL_MEDIUM_CELL: return lost ? npc("tamara-tutorial") : npc("great-guardian");
       default: return undefined;
+    }
+  }
+
+  /** Inside an altar: the arrow is on the altar, and on the exit portal once the essence is used. */
+  function altarHint(player) {
+    const here = player.getLocation();
+    for (const hint of Object.values(ALTAR_HINTS)) {
+      if (Math.max(Math.abs(here.getX() - hint.near[0]), Math.abs(here.getY() - hint.near[1])) > 32) continue;
+      const [x, y, height] = has(player, GUARDIAN_ESSENCE_ITEM_ID) ? hint.altar : hint.exit;
+      player.getPacketSender().sendPositionalHint(new Location(x, y, 0), 2, height, 0);
     }
   }
 
@@ -2607,6 +3526,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
+  function playerSays(player, text) {
+    const { DialogueChainBuilder, PlayerDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text)));
+  }
+
+  function spam(player, text) {
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
+  }
+
   function takeFromTable(player, itemId) {
     if (freeSlots(player) === 0) {
       player.sendMessage("You need a free inventory space for that.");
@@ -2624,6 +3552,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (!inTutorial(player) || tutorialProgress(player) < TUTORIAL_FELIX) return false;
     event.handled = true;
     if (!has(player, WEAK_CELL_ITEM_ID)) takeFromTable(player, WEAK_CELL_ITEM_ID);
+    else playerSays(player, "I don't think I need any more of these right now.");
     return true;
   }
 
@@ -2656,6 +3585,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
     if (progress === TUTORIAL_MIND_STONES && has(player, WEAK_CELL_ITEM_ID)) {
       cellPlaced(player, WEAK_CELL_ITEM_ID, SOUND_CELL_RECHARGE, 30, "The weak cell is consumed as it <col=ff0000>recharges</col> the barrier.");
+      const barrier = spawns.get(player)?.get("barrier-npc");
+      if (barrier) healBarrier(player, Math.min(50, (barrier.getHitpoints?.() ?? 0) + 10));
       setTutorialProgress(player, TUTORIAL_REPOWERED);
       event.handled = true;
       return true;
@@ -2663,17 +3594,22 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     if (progress === TUTORIAL_WATER_STONES_TWO && has(player, MEDIUM_CELL_ITEM_ID)) {
       cellPlaced(player, MEDIUM_CELL_ITEM_ID, SOUND_CELL_STRENGTHEN, 110, "The medium cell is consumed as it <col=ff0000>strengthens</col> the barrier.");
       setTutorialProgress(player, TUTORIAL_MEDIUM_CELL);
+      strengthenBarrier(player);
       play(player, TAMARA_TEMPLE_NPC_ID, "guardians-of-the-rift-placing-the-medium-cell");
       event.handled = true;
       return true;
     }
-    return pointToTamara(event);
+    if (pointToTamara(event)) return true;
+    if (tutorialStep(player) < 25) return false;
+    playerSays(player, "I don't think I need to do this right now. I should speak to Tamara.");
+    event.handled = true;
+    return true;
   }
 
   /** A guardian rising from a pile (capture 1693): scrape, carve, then the cell's power. */
   function assembleGuardian(player, objectId, cellId, cellName, xp, npcKey, npcId, done) {
     // One at a time: a second click would otherwise spend a cell taken in the meantime.
-    if (assemblingGuardian.has(player)) return;
+    if (assemblingGuardian.has(player) || spawns.get(player)?.has(npcKey)) return;
     assemblingGuardian.add(player);
     const progress = tutorialProgress(player);
     const pile = objectId === ESSENCE_PILE_CATALYTIC_OBJECT_ID
@@ -2681,19 +3617,21 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       : { ...ELEMENTAL_PILE_TILE, face: 0 };
     const sender = player.getPacketSender();
     player.getMovementQueue().reset();
-    player.sendMessage("You scrape together what usable components you can find.");
+    spam(player, "You scrape together what usable components you can find.");
     player.performAnimation(new Animation(SEQ_PICKUP_FLOOR));
     sender.sendSound(SOUND_SCRAPE, 2, 0);
     Scenes.later(player, 2, () => {
       if (!player.isRegistered()) return;
-      player.sendMessage("You carve out a place for the cell and carefully place it inside the guardian.");
+      spam(player, "You carve out a place for the cell and carefully place it inside the guardian.");
       player.performAnimation(new Animation(SEQ_CARVE_GUARDIAN));
       sender.sendSound(SOUND_CARVE, 2, 0);
     });
     Scenes.later(player, 5, () => {
-      assemblingGuardian.delete(player);
-      if (!player.isRegistered() || !inTutorial(player) || tutorialProgress(player) !== progress) return;
-      if (spawns.get(player)?.has(npcKey) || !has(player, cellId)) return;
+      if (!player.isRegistered() || !inTutorial(player) || tutorialProgress(player) !== progress
+        || spawns.get(player)?.has(npcKey) || !has(player, cellId)) {
+        assemblingGuardian.delete(player);
+        return;
+      }
       take(player, cellId);
       player.sendMessage(`The powers of the ${cellName} cell extend into the essence. A Guardian comes to life.`);
       sender.sendSound(SOUND_GUARDIAN_LIVES, 1, 0);
@@ -2702,10 +3640,17 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       const pileLoc = new GameObject(objectId, tutorialLocation(player, pile), 10, pile.face, player.getPrivateArea?.() ?? null);
       sender.sendObjectRemoval(pileLoc);
       Scenes.later(player, PILE_RESPAWN_TICKS, () => player.isRegistered() && sender.sendObject(pileLoc));
-      // Live rises on the pile; here on its north edge (as the minigame does), so it can walk out.
-      setSpawn(player, npcKey, { id: npcId, x: pile.x, y: pile.y + 2, z: 0, wanderRadius: 0 }, true);
-      spawns.get(player)?.get(npcKey)?.performAnimation(new Animation(SEQ_GUARDIAN_RISES));
-      done();
+      const risen = spawnFighter(player, npcKey, npcId, pile.x, pile.y);
+      risen?.performAnimation(new Animation(SEQ_GUARDIAN_RISES));
+      // Four ticks later it stops rising (the client would otherwise hold its steps), walks out,
+      // and Felix speaks.
+      Scenes.later(player, GUARDIAN_RISE_TICKS, () => {
+        assemblingGuardian.delete(player);
+        if (!player.isRegistered() || !inTutorial(player) || spawns.get(player)?.get(npcKey) !== risen) return;
+        risen?.performAnimation(new Animation(Animation.DEFAULT_RESET_ANIMATION.getId(), RISEN_RESET_DELAY));
+        if (risen) walkFighter(player, risen, GUARDIAN_PATHS[npcKey]);
+        done();
+      });
     });
   }
 
@@ -2776,7 +3721,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       player.performAnimation(new Animation(SEQ_CHISEL_ESSENCE));
       player.getPacketSender().sendSound(SOUND_CARVE, 1, 0);
       const level = player.getSkillManager().getMaxLevel(Skill.CRAFTING);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, Math.max(1, Math.min(5, Math.floor(level / 10))));
+      player.getSkillManager().addExperiences(Skill.CRAFTING, Math.max(1, Math.min(5, level / 10)));
       return true;
     });
     return true;
@@ -2810,16 +3755,18 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       enoughFragments(player, progress);
       return true;
     }
-    player.sendMessage("You swing your pick at the rock.");
+    spam(player, "You swing your pick at the rock.");
     player.performAnimation(pickaxe.animation);
     let next = pickaxeInterval(pickaxe);
     startTutorialAction(player, (ticks) => {
       if (ticks < next) return true;
       next = ticks + pickaxeInterval(pickaxe);
       if (freeSlots(player) === 0 && !has(player, GUARDIAN_FRAGMENTS_ITEM_ID)) return false;
-      give(player, GUARDIAN_FRAGMENTS_ITEM_ID);
+      // Live gives one to three at a time, up to the round's five.
+      give(player, GUARDIAN_FRAGMENTS_ITEM_ID,
+        Math.min(roll(1, 3), FRAGMENTS_A_ROUND - player.getInventory().getAmount(GUARDIAN_FRAGMENTS_ITEM_ID)));
       player.performAnimation(pickaxe.animation);
-      player.sendMessage("You manage to mine some guardian fragments.");
+      spam(player, "You manage to mine some guardian fragments.");
       player.getPacketSender().sendSound(SOUND_FRAGMENT, 1, 0);
       player.getSkillManager().addExperiences(Skill.MINING, MINING_XP);
       if (player.getInventory().getAmount(GUARDIAN_FRAGMENTS_ITEM_ID) < FRAGMENTS_A_ROUND) return true;
@@ -2850,7 +3797,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     sender.sendSound(SOUND_PORTAL, 1, 0);
     Scenes.later(player, 2, () => {
       if (!player.isRegistered()) return;
-      player.sendMessage(message);
+      spam(player, message);
       // The altars are real map; the tutorial's copy is re-entered on the way back.
       const source = TUTORIAL_SCENE_SOURCE;
       const returning = tile.x >= source.x && tile.x < source.x + source.widthChunks * 8
@@ -2898,6 +3845,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     event.handled = true;
     if (quest.isComplete(player)) {
       leaveScene(player);
+      player.getPacketSender().sendSound?.(SOUND_BASEMENT_PORTAL, 1, 0);
       moveTo(player, MINIGAME_LOBBY_TILE);
     } else if (stage === STAGE_PORTAL_OPEN) {
       startArrival(player);
@@ -3045,12 +3993,27 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return pointToTamara(event);
   }
 
-  /** The third power-up: tote 120, the temple's rift and its end. */
+  /** The third power-up: tote 120, a fade to the temple's rift and its end. */
   function startClosingScene(player) {
     setTutorialProgress(player, TUTORIAL_CLOSED);
+    stopTutorialAction(player);
+    cinematic(player, true);
+    Scenes.hold(player);
+    transition(player, () => {
+      if (player.isRegistered() && inTutorial(player)) showClosingScene(player);
+    }, () => {
+      if (player.isRegistered() && stageOf(player) === STAGE_CLOSED) {
+        play(player, GREAT_GUARDIAN_SCENE_NPC_ID, "guardians-of-the-rift-closing-the-rift");
+      }
+    });
+  }
+
+  function showClosingScene(player) {
     switchScene(player, "temple");
     moveTo(player, RIFT_SCENE_TILE);
     setStage(player, STAGE_CLOSED);
+    setSceneMusic(player, MUSIC_GUARDIANS);
+    riftLocs(player, RIFT_CLOSED_LOC_ID);
     const area = currentSceneArea(player);
     Scenes.later(player, 1, () => {
       if (player.isRegistered() && stageOf(player) === STAGE_CLOSED && currentSceneArea(player) === area) {
@@ -3058,9 +4021,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       }
     });
     tutorialHint(player);
-    Scenes.controls(player, true, true);
     camera(player, [2386, 5663, 970], [2408, 5667, 170]);
-    play(player, GREAT_GUARDIAN_SCENE_NPC_ID, "guardians-of-the-rift-closing-the-rift");
   }
 
   function handleObjectInteraction(event) {
@@ -3206,9 +4167,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return event.npcId ?? event.definition?.getId?.() ?? event.npc?.getId?.();
   }
 
-  function beginNamedTalk(event, npcId, variant) {
+  function beginNamedTalk(event, npcId, variant, select) {
     if (!variant || !event.player) return false;
-    if (!play(event.player, npcId, variant)) return false;
+    talkingTo.set(event.player, event.npc ?? event.target ?? null);
+    if (!play(event.player, npcId, variant, select)) return false;
     event.handled = true;
     return true;
   }
@@ -3217,8 +4179,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const { player } = event;
     const npcId = eventNpcId(event);
     if (!player || !PERSTEN_NPC_IDS.has(npcId)) return false;
-    recoverQuestItems(player);
-    return beginNamedTalk(event, npcId, selectPerstenVariant(player, npcId));
+    return beginNamedTalk(event, npcId, selectPerstenVariant(player, npcId), perstenResume(player, npcId));
   }
 
   function handleMageTalk(event) {
@@ -3228,7 +4189,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     // Legacy saves can have started (or finished) this quest before Enter the
     // Abyss existed. Leave the shared mage to that miniquest until it is done.
     if (!isQuestComplete(player, "enter_the_abyss")) return false;
-    recoverQuestItems(player);
     return beginNamedTalk(event, npcId, selectMageVariant(player));
   }
 
@@ -3243,7 +4203,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const { player } = event;
     const npcId = eventNpcId(event);
     if (!player || npcId !== DARK_MAGE_NPC_ID) return false;
-    recoverQuestItems(player);
     return beginNamedTalk(event, npcId, selectDarkMageVariant(player));
   }
 
@@ -3251,7 +4210,6 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const { player } = event;
     const npcId = eventNpcId(event);
     if (!player || !SEDRIDOR_NPC_IDS.has(npcId)) return false;
-    recoverQuestItems(player);
     return beginNamedTalk(event, npcId, selectSedridorVariant(player));
   }
 
@@ -3289,12 +4247,11 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     const { player, itemId } = event;
     if (!player || itemId !== ABYSSAL_INCANTATION_ITEM_ID) return false;
     if (stageOf(player) < STAGE_INCANTATION || stageOf(player) >= STAGE_SEDRIDOR) return false;
-    player.sendMessage("The incantation is written on thin flesh in a cramped Zamorakian hand.");
-    player.sendMessage(
-      stageOf(player) < STAGE_TOWER
-        ? "Wizard Persten will want to see this."
-        : "Archmage Sedridor will want to see this."
-    );
+    const text = "You don't understand the incantation. It needs the knowledge of a wizard.";
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ABYSSAL_INCANTATION_ITEM_ID, text)));
+    player.sendMessage(text);
     event.handled = true;
     return true;
   }
@@ -3345,6 +4302,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       setTutorialProgress(player, TUTORIAL_START);
       setStage(player, STAGE_GUARDIAN);
       moveTo(player, TUTORIAL_ARRIVAL_TILE);
+    } else if (stage <= STAGE_INCANTATION_READY && stage >= STAGE_RIDDLE_DONE && inAllocation) {
+      player.moveTo(new Location(INCANTATION_PLAYER_TILE.x, INCANTATION_PLAYER_TILE.y, INCANTATION_PLAYER_TILE.z));
     } else if (stage === STAGE_CLOSED) {
       leaveScene(player);
       setStage(player, STAGE_FINAL);
@@ -3368,10 +4327,13 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     tutorialHint(player);
     syncTowerPuzzleVarbits(player);
     syncEnergyObjects(player);
-    player.getPacketSender().sendVarbit(TUTORIAL_VARBIT, tutorialProgress(player));
+    sendTutorialVarbits(player);
     player.getPacketSender().sendVarbit(13740, (teleports(player) & ABYSS_TELEPORT_BIT) !== 0 ? 1 : 0);
     player.getPacketSender().sendVarbit(13753, (teleports(player) & TOWER_TELEPORT_BIT) !== 0 ? 1 : 0);
     player.getPacketSender().sendVarbit(13746, flag(player, INCANTATION_GIVEN_ATTRIBUTE) ? 1 : 0);
+    player.getPacketSender().sendVarbit(13739, flag(player, AMULET_GIVEN_ATTRIBUTE) ? 1 : 0);
+    player.getPacketSender().sendVarbit(13741, teaState(player) > 0 ? 1 : 0);
+    player.getPacketSender().sendVarbit(13745, stageOf(player) > 0 ? 1 : 0);
     // Mirror the captured completion reward varbit; never re-grant the reward.
     player.getPacketSender().sendVarbit(13757, quest.isComplete(player) ? 1 : 0);
   }
@@ -3379,6 +4341,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     finishArrival(player);
+    cinematicTabs.delete(player);
+    incantationPlaying.delete(player);
+    // The incantation's copy has a real tile to come back to.
+    if (currentSceneKind(player) === "incantation") leaveIncantation(player);
     Scenes.cancel(player);
     assemblingGuardian.delete(player);
     stopTutorialAction(player);
@@ -3567,9 +4533,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.persistAttribute(TEMPLE_SEEN_ATTRIBUTE);
   api.persistAttribute(MIND_BRIEFED_ATTRIBUTE);
   api.persistAttribute(MAGE_POSTQUEST_ATTRIBUTE);
-  api.persistAttribute(FELIX_POST_ATTRIBUTE);
   api.persistAttribute(FELIX_CELLS_ATTRIBUTE, false);
   api.persistAttribute(FELIX_BENCH_ATTRIBUTE, false);
+  api.persistAttribute(TUTORIAL_STEP_ATTRIBUTE, 0);
+  api.persistAttribute(WATER_CLOSED_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     key: "temple_of_the_eye",
@@ -3580,10 +4547,11 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" }],
-    otherRewards: [
-      "Access to the Guardians of the Rift minigame",
-      "A medium pouch, if you do not already own one",
-    ],
+    // The scroll, its model and jingle as captured.
+    rewardText: ["1 Quest Point", "Temple of the Eye Access", "5,000 Runecraft XP", "A Medium Pouch"],
+    scrollItemId: EYE_AMULET_ITEM_ID,
+    scrollItemPosition: [78, 126],
+    completionJingleId: 153,
     buildJournal,
     onReward: grantReward,
   });
@@ -3603,6 +4571,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", titleStartMenu);
+  api.onCustomEvent("interface:close", protectScene);
+  api.onCustomEvent("player:world-input", protectScene);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

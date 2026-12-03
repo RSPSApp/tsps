@@ -63,6 +63,22 @@ const CART = {
   ticks: 100,
 };
 
+/**
+ * Femi's boxes outside the gate: the player walks to the pile, lifts it off and loads her cart (rsprox local 105527,
+ * 105728, 105974, 105978, 105981 and 106205, revisions 241-242; ticks from the continue after "Thanks traveller!").
+ * Both locs change for everyone.
+ */
+const BOXES = {
+  stand: [2461, 3380, 0],
+  pile: { id: 361, x: 2460, y: 3380, z: 0, type: 10 }, // boxes
+  cart: { empty: 307, loaded: 308, x: 2458, y: 3378, z: 0, type: 10, face: 3 },
+  /** The tile faced to put the load down: the cart's near end. */
+  load: [2460, 3379, 0],
+  /** Ours: no capture shows them reset; still changed after 54 ticks (105981), reset by 1,168 (105728). */
+  ticks: 100,
+};
+const BOXES_WALK = "grand-tree:femi-boxes";
+
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
 const FADE_UID = (161 << 16) | 1;
@@ -71,13 +87,15 @@ const FADE_SCRIPT = 948;
 const GLIDER_FADE = [1512708, 20];
 
 module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased, onLanded, onOffice } = {}) {
-  const { Animation, GameObject, Location, ObjectManager, MapObjects, NpcIdentifiers } = api.core;
+  const { Animation, GameObject, Location, ObjectManager, MapObjects, NpcIdentifiers, PathFinder } = api.core;
   const scenes = createQuestScenes(api);
   const kings = new WeakMap();
   const leftovers = new WeakMap();
   const cartFemis = new WeakMap();
   /** The world tick until which Glough's arrest holds the player (the guard's climb, then the escort). */
   const arrests = new WeakMap();
+  /** Players with Femi's boxes in hand. */
+  const lifting = new WeakSet();
 
   const loc = ([x, y, z]) => new Location(x, y, z);
   const later = (player, ticks, callback) => scenes.later(player, ticks, callback);
@@ -318,6 +336,61 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     };
   }
 
+  /** Runs `callback` after `ticks` whoever is still online: a world loc goes back even if its lifter logged out. */
+  function worldLater(ticks, callback) {
+    api.core.TaskManager.submit(new api.core.CountdownTask({}, ticks, callback));
+  }
+
+  /** Takes the pile of boxes away; nothing to do when someone else has just lifted it. */
+  function liftPile() {
+    const { id, x, y, z } = BOXES.pile;
+    const pile = MapObjects.get(id, new Location(x, y, z), null);
+    if (!pile) return;
+    ObjectManager.deregister(pile, true);
+    worldLater(BOXES.ticks, () => ObjectManager.register(pile, true));
+  }
+
+  function loadCart() {
+    const { empty, loaded, x, y, z, type, face } = BOXES.cart;
+    const here = new Location(x, y, z);
+    const cart = MapObjects.get(empty, here, null);
+    if (!cart) return;
+    const full = new GameObject(loaded, here, type, face, null);
+    ObjectManager.replaceInPlace(cart, full);
+    worldLater(BOXES.ticks, () => ObjectManager.replaceInPlace(full, cart));
+  }
+
+  /** The player walks to Femi's boxes and moves them to her cart; her thanks follow. */
+  function femiBoxes(event) {
+    const { player } = event;
+    const [pileX, pileY] = [BOXES.pile.x, BOXES.pile.y];
+    event.wait = (resume) => {
+      lifting.add(player);
+      player.setWalkOnly(BOXES_WALK, true);
+      PathFinder.calculateWalkRoute(player, BOXES.stand[0], BOXES.stand[1]);
+      later(player, 4, () => {
+        player.setWalkOnly(BOXES_WALK, false);
+        player.setPositionToFace(new Location(pileX, pileY, 0));
+      });
+      later(player, 5, () => player.performAnimation(new Animation(REACH_FLOOR)));
+      later(player, 6, () => {
+        player.setPositionToFace(loc(BOXES.load));
+        liftPile();
+      });
+      later(player, 7, () => player.performAnimation(new Animation(REACH_FLOOR)));
+      later(player, 8, loadCart);
+      later(player, 9, () => {
+        lifting.delete(player);
+        resume();
+      });
+    };
+  }
+
+  /** `player:world-input`: clicks made while carrying Femi's boxes are dropped (local 105527 t7030). */
+  function holdBoxes(input) {
+    if (lifting.has(input.player)) input.handled = true;
+  }
+
   /** Femi's cart: the player walks to it, climbs in and is dropped inside the gate, Femi and the cart beside them. */
   function femiCart(event) {
     const { player } = event;
@@ -362,14 +435,15 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
 
   function logout(player) {
     arrests.delete(player);
+    lifting.delete(player);
     scenes.cancel(player);
     clearLeftovers(player);
     removePrisonKing(player);
   }
 
   return {
-    ARREST, CART, ESCAPE, FOUNDATIONS, OFFICE,
+    ARREST, BOXES, CART, ESCAPE, FOUNDATIONS, OFFICE,
     foundationsDown, foundationsUp, guardAppears, escort, arresting, kingAppears, kingComes, release, prisonKing, removePrisonKing,
-    flyToKaramja, followForeman, femiCart, isCartFemi, logout,
+    flyToKaramja, followForeman, femiBoxes, holdBoxes, femiCart, isCartFemi, logout,
   };
 };

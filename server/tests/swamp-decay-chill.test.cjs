@@ -1,0 +1,184 @@
+// Run after `yarn build`: node --test tests/swamp-decay-chill.test.cjs
+const assert = require("node:assert/strict");
+const { test, before, beforeEach } = require("node:test");
+
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Location } = require("../dist/game/model/Location");
+const SwampDecay = require("../plugins/areas/SwampDecay.plugin");
+const Chill = require("../plugins/areas/Chill.plugin");
+
+let core;
+let queued = [];
+/** The next game tick: the tasks due run. */
+const nextTick = () => { const due = queued; queued = []; for (const task of due) task.execute(); };
+/** Answers "<area>:protect", as a worn ward would. */
+let shielded = false;
+
+before(async () => {
+  await CachePipeline.initialize();
+  core = { ...PluginManager.getCoreApi(), TaskManager: { submit: (task) => queued.push(task) }, CombatSpecial: { updateBar() {} } };
+  for (const plugin of [SwampDecay, Chill]) {
+    plugin.register({
+      core,
+      onServerStartup: (handler) => { if (handler.name === "defineWards") handler(); },
+      onPlayerLogin() {}, onPlayerMapSquareChange() {}, onPlayerLogout() {},
+      emitCustomEvent: (name, request) => { request.protected = shielded; },
+    });
+  }
+});
+
+beforeEach(() => {
+  shielded = false;
+  queued = [];
+  for (const plugin of [SwampDecay, Chill]) plugin._test.timers.clear();
+});
+
+function fakePlayer(x, y) {
+  const levels = new Map(core.Skill.values().map((skill) => [skill, 50]));
+  const player = {
+    at: new Location(x, y, 0), carried: new Set(), messages: [], hits: [], run: 100, special: 100, interfaceOpen: false,
+    getLocation: () => player.at,
+    getHitpoints: () => 50,
+    isRegistered: () => true,
+    sounds: [],
+    sendMessage: (message) => player.messages.push(message),
+    performGraphic() {}, performAnimation() {},
+    busy: () => false,
+    hasBlockingInterface: () => player.interfaceOpen,
+    getPacketSender: () => ({ sendSoundEffect: (id) => player.sounds.push(id) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.hits.push(...hits) }) }),
+    getInventory: () => ({ contains: (id) => player.carried.has(id) }),
+    getEquipment: () => ({ contains: () => false }),
+    setRunEnergy: (value) => { player.run = value; },
+    setSpecialPercentage: (value) => { player.special = value; },
+    level: (skill) => levels.get(skill),
+    getSkillManager: () => ({
+      getCurrentLevel: (skill) => levels.get(skill),
+      decreaseCurrentLevel: (skill, amount, minimum) => levels.set(skill, Math.max(minimum, levels.get(skill) - amount)),
+      setLevel: (skill, value) => levels.set(skill, value),
+    }),
+  };
+  return player;
+}
+
+const repeat = (times, step) => { for (let i = 0; i < times; i++) step(); };
+
+test("swamp decay strikes 200 ticks after the swamp is entered, and again 200 later", () => {
+  const { decay } = SwampDecay._test;
+  const player = fakePlayer(3440, 3340);
+  repeat(200, () => decay(player));
+  assert.equal(player.hits.length, 0, "the timer starts on the first tick in the swamp");
+  decay(player);
+  assert.deepEqual(player.messages, ["The swamp decays you!"]);
+  assert.deepEqual([player.hits.length, player.sounds.length], [0, 0], "the wound comes a tick after the message (rsprox 1635 ticks 227, 228)");
+  nextTick();
+  assert.equal(player.hits.length, 1);
+  assert.ok(player.sounds[0] >= 518 && player.sounds[0] <= 521, `sound ${player.sounds[0]}`);
+  const damage = player.hits[0].getDamage();
+  assert.ok(damage >= 1 && damage <= 3, `damage ${damage}`);
+  repeat(200, () => decay(player));
+  nextTick();
+  assert.equal(player.hits.length, 2);
+});
+
+test("the decay area is the Wiki's four map squares: the swamp's east strikes, the road north of it does not", () => {
+  const { decay, timers } = SwampDecay._test;
+  const east = fakePlayer(3506, 3440);
+  repeat(201, () => decay(east));
+  assert.deepEqual(east.messages, ["The swamp decays you!"]);
+  const north = fakePlayer(3440, 3340);
+  decay(north);
+  north.at = new Location(3410, 3488, 0);
+  repeat(200, () => decay(north));
+  assert.deepEqual(north.messages, ["The swamp decay effect is now over."]);
+  assert.equal(timers.has(north), false);
+});
+
+test("Filliman's camp turns the decay away with its own line", () => {
+  const listeners = {};
+  const Quest = require("../plugins/quests/quests/NatureSpirit.Quest");
+  const anything = new Proxy(function () {}, { get: (_, key) => (key === "core" ? core : anything), apply: () => anything });
+  Quest(new Proxy({}, { get: (_, key) => (key === "core" ? core : key === "onCustomEvent" ? (name, handler) => { listeners[name] = handler; } : anything) }));
+  const camper = Object.assign(fakePlayer(3440, 3333), {});
+  const request = { player: camper, protected: false };
+  listeners["swamp-decay:protect"](request);
+  assert.equal(request.protected, true);
+  assert.deepEqual(camper.messages, ["The aura of Fillimans camp protects you from the swamp."]);
+  const outside = { player: fakePlayer(3440, 3350), protected: false };
+  listeners["swamp-decay:protect"](outside);
+  assert.equal(outside.protected, false);
+});
+
+test("a blessed sickle or the Rod of Ivandis stops the timer; content may protect against a strike", () => {
+  const { decay, timers } = SwampDecay._test;
+  for (const ward of [core.ItemIdentifiers.SILVER_SICKLE_B_, core.ItemIdentifiers.ROD_OF_IVANDIS_1_]) {
+    const player = fakePlayer(3440, 3340);
+    player.carried.add(ward);
+    decay(player);
+    assert.equal(timers.has(player), false);
+  }
+  const warded = fakePlayer(3440, 3340);
+  shielded = true;
+  repeat(201, () => decay(warded));
+  assert.equal(warded.hits.length + warded.messages.length, 0);
+});
+
+test("a decay timer runs on outside the swamp, and ends harmlessly there", () => {
+  const { decay, timers } = SwampDecay._test;
+  const player = fakePlayer(3440, 3340);
+  decay(player);
+  player.at = new Location(3222, 3218, 0);
+  repeat(200, () => decay(player));
+  assert.deepEqual(player.messages, ["The swamp decay effect is now over."]);
+  assert.equal(player.hits.length, 0);
+  assert.equal(timers.has(player), false);
+});
+
+test("walking out through the north gate stops the decay timer; a teleport past it does not", () => {
+  const { decay, timers } = SwampDecay._test;
+  const walker = fakePlayer(3444, 3457);
+  decay(walker);
+  walker.at = new Location(3444, 3458, 0);
+  decay(walker);
+  assert.equal(timers.has(walker), false);
+  const teleporter = fakePlayer(3420, 3340);
+  decay(teleporter);
+  teleporter.at = new Location(3444, 3470, 0);
+  decay(teleporter);
+  assert.equal(timers.has(teleporter), true);
+});
+
+test("the cold drains every skill by 1 each ten ticks, never below 1, and empties run and special first", () => {
+  const { chill } = Chill._test;
+  const player = fakePlayer(2890, 3720);
+  repeat(9, () => chill(player));
+  assert.equal(player.level(core.Skill.ATTACK), 50);
+  chill(player);
+  for (const skill of core.Skill.values()) assert.equal(player.level(skill), 49);
+  assert.deepEqual([player.run, player.special], [0, 0]);
+  player.run = player.special = 60;
+  player.getSkillManager().setLevel(core.Skill.HITPOINTS, 1);
+  repeat(10, () => chill(player));
+  assert.equal(player.level(core.Skill.ATTACK), 48);
+  assert.equal(player.level(core.Skill.HITPOINTS), 1, "the cold never kills");
+  assert.deepEqual([player.run, player.special], [60, 60], "only the first drain empties them");
+});
+
+test("the cold waits for an open interface, stops outside, and may be protected against", () => {
+  const { chill, timers } = Chill._test;
+  const busy = fakePlayer(2830, 3800);
+  busy.interfaceOpen = true;
+  repeat(30, () => chill(busy));
+  assert.equal(busy.level(core.Skill.ATTACK), 50);
+  const warded = fakePlayer(2890, 3720);
+  shielded = true;
+  repeat(30, () => chill(warded));
+  assert.equal(warded.level(core.Skill.ATTACK), 50);
+  const gone = fakePlayer(3222, 3218);
+  chill(gone);
+  assert.equal(timers.has(gone), false);
+});

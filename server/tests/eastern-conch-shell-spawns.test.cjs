@@ -24,6 +24,6 @@ for(const members of [true,false])test('actual loader keeps eastern shells in me
  const shells=items.filter(p=>p.getItem().getId()===31395);for(const[x,y]of points)assert.equal(shells.filter(p=>p.getPosition().getX()===x&&p.getPosition().getY()===y).length,members?1:0);
  if(!members)assert.equal(shells.length,0);
  for(const p of shells){assert.equal(p.getOwner(),undefined);assert.equal(p.getPrivateArea(),null);assert.equal(p.isStaticSpawn(),true);assert.equal(p.getItem().getAmount(),1);assert.equal(p.getRespawnTimer(),50);}
- // Troubled Tortugans owns these as stage materials; other Wiki shell rows (Summer Shore, Cape Conch) are ordinary spawns.
- for(const[x,y]of [[3161,2389],[3168,2388],[3179,2384],[3191,2383],[3190,2379],[3197,2376]])assert.ok(!shells.some(p=>p.getPosition().getX()===x&&p.getPosition().getY()===y),'quest-owned tile remains absent');
+ // The Summer Shore shells Troubled Tortugans' repairs use are ordinary world spawns too (rsprox 235/3456).
+ for(const[x,y]of [[3161,2389],[3168,2388],[3179,2384],[3191,2383],[3190,2379],[3197,2376]])assert.equal(shells.some(p=>p.getPosition().getX()===x&&p.getPosition().getY()===y),members,'Summer Shore shell '+x+','+y);
 });

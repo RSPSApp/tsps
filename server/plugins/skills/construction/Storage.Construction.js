@@ -196,6 +196,12 @@ function inHouse(player, house, furniture) {
     && house.save.rooms.flat(2).some(room => Object.values(room?.furnitureByLocation ?? {}).includes(furniture));
 }
 
+/** `construction:item-stored` { player, hotspot, itemId }: an item put into a piece of storage. */
+function announceStored(player, furniture, itemId) {
+  api?.emitCustomEvent?.("construction:item-stored", { player, hotspot: furniture.hotspotKey, itemId });
+  return "stored";
+}
+
 /**
  * Stores the item in `slot`: "stored", or why not ("wrong" item, the furniture's "limit", or
  * "refused" for anything else, an Ultimate's duplicate among them).
@@ -231,7 +237,7 @@ function depositSlot(player, house, furniture, slot) {
     stored[id] = 1;
     player.setAttribute(Data.HOUSE_ATTRIBUTE, house.save);
     inventory.refreshItems();
-    return "stored";
+    return announceStored(player, furniture, id);
   }
   const amount = item.getAmount();
   if (!Number.isSafeInteger((stored[item.getId()] ?? 0) + amount)) return "refused";
@@ -240,7 +246,7 @@ function depositSlot(player, house, furniture, slot) {
   furniture.storage ??= stored;
   stored[id] = (stored[id] ?? 0) + amount;
   player.setAttribute(Data.HOUSE_ATTRIBUTE, house.save);
-  return "stored";
+  return announceStored(player, furniture, id);
 }
 
 function depositHouseItem(player, house, furniture, slot) {

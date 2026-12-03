@@ -1,5 +1,10 @@
-/** The Restless Ghost: captured quest state, coffin/skull encounter and river scene. See docs/f2p-varrock-parity.md. */
+/**
+ * The Restless Ghost: quest state, coffin/skull encounter and river scene as live plays them
+ * (RSProx 105338 and 105419 for the route, 105336 and 3171 for the coffin before and after it).
+ * See docs/f2p-varrock-parity.md.
+ */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { setCutsceneInterface } = require("../QuestScenes");
 
 module.exports = function registerRestlessGhostQuest(api) {
   const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, TemplatedInstanceArea, TaskManager, CountdownTask, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -28,7 +33,10 @@ module.exports = function registerRestlessGhostQuest(api) {
   /** Where the ghost rises: the tile just south of the graveyard coffin (3249, 3192). */
   const GHOST_SPAWN_X = 3250;
   const GHOST_SPAWN_Y = 3195;
-  const GHOST_WANDER_RADIUS = 2;
+  /** The ghost never leaves its tile in any of its five recorded risings (up to its full 100 ticks). */
+  const GHOST_WANDER_RADIUS = 0;
+  const COFFIN_CLOSE_SOUND = 53;
+  const GHOST_RISE_COFFIN_SOUND = 1743;
   const OPEN_COFFIN_ID = 15061; // cache restless_coffin_open, transforms on varbit2129
   const SKULL_TAKEN_VARBIT = 2130;
   const COFFIN_SKULL_VARBIT = 2129;
@@ -116,63 +124,67 @@ module.exports = function registerRestlessGhostQuest(api) {
     );
   }
 
+  // The journal as live sends it, line for line, stray <str> tags included (105338 ticks 645, 860,
+  // 1094, 1269 and 1635; 105419 tick 2665 for the finished one).
+  const NAVY = "<col=000080>", RED = "<col=800000>";
+  const JOURNAL_AERECK = ["<str>Father Aereck asked me to help him deal with the Ghost <str>in the", "<str>graveyard next to the church."];
+  const JOURNAL_AERECK_LUMBRIDGE = [JOURNAL_AERECK[0], "<str>graveyard next to the church in Lumbridge."];
+  const JOURNAL_URHNEY = [
+    "<str>I found Father Urhney in the far west of the swamp south of",
+    "<str>Lumbridge. <str>He gave me an Amulet of Ghostspeak to talk to the",
+    "<str>ghost.",
+  ];
+  const JOURNAL_GHOST = [
+    "<str>I spoke to the Ghost and he told me he could not rest in <str>peace",
+    "<str>because an evil wizard had stolen his skull.",
+  ];
+  const JOURNAL_BY_STAGE = {
+    [STAGE_STARTED]: [
+      ...JOURNAL_AERECK,
+      `${NAVY}I should find ${RED}Father Urhney${NAVY} who is an expert on ${RED}ghosts${NAVY}.`,
+      `${NAVY}He lives in a ${RED}shack${NAVY} in the far west of ${RED}Lumbridge Swamp${NAVY}.`,
+    ],
+    [STAGE_SPOKEN_URHNEY]: [
+      ...JOURNAL_AERECK,
+      ...JOURNAL_URHNEY,
+      `${NAVY}I should talk to the ${RED}Ghost${NAVY} in the graveyard next to the church`,
+      `${NAVY}in Lumbridge to find out why it is haunting the ${RED}graveyard`,
+      `${RED}crypt.`,
+    ],
+    [STAGE_SPOKEN_GHOST]: [
+      ...JOURNAL_AERECK_LUMBRIDGE,
+      ...JOURNAL_URHNEY,
+      ...JOURNAL_GHOST,
+      `${NAVY}I should go and search the ${RED}Wizards' Tower ${RED}South West of`,
+      `${RED}Lumbridge${NAVY} for the ${RED}Ghost's Skull.`,
+    ],
+    [STAGE_OBTAINED_SKULL]: [
+      ...JOURNAL_AERECK_LUMBRIDGE,
+      ...JOURNAL_URHNEY,
+      ...JOURNAL_GHOST,
+      "<str>I found the Ghost's Skull in the basement of the Wizards'",
+      "<str><str>Tower. It was guarded by a skeleton, but I took it anyway.",
+      `${NAVY}I should take the ${RED}Skull${NAVY} back to the ${RED}Ghost${NAVY} coffin so it can rest.`,
+    ],
+    [STAGE_COMPLETE]: [
+      ...JOURNAL_AERECK,
+      "<str>I found Father Urhney in the swamp south of Lumbridge. <str>He",
+      "<str>gave me an Amulet of Ghostspeak to talk to the ghost.",
+      ...JOURNAL_GHOST,
+      "<str>I found the Ghost's Skull in the basement of the Wizard's",
+      "<str><str>Tower. It was guarded by a skeleton, but I took it anyway.",
+      "<str>I placed the Skull in the Ghost's coffin, and allowed it <str>to rest",
+      "<str>in peace once more, with gratitude for my help.",
+      "",
+      "<col=ff0000>QUEST COMPLETE!",
+    ],
+  };
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    if (stage < STAGE_STARTED) {
-      return [
-        "I can start this quest by speaking to",
-        "<col=800000>Father Aereck</col> in the <col=800000>church</col>",
-        "next to <col=800000>Lumbridge Castle</col>.",
-        "",
-        "I must be unafraid of a <col=800000>level 13 Skeleton</col>.",
-      ];
-    }
-
-    const lines = [
-      "<str>Father Aereck asked me to help him deal with</str>",
-      "<str>the ghost in the graveyard next to the church.</str>",
-      "",
-    ];
-    if (stage < STAGE_SPOKEN_URHNEY) {
-      return [
-        ...lines,
-        "I should find <col=800000>Father Urhney</col>, an expert on ghosts.",
-        "He lives in a <col=800000>shack</col> in <col=800000>Lumbridge Swamp</col>.",
-      ];
-    }
-    lines.push(
-      "<str>Father Urhney gave me an Amulet of Ghostspeak</str>",
-      "<str>so I can talk to the ghost.</str>",
-      ""
-    );
-    if (stage < STAGE_SPOKEN_GHOST) {
-      return [...lines, "I should wear the amulet and talk to the <col=800000>Ghost</col>."];
-    }
-    lines.push(
-      "<str>The Ghost told me an evil warlock stole his skull.</str>",
-      ""
-    );
-    if (stage < STAGE_OBTAINED_SKULL) {
-      return [
-        ...lines,
-        "I should search the <col=800000>Wizards' Tower</col> south-west of",
-        "Lumbridge for the <col=800000>Ghost's Skull</col>.",
-      ];
-    }
-    lines.push(
-      "<str>I found the Ghost's Skull in the Wizards' Tower.</str>",
-      ""
-    );
-    if (stage < STAGE_COMPLETE) {
-      return [...lines, "I should put the <col=800000>Skull</col> in the Ghost's coffin."];
-    }
-    return [
-      ...lines,
-      "<str>I placed the Skull in the coffin and allowed the</str>",
-      "<str>Ghost to rest in peace.</str>",
-      "",
-      "<col=ff0000>QUEST COMPLETE!</col>",
-    ];
+    // Not started: only the overview's start sentence is read from this line (105338 tick 579).
+    if (stage < STAGE_STARTED) return [`I can start this quest by talking to ${RED}Father Aereck</col> in the chapel in ${RED}Lumbridge</col>.`];
+    return JOURNAL_BY_STAGE[Math.min(stage, STAGE_COMPLETE)];
   }
 
   function reward(player) {
@@ -293,17 +305,31 @@ module.exports = function registerRestlessGhostQuest(api) {
     player.sendMessage("You open the coffin.");
     player.getMovementQueue().setBlockMovement(true);
     later(pending, 1, () => { player.performAnimation(new Animation(536)); player.getPacketSender().sendSoundEffect(54, 1, 0); });
-    later(pending, 2, () => { replaceObject(event.object, OPEN_COFFIN_ID); player.getPacketSender().sendSoundEffect(1743, 1, 0); });
+    // The second sound belongs to the rising ghost: a finished quest's coffin opens without it (3171 tick 389).
+    const rises = !quest.isComplete(player) && !ghostByPlayer.has(player);
+    later(pending, 2, () => { replaceObject(event.object, OPEN_COFFIN_ID); if (rises) player.getPacketSender().sendSoundEffect(GHOST_RISE_COFFIN_SOUND, 1, 0); });
     later(pending, 4, () => { opening.delete(player); player.getMovementQueue().setBlockMovement(false); if (player.isRegistered()) ensureGhost(player); });
   }
+  /**
+   * Search: with the skull it goes into the coffin, as both route captures finish the quest (105338
+   * tick 1570, 105419 tick 2632). Otherwise a game message until the ghost has told its story
+   * (105336 before the quest, 105338 tick 899 at stage 2), the Wiki transcript's box after that,
+   * and the complete skeleton once it rests (105338 tick 1625). Clicks during the opening do nothing,
+   * as live (105419: Search at tick 2477 inside the open from 2473 gets no answer).
+   */
   function searchOpenCoffin(event) {
-    if (!atCoffin(event)) return;
-    ensureGhost(event.player);
-    statement(event.player, quest.isComplete(event.player) ? "There's a nice and complete skeleton in here!" : "There's a skeleton without a skull in here.");
+    if (!atCoffin(event) || opening.has(event.player)) return;
+    const { player } = event;
+    if (quest.isComplete(player)) { statement(player, "There's a nice and complete skeleton in here!"); return; }
+    if (placeSkull(player)) return;
+    ensureGhost(player);
+    if (quest.getStage(player) >= STAGE_SPOKEN_GHOST) statement(player, "There's a skeleton without a skull in here.");
+    else player.sendMessage("You search the coffin and find some human remains.");
   }
   function closeCoffin(event) {
-    if (!atCoffin(event)) return;
+    if (!atCoffin(event) || opening.has(event.player)) return;
     event.player.sendMessage("You close the coffin.");
+    event.player.getPacketSender().sendSoundEffect(COFFIN_CLOSE_SOUND, 1, 0);
     replaceObject(event.object, ObjectIdentifiers.COFFIN_4);
   }
   function takeSkullFromAltar({ player }) {
@@ -317,7 +343,8 @@ module.exports = function registerRestlessGhostQuest(api) {
     player.getPacketSender().sendVarbit(SKULL_TAKEN_VARBIT, 1).sendVarbit(SKELETON_HIDDEN_VARBIT, 1).sendSoundEffect(1746, 1, 0);
     player.sendMessage("The skeleton in the corner suddenly comes to life!");
     if (skeleton) api.removeNpc(skeleton);
-    skeleton = api.spawnNpc({ id: NpcIdentifiers.SKELETON_16, x: 3120, y: 9569, z: 0, wanderRadius: 0 });
+    // It strolls a tile from its corner once it has lost the player (105338 ticks 1258-1329).
+    skeleton = api.spawnNpc({ id: NpcIdentifiers.SKELETON_16, x: 3120, y: 9569, z: 0, wanderRadius: 1 });
     if (!skeleton) return;
     const npc = skeleton;
     npc.__skipDefaultRespawn = true;
@@ -340,7 +367,8 @@ module.exports = function registerRestlessGhostQuest(api) {
       if (actor === this.owner) {
         scenes.delete(actor); TaskManager.cancelTasks(this);
         actor.getMovementQueue().setBlockMovement(false); actor.setUntargetable(false);
-        actor.getPacketSender().sendVarbit(6719, 0).sendVarbit(12393, 0).sendCameraUnlock(false).sendCameraReset().closeSubInterface((161 << 16) | 1);
+        setCutsceneInterface(actor, false);
+        actor.getPacketSender().sendVarbit(12393, 0).sendCameraUnlock(false).sendCameraReset().closeSubInterface((161 << 16) | 1);
       }
       super.postLeave(actor, logout);
     }
@@ -354,7 +382,9 @@ module.exports = function registerRestlessGhostQuest(api) {
   function releaseSpirit(player) {
     const scene = new ReleaseScene(player); scenes.set(player, scene);
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
-    player.getPacketSender().sendVarbit(6719, 2).sendVarbit(12393, 1);
+    // Menus hidden and side tabs closed for the scene, back as it ends (105419 ticks 2635 and 2654).
+    setCutsceneInterface(player, true);
+    player.getPacketSender().sendVarbit(12393, 1);
     for(let axis=0;axis<5;axis++)CameraShake.send(player.getPacketSender(), "atmospheric", axis,0,0,0);
     fade(player, true);
     player.moveTo(scene.sourceTile(3248, 3192)); scene.enter(player);
@@ -387,17 +417,22 @@ module.exports = function registerRestlessGhostQuest(api) {
   }
   function putSkullInCoffin(event) {
     if (event.itemId !== GHOSTS_SKULL_ID || !atCoffin(event)) return;
+    if (opening.has(event.player)) { event.handled = true; return; }
     if (event.objectId === ObjectIdentifiers.COFFIN_4) { statement(event.player, "Maybe I should open it first."); event.handled = true; return; }
     if (![OPEN_COFFIN_ID, ObjectIdentifiers.COFFIN_12, ObjectIdentifiers.COFFIN_13].includes(event.objectId)) return;
-    const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) !== STAGE_OBTAINED_SKULL || player.getAttribute(FINISH_ATTRIBUTE) || player.getInventory().getAmount(GHOSTS_SKULL_ID) <= 0) return;
+    placeSkull(event.player);
+  }
+  /** The skull goes into the open coffin and the release begins. False when this player has none to place. */
+  function placeSkull(player) {
+    if (quest.getStage(player) !== STAGE_OBTAINED_SKULL || player.getAttribute(FINISH_ATTRIBUTE) || player.getInventory().getAmount(GHOSTS_SKULL_ID) <= 0) return false;
     player.sendMessage("You put the skull in the coffin."); player.performAnimation(new Animation(832));
     player.getPacketSender().sendSoundEffect(1744, 1, 0);
     player.getInventory().deleteNumber(GHOSTS_SKULL_ID, 1);
     player.setAttribute(FINISH_ATTRIBUTE, 1);
     player.getPacketSender().sendConfig(VARP_RESTLESS_GHOST, STAGE_COMPLETE).sendVarbit(COFFIN_SKULL_VARBIT, 1);
     removeGhost(player); later(player, 1, () => { if (player.isRegistered()) releaseSpirit(player); });
+    return true;
   }
   function inspectSkull({ player }) { statement(player, "It's the skull of the ghost that is haunting Lumbridge graveyard. Maybe I should return this back to the ghost's coffin.", GHOSTS_SKULL_ID); return true; }
   function dropSkull(event) {
@@ -437,7 +472,8 @@ module.exports = function registerRestlessGhostQuest(api) {
     varpValue: (stage, player) => player.getAttribute(FINISH_ATTRIBUTE) ? STAGE_COMPLETE : stage,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: 1125, label: "Prayer" }],
     scrollItemId: GHOSTS_SKULL_ID,
-    otherRewards: ["Amulet of ghostspeak"],
+    otherRewards: ["A Ghostspeak Amulet"],
+    journalAsSent: true,
     buildJournal,
     onReward: reward,
   });

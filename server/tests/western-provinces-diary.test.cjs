@@ -104,12 +104,13 @@ test('travel credits the Gnome Stronghold spirit tree, the Feldip glider and the
   const who = player();
   fire('spirit-trees:travelled', { player: who, tree: 'Gnome Stronghold' });
   fire('gnome-gliders:arrived', { player: who, destination: { area: 'Feldip Hills' } });
-  fire('eagle-transport:arrived', { player: who, to: [2520, 9325, 0] });
+  // The flight's own payload: the eyrie it reached, wherever in it the landing tile is.
+  fire('eagle-transport:arrived', { player: who, eyrie: 'jungle', to: [2520, 9322, 0] });
   assert.deepEqual(tasks(), [T.spiritTree, T.feldipGlider, T.feldipEagle]);
   reset();
   fire('spirit-trees:travelled', { player: who, tree: 'Feldip Hills' });
   fire('gnome-gliders:arrived', { player: who, destination: { area: 'Ape Atoll' } });
-  fire('eagle-transport:arrived', { player: who, to: [2022, 4960, 3] });
+  fire('eagle-transport:arrived', { player: who, eyrie: 'peak', to: [2026, 4959, 3] });
   assert.deepEqual(tasks(), []);
 });
 

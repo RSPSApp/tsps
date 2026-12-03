@@ -319,6 +319,9 @@ function scatterAshes({ player, itemId, slot }) {
   core.Sounds.sendSound(player, new core.Sound(SCATTER_SOUND, 1, 0, 0));
   spam(player, "You scatter the ashes.");
   player.getSkillManager().addExperiences(core.Skill.PRAYER, ash.xp);
+  // "prayer:scattered" { player, itemId, region }: ashes scattered, and the map square it was in.
+  const at = player.getLocation();
+  api.emitCustomEvent("prayer:scattered", { player, itemId, region: ((at.getX() >> 6) << 8) | (at.getY() >> 6) });
   player.getClickDelay().reset();
   return true;
 }

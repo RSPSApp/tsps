@@ -78,6 +78,8 @@ module.exports = function attachEaglesPeakGold(api, ep) {
     { bit: 256, home: [1971, 4890], far: [1967, 4890], face: 1, wing: null, cycles: 120 },
   ]);
   const BOUNCE_CYCLES = 45;
+  /** Every flight's takeoff spotanim on the bird's tile starts 20 cycles in (t1526, t1542, t1621, t1627). */
+  const TAKEOFF_DELAY = 20;
   const CAMERAS = Object.freeze({
     north: { move: [1947, 4909, 1025], look: [1940, 4914, 100] },
     west: { move: [1949, 4894, 1025], look: [1943, 4900, 125] },
@@ -268,6 +270,11 @@ module.exports = function attachEaglesPeakGold(api, ep) {
     const to = flightTile(scene, far ? bird.far : bird.home, bird.face);
     const sender = player.getPacketSender();
     sender.sendProjectile(from, to, 0, 60 + bird.cycles - 60, far ? SPOT.OUT : SPOT.BACK, 0, 0, null, 60, 0, 0);
+    // The takeoff on the bird's own tile (t1526, t1627): it covers the gap between the loc going, a tick on, and
+    // the projectile setting off at cycle 60, so the bird never vanishes before it moves.
+    const takeoff = new Graphic(SPOT.LAND[bird.face]);
+    takeoff.delay = TAKEOFF_DELAY;
+    sender.sendGraphic(takeoff, from);
     const land = new Graphic(SPOT.LAND[bird.face]);
     land.delay = bird.cycles;
     sender.sendGraphic(land, to);
@@ -286,7 +293,7 @@ module.exports = function attachEaglesPeakGold(api, ep) {
     sender.sendProjectile(home, turn, 0, 60 + BOUNCE_CYCLES, SPOT.OUT, 0, 0, null, 60, 0, 0);
     sender.sendProjectile(turn, home, 0, 60 + BOUNCE_CYCLES * 2, SPOT.BACK, 0, 0, null, 60 + BOUNCE_CYCLES, 0, 0);
     const start = new Graphic(SPOT.LAND[bird.face]);
-    start.delay = 20;
+    start.delay = TAKEOFF_DELAY;
     sender.sendGraphic(start, home);
     const back = new Graphic(SPOT.LAND[bird.face]);
     back.delay = 60 + BOUNCE_CYCLES * 2;

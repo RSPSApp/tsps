@@ -59,7 +59,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
   if (hands !== -1) equipment[Equipment.HANDS_SLOT] = { getId: () => hands };
   if (cape !== -1) equipment[Equipment.CAPE_SLOT] = { getId: () => cape };
   const p = {
-    messages: [], spam: [], xp: 0, varbits: new Map(), dialogues: 0, statement: null, sounds: [], menu: null, inventory,
+    messages: [], spam: [], xp: 0, varbits: new Map(), dialogues: 0, statement: null, sounds: [], menu: null, inventory, locAnims: [],
     index: ++playerIndex, location: new Location(1940, 4960, 0), runEnergy: 10000, moving: false,
     getIndex: () => p.index,
     getLocation: () => p.location,
@@ -104,6 +104,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
           if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
           if (name === "sendCreationMenu") p.menu = args[0];
           if (name === "sendSound") p.sounds.push(args[0]);
+          if (name === "sendObjectAnimation") p.locAnims.push(args);
           if (name === "sendTypedMessage") p.spam.push(args[1]);
           return sender;
         };
@@ -552,6 +553,20 @@ test("helpers with no hot bars can cool another player's bars, using one bucket"
   const nobody = player({ items: { [ItemIds.BUCKET_OF_WATER]: 1 } });
   coolWithWater({ player: nobody, objectId: 9092, itemId: ItemIds.BUCKET_OF_WATER });
   assert.equal(nobody.inventory.get(ItemIds.BUCKET_OF_WATER), 1);
+});
+
+test("entering animates the three belt pieces and all five gears, as captured", () => {
+  Machinery._test.startup();
+  const p = player();
+  BlastFurnace._test.enterRoom({ player: p });
+  const sent = p.locAnims.map(([object, animation]) =>
+    `${object.getLocation().getX()},${object.getLocation().getY()}:${animation.getId()}`);
+  // rsprox 105653 tick 516: 2435 on the belt, 2436 on the drive belts, cogs and gear box.
+  assert.deepEqual(sent.sort(), [
+    "1943,4965:2435", "1943,4966:2435", "1943,4967:2435",
+    "1944,4965:2436", "1944,4967:2436", "1945,4965:2436", "1945,4966:2436", "1945,4967:2436",
+  ]);
+  BlastFurnace._test.leaveRoom({ player: p });
 });
 
 test("overheating breaks parts without damage; hammer repairs award XP only once", (t) => {

@@ -13,7 +13,7 @@
     "kalphite-queen": { "item": "DESERT_ECHO_ORB", "rate": 30, "npcs": ["Kalphite Queen"], "title": "Fight the Echo of the Kalphite Queen?", "titleOurs": true },
     "dagannoth-kings": { "item": "FREMENNIK_ECHO_ORB", "rate": 30, "npcs": ["Dagannoth Rex", "Dagannoth Prime", "Dagannoth Supreme"], "title": "Fight the Echo of the Dagannoth Kings?", "titleOurs": true },
     "thermonuclear-smoke-devil": { "item": "KANDARIN_ECHO_ORB", "rate": 50, "npcs": ["Thermonuclear smoke devil"], "title": "Fight the Echo of the Thermonuclear Smoke Devil?" },
-    "grotesque-guardians": { "item": "MORYTANIA_ECHO_ORB", "rate": 30, "npcs": ["Dusk"], "title": "Fight the Echo of the Grotesque Guardians?", "titleOurs": true },
+    "grotesque-guardians": { "item": "MORYTANIA_ECHO_ORB", "rate": 30, "npcs": ["Dusk"], "title": "Fight the Echo of Grotesque Guardians?" },
     "corrupted-hunllef": { "item": "TIRANNWN_ECHO_ORB", "rate": 15, "sources": ["Corrupted Hunllef"], "title": "Fight the Echo of the Hunllef?" },
     "king-black-dragon": { "item": "WILDERNESS_ECHO_ORB", "rate": 30, "npcs": ["King Black Dragon"], "title": "Fight the Echo of the King Black Dragon?", "titleOurs": true },
     "hespori": { "item": "KOUREND_ECHO_ORB", "rate": 1, "npcIds": ["HESPORI"], "title": "Fight the Echo of Hespori?", "titleOurs": true },

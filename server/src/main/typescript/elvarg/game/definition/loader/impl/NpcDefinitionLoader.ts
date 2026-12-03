@@ -55,7 +55,7 @@ type CombatStats = {
 
 type CombatAnimation = {
     anims?: { spawn?: number | null; attack?: number; block?: number; death?: number };
-    sounds?: { death?: number };
+    sounds?: { death?: number; hit?: number };
     projectile?: number;
     /** The spotanim the npc plays on its own tick when it fires a ranged shot (an arrow drawn on a bow). */
     launchGraphic?: number;
@@ -77,14 +77,16 @@ const VARIANT_WORDS = new Set(["special", "spec", "cutscene", "loop", "reverse",
 /** Family names too broad to pick from: every human NPC shares `human_ready`, and the defaults are human. */
 const BROAD_FAMILIES = new Set(["human"]);
 
-let animationFamilies: Map<string, { id: number; words: string[]; role: CombatAnimationRole }[]> | null = null;
+let animationFamilies: Map<string, { id: number; name: string; words: string[]; role: CombatAnimationRole }[]> | null = null;
 
 /**
  * Each role's animation for an NPC that nothing else covers, from the family its stand animation
  * names: `npc_kraken01_idle01` gives `npc_kraken01_melee01` and `npc_kraken01_death01`,
- * `zombie_update_ready_weapon` gives `zombie_update_attack_weapon`. A role takes the family
- * animation with the fewest extra words, so a weapon or phase variant may differ from live; an
- * animation of the right creature still beats the human default.
+ * `zombie_update_ready_weapon` gives `zombie_update_attack_weapon`. A role first takes an
+ * animation numbered like the stand's family words, since the number can be another model
+ * (`npc_custodian_stalker04` does not move like `stalker02`), then the one with the fewest extra
+ * words, so a weapon variant may differ from live; an animation of the right creature still beats
+ * the human default.
  */
 function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims"]> {
     const standName = standAnimation >= 0 ? CacheDefinitions.getSeqName(standAnimation) : null;
@@ -98,20 +100,27 @@ function familyRoles(standAnimation: number): NonNullable<CombatAnimation["anims
             if (!role) continue;
             const words = animationWords(name);
             const members = animationFamilies.get(words[0]) ?? [];
-            members.push({ id, words, role });
+            members.push({ id, name, words, role });
             animationFamilies.set(words[0], members);
         }
     }
-    const best: Partial<Record<CombatAnimationRole, { id: number; extra: number }>> = {};
-    for (const { id, words, role } of animationFamilies.get(family[0]) ?? []) {
+    const numbered = standName.split("_").filter((word) => /\D\d+$/.test(word) && family.includes(word.replace(/\d+$/, "")));
+    const best: Partial<Record<CombatAnimationRole, { id: number; own: number; extra: number }>> = {};
+    for (const { id, name, words, role } of animationFamilies.get(family[0]) ?? []) {
         if (!family.every((word) => words.includes(word))) continue;
         const extra = words.length - family.length + (words.some((word) => VARIANT_WORDS.has(word)) ? 3 : 0);
+        if (extra > 2) continue;
+        const raw = name.split("_");
+        const own = numbered.filter((word) => raw.includes(word)).length;
         const current = best[role];
-        if (!current || extra < current.extra || (extra === current.extra && id < current.id)) best[role] = { id, extra };
+        if (!current || own > current.own
+            || (own === current.own && (extra < current.extra || (extra === current.extra && id < current.id)))) {
+            best[role] = { id, own, extra };
+        }
     }
     const roles: NonNullable<CombatAnimation["anims"]> = {};
     for (const role of ["attack", "block", "death"] as const) {
-        if (best[role] && best[role]!.extra <= 2) roles[role] = best[role]!.id;
+        if (best[role]) roles[role] = best[role]!.id;
     }
     return roles;
 }
@@ -571,6 +580,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     deathAnim: animation.anims?.death ?? definition.getDeathAnim(),
                     spawnAnim: animation.anims?.spawn ?? definition.getSpawnAnim(),
                     deathSound: animation.sounds?.death ?? definition.getDeathSound(),
+                    hitSound: animation.sounds?.hit ?? definition.getHitSound(),
                 });
             }
             // A hand-set deathTicks wins, then this NPC's captured timing, then the timing every

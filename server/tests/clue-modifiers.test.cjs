@@ -72,6 +72,7 @@ function level(player, skill, value) {
   s.setExperience(skill, SkillManager.getExperienceForLevel(value));
   s.setMaxLevel(skill, value); s.setCurrentLevel(skill, value, true);
 }
+const TIERS = ["BEGINNER","EASY","MEDIUM","HARD","ELITE"];
 function boxes(player, eligible) {
   const bank = player.getBank(0); bank.resetItems();
   for (const tier of ["BEGINNER","EASY","MEDIUM","HARD","ELITE"]) {
@@ -226,7 +227,7 @@ test("native Aerial bottles apply matching Combat Achievement reward", async t =
     Math.random=()=>{
       const stack=new Error().stack;
       if (stack.includes("rollClueBottles")) {ordinary++;return 0;}
-      if (/\bat roll \([^\n]*Context\.Hunter\.js:\d+:\d+\)/.test(stack) && stack.includes("Aerial.Hunter")) return rolls++ === 2 ? draw : 0.25;
+      if (/\bat roll \([^\n]*Context\.Hunter\.js:\d+:\d+\)/.test(stack) && stack.includes("Aerial.Hunter")) return rolls++ === 2 + TIERS.indexOf(tier) ? draw : 0.25;
       if (stack.includes("Aerial.Hunter")) return 0.25;
       return priorRandom();
     };
@@ -241,7 +242,7 @@ test("native Aerial bottles apply matching Combat Achievement reward", async t =
       assert.ok(player.getSkillManager().getExperience(core.Skill.FISHING)>fishing);
       assert.ok(player.getSkillManager().getExperience(core.Skill.HUNTER)>hunter);
       assert.equal(player.getSkillManager().getCurrentLevel(core.Skill.FISHING),43);
-      assert.equal(ordinary,0,"no ordinary Fishing bottle producer"); assert.equal(rolls,3,"two fish-selection and one eligible clue roll");
+      assert.equal(ordinary,0,"no ordinary Fishing bottle producer"); assert.equal(rolls,2 + TIERS.length,"two fish-selection rolls, then a roll for every tier (7dac4a276: a clue the player cannot take is warned about, not skipped)");
       return inventory.getAmount(I[`SCROLL_BOX_${tier}_`]);
     } finally {Math.random=priorRandom;}
   }

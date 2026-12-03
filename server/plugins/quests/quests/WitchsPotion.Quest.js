@@ -1,7 +1,7 @@
 /** Witch's Potion. Capture evidence: docs/f2p-coastal-parity.md. */
 module.exports = function registerWitchsPotionQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, startDialogue, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const VARP_WITCHS_POTION = 67;
   const STAGE_STARTED = 1;
@@ -20,6 +20,8 @@ module.exports = function registerWitchsPotionQuest(api) {
   const VARIANT_BEFORE_DRINKING =
     "acquiring-the-items-talking-to-hetty-again-before-drinking-from-the-cauldron";
   const VARIANT_COMPLETE = "standard-dialogue-after-completing-witch-s-potion";
+  const VARIANT_DRINKING = "acquiring-the-items-drinking-from-the-cauldron";
+  const VARIANT_NOT_DRINKING = "starting-off-attempting-to-drink-from-the-cauldron";
 
   const CONDITION_PREFIX = "if the player only has";
   const RAT_TAIL_KEYWORDS = ["rat's tail", "rats tail"];
@@ -27,11 +29,41 @@ module.exports = function registerWitchsPotionQuest(api) {
   const ONION_KEYWORDS = ["onion"];
   const EYE_OF_NEWT_KEYWORDS = ["eye of newt"];
 
+  // In the journal's order, with its lines as live sends them (RSProx 20260815T221841-59bcb26 and 20261014T020026-df49f48).
   const REQUIRED_ITEMS = [
-    { itemId: ItemIdentifiers.EYE_OF_NEWT, label: "An eye of newt" },
-    { itemId: ItemIdentifiers.RATS_TAIL, label: "A rat's tail" },
-    { itemId: ItemIdentifiers.ONION, label: "An onion" },
-    { itemId: ItemIdentifiers.BURNT_MEAT, label: "A piece of burnt meat" },
+    {
+      itemId: ItemIdentifiers.ONION,
+      held: "<str>I have an onion with me",
+      missing: ["<col=800000>An onion<col=000080>, I could probably find one at a farm."],
+    },
+    {
+      itemId: ItemIdentifiers.RATS_TAIL,
+      held: "<str>I have a rat's tail with me.",
+      missing: ["<col=800000>A rat's tail<col=000080>, I could get one from a small rat."],
+    },
+    {
+      itemId: ItemIdentifiers.BURNT_MEAT,
+      held: "<str>I have a piece of burnt meat with me.",
+      missing: [
+        "<col=800000>A piece of burnt meat<col=000080>, I could thoroughly cook a piece of raw",
+        "<col=000080>beef.",
+      ],
+    },
+    {
+      itemId: ItemIdentifiers.EYE_OF_NEWT,
+      held: "<str>I have an eye of newt with me.",
+      missing: [
+        "<col=800000>An eye of newt<col=000080>, maybe the <col=800000>Magic shop<col=000080> in <col=800000>Port Sarim<col=000080> would sell",
+        "<col=000080>me this?",
+      ],
+    },
+  ];
+
+  // Once the ingredients are handed over, the journal keeps only this summary of the request.
+  const JOURNAL_HANDED_IN = [
+    "<str>I brought her an onion, a rat's tail, a piece of burnt meat and",
+    "<str>an eye of newt which she used to make a potion.",
+    "",
   ];
 
   /** Item keywords as they appear in the wiki condition prose. */
@@ -84,32 +116,32 @@ module.exports = function registerWitchsPotionQuest(api) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
       return [
-        "<str>I brought Hetty an onion, a rat's tail,</str>",
-        "<str>a piece of burnt meat and an eye of newt.</str>",
-        "<str>I drank from her cauldron and my magic power increased.</str>",
+        ...JOURNAL_HANDED_IN,
+        "<str>I drank from the cauldron and my magic power increased!",
         "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
+        "<col=ff0000>QUEST COMPLETE!",
       ];
     }
     if (stage >= STAGE_INGREDIENTS_GIVEN) {
       return [
-        "<str>I brought Hetty all the ingredients for her potion.</str>",
-        "",
-        "I should <col=800000>drink from the cauldron</col> and improve my magic.",
+        ...JOURNAL_HANDED_IN,
+        "<col=000080>I should drink from the <col=800000>cauldron<col=000080> and improve my magic!",
       ];
     }
     if (stage >= STAGE_STARTED) {
       const lines = [
-        "<str>I spoke to Hetty in Rimmington.</str>",
-        "She can increase my magic power if I bring:",
+        "<str>I spoke to Hetty in her house at Rimmington. Hetty told me she",
+        "<str>could increase my magic power if I can bring her certain",
+        "<str>ingredients for a potion.",
         "",
+        "<col=000080>Hetty needs me to bring her the following:",
       ];
       for (const requirement of REQUIRED_ITEMS) {
-        lines.push(
-          hasItem(player, requirement.itemId)
-            ? `<str>${requirement.label}</str>`
-            : requirement.label
-        );
+        if (hasItem(player, requirement.itemId)) lines.push(requirement.held);
+        else lines.push(...requirement.missing);
+      }
+      if (hasAllIngredients(player)) {
+        lines.push("<col=000080>I should take these ingredients to <col=800000>Hetty<col=000080>.");
       }
       return lines;
     }
@@ -176,13 +208,13 @@ module.exports = function registerWitchsPotionQuest(api) {
     event.box = { statement: true };
   }
 
-  // Rat's tail drops from rats while the quest is in progress and none is carried.
+  // Rats drop a tail on every kill while the quest is in progress, even when one is already
+  // carried (RSProx 20261014T020026-df49f48 ticks 680-682).
   function handleRatDeath({ killer, npc, npcId }) {
     if (!killer || typeof killer.getInventory !== "function") return;
     if (!RAT_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(killer);
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
-    if (hasItem(killer, ItemIdentifiers.RATS_TAIL)) return;
     pluginApi
       .getItemOnGroundManager()
       .registerLocation(killer, new Item(ItemIdentifiers.RATS_TAIL, 1), npc.getLocation());
@@ -214,13 +246,8 @@ module.exports = function registerWitchsPotionQuest(api) {
   }
 
   function handleCauldronClick({ player }) {
-    if (quest.getStage(player) === STAGE_INGREDIENTS_GIVEN) {
-      startTranscript(api, player, NpcIdentifiers.HETTY, PAGE_WITCHS_POTION, "acquiring-the-items-drinking-from-the-cauldron");
-      return;
-    }
-    startDialogue(api, player, { npcId: NpcIdentifiers.HETTY }, [
-      { player: ["As nice as that looks, I think I'll give it a miss for now."] },
-    ]);
+    const variant = quest.getStage(player) === STAGE_INGREDIENTS_GIVEN ? VARIANT_DRINKING : VARIANT_NOT_DRINKING;
+    startTranscript(api, player, NpcIdentifiers.HETTY, PAGE_WITCHS_POTION, variant);
   }
 
   pluginApi = api;
@@ -235,6 +262,7 @@ module.exports = function registerWitchsPotionQuest(api) {
     xpRewards: [{ skillId: Skill.MAGIC.getIndex(), amount: 325, label: "Magic" }],
     scrollItemId: ItemIdentifiers.EYE_OF_NEWT,
     buildJournal,
+    journalAsSent: true,
     onReward: reward,
   });
 

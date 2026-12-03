@@ -4,6 +4,7 @@ import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
 import { EffectSpells } from "../../../game/content/combat/magic/EffectSpells";
 import { Spell } from "../../../game/content/combat/magic/Spell";
 import { NpcInteractionManager } from "../../../game/entity/impl/npc/NpcInteractionManager";
+import { NPC } from "../../../game/entity/impl/npc/NPC";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { Combat } from "../../../game/content/combat/Combat";
 import { NpcDefinition } from "../../../game/definition/NpcDefinition";
@@ -84,7 +85,7 @@ export class NPCOptionPacketListener {
       // OSRS NPCs only turn to a player they are talking to (chatnpc sets playerface) or
       // fighting (retaliation, see combat:no-retaliate). An op on its own - Trade, Pickpocket,
       // burning a barricade - leaves them facing the way they were.
-      if (player.getDialogueManager().isActive()) {
+      if (player.getDialogueManager().isActive() && !npc.hasFlag?.(NPC.IGNORES_CONVERSATION_FLAG)) {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }

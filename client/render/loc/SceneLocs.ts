@@ -229,6 +229,30 @@ export function createSceneLocEntity(
     };
 }
 
+/**
+ * The parts of a bridge-demoted tile that its replica does not hold, which were added after the
+ * bridge was linked (LOC_ADD_CHANGE). Replica locs are copies, so they match by tag; walls and
+ * decorations are the same objects.
+ */
+function addedSinceBridgeLink(tile: SceneTile, replica: SceneTile): SceneTile | undefined {
+    const locs = tile.locs.filter((loc) => !replica.locs.some((mapLoc) => mapLoc.tag === loc.tag));
+    const floorDecoration =
+        tile.floorDecoration !== replica.floorDecoration ? tile.floorDecoration : undefined;
+    const wall = tile.wall !== replica.wall ? tile.wall : undefined;
+    const wallDecoration =
+        tile.wallDecoration !== replica.wallDecoration ? tile.wallDecoration : undefined;
+    if (!locs.length && !floorDecoration && !wall && !wallDecoration) return undefined;
+
+    const added = new SceneTile(tile.level, tile.x, tile.y);
+    added.originalLevel = tile.originalLevel;
+    added.minLevel = tile.minLevel;
+    added.locs = locs;
+    added.floorDecoration = floorDecoration;
+    added.wall = wall;
+    added.wallDecoration = wallDecoration;
+    return added;
+}
+
 export function getSceneLocs(
     locTypeLoader: LocTypeLoader,
     scene: Scene,
@@ -259,9 +283,12 @@ export function getSceneLocs(
             }
         } else {
             const demoted = originalLevel > tileLevel;
-            const hasReplicaAtOriginal = scene.getBridgeReplicaTile(originalLevel, tileX, tileY);
-            if (demoted && originalLevel >= 2 && roofVisible && hasReplicaAtOriginal) {
-                return;
+            const replica = scene.getBridgeReplicaTile(originalLevel, tileX, tileY);
+            if (demoted && originalLevel >= 2 && roofVisible && replica) {
+                // The replica draws the map's own contents; only later additions are drawn here.
+                const added = addedSinceBridgeLink(tile, replica);
+                if (!added) return;
+                tile = added;
             }
         }
 

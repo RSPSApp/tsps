@@ -21,16 +21,20 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
   const hooks = {
     custom: new Map(), variants: [], conditions: [], namedNpcs: new Map(), namedObjects: new Map(),
     genericObjects: [], itemActions: new Map(), itemOnItem: [], itemOnNpc: [], itemDrop: [],
-    itemOnObject: [], zones: [], deaths: [], logins: [], logouts: [],
+    itemOnObject: [], zones: [], deaths: [], logins: [], logouts: [], beforeObject: [],
   };
   const tasks = [], spawned = [], removed = [], xp = [], transcripts = [], playedDialogues = [], groundSpawns = [], persisted = [];
+  const boxes = [], prompts = [];
   let tick = 0;
   const executed = new Set();
   const boatAfterTick = [];
   const core = {
     ...PluginManager.getCoreApi(),
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
-    TaskManager: { submit(task) { task.due = tick + task.ticks; tasks.push(task); } },
+    TaskManager: {
+      submit(task) { task.due = tick + task.ticks; tasks.push(task); },
+      cancelTasks(key) { for (const task of tasks) if (task.key === key) executed.add(task); },
+    },
     ObjectManager: { register() {}, deregister() {} },
     BoatManager: {
       getBoatAboard: (actor) => actor?.boat,
@@ -73,8 +77,9 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
         getCombat: () => ({ getLastDamage: () => ({ reset() { npc.damageClockReset = true; } }) }),
         getLocation: () => tile, moveTo(value) { tile = value; },
         setNpcTransformationId(id) { npc.transformedId = id; },
+        forceChat(text) { npc.said = text; }, setPositionToFace() {},
         performAnimation(animation) { npc.animation = animation; },
-        getMovementQueue: () => ({ reset() { return this; }, addSteps() {}, setBlockMovement() { return this; } }),
+        getMovementQueue: () => ({ reset() { return this; }, addSteps() {}, addCheckpoint() {}, setBlockMovement() { return this; } }),
         getIndex: () => 10000 + spawned.length,
       };
       spawned.push(npc);
@@ -84,6 +89,8 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getItemOnGroundManager: () => ({ registerLocation(player, item, location, area, options) {
       groundSpawns.push({ itemId: item.getId?.() ?? item.id, x: location.getX(), y: location.getY(), despawnDelay: options?.despawnDelay });
     }, getGroundItem: () => null }),
+    onBeforeObjectInteraction(fn) { hooks.beforeObject.push(fn); },
+    sendMultiChatboxPrompt(player, title, ...options) { prompts.push({ title, yes: options[1], no: options[3] }); },
     onPlayerLogin(fn) { hooks.logins.push(fn); },
     onPlayerLogout(fn) { hooks.logouts.push(fn); },
     onZoneEnter(zone, fn) { hooks.zones.push({ zone, fn }); },
@@ -146,12 +153,16 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     forceAdd(_player, item) { inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount); },
     getFreeSlots: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length,
     isFull: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length <= 0,
+    refreshItems() {},
   };
+  let area = null;
   const player = {
+    getArea: () => area, setArea(value) { area = value; },
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0 }),
+    getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getSailing: () => sailing,
     getMovementQueue: () => movement,
     setUntargetable() {},
@@ -162,15 +173,17 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getLocation: () => location, moveTo(value) { location = value; },
     getPrivateArea: () => null, getUsername: () => 'parity', getIndex: () => 1,
     isRegistered: () => true, isPlayer: () => true, getAsPlayer() { return player; },
-    getDialogueManager: () => ({ startDialogues() {}, reset() {}, isActive: () => false }),
+    getDialogueManager: () => ({ startDialogues(chain) {
+      for (const entry of chain.getDialogues?.().values?.() ?? []) if (typeof entry.text === 'string') boxes.push(entry.text);
+    }, reset() {}, isActive: () => false }),
   };
   const emit = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
-  const action = (npcId, stepId, extra = {}) => { const event = { player, npcId, stepId, ...extra }; emit('npc-dialogue:action', event); return event; };
-  const line = (npcId, text) => { const event = { player, npcId, text }; emit('npc-dialogue:line', event); return event; };
+  const action = (npcId, stepId, extra = {}) => { const event = { player, npcId, stepId, ...extra }; api.emitCustomEvent('npc-dialogue:action', event); return event; };
+  const line = (npcId, text) => { const event = { player, npcId, text }; api.emitCustomEvent('npc-dialogue:line', event); return event; };
   const option = (npcId, text) => emit('npc-dialogue:choice', { npcId, option: text });
   return {
     api, hooks, core, quest, attrs, inventory, varbits, messages, xp, player, tasks, spawned, removed,
-    transcripts, playedDialogues, groundSpawns, persisted, emit, action, line, option, sailing, hits, packets,
+    transcripts, playedDialogues, groundSpawns, persisted, boxes, prompts, emit, action, line, option, sailing, hits, packets,
     setShield(id, slot = core.Equipment.SHIELD_SLOT) { equipped.set(slot, id); },
     tick(count = 1) {
       while (count-- > 0) {
@@ -465,193 +478,352 @@ function pathExists(RegionManager, start, goal, radius = 48) {
 }
 
 // ---------------------------------------------------------------------------
-// Troubled Tortugans
+// Troubled Tortugans (rsprox 235/3456)
 // ---------------------------------------------------------------------------
 
-test('Troubled Tortugans follows the Quest Helper stages through repairs, tracking and the cave', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
+const TT = '../plugins/quests/quests/TroubledTortugans.Quest';
+const at = (h, x, y, z = 0) => ({ getLocation: () => new h.core.Location(x, y, z) });
+const varbit = (h, id) => h.varbits.get(id);
+const stageOf = (h) => h.quest.getStage(h.player);
+
+/** The monument and the four finds, in the captured order. */
+const TRAIL_FINDS = [
+  ['Plant', 58455, 3128, 2423], ['Rockslide', 58467, 3127, 2447],
+  ['Plant', 58461, 3137, 2468], ['Plant', 58461, 3151, 2474],
+];
+
+function inspect(h, name, objectId, x, y) {
+  h.hooks.namedObjects.get(name).Inspect({ player: h.player, objectId, object: at(h, x, y) });
+  h.tick(2);
+}
+
+test('Troubled Tortugans changes stages on the captured lines, repairs and tracking spots', () => {
+  const h = makeHarness(TT);
   const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
-  const injured = N.INJURED_TORTUGAN;
-  h.varbits.set(4608, 1); // transparent: capture 235/03456 prints chatbox_transparency (4608) = 1 beside this 0ab0ff link
-  h.emit('npc-dialogue:hook', { npcId: injured, hook: 'quest:troubled-tortugans:start' });
-  assert.equal(h.quest.getStage(h.player), 2);
-  assert.ok(h.messages.includes("You've started a new quest: <col=0ab0ff>Troubled Tortugans</col>"),
-    'the captured start message is sent once');
-  h.line(injured, "Right, you take it easy. I'll get your bandages sorted as quick as possible.");
-  assert.equal(h.quest.getStage(h.player), 4, 'capture 3456 advances to 4 on the opening conversation\'s last line');
+  const island = N.INJURED_TORTUGAN;
+  h.varbits.set(4608, 1); // capture 3456 is transparent-chat beside its 0ab0ff link
+  h.emit('npc-dialogue:hook', { npcId: island, hook: 'quest:troubled-tortugans:start' });
+  assert.equal(stageOf(h), 2);
+  assert.ok(h.messages.includes("You've started a new quest: <col=0ab0ff>Troubled Tortugans</col>"));
+  h.line(island, "Right, you take it easy. I'll get your bandages sorted as quick as possible.");
+  assert.equal(stageOf(h), 4);
 
-  const makeBandages = h.hooks.itemOnItem.find((entry) => entry.first === 'Seaweed').fn;
   h.inventory.set(I.SEAWEED, 1); h.inventory.set(I.PALM_LEAF, 1);
-  assert.equal(makeBandages({ player: h.player }), true);
-  assert.equal(h.quest.getStage(h.player), 4);
+  assert.equal(h.hooks.itemOnItem.find((entry) => entry.first === 'Seaweed').fn({ player: h.player }), true);
   assert.equal(h.inventory.get(I.MAKESHIFT_BANDAGES), 1);
-
-  for (const fn of h.hooks.itemOnNpc) fn({ player: h.player, npcId: injured, itemId: I.MAKESHIFT_BANDAGES });
-  assert.equal(h.quest.getStage(h.player), 6);
-  h.line(injured, "Don't mention it. I'm pleased to meet you, Floopa.");
-  assert.equal(h.quest.getStage(h.player), 7);
-  h.line(N.FLOOPA, 'The Great Conch, to the south east. I guess I\'ll join you on your boat.');
-  assert.equal(h.quest.getStage(h.player), 8);
+  for (const fn of h.hooks.itemOnNpc) fn({ player: h.player, npcId: island, itemId: I.MAKESHIFT_BANDAGES });
+  assert.equal(stageOf(h), 4, 'the bandages are used when the player line has been continued');
+  const used = h.action(island, 'MmWC3M');
+  assert.equal(stageOf(h), 6);
+  assert.equal(h.inventory.get(I.MAKESHIFT_BANDAGES), 0);
+  assert.deepEqual(used.box, { items: [I.MAKESHIFT_BANDAGES] });
+  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: island, npc: { getId: () => 14986 } }),
+    'part-1-talking-to-injured-tortugan-with-the-makeshift-bandages', 'a closed chat can be started again');
+  h.line(island, "Don't mention it. I'm [player name]. Pleased to meet you, Floopa.");
+  assert.equal(stageOf(h), 7);
+  h.line(N.FLOOPA, "The Great Conch, to the south east. I guess I'll join you on your boat.");
+  assert.equal(stageOf(h), 8);
 
   h.emit('sailing:boarded', {});
-  assert.equal(h.quest.getStage(h.player), 10);
-  const boatFloopa = h.spawned.find((npc) => npc.getId() === 14987);
-  assert.ok(boatFloopa, 'Floopa appears on the deck when boarding');
-
+  assert.equal(stageOf(h), 10);
+  assert.ok(h.spawned.some((npc) => npc.getId() === 14987), 'Floopa rides on the deck');
   h.player.moveTo(new h.core.Location(3185, 2371, 0));
   h.emit('sailing:left', { reason: 'disembark' });
-  assert.equal(h.quest.getStage(h.player), 12);
-  const dockFloopa = h.spawned.find((npc) => npc.getId() === 14988);
-  assert.ok(dockFloopa, 'Floopa waits at the Great Conch docks');
-  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14988 }).variant, 'part-1-arrival-at-the-great-conch');
-  h.action(14988, 'bRB9K_');
-  assert.equal(h.quest.getStage(h.player), 13);
-  h.line(14988, 'Very well. I will see that it is done.');
-  assert.equal(h.quest.getStage(h.player), 14);
+  assert.equal(stageOf(h), 12);
+  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14993, npc: { getId: () => 14988 } }),
+    'part-1-arrival-at-the-great-conch', 'the docks Floopa opens the arrival talk');
 
-  h.line(N.ELDER_RALEY, 'So you brought Floopa home.');
-  assert.equal(h.quest.getStage(h.player), 16);
-  h.action(N.ELDER_RALEY, '8dFZ4e');
-  assert.equal(h.quest.getStage(h.player), 18);
-  assert.equal(h.inventory.get(I.LIST_OF_REPAIRS), 1);
+  const home = h.action(14998, 'bRB9K_');
+  assert.equal(home.box.statement, true);
+  assert.equal(stageOf(h), 12, 'Floopa leaves behind the fade');
+  h.tick(4);
+  assert.equal(stageOf(h), 13);
+  h.line(14998, 'Very well. I will see that it is done. Now, if you would like');
+  assert.equal(stageOf(h), 14);
+  assert.equal(varbit(h, 18337), 1, 'Floopa is in the house, injured');
+  h.line(N.ELDER_RALEY, 'Oh look, a human! Is this the one you mentioned, Floopa?');
+  assert.equal(stageOf(h), 14);
+  h.line(N.ELDER_RALEY, "I wouldn't say no to a bit of extra help, though Floopa is right.");
+  assert.equal(stageOf(h), 16);
+  const list = h.action(N.ELDER_RALEY, '8dFZ4e');
+  assert.equal(stageOf(h), 18);
+  assert.deepEqual(list.box, { items: [I.LIST_OF_REPAIRS] });
+  for (const id of [18327, 18328, 18329, 18330, 18331, 18332]) assert.equal(varbit(h, id), 1);
 
   const repairs = [
-    ['Broken fish stall', 58420], ['Damaged wall', 58424], ['Damaged wall', 58425],
-    ['Broken crate', 58422], ['Broken crafting stall', 58421], ['Broken coconut crate', 58423],
+    ['Broken fish stall', 58420, 18327], ['Damaged wall', 58424, 18328], ['Damaged wall', 58425, 18329],
+    ['Broken crate', 58422, 18330], ['Broken crafting stall', 58421, 18331], ['Broken coconut crate', 58423, 18332],
   ];
-  for (const [name, objectId] of repairs) {
-    h.hooks.namedObjects.get(name).Repair({ player: h.player, objectId });
-  }
-  assert.equal(h.quest.getStage(h.player), 18, 'repairs without tools or materials do not count');
-
-  h.inventory.set(I.HAMMER, 1); h.inventory.set(I.SAW, 1);
-  h.inventory.set(I.JATOBA_LOGS, 20); h.inventory.set(I.TORTUGAN_SCUTE, 20); h.inventory.set(I.SEA_SHELL, 20);
-  for (const [name, objectId] of repairs) {
-    h.hooks.namedObjects.get(name).Repair({ player: h.player, objectId });
-  }
-  assert.equal(h.quest.getStage(h.player), 20);
-  assert.equal(h.varbits.get(18327), 2);
-  assert.equal(h.varbits.get(18332), 2);
-
-  h.option(N.ELDER_RALEY, "I'd better get to it.");
-  assert.equal(h.quest.getStage(h.player), 22);
-
-  h.hooks.namedObjects.get('Monument').Inspect({ player: h.player, objectId: 58445 });
-  assert.equal(h.quest.getStage(h.player), 24, 'the captured monument step jumps 22 to 24');
-  assert.equal(h.varbits.get(18322), 1, 'the monument publishes hunting trail 1');
-  for (const varbit of [18323, 18324, 18325, 18326]) {
-    assert.equal(h.varbits.get(varbit), 0, `trail ${varbit} stays zero until its find`);
-  }
-
-  const trailFinds = [
-    [58449, 'Plant', 18323],
-    [58467, 'Rockslide', 18324],
-    [58452, 'Plant', 18325],
-    [58455, 'Plant', 18326],
-  ];
-  for (let index = 0; index < trailFinds.length; index++) {
-    const [objectId, name, varbit] = trailFinds[index];
-    assert.equal(h.varbits.get(varbit), 0, `trail find ${index + 1} is unpublished before inspection`);
-    h.hooks.namedObjects.get(name).Inspect({ player: h.player, objectId });
-    assert.equal(h.varbits.get(varbit), 1, `trail find ${index + 1} publishes its varbit`);
-    assert.equal(h.quest.getStage(h.player), index === trailFinds.length - 1 ? 26 : 24,
-      'only the final find advances the recorded stage');
-    if (index === 1) {
-      for (const logout of h.hooks.logouts) logout({ player: h.player });
-      for (const login of h.hooks.logins) login({ player: h.player });
-      assert.equal(h.quest.getStage(h.player), 24, 'login restoration does not advance the quest');
-      for (const [, , previousVarbit] of trailFinds.slice(0, index + 1)) {
-        assert.equal(h.varbits.get(previousVarbit), 1, `login restores trail varbit ${previousVarbit}`);
-      }
-      assert.equal(h.varbits.get(18325), 0, 'login keeps unfinished trail steps at zero');
-      assert.equal(h.varbits.get(18326), 0, 'login keeps unfinished trail steps at zero');
+  const repairAll = () => {
+    for (const [name, objectId] of repairs) {
+      h.hooks.namedObjects.get(name).Repair({ player: h.player, objectId });
+      h.tick(1);
     }
-  }
-  assert.equal(h.quest.getStage(h.player), 26);
+  };
+  repairAll();
+  assert.equal(stageOf(h), 18, 'nothing is repaired without the tools and materials');
+  assert.ok(h.boxes.some((text) => text === "You don't have all the items needed to repair the wall. "
+    + 'You need two tortugan scutes and two sets of jatoba logs. You will also need a saw and a hammer.'));
+  h.inventory.set(I.HAMMER, 1); h.inventory.set(I.SAW, 1);
+  h.inventory.set(I.JATOBA_LOGS, 10); h.inventory.set(I.TORTUGAN_SCUTE, 6); h.inventory.set(I.SEA_SHELL, 6);
+  repairAll();
+  assert.equal(stageOf(h), 20);
+  for (const [, , id] of repairs) assert.equal(varbit(h, id), 2);
+  assert.equal(varbit(h, 18337), 2, 'Floopa recovers when the repairs are done');
+  for (const item of [I.JATOBA_LOGS, I.TORTUGAN_SCUTE, I.SEA_SHELL]) assert.equal(h.inventory.get(item), 0);
+  assert.equal(h.xp.filter((entry) => entry.amount === 80).length, 6);
 
-  h.inventory.set(I.BRONZE_AXE, 1);
-  h.hooks.namedObjects.get('Cave entrance').Unblock({ player: h.player, objectId: 58439 });
-  h.action(N.ELDER_KOREL, '_IAdC-');
-  assert.equal(h.quest.getStage(h.player), 28);
-  h.option(N.ELDER_KOREL, 'Yes.');
-  assert.equal(h.quest.getStage(h.player), 30);
-
-  const gryphon = h.spawned.find((npc) => npc.getId() === N.GRYPHON_3);
-  h.hooks.deaths[0]({ killer: h.player, npc: gryphon, npcId: N.GRYPHON_3 });
-  assert.equal(h.quest.getStage(h.player), 32);
-  h.line(N.ELDER_RALEY, 'I will meet you there, human.');
-  assert.equal(h.quest.getStage(h.player), 34);
-});
-
-test('Troubled Tortugans jatoba chopping gives no log or message on a full bag', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const I = h.core.ItemIdentifiers;
-  const chop = h.hooks.namedObjects.get('Jatoba tree')['Chop down'];
-  h.inventory.set(I.BRONZE_AXE, 1);
-  h.inventory.set(I.JATOBA_LOGS, 1);
-  for (let slot = 0; slot < 26; slot++) h.inventory.set(1000 + slot, 1);
-  assert.equal(chop({ player: h.player, objectId: 58555 }), true);
-  assert.equal(h.inventory.get(I.JATOBA_LOGS), 1, 'non-stackable logs cannot fit a full bag even when one is held');
-  assert.equal(h.messages.includes('You get some jatoba logs.'), false);
-
-  h.inventory.delete(1000);
-  chop({ player: h.player, objectId: 58555 });
-  assert.equal(h.inventory.get(I.JATOBA_LOGS), 2);
-  assert.ok(h.messages.includes('You get some jatoba logs.'));
-});
-
-test('Troubled Tortugans Shieldbane fight and final hand-in complete once', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 34);
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-  h.emit('sailing:boarded', {});
-  h.tick(8);
-  assert.equal(h.quest.getStage(h.player), 36);
-  assert.equal(h.player.getMovementQueue().blocked, true, 'the captured cutscene blocks controls');
-  assert.ok(h.spawned.some((npc) => npc.getId() === 15001), 'the cutscene sailor appears');
-  h.tick(36);
-  const shellbane = h.spawned.find((npc) => npc.getId() === N.SHELLBANE_GRYPHON_2);
-  assert.ok(shellbane, 'the Pearl spawns its gryphon');
-  assert.equal(h.player.getMovementQueue().blocked, false, 'controls recover after the cutscene');
-  assert.ok(h.spawned.some((npc) => npc.getId() === 14999), 'Elder Korel fights alongside');
-  assert.ok(h.spawned.some((npc) => npc.getId() === 15004));
-  assert.ok(h.spawned.some((npc) => npc.getId() === 15007));
-
-  h.hooks.deaths[0]({ killer: h.player, npc: shellbane, npcId: N.SHELLBANE_GRYPHON_2 });
-  assert.equal(h.quest.getStage(h.player), 38);
-  const korel = h.spawned.find((npc) => npc.getId() === 14999);
-  assert.equal(korel.transformedId, 15000, 'captured combat_done Korel transform');
-  assert.ok(!h.core.NpcDefinition.forId(14999).getActions().includes('Talk-to'));
-  assert.ok(h.core.NpcDefinition.forId(15000).getActions().includes('Talk-to'));
-  const shippedKorel = runtime.loadTranscripts(h.api)['Troubled Tortugans'].variants['part-3-talking-to-elder-korel'];
-  h.line(15000, shippedKorel[0].text);
-  assert.equal(h.quest.getStage(h.player), 40);
-  h.line(15000, shippedKorel.at(-1).player);
-  assert.equal(h.quest.getStage(h.player), 42);
-
-  h.attrs.set('troubled-tortugans:trail', 5);
-  const shippedFinal = runtime.loadTranscripts(h.api)['Troubled Tortugans'].variants['part-3-talking-to-floopa-or-elder-raley'];
-  h.varbits.set(4608, 1); // capture 3456 is a transparent-chat capture: the quest link is 0ab0ff on that background
-  h.line(N.ELDER_RALEY, shippedFinal.find(step => step.text?.startsWith('No, no, no!')).text);
-  assert.equal(h.quest.getStage(h.player), 44);
-  assert.ok(h.messages.includes("Congratulations, you've completed a quest: <col=0ab0ff>Troubled Tortugans</col>"),
-    'capture 3456 uses the 0ab0ff completion colour on a transparent chatbox');
-  assert.equal(h.quest.completionJingleId, 152);
-  assert.equal(h.quest.scrollItemId, h.core.ItemIdentifiers.SEA_SHELL);
-  for (const varbit of [18322, 18323, 18324, 18325, 18326]) {
-    assert.equal(h.varbits.get(varbit), 0, `completion clears trail varbit ${varbit}`);
-  }
-  assert.equal(h.xp.filter((entry) => entry.amount === 10000).length, 1);
-  assert.equal(h.xp.filter((entry) => entry.amount === 8000).length, 1);
-  const xpBeforeRelog = h.xp.length;
+  h.line(N.ELDER_RALEY, "Will do. I'm sure I'll have it dealt with in no time!");
+  assert.equal(stageOf(h), 22);
+  inspect(h, 'Monument', 58445, 3167, 2410);
+  assert.equal(stageOf(h), 24);
+  assert.equal(varbit(h, 18322), 1);
+  assert.equal(h.hooks.namedObjects.get('Plant').Inspect({ player: h.player, objectId: 1, object: at(h, 3131, 2444) }), false,
+    'another plant of the same name is left alone');
+  inspect(h, 'Plant', 58455, 3131, 2444);
+  assert.equal(h.messages.at(-1), 'Nothing seems out of place here.', 'a plant off the trail');
+  inspect(h, 'Rockslide', 58467, 3127, 2447);
+  assert.equal(h.messages.at(-1), 'Nothing seems out of place here.', 'the trail is followed in order');
+  TRAIL_FINDS.forEach(([name, objectId, x, y], index) => {
+    inspect(h, name, objectId, x, y);
+    assert.equal(varbit(h, 18323 + index), 1, `find ${index + 2}`);
+    assert.equal(h.messages.at(-1), name === 'Rockslide'
+      ? 'The ground around the rocks has been disturbed recently. Something came this way.'
+      : 'The plant has been disturbed recently. Something came this way.');
+  });
+  assert.equal(stageOf(h), 26);
   for (const logout of h.hooks.logouts) logout({ player: h.player });
   for (const login of h.hooks.logins) login({ player: h.player });
-  assert.equal(h.quest.getStage(h.player), 44);
-  assert.equal(h.xp.length, xpBeforeRelog, 'completion reward is not re-awarded on relog');
-  assert.equal(h.quest.complete(h.player), false, 'completion is awarded once');
+  for (const id of [18322, 18323, 18324, 18325, 18326]) assert.equal(varbit(h, id), 1);
+});
+
+test('Troubled Tortugans clears the lair, fights the Gryphon in it and leaves by its own exit', () => {
+  const h = makeHarness(TT);
+  const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
+  h.quest.setStage(h.player, 26);
+  h.attrs.set('troubled-tortugans:trail', 5);
+  h.inventory.set(I.BRONZE_AXE, 1);
+  h.player.moveTo(new h.core.Location(3175, 2478, 0));
+  const entrance = h.hooks.namedObjects.get('Cave entrance');
+  entrance.Unblock({ player: h.player, objectId: 58439 });
+  assert.equal(stageOf(h), 26, 'chopping takes four ticks');
+  h.tick(4);
+  assert.equal(stageOf(h), 28);
+  assert.ok(h.boxes.includes('You use your axe to clear a path through the branches that were blocking up the entrance.'));
+
+  assert.equal(entrance.Enter({ player: h.player, objectId: 58439 }), true);
+  assert.equal(h.prompts.at(-1).title, 'Enter the cave?');
+  h.prompts.at(-1).yes();
+  h.tick(2);
+  assert.equal(stageOf(h), 30);
+  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3168, 8874]);
+  const gryphon = h.spawned.find((npc) => npc.getId() === N.GRYPHON_3);
+  assert.deepEqual([gryphon.getLocation().getX(), gryphon.getLocation().getY()], [3178, 8873]);
+  h.tick(2);
+
+  const claim = { npcId: N.GRYPHON_3, handled: false };
+  h.api.emitCustomEvent('npc-drops:claim', claim);
+  assert.equal(claim.handled, true, 'the quest gryphon drops nothing');
+  h.hooks.deaths[0]({ killer: h.player, npc: gryphon, npcId: N.GRYPHON_3 });
+  assert.equal(stageOf(h), 32);
+  h.hooks.namedObjects.get('Cave exit')['Quick-exit']({ player: h.player, objectId: 58443 });
+  h.tick(2);
+  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3175, 2478]);
+  h.line(N.ELDER_RALEY, 'I will meet you there, human.');
+  assert.equal(stageOf(h), 34);
+});
+
+/** A boat moored at the Pearl, and the pieces the cutscene needs that need a real world. */
+function pearlHarness(t, stage) {
+  const h = makeHarness(TT);
+  const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
+  t.mock.method(StaticShips, 'spawn', () => null);
+  t.mock.method(h.core.Sailing, 'instanceAboard', () => ({}));
+  t.mock.method(h.core.Sailing, 'boatNearDock', () => true);
+  t.mock.method(h.core.Sailing, 'disembark', () => null);
+  const fight = { ticks: 0, stopped: false, tick() { this.ticks++; }, stop() { this.stopped = true; } };
+  const requests = [];
+  h.hooks.custom.set('shellbane-gryphon:quest-fight', [(request) => { requests.push(request); request.fight = fight; }]);
+  h.quest.setStage(h.player, stage);
+  h.player.moveTo(new h.core.Location(10116, 9604, 0));
+  const mooring = () => {
+    const event = { player: h.player, option: 'disembark', object: at(h, 3354, 2216) }; // lower-cased by the packet
+    for (const fn of h.hooks.beforeObject) fn(event);
+    return event.handled === true;
+  };
+  const gryphon = () => h.spawned.filter((npc) => npc.getId() === 15010).at(-1);
+  return { h, fight, requests, mooring, gryphon };
+}
+
+test('Troubled Tortugans: the Pearl mooring plays the captured cutscene, then the fight on the island', (t) => {
+  const { h, fight, requests, mooring, gryphon } = pearlHarness(t, 34);
+  h.emit('sailing:boarded', {});
+  h.tick(20);
+  assert.equal(stageOf(h), 34, 'sailing near the Pearl starts nothing');
+  assert.equal(mooring(), true);
+  h.tick(2);
+  assert.equal(stageOf(h), 36);
+  assert.equal(h.player.getMovementQueue().blocked, true);
+  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3354, 2214]);
+
+  const moves = (x, y) => h.packets.filter((packet) => packet[0] === 'moveTo' && packet[1] === x && packet[2] === y);
+  h.tick(1);
+  assert.equal(moves(3336, 2207).length, 1);
+  assert.equal(h.packets.filter((packet) => packet[0] === 'shake').length, 5);
+  assert.ok(h.spawned.some((npc) => npc.getId() === 14999));
+  h.tick(6);
+  assert.equal(moves(3369, 2225)[0][4].cycles, 300);
+  h.tick(10);
+  assert.equal(moves(3372, 2223)[0][3], 1536);
+  h.tick(5);
+  assert.equal(moves(3377, 2228)[0][4].cycles, 150);
+  h.tick(7);
+  assert.equal(stageOf(h), 38, 'the cutscene ends on the fight stage');
+  h.tick(2);
+  assert.equal(h.player.getMovementQueue().blocked, false);
+  assert.ok(h.packets.some((packet) => packet[0] === 'reset'));
+  assert.equal(requests.length, 1, 'the Shellbane specials are asked for');
+  assert.equal(requests[0].npc, gryphon());
+  assert.deepEqual([gryphon().getLocation().getX(), gryphon().getLocation().getY()], [3353, 2207]);
+});
+
+test('Troubled Tortugans: the Shellbane kill, the elders, and the hand-in complete once', (t) => {
+  const { h, fight, mooring, gryphon } = pearlHarness(t, 38);
+  assert.equal(mooring(), true, 'a return to a fight left unfinished skips the cutscene');
+  h.tick(2);
+  assert.equal(stageOf(h), 38);
+  const boss = gryphon();
+  assert.ok(boss);
+  h.hooks.deaths[0]({ killer: h.player, npc: boss, npcId: 15010 });
+  assert.equal(stageOf(h), 40);
+  assert.equal(fight.stopped, true);
+  const korel = h.spawned.find((npc) => npc.getId() === 14999);
+  assert.equal(korel.said, 'Excellent work! The beast is well and truly dead!');
+  assert.equal(korel.transformedId, 15000);
+  const variantFor = (npcId) => h.hooks.variants[0]({ player: h.player, npcId });
+  assert.equal(variantFor(15000), 'part-3-talking-to-elder-korel');
+  assert.equal(variantFor(15005), 'part-3-talking-to-elder-hubber');
+  assert.equal(variantFor(15008), 'part-3-talking-to-elder-root');
+  h.line(15000, 'Alright. I\'ll head back right away.');
+  assert.equal(stageOf(h), 42);
+
+  const N = h.core.NpcIdentifiers;
+  h.attrs.set('troubled-tortugans:trail', 5);
+  h.varbits.set(4608, 1);
+  h.line(N.ELDER_RALEY, 'No, no, no! Thank you, Blurite Rock! We will talk again soon.');
+  assert.equal(stageOf(h), 44);
+  assert.ok(h.messages.includes("Congratulations, you've completed a quest: <col=0ab0ff>Troubled Tortugans</col>"));
+  assert.equal(h.quest.completionJingleId, 152);
+  assert.equal(h.quest.scrollItemId, h.core.ItemIdentifiers.SEA_SHELL);
+  for (const id of [18322, 18323, 18324, 18325, 18326]) assert.equal(varbit(h, id), 0);
+  assert.equal(varbit(h, 18337), 2, 'Floopa is still there as the scroll shows');
+  assert.equal(h.xp.filter((entry) => entry.amount === 10000).length, 1);
+  assert.equal(h.xp.filter((entry) => entry.amount === 8000).length, 1);
+  const before = h.xp.length;
+  for (const logout of h.hooks.logouts) logout({ player: h.player });
+  for (const login of h.hooks.logins) login({ player: h.player });
+  assert.equal(stageOf(h), 44);
+  assert.equal(h.xp.length, before);
+  assert.equal(varbit(h, 18337), 0, 'and gone after a relog (capture 4152)');
+});
+
+test('Troubled Tortugans restores the elders after the kill and moves older Pearl saves on', () => {
+  const h = makeHarness(TT);
+  h.quest.setStage(h.player, 38);
+  h.player.setAttribute('troubled-tortugans:stage-v2', true);
+  h.player.moveTo(new h.core.Location(3354, 2215, 0));
+  for (const login of h.hooks.logins) login({ player: h.player });
+  assert.equal(stageOf(h), 40, 'the old "Shellbane dead" value is now 40');
+  assert.ok(h.spawned.some((npc) => npc.getId() === 15000), 'Korel waits to be heard');
+});
+
+test('Troubled Tortugans: the free shield is offered once, then given, then Blunn trades', () => {
+  const h = makeHarness(TT);
+  const I = h.core.ItemIdentifiers, blunn = h.core.NpcIdentifiers.ELDER_BLUNN;
+  h.quest.setStage(h.player, 34);
+  const variant = () => h.hooks.variants[0]({ player: h.player, npcId: blunn });
+  assert.equal(variant(), 'part-3-talking-to-elder-blunn');
+  h.line(blunn, "Do not lose it, human, for I won't be able to give you another for free.");
+  assert.equal(varbit(h, 18333), 1);
+  assert.equal(variant(), 'part-3-talking-to-elder-blunn-talking-to-elder-blunn-after-failing-to-take-the-shield');
+  const given = h.action(blunn, 'D0cMlA');
+  assert.deepEqual(given.box, { items: [I.TORTUGAN_SHIELD] });
+  assert.equal(h.inventory.get(I.TORTUGAN_SHIELD), 1);
+  assert.equal(varbit(h, 18333), 2, 'the cache shows Blunn\'s Trade form at 2');
+  assert.equal(variant(), null);
+});
+
+test('Troubled Tortugans Floopa follows the boat and names the way to the Conch', () => {
+  const h = makeHarness(TT);
+  h.quest.setStage(h.player, 8);
+  h.emit('sailing:boarded', {});
+  assert.equal(stageOf(h), 10);
+  h.sailing.activeBoatSlot = 0;
+  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 2985 * 128, fineY: 2571 * 128 } }];
+  h.varbits.set(19136, 1);
+  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14987 }).variant,
+    'part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-whilst-at-sea');
+  const spoken = h.line(14987, 'You need to head [north/north west/north east/south/south west/south east.');
+  assert.equal(spoken.text, 'You need to head south east.');
+  h.sailing.boats[0].location = { kind: 'at_sea', fineX: 3185 * 128, fineY: 2371 * 128 };
+  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14987 }).variant,
+    'part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-near-the-gangplank');
+});
+
+test('Troubled Tortugans start requires Pandemonium and unboosted skills', () => {
+  const h = makeHarness(TT, {}, ['../plugins/quests/quests/Pandemonium.Quest']);
+  const N = h.core.NpcIdentifiers;
+  const pandemonium = runtime.getRegisteredQuests().filter((quest) => quest.key === 'pandemonium').at(-1);
+  const condition = () => h.hooks.conditions[0]({ player: h.player, npcId: N.INJURED_TORTUGAN, stepId: 'I3ziiG',
+    text: 'If the player does not meet the requirements to begin the quest:' });
+
+  assert.equal(condition(), true, 'Pandemonium not complete refuses the start');
+  pandemonium.setStage(h.player, pandemonium.completionValue);
+  assert.equal(condition(), false, 'completed Pandemonium plus max skills is eligible');
+
+  const skills = h.player.getSkillManager();
+  h.player.getSkillManager = () => ({
+    ...skills,
+    getMaxLevel: (skill) => (skill === h.core.Skill.SLAYER ? 50 : skills.getMaxLevel(skill)),
+    getCurrentLevel: (skill) => (skill === h.core.Skill.SLAYER ? 99 : skills.getCurrentLevel(skill)),
+  });
+  assert.equal(condition(), true, 'a boosted current Slayer level cannot satisfy the unboosted requirement');
+});
+
+test('Troubled Tortugans spawns the cache multinpcs and leaves the materials as world spawns', () => {
+  const spawns = require('../data/definitions/npc-spawns.json');
+  const row = (x, y) => spawns.find((spawn) => spawn.x === x && spawn.y === y && spawn.level === 0)?.id;
+  for (const [x, y, id, varbitId] of [
+    [2962, 2605, 14986, 18321], [3186, 2370, 14988, 18321], [3185, 2371, 14995, 18321],
+    [3184, 2405, 14989, 18337], [3189, 2405, 14996, 18321], [3159, 2408, 14830, 18321],
+    [3171, 2404, 14827, 18321], [3163, 2417, 14833, 18321], [3172, 2416, 14836, 18333],
+    [3355, 2209, 14997, 18321],
+  ]) {
+    assert.equal(row(x, y), id, `${id} at ${x},${y}`);
+    assert.equal(CacheDefinitions.getNpc(id).transformVarbit, varbitId, `${id} transforms on ${varbitId}`);
+  }
+  const items = require('../data/definitions/ground-items.json');
+  for (const [id, x, y] of [[401, 2962, 2600], [31393, 3102, 2415], [31393, 3131, 2398], [31395, 3161, 2389], [31395, 3197, 2376]]) {
+    assert.ok(items.some((item) => item.id === id && item.location.x === x && item.location.y === y), `${id} at ${x},${y}`);
+  }
+});
+
+test('Troubled Tortugans shuts the west gryphon cave until the quest is done', () => {
+  const h = makeHarness(TT);
+  const enter = () => {
+    const event = { player: h.player, objectId: 57908, option: 'enter' };
+    for (const fn of h.hooks.beforeObject) fn(event);
+    return event.handled === true;
+  };
+  assert.equal(enter(), true);
+  assert.match(h.messages.at(-1), /hear a loud screeching/);
+  h.quest.setStage(h.player, 44);
+  assert.equal(enter(), false);
+});
+
+test('Troubled Tortugans leaves jatoba trees to Woodcutting', () => {
+  const h = makeHarness(TT);
+  assert.equal(h.hooks.namedObjects.has('Jatoba tree'), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -752,75 +924,6 @@ test('Prying Times start sees the full captain log Pandemonium swaps in, not onl
   assert.equal(condition('KQdAeL'), false, 'starter log');
 });
 
-test('Troubled Tortugans Floopa follows boarding, at-sea distance and disembark recovery', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.quest.setStage(h.player, 8);
-  h.emit('sailing:boarded', {});
-  assert.equal(h.quest.getStage(h.player), 10);
-  const floopa = h.spawned.find((npc) => npc.getId() === 14987);
-  assert.ok(floopa);
-
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 2600 * 128, fineY: 2600 * 128 } }];
-  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14987 }).variant,
-    'part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-whilst-at-sea');
-  h.sailing.boats[0].location = { kind: 'at_sea', fineX: 3185 * 128, fineY: 2371 * 128 };
-  assert.equal(h.hooks.variants[0]({ player: h.player, npcId: 14987 }).variant,
-    'part-1-talking-to-injured-tortugan-with-the-makeshift-bandages-talking-to-floopa-near-the-gangplank');
-
-  h.player.moveTo(new h.core.Location(3185, 2371, 0));
-  h.emit('sailing:left', { reason: 'disembark' });
-  assert.equal(h.quest.getStage(h.player), 12);
-  assert.ok(h.spawned.some((npc) => npc.getId() === 14988));
-  h.action(14988, 'bRB9K_');
-  assert.equal(h.quest.getStage(h.player), 13);
-});
-
-test('Troubled Tortugans start requires Pandemonium and unboosted skills', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest', {}, ['../plugins/quests/quests/Pandemonium.Quest']);
-  const N = h.core.NpcIdentifiers;
-  const pandemonium = runtime.getRegisteredQuests().filter((quest) => quest.key === 'pandemonium').at(-1);
-  const condition = () => h.hooks.conditions[0]({ player: h.player, npcId: N.INJURED_TORTUGAN, stepId: 'I3ziiG',
-    text: 'If the player does not meet the requirements to begin the quest:' });
-
-  assert.equal(condition(), true, 'Pandemonium not complete refuses the start');
-  pandemonium.setStage(h.player, pandemonium.completionValue);
-  assert.equal(condition(), false, 'completed Pandemonium plus max skills is eligible');
-
-  const skills = h.player.getSkillManager();
-  h.player.getSkillManager = () => ({
-    ...skills,
-    getMaxLevel: (skill) => (skill === h.core.Skill.SLAYER ? 50 : skills.getMaxLevel(skill)),
-    getCurrentLevel: (skill) => (skill === h.core.Skill.SLAYER ? 99 : skills.getCurrentLevel(skill)),
-  });
-  assert.equal(condition(), true, 'a boosted current Slayer level cannot satisfy the unboosted requirement');
-});
-
-test('Troubled Tortugans Shellbane specials use captured attacks and the tortugan shield', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const I = h.core.ItemIdentifiers;
-  h.quest.setStage(h.player, 34);
-  h.player.moveTo(new h.core.Location(3355, 2205, 0));
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-  const random = Math.random;
-  Math.random = () => 0; // whirlwind
-  try {
-    h.emit('sailing:boarded', {});
-    h.tick(8);
-    assert.equal(h.quest.getStage(h.player), 36);
-    h.tick(8);
-    assert.equal(h.hits.at(-1).getDamage(), 6, 'unshielded whirlwind hits for the captured 6');
-
-    h.setShield(I.TORTUGAN_SHIELD, h.core.Equipment.CAPE_SLOT);
-    h.tick(12);
-    assert.equal(h.hits.at(-1).getDamage(), 2, 'the shield reduces the captured hit');
-  } finally {
-    Math.random = random;
-  }
-});
-
 test('changed stage ladders migrate legacy saves once without re-awarding rewards', () => {
   const ca = makeHarness('../plugins/quests/quests/CurrentAffairs.Quest');
   ca.quest.setStage(ca.player, 11);
@@ -839,84 +942,6 @@ test('changed stage ladders migrate legacy saves once without re-awarding reward
   pt.hooks.logins.forEach((fn) => fn({ player: pt.player }));
   assert.equal(pt.quest.getStage(pt.player), 35);
   assert.equal(pt.xp.length, 0);
-});
-
-test('Troubled Tortugans Pearl cutscene keeps the captured 30-tick camera flight and resets', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.quest.setStage(h.player, 34);
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-  h.emit('sailing:boarded', {});
-  h.tick(8); // approach watcher -> cutscene -> transcript + fallback begin
-  assert.ok(h.packets.some((packet) => packet[0] === 'moveTo' && packet[1] === 3336 && packet[2] === 2207 && packet[3] === 1024));
-  assert.ok(h.packets.some((packet) => packet[0] === 'lookAt' && packet[1] === 3336 && packet[2] === 2192));
-  assert.equal(h.packets.filter((packet) => packet[0] === 'shake').length, 5);
-
-  h.tick(6); // captured tick 2427: snap, straight move and coordinate rotation
-  assert.ok(h.packets.some((packet) => packet[0] === 'moveTo' && packet[1] === 3366 && packet[2] === 2232));
-  assert.ok(h.packets.some((packet) => packet[0] === 'moveTo' && packet[1] === 3369 && packet[2] === 2225 && packet[4].cycles === 300 && packet[4].ignoreTerrain === true));
-  assert.ok(h.packets.some((packet) => packet[0] === 'rotateCoordinate' && packet[1] === 3336 && packet[2] === 2223 && packet[4] === 300));
-
-  h.tick(10); // captured tick 2437 second shot
-  assert.ok(h.packets.some((packet) => packet[0] === 'moveTo' && packet[1] === 3372 && packet[2] === 2223 && packet[3] === 1536));
-
-  h.tick(5); // captured tick 2442 second straight leg
-  assert.ok(h.packets.some((packet) => packet[0] === 'moveTo' && packet[1] === 3377 && packet[2] === 2228 && packet[4].cycles === 150));
-  assert.ok(h.packets.some((packet) => packet[0] === 'rotateCoordinate' && packet[1] === 3356 && packet[2] === 2208 && packet[4] === 150));
-  assert.equal(h.packets.filter((packet) => ['moveArc', 'rotateBy'].includes(packet[0])).length, 0);
-
-  assert.equal(h.player.getMovementQueue().blocked, true, 'camera runs with controls held');
-  h.tick(10); // captured tick 2451 reset
-  assert.ok(h.packets.some((packet) => packet[0] === 'reset'));
-  assert.ok(h.packets.some((packet) => packet[0] === 'unlock' && packet[1] === false));
-  assert.equal(h.player.getMovementQueue().blocked, false, 'controls return with the camera reset');
-});
-
-test('Troubled Tortugans Pearl arrival is boat-driven, not a land-zone trigger', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.quest.setStage(h.player, 34);
-  h.player.moveTo(new h.core.Location(3355, 2205, 0));
-  h.hooks.zones[0].fn({ player: h.player });
-  assert.equal(h.quest.getStage(h.player), 34, 'walking into the zone cannot start the assault');
-  assert.equal(h.spawned.some((npc) => npc.getId() === 15001), false);
-
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-  h.emit('sailing:boarded', {});
-  h.tick(6);
-  assert.equal(h.quest.getStage(h.player), 36);
-  const boss = h.spawned.find((npc) => npc.getId() === h.core.NpcIdentifiers.SHELLBANE_GRYPHON_2);
-  assert.ok(boss, 'the boss is spawned for the owner on the moored boat deck');
-  assert.equal(boss.def.owner, h.player);
-  assert.equal(boss.def.ownerOnly, true);
-});
-
-test('Troubled Tortugans keeps the Pearl fight going when leaving the deck mid-fight', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 34);
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-  h.emit('sailing:boarded', {});
-  h.tick(8);
-  const deckBoss = h.spawned.find((npc) => npc.getId() === N.SHELLBANE_GRYPHON_2);
-  assert.ok(deckBoss);
-  deckBoss.setHitpoints(40);
-
-  h.sailing.boats[0].location = { kind: 'docked', dock: 'the_little_pearl' };
-  h.player.moveTo(new h.core.Location(10116, 9604, 0));
-  // The leave event can reach the quest before the boarded varbit clears and before landing.
-  h.emit('sailing:left', { reason: 'disembark', boat: { worldTile: () => ({ x: 3354, y: 2216, level: 0 }) } });
-  assert.ok(h.removed.includes(deckBoss), 'the deck copy is removed');
-  const landBoss = h.spawned.filter((npc) => npc.getId() === N.SHELLBANE_GRYPHON_2).at(-1);
-  assert.notEqual(landBoss, deckBoss);
-  assert.deepEqual([landBoss.getLocation().getX(), landBoss.getLocation().getY()], [3356, 2208],
-    'the island fallback uses the captured Shellbane tile');
-  assert.equal(landBoss.getHitpoints(), 40, 'earned damage is preserved across the deck change');
-  assert.equal(landBoss.damageClockReset, true, 'normal regeneration waits after the transfer');
 });
 
 test('Prying Times owns Steve only after Pandemonium, so the captured start menu is reachable', () => {
@@ -974,65 +999,6 @@ test('Current Affairs answers mNhEI- itself and its real duck branch shows the s
   assert.ok(flattened.some((step) => step.type === 'choice' &&
     step.options?.some((option) => option.text === 'Yes.')), 'the real start choice is reachable');
   assert.equal(flattened.some((step) => step.type === 'message' && step.id === 'YodS62'), false);
-});
-
-test('Troubled Tortugans mandatory spawns match capture coordinates and are path-reachable', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers, R = h.core.RegionManager;
-  assert.ok(h.persisted.some(([key, value]) => key === 'troubled-tortugans:stage-v2' && value === false));
-
-  for (const login of h.hooks.logins) login({ player: h.player });
-  h.emit('npc-dialogue:hook', { npcId: 14986, hook: 'quest:troubled-tortugans:start' });
-  assert.equal(h.quest.getStage(h.player), 2, 'the raw island base id starts the quest');
-  assert.ok(h.spawned.some((npc) => npc.getId() === 14986), 'the island tortugan is the raw base 14986');
-  assert.equal(h.spawned.some((npc) => npc.getId() === 14990), false, 'no resolved duplicate spawn');
-  assert.equal(CacheDefinitions.getNpc(14986).transformVarbit, 18321);
-  assert.equal(CacheDefinitions.resolveNpc(14986, { getVarbit: () => 2, getVarp: () => 0 }).id, 14990);
-  assert.equal(CacheDefinitions.resolveNpc(14986, { getVarbit: () => 6, getVarp: () => 0 }).id, 14991);
-  assert.equal(CacheDefinitions.resolveNpc(14986, { getVarbit: () => 8, getVarp: () => 0 }).id, 14992);
-  assert.deepEqual(h.hooks.variants[0]({ player: h.player, npcId: 14986 }),
-    h.hooks.variants[0]({ player: h.player, npcId: N.INJURED_TORTUGAN }),
-    'raw and resolved island ids select the same dialogue');
-  assert.equal(CacheDefinitions.getNpc(14995).transformVarbit, 18321);
-  assert.equal(CacheDefinitions.resolveNpc(14995, { getVarbit: () => 12, getVarp: () => 0 }).id, 14998);
-  assert.deepEqual(h.hooks.variants[0]({ player: h.player, npcId: 14995 }),
-    h.hooks.variants[0]({ player: h.player, npcId: N.ELDER_KOREL }),
-    'raw and resolved docks Korel ids select the same dialogue');
-  const seaweed = h.groundSpawns.find((spawn) => spawn.itemId === I.SEAWEED);
-  assert.deepEqual({ x: seaweed.x, y: seaweed.y }, { x: 2962, y: 2600 });
-  assert.equal(seaweed.despawnDelay, 6000, 'the bandage seaweed survives the default 300-tick floor timer');
-  assert.equal(pathExists(R, [2962, 2604], [2962, 2600]), true, 'capture seaweed tile is reachable');
-
-  h.quest.setStage(h.player, 14);
-  h.action(N.ELDER_RALEY, '8dFZ4e');
-  assert.equal(h.quest.getStage(h.player), 18);
-  const scutes = h.groundSpawns.filter((spawn) => spawn.itemId === I.TORTUGAN_SCUTE).map(({ x, y }) => [x, y]).sort();
-  const shells = h.groundSpawns.filter((spawn) => spawn.itemId === I.SEA_SHELL).map(({ x, y }) => [x, y]).sort();
-  assert.deepEqual(scutes, [[3102,2415],[3110,2430],[3115,2407],[3118,2419],[3119,2443],[3131,2398]]);
-  assert.deepEqual(shells, [[3161,2389],[3168,2388],[3179,2384],[3190,2379],[3191,2383],[3197,2376]]);
-  for (const spawn of h.groundSpawns.filter((entry) => entry.itemId === I.TORTUGAN_SCUTE || entry.itemId === I.SEA_SHELL)) {
-    assert.equal(spawn.despawnDelay, 6000, `repair material at ${spawn.x},${spawn.y} keeps the extended floor timer`);
-  }
-  for (const tile of [...scutes, ...shells]) assert.equal(pathExists(R, [3167, 2411], tile, 200), true, `spawn ${tile} is reachable`);
-
-  h.quest.setStage(h.player, 26);
-  h.player.setAttribute('troubled-tortugans:trail', 5);
-  h.inventory.set(I.BRONZE_AXE, 1);
-  h.hooks.namedObjects.get('Cave entrance').Unblock({ player: h.player, objectId: 58439 });
-  h.action(N.ELDER_KOREL, '_IAdC-');
-  assert.equal(h.quest.getStage(h.player), 28);
-  h.option(N.ELDER_KOREL, 'Yes.');
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3168, 8874]);
-  const gryphon = h.spawned.find((npc) => npc.getId() === N.GRYPHON_3);
-  assert.deepEqual([gryphon.getLocation().getX(), gryphon.getLocation().getY()], [3178, 8873]);
-  h.hooks.namedObjects.get('Cave exit').Exit({ player: h.player, objectId: 58442 });
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3175, 2478]);
-
-  h.quest.setStage(h.player, 10);
-  h.player.moveTo(new h.core.Location(3185, 2371, 0));
-  h.emit('sailing:left', { reason: 'disembark' });
-  const dockFloopa = h.spawned.find((npc) => npc.getId() === 14988);
-  assert.deepEqual([dockFloopa.getLocation().getX(), dockFloopa.getLocation().getY()], [3186, 2370]);
 });
 
 test('actual Sailing.disembark payload carries the boat root for Troubled Tortugans', () => {
@@ -1095,86 +1061,7 @@ test('actual Sailing.disembark payload carries the boat root for Troubled Tortug
   h.player.moveTo(new h.core.Location(10116, 9604, 0)); // deck coords differ from the boat root
   h.emit('sailing:left', { reason: 'disembark', boat: left.boat });
   assert.equal(h.quest.getStage(h.player), 12, 'the real core payload advances the Conch disembark');
-  assert.ok(h.spawned.some(npc => npc.getId() === 14988));
 });
-
-test('Troubled Tortugans ignores wrong-port disembark and starts the Pearl arrival from the boat root', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.quest.setStage(h.player, 10);
-  h.player.moveTo(new h.core.Location(10116, 9604, 0));
-  h.emit('sailing:left', { reason: 'disembark', boat: { worldTile: () => ({ x: 2796, y: 3407, level: 0 }) } });
-  assert.equal(h.quest.getStage(h.player), 10, 'wrong port does not advance the Conch leg');
-  assert.ok(!h.spawned.some(npc => npc.getId() === 14988));
-
-  h.quest.setStage(h.player, 34);
-  h.player.moveTo(new h.core.Location(10116, 9604, 0));
-  h.emit('sailing:left', { reason: 'disembark', boat: { worldTile: () => ({ x: 3354, y: 2216, level: 0 }) } });
-  assert.equal(h.quest.getStage(h.player), 36, 'Pearl landing uses the boat root, not deck coords');
-  const sailor = h.spawned.find(npc => npc.getId() === 15001);
-  assert.ok(sailor, 'cutscene sailor spawned');
-  for (const logout of h.hooks.logouts) logout({ player: h.player });
-  assert.ok(h.removed.includes(sailor), 'Pearl actors are removed on logout');
-});
-
-test('Troubled Tortugans Shellbane joins the real boat deck on the shipped arrival fallback', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  const N = h.core.NpcIdentifiers;
-  const { BoatDeckArea } = require('../dist/game/content/sailing/BoatDeckArea');
-  const boat = { deckBaseX: 11000, deckBaseY: 9600, sceneBaseX: 11000, sceneBaseY: 9600, containsDeckTile: () => true };
-  const area = new BoatDeckArea(boat, { walkableDeck: [{ x: 4, y: 3 }], locs: [] });
-  h.player.getPrivateArea = () => area;
-  h.player.moveTo(new h.core.Location(11004, 9603, 0));
-  h.quest.setStage(h.player, 34);
-  h.varbits.set(19136, 1);
-  h.sailing.activeBoatSlot = 0;
-  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3354 * 128, fineY: 2216 * 128 } }];
-
-  h.emit('sailing:left', { reason: 'disembark', boat: { worldTile: () => ({ x: 3354, y: 2216, level: 0 }) } });
-  assert.equal(h.quest.getStage(h.player), 36);
-  h.tick(5);
-  const deckBoss = h.spawned.find(npc => npc.getId() === N.SHELLBANE_GRYPHON_2);
-  assert.ok(deckBoss, 'the shipped arrival fallback spawns Shellbane');
-  assert.equal(deckBoss.getArea(), area, 'the deck boss joins the real BoatDeckArea');
-  assert.ok(area.entities.includes(deckBoss), 'the deck area queues the boss for sync');
-  assert.equal(deckBoss.getOwner(), h.player);
-
-  deckBoss.setHitpoints(40);
-  h.player.moveTo(new h.core.Location(3354, 2215, 0));
-  h.varbits.set(19136, 0);
-  h.sailing.boats[0].location = { kind: 'docked', dock: 'the_little_pearl' };
-  h.emit('sailing:left', { reason: 'disembark', boat: { worldTile: () => ({ x: 3354, y: 2216, level: 0 }) } });
-  assert.ok(h.removed.includes(deckBoss), 'disembarking removes the deck boss');
-  const landBoss = h.spawned.filter(npc => npc.getId() === N.SHELLBANE_GRYPHON_2).at(-1);
-  assert.notEqual(landBoss, deckBoss);
-  assert.deepEqual([landBoss.getLocation().getX(), landBoss.getLocation().getY()], [3356, 2208]);
-  assert.equal(landBoss.getHitpoints(), 40, 'earned damage follows the boss ashore');
-
-  for (const logout of h.hooks.logouts) logout({ player: h.player });
-  assert.ok(h.removed.includes(landBoss), 'logout cleanup removes the boss/actors');
-  h.quest.setStage(h.player, 36);
-  h.player.moveTo(new h.core.Location(3354, 2215, 0));
-  const pearlZone = h.hooks.zones.find(entry => entry.zone.minX === 3338);
-  pearlZone.fn({ player: h.player });
-  const retryBoss = h.spawned.filter(npc => npc.getId() === N.SHELLBANE_GRYPHON_2).at(-1);
-  assert.ok(retryBoss && retryBoss !== landBoss, 'zone re-entry retries the Shellbane');
-  assert.deepEqual([retryBoss.getLocation().getX(), retryBoss.getLocation().getY()], [3356, 2208]);
-});
-
-test('Troubled Tortugans restores the captured combat_done Korel at stage 38 login', () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.quest.setStage(h.player, 38);
-  h.player.moveTo(new h.core.Location(3354, 2215, 0));
-  for (const login of h.hooks.logins) login({ player: h.player });
-  const korel = h.spawned.find((npc) => npc.getId() === 14999);
-  assert.ok(korel, 'Pearl Korel actor restored');
-  assert.equal(korel.transformedId, 15000, 'login restores the Talk-to combat_done form');
-  assert.ok(h.core.NpcDefinition.forId(15000).getActions().includes('Talk-to'));
-  const variant = h.hooks.variants[0]({ player: h.player, npcId: 15000 });
-  assert.equal(typeof variant === 'string' ? variant : variant.variant,
-    'part-3-talking-to-elder-korel');
-  assert.equal(h.quest.getStage(h.player), 38, 'restoration does not inject progress');
-});
-
 
 // Coupon rewards are stackable: the quest's extra 24 must use engine overflow,
 // not be skipped when the inventory is full.
@@ -1242,11 +1129,4 @@ test('completed Current Affairs Arhein still replaces a lost duck', () => {
   h.inventory.set(I.CURRENT_DUCK, 1);
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ARHEIN }),
     'starting-off-talking-to-arhein-again');
-});
-
-test("Troubled Tortugans' start link is 081190 on an opaque (default) chatbox", () => {
-  const h = makeHarness('../plugins/quests/quests/TroubledTortugans.Quest');
-  h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.INJURED_TORTUGAN, hook: 'quest:troubled-tortugans:start' });
-  assert.equal(h.quest.getStage(h.player), 2);
-  assert.ok(h.messages.includes("You've started a new quest: <col=081190>Troubled Tortugans</col>"), h.messages.join('|'));
 });

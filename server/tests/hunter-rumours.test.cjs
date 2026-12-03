@@ -296,3 +296,21 @@ test("the loot sack is asked as minigame:points: unanswered one, an answer is ho
     assert.equal(p.items.get(ITEM.SACK_EXPERT), sacks, `x${times}`);
   }
 });
+
+// League rule (Wiki "League region(s)"): a league character is only offered a rumour whose creature lives in an unlocked area.
+test("a league character is only offered rumours in their unlocked areas", () => {
+  const MISTHALIN = 1;
+  const p = player({ hunter: 99 });
+  const realEmit = C.H.api.emitCustomEvent;
+  C.H.api.emitCustomEvent = (name, payload) => {
+    if (name === "league:profile") payload.league = 1;
+    if (name === "league:areas") payload.unlocked = [MISTHALIN];
+    else realEmit(name, payload);
+  };
+  for (let i = 0; i < 30; i++) {
+    Rumours.state(p).assignments = {};
+    Rumours.assign(p, 0);
+    const offered = Rumours.tasks[Rumours.state(p).assignments[0].task].name;
+    assert.ok(["Grey chinchompa", "Herbiboar"].includes(offered), offered);
+  }
+});

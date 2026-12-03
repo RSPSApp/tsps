@@ -403,7 +403,8 @@ function eat(event) {
 
   const message = eatMessage(food, bite, itemId);
   const meta = inventory.getItems()[slot]?.getMeta();
-  inventory.deleteAtSlot(slot, 1, false);
+  // `keeps`: a food that is not used up (the corrupted shark).
+  if (!food.keeps) inventory.deleteAtSlot(slot, 1, false);
   const next = leftover(food, bite);
   // What is left (the next bite, the pie dish) keeps the eaten item's meta: a preset pie leaves a preset half.
   // A `leavesInFreeSlot` drink's vessel goes to the first free slot once the drink is gone, which is

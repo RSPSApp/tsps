@@ -23,7 +23,7 @@ function crossFloorSwitch(t) {
 function actor(x, y, z) {
   const location = new Location(x, y, z);
   return { getLocation: () => location, getPrivateArea: () => null, getSize: () => 1,
-    isNpc: () => false, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'test' }),
+    isNpc: () => false, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'test', getAttribute: () => undefined }),
     getCombat: () => ({ getCastSpell: () => null, getAutocastSpell: () => null }), hasFlag: () => false };
 }
 test('cross-floor ranged and magic honor the option, range and collision; melee remains blocked', t => {

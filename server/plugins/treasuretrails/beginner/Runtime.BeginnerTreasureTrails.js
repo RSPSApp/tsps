@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const Data = require("./Data.BeginnerTreasureTrails");
 const { playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
+const League = require("../trails/LeagueAreas.TreasureTrails");
 const { TIERS, completedAttribute, sharedCompletedCount } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
@@ -13,6 +14,9 @@ const CATEGORY_NAME = "Beginner Treasure Trails";
 // Wiki Transcript:Uri, as the other tiers' Uri plays it; the line is the fallback.
 const URI_REFUSAL_VARIANT = "speaking-with-another-player-s-uri-or-with-incorrect-attire";
 const URI_REFUSAL = "I do not believe we have any business, Comrade.";
+// A random phrase from the transcript, then the player's "What?" (rsprox 91, 1862).
+const URI_STANDARD_VARIANT = "standard-dialogue";
+const URI_FALLBACK = Object.freeze([{ npc: "I have a story about that." }, { player: "What?" }]);
 let api;
 let core;
 let catalogue;
@@ -28,10 +32,11 @@ function length(random = Math.random) {
   return roll < 0.1 ? 1 : roll < 0.55 ? 2 : 3;
 }
 
-function newStep(state, random = Math.random) {
-  const step = pick(data().steps, random);
+/** A step (and a Hot/Cold target for a Hot/Cold step) the player may be given; all of them when none is open. */
+function newStep(state, random = Math.random, player = null) {
+  const step = pick(League.openSteps(player, data().steps), random);
   return { ...state, revision: state.revision + 1, row: step.row, task: null,
-    hotcold: step.kind === "hotcold" ? pick(data().hotcold, random).row : null,
+    hotcold: step.kind === "hotcold" ? pick(League.openSteps(player, data().hotcold), random).row : null,
     previous: null, uriReady: false };
 }
 
@@ -47,8 +52,14 @@ function lengthFor(player, random = Math.random) {
 function stateOf(item, player = null) {
   const current = item.getMetaValue(TRAIL_META);
   if (current?.version === 1 && data().byRow.has(current.row) && Number.isInteger(current.completed) && current.completed >= 0 &&
-      [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") return current;
-  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) });
+      [1, 2, 3].includes(current.length) && current.completed < current.length && typeof current.token === "string") {
+    // A step given before an area was locked again (or on a relog) is rolled again; the progress is kept.
+    if (!player || League.open(player, data().byRow.get(current.row).location, League.unlockedAreas(player))) return current;
+    const rerolled = newStep(current, Math.random, player);
+    item.setMetaValue(TRAIL_META, rerolled);
+    return rerolled;
+  }
+  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) }, Math.random, player);
   item.setMetaValue(TRAIL_META, state);
   return state;
 }
@@ -104,7 +115,7 @@ function itemBox(player, itemId, text) {
     .add(new core.ItemStatementDialogue(0, itemId, text)).add(new core.EndDialogue(1)));
 }
 
-function advance(player, snapshot) {
+function advance(player, snapshot, words = {}) {
   const trail = stillHeld(player, snapshot);
   if (!trail) return false;
   dismissUri(player);
@@ -114,13 +125,24 @@ function advance(player, snapshot) {
     player.getInventory().deleteAtSlot(trail.slot, 1);
     player.getInventory().adds(data().casket, 1);
     // rsprox (e.g. 227/00091.txt:346163, 346841): in a message box with the item, not chat.
-    itemBox(player, data().casket, "You've obtained a casket!");
+    itemBox(player, data().casket, words.casket ?? "You've obtained a casket!");
   } else {
-    trail.item.setMetaValue(TRAIL_META, newStep({ ...trail.state, completed }));
+    trail.item.setMetaValue(TRAIL_META, newStep({ ...trail.state, completed }, Math.random, player));
     player.getInventory().refreshItems();
-    itemBox(player, trail.item.getId(), "You've found a new clue!");
+    itemBox(player, trail.item.getId(), words.clue ?? "You've found a new clue!");
   }
   return true;
+}
+
+// Rec 1107 (tick 1712): a league character with no open step is told so, and the box stays shut.
+const NO_OPEN_STEPS = "You need to unlock more regions to do any Beginner clue steps.";
+
+/** `treasure-trails:box-check` for a scroll box: a league character with no open step keeps the box. */
+function canOpenBox(request) {
+  if (request.tier !== "beginner" || !request.player) return;
+  if (League.anyOpen(request.player, data().steps)) return;
+  request.allowed = false;
+  itemBox(request.player, data().box, NO_OPEN_STEPS);
 }
 
 function dialogue(player, npcId, lines, onEnd) {
@@ -134,6 +156,17 @@ function dialogue(player, npcId, lines, onEnd) {
 function refuseUri(player, npc, npcId) {
   const said = Dialogue.lines(Dialogue.transcript(player, npc, npcId, URI_REFUSAL_VARIANT));
   Dialogue.play(player, npcId, said.length ? said : [{ npc: URI_REFUSAL }]);
+}
+
+/** Uri's lines and his hand-over box's words, both from the transcript, as the other tiers' Uri reads them. */
+function uriTranscript(player, npc, npcId) {
+  const steps = Dialogue.transcript(player, npc, npcId, URI_STANDARD_VARIANT);
+  const said = Dialogue.lines(steps);
+  const reply = steps?.find(step => typeof step.player === "string");
+  return {
+    spoken: said.length && reply ? [...said, { player: reply.player }] : URI_FALLBACK,
+    words: { clue: Dialogue.message(steps), casket: Dialogue.message(steps, true) },
+  };
 }
 
 function talk(event) {
@@ -153,9 +186,10 @@ function talk(event) {
       if (!trail) dismissUri(player);
       return;
     }
-    dialogue(player, npcId, ["Well done, you've completed the challenge!"], () => {
+    const { spoken, words } = uriTranscript(player, npc, npcId);
+    Dialogue.play(player, npcId, spoken, () => {
       const current = stillHeld(player, trail);
-      if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current);
+      if (uris.get(player)?.npc === npc && current && emoteReady(player, current.step)) advance(player, current, words);
     });
     return;
   }
@@ -320,12 +354,14 @@ function close({ player }) { player.getPacketSender().sendInterfaceRemoval(); }
 module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api = pluginApi;
   core = api.core;
+  League.init(api);
   catalogue = null;
   // Beginner trails also run on free worlds, where TreasureTrails never attaches the transcripts.
   Dialogue.attach(api);
   api.persistAttribute(COMPLETED_ATTRIBUTE, 0);
   for (const tier of TIERS) api.persistAttribute(completedAttribute(tier), 0);
   api.onItemAction("Clue scroll (beginner)", { Read: read, "Check steps": checkSteps });
+  api.onCustomEvent("treasure-trails:box-check", canOpenBox);
   api.onItemAction("Strange device", { Feel: feel });
   api.onBeforeNpcInteraction(talk);
   api.onCanUseItem(dig);
@@ -338,4 +374,4 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   api.onInterfaceActionButton((203 << 16) | 1, close);
 };
 
-Object.assign(module.exports, { TRAIL_META, COMPLETED_ATTRIBUTE, data, trailLength: length, stateOf, trails, read, checkSteps, advance, talk, dig, emote, feel, temperature, reading, feelSound, playFeelSound, emoteReady, restore, categoryCount, canEmote });
+Object.assign(module.exports, { TRAIL_META, COMPLETED_ATTRIBUTE, NO_OPEN_STEPS, data, trailLength: length, stateOf, trails, read, checkSteps, advance, canOpenBox, talk, dig, emote, feel, temperature, reading, feelSound, playFeelSound, emoteReady, restore, categoryCount, canEmote });

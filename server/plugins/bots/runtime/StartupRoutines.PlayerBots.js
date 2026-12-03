@@ -21,7 +21,7 @@ function validateStartupRoutines(config) {
 function startConfiguredRoutines(api, boot) {
   let config;
   try {
-    const defaults = validateStartupRoutines(api.getPluginConfig(STARTUP_ROUTINES_KEY, []));
+    const defaults = validateStartupRoutines(api.getPluginConfig(STARTUP_ROUTINES_KEY) ?? []);
     config = validateStartupRoutines([...customSchedule(defaults)].map(([id, count]) => ({ id, count })));
   } catch (error) {
     api.log("startup_routines_invalid", { message: error.message });

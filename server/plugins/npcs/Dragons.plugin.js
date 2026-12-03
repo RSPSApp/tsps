@@ -46,6 +46,9 @@ const DRAGONFIRE_ANIMATION = new Animation(81);
 const DRAGONFIRE_PROJECTILE_ID = 393;
 const DRAGONFIRE_IMPACT_GFX = new Graphic(1);
 const DRAGONFIRE_DELAY = 40;
+const DRAGONFIRE_MAX_HIT = 50;
+// Dragons whose breath is weaker than a grown one's. Wiki (Red dragon (Scrambled!)): max hit 10.
+const WEAKER_BREATH_MAX_HITS = new Map([[NpcIdentifiers.RED_DRAGON_9, 10]]);
 
 // Breath lands 5 + 10 cycles a tile after launch, and hits when it does: a flat 40 -> 55
 // crossed a long-range dragon's 8 tiles in a third of a second, with the hit a tick early.
@@ -103,7 +106,7 @@ class DragonCombatMethod extends CombatMethod {
     if (target.isPlayer()) {
       const player = target.getAsPlayer();
       const dragonfire = resolveChromaticDragonfireDamage(character, player, {
-        maxHit: 50,
+        maxHit: WEAKER_BREATH_MAX_HITS.get(character.getId?.()) ?? DRAGONFIRE_MAX_HIT,
         prayerProtects: this.prayerProtects,
       });
       hit.setTotalDamage(dragonfire.damage);

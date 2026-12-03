@@ -11,6 +11,8 @@ const caught = new Map();
 const gloved = new Set();
 const pendingLoot = new WeakMap();
 const IMPLING_CATCH_SOUND = 2623;
+// Every net throw at a butterfly or moth plays 2623, hit or miss.
+const NET_THROW_SOUND = 2623;
 // The caught impling plays ii_impling_caught and is removed two ticks after the catch.
 const CAUGHT_TICKS = 2;
 // Outside Puro-Puro implings have no fixed spawns; the previous one-minute return is kept.
@@ -35,6 +37,11 @@ const RELEASED_TICKS = 1;
 // review). No capture has a barehanded miss: ours does the same.
 const MISS_SOUND = 1999;
 const RETRY_TICKS = 4;
+// Live words the sapphire glacialis without "catch and", netted or barehanded (rsprox 95, local
+// 101557, 105662, 106000). A jarred butterfly has its own game message (local 101140); none jars a moth.
+const RELEASE_ONLY = "sapphire glacialis butterfly";
+const JARRED_BUTTERFLY_MESSAGE = "You manage to catch the butterfly and place it in a jar.";
+const JARRED_MOTH_MESSAGE = "You catch the creature in a jar.";
 // Ours: clicking again throws the net no sooner than this after the last throw.
 const NET_THROW_TICKS = 2;
 const lastNetThrow = new WeakMap();
@@ -226,7 +233,8 @@ function catchNetted(player, npc, npcId, def, weapon) {
   C.cancel(player);
   player.getSkillManager().stopSkillable();
   const improved = weapon === I.MAGIC_BUTTERFLY_NET;
-  player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.BUTTERFLY));
+  player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.OLD_NET));
+  player.getPacketSender().sendSound(NET_THROW_SOUND, 1, 0);
   lastNetThrow.set(player, H.tick);
   const curve = improved && def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
   const catchBonus = improved && (def.handsLow === undefined || def.boost === "restore") ? 20 / 256 : 0;
@@ -239,10 +247,10 @@ function catchNetted(player, npc, npcId, def, weapon) {
   if (!jarred) {
     freed(player, def);
     releaseCatch(player, npc, def);
-    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, `You catch and release the ${creatureName(def)}.`);
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
     hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
-    player.sendMessage("You catch the creature in a jar.");
+    player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
 }
 
@@ -273,6 +281,10 @@ function creatureName(def) {
   return name.endsWith(" moth") ? name : `${name} butterfly`;
 }
 
+function releaseMessage(name) {
+  return name === RELEASE_ONLY ? `You release the ${name}.` : `You catch and release the ${name}.`;
+}
+
 /** The creature let go (or netted and released): its out-of-hands graphic and sound, gone a tick later. */
 function releaseCatch(player, npc, def) {
   const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
@@ -292,7 +304,7 @@ function catchBarehanded(player, npc, npcId, def, name) {
     return;
   }
   releaseCatch(player, npc, def);
-  player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, `You catch and release the ${name}.`);
+  player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(name));
   // `hunter:barehand-caught` { player, name }: "moonlight moth" (a league's "Catch a moonlight moth bare-handed").
   H.api.emitCustomEvent("hunter:barehand-caught", { player, name });
   xp(player, def.handsXp, "butterfly", npcId);
@@ -314,6 +326,10 @@ function freed(player, def) {
  */
 function catchImpling(player, npc, npcId, def) {
   if (!available(npc) || !nearby(player, npc) || !active(player) || player.busy()) return;
+  // Content may refuse the catch (Puro-Puro: an impling an imp defender freed from someone else).
+  const attempt = { player, npc, allow: true };
+  H.api.emitCustomEvent("hunter:impling-catch", attempt);
+  if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
   const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);

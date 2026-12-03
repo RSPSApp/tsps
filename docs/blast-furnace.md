@@ -29,7 +29,7 @@ The dwarven furnace under Keldagrim (`server/plugins/minigames/BlastFurnace.plug
 - **Also:**
   - The sink fills a bucket of water (`human_pickuptable`, sound 2609, "You fill the bucket from the sink.").
   - The temperature gauge opens interface 30.
-  - The machinery's looping animations (belt 2435, cogs 2436) are sent when you enter.
+  - The machinery's looping animations are sent when you enter and again when the belt starts or stops: 2435 on the three belt pieces, 2436 on the two drive belts, two cogs and the gear box (rsprox 105653; live also re-sends them every tick, which this does not).
   - The anvil gate (9141) needs 60 Smithing; below that, Jorzik's transcript line plays instead.
   - The coffer, ore, bars and permit are saved on the `blast-furnace` attribute.
 

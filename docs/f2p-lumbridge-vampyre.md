@@ -11,12 +11,23 @@ RSProx recording **1718** supplies both Lumbridge quest fast paths:
 - Cook uses NPC 4626, quest varp 29 with stages 0 → 1 → 2. His all-ingredients handover is a two-item statement (group 11), showing flour 1933 and milk 1927. He completes only after continuing past his final response about not holding his breath. The scroll shows cake 1891 as its model and awards 1 quest point and 300 Cooking XP; no cake is given.
 - Fred uses quest varp 179, with stages 0 → 1 → 21. Even when carrying all 20 wool balls, the player accepts the quest with Yes before the fast-path dialogue. After handing over 20 balls, the player says that is the last of them and Fred says he had better pay them. Completion follows that final line. Scroll model 1735 is shears, rewards are 1 quest point, 150 Crafting XP and 60 coins.
 
-RSProx recording **3275** supplies the Vampyre route:
+### Vampyre Slayer
 
-- Morgan starts varp 178 at 1. Harlow's initial beer request advances it to 2 before the beer/stake exchange. Giving the beer removes one beer, plays animation 3116 and shows an item statement. The stake handout also uses an item statement. Direct item use on Harlow produces no exchange shortcut.
-- Cupboard 2612 at 3096,3269,1 opens to 2613. Search grants garlic; opening and closing grant none. The search message says the cupboard contains garlic and the player takes a clove.
-- Basement stairs lead to 3077,9772,0. The coffin is 46237 at 3077,9775,0, shape 10, rotation 3. Clicking it animates loc 11208. Four ticks later NPC 3482 rises with animation 3114; nine ticks after the click, active Count 3481 appears at 3078,9774,0 with animation 3115, alongside open coffin 2615. The coffin returns to its closed appearance four ticks later.
-- Garlic's captured message is “The vampyre seems to weaken.” The successful finishing blow plays player animation 806, consumes the stake and advances varp 178 from 2 to 3. The reward is 3 quest points and 4,825 Attack XP. The player stays in the basement.
+The current game (after the 30 June 2026 dialogue rewrite) is recorded in RSProx archive captures **105381** (revision 241, full route), **105341** (revision 240, full route with repeated coffin visits), **105579** (revision 241, start and Dr Harlow) and **105337** (candles and the sealed coffin). These ids are from the local archive, not rsprox.net/database. **3275** and **1710** (older dialogue) still supply the mechanics they alone show.
+
+**Quest state.** Varp 178: 0 → 1 (Yes) → 2 (Harlow's "buy ush a beer") → 3. A second varp, `vampire_secondary` (5662), holds `morgan_extra_dialogue` (varbit 15608, set with Morgan's last line about the legends), `harlow_given_beer` (15609) and `harlow_given_stake` (15610). `morgan_postquest_dialogue` (15611) is the multi-npc varbit that turns Morgan into his post-quest form.
+
+**Dr Harlow.** If the player already holds a beer when he asks for one, the menu "Alright, here you go.|No. I think you've had enough." follows. A beer used on him is handed over too. After the beer, a later talk opens on "So, about Count Draynor..."; the journal reads "I should see what he can tell me about killing vampyres." in between. No animation plays at the handover (3275 had one). After the stake, each topic leads to a menu of the other two and "I'd best get going.".
+
+**Morgan's cupboard** (2612 at 3096,3269,1). Open: "You open the cupboard.", animation 536 and sound 58 a tick later, the open loc 2613 the tick after. Search: sound 2582 and an item box; "The cupboard contains garlic. You take a clove.", then "You take a clove of garlic from the cupboard." for a further clove. The box's chat line is the only one; no game message repeats it.
+
+**Stairs.** Climbing down arrives at 3077,9771, or 3078,9771 from the stair's east column, and climbing up keeps the column too. Neither tile is a candle.
+
+**Coffin and fight.** The basement is private. The coffin is 46237 at 3077,9775; from opening it (11208), the rising Count (3482, animation 3114) appears 4 ticks later as the loc becomes the invisible 26209, and the active Count (3481, animation 3115, at 3078,9774) 9 ticks later as the coffin closes again. He swings the tick after. Off the quest and after it, a message box: "The coffin is sealed shut."; while he is up, a game message: "You should probably deal with the vampyre!". Garlic: "The vampyre seems to be weakened by the garlic you're carrying."
+
+**Killing blow.** From the last hit: the stake message, animation 806 and the Count's change to 16278 (`count_draynor_done`) after 1 tick; animation 836 and sound 882 after 2; removal after 4; completion after 5, with jingle 154, 3 quest points and 4,825 Attack XP.
+
+**Candles** (locs 11472/11473). Standing on one burns two ticks later, at most once in eight ticks: "The candles on the floor burn your feet!", a shout ("Eeek!", "Gah!", "Ow!" or "Oooch!") and the player's own hurt sound. No damage.
 
 The captured Cook's Assistant route (1718, cycles 7083–7095), Sheep Shearer route (1718, 7731–7741), and Vampyre Slayer route (3275, 21929–22225) have no scripted camera movement, look-at or shake packets. Their earlier/later camera packets belong to other content in those recordings. No extra quest camera is introduced.
 
@@ -67,7 +78,7 @@ captured message and "Baa!", and The Thing reared a tick after the click and got
 
 ## Remaining evidence limits
 
-Recording 3275 predates the current revision 241 Harlow transcript. Current Wiki dialogue wording is retained rather than replacing it with the older speech, while the captured beer-request progression and exchanges are restored. Neither recording exercises every optional dialogue branch or the normal wool-gathering path. The Count's long encounter timeout, and the exact Cooking success curve below the published burn thresholds need further OSRS measurements. Existing gathering plugins still own wheat milling, milk collection and ingredient floor spawns.
+No capture picks either option of Harlow's held-beer menu, loses the stake, or talks to Harlow after the quest; those follow the Wiki transcript. Garlic's drain and its return by one point every five ticks follow the Count Draynor Wiki page (Mod Ash); no fight is long enough to check them. The cupboard's Close and a full inventory at the cupboard or the stake are uncaptured. The Count's long encounter timeout is not implemented, and it and the exact Cooking success curve below the published burn thresholds need further OSRS measurements. No recording exercises the normal wool-gathering path. Existing gathering plugins still own wheat milling, milk collection and ingredient floor spawns.
 
 ## Cowbell amulet follow-up
 

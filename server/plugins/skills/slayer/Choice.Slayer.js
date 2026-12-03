@@ -88,6 +88,8 @@ function roll(player, master, random = Math.random) {
   }
   varbits.slayer_choose_rolled_master = master.id;
   State.update(player, varbits);
+  // Partner.Slayer.js ends a partnership whose partner is away for this (Wiki, Slayer changelog).
+  api.emitCustomEvent("slayer:tasks-rolled", { player, master: master.id });
   return choices.length;
 }
 

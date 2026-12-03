@@ -110,7 +110,7 @@ function definePoweredStaff(api, config) {
     if (!staff) return;
     // Content may spare the charge (a league relic): the question every powered staff asks.
     // `extra`: charges given back on top (Demonic Pacts' Regenerate above 100%), up to the staff's most.
-    const consume = { player, itemId: staff.getId(), skip: false, extra: 0 };
+    const consume = { player, itemId: staff.getId(), skip: false, extra: 0, magic: true };
     api.emitCustomEvent("combat:consume-charge", consume);
     if (consume.skip) {
       if (consume.extra > 0) setCharges(staff, chargesOf(staff) + consume.extra);
@@ -159,6 +159,12 @@ function definePoweredStaff(api, config) {
       start(character, target) {
         if (config.useChargeAt === "start") useCharge(character.getAsPlayer());
         super.start(character, target);
+      }
+
+      // A staff's built-in cast is not heard like a spellbook spell: live keeps the wielder's synth
+      // even against a player (rsprox 101597, anim 1167 with synth 178).
+      sendCastSound(character, _target, sound) {
+        MagicCombatMethod.sendPrivateAndAreaCastSound(character, sound);
       }
 
       /** While the staff is worn: an empty one is refused by canAttack, which says why. */

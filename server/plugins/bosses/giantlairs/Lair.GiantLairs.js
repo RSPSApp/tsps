@@ -342,6 +342,8 @@ function openChest(event) {
     player.sendMessage(lair.messages.spill);
     player.sendMessage(lair.messages.count.replace("{count}", String(opened)));
     CombatAchievements.chestOpened(player, lair, opened);
+    // As the key chests' `chests:opened` (a task of opening this one): "Bryophyta's chest".
+    api.emitCustomEvent("chests:opened", { player, chest: `${lair.name}'s chest` });
     const request = { player, table: lair.chestTable, source: lair.name, drops: [] };
     api.emitCustomEvent("npc-drops:roll-table", request);
     dropLoot(session, request.drops);

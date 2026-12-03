@@ -286,7 +286,7 @@ function startup() {
   machinery.length = 0;
   for (const object of locs) {
     const definition = core.CacheDefinitions.getObject(object.getId());
-    const type = definition.name === "Conveyor belt" ? "belt" : ["Drive belt", "Cogs"].includes(definition.name) ? "cogs" : null;
+    const type = definition.name === "Conveyor belt" ? "belt" : ["Drive belt", "Cogs", "Gear box"].includes(definition.name) ? "cogs" : null;
     if (type) machinery.push({ object, start: `blast_furnace_conveyer_${type}`, end: `blast_furnace_conveyer_${type}_end` });
   }
   parts.length = 0;

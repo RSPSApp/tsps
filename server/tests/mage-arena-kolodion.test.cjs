@@ -136,6 +136,11 @@ test("Mage Arena I: base Magic gates the duel and a refusal keeps it unstarted",
   core.TaskManager.cancelTasks(player);
 });
 
+/** Runs `count` game ticks of scheduled tasks. */
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
+
 test("Mage Arena I: the owner's magic-only fight resumes after reload and returns to the bank", (t) => {
   const player = makePlayer({ magic: 60, cape: false });
   const arena = new core.Location(3105, 3934, 0);
@@ -147,21 +152,41 @@ test("Mage Arena I: the owner's magic-only fight resumes after reload and return
   player.setAttribute(ARENA_STAGE, 1);
   player.setLocation(arena);
   PluginManager.updatePlayerZones(player);
+  ticks(4);
+  assert.equal(fight(player), undefined, "he arrives five ticks after the player (rsprox 3344)");
+  ticks(1);
   const human = fight(player);
   assert.ok(human?.isOwnerOnly());
+  assert.equal(human.isAggressiveTo(player), false, "no attack before he has spoken");
   assert.equal(human.getId(), core.NpcIdentifiers.KOLODION_3);
   const melee = { type: () => core.CombatType.MELEE };
   const magic = { type: () => core.CombatType.MAGIC };
-  assert.equal(PluginManager.emitCanAttack(player, human, melee), false);
-  assert.equal(PluginManager.emitCanAttack(makePlayer(), human, magic), false);
-  assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
+  assert.equal(PluginManager.emitCanAttack(player, human, magic), false, "not before his line");
+  assert.equal(PluginManager.emitCanAttack(human, player, magic), false);
   const battleMage = new core.NPC(core.NpcIdentifiers.BATTLE_MAGE, arena);
   assert.equal(PluginManager.emitCanAttack(battleMage, player, magic), false, "a regular mage cannot lock the duelist out");
   assert.equal(PluginManager.emitCanAttack(player, battleMage, magic), false, "a duelist cannot farm mages that cannot retaliate");
 
+  ticks(2);
+  assert.equal(PluginManager.emitCanAttack(player, human, melee), false);
+  assert.equal(PluginManager.emitCanAttack(makePlayer(), human, magic), false);
+  assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
   human.setHitpoints(0);
-  assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_4);
   assert.equal(player.getAttribute(ARENA_STAGE), 2);
+  assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_3, "the human form leaves first");
+  assert.equal(PluginManager.emitCanAttack(player, human, magic), false, "no attack between two forms");
+  assert.equal(PluginManager.emitCanAttack(human, player, magic), false);
+  ticks(3);
+  assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_3);
+  ticks(1);
+  assert.equal(human.getCurrentDefinition().getId(), core.NpcIdentifiers.KOLODION_4);
+  assert.equal(human.getHitpoints(), human.getMaxHitpoints());
+  ticks(2);
+  assert.equal(PluginManager.emitCanAttack(player, human, magic), false, "the new form has not spoken yet");
+  assert.equal(PluginManager.emitCanAttack(human, player, magic), false);
+  ticks(1);
+  assert.notEqual(PluginManager.emitCanAttack(player, human, magic), false);
+  assert.notEqual(PluginManager.emitCanAttack(human, player, magic), false);
   player.setLocation(outside);
   PluginManager.updatePlayerZones(player);
   assert.equal(fight(player), undefined);
@@ -172,20 +197,45 @@ test("Mage Arena I: the owner's magic-only fight resumes after reload and return
   assert.equal(restored.getAttribute(ARENA_STAGE), 2);
   restored.setLocation(arena);
   PluginManager.updatePlayerZones(restored);
+  ticks(7);
   const resumed = fight(restored);
   assert.equal(resumed.getId(), core.NpcIdentifiers.KOLODION_4);
   for (const [phase, id] of [[2, 1606], [3, 1607], [4, 1608], [5, 1609]]) {
     assert.equal(restored.getAttribute(ARENA_STAGE), phase);
-    assert.equal(resumed.getCurrentDefinition().getId(), id);
+    assert.equal(resumed.getNpcTransformationId() > 0 ? resumed.getNpcTransformationId() : resumed.getId(), id);
     assert.equal(resumed.getHitpoints(), resumed.getMaxHitpoints());
-    assert.equal(resumed.getCombatMethod().type(), core.CombatType.MAGIC);
+    assert.equal(core.CombatFactory.getMethod(resumed).type(), core.CombatType.MAGIC);
     resumed.setHitpoints(0);
+    if (phase < 5) ticks(7);
   }
 
   assert.equal(restored.getAttribute(ARENA_STAGE), 6);
-  assert.equal(fight(restored), undefined);
+  const mage = new core.NPC(core.NpcIdentifiers.BATTLE_MAGE, arena);
+  assert.equal(PluginManager.emitCanAttack(mage, restored, magic), false, "still his duelist while the demon leaves");
+  ticks(6);
+  assert.equal(restored.getLocation().equals(bank), false, "the teleport cast starts three ticks after the defeat");
+  ticks(2);
   assert.equal(restored.getLocation().equals(bank), true);
+  PluginManager.updatePlayerZones(restored);
+  assert.equal(fight(restored), undefined);
   assert.ok(said(play(restored), /^Well done, young adventurer/));
+});
+
+test("Mage Arena I: logging out while the last form leaves saves the player back in the bank", () => {
+  const player = makePlayer({ magic: 60, cape: false });
+  player.setAttribute(ARENA_STAGE, 5);
+  player.setLocation(new core.Location(3105, 3934, 0));
+  PluginManager.updatePlayerZones(player);
+  ticks(7);
+  const demon = [...core.World.getNpcs()].find(npc => npc?.getOwner() === player);
+  demon.setHitpoints(0);
+  ticks(2);
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+
+  const restored = makePlayer({ magic: 60, cape: false });
+  PlayerSave.fromPlayer(player).applyToPlayer(restored);
+  assert.equal(restored.getAttribute(ARENA_STAGE), 6);
+  assert.equal(restored.getLocation().equals(new core.Location(2541, 4717, 0)), true);
 });
 
 test("Mage Arena I: only the matching first staff completes the miniquest and updates the count", () => {
@@ -215,7 +265,7 @@ test("Mage Arena I: only the matching first staff completes the miniquest and up
   assert.match(arena.buildJournal(player).join(" "), /MINIQUEST COMPLETE/);
   assert.equal(miniquestCount(player), count + 1);
 
-  talkInWorld(player, guardian);
+  assert.ok(said(talkInWorld(player, guardian, ["No thanks."]), /are you looking for another staff\?/));
   assert.equal(inventory.getAmount(Items.GUTHIX_STAFF), 1);
   assert.equal(miniquestCount(player), count + 1);
 });
@@ -239,7 +289,7 @@ test("Mage Arena I: old cape and staff saves restore their separate reward stage
     assert.equal(PlayerSave.fromPlayer(restored).attributes[LEGACY_STAFF], undefined);
 
     if (staff) {
-      talkInWorld(restored, guardian);
+      talkInWorld(restored, guardian, ["No thanks."]);
       assert.equal(restored.getInventory().getAmount(Items.GUTHIX_STAFF), 1);
       assert.equal(miniquestCount(restored), 1);
     }
@@ -313,7 +363,7 @@ test("a lone remains is handed in with the hand-in's own ending", () => {
   assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING);
 });
 
-test("all carried remains go in one conversation, straight on to the god cape (235/03344)", () => {
+test("all carried remains go in one conversation, straight on to the god cape (capture 3344)", () => {
   const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, inventory: [Items.ENCHANTED_SYMBOL, Items.JUSTICIARS_HAND, Items.ENTS_ROOTS, Items.DEMONS_HEART] });
   const lines = talk(player, []);
   const handed = lines.filter((line) => /^I've got the remains of /.test(line));
@@ -323,10 +373,73 @@ test("all carried remains go in one conversation, straight on to the god cape (2
     "I've got the remains of the Zamorakian Demon.",
   ]);
   assert.equal(said(lines, /but we aren't finished yet/), false);
+  assert.deepEqual(lines.filter((line) => /^Kolodion takes the /.test(line)), [
+    "Kolodion takes the Justiciar's remains.",
+    "Kolodion takes the Ent's remains.",
+    "Kolodion takes the Demon's remains.",
+  ], "as live, the Demon's too");
   assert.ok(said(lines, /now you just need to hand me the god cape you wish to have imbued/));
   assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
   assert.equal(MageArenaII.components(player), MageArenaII.ALL_COMPONENTS);
   assert.equal(player.messages.filter((m) => /^You hand Kolodion the remains of /.test(m)).length, 3);
+});
+
+test("the stage moves as the last hand-in's box is continued (capture 3344), or at the next talk", () => {
+  const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3, inventory: [Items.ENCHANTED_SYMBOL, Items.DEMONS_HEART] });
+  const request = { player, npc: null, npcId: KOLODION, handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  const manager = player.getDialogueManager();
+  const text = () => String(manager.getCurrent()?.getText?.() ?? "").replace(/\s+/g, " ");
+  for (let i = 0; i < 5 && !/takes the Demon's remains/.test(text()); i++) manager.advance();
+  assert.match(text(), /takes the Demon's remains/);
+  assert.equal(MageArenaII.components(player), MageArenaII.ALL_COMPONENTS);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING, "not before the box is continued");
+  // The box is closed instead of continued: the next talk moves it.
+  player.getPacketSender().sendInterfaceRemoval();
+  const lines = talk(player, []);
+  assert.ok(said(lines, /now you just need to hand me the god cape/));
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
+});
+
+/** Kolodion holding all three after the last hand-in's box was closed: the stage hasn't moved. */
+const closedBoxPlayer = (inventory) =>
+  makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: MageArenaII.ALL_COMPONENTS, inventory });
+
+test("after the last hand-in's box is closed, a god cape on him is imbued without talking first", () => {
+  const player = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3,
+    inventory: [Items.ENCHANTED_SYMBOL, Items.DEMONS_HEART, Items.ZAMORAK_CAPE] });
+  const request = { player, npc: null, npcId: KOLODION, handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  const manager = player.getDialogueManager();
+  const text = () => String(manager.getCurrent()?.getText?.() ?? "").replace(/\s+/g, " ");
+  for (let i = 0; i < 5 && !/takes the Demon's remains/.test(text()); i++) manager.advance();
+  assert.match(text(), /takes the Demon's remains/);
+  player.getPacketSender().sendInterfaceRemoval();
+  const { handled } = useOnKolodion(player, Items.ZAMORAK_CAPE, ["Yes."]);
+  assert.equal(handled, true);
+  assert.equal(player.getInventory().contains(Items.IMBUED_ZAMORAK_CAPE), true);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.COMPLETE);
+});
+
+test("with all three held, the journal asks for the cape and a login moves the stage", () => {
+  const { buildJournal, syncOnLogin } = MageArenaII._test;
+  const player = closedBoxPlayer([]);
+  assert.match(buildJournal(player).at(-1), /god cape/);
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.HUNTING, "reading the journal moves nothing");
+  syncOnLogin({ player });
+  assert.equal(MageArenaII.stageOf(player), MageArenaII.STAGE.ALL_REMAINS);
+  const partway = makePlayer({ stage: MageArenaII.STAGE.HUNTING, components: 3 });
+  syncOnLogin({ player: partway });
+  assert.equal(MageArenaII.stageOf(partway), MageArenaII.STAGE.HUNTING);
+  assert.doesNotMatch(buildJournal(partway).join(" "), /god cape/);
+});
+
+test("both miniquests marked complete without the statue cape's flag still get his talk (#3701)", () => {
+  const player = makePlayer({ cape: false, stage: MageArenaII.STAGE.COMPLETE });
+  QuestRuntime.questNamed("Mage Arena I").setStage(player, 8);
+  const lines = talkInWorld(player, KOLODION, ["Thanks, bye."]);
+  assert.ok(said(lines, /^Here, take this enchanted symbol of the gods\./), String(lines?.join(" | ")));
+  assert.equal(player.getInventory().contains(Items.ENCHANTED_SYMBOL), true);
 });
 
 test("a god cape before all three remains is nothing to Kolodion", () => {

@@ -571,12 +571,13 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
 });
 
 // Scope deterministic rolls to the function that actually consumes them; all other RNG is real.
-function farmingRandom({ saveSeed = false, contractRoll = null } = {}) {
+function farmingRandom({ saveSeed = false, contractRoll = null, luckyPicks = 0 } = {}) {
   const calls = { planting: 0, assignment: 0 };
   Math.random = () => {
     const frame = new Error().stack.split("\n")[2] ?? "";
     if (frame.includes("Overgrown.LeagueRelics.js") && /\bat (?:Object\.)?planting\b/.test(frame)) { calls.planting++; return saveSeed ? 0.1 : 0.99; }
-    if (frame.includes("Patches.Farming.js") && /\bat (?:Object\.)?(?:automaticHerb|harvest)\b/.test(frame)) return 0.99;
+    if (luckyPicks && frame.includes("Patches.Farming.js") && /\bat (?:Object\.)?automaticHarvest\b/.test(frame)) { luckyPicks--; return 0; }
+    if (frame.includes("Patches.Farming.js") && /\bat (?:Object\.)?(?:automaticHarvest|harvest|flowerYield)\b/.test(frame)) return 0.99;
     if (frame.includes("Model.Farming.js") && /\bat (?:Object\.)?advanceFarm\b/.test(frame)) return 0.99;
     if (contractRoll !== null && frame.includes("Guild.Farming.js") && /\bat (?:Object\.)?assign\b/.test(frame)) { calls.assignment++; return contractRoll; }
     return realRandom();
@@ -584,7 +585,8 @@ function farmingRandom({ saveSeed = false, contractRoll = null } = {}) {
   return calls;
 }
 // The automatic cycle uses the existing growth and vault actions, with an online tracked player.
-function onlineHerb(t, name, picks = OVERGROWN, seedCount = 2, patch = HERB_PATCH(), compost = "Ultracompost", profile = "league", leagueType = 5) {
+/** A tracked, logged-in Farming 99 character standing at `patch`, with no errors swallowed during its test. */
+function onlineFarmer(t, name, picks, patch, profile = "league", leagueType = 5) {
   let fixture = onlineFixtures.get(t);
   if (!fixture) {
     fixture = { players: [], errors: [] };
@@ -614,6 +616,10 @@ function onlineHerb(t, name, picks = OVERGROWN, seedCount = 2, patch = HERB_PATC
   skill.setExperience(Skill.FARMING, SkillManager.getExperienceForLevel(99));
   player.setNeedsPlacement(false);
   farming.onPlayerLogin({ player });
+  return { player, state };
+}
+function onlineHerb(t, name, picks = OVERGROWN, seedCount = 2, patch = HERB_PATCH(), compost = "Ultracompost", profile = "league", leagueType = 5) {
+  const { player, state } = onlineFarmer(t, name, picks, patch, profile, leagueType);
   const seed = Data.itemId("Guam seed"), herb = Data.itemId("Grimy guam leaf");
   assert.equal(seed, 5291, "active cache matches pinned guam_seed");
   assert.equal(herb, 199, "active cache matches pinned unidentified_guam");
@@ -684,6 +690,146 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   matureHerb(player);
   assert.equal(bankAmount(player, herb), 12, "no vault seed means no later automatic harvest");
   assert.equal(farm.patches[key].status, "grown");
+});
+
+test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "BELLADONNA");
+  assert.ok(patch, "a belladonna patch");
+  const { player, state } = onlineFarmer(t, "autobella", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Belladonna seed"), nightshade = Data.itemId("Nightshade");
+  depositSeeds(player, seed, 3);
+  const ultra = Data.itemId("Ultracompost");
+  player.getInventory().add(new Item(ultra), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
+  for (let i = 0; i < 2; i++) Patches.tick();
+  plant(player, patch, seed);
+  assert.equal(state.status, "growing", "manual seed planting completed");
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
+  const skill = player.getSkillManager(), xp = skill.getExperience(Skill.FARMING), awardCalls = [], realAward = skill.addExperiences.bind(skill);
+  const crop = Data.CROPS.get("BELLADONNA");
+  const pickGate = PluginManager.emitCanGainExperience(player, Skill.FARMING, crop.harvest);
+  const plantGate = PluginManager.emitCanGainExperience(player, Skill.FARMING, crop.plant);
+  const applied = (base, gate) => Math.floor(base * GameConstants.EXPERIENCE_MULTIPLIER * gate.multiplier * 10 + 1e-6) / 10;
+  t.mock.method(skill, "addExperiences", (which, xpAmount) => { awardCalls.push([which, xpAmount]); return realAward(which, xpAmount); });
+  const grown = { player, ms: 8 * 60 * 60 * 1000, handledBy: [] };
+  Patches.advanceTime(grown);
+  const next = farm.patches[Data.patchKey(patch)];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "BELLADONNA");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 3, "with ultracompost");
+  assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
+  // One harvest award (not one per nightshade) and the pending planting XP, once each at native base rates.
+  assert.deepEqual(awardCalls, [[Skill.FARMING, crop.harvest], [Skill.FARMING, crop.plant]]);
+  assert.equal(Math.round((skill.getExperience(Skill.FARMING) - xp) * 10), Math.round((applied(crop.harvest, pickGate) + applied(crop.plant, plantGate)) * 10));
+  assert.equal(bankAmount(player, nightshade) + amount(player, nightshade), 0, "no nightshade");
+});
+
+test("Overgrown: a grown spirit tree is replanted from the vault Spirit seed with ultracompost (Wiki: Overgrown)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "SPIRIT_TREE");
+  assert.ok(patch, "a spirit tree patch");
+  const { player, state } = onlineFarmer(t, "autospirit", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Spirit seed"), crop = Data.CROPS.get("SPIRIT_TREE");
+  depositSeeds(player, seed, 3);
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), key = Data.patchKey(patch), held = farm.vault[seed];
+  Object.assign(state, { crop: "SPIRIT_TREE", status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+  const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
+  Patches.advanceTime({ player, ms: 24 * 60 * 60 * 1000, handledBy: [] });
+  const next = farm.patches[key];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "SPIRIT_TREE");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 3, "with ultracompost");
+  assert.deepEqual(awards, [[Skill.FARMING, crop.check]], "the health-check XP");
+  assert.ok(farm.vault[seed] <= held && farm.vault[seed] >= held - 1, "one seed from the vault (the relic may keep it)");
+});
+
+// A tree is planted by hand as a sapling, but the vault holds (and the relic replants from) the crop's seed.
+for (const [type, seedName, produceName, cropKey] of [["BUSH", "Redberry seed", "Redberries"], ["CACTUS", "Cactus seed", "Cactus spine"],
+  ["MUSHROOM", "Mushroom spore", "Mushroom"], ["SEAWEED", "Seaweed spore", "Giant seaweed"],
+  ["FRUIT_TREE", "Apple tree seed", "Cooking apple", "APPLE"], ["CALQUAT", "Calquat tree seed", "Calquat fruit", "CALQUAT"]]) {
+  test(`Overgrown: a ${type.toLowerCase()} patch is picked into the bank and replanted from the vault (Wiki: Overgrown)`, (t) => {
+    mockScenery(t);
+    // The first three picks roll to keep their life, which only a variable-yield crop can.
+    farmingRandom({ luckyPicks: 3 });
+    const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+    assert.ok(patch, `a ${type} patch`);
+    const { player, state } = onlineFarmer(t, `auto${type}`, OVERGROWN, patch, "league", 5);
+    const seed = Data.itemId(seedName), produce = Data.itemId(produceName);
+    depositSeeds(player, seed, 3);
+    const ultra = Data.itemId("Ultracompost");
+    player.getInventory().add(new Item(ultra), false);
+    farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+      itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
+    for (let i = 0; i < 2; i++) Patches.tick();
+    plant(player, patch, cropKey ? Data.CROPS.get(cropKey).sapling : seed);
+    assert.equal(state.status, "growing", "manual seed planting completed");
+    const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), held = farm.vault[seed];
+    const xp = player.getSkillManager().getExperience(Skill.FARMING);
+    Patches.advanceTime({ player, ms: 14 * 24 * 60 * 60 * 1000, handledBy: [] });
+    const next = farm.patches[Data.patchKey(patch)];
+    assert.notEqual(next, state, "a new planting");
+    assert.equal(next.crop, state.crop);
+    assert.equal(next.status, "growing", "replanted");
+    assert.equal(next.compost, 3, "with ultracompost");
+    assert.ok(farm.vault[seed] <= held, "from the vault (the relic may keep the seed)");
+    assert.ok(bankAmount(player, produce) > 0, "the pick went to the bank");
+    // A mushroom patch gives its six and no more, as by hand (no pick ever keeps its life).
+    if (type === "MUSHROOM") assert.equal(bankAmount(player, produce), 6);
+    assert.ok(player.getSkillManager().getExperience(Skill.FARMING) > xp, "harvest experience");
+  });
+}
+
+test("Overgrown: a vine patch with saltpetre is harvested into the bank and replanted with saltpetre, banked or not", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "GRAPES");
+  assert.ok(patch, "a vine patch");
+  const { player, state } = onlineFarmer(t, "autograpes", OVERGROWN, patch, "league", 5);
+  const seed = Data.itemId("Grape seed"), grapes = Data.itemId("Grapes"), saltpetre = Data.itemId("Saltpetre");
+  depositSeeds(player, seed, 3);
+  for (const id of [saltpetre, Data.itemId("Gardening trowel")]) player.getInventory().add(new Item(id), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: saltpetre, itemSlot: player.getInventory().getSlotForItemId(saltpetre) });
+  assert.equal(state.compost, 1, "the real saltpetre action");
+  plant(player, patch, seed);
+  assert.equal(state.status, "growing", "manual seed planting completed");
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
+  const skill = player.getSkillManager(), awardCalls = [], realAward = skill.addExperiences.bind(skill);
+  t.mock.method(skill, "addExperiences", (which, xpAmount) => { awardCalls.push([which, xpAmount]); return realAward(which, xpAmount); });
+  const crop = Data.CROPS.get("GRAPE");
+  Patches.advanceTime({ player, ms: 5 * 24 * 60 * 60 * 1000, handledBy: [] });
+  const next = farm.patches[Data.patchKey(patch)];
+  assert.notEqual(next, state, "a new planting");
+  assert.equal(next.crop, "GRAPE");
+  assert.equal(next.status, "growing", "replanted");
+  assert.equal(next.compost, 1, "saltpetre again, from no banked stock");
+  const banked = bankAmount(player, grapes);
+  assert.ok(banked >= 1, "plain grapes banked");
+  assert.equal(bankAmount(player, Data.itemId("Zamorak's grapes")), 0, "never Zamorak's");
+  assert.equal(amount(player, saltpetre) + bankAmount(player, saltpetre), 0, "no saltpetre taken from the bank or the pack");
+  assert.deepEqual(awardCalls, [[Skill.FARMING, crop.check], ...[...Array(banked)].map(() => [Skill.FARMING, crop.harvest]), [Skill.FARMING, crop.plant]],
+    "the health check once, one harvest award per grape banked, and the pending planting XP");
+});
+
+test("Overgrown: a tool leprechaun switches automatic harvesting off and on (Wiki)", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const { player, state, herb, farm } = onlineHerb(t, "autooff", OVERGROWN, 1);
+  const npc = { getLocation: () => player.getLocation() };
+  require("../plugins/skills/farming/Services.Farming").farmingNpc({ player, npc, clickType: 1, definition: { getName: () => "Tool Leprechaun", getActions: () => ["Talk-to"] } });
+  farmingOptionHandler({ player, buttonId: core.OptionDialogue.OPTIONS_WIDGET_ID, action: 2, slot: -1 });
+  assert.equal(player.messages.at(-1), "Automatic harvesting is now off.");
+  matureHerb(player);
+  assert.equal(bankAmount(player, herb), 0, "nothing harvested");
+  assert.equal(state.status, "grown");
+  assert.equal(farm.autoHarvestOff, true);
 });
 
 test("Overgrown: no matching seed and no relic leave a grown patch for manual harvest", (t) => {
@@ -793,6 +939,11 @@ test("Overgrown: a real Farming Guild contract completes without manual harvest 
   matureHerb(player);
   assert.equal(farm.contract.complete, true);
   assert.deepEqual(harvestEvents.get(player), {}, "no manual task events");
+  // Handing the finished contract in to Jane is what the league's contract tasks count.
+  const handedIn = [];
+  t.mock.method(core.PluginManager, "emitCustomEvent", (name, event) => { if (name === "farming:contract-completed") handedIn.push(event.completed); });
+  Guild.guildNpc({ player, npc, definition: { getName: () => "Guildmaster Jane" } });
+  assert.deepEqual(handedIn, [1], "the count of contracts handed in, once");
 });
 
 test("Overgrown: each harvest uses the current level before that pick's XP", (t) => {
@@ -1083,8 +1234,8 @@ test("Pocket Kingdom: the kingdom without the quests, half-price workers, twice 
   const usual = Kingdom.payDays(kingdom, 100, 10, false);
   const cheap = Kingdom.payDays(kingdom, 127, 10, false, { payMultiplier: 0.5, approval: 127 });
   assert.equal(100000 - usual.kingdom.coffer, 10005, "the usual day's pay");
-  assert.equal(100000 - cheap.kingdom.coffer, 5003, "half of it");
-  assert.ok(cheap.kingdom.points > usual.kingdom.points, "the same work, at the full approval");
+  assert.equal(100000 - cheap.kingdom.coffer, 10005, "the same tenth of the coffers, which at half price buys twice the work");
+  assert.ok(cheap.kingdom.points >= 2 * usual.kingdom.points, "twice the work, at the full approval");
   assert.equal(cheap.favour, 127, "approval does not fall");
   assert.ok(usual.favour < 100, "the usual approval falls");
 
@@ -1106,4 +1257,200 @@ test("Pocket Kingdom: the kingdom without the quests, half-price workers, twice 
     itemActions.get("Pocket kingdom").Check({ player, slot: 0 });
     assert.equal(player.messages.length, before, `${player.getUsername()}'s pocket kingdom does nothing`);
   }
+});
+
+test("Pocket Kingdom pays and works every hour, offline too: 37,500 coins once the coffers hold 375,000 (Wiki)", () => {
+  const who = cases(POCKET_KINGDOM, 5);
+  assert.equal(Kingdom.rules(who.relic).periodMs, Kingdom.HOUR_MS);
+  const hour = 1000 * 24 + 5;
+  const workers = { mine: 0, herbs: 0, wood: 10, fish: 5, hardwood: 0, farm: 0 };
+  const start = { ...Kingdom.kingdomOf(who.relic, 1000), workers, coffer: 375000, points: 0, lastDay: 1000, lastVisitDay: 1000 };
+  const rates = { payMultiplier: 0.5, approval: 127 };
+  const first = Kingdom.payDays(start, 127, 1000, true, { ...rates, hour });
+  assert.deepEqual([first.kingdom.coffer, first.kingdom.points, first.kingdom.lastHour], [375000, 0, hour], "the first hourly pay has nothing behind it");
+  const oneHour = Kingdom.payDays(first.kingdom, 127, 1000, true, { ...rates, hour: hour + 1 }).kingdom;
+  assert.equal(375000 - oneHour.coffer, 37500);
+  const oneDayAtFull = Kingdom.payDays({ ...start, coffer: 750000, lastDay: 999 }, 127, 1000, true, { approval: 127 }).kingdom;
+  assert.equal(oneHour.points, oneDayAtFull.points, "an hour is a full day's work");
+  const rich = { ...first.kingdom, coffer: 5000000 };
+  const aDayAway = Kingdom.payDays(rich, 127, 1001, true, { ...rates, hour: hour + 24 }).kingdom;
+  assert.equal(rich.coffer - aDayAway.coffer, 900000, "24 hours offline: the Wiki's 900,000 a day");
+  const same = Kingdom.payDays(aDayAway, 127, 1001, true, { ...rates, hour: hour + 24 }).kingdom;
+  assert.equal(same.coffer, aDayAway.coffer, "once an hour");
+});
+
+test("without the relic the kingdom still pays by the day, as before", () => {
+  const who = cases(POCKET_KINGDOM, 5);
+  const kingdom = { ...Kingdom.kingdomOf(who.relic, 10), coffer: 1000000, points: 0, lastDay: 8, lastVisitDay: 8 };
+  const paid = Kingdom.payDays(kingdom, 100, 10, true);
+  assert.equal(1000000 - paid.kingdom.coffer, 150000);
+  assert.equal(paid.kingdom.lastHour, undefined);
+});
+
+// --- Pocket Kingdom must change nothing for anyone without it
+
+/** Quest completions and approval, which the kingdom asks other plugins for. */
+const throneDone = new WeakSet();
+let kingdomQuestsAnswered = false;
+function regent(player) {
+  if (!kingdomQuestsAnswered) {
+    kingdomQuestsAnswered = true;
+    (custom["quest:is-complete"] ??= []).push((query) => { if (query.key === "throne_of_miscellania" && throneDone.has(query.player)) query.complete = true; });
+    (custom["miscellania:get-approval"] ??= []).push((query) => { if (throneDone.has(query.player)) query.value = 100; });
+  }
+  throneDone.add(player);
+  return player;
+}
+
+const KINGDOM_DAY = 1000;
+const at = (day, hours) => day * 24 * 60 * 60 * 1000 + hours * 60 * 60 * 1000;
+/** A full coffer last paid yesterday. */
+function owedOneDay(player) {
+  Kingdom.save(player, { ...Kingdom.kingdomOf(player, KINGDOM_DAY), workers: { mine: 0, herbs: 0, wood: 10, fish: 0, hardwood: 0, farm: 0 },
+    coffer: 1000000, points: 0, lastDay: KINGDOM_DAY - 1, lastVisitDay: KINGDOM_DAY - 1 });
+}
+
+/** The ordinary kingdom: the quest is needed, one pay a day however many hours pass, at the full price. */
+function assertDailyKingdom(player, who) {
+  const rules = Kingdom.rules(player);
+  assert.deepEqual([rules.periodMs, rules.payMultiplier, rules.outputMultiplier, rules.approval, rules.visiting, rules.royalTrouble],
+    [Kingdom.DAY_MS, 1, 1, null, false, false], who);
+  assert.equal(rules.ruler, false, `${who}: no kingdom without Throne of Miscellania`);
+  assert.equal(Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1)), null, who);
+  regent(player);
+  owedOneDay(player);
+  const first = Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1));
+  assert.equal(first.coffer, 950000, `${who}: one day's pay, the 50,000 maximum`);
+  for (const hour of [2, 3, 12, 23]) {
+    const later = Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, hour));
+    assert.deepEqual([later.coffer, later.points], [first.coffer, first.points], `${who}: nothing more at hour ${hour}`);
+  }
+  const tomorrow = Kingdom.catchUp(player, KINGDOM_DAY + 1, at(KINGDOM_DAY + 1, 0));
+  assert.equal(tomorrow.coffer, 900000, `${who}: the next pay is the next day's`);
+  assert.equal(tomorrow.lastHour, undefined, `${who}: no hourly clock is kept`);
+}
+
+test("Pocket Kingdom, not on a leagues world: a main character's kingdom pays once a day, as ever", () => {
+  assertDailyKingdom(character("pkmain", "main"), "main character");
+});
+
+test("Pocket Kingdom, not on a leagues world: relic picks left on a main character change nothing", () => {
+  const player = character("pkmainpicks", "main");
+  player.setAttribute("league:type", 5);
+  player.setAttribute("league:relics", POCKET_KINGDOM);
+  assertDailyKingdom(player, "main character carrying Pocket Kingdom's pick");
+});
+
+test("Pocket Kingdom, leagues world without the relic: no pick, and another tier 7 relic, both pay by the day", () => {
+  assertDailyKingdom(character("pknone", "league", {}, 5), "Raging Echoes, no relic");
+  assertDailyKingdom(character("pkovergrown", "league", OVERGROWN, 5), "Raging Echoes, Overgrown in the same tier");
+});
+
+test("Pocket Kingdom, leagues world without the relic: the same slot in another league is another relic", () => {
+  assertDailyKingdom(character("pktrailblazer", "league", POCKET_KINGDOM, 4), "Trailblazer Reloaded, the same tier and slot");
+});
+
+test("Pocket Kingdom: in the same hours, only its owner is paid more than once", () => {
+  const owner = character("pkowner", "league", POCKET_KINGDOM, 5);
+  const without = regent(character("pkneighbour", "league", {}, 5));
+  for (const player of [owner, without]) {
+    owedOneDay(player);
+    Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 1));
+  }
+  const before = [owner, without].map((player) => Kingdom.kingdomOf(player).coffer);
+  const after = [owner, without].map((player) => Kingdom.catchUp(player, KINGDOM_DAY, at(KINGDOM_DAY, 4)).coffer);
+  assert.deepEqual([before[0] - after[0], before[1] - after[1]], [3 * 37500, 0]);
+});
+
+test("Pocket Kingdom: a long absence pays up to the 30-day window's end, never less than a shorter one", () => {
+  const owner = character("pkaway", "league", POCKET_KINGDOM, 5);
+  const paidAfter = (away) => {
+    const hour = KINGDOM_DAY * 24 + 12;
+    Kingdom.save(owner, { ...Kingdom.kingdomOf(owner, KINGDOM_DAY), workers: { mine: 0, herbs: 0, wood: 10, fish: 5, hardwood: 0, farm: 0 },
+      coffer: 7500000, points: 0, lastDay: KINGDOM_DAY - away, lastVisitDay: KINGDOM_DAY - away, lastHour: hour - away * 24 });
+    const kingdom = Kingdom.catchUp(owner, KINGDOM_DAY, at(KINGDOM_DAY, 12));
+    return { spent: 7500000 - kingdom.coffer, points: kingdom.points, lastHour: kingdom.lastHour, hour };
+  };
+  const [month, thirty, longer] = [29, 30, 31].map(paidAfter);
+  assert.ok(month.spent > 0 && month.points > 0);
+  assert.ok(thirty.spent >= month.spent && longer.spent >= month.spent, `29 days ${month.spent}, 30 ${thirty.spent}, 31 ${longer.spent}`);
+  assert.ok(longer.points >= month.points);
+  assert.equal(longer.lastHour, longer.hour, "and the clock starts again from now");
+});
+
+/** onlineHerb for any crop picked from its patch: ultracompost, the crop's own seeds, `spare` more in the vault. */
+function onlineCrop(t, name, type, seedName, spare, patch = Data.CACHE.patches.find((entry) => entry.type === type)) {
+  const { player, state } = onlineFarmer(t, name, OVERGROWN, patch);
+  const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
+  const seed = Data.itemId(seedName), crop = Data.SEEDS.get(seed);
+  assert.equal(crop.type, type);
+  if (spare) depositSeeds(player, seed, spare); // before anything keeps the player busy
+  const ultra = Data.itemId("Ultracompost");
+  player.getInventory().add(new Item(ultra), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: ultra, itemSlot: player.getInventory().getSlotForItemId(ultra) });
+  for (let i = 0; i < 2; i++) Patches.tick();
+  assert.equal(state.compost, 3);
+  for (let i = 0; i < crop.seedCount; i++) player.getInventory().add(new Item(seed), false);
+  farming.onItemOnObject({ player, object: { getId: () => patch.id }, location: { x: patch.x, y: patch.y, z: patch.z },
+    itemId: seed, itemSlot: player.getInventory().getSlotForItemId(seed) });
+  for (let i = 0; i < 3; i++) Patches.tick();
+  assert.equal(state.status, "growing", "manual planting completed");
+  const key = Data.patchKey(patch);
+  const mature = () => {
+    const event = { player, ms: 24 * 60 * 60 * 1000, handledBy: [] };
+    Patches.advanceTime(event);
+    assert.deepEqual(event.handledBy, ["Farming"]);
+  };
+  return { player, patch, seed, crop, farm, mature, now: () => farm.patches[key], banked: () => bankAmount(player, crop.produce) };
+}
+
+test("Overgrown: an allotment is harvested into the bank and replanted with its three seeds", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const potatoes = onlineCrop(t, "autopotato", "ALLOTMENT", "Potato seed", 5);
+  assert.equal(potatoes.crop.seedCount, 3);
+  potatoes.mature();
+  const first = potatoes.banked();
+  assert.ok(first >= 3, `picked until the patch was empty: ${first}`);
+  assert.deepEqual([potatoes.farm.vault[potatoes.seed], potatoes.now().status, potatoes.now().crop, potatoes.now().compost], [2, "growing", "POTATO", 3]);
+  potatoes.mature();
+  assert.equal(potatoes.banked(), first, "two seeds are not enough to replant, so it waits to be picked by hand");
+  assert.deepEqual([potatoes.farm.vault[potatoes.seed], potatoes.now().status], [2, "grown"]);
+  assert.equal(amount(potatoes.player, potatoes.crop.produce), 0, "never carried");
+  assert.deepEqual(harvestEvents.get(potatoes.player), {}, "no manual harvesting or task events");
+});
+
+test("Overgrown: hops use their four seeds", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const barley = onlineCrop(t, "autobarley", "HOPS", "Barley seed", 4);
+  assert.equal(barley.crop.seedCount, 4);
+  barley.mature();
+  assert.ok(barley.banked() >= 3);
+  assert.deepEqual([barley.farm.vault[barley.seed], barley.now().status], [0, "growing"]);
+});
+
+test("Overgrown: a flower is one pick of its yield, with one pick's experience, and one seed replants it", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  for (const [name, seedName, expected] of [["autowoad", "Woad seed", 3], ["autolimpwurt", "Limpwurt seed", 12], ["automarigold", "Marigold seed", 1]]) {
+    const flower = onlineCrop(t, name, "FLOWER", seedName, 1);
+    const skill = flower.player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+    t.mock.method(skill, "addExperiences", (which, xp) => { awards.push(xp); return real(which, xp); });
+    flower.mature();
+    assert.equal(flower.banked(), expected, seedName);
+    assert.deepEqual(awards, [flower.crop.harvest, flower.crop.plant], `${seedName}: one pick, then the planting`);
+    assert.deepEqual([flower.farm.vault[flower.seed], flower.now().status], [0, "growing"], seedName);
+  }
+});
+
+test("Overgrown: a Farming Guild contract for a crop with a health check completes too", (t) => {
+  mockScenery(t);
+  farmingRandom();
+  const guild = Data.CACHE.patches.find(p => p.type === "BUSH" && p.x >= 1216 && p.x <= 1279 && p.y >= 3712 && p.y <= 3775 && p.z === 0);
+  const bush = onlineCrop(t, "guildbush", "BUSH", "Redberry seed", 1, guild);
+  bush.farm.contract = { crop: "REDBERRIES", complete: false };
+  bush.mature();
+  assert.equal(bush.farm.contract.complete, true);
 });

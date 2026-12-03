@@ -30,6 +30,7 @@ before(() => {
     onItemOnObject: () => {},
     onPlayerLogin: () => {},
     emitCustomEvent: () => {},
+    onCustomEvent: () => {},
   });
 });
 

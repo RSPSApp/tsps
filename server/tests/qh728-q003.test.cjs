@@ -514,6 +514,8 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
     onObjectRoute(fn) { locHooks.route = fn; },
     onItemOnObject() {},
     onCustomEvent() {},
+    onBeforeObjectInteraction() {},
+    emitCustomEvent() {},
     sendMultiChatboxPrompt() {},
   });
 

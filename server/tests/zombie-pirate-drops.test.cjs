@@ -22,6 +22,7 @@ function stubApi(complete) {
       if (name === "diary:is-complete") request.complete = complete;
     },
     onCustomEvent() {},
+    onServerStartup() {},
   };
 }
 

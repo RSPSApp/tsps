@@ -519,7 +519,13 @@ test("Demonic Pacts: its own walkthrough colour, an area step that needs no unlo
   assert.deepEqual(lastScript(pacts, 3409), [uid(647, 14), 0, 0, 0, 0, 0, 2, 100, 1]);
   await settle();
   assert.equal(pacts.getAttribute("league:tutorial-stage"), 12, "still on the pacts walkthrough");
+  // The buy closes the tree, and the client reports it closed before it comes back (#6422).
+  pacts.open.delete(647);
+  pacts.setInterfaceId(-1); // the real sender forgot the page when it closed it
+  emit("interface:closed", { player: pacts, interfaceId: 647 });
   for (const handler of custom["league:pact-unlocked"]) handler({ player: pacts, node: 0 });
+  await tick(); // the tick the page used to come back on
+  assert.equal(pacts.open.has(MAIN), false, "the pacts page is not asked again while the tree is away");
   await openFloater(pacts, 647); // the tree back five ticks after the buy
   assert.match(lastScript(pacts, 3413)[0], /another <col=ffffff>1 free pact point/);
   await walkThrough(pacts, 2);
@@ -527,6 +533,20 @@ test("Demonic Pacts: its own walkthrough colour, an area step that needs no unlo
   assertPage(pacts, 13);
   click(pacts, uid(MAIN, 8));
   assert.equal(pacts.getAttribute("league:tutorial-stage"), 14, "Leagues VI finishes at 14");
+});
+
+test("Demonic Pacts: the page comes back if the tree never reopens after the central pact's buy", async () => {
+  const stuck = character("pacts-stuck", { league: 6, stage: 11, isNewAccount: false });
+  await tick();
+  click(stuck, uid(656, 32));
+  await openFloater(stuck, 647);
+  stuck.open.delete(647);
+  stuck.setInterfaceId(-1);
+  emit("interface:closed", { player: stuck, interfaceId: 647 });
+  for (const handler of custom["league:pact-unlocked"]) handler({ player: stuck, node: 0 });
+  await tick(); // the closed-screen check
+  await tick(); // the wait for the tree, run out
+  assertPage(stuck, 11);
 });
 
 test("Leagues II and IV get Leagues V's pages with their own name", async () => {

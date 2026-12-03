@@ -177,7 +177,7 @@ test('shearing changes each sheep into the same-colour sheared gameval npc', () 
 
     const p = player([[I.SHEARS, 1]]);
     const transforms = [];
-    const npc = { getDefinition: () => ({ getId: () => unshearedId }), setNpcTransformationId: id => transforms.push(id), isRegistered: () => true };
+    const npc = { getDefinition: () => ({ getId: () => unshearedId }), setNpcTransformationId: id => transforms.push(id), forceChat: noop, isRegistered: () => true };
     const event = { player: p, npc, npcId: unshearedId, clickType: 1, definition: { getActions: () => ['Shear'] } };
     shear(event);
     assert.equal(event.handled, true);
@@ -224,13 +224,16 @@ test('shearing gives the wool two ticks after the animation and the wool regrows
   assert.equal(p.items.get(I.WOOL), 1);
   assert.deepEqual(p.messages, ['You get some wool.']);
   assert.deepEqual(npc.transforms, [N.SHEEP_2]);
+  assert.deepEqual(npc.chat, [], 'the sheep complains on the next tick');
 
   // A shorn sheep answers shears with the live message until its wool is back.
   hooks.onItemOnNpc[0]({ player: p, ...shearsOn(npc) });
   assert.equal(p.messages.at(-1), 'This sheep has already been shorn.');
   assert.deepEqual(npc.chat, ['Baa!']);
 
-  tick(49);
+  tick();
+  assert.deepEqual(npc.chat, ['Baa!', 'Baa!'], 'rsprox 105335: "Baa!" the tick after the shear');
+  tick(48);
   assert.deepEqual(npc.transforms, [N.SHEEP_2], 'still shorn after 49 ticks');
   tick();
   assert.deepEqual(npc.transforms, [N.SHEEP_2, -1], 'wool back after 50 ticks');
@@ -476,6 +479,89 @@ test('starting with 20 balls keeps the "You give Fred 20 balls of wool." box (rs
     assert.equal(quest.getStage(p), 21);
     assert.equal(p.items.get(I.BALL_OF_WOOL), 0);
   });
+});
+
+/** Every value sent for varp 179, in order. */
+function recordSheepVarp(p) {
+  const sent = [];
+  const packet = p.getPacketSender();
+  const recording = new Proxy(packet, {
+    get: (target, key) => key === 'sendConfig'
+      ? (id, value) => { if (id === 179) sent.push(value); return recording; }
+      : target[key],
+  });
+  p.getPacketSender = () => recording;
+  return sent;
+}
+
+test('all 20 balls after the start: no box, one varp per ball, the last ball with the reward (rsprox 105335)', () => {
+  const { api, hooks, quest } = questHarness('SheepShearer');
+  const I = core.ItemIdentifiers;
+  withConditions(hooks, () => {
+    const p = dialoguePlayer([[I.SHEARS, 1], [I.BALL_OF_WOOL, 20]]);
+    quest.setStage(p, 1);
+    const varps = recordSheepVarp(p);
+    assert.equal(talkToFred(hooks, api, p), 'finishing-up');
+    const texts = [];
+    while (!texts.includes("That's the last of them.")) {
+      const current = p.manager.getCurrent();
+      assert.ok(current, JSON.stringify(texts));
+      if (typeof current.getText === 'function') texts.push(String(current.getText()).replace(/\s+/g, ' ').trim());
+      if (!texts.includes("That's the last of them.")) p.manager.advance();
+    }
+    // On this page Fred has 19 of them; the quest completes with the last.
+    assert.equal(quest.getStage(p), 20);
+    assert.equal(p.items.get(I.BALL_OF_WOOL), 1);
+    readPages(p, texts);
+    assert.deepEqual(varps, Array.from({ length: 20 }, (_, index) => index + 2));
+    assert.equal(p.items.get(I.BALL_OF_WOOL), 0);
+    assert.equal(p.items.get(I.COINS), 60);
+    assert.ok(!texts.concat(p.messages).some(text => /You give Fred/.test(text)), JSON.stringify([texts, p.messages]));
+  });
+});
+
+test('a partial hand-in raises varp 179 once per ball', () => {
+  const { api, hooks, quest } = questHarness('SheepShearer');
+  const I = core.ItemIdentifiers;
+  withConditions(hooks, () => {
+    const p = dialoguePlayer([[I.SHEARS, 1], [I.BALL_OF_WOOL, 4]]);
+    quest.setStage(p, 3);
+    const varps = recordSheepVarp(p);
+    assert.equal(talkToFred(hooks, api, p), 'handing-in-any-balls-of-wool');
+    readPages(p);
+    assert.deepEqual(varps, [4, 5, 6, 7]);
+    assert.equal(quest.getStage(p), 7);
+    assert.equal(p.items.get(I.BALL_OF_WOOL), 0);
+  });
+});
+
+test('the journal in progress is the live text and takes off the balls carried (rsprox 105335)', () => {
+  const { quest } = questHarness('SheepShearer');
+  const I = core.ItemIdentifiers;
+  for (const [stage, balls, needed] of [[1, 0, 20], [1, 19, 1], [8, 3, 10]]) {
+    const p = player([[I.BALL_OF_WOOL, balls]]);
+    quest.setStage(p, stage);
+    assert.deepEqual(quest.buildJournal(p, quest), [
+      "<str>I asked Farmer Fred, near Lumbridge, for a quest. Fred said",
+      "<str>he'd pay me for shearing his sheep for him!",
+      "<col=000080>Fred gave me some shears to use, to get the job done.",
+      "<col=800000>Farmer Fred<col=000080> said there was a <col=800000>spinning wheel<col=000080> in <col=800000>Lumbridge",
+      "<col=800000>castle<col=000080> I could use to make the balls of wool.",
+      `<col=000080>I need to collect ${needed} more <col=800000>balls of wool.`,
+    ]);
+  }
+  assert.equal(quest.journalAsSent, true);
+});
+
+test("the player's captured chat heads apply to talks with Fred only", () => {
+  const { hooks } = questHarness('SheepShearer');
+  const line = npcId => {
+    const request = { player: player(), npcId, text: 'I have some.', step: { player: 'I have some.' } };
+    hooks['npc-dialogue:line'].forEach(fn => fn(request));
+    return request.expression;
+  };
+  assert.equal(line(core.NpcIdentifiers.FRED_THE_FARMER), 567);
+  assert.equal(line(core.NpcIdentifiers.SHEEP), undefined);
 });
 
 test('Sheep does not start when Fred cannot hand over shears on a full inventory', () => {

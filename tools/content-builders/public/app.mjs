@@ -7,16 +7,19 @@ import { PREVIEW_SCENES, NEUTRAL_SKIN_HSL } from '/shared/preview-scenes.mjs';
 import { makePart } from '/shared/project.mjs';
 import { validateDocument, isGearSet, documentItems, equipmentSlot, equippedItems, equippedParts, setPreviewItems } from '/shared/gear-set.mjs';
 import { createGearSetEditor } from '/gear-set.mjs';
-import { hasOwnMotion } from '/shared/motion.mjs';
+import { hasOwnMotion, npcMotionRoles } from '/shared/motion.mjs';
 import { Viewport, thumbnail } from '/viewport.mjs';
 import { createLibrary } from '/library.mjs';
 import { createGameDataTab } from '/data.mjs';
 import { createBuildTab } from '/build.mjs';
+import {createNpcConstruction} from '/npc-construction.mjs';
+import {createGearConstruction} from '/gear-construction.mjs';
 import { createPartClipboard } from '/part-clipboard.mjs';
 import { createGearViews } from '/gear-views.mjs';
 import { createPaintTab } from '/paint.mjs';
 import { createSculptTab } from '/sculpt.mjs';
 import { createAnimateTab } from '/animate.mjs';
+import {unpackPreview} from '/shared/preview-transport.mjs';
 const $ = id => document.getElementById(id);
 const requestedView = new URLSearchParams(location.search).get('view');
 let workspace = ['npc', 'gear'].includes(requestedView) ? requestedView : null;
@@ -31,6 +34,15 @@ let draftTimer, animationToken = 0, creating = false, transformSession = null;
 let tabs = {};
 const activeTab = () => tabs[state.mode];
 function resetTabs() { for (const tab of Object.values(tabs)) tab.reset?.(); combatEffects?.reset(); }
+function deselect() {
+    if (!state.project) return;
+    activeTab()?.edit?.(null, null, 'end');
+    for (const tab of Object.values(tabs)) tab.deselect?.();
+    stop(); state.selected = null; state.poseIndex = null; state.isolate = false;
+    state.placement = null; state.ghost = null; transformSession = null;
+    viewport.scaleAxisPreview = null; viewport.handles = []; viewport.hoverHit = null; viewport.hoverPoint = null;
+    render(); status('Selection cleared.');
+}
 function element(tag, attrs = {}, ...children) { const e = document.createElement(tag); for (const [key, value] of Object.entries(attrs)) {
     if (key.startsWith('on'))
         e.addEventListener(key.slice(2).toLowerCase(), value);
@@ -50,8 +62,9 @@ catch (error) {
     status(error.message, true);
 } }; }
 const button = (text, fn, attrs = {}) => element('button', { text, onClick: safe(fn), ...attrs });
+$('deselect').onclick = safe(deselect);
 function status(message, error = false) { $('status').textContent = message; $('status').dataset.error = error; }
-async function request(route,data){const response=await fetch(`/api/${route}`,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),result=await response.json();if(!response.ok)throw Object.assign(new Error(result.error??'Request failed.'),{status:response.status,conflict:result.conflict});return result;}
+async function request(route,data){const response=await fetch(`/api/${route}`,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json',...(['animate','animate-gear','animate-project'].includes(route)?{'X-Creator-Preview-Encoding':'native-arrays/1'}:{})},body:JSON.stringify(data)}),result=unpackPreview(await response.json());if(!response.ok)throw Object.assign(new Error(result.error??'Request failed.'),{status:response.status,conflict:result.conflict,details:result.details});return result;}
 async function api(route,data){try{const result=await request(route,data===undefined?undefined:{...data,editor:conflicts.metadata()});if(data!==undefined)conflicts.saved(result);return result;}catch(error){if(error.status===409)void conflicts.show(error,{route,data}).catch(e=>status(e.message,true));throw error;}}
 const conflicts=createSaveConflictRecovery({state,element,button,document:currentDocument,label:()=>`${state.project?.name??'Creator'} · ${document.querySelector(`[data-mode="${state.mode}"]`)?.textContent??state.mode} · ${views.find(([id])=>id===state.variant)?.[1]??state.variant}`,request,download,status,load:(result,context)=>{useProject({...result,activeItemId:context.activeItemId,variant:context.variant});setMode(context.mode);},accept:(result)=>{state.revision=result.revision;mergeIdentities(currentDocument(),result.project);state.dirty=JSON.stringify(currentDocument())!==JSON.stringify(result.project);draft();render();}});
 function download(data, name, type = 'application/json') { const url = URL.createObjectURL(new Blob([data], { type })); const a = element('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
@@ -137,21 +150,29 @@ async function writeDraft() {
     tx.oncomplete = resolve; tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Browser draft unavailable. Save the project.'));
 }); }
 function draft() { clearTimeout(draftTimer); draftTimer = setTimeout(safe(writeDraft), 300); }
-async function restoreDraft() {
+async function restoreDraft(refreshSaved = true) {
     const db = await draftDb;
     const read = key => new Promise((resolve, reject) => { const r = db.transaction('drafts').objectStore('drafts').get(key); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    if (!workspace) return read('active');
-    const saved = await read(`workspace:${workspace}`);
-    if (saved) return saved;
-    const legacy = await read('active');
-    return legacy?.project?.kind === workspace ? legacy : null;
+    let saved = workspace ? await read(`workspace:${workspace}`) : await read('active');
+    if (workspace && !saved) {
+        const legacy = await read('active');
+        if (legacy?.project?.kind === workspace) saved = legacy;
+    }
+    if (!refreshSaved || !saved?.project || saved.dirty || !saved.revision) return saved;
+    // A clean browser snapshot may predate a save from another editor or MCP.
+    // Keep its view preferences and use the on-disk project when available.
+    try {
+        return {...saved,...await request(`projects/${encodeURIComponent(saved.project.id)}`)};
+    } catch {
+        return saved;
+    }
 }
 function mayReplace() { return !state.dirty || confirm('Replace this project? Save it first to keep unsaved changes.'); }
 function useProject(result) { stop(); resetTabs(); restoreDocument(validateDocument(result.project),result.activeItemId); workspace ??= state.project.kind; state.revision = result.revision ?? null; state.variant = result.variant??(state.project.kind === 'npc' ? 'body' : state.gearSet?'male':'inventory');state.previewSet=result.previewSet??true;state.setEquipment=result.setEquipment??{};if(state.gearSet)rememberSetEquipment(state.project); state.selected = activeParts()[0]?.id; state.history = []; state.future = []; state.dirty = result.dirty ?? false; state.reference = null; state.mode = 'build'; state.isolate=false;state.placement=null;state.ghost=null; state.checked = null; $('project-kind').value = state.project.kind;if(state.gearSet&&bodyReferencePreference===null)$('mannequin').checked=true; draft(); render(); viewport.fit();if(state.gearSet)safe(refreshSetPreview)();else if(state.project.kind==='gear')safe(async()=>{await updateReference();renderView();})(); }
 async function save() { if (!state.project)return;
-    const project=structuredClone(currentDocument()),id=project.id;
-    const result=await api('save',{project,revision:state.revision});
-    if(currentDocument()?.id!==id)return;
+    const project=structuredClone(currentDocument()),id=project.id,revision=state.revision;
+    const result=await api('save',{project,revision});
+    if(currentDocument()?.id!==id||state.revision!==revision)return;
     state.revision=result.revision;mergeIdentities(currentDocument(),result.project);mergeIdentities(project,result.project);
     state.dirty=JSON.stringify(project)!==JSON.stringify(currentDocument());await writeDraft();render();status(`Saved ${project.name}`);
 }
@@ -160,6 +181,8 @@ function renderView() { viewport.skinOverlay = state.project?.kind === 'gear'; v
     items.unshift({ id: 'reference', mesh: state.reference, reference: true, opacity: $('reference-style').value === 'character' ? 1 : .4 }); if(state.ghost&&state.project)items.push({id:'placement-preview',reference:true,mesh:assemble([...state.project.parts,state.ghost],state.variant,new Set([state.ghost.id]))});viewport.setItems(items); tabs.visuals?.invalidate(); const faces = items.filter(p => !p.reference).reduce((n, p) => n + p.mesh.faces.length, 0); $('mesh-count').textContent = faces ? `${parts.length} parts · ${faces.toLocaleString()} faces` : ''; $('empty').hidden = !!faces; }
 function renderContext() {
     const kind = state.project?.kind ?? workspace ?? 'npc', gear = kind === 'gear';
+    $('npc-agent-link').hidden=gear;
+    $('gear-agent-link').hidden=!gear;
     if(!gear&&state.mode==='visuals')state.mode='build';
     document.title = `${gear ? 'Gear' : 'NPC'} Creator | TSPS`;
     document.body.dataset.workspace = kind;
@@ -174,8 +197,10 @@ function renderContext() {
     $('view').setAttribute('aria-label', `${gear ? 'Gear' : 'NPC'} preview. Drag parts to move. Right drag to orbit. Shift drag to pan. Scroll to zoom.`);
     document.querySelector('#projects-dialog h2').textContent = gear ? 'Open gear project' : 'Open NPC project';
 }
-function render() { conflicts.update(); renderContext(); gearSetEditor.render(); const p = state.project; const inspector=document.querySelector('.inspector'),assembly=document.querySelector('.assembly');inspector.dataset.job=state.mode;assembly.hidden=state.mode==='data';if(['paint','sculpt','animate'].includes(state.mode))$('properties').before(assembly);else inspector.append(assembly); for (const id of ['save', 'download', 'export'])
-    $(id).disabled = !p; $('name').disabled = !p; $('name').value = p?.name ?? ''; $('save-state').textContent = p ? (state.dirty ? 'Unsaved' : 'Saved') : ''; $('undo').disabled = !state.history.length; $('redo').disabled = !state.future.length; document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode)); $('reference-label').hidden = p?.kind !== 'gear'; $('reference-style-label').hidden = p?.kind !== 'gear'; $('reference-style').disabled = !$('mannequin').checked || !['male','female'].includes(state.variant); $('variant').hidden = p?.kind !== 'gear'; const variants = p?.kind === 'gear' ? views : [['body', 'Creature body']]; $('variant').replaceChildren(...variants.map(([value, text]) => element('option', { value, text, selected: value === state.variant }))); document.querySelectorAll('[data-animation]').forEach(b => b.disabled = !p || (p.kind==='gear'?(!['male','female'].includes(state.variant)||!(b.dataset.animation in PLAYER_PREVIEW)):(p.animations[b.dataset.animation] < 0 && !p.parts.some(part=>(part.motion?.sequences?.[b.dataset.animation]??-1)>=0 || (part.motion?.keys?.[b.dataset.animation]?.length??0)>1)))); const attackOptions=tabs.animate.attackOptions();$('attack-preview').hidden=!attackOptions.length;$('attack-preview').replaceChildren(element('option',{value:'',text:'Preview attack…'}),...attackOptions.map(option=>element('option',{value:option.value,text:option.name}))); $('pause').disabled = !p; $('rest').disabled = !p; $('export-download').disabled = !state.checked; renderView(); renderProperties(); renderParts(); renderTools(); combatEffects.render(); }
+$('gear-agent-link').onclick=safe(async()=>{if(state.project&&state.dirty){await save();if(state.dirty)return;}location.assign(`/gear-agent${state.project?`?project-id=${encodeURIComponent(currentDocument().id)}`:''}`);});
+$('npc-agent-link').onclick=safe(async()=>{if(state.project&&state.dirty){await save();if(state.dirty)return;}location.assign(`/npc-agent${state.project?`?project-id=${encodeURIComponent(state.project.id)}`:''}`);});
+function render() { conflicts.update(); renderContext(); npcConstruction.render(); gearConstruction.render(); gearSetEditor.render(); const p = state.project; const inspector=document.querySelector('.inspector'),assembly=document.querySelector('.assembly');inspector.dataset.job=state.mode;assembly.hidden=state.mode==='data';if(['paint','sculpt','animate'].includes(state.mode))$('properties').before(assembly);else inspector.append(assembly); for (const id of ['save', 'download', 'export', 'deselect'])
+    $(id).disabled = !p; $('name').disabled = !p; $('name').value = p?.name ?? ''; $('save-state').textContent = p ? (state.dirty ? 'Unsaved' : 'Saved') : ''; $('undo').disabled = !state.history.length; $('redo').disabled = !state.future.length; document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode)); $('reference-label').hidden = p?.kind !== 'gear'; $('reference-style-label').hidden = p?.kind !== 'gear'; $('reference-style').disabled = !$('mannequin').checked || !['male','female'].includes(state.variant); $('variant').hidden = p?.kind !== 'gear'; const variants = p?.kind === 'gear' ? views : [['body', 'Creature body']]; $('variant').replaceChildren(...variants.map(([value, text]) => element('option', { value, text, selected: value === state.variant }))); const npcRoles=p?.kind==='npc'?new Set(npcMotionRoles(p)):null;document.querySelectorAll('[data-animation]').forEach(b => b.disabled = !p || (npcRoles?!npcRoles.has(b.dataset.animation):!['male','female'].includes(state.variant)||!(b.dataset.animation in PLAYER_PREVIEW))); const attackOptions=tabs.animate.attackOptions();$('attack-preview').hidden=!attackOptions.length;$('attack-preview').replaceChildren(element('option',{value:'',text:'Preview attack…'}),...attackOptions.map(option=>element('option',{value:option.value,text:option.name}))); $('pause').disabled = !p; $('rest').disabled = !p; $('export-download').disabled = !state.checked; renderView(); renderProperties(); renderParts(); renderTools(); combatEffects.render(); }
 function descendants(id) { const ids = new Set([id]); for (const key of ids)
     for (const part of state.project.parts)
         if (part.parentId === key)
@@ -216,14 +241,17 @@ async function play(id) {
         mesh=gearPreviewMesh(project,variant,body.mesh,{parts:together?.parts??project.parts,visible,style});
     }else mesh=assemble(project.parts,variant);
     if(!mesh.faces.length)throw new Error('This view is empty.');
-    const result=(project.kind==='gear'?await previewGearAnimation(project,variant,id):null)??await api('animate',{mesh,sequence:id,samples:Math.max(2,Math.min(32,Math.floor(260000/mesh.vertices.length)))});
+    const result=(project.kind==='gear'?await previewGearAnimation(project,variant,id):null)??await api('animate',{mesh,sequence:id,project,samples:Math.max(2,Math.min(32,Math.floor(260000/mesh.vertices.length)))});
     if(token!==animationToken||state.project!==project||state.variant!==variant)return;
     viewport.play(result);tabs.visuals?.animationStarted();$('pause').textContent='Pause';state.playing=true;status(`Animation ${id} · ${result.frames.length} native frames`);
 }
-async function previewGearAnimation(project,variant,sequence){
+async function previewGearAnimation(project,variant,sequence,options={}){
     const together=context.gearPreview(project,variant),raw=together?.projects??[project],projects=tabs.visuals.prepareProjects(raw);
-    if(!projects.some(p=>['textures','particles','models'].some(type=>p.visuals?.[type]?.some(layer=>layer.enabled))))return null;
-    return api('animate-gear',{projects,variant,sequence,...context.bodyReference()});
+    const composed=projects.some(p=>p.animationDependencies?.some(dependency=>dependency.sequenceId===sequence)
+        ||p.animationAlignments?.length
+        ||['textures','particles','models'].some(type=>p.visuals?.[type]?.some(layer=>layer.enabled)));
+    if(!options.force&&!composed)return null;
+    return api('animate-gear',{projects,variant,sequence,...context.bodyReference(),unaligned:options.unaligned===true});
 }
 function renderTools() {
     const target = $('job-tools'); target.replaceChildren();
@@ -331,11 +359,13 @@ const library = createLibrary({ place:(source,offer)=>{stop();state.placement={s
     }
     else
         area.append(element('p', { class: 'note', text: workspace === 'gear' ? 'Add an item before choosing an animation.' : 'Add a creature before choosing an animation.' })); target.append(area); } });
-const context = {state,api,currentDocument,switchSetItem,setMode,saveSeparateSetCopy,reassignExportIds,previewGearAnimation,
+const context = {state,api,save,open:useProject,currentDocument,switchSetItem,setMode,saveSeparateSetCopy,reassignExportIds,previewGearAnimation,
     gearPreview:(project,variant)=>{if(!state.gearSet||!state.previewSet)return null;const set={...currentDocument(),items:state.gearSet.items.map(item=>item.id===project.id?project:item)};return {parts:equippedParts(set,state.setEquipment,project.id),projects:equippedItems(set,state.setEquipment,project.id),slots:equippedItems(set,state.setEquipment,project.id).map(item=>item.settings.equipmentType).join(','),weapon:equippedItems(set,state.setEquipment,project.id).find(item=>item.settings.equipmentType==='WEAPON')};},
     bodyReference:()=>({visible:$('mannequin').checked,style:$('reference-style').value}),
     previewContextKey:()=>JSON.stringify([state.gearSet&&state.previewSet?currentDocument():null,$('mannequin').checked,$('reference-style').value]),element,button,field,check,section,disclosure,slider,toolSlider,change,changed,checkpoint,status,safe,selected,activeParts,descendants,render,renderView,renderProperties,renderParts,stop,play,playRole,viewport,library,views,roles,updateReference,draft,thumbnail,
     onEquipmentChange:safe(async()=>{await updateReference();renderView();})};
+const npcConstruction=createNpcConstruction(context);
+const gearConstruction=createGearConstruction({...context,openShape:npcConstruction.openShape});
 const gearSetEditor=createGearSetEditor({...context,busy:()=>creating||switchingWorkspace,editSetBonus:openSetBonus,document:currentDocument,open:useProject,adopt:adoptSet,switchItem:switchSetItem,refresh:refreshSetPreview});
 const gearViews=createGearViews(context);
 context.renderGearViews=target=>gearViews.render(target);
@@ -436,22 +466,45 @@ document.querySelectorAll('[data-animation]').forEach(b => b.onclick = safe(() =
 $('rest').onclick = () => { stop(); renderView(); };
 $('pause').onclick = () => { viewport.pause();tabs.visuals?.syncPlayback(); $('pause').textContent = viewport.animation?.pausedAt !== undefined ? 'Resume' : 'Pause'; state.playing = !!viewport.animation; };
 document.querySelectorAll('[data-camera]').forEach(b => b.onclick = () => { const angles = { front: [0, 0], side: [Math.PI / 2, 0], back: [Math.PI, 0], top: [0, Math.PI / 2 - .01] }; [viewport.yaw, viewport.pitch] = angles[b.dataset.camera]; viewport.dirty = true; });
-async function verify() { const snapshot = JSON.stringify(currentDocument()); state.checked = null; $('export-download').disabled = true; $('check-result').textContent = 'Checking…'; try {
-    const result = await api('verify', { project: JSON.parse(snapshot) });
-    if (snapshot !== JSON.stringify(currentDocument()))
-        throw new Error('Project changed. Check it again.');
-    state.checked = result;
-    $('check-result').textContent = state.gearSet?`${state.gearSet.name} · ${result.items.length} custom items · ${result.models.length} models checked. One plugin contains ${result.items.map(item=>item.name).join(', ')}.`:`${state.project.name} · Game ID ${result.id} · ${result.models.length} model(s) checked`;
-    $('export-download').disabled = false;
-    status('Export checked');
+function showExportBudget(budget){const target=$('npc-export-budget');target.replaceChildren();if(!budget)return;const kib=n=>(n/1024).toFixed(1)+' KiB';target.append(element('p',{class:'note',text:`Plugin entry ${kib(budget.entryBytes)} of ${kib(budget.entryLimit)}.`}));const largest=[...budget.motions].filter(row=>!row.reused).sort((a,b)=>b.encodedBytes-a.encodedBytes).slice(0,4);if(largest.length)target.append(element('ul',{},...largest.map(row=>{const label=state.project.attacks?.find(a=>'attack:'+a.id===row.role)?.name??row.role;return element('li',{text:`${label}: ${kib(row.encodedBytes)}, ${row.frames} stored frames`});})));}
+async function verify() {
+    const project=currentDocument(),snapshot=JSON.stringify(project),customNpc=project.kind==='npc'&&project.design?.intent==='custom';
+    const button=$('export-download'),reviewButton=$('npc-export-review'),statusLine=$('check-result');
+    state.checked=null;button.disabled=true;reviewButton.hidden=true;statusLine.textContent='Checking…';
+    try{
+        let result;
+        if(customNpc){
+            if(state.dirty||!state.revision)throw new Error('Save the current NPC before checking its review.');
+            const response=await api('npc-agent',{tool:'npc_validate',arguments:{projectId:project.id,revision:state.revision}});
+            result=response.structuredContent;
+            if(response.isError)throw new Error(result.message);
+            if(!result.exportReady)throw Object.assign(new Error(result.errors.map(row=>row.message).join(' ')),{details:result.errors.find(row=>row.budget)});
+        }else result=await api('verify',{project:JSON.parse(snapshot)});
+        if(snapshot!==JSON.stringify(currentDocument()))throw new Error('Project changed. Check it again.');
+        showExportBudget(result.budget);
+        if(customNpc&&!result.pluginExportReady){
+            statusLine.textContent=result.exportBlockers.map(blocker=>blocker.message).join(' ');
+            reviewButton.hidden=false;return;
+        }
+        state.checked=result;
+        statusLine.textContent=state.gearSet?`${state.gearSet.name} · ${result.items.length} custom items · ${result.models.length} models checked. One plugin contains ${result.items.map(item=>item.name).join(', ')}.`:`${state.project.name} · Game ID ${result.id} · ${result.models.length} model(s) checked`;
+        button.disabled=false;status('Export checked');
+    }catch(error){
+        statusLine.textContent=error.message;showExportBudget(error.details?.budget);throw error;
+    }
 }
-catch (error) {
-    $('check-result').textContent = error.message;
-    throw error;
-} }
-$('export').onclick = safe(async () => { if (!state.project)
-    return; const warnings=documentItems(currentDocument()).flatMap(item=>item.warnings);$('export-warnings').hidden = !warnings.length; $('export-warnings').textContent = warnings.join(' '); $('export-dialog').showModal(); await save(); await verify(); });
-$('verify').onclick = safe(verify);
+$('export').onclick=safe(async()=>{
+    if(!state.project)return;
+    const warnings=documentItems(currentDocument()).flatMap(item=>item.warnings);
+    $('export-warnings').hidden=!warnings.length;$('export-warnings').textContent=warnings.join(' ');
+    $('npc-export-review').hidden=true;
+    $('export-dialog').showModal();await save();await verify();
+});
+$('verify').onclick=safe(verify);
+$('npc-export-review').onclick=safe(async()=>{
+    const exportDialog=$('export-dialog');exportDialog.close();
+    await npcConstruction.compare({onComplete:async()=>{exportDialog.showModal();await verify();}});
+});
 $('export-download').onclick = safe(async () => { if (!state.checked)
     throw new Error('Check this creation first.'); const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: currentDocument() }) }); if (!response.ok)
     throw new Error((await response.json()).error); download(await response.arrayBuffer(), `builder-${currentDocument().id}.zip`, 'application/zip'); status('Plugin downloaded. Import it in the admin panel, then restart the world.'); });
@@ -502,8 +555,9 @@ if (location.pathname === '/embedded') {
 }
 await safe(async () => { state.info = await api('info');
 for(const [id,key]of [['cache-editor-link','cacheEditor'],['web-panel-link','webPanel']]){const href=state.info.navigation?.[key];if(href){$(id).href=href;$(id).hidden=false;}}
+const requestedProject=new URLSearchParams(location.search).get('project-id'),templateItem=new URLSearchParams(location.search).get('template-item');
 try {
-    const draft = await restoreDraft();
+    const draft = await restoreDraft(!requestedProject);
     if (draft?.project)
         useProject(draft);
 }
@@ -518,5 +572,8 @@ if (!state.project) {
 render(); if (state.project?.kind === 'gear' || (!state.project && workspace === 'gear')) {
     $('source-kind').value = 'item';
     $('search').value = 'scimitar';
-} await library.search(true, true); initialized = true; if (window.parent !== window)
+} await library.search(true, true);
+if(requestedProject&&/^[a-z][a-z0-9-]{0,55}$/.test(requestedProject)&&mayReplace()){const active=state.project,before=JSON.stringify(currentDocument()),saved=await api(`projects/${requestedProject}`);if(saved.project.kind!==workspace)throw new Error('Open this project in its matching Creator.');if(state.project!==active||JSON.stringify(currentDocument())!==before||document.querySelector('dialog[open]'))status('The saved project finished loading while you were editing. Your current work was preserved; use Open to load the saved project.');else useProject(saved);}
+else if(workspace==='gear'&&templateItem&&/^\d+$/.test(templateItem)&&Number(templateItem)<50000&&mayReplace()){useProject(await api('create',{kind:'gear',baseId:Number(templateItem)}));if(new URLSearchParams(location.search).get('job')==='visuals')setMode('visuals');}
+initialized = true; if (window.parent !== window)
     window.parent.postMessage({ type: 'cache-editor-tool:ready' }, '*'); })();

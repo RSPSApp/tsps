@@ -13,7 +13,8 @@ const { JSDOM } = require('jsdom');
 // Browser absolute imports resolve to the real shared modules, without a server or copies.
 const source = fs.readFileSync(path.resolve(import.meta.dirname, '../public/build.mjs'), 'utf8')
     .replaceAll("'/shared/mesh.mjs'", JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, '../shared/mesh.mjs')).href))
-    .replaceAll("'/shared/project.mjs'", JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, '../shared/project.mjs')).href));
+    .replaceAll("'/shared/project.mjs'", JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, '../shared/project.mjs')).href))
+    .replaceAll("'/shared/creature-attacks.mjs'", JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, '../shared/creature-attacks.mjs')).href));
 const buildModule = import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 async function harness(kind = 'npc') {
@@ -430,9 +431,14 @@ for (const kind of ['npc', 'gear']) test(`${kind}: connections follow copied end
         assert.ok(bridgeCopy);
         assert.deepEqual(bridgeCopy.mesh.vertexLinks.map(ref => ref.partId), [copy.id, childCopy.id, childCopy.id]);
         assert.deepEqual(h.state.project.attacks[0].parts[childCopy.id], { sequence: 123 });
+        if(kind==='npc')h.state.project.motionGrounding={
+            idle:{parts:[child.id,childCopy.id],mode:'plant',floorY:0},
+            attack:{parts:[childCopy.id],mode:'plant',floorY:0},
+        };
         h.click('Delete');
         assert.equal(h.state.project.parts.length, 3);
         assert.deepEqual(Object.keys(h.state.project.attacks[0].parts), [child.id]);
+        if(kind==='npc')assert.deepEqual(h.state.project.motionGrounding,{idle:{parts:[child.id],mode:'plant',floorY:0}});
         h.state.selected = bridge.id; h.ctx.render();
         assert.equal(h.target.querySelector('input[aria-label="X (left) value"]'), null);
         assert.equal(h.tab.scaleFromGizmo([1, 1, 1], 0, 2), false);

@@ -1,6 +1,6 @@
 import { assemble, localPoint, reflectPoint, worldPoint } from '/shared/mesh.mjs';
 import {
-    NATIVE_SKIN_COLOUR, SKIN_PREVIEW_HEX, isSkinColour, PAINT_PRESETS, colourHex, parsePaintColour, paintScope, collectPaintPalette, paletteFromParts,
+    NATIVE_SKIN_COLOUR, SKIN_PREVIEW_HEX, isSkinColour, PAINT_PRESETS, colourHex, parsePaintColour, paintScope, collectPaintPalette, colourChannels, paletteFromParts,
     createPalettePlan, createColourReplacePlan, paintPlanRows, editPaintPlanRow, validatePaintPlan,
     applyPaintPlan, paintTopology, paintHitFaces, createBrushPlan, sourceMaterialPlan, restoreSourceMaterials,
     parsePaintPalette, exportPaintPalette,
@@ -27,6 +27,8 @@ export function createPaintTab(ctx) {
     const sources = new Map();
     const parts = () => state.project?.parts ?? [];
     const scopeParts = () => paintScope(parts(), { ...s, selectedId: state.selected, variant: state.variant });
+    const paletteParts = () => state.project?.kind==='gear'?parts():scopeParts();
+    const previewKey = allViews => allViews?`gear-palette/${parts().map(p=>p.id).join('/')}`:scopeKey();
     const scopeKey = () => `${s.scope}/${state.variant}/${scopeParts().map(p => p.id).join('/')}`;
     const note = (target, text) => target.append(el('p', { class: 'paint-note', text }));
     const act = fn => async (...args) => { try { return await fn(...args); } catch (error) { ctx.status(error.message, true); } };
@@ -71,7 +73,7 @@ export function createPaintTab(ctx) {
             observedProject = state.project; observedVariant = state.variant;
         }
         const ids = new Set(parts().map(p => p.id)); s.chosenIds = s.chosenIds.filter(id => ids.has(id));
-        if (preview && preview.scopeKey !== scopeKey()) preview = null;
+        if (preview && preview.scopeKey !== previewKey(preview.allViews)) preview = null;
         state.paintTool = s.tool;
     }
     function reset() {
@@ -80,18 +82,27 @@ export function createPaintTab(ctx) {
         observedProject = state.project; observedVariant = state.variant;
     }
     function previewValid() {
-        if (!preview || preview.project !== state.project || preview.scopeKey !== scopeKey()) return false;
+        if (!preview || preview.project !== state.project || preview.scopeKey !== previewKey(preview.allViews)) return false;
         try { validatePaintPlan(parts(), preview.plan); return true; } catch { return false; }
     }
-    function showPlan(plan, label) {
-        if (!scopeParts().length) throw new Error('Choose at least one part to paint.');
-        preview = { project: state.project, scopeKey: scopeKey(), plan, label };
+    function showPlan(plan, label, allViews=false, borrowed=false) {
+        syncValues();
+        if (!(allViews?parts():scopeParts()).length) throw new Error('Choose at least one part to paint.');
+        preview = { project: state.project, scopeKey: previewKey(allViews), plan, label, allViews, borrowed };
         hover = null; refresh();
         ctx.status(plan.changes.length ? `${plan.changes.length.toLocaleString()} faces in the preview. Apply colours when ready.` : 'No faces would change. Native textures stay protected unless you choose Replace.');
     }
+    const palettePlan=palette=>createPalettePlan(paletteParts(),palette.colours,{...s,variation:palette.borrowed?(palette.variation??0):undefined,weights:palette.weights});
     function previewPalette(palette = s.palette) {
         s.palette = palette;
-        showPlan(createPalettePlan(scopeParts(), palette.colours, s), palette.name);
+        showPlan(palettePlan(palette),palette.name,state.project.kind==='gear',!!palette.borrowed);
+    }
+    function rerollPalette(){
+        if(!s.palette?.borrowed)return;
+        if(preview&&!previewValid())throw new Error('The model changed. Preview the source palette again before rerolling.');
+        const signature=JSON.stringify((preview?.borrowed?preview.plan:palettePlan(s.palette)).changes);let palette=s.palette;
+        for(let attempt=0;attempt<4;attempt++){palette={...palette,variation:((palette.variation??0)+1)%2147483648};if(JSON.stringify(palettePlan(palette).changes)!==signature)break;}
+        previewPalette(palette);
     }
     function applyPreview() {
         if (!previewValid()) throw new Error('The model or scope changed. Preview the colours again.');
@@ -170,6 +181,8 @@ export function createPaintTab(ctx) {
         note(options, 'Mirror strokes need matching triangles. Uneven sculpted sides may have no match.');
 
         const palettes = block(root, 'Palettes');
+        if(state.project.kind==='gear')note(palettes,'Palettes always update the entire item across inventory, male, female and head views, including hidden parts. Brush strokes use the scope above.');
+        note(palettes, 'Finish a kitbash by applying one palette across the assembly to unify its materials. Keep native shading and review protected textures.');
         const presetGrid = el('div', { class: 'paint-presets' });
         for (const preset of PAINT_PRESETS) presetGrid.append(button('', act(() => previewPalette(preset)), {
             class: 'paint-preset', title: `Preview ${preset.name}`, 'aria-label': `Preview ${preset.name} palette`,
@@ -235,6 +248,7 @@ export function createPaintTab(ctx) {
             const active = block(root, s.palette.name), row = el('div', { class: 'paint-swatches' });
             s.palette.colours.forEach(c => row.append(swatch(c, () => setColour(c), `Use ${colourHex(c)} as the brush colour`)));
             active.append(row, button('Preview palette', act(() => previewPalette()), { class: 'paint-wide' }));
+            if(s.palette.borrowed&&!preview?.borrowed)active.append(button('Reroll palette',act(rerollPalette),{class:'paint-wide',disabled:s.palette.colours.length<2}));
         }
         const restore = details(root, 'Restore source colours and textures');
         note(restore, 'Restore materials for the chosen scope without changing shape, placement, attachments or movement. Undo brings your paint back.');
@@ -244,7 +258,7 @@ export function createPaintTab(ctx) {
     function renderPreview(root) {
         const area = block(root, `Preview: ${preview.label}`), valid = previewValid();
         if (!valid) note(area, 'The model changed. Choose a palette or colour again to refresh this preview.');
-        const plan = preview.plan, scopedIds = new Set(scopeParts().map(p => p.id));
+        const plan = preview.plan, scopedIds = new Set((preview.allViews?parts():scopeParts()).map(p => p.id));
         const currentParts = parts(), changedParts = currentParts.map(p => scopedIds.has(p.id) ? { ...p, mesh: {
             ...p.mesh, faces: p.mesh.faces.map(f => [...f]), ...(p.mesh.textures && { textures: [...p.mesh.textures] }),
         } } : p);
@@ -259,7 +273,8 @@ export function createPaintTab(ctx) {
             pictures.append(el('figure', {}, canvas, el('figcaption', { text: label })));
         }
         area.append(pictures);
-        if (state.project.kind === 'gear' && s.scope === 'all') note(area, 'Pictures show this view. Applying also paints every other item view.');
+        if(preview.borrowed)note(area,`Source palette variation ${(s.palette.variation??0)+1}. ${(s.palette.variation??0)%4===3?'Free mix: colour roles can ignore source face coverage.':'Source face counts guide large and small colour areas.'}`);
+        if (state.project.kind === 'gear' && preview.allViews) note(area, 'Pictures show this view. Applying also paints every other item view.');
         const rows = paintPlanRows(plan), list = el('div', { class: 'paint-remaps' });
         rows.slice(0, 64).forEach(row => {
             const target = el('input', { type: 'color', value: colourHex(row.to), 'aria-label': `Replacement for ${colourHex(row.from)}, ${row.count} faces`, onChange: event => {
@@ -273,6 +288,7 @@ export function createPaintTab(ctx) {
         if (rows.length > 64) note(area, `Showing 64 of ${rows.length} swaps. Apply includes every swap.`);
         if (plan.skippedTextures) note(area, `${plan.skippedTextures.toLocaleString()} textured faces keep their native materials.`);
         const actions = el('div', { class: 'paint-actions' }, button('Apply colours', act(applyPreview), { class: 'primary', disabled: !valid || !plan.changes.length }), button('Cancel', () => { preview = null; refresh(); }));
+        if(preview.borrowed)actions.prepend(button('Reroll palette',act(rerollPalette),{disabled:s.palette.colours.length<2,title:'Try another mix of the source colours without changing the model'}));
         area.append(actions);
     }
 
@@ -311,9 +327,9 @@ export function createPaintTab(ctx) {
                 const project = state.project, kind = s.searchKind, key = scopeKey();
                 const source = await requestSource(kind, row.id);
                 if (project !== state.project || key !== scopeKey()) return;
-                const colours = paletteFromParts([{ mesh: source.mesh }]);
+                const entries=colourChannels(source.mesh).slice(0,12),colours=entries.map(row=>row.colour),weights=entries.map(row=>row.count);
                 if (!colours.length) throw new Error('This source uses textures only. Choose a source with plain colours.');
-                previewPalette({ name: source.name, colours });
+                previewPalette({name:source.name,colours,weights,borrowed:true,variation:0});
             }), { class: 'paint-source', title: `Preview colours from ${row.name}` });
             card.append(canvas, el('span', { text: row.name })); grid.append(card);
             jobs.push({ canvas, id: row.id, kind: s.searchKind });
@@ -464,5 +480,6 @@ export function createPaintTab(ctx) {
         else return false;
         event.preventDefault(); hover = null; refresh(); return true;
     }
-    return { renderTools, renderProperties, edit, getBrush, onHover, faceOverlay, onKeyDown, syncValues, reset };
+    return { renderTools, renderProperties, edit, getBrush, onHover, faceOverlay, onKeyDown, syncValues, reset,
+        deselect() { finishStroke(); hover = null; preview = null; } };
 }

@@ -44,7 +44,7 @@ export const isConnection = part => !!part?.mesh?.vertexLinks;
 // Build can expand its existing removal scope before one undoable mutation.
 export function connectionDependents(parts, ids) {
     const removed=new Set(ids);
-    for(let count=-1;count!==removed.size;){count=removed.size;for(const part of parts)if(removed.has(part.parentId)||part.mesh.vertexLinks?.some(ref=>removed.has(ref.partId)))removed.add(part.id);}
+    for(let count=-1;count!==removed.size;){count=removed.size;for(const part of parts)if(removed.has(part.parentId)||removed.has(part.equipment?.actorPartId)||part.mesh.vertexLinks?.some(ref=>removed.has(ref.partId)))removed.add(part.id);}
     return removed;
 }
 export const copyMesh = mesh => structuredClone(mesh);
@@ -83,6 +83,7 @@ export function extract(mesh, faceIds) {
     }
     // Donor animation evaluates the full original source, then selects these vertices.
     out.sourceVertices=[...used.keys()].map(i=>mesh.sourceVertices?.[i]??i);
+    if(mesh.geometryVertices)out.geometryVertices=[...used.keys()].map(i=>mesh.geometryVertices[i]??-1);
     return out;
 }
 export function regionFaces(mesh, region) {
@@ -157,6 +158,7 @@ export function reparentPart(parts, partId, parentId) {
         const basis = [0, 1, 2].map(axis => convert([0, 1, 2].map(i => i === axis ? 1 : 0)).map((n, i) => n - origin[i]));
         const previous = old.donorBasis ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
         const donorBasis = previous.map(column => [0, 1, 2].map(a => column.reduce((n, v, i) => n + v * basis[i][a], 0)));
+        const placement = prior => ({origin:convert(prior?.origin??[0,0,0]),basis:(prior?.basis??[[1,0,0],[0,1,0],[0,0,1]]).map(column=>[0,1,2].map(a=>column.reduce((n,v,i)=>n+v*basis[i][a],0)))});
         const mesh = copyMesh(old.mesh);
         mesh.vertices = mesh.vertices.map(convert);
         const [a, b, c] = basis;
@@ -173,6 +175,9 @@ export function reparentPart(parts, partId, parentId) {
         }
         Object.assign(parts.find(p => p.id === old.id), {
             mesh, donorBasis, pivot: convert(old.pivot),
+            ...(old.shape?{shapePlacement:placement(old.shapePlacement)}:{}),
+            ...(old.geometryPlacement||old.source?.region!=='generated'&&!old.shape?{geometryPlacement:placement(old.geometryPlacement)}:{}),
+            ...(old.binding?{binding:{...old.binding,placement:placement(old.binding.placement??{origin:old.binding.fit.position,basis:previous})}}:{}),
             parentId: old.id === partId ? parentId || null : old.parentId,
             ...(old.id===partId&&!parentId?{rigMode:'source'}:{}),
             position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], mirror: false,

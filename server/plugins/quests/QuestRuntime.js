@@ -18,6 +18,8 @@
 // Native side-journal quest list: cache CS2 owns rows, headers, sorting and filters.
 const QUEST_LIST_GROUP = 399;
 const QUEST_LIST_ENTRY_UID = (QUEST_LIST_GROUP << 16) | 7;
+const QUEST_LIST_REBUILD_SCRIPT = 1340;
+const QUEST_LIST_REBUILD_ARGS = [2, 4, 6, 5, 7].map(child => (QUEST_LIST_GROUP << 16) | child).concat(0);
 // The "Quest Points"/"Completed" header lines are rendered by cache CS2 scripts
 // (1356/5995) from these varps, not from interface text.
 const QUEST_POINTS_TOTAL_VARBIT = 1782; // "Quest Points: X/<total>"
@@ -25,6 +27,7 @@ const QUESTS_COMPLETED_VARBIT = 6347; // "Completed: <n>/<total>"
 const QUESTS_TOTAL_VARBIT = 11877;
 const MINIQUESTS_COMPLETED_VARBIT = 14162;
 const QUEST_LIST_ENTRY_FLAGS = 0x3e; // Native OP1–5 (RSProx4267); Pin journal/OP6 is dormant.
+const CUSTOM_QUEST_LIST_ENTRY_FLAGS = 0x0e; // Custom quests have no OSRS Wiki pages.
 
 // Quest journal overlay (xrsps client/common/ui constants).
 const JOURNAL_GROUP = 119;
@@ -86,8 +89,9 @@ const QUEST_POINTS_ATTRIBUTE = "quest.points";
 const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
-const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { metadata, appendQuestRow, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
 const quests = [];
+const appendedQuestRows = new Map();
 const sentQuestEvents = new WeakMap();
 const openBooks = new WeakMap();
 const BOOK_GROUP = 392;
@@ -139,10 +143,24 @@ function sendQuestList(player, forceEvents = false) {
   const max = Math.max(-1, ...ids);
   const previous = sentQuestEvents.get(player);
   if (max >= 0 && (forceEvents || previous !== max)) {
-    player.getPacketSender().sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, 0, max, QUEST_LIST_ENTRY_FLAGS);
+    const packet = player.getPacketSender();
+    packet.sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, 0, max, QUEST_LIST_ENTRY_FLAGS);
+    if (appendedQuestRows.size) {
+      packet.sendInterfaceFlagsRange(QUEST_LIST_ENTRY_UID, max - appendedQuestRows.size + 1, max, CUSTOM_QUEST_LIST_ENTRY_FLAGS);
+    }
     sentQuestEvents.set(player, max);
   }
   sendQuestHeaderStats(player);
+}
+
+function sendAppendedQuestRows(player) {
+  if (!appendedQuestRows.size) return;
+  const rows = [...appendedQuestRows].map(([quest, row]) => ({ ...row, questStage: quest.getStage(player) }));
+  const packet = player.getPacketSender();
+  packet.sendContentData("quest-runtime", [{ key: "dbRowAppends", rows }]);
+  if (packet.isSubInterfaceOpen(QUEST_LIST_GROUP)) {
+    packet.sendInterfaceScript(QUEST_LIST_REBUILD_SCRIPT, QUEST_LIST_REBUILD_ARGS);
+  }
 }
 
 /**
@@ -156,7 +174,9 @@ function sendQuestHeaderStats(player) {
   const packet = player.getPacketSender();
   const completed = type => quests.filter(quest => {
     const row = questMetadata(quest, coreApi?.CacheDefinitions);
-    const value = quest.varbitId !== undefined ? packet.getVarbit?.(quest.varbitId) : packet.getVarp?.(quest.varpId);
+    const value = quest.varbitId !== undefined ? packet.getVarbit?.(quest.varbitId)
+      : Number.isInteger(quest.varpId) ? packet.getVarp?.(quest.varpId)
+      : quest.getStage(player);
     const end = row?.endstate?.[0];
     return row && (row.type?.[0] ?? 0) === type && !row.parent_quest?.length
       && Number.isInteger(value) && Number.isInteger(end) && end >= 0 && value >= end;
@@ -198,6 +218,7 @@ function sendLoginQuestList({ player }) {
   loginQuestLists.delete(player);
   // Restore post-bootstrap quest varps before deriving native completion counts.
   sendQuestVarps({ player });
+  sendAppendedQuestRows(player);
   if (requested) sendQuestList(player, true);
 }
 
@@ -569,6 +590,29 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
+/** A quest declares only its actual combat opponents, never all its scene actors. */
+function describeEncounters(quest, { npcIds }) {
+  const ids = typeof quest.combatNpcIds === "function" ? quest.combatNpcIds() : quest.combatNpcIds ?? [];
+  for (const id of ids) npcIds.add(id);
+}
+
+/** Imported quests share the journal runtime without importing source-tree files. */
+function registerFromEvent(api, request) {
+  if (!request?.definition || request.quest) return;
+  if (!request.definition.transient && quests.some(quest => quest.key === request.definition.key)) throw new Error(`Quest key already registered: ${request.definition.key}`);
+  request.quest = registerQuest(api, request.definition);
+  request.startDialogue = startDialogue;
+  request.giveReward = giveReward;
+  request.openJournal = openJournal;
+}
+function fadeFromEditor(api, request) {
+  const scenes = require('./QuestScenes').createQuestScenes(api);
+  if (request.close) scenes.closeFade(request.player);
+  else scenes.fade(request.player, request.out === true, Math.max(1, request.ticks ?? 1) * 30);
+}
+function editorCatalog(request) { request.quests = quests.map(q => ({key:q.key,name:q.name})); }
+function openEditorJournal(request) { if (request.player && request.quest) openJournal(request.player, request.quest); }
+
 function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
@@ -605,6 +649,10 @@ function registerQuestWidgets(api) {
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);
   api.onCustomEvent("quest:get-stage", answerGetStage);
+  api.onCustomEvent("quest:register", registerFromEvent.bind(null, api));
+  api.onCustomEvent("quest:fade", fadeFromEditor.bind(null, api));
+  api.onCustomEvent("quest:open-editor-journal", openEditorJournal);
+  api.onCustomEvent('quest:catalog',editorCatalog);
   api.onCustomEvent("npc-dialogue:shop", pickQuestShopVersion);
   // Registered before the quests, so this runs before every quest's own login hook.
   api.onPlayerLogin(holdLoginQuestList);
@@ -849,10 +897,12 @@ function sendQuestVarps({ player }) {
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
   registerQuestWidgets(api);
-  if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
-  api.persistAttribute(stageAttribute(def.key), 0);
-  api.persistAttribute(QUEST_POINTS_ATTRIBUTE, 0);
-  api.persistAttribute(EXPERIENCE_WITHHELD_ATTRIBUTE, []);
+  if (!def.transient) {
+    if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
+    api.persistAttribute(stageAttribute(def.key), 0);
+    api.persistAttribute(QUEST_POINTS_ATTRIBUTE, 0);
+    api.persistAttribute(EXPERIENCE_WITHHELD_ATTRIBUTE, []);
+  }
 
   const stageKey = stageAttribute(def.key);
   const quest = {
@@ -875,11 +925,12 @@ function registerQuest(api, def) {
       if (def.varbitId !== undefined) {
         player.getPacketSender().sendVarbit(def.varbitId, quest.varbitValue(value | 0, player));
       } else {
-        player.getPacketSender().sendConfig(def.varpId, quest.varpValue(value | 0, player));
+        if (Number.isInteger(def.varpId) && def.varpId >= 0) player.getPacketSender().sendConfig(def.varpId, quest.varpValue(value | 0, player));
       }
+      if (def.list) sendAppendedQuestRows(player);
       // Quests whose progress shows in more than their varp publish their native state first.
       api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, stage: value | 0 });
-      refreshQuestList(player);
+      if (!def.transient) refreshQuestList(player);
     },
     isStarted(player) {
       return quest.getStage(player) >= (def.startedValue ?? 1);
@@ -916,7 +967,7 @@ function registerQuest(api, def) {
       if (def.rewardItemId !== undefined) giveReward(player, def.rewardItemId, 1);
       quest.announceCompletion(player, options);
       // `options` as passed in: listeners can tell a played completion from a quest pack's (scroll: false).
-      api.emitCustomEvent?.("quest:completed", { player, key: def.key, quest, options });
+      if (!def.transient) api.emitCustomEvent?.("quest:completed", { player, key: def.key, quest, options });
       return true;
     },
     /**
@@ -933,7 +984,8 @@ function registerQuest(api, def) {
       if (options.scroll !== false) showCompletedScroll(player, quest, points | 0);
     },
   };
-  quests.push(quest);
+  if (def.list && !def.transient) appendedQuestRows.set(quest, appendQuestRow(quest, api.core.CacheDefinitions));
+  if (!def.transient) quests.push(quest);
   return quest;
 }
 
@@ -950,14 +1002,15 @@ function registerQuest(api, def) {
 // branch converges on the remaining sequence.
 // ============================================================================
 
-function speak(api, player, npcId, speaker, lines, onDone, expression) {
-  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue } = api.core;
+function speak(api, player, npcId, speaker, lines, onDone, options = {}) {
+  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ItemStatementDialogue, ActionDialogue } = api.core;
   const builder = new DialogueChainBuilder();
   lines.forEach((line, index) => {
     builder.add(
-      speaker === "npc"
-        ? new NpcDialogue(index, npcId, line, undefined, expression)
-        : new PlayerDialogue(index, line, expression)
+      speaker === "npc" ? new NpcDialogue(index, npcId, line, options.speakerName, options.expression)
+        : speaker === "statement" ? new StatementDialogue(index, line)
+        : speaker === "item" ? new ItemStatementDialogue(index, options.itemId, line)
+        : new PlayerDialogue(index, line, options.expression)
     );
   });
   builder.add(new ActionDialogue(lines.length, { execute: () => onDone() }));
@@ -996,9 +1049,9 @@ function runSteps(api, player, context, steps) {
     api.sendMultiChatboxPrompt(player, step.title || "Select an Option", ...pairs);
     return;
   }
-  const speaker = step.npc ? "npc" : "player";
-  const lines = step.npc || step.player || [];
-  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest), step.expression);
+  const speaker = step.npc ? "npc" : step.statement ? "statement" : step.item ? "item" : "player";
+  const lines = step.npc || step.player || step.statement || step.item || [];
+  speak(api, player, context.npcId, speaker, lines, () => runSteps(api, player, context, rest), step);
 }
 
 /** Starts a conversation. `context` needs `npcId`. */

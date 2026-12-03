@@ -9,6 +9,8 @@ const { CacheIndexDat2 } = require(path.join(root, 'client/rs/cache/CacheIndex')
 const { getCacheLoaderFactory } = require(path.join(root, 'client/rs/cache/loader/CacheLoaderFactory'));
 const { FileStore } = require(path.join(root, 'server/src/main/typescript/elvarg/game/cache/codec/rs/cache/store/FileStore'));
 const { ModelData } = require(path.join(root, 'client/rs/model/ModelData'));
+const { Model } = require(path.join(root, 'client/rs/model/Model'));
+const {CollisionFlagBits}=require(path.join(root,'client/common/CollisionFlag'));
 const { SoundEffectLoader } = require(path.join(root,'client/rs/audio/SoundEffectLoader'));
 import { encodeModel,modelVertexOrder } from './shared/model-codec.mjs';
 import { describeParts, describeGearParts } from './shared/parts.mjs';
@@ -19,7 +21,12 @@ import {ATTACK_RULES} from './shared/attack-rules.mjs';
 import { EFFECT_ANIMATIONS } from './shared/effects.mjs';
 import { PREVIEW_SCENES, NEUTRAL_SKIN_HSL } from './shared/preview-scenes.mjs';
 import {compileGearVisualScene} from './shared/gear-visual-compile.mjs';
-import {sampleVisualGeometry} from './shared/gear-visuals.mjs';
+import {sampleVisualGeometry,rigidPoseFrame,applyAnimationAlignment} from './shared/gear-visuals.mjs';
+import {compileRigAnimation,defaultTransform,sampleAnimation} from './shared/animation-project.mjs';
+import {encodeClassicAnimation} from './shared/animation-native.mjs';
+import {describeAnimationRig,evaluateClassicPose,rigFingerprint} from './shared/animation-rig.mjs';
+const {SeqBase}=require(path.join(root,'client/rs/model/seq/SeqBase'));
+const {SeqFrame}=require(path.join(root,'client/rs/model/seq/SeqFrame'));
 
 export class BuilderCache {
     readonly info: any;
@@ -28,6 +35,7 @@ export class BuilderCache {
     private catalog = new Map<string, any[]>();
     private combat: any;
     private jsonCache = new Map<string, any>();
+    private equipmentGameplay?: Map<number, any>;
     private names?: Map<number, string>;
     private sequenceSources?: Map<number, Set<string>>;
     private gamevalNames = new Map<number, Map<number,string>>();
@@ -56,6 +64,7 @@ export class BuilderCache {
         if (kind === 'item') return this.factory.getObjTypeLoader();
         if (kind === 'seq') return this.factory.getSeqTypeLoader();
         if (kind === 'effect') return this.factory.getSpotAnimTypeLoader();
+        if (kind === 'loc') return this.factory.getLocTypeLoader();
         throw new Error('Choose an NPC, item or animation.');
     }
     private effectLabel(id:number){
@@ -69,6 +78,111 @@ export class BuilderCache {
         return {name:label?.name??readable.charAt(0).toUpperCase()+readable.slice(1),nativeName,aliases:label?.aliases??''};
     }
     counts() { return { npc: this.loader('npc').getCount(), item: this.loader('item').getCount(), seq: this.loader('seq').getCount() }; }
+    questAssetCounts() { return {...this.counts(),loc:this.loader('loc').getCount(),effect:this.loader('effect').getCount()}; }
+    animationEditorMesh(actor:any) {
+        if(actor.actorKind==='player'&&actor.equipment?.some((id:number)=>id>=0)){
+            const {PlayerAppearance}=require(path.join(root,'client/rs/config/player/PlayerAppearance')),{PlayerModelLoader}=require(path.join(root,'client/rs/config/player/PlayerModelLoader'));
+            const f=this.factory,loader=new PlayerModelLoader(f.getIdkTypeLoader(),f.getObjTypeLoader(),f.getModelLoader(),f.getTextureLoader()),appearance=new PlayerAppearance(actor.gender==='female'?1:0,actor.colours??[0,0,0,0,0],[],Array(14).fill(-1)),model=loader.buildStaticModelFromEquipment(appearance,actor.equipment);
+            if(!model)throw new Error('Some equipped models are unavailable. Choose compatible equipment.');
+            return this.toMesh(model,[]);
+        }
+        return actor.actorKind==='npc'?this.describe('npc',actor.npcId,'body').mesh:this.mannequin(actor.gender??'male','NONE','character').mesh;
+    }
+    animationEditorSource(actor:any,sequenceId=-1) {
+        const mesh=this.animationEditorMesh(actor),skins=[...new Set<number>(mesh.skins??[])].filter(n=>n>=0).sort((a,b)=>a-b);
+        const labelName=(labels:number[])=>{
+            const points=mesh.vertices.filter((_:any,i:number)=>labels.includes(mesh.skins?.[i]));
+            const groupText=labels.length>4?`${labels.slice(0,3).join(', ')} +${labels.length-3}`:labels.join(', ')||'root';
+            if(!points.length)return `Groups ${groupText}`;
+            const center=[0,1,2].map(axis=>points.reduce((n:number,v:number[])=>n+v[axis],0)/points.length);
+            return `${center[0]<-12?'Left':center[0]>12?'Right':'Centre'} group ${groupText}`;
+        };
+        if(sequenceId<0){
+            if(!skins.length)throw new Error('This model has no classic skin groups. Choose a rigged player or creature.');
+            const channels=[{type:0,labels:[],name:'Root pivot'},{type:1,labels:skins,name:'Whole body move'},...skins.flatMap(label=>[{type:0,labels:[label],name:`${labelName([label])} pivot`},{type:2,labels:[label],name:`${labelName([label])} rotation`}])];
+            if(channels.length>256)throw new Error('This rig has too many skin groups. Import a compatible classic movement instead.');
+            const nativeId=actor.actorKind==='player'?808:this.loader('npc').load(actor.npcId).idleSeqId;
+            if(nativeId>=0)try{const source=this.animationEditorSource(actor,nativeId);if(source.nativeSource)return source;source.frames=[{duration:1000,easing:'linear',values:source.channels.map((c:any)=>defaultTransform(c.type))}];source.sourceSequenceId=-1;source.loop=true;delete source.loopRange;return source;}catch{/* Unusual rigs retain their explicit group setup. */}
+            return {mesh,channels,frames:[{duration:1000,easing:'linear',values:channels.map(c=>defaultTransform(c.type))}],sourceSequenceId:-1,skins,rig:describeAnimationRig(mesh,channels)};
+        }
+        const choices=this.movementChoices(String(sequenceId),0,{actor:actor.actorKind,npcId:actor.npcId});
+        if(!choices.rows.some(row=>row.id===sequenceId))throw new Error('Choose a compatible animation for this actor.');
+        const seq=this.loader('seq').load(sequenceId);
+        if(seq.isSkeletalSeq()){
+            if(!mesh.bones?.some((r:any)=>r.length))throw new Error('This model has no compatible weighted bindings.');
+            const duration=seq.getSkeletalDuration()*20;if(duration>30000)throw new Error('Choose a native curve clip shorter than 30 seconds.');
+            const native=this.factory.getSkeletalSeqLoader()?.load(seq.skeletalId);if(!native)throw new Error('This skeletal source is missing.');
+            return {mesh,channels:[{type:0,labels:[],name:'Native weighted skeleton'}],frames:[{duration,easing:'hold',values:[[0,0,0]]}],sourceSequenceId:sequenceId,skins,nativeSource:{kind:'skeletal',sequenceId,duration},loop:seq.frameStep>=0,priority:seq.forcedPriority,rig:{signature:`skeletal-${native.base.id}`,joints:[],notes:'Native curves are preserved. Weighted posing is not enabled because skeletal curve encoding is not implemented.'}};
+        }
+        if(!seq.frameIds?.length||seq.frameIds.length>240)throw new Error('Choose a source with 1 to 240 classic frames.');
+        const native=seq.frameIds.map((id:number)=>this.factory.getSeqFrameLoader().load(id)),base=native[0]?.base;
+        if(!base||native.some((f:any)=>!f||f.base.id!==base.id))throw new Error('This source changes rigs or has missing frames.');
+        if(base.count>256||base.types.some((type:number)=>![0,1,2,3,5,7].includes(type)))throw new Error('This source contains unsupported transform channels.');
+        const channels=base.types.map((type:number,i:number)=>({type,labels:[...base.labels[i]],name:`${labelName(base.labels[i])} ${['pivot','move','rotation','scale'][type]??'material'}`}));
+        const frames=native.map((f:any,i:number)=>{const values=channels.map((c:any)=>defaultTransform(c.type));for(let n=0;n<f.transformCount;n++)values[f.transformGroups[n]]=[f.transformX[n],f.transformY[n],f.transformZ[n]];return {duration:Math.max(1,seq.frameLengths[i])*20,easing:'hold',values};});
+        const loopStart=seq.frameStep>0&&seq.frameStep<frames.length?frames.slice(0,frames.length-seq.frameStep).reduce((n:number,f:any)=>n+f.duration,0):0;
+        return {mesh,channels,frames,sourceSequenceId:sequenceId,skins,loop:seq.frameStep>=0,priority:seq.forcedPriority,...(loopStart?{loopRange:{start:loopStart,end:frames.reduce((n:number,f:any)=>n+f.duration,0)}}:{}),rig:describeAnimationRig(mesh,channels)};
+    }
+    animationRig(project:any){const mesh=this.animationEditorMesh(project),encoded=new Int8Array(encodeModel(mesh)),decoded=this.toMesh(ModelData.decode(encoded),[]);return {mesh:decoded,rig:describeAnimationRig(decoded,project.channels)};}
+    assertAnimationRig(project:any){
+        if(!project.referenceRig&&!project.nativeSource)return;
+        const source=this.animationEditorSource(project,project.nativeSource?.sequenceId??project.sourceSequenceId??-1);
+        if(project.nativeSource&&(project.nativeSource.duration!==source.nativeSource?.duration||project.loop!==source.loop||project.priority!==source.priority))throw new Error('This weighted source preserves native timing, looping and priority. Changes require a skeletal sequence writer.');
+        if(source.rig?.signature!==project.referenceRig)throw new Error('The actor uses a different native rig. Start a compatible clip or map its groups explicitly.');
+    }
+    animationNativeAssets(project:any){
+        if(this.info.game!=='oldschool')throw new Error('Native staging is currently verified for OSRS dat2 caches.');
+        if(project.nativeSource){
+            const source=this.loader('seq').load(project.nativeSource.sequenceId),curveIndex=this.info.revision>=229?22:0,raw=CacheIndexDat2.fromStore(curveIndex,this.store as any).getFile(source.skeletalId>>>16,source.skeletalId&65535)?.data;
+            if(!raw)throw new Error('Native skeletal dependency is missing.');
+            const skeletonId=((raw[1]&255)<<8)|(raw[2]&255),base=CacheIndexDat2.fromStore(1,this.store as any).getFile(skeletonId,0)?.data,sequence=CacheIndexDat2.fromStore(2,this.store as any).getFile(12,project.nativeSource.sequenceId)?.data;
+            if(!base||!sequence)throw new Error('Native sequence or skeleton dependency is missing.');
+            const {SkeletalSeq}=require(path.join(root,'client/rs/model/skeletal/SkeletalSeq')),{Dat2SeqBase}=require(path.join(root,'client/rs/model/seq/SeqBase')),decoded=Dat2SeqBase.load(this.info,skeletonId,base),curves=SkeletalSeq.load({load:()=>decoded},source.skeletalId,raw),mesh=this.animationEditorMesh(project),data=new Int8Array(encodeModel(mesh));let maxVertexError=0,maxAlphaError=0;
+            const native=this.factory.getSkeletalSeqLoader()!.load(source.skeletalId)!;
+            for(const time of [source.skeletalStart,Math.floor((source.skeletalStart+source.skeletalEnd)/2),source.skeletalEnd-1]){const a=ModelData.decode(data).light(this.factory.getTextureLoader(),64,850,-30,-50,-30),b=ModelData.decode(data).light(this.factory.getTextureLoader(),64,850,-30,-50,-30);a.animateSkeletal(native,time);b.animateSkeletal(curves,time);for(let v=0;v<a.verticesCount;v++)maxVertexError=Math.max(maxVertexError,Math.abs(a.verticesX[v]-b.verticesX[v]),Math.abs(a.verticesY[v]-b.verticesY[v]),Math.abs(a.verticesZ[v]-b.verticesZ[v]));for(let f=0;f<a.faceCount;f++)maxAlphaError=Math.max(maxAlphaError,Math.abs((a.faceAlphas?.[f]??0)-(b.faceAlphas?.[f]??0)));}
+            if(maxVertexError||maxAlphaError)throw new Error('Skeletal native round-trip validation failed.');
+            return {files:[{path:`cache/2/12/${project.sequenceId}.bin`,data:Buffer.from(sequence)},{path:`dependencies/${curveIndex}/${source.skeletalId>>>16}/${source.skeletalId&65535}.bin`,data:Buffer.from(raw)},{path:`dependencies/1/${skeletonId}/0.bin`,data:Buffer.from(base)}],report:{format:'osrs-dat2-skeletal-preserved',revision:this.info.revision,sequenceId:project.sequenceId,sourceSequenceId:project.nativeSource.sequenceId,skeletonId,frames:source.getSkeletalDuration(),maxVertexError,maxAlphaError,maxColourError:0,timingExact:true,rigSignature:`skeletal-${skeletonId}`,note:'Native curves preserved without editing. Dependencies retain their original identities and must match byte-for-byte.'}};
+        }
+        const row=compileRigAnimation(project),skeletonId=project.sequenceId,frameArchiveId=project.sequenceId-35000;
+        if(frameArchiveId>32767)throw new Error('No signed native frame archive is available for this sequence ID.');
+        for(const [index,id]of [[1,skeletonId],[0,frameArchiveId]])if(CacheIndexDat2.fromStore(index,this.store as any).getArchiveIds().includes(id))throw new Error('The staged native asset ID already exists. Save a copy to allocate a new identity.');
+        const encoded=encodeClassicAnimation(row,{skeletonId,frameArchiveId}),{Dat2SeqBase}=require(path.join(root,'client/rs/model/seq/SeqBase')),{Dat2SeqFrame}=require(path.join(root,'client/rs/model/seq/SeqFrame')),{SeqType}=require(path.join(root,'client/rs/config/seqtype/SeqType')),{ByteBuffer}=require(path.join(root,'client/rs/io/ByteBuffer'));
+        const base=Dat2SeqBase.load(this.info,skeletonId,new Int8Array(encoded.skeleton)),sequence=new SeqType(row.id,this.info);sequence.decode(new ByteBuffer(new Int8Array(encoded.sequence)));
+        const mesh=this.animationRig(project).mesh,data=new Int8Array(encodeModel(mesh));let maxVertexError=0,maxAlphaError=0,maxColourError=0;
+        for(let i=0;i<row.frames.length;i++){
+            const frame=Dat2SeqFrame.load(this.info,{load:()=>base},new Int8Array(encoded.frames[i])),model=ModelData.decode(data).light(this.factory.getTextureLoader(),64,850,-30,-50,-30),expected=evaluateClassicPose(mesh,row.channels,row.frames[i]);model.animate(frame,undefined,false);
+            for(let v=0;v<model.verticesCount;v++)maxVertexError=Math.max(maxVertexError,Math.abs(expected.vertices[v][0]-model.verticesX[v]),Math.abs(expected.vertices[v][1]-model.verticesY[v]),Math.abs(expected.vertices[v][2]-model.verticesZ[v]));
+            for(let f=0;f<model.faceCount;f++){maxAlphaError=Math.max(maxAlphaError,Math.abs(expected.alpha[f]-((model.faceAlphas?.[f]??0)&255)));maxColourError=Math.max(maxColourError,Math.abs(expected.faces[f][3]-(model.faceColors[f]&65535)));}
+        }
+        if(maxVertexError||maxAlphaError||maxColourError||JSON.stringify(sequence.frameLengths)!==JSON.stringify(row.frameLengths)||row.loop&&sequence.frameStep!==row.frames.length-(row.loopStart??0))throw new Error(`Native round-trip mismatch: vertices ${maxVertexError}, alpha ${maxAlphaError}, colour ${maxColourError}. Export blocked.`);
+        const files=[{path:`cache/1/${skeletonId}/0.bin`,data:Buffer.from(encoded.skeleton)},{path:`cache/2/12/${row.id}.bin`,data:Buffer.from(encoded.sequence)},...encoded.frames.map((data:Uint8Array,i:number)=>({path:`cache/0/${frameArchiveId}/${i}.bin`,data:Buffer.from(data)}))];
+        return {files,report:{format:'osrs-dat2-classic',revision:this.info.revision,skeletonId,frameArchiveId,sequenceId:row.id,frames:row.frames.length,maxVertexError,maxAlphaError,maxColourError,timingExact:true,rigSignature:rigFingerprint(row.channels)}};
+    }
+    animationEditorPreview(project:any,limit=48,time?:number,meshInput?:any,budget=280000) {
+        if(project.nativeSource&&time!==undefined){
+            const mesh=meshInput??this.animationEditorMesh(project),encoded=new Int8Array(encodeModel(mesh)),sequence=this.loader('seq').load(project.nativeSource.sequenceId),source=this.factory.getSkeletalSeqLoader()?.load(sequence.skeletalId);if(!source)throw new Error('The native weighted source is missing.');
+            const index=Math.max(0,Math.min(sequence.getSkeletalDuration()-1,Math.floor(time/20))),model=ModelData.decode(encoded).light(this.factory.getTextureLoader(),64,850,-30,-50,-30);model.animateSkeletal(source,index+sequence.skeletalStart);
+            return {mesh:{...this.toMesh(ModelData.decode(encoded),[]),...(mesh.referenceFaces?{referenceFaces:[...mesh.referenceFaces]}:{})},frames:[{duration:20,vertices:Array.from({length:model.verticesCount},(_,i)=>[model.verticesX[i],model.verticesY[i],model.verticesZ[i]]),alpha:Array.from(model.faceAlphas??[],(v:any)=>v&255),colours:Array.from(model.faceColors??[],(v:any)=>v&65535)}],length:sequence.getSkeletalDuration()};
+        }
+        if(project.nativeSource){const clip=this.animate(meshInput??this.animationEditorMesh(project),project.nativeSource.sequenceId,limit);if(time!==undefined){let at=0,index=0;while(index<clip.frames.length-1&&at+clip.frames[index].duration<=time)at+=clip.frames[index++].duration;return {...clip,frames:[clip.frames[index]]};}return clip;}
+        const row=compileRigAnimation(project),mesh=meshInput??this.animationEditorMesh(project),encoded=new Int8Array(encodeModel(mesh)),base=new SeqBase(1,row.channels.length,row.channels.map(c=>c.type),row.channels.map(()=>true),new Uint16Array(row.channels.length).fill(65535),row.channels.map(c=>c.labels)),frames=[];
+        if(time!==undefined){row.frames=[sampleAnimation(project,time)];row.frameLengths=[1];}
+        const count=Math.max(1,Math.min(limit,row.frames.length,Math.floor(budget/mesh.vertices.length))),groups=row.channels.map((_,i)=>i);
+        for(let sample=0;sample<count;sample++){
+            const index=Math.floor(sample*row.frames.length/count),values=row.frames[index],model=ModelData.decode(encoded).light(this.factory.getTextureLoader(),64,850,-30,-50,-30);
+            model.animate(new SeqFrame(1,base,groups.length,groups,values.map(v=>v[0]),values.map(v=>v[1]),values.map(v=>v[2]),groups.map(()=>-1),row.channels.some(c=>c.type===5),row.channels.some(c=>c.type===7)),undefined,false);
+            const end=Math.floor((sample+1)*row.frames.length/count);
+            frames.push({duration:row.frameLengths.slice(index,end).reduce((a,b)=>a+b,0)*20,vertices:Array.from({length:model.verticesCount},(_,i)=>[model.verticesX[i],model.verticesY[i],model.verticesZ[i]]),alpha:Array.from(model.faceAlphas??[],(v:any)=>v&255),colours:Array.from(model.faceColors??[],(v:any)=>v&65535)});
+        }
+        return {mesh:{...this.toMesh(ModelData.decode(encoded),[]),...(mesh.referenceFaces?{referenceFaces:[...mesh.referenceFaces]}:{})},frames,length:row.frames.length};
+    }
+    sampleAnimationProject(project:any,mesh:any){
+        if(project.nativeSource)return this.sample(mesh,project.nativeSource.sequenceId);
+        const row=compileRigAnimation(project);if(row.frames.length*mesh.vertices.length>3000000)throw new Error('This authored donor animation exceeds the sampling budget. Shorten it or use fewer vertices.');
+        const clip=this.animationEditorPreview(project,240,undefined,mesh,3000000),order=modelVertexOrder(mesh);
+        const frames=clip.frames.map(frame=>{const vertices=new Array(order.length);order.forEach((original,i)=>vertices[original]=frame.vertices[i]);return {...frame,vertices};});
+        return {mesh,frames,duration:frames.reduce((n,f)=>n+f.duration,0)};
+    }
     /** Only native sequences with evidence of use by the selected actor. Numeric searches do not bypass this filter. */
     movementChoices(text='',offset=0,{actor='player',npcId=-1,category='all'}:{actor?:string;npcId?:number;category?:string}={}){
         if(!['player','npc'].includes(actor))throw new Error('Choose a player or test opponent.');
@@ -79,7 +193,7 @@ export class BuilderCache {
                 for(const [id,name] of names)if(/^(human_|emote_)/i.test(name)&&!/chathead|_transform(?:_|$)|_transmog(?:_|$)/i.test(name))evidence.set(id,name.replace(/^(human_|emote_)/i,'').replaceAll('_',' '));
                 for(const [id,name] of preferred)evidence.set(id,name);
                 this.specialDonors();for(const reference of this.donorRows!)if(reference.recipe)for(const id of [reference.recipe.animation,...reference.animations??[]])if(Number.isInteger(id)&&id>=0)evidence.set(id,preferred.get(id)??`${reference.name} special attack`);
-                for(const item of this.json('item-gameplay.json'))for(const [field,role] of [['standAnim','Idle'],['walkAnim','Walk'],['runAnim','Run'],['attackAnim','Attack'],['blockAnim','Block']]){
+                for(const item of this.itemGameplayDefinitions().values())for(const [field,role] of [['standAnim','Idle'],['walkAnim','Walk'],['runAnim','Run'],['attackAnim','Attack'],['blockAnim','Block']]){
                     const id=item[field],native=names.get(id)??'';
                     if(Number.isInteger(id)&&id>=0&&!/chathead|swarm|paintball|paintsplash|boulder_rolling/i.test(native))evidence.set(id,preferred.get(id)??`${item.name} ${role}`);
                 }
@@ -93,7 +207,7 @@ export class BuilderCache {
                 const seq=this.loader('seq').load(id);if(!(seq.frameIds?.length||seq.getSkeletalDuration?.()>0))continue;
                 const nativeName=names.get(id)??'',words=nativeName.replaceAll('_',' '),category=/cast|spell|magic|teleport/.test(words)?'casting':/block|defend|defence/.test(words)?'defence':/attack|slash|stab|punch|kick|lunge|cleave|special|smash|shoot|_bow\b|throw|strike|chop|swing/.test(nativeName)||preferred.has(id)?'combat':/^emote_/.test(nativeName)?'emotes':/walk|run|ready|idle|stand/.test(words)?'movement':'other';
                 const name=preferred.get(id)??label.charAt(0).toUpperCase()+label.slice(1);
-                rows.push({id,name,nativeName,category,actor});
+                rows.push({id,name,nativeName,category,actor,skeletal:seq.isSkeletalSeq(),duration:seq.isSkeletalSeq()?seq.getSkeletalDuration()*20:(seq.frameLengths??[]).reduce((a:number,b:number)=>a+Math.max(1,b)*20,0)});
             }catch{/* Missing native frames are not selectable. */}
             rows.sort((a,b)=>Number(!preferred.has(a.id))-Number(!preferred.has(b.id))||a.name.localeCompare(b.name)||a.id-b.id);
             this.catalog.set(key,rows);if(actor==='npc')while([...this.catalog.keys()].filter(k=>k.startsWith('npc-movements:')).length>4)this.catalog.delete([...this.catalog.keys()].find(k=>k.startsWith('npc-movements:'))!);
@@ -106,7 +220,7 @@ export class BuilderCache {
         const mesh=actor==='player'?this.mannequin(gender,'NONE','character').mesh:this.describe('npc',npcId,'body').mesh;
         return {...this.animate(mesh,id,24),id,actor};
     }
-    search(kind: string, text: string, offset = 0, options: {creaturesOnly?: boolean; unique?: boolean; references?: boolean} = {}) {
+    search(kind: string, text: string, offset = 0, options: {creaturesOnly?: boolean; unique?: boolean; references?: boolean; movementRole?: string} = {}) {
         offset = Math.max(0, Math.min(100000, Math.floor(Number(offset) || 0)));
         text = String(text).slice(0, 100);
         if(kind==='sound'){
@@ -116,7 +230,7 @@ export class BuilderCache {
                 for(const [id,row] of Object.entries(this.json('npc-combat-defs.json').npcs??{}) as any)for(const [role,sound] of Object.entries(row.sounds??{}))if(Number.isInteger(sound)&&!names.has(Number(sound)))names.set(Number(sound),`${row.name} ${role}`);
                 const index=CacheIndexDat2.fromStore(4,this.store as any);this.catalog.set(kind,Array.from(index.getArchiveIds(),(id:number)=>({id,name:names.get(id)??`Sound ${id}`})));
             }
-            const needle=text.trim().toLowerCase();const hits=this.catalog.get(kind)!.filter(row=>/^\d+$/.test(needle)?row.id===Number(needle):row.name.toLowerCase().includes(needle));return {rows:hits.slice(offset,offset+50),total:hits.length};
+            const needle=text.trim().toLowerCase();const hits=this.catalog.get(kind)!.filter(row=>/^\d+$/.test(needle)?row.id===Number(needle):needle.split(/\s+/).every(word => row.name.toLowerCase().includes(word)));return {rows:hits.slice(offset,offset+50),total:hits.length};
         }
         const loader = this.loader(kind);
         if(kind==='effect'){
@@ -144,15 +258,26 @@ export class BuilderCache {
                 try {
                     const type = loader.load(id);
                     const name = type.name;
-                    if (!name || name === 'null' || name === 'Hidden' || !(kind === 'npc' ? type.modelIds?.length : options.references || type.model >= 0)) continue;
+                    if (!name || name === 'null' || name === 'Hidden' || !(kind === 'npc' ? type.modelIds?.length : kind === 'loc' || options.references || type.model >= 0)) continue;
                     if (kind === 'item' && ((!options.references && type.noteTemplate >= 0) || type.placeholderTemplate >= 0)) continue;
-                    rows.push({ id, name, signature: JSON.stringify([kind === 'npc' ? type.modelIds : type.model, Array.from(type.recolorTo ?? []),Array.from(type.retextureTo??[]), kind === 'npc' ? type.widthScale : 0, kind === 'npc' ? type.heightScale : 0]), walk: type.walkSeqId, ...(kind === 'item' ? { wearable: type.maleModel >= 0 || type.femaleModel >= 0, ...(options.references ? { noted: type.noteTemplate >= 0, modelAvailable: type.model >= 0 } : {}) } : { level: type.combatLevel }) });
+                    rows.push({ id, name, signature: JSON.stringify([kind === 'npc' ? type.modelIds : type.model, Array.from(type.recolorTo ?? []),Array.from(type.retextureTo??[]), kind === 'npc' ? type.widthScale : 0, kind === 'npc' ? type.heightScale : 0]), walk: type.walkSeqId, ...(kind==='loc'?{shape:type.types?.includes(10)?10:type.types?.[0]??10}:{}), ...(kind === 'item' ? { wearable: type.maleModel >= 0 || type.femaleModel >= 0, ...(options.references ? { noted: type.noteTemplate >= 0, modelAvailable: type.model >= 0 } : {}) } : { level: type.combatLevel }) });
                 } catch { /* Corrupt/unavailable definitions cannot be useful part sources. */ }
             }
             this.catalog.set(catalogKey, rows);
         }
         const needle = text.toLowerCase().trim(), exact = /^\d+$/.test(needle);
-        let hits = this.catalog.get(catalogKey)!.filter(row => exact ? String(row.id) === needle : row.name.toLowerCase().includes(needle));
+        let hits = this.catalog.get(catalogKey)!.filter(row => exact ? String(row.id) === needle : needle.split(/\s+/).every(word => row.name.toLowerCase().includes(word)));
+        if (kind === 'item' && options.movementRole) {
+            const field = ({idle:'standAnim',walk:'walkAnim',run:'runAnim',attack:'attackAnim',block:'blockAnim',death:'deathAnim'} as Record<string,string>)[options.movementRole];
+            if (!field) throw new Error('Choose a valid movement source action.');
+            const definitions = this.itemGameplayDefinitions();
+            const sequences = this.loader('seq');
+            hits = hits.filter(row => {
+                const item = definitions.get(row.id), id = item?.[field];
+                if (!row.wearable || item?.name?.toLowerCase() !== row.name.toLowerCase() || !Number.isInteger(id) || id < 0 || id >= sequences.getCount()) return false;
+                try { const seq = sequences.load(id); return !!(seq.frameIds?.length || seq.getSkeletalDuration?.() > 0); } catch { return false; }
+            });
+        }
         if (!exact && kind === 'npc' && options.creaturesOnly) {
             const humanWalks = new Set(this.catalog.get(kind)!.filter(row => ['man', 'woman'].includes(row.name.toLowerCase())).map(row => row.walk).filter(id => id >= 0));
             hits = hits.filter(row => !humanWalks.has(row.walk));
@@ -169,7 +294,7 @@ export class BuilderCache {
         const type = loader.load(id);
         const fields = kind === 'npc' ? { idleSeqId: type.idleSeqId, walkSeqId: type.walkSeqId, turnLeftSeqId: type.turnLeftSeqId, turnRightSeqId: type.turnRightSeqId, size: type.size, combatLevel: type.combatLevel, actions: type.actions, attackLevel: type.attackLevel, strengthLevel: type.strengthLevel, defenceLevel: type.defenceLevel, rangedLevel: type.rangedLevel, magicLevel: type.magicLevel, hitpoints: type.hitpoints } : { wearPos: type.wearPos, wearPos2: type.wearPos2, wearPos3: type.wearPos3, zoom2d: type.zoom2d, xan2d: type.xan2d, yan2d: type.yan2d, zan2d: type.zan2d, offsetX2d: type.offsetX2d, offsetY2d: type.offsetY2d, inventoryActions: type.inventoryActions, isMembers: type.isMembers };
         this.combat ??= this.json('npc-combat-defs.json').npcs ?? {};
-        const raw = kind === 'npc' ? this.json('monsters-complete.json')[id] : (this.json('item-gameplay.json') as any[]).find(row => row.id === id);
+        const raw = kind === 'npc' ? this.json('monsters-complete.json')[id] : this.itemGameplayDefinitions().get(id);
         const gameplay = raw?.name?.toLowerCase() === type.name?.toLowerCase() ? structuredClone(raw) : {};
         return { kind, id, name: type.name, fields: structuredClone(fields), gameplay, combat: kind === 'npc' ? structuredClone(this.combat[id] ?? {}) : {} };
     }
@@ -236,7 +361,7 @@ export class BuilderCache {
                                 const helperFile=path.resolve(path.dirname(filename),helper+'.js');
                                 if(fs.existsSync(helperFile)&&fs.readFileSync(helperFile,'utf8').includes('registerCombatSpecial')){
                                     const id=config.itemId,type=this.loader('item').load(id),helperText=fs.readFileSync(helperFile,'utf8'),energy=Number(helperText.match(/const DRAIN = (\d+)/)?.[1]??25);
-                                    rows.set(id,{id,name:type.name,specialName:config.id,source:path.relative(this.root,filename).replaceAll("\\", "/"),animations:Number.isInteger(config.animation)?[config.animation]:[],graphics:Number.isInteger(config.graphic)?[config.graphic]:[],visualClips:Number.isInteger(config.graphic)?[{id:config.graphic,recipient:'player',phase:'launch'}]:[],traits:{skipAttack:/skipAttack:\s*true/.test(helperText)},style:/return CombatType.MAGIC/.test(helperText)?'magic':'melee',accuracy:1,damage:1,energy});
+                                    rows.set(id,{id,name:type.name,specialName:config.id,source:path.relative(this.root,filename),animations:Number.isInteger(config.animation)?[config.animation]:[],graphics:Number.isInteger(config.graphic)?[config.graphic]:[],visualClips:Number.isInteger(config.graphic)?[{id:config.graphic,recipient:'player',phase:'launch'}]:[],traits:{skipAttack:/skipAttack:\s*true/.test(helperText)},style:/return CombatType.MAGIC/.test(helperText)?'magic':'melee',accuracy:1,damage:1,energy});
                                 }
                             }
                         }ts.forEachChild(node,configurations);
@@ -265,7 +390,7 @@ export class BuilderCache {
                             if (variants && ts.isObjectLiteralExpression(variants)) for (const p of variants.properties) if (ts.isPropertyAssignment(p) && ts.isComputedPropertyName(p.name) && evaluate(p.name.expression) === id) itemEnergy = evaluate(p.initializer);
                             const editor=evaluate(props.get('metadata'))?.editorMechanics;
                             const mechanics=editor?.version===1?editor.groups:[],declared=mechanics.filter(group=>group.preview?.graphic>=0).map(group=>({id:group.preview.graphic,recipient:group.preview.recipient??'target',phase:'impact'})),traits=evaluate(props.get('traits'))??{};
-                            rows.set(id, { id, name: type.name, specialName: evaluate(props.get('id')) ?? file.replace('.SpecialAttack', ''), source:path.relative(this.root,filename).replaceAll("\\", "/"), animations:[...animations], graphics:[...new Set([...graphics,...declared.map(clip=>clip.id)])], visualClips:[...visualClips,...declared.filter(clip=>!visualClips.some(existing=>existing.id===clip.id&&existing.recipient===clip.recipient))], mechanics,soundClips,projectileClips, style:/extends (?:core\.)?RangedCombatMethod|new (?:core\.)?RangedCombatMethod|return (?:core\.)?CombatType.RANGED/.test(code)?'ranged':/extends (?:core\.)?MagicCombatMethod|return (?:core\.)?CombatType.MAGIC/.test(code)?'magic':'melee', traits,accuracy:traits.accuracyMultiplier??evaluate(props.get('accuracyMultiplier'))??1,damage:traits.damageMultiplier??evaluate(props.get('strengthMultiplier'))??1, ...(Number.isFinite(itemEnergy) ? { energy: itemEnergy } : {}) });
+                            rows.set(id, { id, name: type.name, specialName: evaluate(props.get('id')) ?? file.replace('.SpecialAttack', ''), source:path.relative(this.root,filename), animations:[...animations], graphics:[...new Set([...graphics,...declared.map(clip=>clip.id)])], visualClips:[...visualClips,...declared.filter(clip=>!visualClips.some(existing=>existing.id===clip.id&&existing.recipient===clip.recipient))], mechanics,soundClips,projectileClips, style:/extends (?:core\.)?RangedCombatMethod|new (?:core\.)?RangedCombatMethod|return (?:core\.)?CombatType.RANGED/.test(code)?'ranged':/extends (?:core\.)?MagicCombatMethod|return (?:core\.)?CombatType.MAGIC/.test(code)?'magic':'melee', traits,accuracy:traits.accuracyMultiplier??evaluate(props.get('accuracyMultiplier'))??1,damage:traits.damageMultiplier??evaluate(props.get('strengthMultiplier'))??1, ...(Number.isFinite(itemEnergy) ? { energy: itemEnergy } : {}) });
                         }
                     }
                     ts.forEachChild(node, visit);
@@ -358,7 +483,7 @@ export class BuilderCache {
         const loader = this.loader(kind);
         if (!Number.isInteger(id) || id < 0 || id >= loader.getCount()) throw new Error('This source definition does not exist in the current cache.');
         const type = loader.load(id), warnings: string[] = [];
-        const ids = kind === 'npc' ? type.modelIds : variant === 'male' ? [type.maleModel, type.maleModel1, type.maleModel2] : variant === 'female' ? [type.femaleModel, type.femaleModel1, type.femaleModel2] : variant === 'maleHead' ? [type.maleHeadModel, type.maleHeadModel2] : variant === 'femaleHead' ? [type.femaleHeadModel, type.femaleHeadModel2] : [type.model];
+        const ids = kind === 'npc' ? (variant==='head'?type.chatheadModelIds:type.modelIds) : variant === 'male' ? [type.maleModel, type.maleModel1, type.maleModel2] : variant === 'female' ? [type.femaleModel, type.femaleModel1, type.femaleModel2] : variant === 'maleHead' ? [type.maleHeadModel, type.maleHeadModel2] : variant === 'femaleHead' ? [type.femaleHeadModel, type.femaleHeadModel2] : [type.model];
         const meshes: any[] = [];
         for (const modelId of ids ?? []) {
             if (!(modelId >= 0)) continue;
@@ -379,7 +504,7 @@ export class BuilderCache {
         }
         const fields = kind === 'npc' ? { idleSeqId: type.idleSeqId, walkSeqId: type.walkSeqId, turnLeftSeqId: type.turnLeftSeqId, turnRightSeqId: type.turnRightSeqId, size: type.size, combatLevel: type.combatLevel, actions: type.actions, attackLevel: type.attackLevel, strengthLevel: type.strengthLevel, defenceLevel: type.defenceLevel, rangedLevel: type.rangedLevel, magicLevel: type.magicLevel, hitpoints: type.hitpoints } : { wearPos: type.wearPos, wearPos2: type.wearPos2, wearPos3: type.wearPos3, zoom2d: type.zoom2d, xan2d: type.xan2d, yan2d: type.yan2d, zan2d: type.zan2d, offsetX2d: type.offsetX2d, offsetY2d: type.offsetY2d, inventoryActions: type.inventoryActions, isMembers: type.isMembers };
         this.combat ??= this.json('npc-combat-defs.json').npcs ?? {};
-        const raw = kind === 'npc' ? this.json('monsters-complete.json')[id] : (this.json('item-gameplay.json') as any[]).find(row => row.id === id);
+        const raw = kind === 'npc' ? this.json('monsters-complete.json')[id] : this.itemGameplayDefinitions().get(id);
         const gameplay = raw?.name?.toLowerCase() === type.name.toLowerCase() ? raw : {};
         let rig;
         if (kind === 'npc') {
@@ -396,6 +521,21 @@ export class BuilderCache {
         }
         const parts = kind === 'item' ? describeGearParts(mesh) : describeParts(mesh, rig);
         return { kind, id, variant, name: type.name, mesh, parts, fields, gameplay, combat: kind === 'npc' ? this.combat[id] ?? {} : {}, warnings: [...new Set(warnings)] };
+    }
+    // Weapon attacks often live in the canonical combat style, rather than the item row.
+    // Resolve them in memory so source previews, searches and creation share the same evidence.
+    private itemGameplayDefinitions() {
+        if (!this.equipmentGameplay) {
+            const styles = this.json('item-combat-styles.json');
+            this.equipmentGameplay = new Map((this.json('item-gameplay.json') as any[]).map(item => {
+                const profile = styles.weaponInterfaces?.[item.weaponInterface];
+                const attack = styles.fightTypes?.[profile?.fightTypes?.[0]]?.animation;
+                const resolved = item.equipmentType === 'WEAPON' && !(Number.isInteger(item.attackAnim) && item.attackAnim >= 0) && Number.isInteger(attack) && attack >= 0
+                    ? {...item, attackAnim: attack} : item;
+                return [item.id, resolved];
+            }));
+        }
+        return this.equipmentGameplay;
     }
     private json(file: string) { if (!this.jsonCache.has(file)) { const name = path.join(this.root, 'server/data/definitions', file); this.jsonCache.set(file, fs.existsSync(name) ? JSON.parse(fs.readFileSync(name, 'utf8')) : file === 'item-gameplay.json' ? [] : {}); } return this.jsonCache.get(file); }
     sequenceNames() {
@@ -447,7 +587,7 @@ export class BuilderCache {
             let name=combat[id]?.name;try{name??=this.loader('npc').load(Number(id)).name;}catch{continue;}
             if(!name||name==='null')continue;for(const sequence of sequences)add(sequence,`${name} movement`);
         }
-        for(const item of this.json('item-gameplay.json'))for(const [key,role] of [['standAnim','Idle'],['walkAnim','Walk'],['runAnim','Run'],['attackAnim','Attack'],['blockAnim','Block']])if(item.name)add(item[key],`${item.name} ${role}`);
+        for(const item of this.itemGameplayDefinitions().values())for(const [key,role] of [['standAnim','Idle'],['walkAnim','Walk'],['runAnim','Run'],['attackAnim','Attack'],['blockAnim','Block']])if(item.name)add(item[key],`${item.name} ${role}`);
         this.sequenceSources=aliases;return aliases;
     }
     attackChoices(id: number) {
@@ -480,7 +620,7 @@ export class BuilderCache {
             if (slot === 'BOOTS') hide.add(6);
             if (['FULL_HELMET', 'MED_HELMET', 'HAT', 'MASK', 'COIF'].includes(slot)) { hide.add(0); hide.add(1); }
         }
-        const found = new Set<number>(), kits: {id:number;part:number}[] = [];
+        const found = new Set<number>(), kits: {id:number;part:number}[] = [], handVertices:number[][] = [];
         for (let id = 0; id < loader.getCount(); id++) {
             const kit = loader.load(id), part = kit.bodyPartyId - (female ? 7 : 0);
             if (part < 0 || part > 6 || female && part === 1 || kit.nonSelectable || found.has(part) || hide.has(part) || !kit.modelIds?.length) continue;
@@ -488,6 +628,7 @@ export class BuilderCache {
             for (const modelId of kit.modelIds) {
                 const model = this.factory.getModelLoader().getModel(modelId); if (!model) continue;
                 const mesh = this.toMesh(model, []);
+                if(part===4)handVertices.push(...mesh.vertices);
                 const kitColours = new Map((kit.recolorFrom ?? []).map((colour:number,i:number) => [colour, kit.recolorTo[i]]));
                 // Native body recolour channels. Quiet clothing keeps attention on the custom gear.
                 const bodyColours = new Map([[6798, 16], [8741, 12], [25238, 12], [4626, 12], [4550, NEUTRAL_SKIN_HSL], [55232, 16], [9104, 12]]);
@@ -496,29 +637,37 @@ export class BuilderCache {
             }
         }
         const mesh = assemble(parts.map((mesh,i)=>({id:String(i),mesh})));
-        return { mesh, style, skinColour: NEUTRAL_SKIN_HSL, gender: female ? 'female' : 'male', kits };
+        const hand=(sign:number)=>{const points=handVertices.filter(v=>v[0]*sign>0);return points.length?[0,1,2].map(axis=>points.reduce((sum,v)=>sum+v[axis],0)/points.length):null;};
+        return { mesh, style, skinColour: NEUTRAL_SKIN_HSL, gender: female ? 'female' : 'male', kits, hands:{right:hand(-1),left:hand(1)} };
     }
     previewScene(id: string) {
         const preset = PREVIEW_SCENES.find(row => row.id === id);
         if (!preset) throw new Error('Choose a listed preview background.');
-        if (this.previewScenes.has(id)) return this.previewScenes.get(id);
         if (preset.studio) return { ...preset, items: [] };
+        return this.questWorld({x:preset.x,y:preset.y,z:preset.plane},preset);
+    }
+    questWorld(at:any, preset:any=null) {
+        for(const key of ['x','y','z'])if(!Number.isInteger(at[key])||at[key]<0||at[key]>(key==='z'?3:16383))throw new Error('Choose a valid world location.');
+        preset??={id:`world-${at.x}-${at.y}-${at.z}`,name:'Quest location',x:at.x,y:at.y,plane:at.z,sky:'#68796d'};
+        const id=preset.id;
+        if(this.previewScenes.has(id))return this.previewScenes.get(id);
         const { SceneBuilder } = require(path.join(root, 'client/rs/scene/SceneBuilder'));
+        const { isKnownWaterTextureId } = require(path.join(root, 'client/common/world/WaterTextureIds'));
         const { LocModelLoader } = require(path.join(root, 'client/rs/config/loctype/LocModelLoader'));
         const f = this.factory, textures = f.getTextureLoader();
         const models = new LocModelLoader(f.getLocTypeLoader(), f.getModelLoader(), textures, f.getSeqTypeLoader(), f.getSeqFrameLoader(), f.getSkeletalSeqLoader());
         const builder = new SceneBuilder(this.info, f.getMapFileLoader(), f.getUnderlayTypeLoader(), f.getOverlayTypeLoader(), f.getLocTypeLoader(), models, new Map());
         const radius = 12, size = radius * 2 + 1, scene = builder.buildScene(preset.x - radius, preset.y - radius, size, size, true);
         const cx = radius * 128 + 64, cz = radius * 128 + 64, plane = preset.plane;
-        if (!scene.tiles[plane][radius][radius]?.tileModel?.faces.length) throw new Error('This background has no floor at its viewpoint in this cache.');
+        if (!scene.tiles[plane].some((column:any[])=>column.some(tile=>tile?.tileModel?.faces.length))) throw new Error('This location has no visible floor on this plane. Try another plane or a nearby location.');
         const floor = (scene.tileHeights[plane][radius][radius] + scene.tileHeights[plane][radius+1][radius] + scene.tileHeights[plane][radius][radius+1] + scene.tileHeights[plane][radius+1][radius+1]) / 4;
-        const meshes: any[] = [], seen = new Set<any>(); let faces = 0, vertices = 0;
-        const add = (mesh:any, x=0, y=0, z=0) => {
+        const meshes: any[] = [], tiles:any[] = [], locations:any[] = [], seen = new Set<any>(); let faces = 0, vertices = 0;
+        const add = (mesh:any, x=0, y=0, z=0,meta:any=null) => {
             if (!mesh.faces.length || faces + mesh.faces.length > 40000 || vertices + mesh.vertices.length > 60000) return;
             mesh.vertices = mesh.vertices.map(([vx,vy,vz]:number[]) => [vx+x-cx, vy+y-floor, vz+z-cz]);
             faces += mesh.faces.length; vertices += mesh.vertices.length;
             for (const channel of ['skins','bones','weights','faceLabels']) delete mesh[channel];
-            meshes.push({id:`scene-${id}-${meshes.length}`,mesh,reference:true,opacity:1});
+            meshes.push({id:`scene-${id}-${meshes.length}`,mesh,reference:true,opacity:1,...(meta?{meta}:{})});
         };
         // Keep the roof the character stands on, plus the surrounding lower levels.
         // Higher ceilings are omitted so they cannot cover the preview character.
@@ -537,36 +686,86 @@ export class BuilderCache {
                     ground.textureCoords.push(texture >= 0 ? ground.textureMappings.length : -1);
                     if (texture >= 0) ground.textureMappings.push([index,index+1,index+2]);
                 }
-                add(ground);
+                const tx=preset.x-radius+tile.x,ty=preset.y-radius+tile.y;
+                const h=(scene.tileHeights[level][tile.x][tile.y]+scene.tileHeights[level][tile.x+1][tile.y]+scene.tileHeights[level][tile.x][tile.y+1]+scene.tileHeights[level][tile.x+1][tile.y+1])/4-floor;
+                const water=ground.textures.length>0&&ground.textures.every(isKnownWaterTextureId);
+                const meta={kind:'tile',x:tx,y:ty,z:level,height:h,water,blocked:!!(scene.collisionMaps[level].getFlag(tile.x,tile.y)&(CollisionFlagBits.OBJECT|CollisionFlagBits.FLOOR|CollisionFlagBits.FLOOR_DECORATION))};if(level===plane)tiles.push(meta);add(ground,0,0,0,meta);
             }
             for (const loc of [tile.wall,tile.wallDecoration,tile.floorDecoration,...tile.locs]) {
                 if (!loc || seen.has(loc)) continue; seen.add(loc);
+                const assetId=typeof loc.tag==='bigint'?Number(loc.tag>>17n):-1;
+                const at={kind:'object',id:assetId,x:preset.x-radius+Math.floor(loc.x/128),y:preset.y-radius+Math.floor(loc.y/128),z:level,rotation:(loc.flags>>6)&3,type:loc.flags&31,name:assetId>=0?f.getLocTypeLoader().load(assetId).name:'Scenery'};
+                if(level===plane&&assetId>=0)locations.push(at);
                 for (const entity of [loc.entity,loc.entity0,loc.entity1]) {
                     // Animated/morphing scenery is unnecessary for a colour-comparison backdrop.
                     if (!entity?.verticesCount || !entity.faceCount) continue;
                     const mesh = this.toMesh(entity, []);
-                    add(mesh, loc.x+(loc.offsetX??0), loc.height, loc.y+(loc.offsetY??0));
+                    add(mesh, loc.x+(loc.offsetX??0), loc.height, loc.y+(loc.offsetY??0),at);
                 }
             }
         }
         if (!faces) throw new Error('This cache has no scenery for that background.');
-        const result = { ...preset, items:meshes };
-        this.previewScenes.set(id,result);
+        const npcs=this.json('npc-spawns.json').filter((n:any)=>Number.isInteger(n.id)&&(n.level??n.z??0)===plane&&Math.abs(n.x-preset.x)<=radius&&Math.abs(n.y-preset.y)<=radius).slice(0,25).map((n:any)=>({kind:'npc',id:n.id,name:n.name??this.loader('npc').load(n.id).name,x:n.x,y:n.y,z:plane}));
+        const result = { ...preset, radius, items:meshes,tiles,locations,npcs };
+        this.previewScenes.set(id,result);while(this.previewScenes.size>8)this.previewScenes.delete(this.previewScenes.keys().next().value);
         return result;
     }
+    questPortrait(id:number,expression='neutral',animation=-1){
+        const source=this.describe('npc',id,'head'),enumName=({neutral:'CALM',happy:'HAPPY',sad:'SAD',angry:'ANGRY_1',thinking:'UNINTERESTED'} as any)[expression]??'CALM';
+        const enums=fs.readFileSync(path.join(this.root,'server/src/main/typescript/elvarg/game/model/dialogues/DialogueExpression.ts'),'utf8'),match=enums.match(new RegExp(`\\b${enumName}\\s*=\\s*new DialogueExpression\\((\\d+)\\)`)),sequence=animation>=0?animation:Number(match?.[1]);
+        return {...this.animate(source.mesh,sequence,12),name:source.name};
+    }
+    questActorPreview(actor:any,equipment:any[]=[],animationId=-1) {
+        if(!Array.isArray(equipment)||equipment.length>14)throw new Error('Use at most fourteen equipment slots.');
+        let mesh:any;
+        if(actor.actorKind==='player'){const slots=Array(14).fill(-1);for(const e of equipment)if(!e.unequip)slots[e.equipmentSlot]=e.itemId;mesh=this.animationEditorMesh({...actor,equipment:slots});}
+        else {const type=this.loader('npc').load(actor.npcId),hidden=new Set(equipment.flatMap(e=>e.hideModels??[])),meshes:any[]=[];
+            for(const id of type.modelIds??[]){if(hidden.has(id))continue;const model=this.factory.getModelLoader().getModel(id);if(!model)throw new Error('A scene actor model is unavailable.');for(let i=0;i<(type.recolorFrom?.length??0);i++)model.recolor(type.recolorFrom[i],type.recolorTo[i]);for(let i=0;i<(type.retextureFrom?.length??0);i++)model.retexture(type.retextureFrom[i],type.retextureTo[i]);meshes.push(this.toMesh(model,[]));}
+            for(const e of equipment)if(!e.unequip){const item=this.loader('item').load(e.itemId);if(!(item.wearPos>=0))throw new Error('Choose wearable scene equipment.');meshes.push(this.describe('item',e.itemId,actor.gender==='female'?'female':'male').mesh);}
+            mesh=assemble(meshes.map((mesh,i)=>({id:String(i),mesh})));for(const v of mesh.vertices){v[0]*=(type.widthScale??128)/128;v[1]*=(type.heightScale??128)/128;v[2]*=(type.widthScale??128)/128;}}
+        if(animationId<0&&actor.actorKind==='npc'&&['attack','death'].includes(actor.action))animationId=this.gameData('npc',actor.npcId).combat?.anims?.[actor.action]??-1;return {mesh,...(animationId>=0?{clip:this.animate(mesh,animationId,24)}:{})};
+    }
+    questAsset(kind:string,id:number) {
+        if(kind!=='loc')return this.describe(kind,id,kind==='item'?'inventory':'body');
+        const type=this.factory.getLocTypeLoader().load(id);
+        const {LocModelLoader}=require(path.join(root,'client/rs/config/loctype/LocModelLoader'));
+        const f=this.factory,loader=new LocModelLoader(f.getLocTypeLoader(),f.getModelLoader(),f.getTextureLoader(),f.getSeqTypeLoader(),f.getSeqFrameLoader(),f.getSkeletalSeqLoader());
+        const shape=type.types?.includes(10)?10:type.types?.[0]??10,model=loader.getModel(type,shape,0);
+        if(!model)throw new Error('This object has no static model preview.');
+        return {id,name:type.name,kind:'loc',mesh:this.toMesh(model,[]),fields:{actions:type.actions??[],shape,sizeX:type.sizeX,sizeY:type.sizeY},warnings:[]};
+    }
     private toMesh(data: any, warnings: string[]) {
+        const invert=(groups:any[],length:number)=>{const labels=Array(length).fill(-1);groups?.forEach((vertices:any[],label:number)=>{for(const v of vertices??[])labels[v]=label;});return labels;};
+        const vertexSkins=data.vertexSkins??invert(data.vertexLabels,data.verticesCount),faceSkins=data.faceSkins??invert(data.faceLabels,data.faceCount);
         const faces = Array.from({ length: data.faceCount }, (_, i) => {
             return [data.indices1[i], data.indices2[i], data.indices3[i], data.faceColors[i]];
         });
         if(Array.from(data.textureRenderTypes??[]).some((n:any)=>n!==0))throw new Error('This source uses a non-OSRS texture projection that the native v3 decoder cannot preserve.');
         return { vertices: Array.from({ length: data.verticesCount }, (_, i) => [data.verticesX[i], data.verticesY[i], data.verticesZ[i]]), faces,
-            skins: Array.from({ length: data.verticesCount }, (_, i) => data.vertexSkins?.[i] ?? -1),
+            skins: Array.from({ length: data.verticesCount }, (_, i) => vertexSkins?.[i] ?? -1),
             bones: Array.from({ length: data.verticesCount }, (_, i) => Array.from(data.animMayaGroups?.[i] ?? [])), weights: Array.from({ length: data.verticesCount }, (_, i) => Array.from(data.animMayaScales?.[i] ?? [])),
             alpha: Array.from({ length: data.faceCount }, (_, i) => (data.faceAlphas?.[i] ?? 0) & 255), priorities: Array.from({ length: data.faceCount }, (_, i) => (data.faceRenderPriorities?.[i] ?? data.priority ?? 0) & 255),
             textures:Array.from({length:data.faceCount},(_,i)=>data.faceTextures?.[i]??-1),textureCoords:Array.from({length:data.faceCount},(_,i)=>data.textureCoords?.[i]===undefined||data.textureCoords[i]===-1?-1:data.textureCoords[i]&255),
-            textureMappings:Array.from({length:data.textureFaceCount??data.texTriangleCount??0},(_,i)=>[data.textureMappingP[i]&65535,data.textureMappingM[i]&65535,data.textureMappingN[i]&65535]),faceLabels:Array.from({length:data.faceCount},(_,i)=>data.faceSkins?.[i]??-1),renderTypes:Array.from({length:data.faceCount},(_,i)=>(data.faceRenderTypes?.[i]??0)&255) };
+            textureMappings:Array.from({length:data.textureFaceCount??data.texTriangleCount??0},(_,i)=>[data.textureMappingP[i]&65535,data.textureMappingM[i]&65535,data.textureMappingN[i]&65535]),faceLabels:Array.from({length:data.faceCount},(_,i)=>faceSkins?.[i]??-1),renderTypes:Array.from({length:data.faceCount},(_,i)=>(data.faceRenderTypes?.[i]??0)&255) };
     }
     hasTexture(id:number){return this.factory.getTextureLoader().getTextureIds().includes(id);}
+    cloneAnimationTexture(project:any,edit:any,index:number){
+        if(this.info.game!=='oldschool')throw new Error('Native texture cloning is only verified for OSRS sprite textures.');
+        const source=this.describe('item',edit.itemId,edit.variant),mesh=structuredClone(source.mesh),faces=edit.faces.length?[...new Set<number>(edit.faces)]:mesh.faces.flatMap((_:any,i:number)=>mesh.textures[i]===edit.sourceId?[i]:[]);
+        if(!faces.length||faces.some(i=>!mesh.faces[i]||mesh.textures[i]!==edit.sourceId))throw new Error('Select faces that use the chosen source texture.');
+        const textureId=1000+(project.sequenceId-50000)*2+index,modelId=1300000+(project.sequenceId-50000)*2+index;
+        if(CacheIndexDat2.fromStore(7,this.store as any).getArchiveIds().includes(modelId))throw new Error('The cloned model identity already exists. Save a copy to allocate another identity.');
+        if(textureId>32766||this.hasTexture(textureId))throw new Error('The cloned texture identity is unavailable. Save a copy to allocate another identity.');
+        const raw=CacheIndexDat2.fromStore(9,this.store as any).getFile(0,edit.sourceId)?.data;if(!raw||raw.length<7)throw new Error('Native texture definition is missing.');
+        const bytes=Buffer.from(raw);bytes[bytes.length-2]=edit.direction;bytes[bytes.length-1]=edit.speed;
+        const {ByteBuffer}=require(path.join(root,'client/rs/io/ByteBuffer')),{SpriteTextureLoader}=require(path.join(root,'client/rs/texture/SpriteTextureLoader'));
+        const fake={getArchive:()=>({fileIds:[textureId],getFile:()=>({getDataAsBuffer:()=>new ByteBuffer(new Int8Array(bytes))})})},loader=SpriteTextureLoader.load(fake,CacheIndexDat2.fromStore(8,this.store as any),bytes.length===7),material=loader.getMaterial(textureId),expected=SpriteTextureLoader.ANIM_DIRECTION_UV[edit.direction].map((n:number)=>n*edit.speed);
+        if(material.animU!==expected[0]||material.animV!==expected[1])throw new Error('Cloned native texture motion did not survive decoding.');
+        for(const face of faces)mesh.textures[face]=textureId;this.verify(mesh);
+        const dependencies=[{path:`dependencies/9/0/${edit.sourceId}.bin`,data:Buffer.from(raw)}];
+        for(const id of loader.definitions.get(textureId).spriteIds){let file;try{file=loader.spriteIndex.getFile(id>>>16,id&65535);}catch{}if(!file)try{file=loader.spriteIndex.getFile(id,0);}catch{}if(!file)throw new Error('The cloned texture has a missing sprite dependency.');dependencies.push({path:`dependencies/8/${file.archiveId}/${file.id}.bin`,data:Buffer.from(file.data)});}
+        return {files:[{path:`cache/9/0/${textureId}.bin`,data:bytes},{path:`cache/7/${modelId}/0.bin`,data:Buffer.from(encodeModel(mesh))},...dependencies],report:{sourceItemId:edit.itemId,variant:edit.variant,sourceTextureId:edit.sourceId,textureId,modelId,faces:faces.length,direction:edit.direction,speed:edit.speed,sourceDefinitionUnchanged:true,newDefinitionRequired:true,note:'Create a new item definition referencing this cloned model. Existing item and shared texture definitions are not overwritten.'}};
+    }
     textureCatalog(query='',offset=0){
         const loader=this.factory.getTextureLoader(),q=query.trim().toLowerCase();
         const rows=loader.getTextureIds().map((id:number)=>{const m=loader.getMaterial(id),frames=loader.getFrameCount(id),motion=m.animU||m.animV?'Scrolling':frames>1?'Frame animation':'Static';return {id,name:`Texture ${id} · ${motion.toLowerCase()}`,description:`${frames} frames, U ${m.animU}, V ${m.animV}`,animU:m.animU,animV:m.animV,frameRate:m.animSpeed};}).filter((row:any)=>!q||`${row.id} ${row.name} ${row.description}`.toLowerCase().includes(q));
@@ -665,22 +864,51 @@ export class BuilderCache {
         const start=Math.max(0,Math.min(raw.samples.length,raw.start??0)),end=Math.max(start,Math.min(raw.samples.length,raw.end??0)),repeat=end>start?end-start:raw.samples.length,length=Math.min(raw.samples.length+repeat*(loops-1),raw.sampleRate*20),wave=Buffer.alloc(44+length*2);wave.write('RIFF',0);wave.writeUInt32LE(36+length*2,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);wave.writeUInt32LE(raw.sampleRate,24);wave.writeUInt32LE(raw.sampleRate*2,28);wave.writeUInt16LE(2,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(length*2,40);
         for(let i=0;i<length;i++){const index=loops===1?i:end>start?(i<end?i:i<end+repeat*(loops-1)?start+(i-end)%repeat:i-repeat*(loops-1)):i%raw.samples.length;wave.writeInt16LE((raw.samples[index]<<24>>24)*256,44+i*2);}return wave;
     }
-    animateGear(projects:any[],variant:string,sequenceId:number,body:any,reference:any={}){
-        const {mesh,compiled}=compileGearVisualScene(projects,variant,body,reference),sequence=this.loader('seq').load(sequenceId),skeletal=sequence.isSkeletalSeq(),length=skeletal?sequence.getSkeletalDuration():sequence.frameIds?.length;
+    animateGear(projects:any[],variant:string,sequenceId:number,body:any,reference:any={},animationProject?:any){
+        const {mesh,compiled}=compileGearVisualScene(projects,variant,body,reference),authored=animationProject&&!animationProject.nativeSource?compileRigAnimation(animationProject):null,sequence=authored?null:this.loader('seq').load(animationProject?.nativeSource?.sequenceId??sequenceId),skeletal=sequence?.isSkeletalSeq()??false,length=authored?authored.frames.length:skeletal?sequence.getSkeletalDuration():sequence.frameIds?.length;
+        const authoredBase=authored?new SeqBase(1,authored.channels.length,authored.channels.map(c=>c.type),authored.channels.map(()=>true),new Uint16Array(authored.channels.length).fill(65535),authored.channels.map(c=>c.labels)):null;
         if(!length)throw new Error('This sequence has no playable frames.');
-        const lengths=Array.from({length},(_,i)=>skeletal?20:Math.max(1,sequence.frameLengths?.[i]??1)*20),nativeDuration=lengths.reduce((a,b)=>a+b,0),duration=Math.min(60000,Math.max(8000,nativeDuration,...compiled.models.map(row=>row.duration*1000*(row.loop==='pingpong'?2:1)))),count=Math.max(2,Math.min(160,Math.floor(260000/mesh.vertices.length))),frames=[];
+        const lengths=Array.from({length},(_,i)=>skeletal?20:Math.max(1,(authored??sequence).frameLengths?.[i]??1)*20),nativeDuration=lengths.reduce((a,b)=>a+b,0),hasVisuals=[...compiled.models,...compiled.textures,...compiled.particles].length>0;
+        const duration=Math.min(60000,reference.durationMs??Math.max(hasVisuals?8000:0,nativeDuration,...compiled.models.map(row=>row.duration*1000*(row.loop==='pingpong'?2:1)))),maxFrames=Math.max(2,Math.min(3000,Math.floor(3000000/mesh.vertices.length))),step=Math.max(20,Math.ceil(duration/maxFrames/20)*20),count=Math.ceil(duration/step),frames=[];
+        // Topology, labels, weights and UVs stay fixed throughout the clip. Keep the
+        // native decoder's vertex order and quantization without encoding every pose.
+        const data=ModelData.decode(new Int8Array(encodeModel(mesh))),decoded:any=this.toMesh(data,[]),base=data.light(this.factory.getTextureLoader(),64,850,-30,-50,-30),order=modelVertexOrder(mesh);
+        decoded.visualTextures=compiled.textures;
+        decoded.referenceFaces=mesh.referenceFaces;
+        const nativeIndices=new Map(order.map((original,i)=>[original,i])),hands=this.mannequin(variant,[],reference.style??'dummy').hands;
+        const fittings=compiled.fittings.map(fit=>({...fit,vertexIndices:fit.vertexIndices.map(i=>nativeIndices.get(i)),markers:fit.markers.map(i=>nativeIndices.get(i)),pivot:hands[fit.rigLabel===50?'right':'left']??[0,0,0]}));
+        const nativeFrames=new Map<number,any>(),frameAt=(at:number)=>{
+            if(nativeFrames.has(at))return nativeFrames.get(at);
+            let frame;if(!authored)frame=this.factory.getSeqFrameLoader().load(sequence.frameIds[at]);
+            else{const values=authored.frames[at],groups=authored.channels.map((_,i)=>i);frame=new SeqFrame(1,authoredBase,groups.length,groups,values.map(v=>v[0]),values.map(v=>v[1]),values.map(v=>v[2]),groups.map(()=>-1),authored.channels.some(c=>c.type===5),authored.channels.some(c=>c.type===7));}
+            nativeFrames.set(at,frame);return frame;
+        };
+        const skeletalClip=skeletal?this.factory.getSkeletalSeqLoader()?.load(sequence.skeletalId):null;
+        if(skeletal&&!skeletalClip)throw new Error('This skeletal movement is missing.');
         for(let sample=0;sample<count;sample++){
-            const time=sample*duration/count,posed={...mesh,vertices:mesh.vertices.map(v=>[...v]),alpha:[...mesh.alpha],faces:mesh.faces.map(f=>[...f])},colours=posed.faces.map(f=>f[3]);
-            sampleVisualGeometry(posed.vertices,posed.alpha,colours,compiled,time/1000);posed.faces.forEach((f,i)=>f[3]=colours[i]);
-            const data=ModelData.decode(new Int8Array(encodeModel(posed))),model=data.light(this.factory.getTextureLoader(),64,850,-30,-50,-30);let cursor=time%nativeDuration,index=0;
+            const time=sample*step,vertices=mesh.vertices.map(v=>[...v]),alpha=[...mesh.alpha],colours=mesh.faces.map(f=>f[3]);
+            sampleVisualGeometry(vertices,alpha,colours,compiled,time/1000);
+            const model=Model.copyAnimated(base,false,false);
+            for(let i=0;i<order.length;i++){const v=vertices[order[i]];model.verticesX[i]=Math.round(v[0]);model.verticesY[i]=Math.round(v[1]);model.verticesZ[i]=Math.round(v[2]);}
+            model.faceAlphas.set(alpha);model.faceColors.set(colours);
+            const rest=fittings.map(fit=>fit.markers.map(i=>[model.verticesX[i],model.verticesY[i],model.verticesZ[i]]));
+            let cursor=reference.loop===false?Math.min(time,nativeDuration-1):time%nativeDuration,index=0;
             while(index<length-1&&cursor>=lengths[index]){cursor-=lengths[index];index++;}
-            if(skeletal){const clip=this.factory.getSkeletalSeqLoader()?.load(sequence.skeletalId);if(!clip)throw new Error('This skeletal movement is missing.');model.animateSkeletal(clip,index+sequence.skeletalStart);}
-            else{const frame=this.factory.getSeqFrameLoader().load(sequence.frameIds[index]);if(!frame)throw new Error('This movement frame is missing.');model.animate(frame,undefined,false);}
-            frames.push({duration:duration/count,visualTime:time/1000,colours,alpha:Array.from(model.faceAlphas??[],(n:number)=>n&255),vertices:Array.from({length:model.verticesCount},(_,i)=>[model.verticesX[i],model.verticesY[i],model.verticesZ[i]])});
+            if(skeletal)model.animateSkeletal(skeletalClip,index+sequence.skeletalStart);
+            else{
+                const nextIndex=index+1<length?index+1:reference.loop===false?undefined:0;
+                const frame=frameAt(index),next=nextIndex===undefined?undefined:frameAt(nextIndex);if(!frame)throw new Error('This movement frame is missing.');
+                model.animateInterpolated(frame,next,cursor/lengths[index],!!sequence?.op14);
+            }
+            const posed=Array.from({length:model.verticesCount},(_,i)=>[model.verticesX[i],model.verticesY[i],model.verticesZ[i]]),fitting={};
+            for(const [fitIndex,fit] of fittings.entries())if(fit.editable){
+                const frame=rigidPoseFrame(rest[fitIndex],fit.markers.map(i=>posed[i]));fitting[fit.projectId]=frame;
+                if(!reference.unaligned){const alignment=projects.find(p=>p.id===fit.projectId)?.animationAlignments?.find(row=>row.sequenceId===sequenceId&&row.variant===variant);applyAnimationAlignment(posed,fit.vertexIndices,alignment,frame);}
+            }
+            frames.push({fitting,duration:Math.min(step,duration-time),visualTime:time/1000,colours,alpha:Array.from(model.faceAlphas??[],(n:number)=>n&255),vertices:posed});
         }
-        const decoded:any=this.toMesh(ModelData.decode(new Int8Array(encodeModel(mesh))),[]);decoded.visualTextures=compiled.textures;
-        const nativeSounds=this.sequenceSounds(sequenceId),soundEvents=[];for(let offset=0;offset<duration&&soundEvents.length<256;offset+=nativeDuration)for(const event of nativeSounds)if(event.timeMs+offset<duration&&soundEvents.length<256)soundEvents.push({...event,timeMs:event.timeMs+offset});
-        return {mesh:decoded,frames,skeletal,length,visualLayers:{textures:compiled.textures.length,particles:compiled.particles.length,models:compiled.models.length},soundEvents};
+        const nativeSounds=this.sequenceSounds(sequenceId),soundEvents=[];for(let offset=0;offset<duration&&soundEvents.length<256&&(reference.loop!==false||offset===0);offset+=nativeDuration)for(const event of nativeSounds)if(event.timeMs+offset<duration&&soundEvents.length<256)soundEvents.push({...event,timeMs:event.timeMs+offset});
+        return {mesh:decoded,frames,sequenceId,fittings,unaligned:reference.unaligned===true,skeletal,length,duration,nativeDuration,sampleStepMs:step,visualLayers:{textures:compiled.textures.length,particles:compiled.particles.length,models:compiled.models.length},soundEvents};
     }
     animate(mesh: any, sequenceId: number, count = 24) {
         const loader = this.loader('seq');
@@ -707,7 +935,7 @@ export class BuilderCache {
                 vertices: Array.from({ length: model.verticesCount }, (_, i) => [model.verticesX[i], model.verticesY[i], model.verticesZ[i]]) });
         }
         // encodeModel reorders by first use; preview faces must use that same vertex order.
-        const decoded = this.toMesh(ModelData.decode(encoded), []);
+        const decoded = {...this.toMesh(ModelData.decode(encoded), []),...(mesh.referenceFaces?{referenceFaces:[...mesh.referenceFaces]}:{})};
         return { mesh: decoded, frames, skeletal, length, soundEvents:this.sequenceSounds(sequenceId) };
     }
     // Compiler path: evaluate every native frame on the complete donor rig. The

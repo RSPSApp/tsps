@@ -1,5 +1,5 @@
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
-import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
+import { GearVisualRegistry, isGearTextureId } from "../../custom/items/GearVisualRegistry";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
 import { vec2 } from "gl-matrix";
@@ -604,6 +604,7 @@ export class PlayerRenderer {
 
     /** The group's pose matrices, or undefined when it must be posed on the CPU. */
     private poseFor(batchKey: string, baseRec: any, group: any): Float32Array | undefined {
+        if (GearVisualRegistry.hasAlignment(baseRec.baseModel, group.seqId, group.overlaySeqId)) return undefined;
         const cached = this.poseCache.get(batchKey);
         if (cached !== undefined) {
             this.poseCache.delete(batchKey);
@@ -1605,6 +1606,7 @@ export class PlayerRenderer {
             const dz = ((baseCenterZ | 0) - ((model as any).zMid | 0)) | 0;
             if ((dx | dz) !== 0) model.translate(dx, 0, dz);
         } catch {}
+        GearVisualRegistry.align(baseModel, model, seqId, overlaySeqId);
         model.calculateBoundsCylinder();
         r.osrsClient.playerEcs.setAnimatedHeight(pid, model.height);
         const textureLoader = this.renderer.osrsClient.textureLoader;

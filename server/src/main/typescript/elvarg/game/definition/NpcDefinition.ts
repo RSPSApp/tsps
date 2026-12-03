@@ -38,7 +38,7 @@ export class NpcDefinition {
     private name: string = "null";
     private examine: string = "";
     private size: number = 1;
-    private walkRadius: number = 0;
+    private walkRadius?: number;
     private attackable: boolean = false;
     private retreats: boolean = false;
     private aggressive: boolean = false;
@@ -126,6 +126,10 @@ export class NpcDefinition {
         this.name = cached.name;
         this.examine = cached.desc ?? this.examine;
         this.size = cached.size;
+        if (typeof cached.walkRadius === "number" && Number.isInteger(cached.walkRadius)
+            && cached.walkRadius >= 0 && cached.walkRadius <= 50) {
+            this.walkRadius = cached.walkRadius;
+        }
         this.attackable = cached.actions.some((action) => action?.toLowerCase() === "attack");
         this.actions = [...cached.actions];
         // Only human rigs inherit the legacy human block; other creatures need a resolved role.
@@ -177,7 +181,7 @@ export class NpcDefinition {
         return this.size;
     }
     
-    public getWalkRadius(): number {
+    public getWalkRadius(): number | undefined {
         return this.walkRadius;
     }
     

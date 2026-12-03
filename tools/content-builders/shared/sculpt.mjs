@@ -346,6 +346,28 @@ export function pickBoundary(parts, hit, { opening = true } = {}) {
     return {partId:part.id,twin:!!hit.twin,vertices,edges:chosen.map(e=>[e.a,e.b]),faceIds:chosen.map(e=>e.faceId),closed};
 }
 
+// Translate a specific face choice into the same hit used by the visual editor.
+export function connectionHit(parts, part, hit) {
+    if (!hit) return undefined;
+    const face = part.mesh.faces[hit.faceId];
+    if (!face) {
+        throw Object.assign(new Error('The connection face is missing. Inspect the endpoint geometry again.'), {
+            code: 'INVALID_FACE', details: { partId: part.id, faceId: hit.faceId }
+        });
+    }
+    if (hit.twin) {
+        let ancestor = part;
+        while (ancestor && !ancestor.pair) ancestor = parts.find(row => row.id === ancestor.parentId);
+        if (!ancestor) {
+            throw Object.assign(new Error('Choose a paired part to connect its mirrored instance.'), {
+                code: 'MISSING_TWIN', details: { partId: part.id }
+            });
+        }
+    }
+    const point = hit.point ?? centroid(face.slice(0, 3).map(vertex => linkedPoint({ partId: part.id, vertex, twin: !!hit.twin }, parts)));
+    return { ...hit, partId: part.id, sourceFaceId: hit.faceId, point };
+}
+
 // A surface choice is transient. It describes a disk to open on Apply, without
 // changing vertex identities, native projections or the donor's skeleton.
 export function pickConnectionSurface(parts, hit, { mode = 'surface', steps = 0 } = {}) {

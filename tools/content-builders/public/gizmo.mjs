@@ -6,7 +6,7 @@ const distance = (x, y, a, b) => {
     return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
 };
 export function drawGizmo(view, configuration) {
-    if (!configuration || view.animation)
+    if (!configuration || view.animation && !(configuration.allowPaused && view.animation.pausedAt !== undefined))
         return [];
     const { ctx } = view, { origin, directions, partId } = configuration;
     const mode = configuration.mode ?? view.gizmoMode ?? 'move', centre = view.project(origin);
@@ -17,8 +17,9 @@ export function drawGizmo(view, configuration) {
     ctx.lineCap = 'round';
     ctx.font = 'bold 12px Trebuchet MS';
     for (let axis = 0; axis < 3; axis++) {
+        if(configuration.axisMask?.[axis]===false)continue;
         ctx.globalAlpha = configuration.previewAxis === undefined || configuration.previewAxis === axis ? 1 : .25;
-        const direction = mode === 'move' ? [0, 1, 2].map(i => i === axis ? 1 : 0) : directions[axis];
+        const direction = mode === 'move' ? (configuration.axisDirections?.[axis]??[0, 1, 2].map(i => i === axis ? 1 : 0)) : directions[axis];
         const end = view.project(origin.map((n, i) => n + direction[i] * size));
         let points = [centre, end];
         if (mode === 'rotate') {
@@ -53,7 +54,7 @@ export function drawGizmo(view, configuration) {
         const label = mode === 'rotate' ? points[8] : end;
         ctx.strokeStyle = '#100e0a';
         ctx.lineWidth = 3;
-        const text = mode === 'scale' && configuration.scaleLabels ? `${names[axis]} ${configuration.scaleLabels[axis]}` : names[axis];
+        const text = mode === 'scale' && configuration.scaleLabels ? `${names[axis]} ${configuration.scaleLabels[axis]}` : (configuration.axisNames?.[axis]??names[axis]);
         ctx.strokeText(text, label[0] + 9, label[1] - 6);
         ctx.fillText(text, label[0] + 9, label[1] - 6);
         // Inspector feedback must not change the active interaction mode.

@@ -282,6 +282,7 @@ export class PlayerModelLoader {
         // do not baseline-align the merged player model (PlayerComposition.getModel
         // returns the lit model without translating it to force bottomY=0). Widget modelOffsetY
         // and modelZoom handle framing for UI renders.
+        GearVisualRegistry.bind(model, (extraObjTypes ?? []).map(type => type.id), Number(appearance.gender));
         return model;
     }
 

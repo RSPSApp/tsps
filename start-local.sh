@@ -8,7 +8,7 @@ case "${1:-}" in
   --no-open) open_page=0 ;;
   --help|-h)
     echo "Usage: ./start-local.sh [--no-open]"
-    echo "Starts this checkout with its installed Creator plugin enabled."
+    echo "Starts this checkout with the built-in Creation Suite enabled."
     echo "If Creator is already running, opens that instance. Ctrl+C stops a newly started stack."
     exit 0 ;;
   '') ;;
@@ -28,7 +28,7 @@ service="http://localhost:${tool_port}/api/info"
 ready() { curl --silent --fail --max-time 2 --output /dev/null "$service"; }
 open_creator() {
   echo "Creator: $url"
-  echo "Choose NPC Creator or Gear Creator in the cache editor. Search a source, then drag a pictured part into the centre."
+  echo "Choose Gear Creator, NPC Creator, Quest Creator or Animation Creator in the cache editor."
   if (( open_page )); then
     if command -v xdg-open >/dev/null 2>&1; then
       xdg-open "$url" >/dev/null 2>&1 || echo "Open the address above in your browser."
@@ -41,11 +41,6 @@ if ready; then
   echo "Using the running Creator."
   open_creator
   exit 0
-fi
-if [[ ! -f server/plugins/imported/content-builders/ContentBuilders.plugin.js ]]; then
-  echo "Install Creator from the Plugin Hub in WorldAdmin, then stop the stack and rerun this script." >&2
-  echo "See tools/content-builders/README.md for the local ZIP build and import steps." >&2
-  exit 1
 fi
 if curl --silent --fail --max-time 2 --output /dev/null "http://localhost:${client_port}/"; then
   echo "This checkout's client is running, but Creator is unavailable." >&2

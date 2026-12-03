@@ -1,6 +1,7 @@
+import {createGearAlignment} from '/gear-alignment.mjs';
 import {gearPreviewMesh,gearPreviewSequence} from '/shared/gear-preview.mjs';
 import { assemble } from '/shared/mesh.mjs';
-import { newMotion } from '/shared/project.mjs';
+import { newMotion,validateProject } from '/shared/project.mjs';
 import { createCreatureAttacks } from '/creature-attacks.mjs';
 import { attackRole, attackForRole } from '/shared/creature-attacks.mjs';
 import { sourceMovements, motionSequence, motionCompatibility, motionPreset, putPose, retimePoses, copyRoleMotion, pasteRoleMotion } from '/shared/motion.mjs';
@@ -18,13 +19,15 @@ const seconds = n => `${(n / 1000).toFixed(2)} s`;
 const cleanName = name => String(name ?? '').replace(/_/g, ' ');
 const hash = text => { let value = 2166136261; for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 16777619); return value >>> 0; };
 
-/** Self-contained authoring tab. No additional persisted metadata is required.
- * Call reset() when leaving Animate or replacing a project. The existing viewport
- * play/pause/setItems methods are sufficient for playback and exact frame seeking.
+/** Action authoring and per-sequence held-item fitting.
+ * Call reset() when leaving Animate or replacing a project.
  */
 export function createAnimateTab(ctx) {
     const { state, element: el, button, api } = ctx;
     const attacks = createCreatureAttacks(ctx);
+    const alignment=createGearAlignment(ctx,{preview:()=>preview,time:currentTime,seek,showFrame,refresh:refreshPanels,canApply:canApplyAlignedPreview,applyAndUse:applyAlignedPreview,action:()=>action(role())[0]});
+    const previousPrepare=ctx.viewport.prepareItems;
+    ctx.viewport.prepareItems=items=>alignment.prepare(previousPrepare?.(items)??items);
     const action = role => { const a=attackForRole(state.project,role); return a?[a.name,'When this attack is chosen','Plays once in game']:ACTIONS[role]; };
     let toolsRoot, propertiesRoot, contextKey, preview, pending, serial = 0, searchSerial = 0, seekSerial = 0;
     let clipboard, sourceJobs = 0, projectId, ticker;
@@ -45,7 +48,7 @@ export function createAnimateTab(ctx) {
             searchSerial++;
         }
         const selected = part();
-        if (selected && state.selected !== selected.id) state.selected = selected.id;
+        if (selected && state.selected !== null && state.selected !== selected.id) state.selected = selected.id;
         const key = `${state.project?.id}/${part()?.id}/${state.variant}/${role()}`;
         if (contextKey !== key) {
             invalidate(); contextKey = key; ui().cursor = 0; ui().trial = null; state.poseIndex = null;
@@ -92,8 +95,9 @@ export function createAnimateTab(ctx) {
         else { sourceQueue.push({ canvas, ref, ready }); queueMicrotask(pumpSources); }
         return canvas;
     }
+    function alignmentContextKey(){const key=ctx.previewContextKey?.()??'';try{return JSON.stringify(JSON.parse(key),(k,v)=>k==='animationAlignments'?undefined:v);}catch{return key;}}
     function previewKey(project = state.project) {
-        return `${project?.id}/${state.variant}/${role()}/${hash(JSON.stringify(project))}/${hash(ctx.previewContextKey?.()??'')}`;
+        return `${project?.id}/${state.variant}/${role()}/${hash(JSON.stringify(project,(key,value)=>key==='animationAlignments'?undefined:value))}/${hash(alignmentContextKey())}`;
     }
     async function buildClip(project, action, variant) {
         if (project.kind === 'npc') return api('animate-project', { project, role: action });
@@ -105,8 +109,8 @@ export function createAnimateTab(ctx) {
         const mannequin=await api(`mannequin?gender=${variant}&slots=${encodeURIComponent(together?.slots??project.settings.equipmentType)}&style=${reference.style}`);
         const mesh=gearPreviewMesh(project,variant,mannequin.mesh,{parts:together?.parts??project.parts,...reference});
         const sequence=gearPreviewSequence(project,action,together?.weapon);
-        const visualClip=await ctx.previewGearAnimation?.(project,variant,sequence);if(visualClip)return visualClip;
-        return api('animate', { mesh, sequence, samples: Math.max(2, Math.min(32, Math.floor(260000 / mesh.vertices.length))) });
+        const visualClip=await ctx.previewGearAnimation?.(project,variant,sequence,{unaligned:true,force:true});if(visualClip)return visualClip;
+        return api('animate', { mesh, sequence, project, samples: Math.max(2, Math.min(32, Math.floor(260000 / mesh.vertices.length))) });
     }
     function normalizeClip(clip) {
         if (!clip?.frames?.length) throw new Error('No movement for this action. Borrow a source movement or add two custom poses.');
@@ -160,16 +164,39 @@ export function createAnimateTab(ctx) {
         ctx.stop(); state.poseIndex = null;
         const result = await loadPreview(project, trialLabel);
         if (!result) return;
+        beginPreview(result,trialLabel);
+    }
+    function beginPreview(result,trialLabel=result.trialLabel){
         ctx.viewport.play(result.clip); state.playing = true;
         ctx.status(trialLabel ? `Trying ${trialLabel}. Use it to keep this movement.` : `${action(role())[0]} preview. ${action(role())[2]}.`);
         refreshPanels(); startTicker();
+    }
+    function playCurrentPreview(){
+        if(!ui().trial||!preview)return playPreview();
+        ctx.stop();state.poseIndex=null;beginPreview(preview,ui().trial);
+    }
+    function canApplyAlignedPreview(){
+        const sequence=preview?.clip.sequenceId;
+        return state.project?.kind==='gear'&&Number.isInteger(sequence)&&sequence>=0&&!!(preview.trialLabel||state.project.animations[role()]!==sequence);
+    }
+    function applyAlignedPreview(){
+        ensureContext();
+        if(!canApplyAlignedPreview())return;
+        const loaded=preview,sequence=loaded.clip.sequenceId,chosenRole=role(),cursor=currentTime(),label=loaded.trialLabel??`movement ${sequence}`;
+        ctx.change(()=>{
+            state.project.animations[chosenRole]=sequence;
+            ui().trial=null;
+            preview={key:previewKey(),clip:loaded.clip,trialLabel:null};
+        });
+        showFrame(preview,cursor);refreshPanels();
+        ctx.status(`Applied alignment and set ${action(chosenRole)[0].toLowerCase()} to ${label}. Save to keep these changes.`);
     }
     function showFrame(loaded, time) {
         const clip = loaded.clip, cursor = Math.max(0, Math.min(clip.duration, time));
         let elapsed = 0, index = clip.frames.length - 1;
         for (let i = 0; i < clip.frames.length; i++) { elapsed += clip.frames[i].duration; if (cursor < elapsed) { index = i; break; } }
         ctx.stop(); state.poseIndex = null; ui().cursor = cursor; ui().frame = index;
-        ctx.viewport.setItems([{ id: 'animation', mesh: { ...clip.mesh, vertices: clip.frames[index].vertices } }]);
+        ctx.viewport.setItems([{ id: 'animation', clip,frame:clip.frames[index],mesh: { ...clip.mesh, vertices: clip.frames[index].vertices,alpha:clip.frames[index].alpha??clip.mesh.alpha,...(clip.frames[index].colours?{faces:clip.mesh.faces.map((f,i)=>[...f.slice(0,3),clip.frames[index].colours[i]])}:{}),visualTime:clip.frames[index].visualTime } }]);
         if (propertiesRoot?.isConnected) {
             const range = propertiesRoot.querySelector('[data-animate-scrub]'), output = propertiesRoot.querySelector('[data-animate-time]');
             if (range) { range.max = String(clip.duration); range.value = String(cursor); }
@@ -194,8 +221,12 @@ export function createAnimateTab(ctx) {
         showFrame(loaded, loaded.clip.frames.slice(0, index).reduce((sum, frame) => sum + frame.duration, 0));
     }
     function selectRole(next) {
+        const searched = ui().searched && next !== role();
+        if (searched) { searchSerial++; ui().searched = false; ui().results = []; ui().pageRows = []; ui().offset = 0; }
         ctx.stop(); state.motionRole = next; ui().role = next; state.poseIndex = null;
         ensureContext(); redraw();
+        const target = toolsRoot?.querySelector('.animate-source-results');
+        if (searched && target) return searchDonors(target);
     }
     async function chooseSequence(id, name, keep) {
         const target = part();
@@ -219,6 +250,7 @@ export function createAnimateTab(ctx) {
                 else if(attacks.selected())attacks.selected().parts[target.id]={sequence:id,speed:1,strength:1};
                 else { target.motion ??= newMotion(); target.motion.mode = 'own'; target.motion.sequences[role()] = id; }
             });
+            preview = {key:previewKey(),clip:loaded.clip,trialLabel:null};
             await playPreview();
         } else {
             ctx.stop(); state.poseIndex = null; ctx.viewport.play(loaded.clip); state.playing = true;
@@ -243,28 +275,42 @@ export function createAnimateTab(ctx) {
         }).catch(() => { if (target.isConnected) target.textContent = `Cache movement ${id}`; });
     }
     function donorCard(target, ref, label) {
+        let name = label;
+        const caption = el('span', { text: label });
         const card = button('', () => {
-            ui().donor = { kind: ref.kind, id: ref.id, variant: ref.variant || (ref.kind === 'npc' ? 'body' : 'inventory'), name: label };
+            ui().donor = { kind: ref.kind, id: ref.id, variant: ref.variant || (ref.kind === 'npc' ? 'body' : 'inventory'), name };
             ui().sequenceQuery = ''; renderTools(toolsRoot);
-        }, { class: 'animate-donor', 'aria-label': `Browse ${label} movements`, 'aria-pressed': sameSource(ui().donor, ref) });
-        picture(card, ref, label); card.append(el('span', { text: label })); target.append(card);
+        }, { class: 'animate-donor', disabled: true, 'aria-label': `Browse ${label} movements`, 'aria-pressed': sameSource(ui().donor, ref) });
+        const chosenRole = role();
+        picture(card, ref, label, null, source => {
+            if (state.project.kind === 'gear' && sourceMovements(source)[chosenRole] < 0) { card.remove(); return; }
+            card.disabled = false;
+            name = source.name; caption.textContent = name; card.setAttribute('aria-label', `Browse ${name} movements`);
+            card.querySelector('canvas').setAttribute('aria-label', `${name} preview`);
+        });
+        card.append(caption); target.append(card);
     }
     async function searchDonors(target) {
-        const token = ++searchSerial, query = ui().query.trim(), kind = state.project.kind === 'gear' ? 'item' : 'npc';
-        const result = await api(`search?kind=${kind}&q=${encodeURIComponent(query)}&offset=${ui().offset}&unique=1`);
-        if (token !== searchSerial || !target.isConnected) return;
+        const token = ++searchSerial, query = ui().query.trim(), kind = state.project.kind === 'gear' ? 'item' : 'npc', chosenRole = role();
+        const movement = kind === 'item' ? `&movementRole=${encodeURIComponent(chosenRole)}` : '';
+        const result = await api(`search?kind=${kind}&q=${encodeURIComponent(query)}&offset=${ui().offset}&unique=1${movement}`);
+        if (token !== searchSerial || chosenRole !== role()) return;
+        // Reference loading can redraw the panels while this request is in flight.
+        // Keep a current search's results instead of dropping them with the old node.
+        const currentTarget = target.isConnected ? target : toolsRoot?.querySelector('.animate-source-results');
+        if (!currentTarget?.isConnected) return;
         ui().results = result.rows.slice(0, 12); ui().total = result.total; ui().searched = true;
         // Keep paging at the endpoint's page size, but draw only a small thumbnail
         // batch at a time. All rows remain accessible through the next button.
         ui().pageRows = result.rows; ui().pageStart = 0;
-        renderDonorResults(target);
+        renderDonorResults(currentTarget);
     }
     function renderDonorResults(target) {
         target.replaceChildren();
         const grid = el('div', { class: 'animate-donors' }); target.append(grid);
         const rows = ui().pageRows ?? ui().results;
         rows.slice(ui().pageStart ?? 0, (ui().pageStart ?? 0) + 12).forEach(row => donorCard(grid, { kind: state.project.kind === 'gear' ? 'item' : 'npc', id: row.id, variant: state.project.kind === 'gear' ? 'inventory' : 'body' }, row.name));
-        if (!rows.length) note(target, 'No matches. Try another creature or item name.');
+        if (!rows.length) note(target, state.project.kind === 'gear' ? `No equipment with a listed ${action(role())[0].toLowerCase()} movement. Try another weapon name or browse named movements.` : 'No matches. Try another creature name.');
         const start = ui().offset + (ui().pageStart ?? 0), paging = actions(target);
         paging.append(button('Previous', () => {
             if (ui().pageStart > 0) { ui().pageStart = Math.max(0, ui().pageStart - 12); renderDonorResults(target); }
@@ -326,7 +372,7 @@ export function createAnimateTab(ctx) {
         }
         [...refs.values()].slice(0, 6).forEach(({ ref, name }) => donorCard(grid, ref, name));
         const input = el('input', { type: 'search', value: ui().query, placeholder: state.project.kind === 'gear' ? 'Find weapon movements' : 'Find creature movements', 'aria-label': 'Search movement sources', autocomplete: 'off' });
-        const results = el('div');
+        const results = el('div', { class: 'animate-source-results' });
         const search = () => { ui().query = input.value; ui().offset = 0; return searchDonors(results); };
         input.onkeydown = run(event => { if (event.key === 'Enter') return search(); });
         sourceArea.append(el('label', { class: 'animate-search' }, 'Other sources', input, button('Search', search)), results);
@@ -360,7 +406,7 @@ export function createAnimateTab(ctx) {
     }
     function renderTransport(root) {
         const area = group(root, `${action(role())[0]} preview (repeats)`), row = actions(area), hasClip = !!preview;
-        row.append(button('Play', () => playPreview(), { class: 'primary', 'aria-label': `Play ${action(role())[0].toLowerCase()}` }),
+        row.append(button('Play', () => playCurrentPreview(), { class: 'primary', 'aria-label': `Play ${action(role())[0].toLowerCase()}` }),
             button(playbackControls(), () => { ctx.viewport.pause(); state.playing = ctx.viewport.animation?.pausedAt === undefined; refreshPanels(); startTicker(); }, { disabled: !ctx.viewport.animation }),
             button('Rest pose', () => { invalidate(); ctx.stop(); ui().cursor = 0; ui().frame = 0; ui().trial = null; state.poseIndex = null; ctx.renderView(); refreshPanels(); }));
         if (ui().trial) note(area, `Trying ${ui().trial}. The saved movement has not changed.`);
@@ -387,6 +433,7 @@ export function createAnimateTab(ctx) {
             controls.append(button('Use player rig for all gear parts', () => mutate(() => { state.project.parts.forEach(p => p.motion = newMotion()); })));
         }
         renderTransport(root);
+        alignment.render(root);
         const source = group(root, 'Item source');
         note(source, 'Choose a pictured weapon on the left, then Try or Use its player movement. Custom creature poses do not export on gear.');
         source.append(button('Restore item source movements', async () => {
@@ -439,6 +486,25 @@ export function createAnimateTab(ctx) {
         if (state.project.kind === 'gear') { renderGear(root, selected); return; }
         if (!selected) { note(root, 'Choose a part in this view.'); return; }
         attacks.renderProperties(root);
+        const track=group(root,'Whole-character path'),path=state.project.motionPaths?.[role()];
+        note(track,path?`${path.keys.length} keys${path.reference?` · native reference ${path.reference.npcId}, sequence ${path.reference.sequence}`:''}. This path carries the body, wings and equipment together after ground contact.`:'Add a jump or flight arc after ground contact. Grounding keeps the landing stable and the path supplies the airborne movement.');
+        numberField(track,'Arc height',ui().arcHeight??140,value=>{ui().arcHeight=value;},{min:1,max:1000,step:1});
+        numberField(track,'Arc duration (seconds)',ui().arcDuration??3,value=>{ui().arcDuration=value;},{min:.4,max:7,step:.02});
+        actions(track).append(button('Create airborne arc',()=>mutate(()=>{const duration=Math.round((ui().arcDuration??3)*50)*20,height=ui().arcHeight??140;state.project.motionPaths??={};state.project.motionPaths[role()]={interpolation:'smooth',pivot:[0,0,0],keys:[[0,0],[.2,0],[.52,-height],[.9,0],[1,0]].map(([t,y])=>({time:Math.round(duration*t/20)*20,position:[0,y,0],rotation:[0,0,0],scale:[1,1,1]}))};})),button('Clear whole-character path',()=>mutate(()=>{if(state.project.motionPaths)delete state.project.motionPaths[role()];}),{disabled:!path}));
+        if(path){const edit=ctx.disclosure(track,'Edit path keys'),text=el('textarea',{rows:5,'aria-label':'Whole-character path keys',value:JSON.stringify(path.keys,null,2)});edit.append(text,button('Apply path keys',()=>{const candidate=structuredClone(state.project);candidate.motionPaths[role()].keys=JSON.parse(text.value);validateProject(candidate);mutate(()=>state.project.motionPaths[role()]=candidate.motionPaths[role()]);}));}
+        const joints=ctx.disclosure(track,'Native joint overlays'),jointText=el('textarea',{rows:5,'aria-label':'Native joint overlay keys',value:JSON.stringify(state.project.motionJoints?.[role()]??[],null,2)});
+        note(joints,'Overlays rotate native groups around their currently posed pivots. Put parent joints before child joints. They affect every fitted part on that complete rig.');
+        joints.append(jointText,button('Apply joint overlays',()=>{const candidate=structuredClone(state.project);candidate.motionJoints??={};candidate.motionJoints[role()]=JSON.parse(jointText.value);validateProject(candidate);mutate(()=>state.project.motionJoints=candidate.motionJoints);}));
+        const contact=group(root,'Ground contact'),ground=state.project.motionGrounding?.[role()];
+        note(contact,ground?`Uses ${ground.parts.map(id=>state.project.parts.find(p=>p.id===id)?.name??'missing part').join(', ')} at height ${ground.floorY}.`:'Choose the feet or another part that should touch the ground. The whole character moves together.');
+        actions(contact).append(button('Plant selected part',()=>mutate(()=>{state.project.motionGrounding??={};state.project.motionGrounding[role()]={mode:'plant',parts:[selected.id],floorY:0};})),button('Prevent ground clipping',()=>mutate(()=>{state.project.motionGrounding??={};state.project.motionGrounding[role()]={mode:'prevent-penetration',parts:[selected.id],floorY:0};})),button('Clear ground contact',()=>mutate(()=>{if(state.project.motionGrounding)delete state.project.motionGrounding[role()];}),{disabled:!ground}));
+        if(!['idle','walk','run'].includes(role())){
+            const transition=group(root,'Action blending'),timing=state.project.motionTransitions?.[role()]??{blendInMs:0,blendOutMs:0};
+            note(transition,'Blend the whole character from its idle stance. Recovery adds time after the native action.');
+            for(const [key,label]of [['blendInMs','Blend in (seconds)'],...role()==='death'?[]:[['blendOutMs','Recovery (seconds)']]])numberField(transition,label,timing[key]/1000,value=>{
+                state.project.motionTransitions??={};state.project.motionTransitions[role()]={...timing,[key]:Math.round(value*50)*20};
+            },{min:0,max:1,step:.02});
+        }
         if(selected.mesh.vertexLinks){note(root,'This connection follows both endpoints. Edit the original parts to change movement.');renderTransport(root);return;}
         const area = group(root, 'Movement for all actions'), m = motion(selected), choose = el('div', { class: 'animate-mode', role: 'group', 'aria-label': 'Part movement mode for all actions' });
         for (const [mode, label] of [['follow', selected.parentId ? 'Follow body' : 'Body movement'], ['own', 'Source + poses'], ['still', 'Poses only']]) choose.append(button(label, () => mutate(() => { selected.motion ??= newMotion(); selected.motion.mode = mode; state.poseIndex = null; }), { 'aria-pressed': m.mode === mode }));
@@ -471,17 +537,20 @@ export function createAnimateTab(ctx) {
         renderTransport(root); renderPoses(root, selected);
         const edit = group(root, 'Reuse movement'), row = actions(edit);
         row.append(button('Copy movement', () => {
-            clipboard = copyRoleMotion(selected, role());
+            clipboard = copyRoleMotion(selected.equipment?state.project.parts.find(p=>p.id===selected.equipment.actorPartId):selected, role());if(selected.equipment){const own=copyRoleMotion(selected,role());clipboard.source=structuredClone(selected.source);clipboard.mode='follow';clipboard.sequence=motionSequence(state.project,selected,role());if(own.keys.length)clipboard.keys=own.keys;clipboard.timing={...clipboard.timing,...own.timing};}
             // Root follow mode stores its sequence in project.animations.
-            if (!selected.parentId && clipboard.mode === 'follow') { clipboard.mode = 'own'; clipboard.sequence = state.project.animations[role()]; }
+            if (!selected.equipment && !selected.parentId && clipboard.mode === 'follow') { clipboard.mode = 'own'; clipboard.sequence = state.project.animations[role()]; }
             ui().copied = `${selected.name} ${action(role())[0].toLowerCase()}`; refreshPanels(); ctx.status(`Copied ${ui().copied}.`);
         }), button('Copy poses only', () => {
             clipboard = { ...copyRoleMotion(selected, role()), mode: 'still', sequence: -1, speed: 1, phase: 0, strength: 1 };
             ui().copied = `${selected.name} ${action(role())[0].toLowerCase()} poses`; refreshPanels(); ctx.status(`Copied ${ui().copied}.`);
         }, { disabled: !m.keys?.[role()]?.length }),
-        button('Paste movement', () => mutate(() => { selected.motion = pasteRoleMotion(motion(selected), role(), clipboard, sameSource(selected.source, clipboard?.source)); state.poseIndex = null; }), { disabled: !clipboard }),
+        button('Paste movement', () => mutate(() => { selected.motion = pasteRoleMotion(motion(selected), role(), selected.equipment?{...clipboard,mode:'follow'}:clipboard, sameSource(selected.source, clipboard?.source)); state.poseIndex = null; }), { disabled: !clipboard }),
         button('Clear these poses', () => mutate(() => { selected.motion ??= newMotion(); selected.motion.keys[role()] = []; state.poseIndex = null; }), { disabled: !m.keys?.[role()]?.length }));
         if (clipboard) note(edit, `Copied ${ui().copied}. Paste replaces this action and this part's movement mode.`);
+        const perAction=group(root,'Timing for this action'),inherited=selected.equipment?state.project.parts.find(p=>p.id===selected.equipment.actorPartId)?.motion??m:m,settings={...inherited,...inherited.roleSettings?.[role()],...m.roleSettings?.[role()]};
+        for(const [key,label,min,max,step]of [['speed','Action speed',.1,4,.05],['strength','Action strength',0,2,.05]])numberField(perAction,label,settings[key],value=>{selected.motion??=newMotion();selected.motion.roleSettings??={};selected.motion.roleSettings[role()]={...m.roleSettings?.[role()],[key]:value};},{min,max,step});
+        const curve=el('select',{'aria-label':'Action pose interpolation'},...['linear','smooth'].map(value=>el('option',{value,text:value==='smooth'?'Smooth pose arcs':'Linear pose arcs',selected:value===(settings.interpolation??'linear')})));curve.onchange=()=>mutate(()=>{selected.motion.roleSettings??={};selected.motion.roleSettings[role()]={...m.roleSettings?.[role()],interpolation:curve.value};});perAction.append(curve);
         const timing = ctx.disclosure(root, 'Timing and strength');
         note(timing, 'Source controls affect every borrowed action on this part. Pose length affects only the selected action.');
         if (m.mode !== 'still' && (m.mode === 'own' || !selected.parentId)) {
@@ -502,18 +571,18 @@ export function createAnimateTab(ctx) {
         if (state.mode !== 'animate' || !state.project || event.ctrlKey || event.metaKey || event.altKey || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'SUMMARY'].includes(event.target?.tagName) || event.target?.isContentEditable) return false;
         if (event.code === 'Space') { event.preventDefault(); run(() => {
             if (ctx.viewport.animation) { ctx.viewport.pause(); state.playing = ctx.viewport.animation.pausedAt === undefined; refreshPanels(); startTicker(); }
-            else return playPreview();
+            else return playCurrentPreview();
         })(); return true; }
         if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); run(() => stepFrame(event.key === 'ArrowRight' ? 1 : -1))(); return true; }
         return false;
     }
     function reset() {
         if (ticker !== undefined) globalThis.cancelAnimationFrame?.(ticker);
-        ticker = undefined; attacks.reset(); invalidate(); searchSerial++; seekSerial++; contextKey = null;
+        ticker = undefined; alignment.reset(); attacks.reset(); invalidate(); searchSerial++; seekSerial++; contextKey = null;
         sourceQueue.length = 0; sources.clear(); state.poseIndex = null;
         if (state.animateTab) { state.animateTab.cursor = 0; state.animateTab.trial = null; }
     }
-    return { renderTools, renderProperties, onKeyDown, syncValues: () => { ensureContext(); refreshPanels(); }, reset,
+    return { renderTools, renderProperties, onKeyDown, syncValues: () => { ensureContext(); refreshPanels(); }, reset, deselect: reset,
         renderAttackSelector: attacks.renderSelector, renderAttackProperties: attacks.renderProperties,
         attackOptions: () => (state.project?.attacks??[]).map(a=>({value:attackRole(a.id),name:a.name,style:a.style})),
         playRole: action => { if (!roles().includes(action)) throw new Error('Choose a supported movement action.'); selectRole(action); return playPreview(); } };

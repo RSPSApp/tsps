@@ -19,7 +19,9 @@ const { JSDOM } = require('jsdom');
 const resolveShared = (source: string) => source.replace(/from '(\/shared\/[^']+)'/g, (_, url) => `from '${pathToFileURL(path.join(import.meta.dirname, '..', url.slice(1))).href}'`);
 const attackSource = resolveShared(fs.readFileSync(path.join(import.meta.dirname, '../public/creature-attacks.mjs'), 'utf8'))
     .replace("from '/picker.mjs'", `from '${pathToFileURL(path.join(import.meta.dirname,'../public/picker.mjs')).href}'`);
+const alignmentSource=resolveShared(fs.readFileSync(path.join(import.meta.dirname,'../public/gear-alignment.mjs'),'utf8'));
 const tabSource = resolveShared(fs.readFileSync(path.join(import.meta.dirname, '../public/animate.mjs'), 'utf8'))
+    .replace("from '/gear-alignment.mjs'",`from 'data:text/javascript;base64,${Buffer.from(alignmentSource).toString('base64')}'`)
     .replace("from '/creature-attacks.mjs'", `from 'data:text/javascript;base64,${Buffer.from(attackSource).toString('base64')}'`);
 const factory = import(`data:text/javascript;base64,${Buffer.from(tabSource).toString('base64')}`).then(module => module.createAnimateTab);
 const mesh = () => ({ vertices: [[0, 0, 0], [10, 0, 0], [0, -20, 0]], faces: [[0, 1, 2, 1234]], skins: [0, 1, 2], bones: [[], [], []], weights: [[], [], []] });
@@ -112,6 +114,22 @@ test('source actions use creature combat data and equipment player movements wit
     assert.equal(sourceMovements({ fields: {}, gameplay: { attackAnim: '12', standAnim: -1 } }).attack, -1);
     assert.deepEqual(sourceMovements({}), Object.fromEntries(['idle', 'walk', 'run', 'attack', 'block', 'death'].map(role => [role, -1])));
 });
+test('action recovery and ground contact are editable and persist without changing part poses',async()=>{
+    const h=await harness();try{
+        const before=structuredClone(h.state.project.parts),field=h.properties.querySelector('[aria-label="Recovery (seconds)"]') as any;assert.ok(field);field.value='.24';field.dispatchEvent(new h.document.defaultView.Event('change'));await flush();
+        assert.equal(h.state.project.motionTransitions.attack.blendOutMs,240);assert.deepEqual(h.state.project.parts,before);
+        await h.click('Plant selected part');assert.deepEqual(h.state.project.motionGrounding.attack,{mode:'plant',parts:[h.state.selected],floorY:0});assert.equal(validateProject(h.state.project).motionTransitions.attack.blendOutMs,240);
+        await h.click('Clear ground contact');assert.equal(h.state.project.motionGrounding.attack,undefined);assert.deepEqual(h.errors,[]);
+    }finally{h.close();}
+});
+test('whole-character arcs and action timing remain independent of other actions and part geometry',async()=>{
+    const h=await harness();try{
+        const before=structuredClone(h.state.project.parts),speed=h.properties.querySelector('[aria-label="Action speed"]') as any;speed.value='.5';speed.dispatchEvent(new h.document.defaultView.Event('change'));await flush();
+        const selected=h.ctx.selected();assert.equal(selected.motion.roleSettings.attack.speed,.5);assert.equal(selected.motion.speed,1);assert.equal(selected.motion.roleSettings.walk,undefined);
+        await h.click('Create airborne arc');const path=h.state.project.motionPaths.attack;assert.equal(path.keys.at(-1).time,3000);assert.ok(path.keys.some(k=>k.position[1]<-100));assert.deepEqual(validateProject(h.state.project).motionPaths.attack,path);
+        assert.deepEqual(selected.mesh,before.at(-1).mesh);await h.click('Clear whole-character path');assert.equal(h.state.project.motionPaths.attack,undefined);assert.deepEqual(h.errors,[]);
+    }finally{h.close();}
+});
 
 test('follow, own and pose-only resolve the part sequence without losing the parent attachment', () => {
     const project = creature(), body = project.parts[0], arm = project.parts[1];
@@ -169,6 +187,7 @@ test('copy/paste preserves other actions, deep copies poses and refuses native m
     assert.equal(pasted.sequences.idle, 42); assert.equal(pasted.sequences.walk, 3);
     pasted.keys.walk[1].rotation[0] = 999; assert.notEqual(copied.keys[1].rotation[0], 999);
     assert.throws(() => pasteRoleMotion(target, 'walk', copied, false), /different source rigs/);
+    part.motion.roleSettings={attack:{speed:.5,interpolation:'smooth'}};target.speed=2;const timed=pasteRoleMotion(target,'walk',copyRoleMotion(part,'attack'));assert.equal(timed.speed,2);assert.deepEqual(timed.roleSettings.walk,{speed:.5,interpolation:'smooth'});
     copied.mode = 'still'; copied.sequence = -1; assert.equal(pasteRoleMotion(target, 'walk', copied, false).keys.walk.length, 4);
 });
 
@@ -195,7 +214,10 @@ test('pictured donor Try previews a real compiled clip without saving; Use repla
         await h.clickLabel('Try goblin axe attack');
         assert.deepEqual(h.state.project, before); assert.ok(h.viewport.animation.frames.length > 1); assert.equal(h.state.history.length, 0);
         assert.match(h.properties.textContent, /saved movement has not changed/);
+        const generated=h.calls.filter(call=>call.route==='animate-project').length,trialFrames=h.viewport.animation.frames;
+        await h.click('Next frame');await h.click('Play');assert.equal(h.viewport.animation.frames,trialFrames,'Play after scrubbing must keep the trial');assert.match(h.properties.textContent,/Trying goblin axe attack/);
         await h.clickLabel('Use goblin axe attack');
+        assert.equal(h.calls.filter(call=>call.route==='animate-project').length,generated,'Use must reuse the validated Try clip');
         assert.equal(h.state.project.parts.find((p: any) => p.id === armId).motion.sequences.attack, 9);
         assert.equal(h.state.project.parts[1].motion.sequences.walk, -1); assert.deepEqual(h.state.project.parts[0], before.parts[0]);
         assert.equal(h.state.history.length, 1); assert.deepEqual(h.errors, []);
@@ -282,11 +304,18 @@ test('gear uses a moving player plus worn gear, keeps defaults unsaved, hides cr
     const project = newProject('gear-motion', 'gear', source('item', 4587, 'inventory'), { definition: 60000, modelBase: 1100100 }, 'fixture');
     for (const variant of ['male', 'female']) project.parts.push(makePart(source('item', 4587, variant), variant));
     project.animations.attack = -1;
+    for (const p of project.parts) p.name = 'Borrowed axe fitting';
     const h = await harness(project);
     try {
         assert.match(h.properties.textContent, /Inventory and head models/);
         assert.ok(!h.tools.textContent.includes('Death')); assert.ok(!h.properties.textContent.includes('Poses only'));
         assert.ok(!h.tools.textContent.includes('Make a movement'));
+        assert.ok(h.tools.querySelector('[aria-label="Browse Axe movements"]'), 'donors use whole equipment names, not kitbashed part names');
+        assert.ok(!h.tools.textContent.includes('Borrowed axe fitting'));
+        const search=h.tools.querySelector('[aria-label="Search movement sources"]');search.value='godsword';
+        search.dispatchEvent(new h.document.defaultView.KeyboardEvent('keydown',{key:'Enter'}));await flush();
+        assert.ok(h.calls.some(call=>call.route.startsWith('search?kind=item')&&call.route.includes('movementRole=attack')),'animation search requests action-capable equipment');
+        h.state.selected=null;h.ctx.render();assert.equal(h.state.selected,null,'Animate must preserve explicit deselection');
         await h.click('Male worn'); const before = structuredClone(h.state.project); await h.click('Play');
         const call = h.calls.find(call => call.route === 'animate');
         assert.equal(call.body.mesh.vertices.length, 6, 'three gear and three player vertices');
@@ -346,7 +375,9 @@ test('named donor attacks create separate part movements and keep the primary bo
         assert.equal(validateProject(h.state.project).attacks[0].name,'Magic attack');assert.equal(h.state.motionRole,attackRole(a.id));
         await h.click('Swing',h.tools);assert.equal(h.state.project.parts[1].motion.keys[attackRole(a.id)].length,4);
         assert.deepEqual(h.state.project.parts[0],bodyBefore);assert.deepEqual(h.errors,[]);
+        h.state.project.parts[1].motion.movementSources={idle:'655',[attackRole(a.id)]:'player'};
         await h.click('Remove attack',h.tools);assert.equal(h.state.project.attacks.length,0);assert.equal(h.state.motionRole,'attack');
+        assert.deepEqual(h.state.project.parts[1].motion.movementSources,{idle:'655'});
     }finally{h.close();}
 });
 
@@ -372,4 +403,36 @@ test('JalTok-Jad offers recorded melee, ranged and magic attacks and exports an 
         assert.ok(exported.content.attacks.every(a=>exported.content.animationRows.some(row=>row.id===a.animation)));
         project.attacks[0].parts[head.id].sequence=7594;assert.throws(()=>compileProject(project,cache),/named attack/);
     }finally{cache.close();}
+});
+
+
+test('held-item alignment edits cached trial poses with numeric controls and one undo checkpoint per gizmo drag',async()=>{
+    const project=newProject('held-editor','gear',source('item',4587,'inventory'),{definition:58001,modelBase:1100010},'fixture');
+    project.settings.equipmentType='WEAPON';project.parts.push(makePart(source('item',4587,'male'),'male'));
+    const h=await harness(project);
+    try{
+        h.state.variant='male';h.state.selected=project.parts[1].id;h.ctx.render();await flush();
+        let loads=0;
+        const identity={origin:[0,0,0],basis:[[1,0,0],[0,1,0],[0,0,1]]};
+        h.ctx.previewGearAnimation=async(_project:any,_variant:string,sequenceId:number,options:any)=>{loads++;assert.equal(options.unaligned,true);return {sequenceId,unaligned:true,mesh:{...mesh(),vertices:[...mesh().vertices,[100,0,0]]},fittings:[{projectId:project.id,editable:true,pivot:[-30,-95,0],vertexIndices:[0,1,2]}],frames:[{duration:100,vertices:[...mesh().vertices,[100,0,0]],fitting:{[project.id]:identity}}]};};
+        const originalAnimations={...project.animations};await h.clickLabel('Browse Axe movements');await h.clickLabel('Try goblin axe attack');const trialFrames=h.viewport.animation.frames;assert.deepEqual(project.animations,originalAnimations);
+        await h.click('Align held item');assert.equal(loads,1);
+        h.viewport.prepareItems(h.viewport.items);
+        const input=h.properties.querySelector('[aria-label="Alignment Position X"]') as HTMLInputElement;input.value='12';input.dispatchEvent(new h.document.defaultView.Event('change'));await flush();
+        assert.equal(project.animationAlignments[0].position[0],12);assert.equal(loads,1);
+        let fitted=h.viewport.prepareItems(h.viewport.items);assert.deepEqual(fitted[0].mesh.vertices[0],[12,0,0]);assert.deepEqual(fitted[0].mesh.vertices[3],[100,0,0]);
+        const alreadyFitted={...fitted[0],clip:{...fitted[0].clip,unaligned:false}};assert.equal(h.viewport.prepareItems([alreadyFitted])[0],alreadyFitted,'already-fitted quick previews must not receive the transform twice');
+        await h.click('Play');await h.click('Pause');assert.ok(h.viewport.toolInteraction()?.gizmo().allowPaused,'alignment gizmos remain available after pausing');
+        const count=h.state.history.length,tool=h.viewport.toolInteraction();tool.start('held-item-alignment',{axis:2});tool.move('held-item-alignment',{angle:15},{axis:2});tool.move('held-item-alignment',{angle:45},{axis:2});tool.end(false);
+        assert.ok(Math.abs(project.animationAlignments[0].rotation[2]-45)<1e-8);assert.equal(h.state.history.length,count+1);assert.equal(loads,1);
+        const scrub=h.properties.querySelector('[aria-label="Preview position"]') as HTMLInputElement;scrub.value='50';scrub.dispatchEvent(new h.document.defaultView.Event('input'));await flush();
+        const aligned=structuredClone(project.animationAlignments),beforeUse=h.state.history.length;
+        await h.click('Apply & Use');assert.equal(project.animations.attack,9);assert.deepEqual({...project.animations,attack:originalAnimations.attack},originalAnimations);assert.deepEqual(project.animationAlignments,aligned);assert.equal(h.state.history.length,beforeUse+1);
+        const undo=JSON.parse(h.state.history.at(-1));assert.deepEqual(undo.animations,originalAnimations);assert.deepEqual(undo.animationAlignments,JSON.parse(JSON.stringify(aligned)),'undoing Use keeps the alignment edits');
+        assert.equal(h.state.animateTab.trial,null);assert.equal(h.viewport.items[0].clip.frames,trialFrames);assert.equal(Number(h.properties.querySelector('[aria-label="Preview position"]').value),50);assert.equal(loads,1,'Apply & Use reuses the fitted preview');
+        assert.equal(h.properties.querySelector('button[data-alignment-use]')?.disabled,true,'the applied movement cannot be assigned repeatedly');
+        await h.click('Copy to other fit');assert.equal(project.animationAlignments.length,2);assert.equal(project.animationAlignments[1].variant,'female');
+        await h.click('Reset alignment');assert.equal(project.animationAlignments.length,1);assert.equal(project.animationAlignments[0].variant,'female');
+        await h.click('Hide alignment gizmo');assert.equal(h.viewport.toolInteraction(),undefined);assert.deepEqual(h.errors,[]);
+    }finally{h.close();}
 });

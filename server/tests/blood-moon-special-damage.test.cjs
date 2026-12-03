@@ -253,7 +253,7 @@ test("dodging the cleave then returning to attack next tick does not receive a d
   assert.equal(hits.length, 0, "returning after the cleave does not trigger a stale attack");
 });
 
-for (const offset of [3, 4, 15, 30, 39, 44]) test(`joining active jaguars at offset ${offset} drains once three ticks after entry`, t => {
+for (const offset of [3, 4, 15, 30, 39, 41]) test(`joining active jaguars at offset ${offset} drains once three ticks after entry`, t => {
   const { fight, arena } = enter(t), special = bloodSpecial(t, arena, "jaguars"), hits = [];
   t.mock.method(fight, "hurt", amount => { hits.push(amount); return amount; });
   t.mock.method(fight, "heal", () => {});
@@ -263,15 +263,26 @@ for (const offset of [3, 4, 15, 30, 39, 44]) test(`joining active jaguars at off
   t.mock.method(fight.player,"sendMessage",text=>effects.push(['message',text]));
   fight.startSpecial(special, offset);
   assert.equal(hits.length, 0, "no damage on the join tick");
-  for(let at=offset;at<offset+3;at++)fight.tickSpecial(special,at);
+  fight.tickSpecial(special,offset);
+  assert.deepEqual(effects,[],"no effects on entry");
+  fight.tickSpecial(special,offset+1);
+  assert.deepEqual(effects,[['sound',Common.data.specials.jaguars.raiseSound]],"raise sound one tick after entry");
+  fight.tickSpecial(special,offset+2);
   assert.equal(hits.length,0,"three full ticks before the entry drain");
-  assert.deepEqual(effects,[],"no premature entry effects");
   fight.tickSpecial(special,offset+3);
   assert.equal(hits.length,1);
   assert.ok(hits[0]>=1&&hits[0]<=Common.data.specials.jaguars.drainMax);
   fight.tickSpecial(special,offset+3);
   assert.equal(hits.length,1,"one entry drain even if this offset is processed again");
   assert.deepEqual(effects,[['sound',Common.data.specials.jaguars.raiseSound],['projectile'],['message',Common.data.specials.jaguars.drainMessage]],"one delayed presentation with the payout");
+});
+
+for (const offset of [42, 43, 44]) test(`joining jaguars at offset ${offset} cannot drain after retreat`, t => {
+  const { fight, arena } = enter(t), special = bloodSpecial(t, arena, "jaguars"), hits = [];
+  t.mock.method(fight, "hurt", amount => hits.push(amount));
+  fight.startSpecial(special, offset);
+  for (let at = offset; at <= Common.data.specials.jaguars.remove; at++) fight.tickSpecial(special, at);
+  assert.deepEqual(hits, []);
 });
 
 for(const ending of ['stop','end'])test(`pending late-entry drain is cancelled by ${ending}`,t=>{

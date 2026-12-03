@@ -51,6 +51,14 @@ so that part is a choice, not a capture. When a special takes the Moon away, it 
 The Moons' own NPC ids have no name in the cache, so the stat loader skips them; they take
 their visible forms' stats (13011-13013).
 
+### Lobby observation
+
+Players near a Moon's statue see its special-attack NPCs and scenery, including when the arena
+is empty. The preview has no gameplay rewards or effects on spectators. It forwards visual
+packets only: neither personal synth sounds nor area sounds are forwarded to lobby viewers
+(recordings 1104/1135).
+
+
 ## Sources
 
 | Recording | Revision | World | What it has |
@@ -179,6 +187,21 @@ special's tile:
 - Frost Storm: (+2, -1).
 
 ## Blood Moon
+
+### Blood Moon step-under
+
+Stepping under Blood Moon during its normal three-hit combo avoids the third attack as well as
+its healing: no third accuracy/damage roll, curse stack or siphon. Earlier attacks and the separate
+off-glyph burn still apply (OSRS Wiki, Moons of Peril/Strategies).
+
+
+
+### Blood special damage timing
+
+Rain pools hurt only on their explosion cue, not while forming or fading. Jaguar cleaves resolve
+on the strike tick after player movement, and no seventh cleave fires after retreat. Entering an
+otherwise empty arena immediately shows its current normal-attack circle.
+
 
 ### Blood Jaguar (New Moon)
 
@@ -445,6 +468,18 @@ Where neither a capture nor the Wiki gives the value, the data marks it `estimat
   only client-side; the server lets the player walk through them.
 - Blinding's glance takes 12 (8 in Clones) off the hit's damage rather than its max hit.
 
+### Late entry during Blood Jaguars
+
+An entrant joining at special offsets 3–41 schedules their initial drain for entry +3 ticks,
+with the message and projectile, once only. The raise sound plays at entry +1.
+Entries at offsets 42–44 have no drain because it could not land before retreat. Leaving or stopping the special cancels
+it. This implementation retains the existing 1–15 damage roll and matching Moon heal.
+**Parity limit:** recording 1104's offset-39 entry shows the delayed effect but a zero hitsplat;
+the retained late-entry damage roll is not established by that recording. Scaling across late
+entry offsets remains unresolved.
+
+
+
 ## Status
 
 Built and checked with the agent MCP:
@@ -499,34 +534,4 @@ stage 28, so it plays again.
 - How a special's pieces look to a second player in the same arena (no recording has one).
 - River fishing in rev 241: how often fish come and how lanes are chosen (the captures are rev 237's click zones).
 - Weapon-freeze punch damage: 9 at rev 226, 8 at 234-237.
-
-
-### Lobby observation
-
-Players near a Moon's statue see its special-attack NPCs and scenery, including when the arena
-is empty. The preview has no gameplay rewards or effects on spectators. It forwards visual
-packets only: neither personal synth sounds nor area sounds are forwarded to lobby viewers
-(recordings 1104/1135).
-
-### Blood Moon step-under
-
-Stepping under Blood Moon during its normal three-hit combo avoids the third attack as well as
-its healing: no third accuracy/damage roll, curse stack or siphon. Earlier attacks and the separate
-off-glyph burn still apply (OSRS Wiki, Moons of Peril/Strategies).
-
-
-### Late entry during Blood Jaguars
-
-An entrant joining at special offsets 3–44 schedules their initial drain for entry +3 ticks,
-with the message, raise sound and projectile, once only. Leaving or stopping the special cancels
-it. This implementation retains the existing 1–15 damage roll and matching Moon heal.
-**Parity limit:** recording 1104's offset-39 entry shows the delayed effect but a zero hitsplat;
-the retained late-entry damage roll is not established by that recording. Scaling across late
-entry offsets remains unresolved.
-
-
-### Blood special damage timing
-
-Rain pools hurt only on their explosion cue, not while forming or fading. Jaguar cleaves resolve
-on the strike tick after player movement, and no seventh cleave fires after retreat. Entering an
-otherwise empty arena immediately shows its current normal-attack circle.
+- Late-drain scaling for Blood Jaguar entry offsets 3–44.

@@ -56,7 +56,10 @@ function jaguarsStart(fight, offset) {
   for (let tick = 0; tick < offset; tick++) jaguarsTick(fight, tick, { catchingUp: true });
   // Catch-up never replays historical hits. A late entrant's own drain is
   // scheduled three ticks after entry, not applied on the join tick.
-  if (offset >= 3 && offset < spec().retreat) fight.state.lateDrainAt = offset + 3;
+  if (offset >= 3 && offset + 3 < spec().retreat) {
+    fight.state.lateRaiseAt = offset + 1;
+    fight.state.lateDrainAt = offset + 3;
+  }
 }
 
 function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
@@ -69,8 +72,11 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
   if (offset === 1 && !catchingUp) Common.sound(player, s.raiseSound);
   if (offset === 2) raiseJaguars(fight);
   if (!catchingUp) {
-    if (fight.state.lateDrainAt === offset) {
+    if (fight.state.lateRaiseAt === offset) {
       Common.sound(player, s.raiseSound);
+      fight.state.lateRaiseAt = null;
+    }
+    if (fight.state.lateDrainAt === offset) {
       const jaguar = s.jaguars[fight.state.safe];
       Common.projectile(player, Common.tileAt(fight.moon, [2, 2]), Common.tileAt(fight.moon, jaguar.tile), s.raiseProjectile);
       drain(fight);
@@ -192,6 +198,7 @@ function retreat(fight) {
 }
 
 function jaguarsStop(fight) {
+  fight.state.lateRaiseAt = null;
   fight.state.lateDrainAt = null;
   fight.state.jaguarImpacts = [];
   Pieces.clear(fight);

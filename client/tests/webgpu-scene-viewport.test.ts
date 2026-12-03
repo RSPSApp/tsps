@@ -125,6 +125,24 @@ assert.deepEqual(clears.at(-1), [354, 4, 512, 334], "The mask leaves the scene v
 assert.equal(hudCanvas.style.display, "");
 assert.equal(renderer.canvas.style.clipPath, "", "Canvas input must still reach the gameframe controls");
 
+const scenePlugins = renderer.osrsClient.clientPlugins;
+renderer.world.flushSceneUniforms = noop;
+renderer.cameraPosUni = new Float32Array(2);
+renderer.sceneHslOverride = new Float32Array(4);
+renderer.osrsClient.getCameraTargetPosition = () => undefined;
+renderer.sampleHeightAtExactPlane = () => -7;
+scenePlugins.scenerySettings = () => ({
+    drawDistance: 154, detailDistance: 40, fog: { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 }, fogHeight: 16,
+});
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [16, -7], "WebGPU anchors the ring at the ground");
+scenePlugins.scenerySettings = () => ({ drawDistance: 154, detailDistance: 40, fog: { mode: "off" }, fogHeight: 16 });
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [0, 0], "Fog Off clears the last frame's height");
+delete scenePlugins.scenerySettings;
+delete renderer.sampleHeightAtExactPlane;
+delete renderer.osrsClient.getCameraTargetPosition;
+
 const fullResolutionSelectExtension = renderer.world.selectExtension;
 let hdFrameSize: number[] | undefined;
 let hdSkyDraws = 0;

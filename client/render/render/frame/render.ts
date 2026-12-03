@@ -648,6 +648,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             streamAroundPlayer ? -1 : ClientState.baseY | 0,
             resolveMapLoadingPadding(host.osrsClient, sceneryPadding),
             renderDistance,
+            host.osrsClient.editorRenderDistance === undefined
+                ? host.osrsClient.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
         );
         syncSceneryDetail(host);
         host.syncStreamGenerationFromMapManager();

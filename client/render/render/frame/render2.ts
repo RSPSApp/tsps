@@ -203,7 +203,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
         const includeOffscreen = shadow && hd?.conservativeShadowCulling;
         const maps = includeOffscreen
             ? Array.from(host.mapManager.mapSquares.values()).filter(map =>
-                  map.canRender(host.stats.frameCount))
+                  !host.mapManager.isRetainedSceneryMap(map.id) && map.canRender(host.stats.frameCount))
             : host.mapManager.visibleMaps;
         const count = includeOffscreen ? maps.length : host.mapManager.visibleMapCount;
         if (count === 0) {

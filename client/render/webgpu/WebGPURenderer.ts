@@ -101,7 +101,6 @@ export interface LocReloadBatch {
 
 const SKY_BLEND_PER_FRAME = 0.15;
 const MAP_APPLY_BUDGET_MS = 4;
-const AUTO_FOG_DEPTH_FACTOR = 0.85;
 
 /**
  * WebGPU backend. Stage 2 renders the main world pass (terrain, locs, doors) over the
@@ -923,7 +922,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const hd = this.osrsClient.clientPlugins.hdEnabled();
         const fogOptions = { renderDistance, ...fogSettings({
             osrsClient: this.osrsClient,
-            autoFogDepth: true, autoFogDepthFactor: AUTO_FOG_DEPTH_FACTOR, fogDepth: 0,
+            autoFogDepth: true, autoFogDepthFactor: getPerformancePolicy().autoFogDepthFactor, fogDepth: 0,
         }, environmentFogDepth, hd && this.shouldDrawScriptedSkybox()), hd };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
         const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
@@ -1317,7 +1316,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             ? 3 : this.frameRoofPlaneLimit;
         const maps = hd?.conservativeShadowCulling ? this.mapManager.mapSquares.values() : this.mapManager.visibleMaps;
         for (const map of maps) {
-            if (map.canRender(this.stats.frameCount)) {
+            if (!this.mapManager.isRetainedSceneryMap(map.id) && map.canRender(this.stats.frameCount)) {
                 map.updateAnimatedLocs(this.osrsClient.seqFrameLoader, cycle);
                 map.drawDepth(pass, roof, visibility);
             }

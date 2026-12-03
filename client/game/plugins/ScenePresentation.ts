@@ -4,6 +4,8 @@ export interface ScenerySettings {
     detailDistance: number;
     fog?: SceneryFog;
     fogHeight?: number;
+    /** Optional performance.now() deadline for retaining ready terrain after a distance cut. */
+    retainReducedSceneryUntil?: number;
 }
 
 export const DEFAULT_FOG_HEIGHT_TILES = 16;

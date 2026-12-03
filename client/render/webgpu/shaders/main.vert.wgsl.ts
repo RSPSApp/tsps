@@ -381,7 +381,6 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// fog.glsl
 ${SCENE_FOG_WGSL}
 
 // vertex.glsl
@@ -564,7 +563,6 @@ ${ext?.world.deformPosition ?? ""}
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
-
 
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.

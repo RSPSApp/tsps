@@ -226,9 +226,7 @@ fn getActorHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return mix(row0, row1, offset.y);
 }
 
-// fog.glsl
 ${SCENE_FOG_WGSL}
-
 
 // vertex.glsl
 struct Vertex {

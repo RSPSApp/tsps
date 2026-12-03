@@ -89,7 +89,7 @@ test("the first player sync starts the same scene workers before interface rende
                 isLoggedIn: () => true,
                 playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => -1 },
                 controlledPlayerServerId: 1,
-                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false },
+                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false, scenerySettings: () => undefined },
             },
         } as any;
         // LOADING_GAME counts as logged in, but frames before player_sync must not
@@ -145,7 +145,7 @@ test("WebGPU streams the server scene around the player across camera orbits and
                 camera: { getPosX: () => cameraX, getPosZ: () => cameraY },
                 playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => worldView },
                 controlledPlayerServerId: 1,
-                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false },
+                clientPlugins: { gpuSettings: () => undefined, hdEnabled: () => false, scenerySettings: () => undefined },
             },
         } as any;
         updateWebGPUMapStreaming(renderer, 0);
@@ -205,7 +205,7 @@ test("non-HD streaming covers the full visible footprint before the server rebas
                             camera: { getPosX: () => x - 25, getPosZ: () => y },
                             playerEcs: { getIndexForServerId: () => 0, getWorldViewId: () => -1 },
                             controlledPlayerServerId: 1,
-                            clientPlugins: { gpuSettings: () => ({ drawDistance: distance }), hdEnabled: () => false },
+                            clientPlugins: { gpuSettings: () => ({ drawDistance: distance }), hdEnabled: () => false, scenerySettings: () => undefined },
                         },
                     } as any;
                     updateWebGPUMapStreaming(renderer, 0);

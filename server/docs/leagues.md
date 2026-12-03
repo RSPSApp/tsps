@@ -1125,8 +1125,12 @@ Animal Wrangler's Hunter and cooking ones) do not.
   manual harvesting; depositing seed later does not restart it. The Wiki's auto-farming happens
   while logged in, so a crop that matured offline is picked by hand. Bushes, cacti, mushrooms and seaweed are picked
   and replanted the same way (a berry or cactus pick is one more pick of its lives, with the
-  health-check XP as the vines have). Not yet: trees, fruit trees, calquat, celastrus and spirit
-  trees (the Wiki's seed-before-sapling rule and tree roots need their own work), and asking a leprechaun to switch it off; a patch needs ultracompost applied by
+  health-check XP as the vines have), and so are fruit trees, calquat and celastrus (a fruit
+  tree's picks are fixed, only the variable-yield crops can save a life, as by hand; the replant
+  is from the vault's seed only: the Wiki's fallback to saplings when no seed is left is not done). Spirit trees are done. Not yet: wood,
+  hardwood and redwood trees (the Wiki's seed-before-sapling rule and tree roots need their own work). Talk-to on a tool
+  leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
+  "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
   hand before its first automatic harvest. Farming still uses the
   server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
   bank without losing produce or XP; a partially banked cycle may resume during the same session,
@@ -2168,6 +2172,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - `desert-quarry:claimed` { player, amount } on Drew's claim, `atLeast` 500 in one claim (the Raging Echoes
     Wiki row: "All buckets of sand must be claimed in one go"); `waterskins:cactus-cut` { player } on every cut
     (Ours: watered or not); `zulrah:unique-dismantled` { player, itemId } on the blowpipe's Dismantle.
+- **Dark Chest and Mark of Grace rows** (Leagues IV and V, overlay): the Isle of Souls Dark Chest is an `object-op` on
+  `chest:opened` (DarkChest.Thieving emits it as the loot is given; rsprox 1842 t1398); "Obtain a Mark of Grace" is
+  a deed on `agility:mark-obtained` { player, course } from Agility's course-mark pickup, the nine rooftop courses
+  only (not Shayzien or Werewolf marks; rsprox 1718 t8659).
 - **Fossil Island and Tears of Guthix deeds** (Leagues IV and V), from their content's events:
   `woodcutting:success` now carries `itemId` (the yield), so "Chop a Sulliuscep Cap" is a `deed` with
   `items` ["Sulliuscep cap"] (rsprox 1843 tick 10833, the cap lands with the mushroom line);
@@ -2178,7 +2186,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   tears collected (90 tick 9807; Ours: a visit with none is no drink).
 - **Kourend and Karamja deeds**, from their content's events:
   - TzHaar-Ket-Rak: `tzhaar-ket-rak:challenge-completed` { player, number } as the last Jad falls (`where`
-    number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6").
+    number 1-6); `tzhaar-ket-rak:infinite-ended` { player, kills } (`atLeast` 18 for "6,6,6"). The past leagues' "S.T.A.S.H. Unit" rows
+    are `stash:filled` rows (recorded in Leagues V: rsprox 1858 t10730, 1768 t10371), "Harvest an Irit Leaf" (also
+    Raging Echoes; 1858 t14601) is `farming:harvested` crop IRIT, and "Harvest some Sweetcorn in Prifddinas" the
+    sweetcorn crop in the city's region 13151 (Wiki Prifddinas, Sweetcorn; no recording).
   - `inferno:cape-sacrificed` { player } on TzHaar-Ket-Keh's hand-over; `brimhaven-dungeon:permanent-access`
     { player } on Saniboch's 1,000,000 coins.
   - Existing: `piscarilius-crane:repaired`; `stealing-artefacts:handed-in` (1, and 15 for "Steal 15 Artefacts",
@@ -2233,6 +2244,10 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   - Altars: BoneAltars' `bone-altars:offered` { player, itemId, site, burners } per bone offered; site is the
     data altar's loc ("chaosaltar", the Western Chaos Temple) or a house altar's buildable ("GILDED_ALTAR", with
     `atLeast` 2 burners for the dagannoth bone).
+- **Leagues IV and V rows over existing kinds** (overlay): tasks another league already maps under the same
+  deed (boss counts, moons, outfits, STASH units, TzHaar-Ket-Rak) and plain skill, equip, kill and building
+  tasks; plus `mahogany-homes:completed` { player, tier, completed } as a contract is handed in (rsprox rec
+  1863 ticks 5028, 5295) and `dairy-cow:milked` { player } on a bucket filled (rec 1718 tick 2211).
 - **Fossil Island deeds** (Leagues IV and V), from their content's events: `museum-camp:built` { player, key } (the
   bank chest's key `bank-chest`), `museum-camp:dog-petted` { player }, `magic-mushtrees:discovered` { player, index, all }
   (`all` once the fourth tree is used), `ferries:arrived` of the `fossil-island` and `fossil-barge-island` routes, the
@@ -2388,6 +2403,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   `runecrafting:pouches-stitched` { player }.
 - **Temple key and boss jar** (overlay): the temple key from the Sacred Bone Burner
   (`areas/SacredBoneBurner`); a jar stored in the achievement gallery's boss lair display.
+- **Jail and remains** (overlay, new places): a Port Sarim jail prisoner defeated in the cells; wyrm or
+  wyrmling bones buried within fifteen tiles of the Colossal Wyrm Remains (the distance is ours).
 - **Recorded deeds** (overlay), at the point live awards them: any Regicide trap is
   `regicide:trap-passed` { player, trap } (a snagged tripwire is no hop; rsprox 1103); the moon
   chest is `chests:opened` `key` moon (both tasks at once, rsprox 1151); the cow bell is

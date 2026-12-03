@@ -15,7 +15,8 @@
  * too: Inferno and TzHaar-Ket-Rak, in Mor Ul Rek's inner city, until the Fight Caves are completed
  * (rsprox.net 1098, 3276; struck and refused here through `teleport:destination-refusal`, answered
  * by MorUiRek); Amoxliatl until The Heart of Darkness is complete (1098-1140; the destination's
- * `quest`); Doom of Mokhaiotl for its own, unrecorded, requirement (not here).
+ * `quest`); Doom of Mokhaiotl until The Final Dawn is complete (the Wiki's "Teleports by Area"; the
+ * same `quest`).
  *
  * The destinations (data/league-evil-eye.json) are the Wiki's "Teleports by Area" rows, each on
  * live's recorded landing where one is recorded, else a tile the server's own data gives for the

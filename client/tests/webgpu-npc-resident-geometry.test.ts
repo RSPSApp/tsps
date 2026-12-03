@@ -3,10 +3,12 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { mat4 } from "gl-matrix";
 import { Frustum } from "../game/Frustum";
+import { createEmptyTemplateChunks, INSTANCE_SIZE, packTemplateChunk } from "../common/instance/InstanceTypes";
 
 import { DynamicNpcAnimLoader } from "../render/npc/DynamicNpcAnimLoader";
+import { resolveNpcFaceProfile } from "../render/npc/NpcFaceScope";
 import { ActorGeometryCache, POSE_ROWS, POSE_WIDTH } from "../render/webgpu/actors/actorGpu";
-import { ActorDataWriter, resolveUnbatchedNpcGeometry } from "../render/webgpu/actors/actorPacking";
+import { ActorDataWriter } from "../render/webgpu/actors/actorPacking";
 import { SeqType } from "../rs/config/seqtype/SeqType";
 import { Model } from "../rs/model/Model";
 
@@ -29,8 +31,8 @@ function fixture(alpha = true, capacity = 8) {
     if (alpha) model.faceAlphas = new Int8Array([0, -128]);
     let variant = 1, typeId = 1, sequence = 1, frame = 0, builds = 0, uploads = 0;
     const types = new Map<number, any>();
-    for (let id = 1; id <= 3; id++) types.set(id, {
-        id, modelIds: [id === 3 ? 1 : id], widthScale: 128, heightScale: 128, ambient: 0, contrast: 0,
+    for (const id of [1, 2, 8, 1874]) types.set(id, {
+        id, modelIds: [id === 2 ? 2 : 1], widthScale: 128, heightScale: 128, ambient: 0, contrast: 0,
         getMovementSeqSet: () => ({ idle: -1, walk: -1 }),
     });
     types.set(10, { transforms: [1, 2], transform: () => types.get(variant),
@@ -65,8 +67,6 @@ function fixture(alpha = true, capacity = 8) {
     const actors: any = Object.create(WebGPUActors.prototype);
     Object.assign(actors, { stats: { npcCandidates: 0, npcBoundsTests: 0, npcsCulled: 0 }, npcBounds: new Map(), renderer: { osrsClient: client }, dynamicNpcLoader: loader,
         geometry: cache,
-        asyncNpcPoses: { getKey: (request: any) => loader.getFrameGeometryKey(...request),
-            get: (request: any) => resolveUnbatchedNpcGeometry(client, loader, 5, request), getFallbackKey: () => undefined },
         writer: new ActorDataWriter(), pipelines: new Map([["npc", [{}, {}]]]),
         actorEntry: () => 0 });
     const map = { getRenderBaseTileX: () => 0, getRenderBaseTileY: () => 0,
@@ -82,6 +82,33 @@ function fixture(alpha = true, capacity = 8) {
         setSequence: (id: number) => { sequence = id; }, setFrame: (id: number) => { frame = id; },
         builds: () => builds, uploads: () => uploads };
 }
+
+test("changing model processing cancels a pending worker pose and draws synchronously in the same frame", async () => {
+    const f = fixture();
+    const calls: AbortSignal[] = [];
+    let dispatch!: () => void;
+    const dispatched = new Promise<void>(resolve => { dispatch = resolve; });
+    f.client.workerPool = {
+        npcPoseGeneration: 0, npcPoseConcurrency: 1,
+        loadNpcPose: (_: unknown, signal: AbortSignal) => {
+            calls.push(signal);
+            dispatch();
+            return new Promise(resolve => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
+        },
+    };
+    f.actors.setNpcPoseWorkerEnabled(true);
+    try {
+        assert.equal(f.pack().opaque.length, 0, "the cold worker path waits for geometry");
+        await dispatched;
+        assert.equal(f.builds(), 0);
+        f.actors.setNpcPoseWorkerEnabled(false);
+        assert.equal(calls[0].aborted, true);
+        assert.equal(f.pack().opaque.length, 1);
+        assert.equal(f.builds(), 1);
+    } finally {
+        f.actors.setNpcPoseWorkerEnabled(false);
+    }
+});
 
 for (const alpha of [false, true]) test(`resident NPC passes skip CPU rebuilding (alpha=${alpha})`, () => {
     const f = fixture(alpha);
@@ -115,12 +142,37 @@ test("NPC resident keys preserve normalization, appearance sharing and live tran
     const f = fixture();
     const key = f.loader.getFrameGeometryKey(1, 1, 0)!;
     assert.equal(f.loader.getFrameGeometryKey(1, 1, 2), key);
-    assert.equal(f.loader.getFrameGeometryKey(3, 1, 0), key, "identical appearances still share poses");
+    assert.equal(f.loader.getFrameGeometryKey(8, 1, 0), key, "identical appearances still share poses");
     assert.notEqual(f.loader.getFrameGeometryKey(2, 1, 0), key);
     assert.equal(f.loader.getFrameGeometryKey(1, 1, -2, 1, -3), f.loader.getFrameGeometry(1, 1, 0, 1, 0)!.key);
     f.setType(10); f.pack(); f.evictCpu(); f.setVariant(2);
     f.pack();
     assert.equal(f.builds(), 3, "a transformed NPC cannot reuse the old appearance's resident mesh");
+});
+
+test("NPC area profiles select the copied source tile and follow every pose cache key", () => {
+    const f = fixture();
+    const npcId = 1874;
+    const world = { osrsClient: f.client, instanceActive: false, instanceTemplateChunks: null };
+    const inside = resolveNpcFaceProfile(f.loader, world, { ...f.map, id: 0 }, npcId, 2304, 3840, 0);
+    assert.notEqual(inside, undefined);
+    assert.equal(resolveNpcFaceProfile(f.loader, world, { ...f.map, id: 0 }, npcId, 2303, 3840, 0), undefined);
+
+    const template = createEmptyTemplateChunks();
+    template[2][1][1] = packTemplateChunk(0, 2304 >> 3, 3840 >> 3, 1);
+    const instance = { ...world, instanceActive: true, instanceTemplateChunks: template };
+    const map = { id: 1, getRenderBaseTileX: () => 8000, getRenderBaseTileY: () => 4000,
+        getLocalTileSpan: () => INSTANCE_SIZE };
+    assert.equal(resolveNpcFaceProfile(f.loader, instance, map, npcId, 8010, 4011, 2), inside);
+
+    const insidePose = f.loader.getAsyncPoseRequest(npcId, 1, 0, -1, -1, undefined, inside)!;
+    const outsidePose = f.loader.getAsyncPoseRequest(npcId, 1, 0)!;
+    assert.equal(insidePose.request[6], inside);
+    assert.notEqual(insidePose.appearance, outsidePose.appearance);
+    assert.notEqual(insidePose.key, outsidePose.key);
+    assert.notEqual(f.loader.getBaseGeometry(npcId, inside)?.key, f.loader.getBaseGeometry(npcId)?.key);
+    assert.notEqual(f.loader.getGpuPoseSource(...insidePose.request)?.baseKey,
+        f.loader.getGpuPoseSource(...outsidePose.request)?.baseKey);
 });
 
 test("missing next frames use the exact CPU fallback key and recover when ready", () => {
@@ -229,8 +281,8 @@ test("exact cached NPC bounds skip CPU pose requests outside camera and shadow, 
         borderSize: 0, getRenderBaseWorldX: () => 0, getRenderBaseWorldY: () => 0 });
     f.actors.shadow = null;
     let requests = 0;
-    const original = f.actors.asyncNpcPoses.get;
-    f.actors.asyncNpcPoses.get = (...args: any[]) => { requests++; return original(...args); };
+    const original = f.actors.getNpcCpuGeometry.bind(f.actors);
+    f.actors.getNpcCpuGeometry = (...args: any[]) => { requests++; return original(...args); };
     assert.equal(f.pack().opaque.length, 1, "unknown new poses prepare once");
     f.evictCpu();
     const hidden = f.pack();
@@ -271,9 +323,13 @@ test("actor updates keep simulation ahead of packing and preserve an unknown sha
 
 test("HD prepares the current actor shadow frustum once and preserves cached world shadow refreshes", () => {
     const { createHdWebGPUExtension } = require("../game/plugins/hd/webgpu/HdWebGPU");
-    const device = { createTexture: () => ({ createView: () => ({}) }), createBuffer: () => ({}),
+    const device = { limits: { maxTextureDimension2D: 8192 },
+        createTexture: () => ({ createView: () => ({}) }), createBuffer: () => ({}),
         createSampler: () => ({}), queue: { writeTexture() {} } };
-    const extension = createHdWebGPUExtension(() => true, () => ({}), { device, textureIdIndexMap: new Map() });
+    const extension = createHdWebGPUExtension(() => true, () => ({
+        shadowMode: "DETAILED", shadowResolution: 2048, textureResolution: "RES_128", anisotropicFilteringLevel: 0,
+    }), { device, textureIdIndexMap: new Map() });
+    extension.updateShadowBindings();
     let updates = 0, worlds = 0, actors = 0, copies = 0;
     extension.update = () => {
         updates++;

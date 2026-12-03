@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { collectHdLights, isHdLightSourceFace } from "../game/plugins/hd/HdLights";
+import { HdLights, collectHdLights, isHdLightSourceFace, type HdLightsHost } from "../game/plugins/hd/HdLights";
+import { HdLightGrid, hdLightBudgets, HD_LIGHT_GRID_WIDTH, HD_LIGHT_GRID_HEIGHT } from "../game/plugins/hd/HdLightGrid";
+import { HD_LIGHT_SOURCE_FACE } from "../game/plugins/hd/HdModelShading";
 import { SceneBuffer, getModelFaces } from "../render/buffer/SceneBuffer";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
-import { FloatUtil } from "../common/utils/FloatUtil";
 
 const info = loadCacheList(loadCacheInfos()).latest;
 const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, loadCache(info).files));
@@ -25,13 +26,15 @@ for (const id of [196, 205]) {
     }
     assert.ok(sources > 0 && frames > 0, `cache object ${id} has separate source and frame faces`);
     for (const animated of [false, true]) {
-        const buffer = new SceneBuffer(textures, new Map(), 128);
+        const buffer = new SceneBuffer(textures, new Map(), 128, false, true);
         if (animated) buffer.addModelAnimFrame(model, false, undefined, false, id);
         else buffer.addModel(model, getModelFaces(model), undefined, true, undefined, false, id);
         let marked = 0;
         for (let v = 0; v < buffer.vertexCount(); v++) {
-            const word = buffer.vertexBuf.view.getUint32(v * 12, true);
-            if (FloatUtil.unpackFloat11(word & 0x7ff) === -1) marked++;
+            const word = buffer.vertexBuf.view.getUint32(v * buffer.vertexBuf.stride, true);
+            const lowTextureBits = buffer.vertexBuf.view.getUint32(v * buffer.vertexBuf.stride + 8, true) & 31;
+            const data = (lowTextureBits << 15) | (((word >>> 11) & 63) << 9) | (word & 511);
+            if ((word & 0x600) === 0x600 && (data & HD_LIGHT_SOURCE_FACE) !== 0) marked++;
         }
         assert.ok(marked > 0 && marked < buffer.vertexCount(), "source marker survives packed static/animated geometry");
         if (!animated) {
@@ -39,8 +42,8 @@ for (const id of [196, 205]) {
             vanilla.addModel(model, getModelFaces(model));
             assert.equal(vanilla.indices.length, buffer.indices.length);
             for (let i = 0; i < buffer.indices.length; i++) {
-                const litWord = buffer.vertexBuf.view.getUint32(buffer.indices[i] * 12 + 4, true);
-                const vanillaWord = vanilla.vertexBuf.view.getUint32(vanilla.indices[i] * 12 + 4, true);
+                const litWord = buffer.vertexBuf.view.getUint32(buffer.indices[i] * buffer.vertexBuf.stride + 4, true);
+                const vanillaWord = vanilla.vertexBuf.view.getUint32(vanilla.indices[i] * vanilla.vertexBuf.stride + 4, true);
                 assert.equal(litWord, vanillaWord, "vanilla colours, alpha and geometry are preserved");
             }
         }
@@ -64,4 +67,74 @@ assert.equal(collectHdLights(host, positions, colors, 0), 1);
 assert.equal(colors[3], 7.5 / 12 * 0.75, "lamp spill is 25% dimmer");
 assert.equal(positions[3], 450 / 128, "light radius is unchanged");
 assert.equal(colors[0], 1, "light keeps its warm colour");
+
+const lightOptions = { objectLights: false, npcLights: true, petLights: true, thrallLights: true,
+    spotanimLights: true, projectileLights: true };
+const npcTypes = [2, 1632, 10878]; // Spectre, lazy hellcat and lesser ghostly thrall from upstream gamevals.
+const npcSequence = [-1, -1, -1];
+const npcTypeLoader = factory.getNpcTypeLoader();
+assert.equal(npcTypeLoader.load(npcTypes[0]).isFollower, false);
+assert.equal(npcTypeLoader.load(npcTypes[1]).isFollower, true);
+const entityHost = {
+    ...host,
+    osrsClient: {
+        ...host.osrsClient,
+        npcTypeLoader,
+        spotAnimTypeLoader: factory.getSpotAnimTypeLoader(),
+        npcEcs: {
+            forEachActive: (visit: (i: number) => void) => npcTypes.forEach((_, i) => visit(i)),
+            isLinked: () => true, getWorldViewId: () => -1,
+            getWorldX: (i: number) => (16.5 + i) * 128, getWorldY: () => 16.5 * 128,
+            getServerId: (i: number) => i + 12, getNpcTypeId: (i: number) => npcTypes[i],
+            getLevel: () => 0, getRotation: () => 0, getSize: () => 1, getSeqId: (i: number) => npcSequence[i],
+        },
+    },
+    gfxManager: { activeInstances: () => [{ id: 17, spotId: 90, startTimeMs: 0, endTimeMs: 800,
+        world: { tileX: 16, tileY: 18, level: 0 } }] },
+    getProjectileManager: () => ({ activeProjectiles: () => [[17, { projectileId: 1227, plane: 0, yaw: 0,
+        hasStarted: () => true, getPosition: () => ({ x: 16.5 * 128, y: 17.5 * 128, z: -128 }) }]] }),
+} as unknown as HdLightsHost;
+const entityLights = new HdLights();
+const collectEntities = (now: number, options = lightOptions) => entityLights.collect(entityHost, positions, colors, now, 1, options, now);
+assert.equal(collectEntities(0), 0, "New sources fade in using the upstream duration");
+assert.equal(collectEntities(400), 5, "NPC, pet, thrall and effects share the light list with object lights off");
+assert.equal(positions[0], 16.5, "Nearest eligible source is first in the shared budget");
+assert.equal(positions[1], -4 - 300 / 128, "NPC light adds the upstream height to the terrain origin");
+assert.equal(collectEntities(401, { ...lightOptions, petLights: false, thrallLights: false }), 3);
+npcSequence[0] = 1;
+assert.equal(collectEntities(402, { ...lightOptions, petLights: false, thrallLights: false }), 2,
+    "An NPC light with an animation allowlist leaves the budget when that animation changes");
+assert.equal(collectEntities(403, { ...lightOptions, npcLights: false, petLights: false, thrallLights: false,
+    spotanimLights: false }), 1);
+assert.equal(positions[1], -1, "A projectile light follows its airborne position");
+assert.equal(collectEntities(404, { ...lightOptions, npcLights: false, petLights: false, thrallLights: false,
+    spotanimLights: false, projectileLights: false }), 0);
+entityLights.dispose();
+
+const lightGrid = new HdLightGrid();
+const scenePositions = new Float32Array(100 * 4);
+const sceneColors = new Float32Array(100 * 4);
+for (let i = 0; i < 13; i++) {
+    scenePositions.set([16.5, -2, 16.5, 2], i * 4);
+    sceneColors.set([0.9, 0.6, 0.2, 0.5 + i], i * 4);
+}
+// A 100th light can still reach its own tile, even when nearer lights use every slot elsewhere.
+scenePositions.set([42.5, -2, 11.5, 2], 99 * 4);
+sceneColors.set([0.2, 0.4, 1, 1], 99 * 4);
+const tileIndices = (x: number, z: number) => {
+    const [left, bottom] = lightGrid.info;
+    const offset = (z - bottom) * HD_LIGHT_GRID_WIDTH * 4 + (x - left) * 12;
+    return Array.from(lightGrid.pixels.slice(offset, offset + 12));
+};
+for (const [mode, tile, count] of [["FEW", 4, 25], ["SOME", 8, 50], ["MANY", 12, 100]] as const) {
+    assert.deepEqual(hdLightBudgets(mode), { tile, scene: count });
+    lightGrid.update(16.5, 16.5, tile, count, scenePositions, sceneColors);
+    assert.deepEqual(tileIndices(16, 16).slice(0, tile), Array.from({ length: tile }, (_, i) => 13 - i));
+    assert.equal(tileIndices(42, 11)[0], count === 100 ? 100 : 0);
+    assert.equal(tileIndices(34, 11)[0], 0, "Distant tiles do not evaluate lights beyond their own radius");
+}
+const packedRow = (HD_LIGHT_GRID_HEIGHT - 1) * HD_LIGHT_GRID_WIDTH * 4;
+assert.deepEqual(Array.from(lightGrid.pixels.slice(packedRow + 99 * 8, packedRow + 99 * 8 + 4)), [42.5, -2, 11.5, 2]);
+lightGrid.update(17.5, 18.5, 12, 0, scenePositions, sceneColors);
+assert.deepEqual(Array.from(lightGrid.info.slice(0, 3)), [-31, -30, 0], "An empty grid disables tiled sampling");
 console.log("HD lamp and torch tests passed");

@@ -132,6 +132,7 @@ const DIARY_TASK = { diary: "karamja", task: "claim-a-ticket-from-the-agility-ar
 const DIARY_DOUBLE_CHANCE = 0.1;
 const REPEAT_MESSAGE = "You can only get one ticket at a time, wait till the arrow moves again.";
 const INACTIVE_MESSAGE = "You can only get a ticket when the flashing arrow is above the pillar.";
+const SPIKES_FAIL_MESSAGE = "You were hit by some floor spikes!";
 const BLADES_FAIL_MESSAGE = "You were hit by the spinning blades!";
 const DARTS_FAIL_MESSAGE = "You were hit by some darts, something on them makes you feel dizzy!";
 const FEE_MESSAGE = "You give Cap'n Izzy the 200 coin entrance fee.";
@@ -367,7 +368,7 @@ module.exports = {
   DARTS_SUCCESS, BLADES_SUCCESS, FLOOR_SPIKES_NEVER_FAIL, GLOVES_XP_BONUS,
   PRESSURE_PAD_COOLDOWN_TICKS, PRESSURE_PAD_USES, LAPS_ATTRIBUTE, LAP_MESSAGE,
   HIGHLIGHTED_COURSE_VARBIT, HELPER_COURSE, setObstacleHighlights,
-  RECEIVED_MESSAGE, REPEAT_MESSAGE, INACTIVE_MESSAGE, BLADES_FAIL_MESSAGE,
+  RECEIVED_MESSAGE, REPEAT_MESSAGE, INACTIVE_MESSAGE, SPIKES_FAIL_MESSAGE, BLADES_FAIL_MESSAGE,
   DARTS_FAIL_MESSAGE, FEE_MESSAGE,
   cycle, sessions, tileKey, stateOf, hasSession, clearState, agilityLevel, tagXp, addXp,
   addObstacleXp, wearsBonusGloves, trapDamage, hit, drainAgility, successChance, roll,

@@ -646,6 +646,13 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  // Trailblazer League (2020), siblings of other leagues' tasks and the timed runs (Wiki task rows; no Leagues II recording).
+  assert.deepEqual(overlay["2"]["complete-the-fight-caves-in-35-00"], { kind: "deed", event: "fight-caves:completed", atMost: { seconds: 2100 }, count: 1 });
+  assert.deepEqual(overlay["2"]["complete-the-inferno-in-75-00"].atMost, { seconds: 4500 });
+  assert.deepEqual(overlay["2"]["enter-the-taverly-dungeon"], { kind: "enter", place: "taverley-dungeon" });
+  assert.deepEqual(overlay["2"]["turn-in-100-summer-sq-irkjuices-to-osman"].count, 100);
+  assert.deepEqual(overlay["2"]["complete-the-theatre-of-blood-500-times"], { kind: "tob", modes: ["normal", "hard"], count: 500 });
+  assert.deepEqual(overlay["2"]["catch-a-herbiboar-250-times"].where, { method: "herbiboar" });
   assert.deepEqual(overlay["4"]["survive-a-hit-from-tztok-jad-without-prayer"], { kind: "deed", event: "fight-caves:jad-hit-unprotected", count: 1 }, "rsprox rec 83 t8892");
   assert.deepEqual(overlay["4"]["get-your-revenge-against-a-dark-wizard"], { kind: "kill", npcs: ["Dark wizard"], place: "varrock-stone-circle", count: 1 }, "rsprox rec 69 t1239");
   assert.deepEqual(overlay["4"]["pickpocket-a-bullseye-lantern-from-a-cave-goblin"], { kind: "pickpocket-loot", npcs: ["Cave goblin"], items: ["Bullseye lantern"], count: 1 }, "rsprox rec 95 t1846");

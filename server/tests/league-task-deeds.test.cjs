@@ -3831,6 +3831,67 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
+  core.RegionManager.loadMapFiles(1471, 3870);
+  const f = pactsCharacter(t, [1470, 3870, 0], [20]);
+  const { rollOre } = require("../plugins/areas/BlastMine.plugin")._test;
+  t.mock.method(Math, "random", () => 0.999);
+  assert.equal(rollOre(74).id, 450);
+  assert.equal(rollOre(75).id, 452);
+  const skills = f.player.getSkillManager();
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  const inventory = f.player.getInventory();
+  for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
+  const at = new core.Location(1471, 3870, 0);
+  const rock = core.MapObjects.get(28579, at, null);
+  assert.ok(rock, "the map's hard rock");
+  let standing = rock;
+  const interact = (object, option) => PM.emitObjectInteraction({ player: f.player, objectId: object.getId(), option, clickType: 1, location: at,
+    object, definition: core.CacheDefinitions.getObject(object.getId()) && { id: object.getId(), getName: () => core.CacheDefinitions.getObject(object.getId()).name, getInteractions: () => [option] }, handled: false });
+  const use = (id, option) => { standing = core.MapObjects.get(id, at, null) ?? standing; interact(standing, option); };
+  use(28579, "Excavate");
+  assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
+  use(28581, "Load");
+  assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  use(28583, "Light");
+  assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls.length, 3);
+  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
+  skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
+  for (const call of dropped.mock.calls.slice(0, 2)) inventory.add(call.arguments[1].clone());
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  assert.equal(inventory.getAmount(13575), 0);
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
+  assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
+  inventory.add(dropped.mock.calls[2].arguments[1].clone());
+  for (let i = 0; i < 100; i++) core.TaskManager.process();
+  inventory.adds(13573, 1);
+  use(28579, "Excavate"); use(28581, "Load"); use(28583, "Light");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls.length, 6);
+  for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
+  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[0].arguments[1].clone()); // first batch, dropped again
+  const batch = dropped.mock.calls[0].arguments[1].getMetaValue("blast-mine:batch");
+  const lying = () => core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getMetaValue("blast-mine:batch") === batch).length;
+  assert.ok(lying() > 0, "the re-dropped ore is on the ground");
+  for (let i = 0; i < 192; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  assert.equal(lying(), 0, "re-dropped ore disintegrates with its batch");
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  assert.equal(inventory.getAmount(452), 2, "boosting at deposit cannot turn an earlier low-level blast into runite");
+  assert.equal(inventory.getAmount(448), 3);
+  inventory.add(dropped.mock.calls[3].arguments[1].clone());
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(inventory.getAmount(13575), 0, "logout destroys held blasted ore");
+});
+
 test("a jar stored in the boss lair display", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "CAPE_RACK", itemId: 1 });

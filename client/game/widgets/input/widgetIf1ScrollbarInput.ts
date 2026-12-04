@@ -1,4 +1,4 @@
-import { ClickMode, wheelNotches } from "../../InputManager";
+import { ClickMode, inputWheelNotches } from "../../InputManager";
 import type { WidgetInputControllerDeps, WidgetInputFrame, WidgetInputState } from "./widgetInputTypes";
 import type { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
@@ -19,7 +19,7 @@ export function processWidgetIf1ScrollbarInput(
         // scrolls the list under it, as natively.
         const isLeftHeld = !widgetInteraction.isDraggingWidget && input.clickMode2 === ClickMode.LEFT;
         // OSRS moves an IF1 list 45 pixels per wheel notch.
-        const if1WheelDelta = wheelNotches(input.wheelDeltaY);
+        const if1WheelDelta = inputWheelNotches(input);
         if (isLeftHeld || if1WheelDelta !== 0) {
             // The arrows move a list 4 pixels per 20 ms client cycle, not per frame.
             const arrowStep = 4 * (frame.cyclesDue ?? 1);

@@ -1,4 +1,4 @@
-import { wheelNotches } from "../../InputManager";
+import { inputWheelNotches } from "../../InputManager";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
 
 export function processWidgetMenuWheelInput(
@@ -17,7 +17,7 @@ export function processWidgetMenuWheelInput(
             const menuMouseX = Math.round(input.mouseX * inputScaleX);
             const menuMouseY = Math.round(input.mouseY * inputScaleY);
             // One row per wheel notch, every notch counted (menuScroll += wheelRotation).
-            const rotation = wheelNotches(input.wheelDeltaY);
+            const rotation = inputWheelNotches(input);
             const margin = menuRt.closeMargin | 0 || 10;
             const withinRect = (r: any): boolean =>
                 !!r &&

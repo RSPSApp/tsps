@@ -1,4 +1,4 @@
-import { wheelNotches } from "../../InputManager";
+import { inputWheelNotches } from "../../InputManager";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { isVisibleWidgetSurfaceAt } from "../../../widgets/menu/utils";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
@@ -92,7 +92,14 @@ export function processWidgetScrollWheelInput(
             // A script gets the number of notches turned, not just the direction.
             const wheelStep = pinchZoom
                 ? (input.getCameraZoomDelta() > 0 ? 1 : -1)
-                : wheelNotches(wheelDelta);
+                : inputWheelNotches(input);
+            if (wheelStep === 0) {
+                // Part of a notch (a trackpad mid-gesture): the listener owns the wheel but has
+                // nothing to scroll by yet, and the travel must not reach the camera instead.
+                consumedWheel = true;
+                if (isViewportZoom || (w.noScrollThrough && w.isIf3 !== false)) break;
+                continue;
+            }
             const scrollCtx: Partial<ScriptEvent> = {
                 mouseX: mx - (w._absX ?? w.x ?? 0),
                 mouseY: wheelStep,

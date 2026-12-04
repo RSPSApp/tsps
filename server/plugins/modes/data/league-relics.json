@@ -152,7 +152,7 @@
     "equilibrium": { "league": [4, 5], "key": "equilibrium", "bonusFraction": 0.1, "leastExperiencedFraction": 0.2 },
     "_gatheringComment": "The gathering relics (docs/leagues.md). Wiki numbers unless marked ours: Trickster's and Animal Wrangler's faster box-trap lure (the box trap's 3-tick look for prey cut to 2 ticks: the Wiki gives no figure); the Echo tools' toggles cycle through their modes with our messages; Power Miner's auto-smelt follows its smeltBars conversions and waives other ingredients (iron becomes steel without coal; coal stays coal), its four depletion attempts are counted per rock for everyone who mines it; ordinary single-yield rock glove saves are separate (expert iron lasts seven gathers), and finite-yield stacking remains unverified; a Fishing second chance lands the best fish the player can catch at the spot; Trickster's and Dodgy Deals' coins are multiplied as coin pouches; Corner Cutter's 25% is on the lap's completion bonus; Trickster's and Corner Cutter's Sage's greaves are custom item 50002.",
     "endlessHarvest": {
-      "league": [4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
+      "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
       "_demonicPacts": "Demonic Pacts' (Wiki, cache text): banking is the relic's toggle (cache row league_relic_endless_harvest_toggle_bank, on by default), and rocks and trees no longer deplete while the relic's owner gathers from them (ours: they stay standing for everyone, as Power Miner's rocks do).",
       "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
     },
@@ -187,7 +187,7 @@
       }
     },
     "productionMaster": {
-      "league": 5, "key": "production-master", "maxActions": 28,
+      "league": [2, 5], "key": "production-master", "maxActions": 28,
       "batch": {
         "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "amethyst", "glassblowing", "spinning"]
@@ -253,7 +253,7 @@
       "freeItems": ["RUNE_POUCH", "HERB_SACK", "LOOTING_BAG"], "bonusKill": 100, "bonusXp": [1000, 15000]
     },
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
-    "fairysFlight": { "league": [4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
+    "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
       "completes": ["Tree Gnome Village"], "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts)" },
     "globetrotter": { "league": 4, "key": "globetrotter", "toolName": "Globetrotter pendant" },
@@ -443,6 +443,184 @@
     }
   },
   "leagues": {
+    "2": {
+      "_comment": "Trailblazer League (2020) (Wiki, Trailblazer_League_(2020)/Relics): six tiers at 0/500/2000/4000/7500/15000 points. The icons are Trailblazer Reloaded's closest relic sprites (the cache has none of this league's). Relics marked `_note` are listed but have no effect yet; the ones sharing a key with a later league's relic (endless-harvest, production-master, fairys-flight) use its effect.",
+      "iconSprite": "league_4_relics",
+      "tiers": [
+        {
+          "cost": 0,
+          "passive": "- Run energy is never drained whilst running.",
+          "relics": [
+            {
+              "key": "endless-harvest",
+              "name": "Endless Harvest",
+              "icon": 0,
+              "description": "- Fishing, Woodcutting and Mining resources are doubled, with XP per resource gathered.<br><br>- Gathered resources go to your bank, or your inventory when the bank is full.",
+              "grants": []
+            },
+            {
+              "key": "production-master",
+              "name": "Production Master",
+              "icon": 1,
+              "description": "- Smelting, smithing, cannonballs, fletching, herb cleaning, potions, cooking, crafting and spinning process every item at once for full XP.",
+              "grants": []
+            },
+            {
+              "key": "skilling-prodigy",
+              "name": "Skilling Prodigy",
+              "icon": 2,
+              "description": "- All non-combat skills are permanently boosted by 12; a boost above 12 drains back to it.",
+              "grants": [],
+              "_note": "No effect yet."
+            }
+          ]
+        },
+        {
+          "cost": 500,
+          "passive": "- League XP multiplier increased from 5x to 8x.",
+          "relics": [
+            {
+              "key": "fairys-flight",
+              "name": "Fairy's Flight",
+              "icon": 3,
+              "description": "- Grants a fairy mushroom that teleports you to any fairy ring or spirit tree you can reach.",
+              "grants": [
+                "FAIRY_MUSHROOM"
+              ],
+              "requiresBank": true
+            },
+            {
+              "key": "eternal-jeweller",
+              "name": "Eternal Jeweller",
+              "icon": 4,
+              "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "last-recall",
+              "name": "Last Recall",
+              "icon": 26,
+              "description": "- Grants a crystal of memories that returns you to where you last teleported from.",
+              "grants": [],
+              "_note": "No effect yet; the crystal is not in this cache."
+            }
+          ]
+        },
+        {
+          "cost": 2000,
+          "passive": "- Items from eligible sources will be 2x as common.",
+          "relics": [
+            {
+              "key": "quick-shot",
+              "name": "Quick Shot",
+              "icon": 7,
+              "description": "- Ranged weapons attack twice as fast, with +10% damage and double accuracy against NPCs (+50% against players).<br><br>- 90% of ammunition is saved.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "fluid-strikes",
+              "name": "Fluid Strikes",
+              "icon": 6,
+              "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "double-cast",
+              "name": "Double Cast",
+              "icon": 8,
+              "description": "- Magic weapons and spells attack twice as fast, with binding and ice spells hitting far more often.<br><br>- 90% of runes are saved.",
+              "grants": [],
+              "_note": "No effect yet."
+            }
+          ]
+        },
+        {
+          "cost": 4000,
+          "passive": "- League XP multiplier increased from 8x to 12x.",
+          "relics": [
+            {
+              "key": "treasure-seeker",
+              "name": "Treasure Seeker",
+              "icon": 9,
+              "description": "- NPCs that drop clues have a 1 in 20 chance to drop one; clue geodes, nests and bottles are 10x as common.<br><br>- Unstarted clues are stackable scroll boxes with the fewest steps.",
+              "grants": [],
+              "_note": "Reloaded's effect (1 in 15) is not this one; no effect for this league yet."
+            },
+            {
+              "key": "unnatural-selection",
+              "name": "Unnatural Selection",
+              "icon": 10,
+              "description": "- You choose your Slayer assignment.<br><br>- Superior slayer monsters appear 1 in 25 and always drop a clue if they can, rolling their standard drop table six times.",
+              "grants": [],
+              "_note": "No effect yet."
+            }
+          ]
+        },
+        {
+          "cost": 7500,
+          "passive": "- Items from eligible sources will be 3x as common.",
+          "relics": [
+            {
+              "key": "the-botanist",
+              "name": "The Botanist",
+              "icon": 14,
+              "description": "- Farming ticks occur every minute, and farming resources are doubled.<br><br>- Potions are made as their four-dose version, with a 95% chance to save the secondary; boosts above base do not drain.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "infernal-gathering",
+              "name": "Infernal Gathering",
+              "icon": 11,
+              "description": "- Grants Trailblazer tools that burn, smelt and cook what you gather for XP.",
+              "grants": [],
+              "_note": "No effect yet; the Trailblazer tools are not in this cache."
+            },
+            {
+              "key": "equilibrium",
+              "name": "Equilibrium",
+              "icon": 12,
+              "description": "- Each time you gain experience you gain extra equal to 10% of your total level; the extra is not multiplied by the League multiplier.",
+              "grants": [],
+              "_note": "Reloaded's effect differs; no effect for this league yet."
+            }
+          ]
+        },
+        {
+          "cost": 15000,
+          "passive": "- League XP multiplier increased from 12x to 16x.",
+          "relics": [
+            {
+              "key": "draining-strikes",
+              "name": "Draining Strikes",
+              "icon": 17,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- A hit has a 50% chance to restore hitpoints and prayer by 10% of the damage dealt.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "exploding-attacks",
+              "name": "Exploding Attacks",
+              "icon": 18,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- A hit on the primary target also hits up to five others in multicombat for the same damage.",
+              "grants": [],
+              "_note": "No effect yet."
+            },
+            {
+              "key": "weapon-specialist",
+              "name": "Weapon Specialist",
+              "icon": 15,
+              "description": "- All attacks have +10% accuracy and +10% damage.<br><br>- Special attack energy regenerates 30% every 30 seconds, and specials cost at most 20%.",
+              "grants": [],
+              "_note": "No effect yet."
+            }
+          ]
+        }
+      ]
+    },
     "6": { "_comment": "Leagues VI - Demonic Pacts is the league this cache (rev 241) carries: its tiers, costs, passives and relics are read from the league struct (6436, enum 2670) and sent as nothing; a relic's item is its struct's param 2049, and one with an item (param 1855) unlocks only in a bank or near the Leagues Tutor, as recorded (237/01102).", "fromCache": true },
     "4": {
       "iconSprite": "league_4_relics",

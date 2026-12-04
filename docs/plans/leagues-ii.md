@@ -17,10 +17,12 @@ Live wiki only if offline lacks it.
 3. Points and tiers: wiki tier points for this league (check the tier headers) into `league-tasks.json`.
 4. Areas: map each region page to the client area enum (3412) ids.
 5. Triggers: overlay `league-task-triggers.json` league `"2"`, by existing event kinds first, rsprox per task.
-6. Relics: `/Relics` tiers (0/500/2000/4000/7500/15000 points), reuse leaguerelics units where Trailblazer Reloaded
+6. (catalog done; effects partial) Relics: `/Relics` tiers (0/500/2000/4000/7500/15000 points), reuse leaguerelics units where Trailblazer Reloaded
    has the same relic.
 7. Areas unlock (`/Areas/<region>`), like Leagues I area map.
 8. Interfaces: task list and relic list for type 2.
 9. Verify in client (headless) per AGENTS.md worktree rules.
 
 Rules: no rsprox for Leagues II. Use the wiki, and say so in each PR body. Don't touch main ports; use worktree slots.
+
+Step 6 as built: `league-relics.json` entry `"2"` (six tiers, 0/500/2000/4000/7500/15000, 16 relics, Reloaded's closest icons). Endless Harvest, Production Master and Fairy's Flight reuse the later leagues' effects (their `league` lists gained 2); the other 13 are listed with a `_note` and no effect yet. `leagues.json` type 2 gained the passives (2x/3x drops at tiers 3/5, run energy).

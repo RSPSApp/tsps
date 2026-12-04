@@ -2411,6 +2411,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
+- **Canoe, lantern, rune multiplier** (overlay, type 4): `canoes:shaped` { player, shape } (Network.Canoes), `oil-lights:lit` (a bullseye lantern lit), and `runecrafting:success` with `atLeast: { amountPerEssence: 4 }`.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

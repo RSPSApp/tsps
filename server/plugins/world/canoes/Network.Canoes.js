@@ -222,6 +222,8 @@ function carve(player, station, type) {
       setVar(player, station.state, type.id);
       setVar(player, "canoe_avoid_if", 0);
       player.getSkillManager().addExperience(core.Skill.WOODCUTTING, type.xp);
+      // `canoes:shaped` { player, shape }: the canoe carved ("waka", the league's "Build a Waka Canoe", rsprox 1723 tick 9318).
+      api.emitCustomEvent("canoes:shaped", { player, shape: type.name });
       if (station.id === 4 && type.id === 4) api.emitCustomEvent("diary:task", { player, diary: "varrock", task: "make-a-waka-canoe-near-edgeville" });
       finishJob(player, job);
     });

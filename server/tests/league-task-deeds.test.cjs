@@ -4456,3 +4456,21 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded: a waka canoe, a bullseye lantern lit, 4 runes from 1 essence (rsprox 1723 t9318, 95 t1895, 1757 t18632)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("canoes:shaped", { player: f.player, shape: "dugout" });
+  assert.ok(!done(f, "build-a-waka-canoe"));
+  PM.emitCustomEvent("canoes:shaped", { player: f.player, shape: "waka" });
+  assert.ok(done(f, "build-a-waka-canoe"));
+  PM.emitCustomEvent("oil-lights:lit", { player: f.player, itemId: 4416 }); // an oil lantern's lit id would be another name
+  assert.ok(!done(f, "light-a-bullseye-lantern"));
+  PM.emitCustomEvent("oil-lights:lit", { player: f.player, itemId: 4550 });
+  assert.ok(done(f, "light-a-bullseye-lantern"));
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 10, runeId: 556, amountPerEssence: 3, runeAmount: 30 });
+  assert.ok(!done(f, "craft-4-runes-with-1-essence"));
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 10, runeId: 556, amountPerEssence: 4, runeAmount: 40 });
+  assert.ok(done(f, "craft-4-runes-with-1-essence"));
+});
+

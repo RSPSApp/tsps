@@ -45,6 +45,8 @@ export class MenuSwapperPlugin extends Plugin {
         description: "Choose the left-click and shift-click options of things.",
         tags: ["menu"],
         configKey: "menuentryswapper",
+        // Off until the player turns it on, as in RuneLite.
+        enabledByDefault: false,
     };
 
     private readonly listeners = new Set<MenuSwapperPluginListener>();

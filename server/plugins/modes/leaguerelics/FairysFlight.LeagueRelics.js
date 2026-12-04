@@ -117,10 +117,11 @@ function only(fn) {
   };
 }
 
-/** `league:relic-unlocked`: Fairy's Flight (or Nature's Accord) completes its quest (data `completes`). */
+/** `league:relic-unlocked`: Fairy's Flight (or Nature's Accord) completes its quest (data `completes`, by league). */
 function unlocked({ player, relic }) {
-  if (!player || ![effect.key, ...(effect.aliases ?? [])].includes(relic) || !effect.completes?.length) return;
-  Common.api.emitCustomEvent("league:complete-quests", { player, quests: effect.completes });
+  if (!player || ![effect.key, ...(effect.aliases ?? [])].includes(relic)) return;
+  const quests = effect.completes?.[Common.effectLeague(player)];
+  if (quests?.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
 }
 
 module.exports = function attach(api) {

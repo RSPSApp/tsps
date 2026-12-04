@@ -197,6 +197,23 @@ test("Production Master: its activities all at once, ammunition ten at a time; n
   }
 });
 
+test("Trailblazer 2020's Production Master batches its Wiki list only: logs and bolt tips, not arrows, pies or amethyst; a potion with a stackable secondary too", () => {
+  const who = cases({ 0: 2 }, 2); // tier 0, its second relic
+  assert.equal(actions(who.relic, Skill.SMITHING, "smith"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "logs"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "boltTips"), 28);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "arrows"), 1, "no ammunition (Raging Echoes' list)");
+  assert.equal(actions(who.relic, Skill.FLETCHING, "darts"), 1);
+  assert.equal(actions(who.relic, Skill.FLETCHING, "stringing"), 1);
+  assert.equal(actions(who.relic, Skill.COOKING, "pie"), 1);
+  assert.equal(actions(who.relic, Skill.CRAFTING, "amethyst"), 1);
+  const stackable = { ingredients: [{ id: 995 }] }; // coins stand in for a stackable secondary
+  assert.equal(actions(who.relic, Skill.HERBLORE, "mix", stackable), 28, "2020 batches those potions too");
+  const echoes = character("echoes", "league", MASTER, 5);
+  assert.equal(actions(echoes, Skill.FLETCHING, "arrows"), 10, "Raging Echoes keeps its own list");
+  assert.equal(actions(echoes, Skill.HERBLORE, "mix", stackable), 1, "and its stackable-secondary rule");
+});
+
 test("Friendly Forager: the pouch finds a herb on gathering, every 9 ticks, within level + 25 and 30 of each; Check, Fill, Withdraw", () => {
   const who = cases(FORAGER, 5);
   const pouch = I.FORAGERS_POUCH;

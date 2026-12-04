@@ -766,6 +766,8 @@ const PLACE_DEFS: PlaceDef[] = [
   // The cache's walls around the Wiki's point.
   { key: "crafting-guild", names: ["Crafting Guild"], page: "Crafting_Guild", flood: { cap: 400 } },
   { key: "farming-guild", names: ["Farming Guild"], page: "Farming_Guild", flood: { cap: 1500 } },
+  { key: "cooks-guild", names: ["Cooks' Guild"], page: "Cooks'_Guild", wikiPolygon: true },
+  { key: "lumbridge-castle", names: ["Lumbridge Castle"], page: "Lumbridge_Castle", wikiPolygon: true },
   { key: "myths-guild", names: ["Myths' Guild"], page: "Myths'_Guild", flood: { from: [2457, 2848, 0], cap: 800 } },
   { key: "tree-gnome-stronghold", names: ["Tree Gnome Stronghold"], page: "Tree_Gnome_Stronghold", flood: { cap: 12000 } },
   { key: "tree-gnome-village", names: ["Tree Gnome Village"], page: "Tree_Gnome_Village_(location)", flood: { cap: 3000 } },
@@ -1638,7 +1640,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Enter the Crafting Guild", "Visit Ferox Enclave": the player inside a place the server knows
   // the bounds of (where its guild, dungeon or island lies, "in the Kebos Lowlands", says nothing more).
   if ((match = /^(?:Enter|Visit) (.+)$/.exec(name))) {
-    const said = /^(?:Enter|Visit) (.+?)(?: in (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
+    // A trailing " in <Place>" or a compass pointer ("west of Varrock") says where, not which place.
+    const said = /^(?:Enter|Visit) (.+?)(?: (?:in|(?:north|south|east|west) of) (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
     const place = placeNamed(match[1]);
     return place && said && placeNamed(said[1]) === place ? { trigger: { kind: "enter", place } } : {};
   }

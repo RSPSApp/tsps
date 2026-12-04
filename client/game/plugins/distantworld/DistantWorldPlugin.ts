@@ -23,6 +23,7 @@ import type { CosmeticNpc, SceneryFog, ScenerySettings } from "../ScenePresentat
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import { WorkerSearchBackend } from "../shortestpath/pathfinder/WorkerSearchBackend";
 import { getEffectiveNpcType } from "../../../render/webgpu/actors/actorPacking";
+import { getNpcRenderMovementSeqSet } from "../../../rs/config/npctype/NpcType";
 import { clampDistantWorldNumber, DistantWorldConfig, MAX_RENDER_DISTANCE, scalingOptions,
     type DistantWorldConfigKey, type DistantWorldNumberKey } from "./DistantWorldConfig";
 import { DistantWorldState, MAX_DISTANT_SPAWNS, cosmeticActor, distanceTo, idleFrame, selectDistantSpawns,
@@ -450,9 +451,10 @@ export class DistantWorldPlugin extends Plugin {
         };
         const groups = new Map<string, { seqId: number }>();
         const actorPoses = new Map<string, string>();
-        const sequences = new Map([...types].map(([id, type]) => [id, {
-            idle: type.getIdleSeqId(this.client.basTypeLoader), walk: type.getWalkSeqId(this.client.basTypeLoader),
-        }]));
+        const sequences = new Map([...types].map(([id, type]) => {
+            const { idle, walk } = getNpcRenderMovementSeqSet(type, undefined, this.client.basTypeLoader);
+            return [id, { idle, walk }];
+        }));
         for (const spawn of selected) {
             const type = types.get(spawn.typeId);
             if (!type) continue;

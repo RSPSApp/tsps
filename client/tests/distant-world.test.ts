@@ -22,6 +22,8 @@ import { ORBS, ORBS_NOMAP } from "../runelite/api/gameval/InterfaceID";
 import { OrbComponent } from "../game/plugins/orbWidgets";
 import { BLACK_DEMON, GREEN_DRAGON, MAN } from "@runelite/api/gameval/NpcID";
 import { NpcModelLoader } from "../rs/config/npctype/NpcModelLoader";
+import { NpcType } from "../rs/config/npctype/NpcType";
+import { visualSequenceId } from "../common/cache/VisualAssetBundle";
 
 const spawn: DistantSpawn = { key: "1:3300:3200:0", typeId: 1, x: 3300, y: 3200, plane: 0, name: "Guard" };
 const catalog = (extra = {}) => ({ type: "catalog", request: 7, supported: true, viewDistance: 15, spawns: [spawn], links: [], ...extra });
@@ -167,7 +169,7 @@ test("a walk-only approach reaches the spawn without resolving a real NPC", asyn
     assert.equal(f.statuses.at(-1), "Arrived at the known spawn location.");
 });
 
-test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and clears late replies after disable", async () => {
+test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and clears late replies after disable", async (t) => {
     const { DistantWorldPlugin } = await import("../game/plugins/distantworld/DistantWorldPlugin");
     const { ClientPluginManager } = await import("../game/plugins/ClientPluginManager");
     const { PluginInjector, CLIENT_TOKEN } = await import("../runelite/client/plugins/PluginInjector");
@@ -202,7 +204,9 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
     const npcEcs = { getEcsIdForServer: (index: number) => linked && index === 42 ? 0 : undefined, isActive: () => linked, isLinked: () => linked,
         getServerLinkedEcsIds: () => linked ? [0] : [], getWorldViewId: () => -1, getNpcTypeId: () => 1,
         getWorldX: () => 3300 * 128, getWorldY: () => 3200 * 128, getLevel: () => 0 };
-    const type = { id: 1, name: 'Guard', combatLevel: 22, size: 1, getIdleSeqId: () => -1, getWalkSeqId: () => -1, actions: ['Talk-to'] };
+    const type = new NpcType(1, { name: 'distant-world test', game: 'oldschool', revision: 242,
+        environment: 'local', timestamp: '', size: 0 });
+    type.name = 'Guard'; type.combatLevel = 22; type.idleSeqId = 1588; type.walkSeqId = 1589; type.actions[0] = 'Talk-to';
     const client: any = { playerEcs, npcEcs, controlledPlayerServerId: 1, isLoggedIn: () => true,
         clientPlugins,
         npcTypeLoader: { load: () => type }, renderer: { canvas, spawnClickCross, toGLClickXY: () => ({sx:100,sy:95}), stats: { geometryGpuBytes: 0 },
@@ -227,6 +231,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         plugin.onPluginMessage(new PluginMessage('distant-world', catalog({ request })));
         (plugin as any).buildActors(plugin.player(), performance.now());
         assert.equal(plugin.cosmeticNpcs().length, 1);
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.idleSeqId, 'stock previews use the stock idle sequence');
         assert.equal(npcEcs.getServerLinkedEcsIds().length, 0, 'previews never create an entity');
         const standaloneDistance = plugin.scenerySettings()!.drawDistance;
         assert.equal(standaloneDistance, 154);
@@ -263,6 +268,21 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         hd = false; client.renderer.stats.geometryGpuBytes = 0;
         assert.equal(plugin.scenerySettings()!.drawDistance, standaloneDistance);
         hdps = true;
+        type.visualIdleSequenceId = visualSequenceId(9128);
+        type.visualWalkSequenceId = visualSequenceId(9129);
+        (plugin as any).buildActors(plugin.player(), performance.now());
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.visualIdleSequenceId,
+            'a preview animates its native body with the authored idle sequence');
+        const moving = t.mock.method((plugin as any).motion, "advance", () => ({ moving: true }));
+        try {
+            (plugin as any).buildActors(plugin.player(), performance.now());
+            assert.equal(plugin.cosmeticNpcs()[0].seqId, type.visualWalkSequenceId);
+            type.visualIdleSequenceId = undefined; type.visualWalkSequenceId = undefined;
+            (plugin as any).buildActors(plugin.player(), performance.now());
+            assert.equal(plugin.cosmeticNpcs()[0].seqId, type.walkSeqId);
+        } finally { moving.mock.restore(); }
+        (plugin as any).buildActors(plugin.player(), performance.now());
+        assert.equal(plugin.cosmeticNpcs()[0].seqId, type.idleSeqId);
         assert.equal(clientPlugins.scenerySettings()?.drawDistance, standaloneDistance,
             "Distant World takes precedence over the HDPS fallback distance");
         assert.equal(clientPlugins.scenerySettings()?.fogHeight, 16, "Distant World retains its fog height with HDPS on");

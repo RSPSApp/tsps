@@ -5,10 +5,12 @@ import { getTileRenderFlagAt, TILE_FLAG_BRIDGE } from "../../game/scene/TileRend
 import { mat4, vec3 } from "gl-matrix";
 
 import { clamp } from "../../common/utils/MathUtil";
-import { getClientCycle } from "../../network/ServerConnection";
+import { getClientCycleFloat } from "../../network/ServerConnection";
+import { easeFollowFocal } from "../FollowFocal";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
 import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP, ProjectionType } from "../../game/Camera";
-import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { playerFootprint } from "../../game/scene/ActorFootprint";
 import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import { LoadingRequirement } from "../../game/state/LoadingTracker";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
@@ -149,55 +151,20 @@ export function updateFollowCamera(
     renderer.playerPosUni[0] = playerX;
     renderer.playerPosUni[1] = playerZ;
     const basePlane = cameraTarget ? cameraTarget.level : playerEcs.getLevel(playerEcsIndex) | 0;
-    const playerHeightSample = sampleActorHeightForWorldTile(
+    // The height the player is drawn at: the highest ground under its footprint.
+    const playerHeightSample = sampleActorStandingHeightForWorldTile(
         renderer.mapManager,
         playerX,
         playerZ,
         basePlane,
-        BridgePlaneStrategy.RENDER,
+        cameraTarget ? 0 : playerFootprint(playerEcs, playerEcsIndex),
     );
     // Login must finish while a cutscene owns the camera, too.
     markMapDataLoaded(renderer, playerHeightSample.valid);
     // Scripted camera moves (and free cameras) turn following off, as in WebGL's frame loop.
     if (!osrsClient.followPlayerCamera) return;
 
-    const clientCycle = getClientCycle() | 0;
-    const targetSubX = px;
-    const targetSubZ = py;
-
-    let smoothingCycles = 0;
-    if (!renderer.followCamFocalInitialized || renderer.followCamFocalLastClientCycle < 0) {
-        renderer.followCamFocalXSub = targetSubX;
-        renderer.followCamFocalZSub = targetSubZ;
-        renderer.followCamFocalLastClientCycle = clientCycle;
-        renderer.followCamFocalInitialized = true;
-    } else {
-        const cyclesElapsed = (clientCycle - renderer.followCamFocalLastClientCycle) | 0;
-        if (cyclesElapsed < 0 || cyclesElapsed > 32) {
-            renderer.followCamFocalXSub = targetSubX;
-            renderer.followCamFocalZSub = targetSubZ;
-            renderer.followCamFocalLastClientCycle = clientCycle;
-            smoothingCycles = 1;
-        } else if (cyclesElapsed > 0) {
-            smoothingCycles = cyclesElapsed;
-            for (let i = 0; i < cyclesElapsed; i++) {
-                const dxFocal = targetSubX - renderer.followCamFocalXSub;
-                const dzFocal = targetSubZ - renderer.followCamFocalZSub;
-                if (dxFocal < -500 || dxFocal > 500 || dzFocal < -500 || dzFocal > 500) {
-                    renderer.followCamFocalXSub = targetSubX;
-                    renderer.followCamFocalZSub = targetSubZ;
-                } else {
-                    if (dxFocal !== 0) {
-                        renderer.followCamFocalXSub += (dxFocal / 16) | 0;
-                    }
-                    if (dzFocal !== 0) {
-                        renderer.followCamFocalZSub += (dzFocal / 16) | 0;
-                    }
-                }
-            }
-            renderer.followCamFocalLastClientCycle = clientCycle;
-        }
-    }
+    const smoothingCycles = easeFollowFocal(renderer, px, py, getClientCycleFloat());
 
     updateTerrainPitchPressure(renderer, basePlane, worldViewId >= 0, smoothingCycles);
 

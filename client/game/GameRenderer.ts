@@ -3,6 +3,8 @@ import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnK
 import { Schema } from "leva/dist/declarations/src/types";
 
 import { Renderer } from "./render/Renderer";
+import { clientCycleFraction } from "./ecs/RenderGlide";
+import { getClientCycleFloat } from "../network/ServerConnection";
 import { SceneBuilder } from "../rs/scene/SceneBuilder";
 import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { clamp } from "../common/utils/MathUtil";
@@ -878,6 +880,22 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     clearInstance(): void {}
 
     abstract getProjectileManager(): IProjectileManager | undefined;
+
+    /**
+     * Actors are drawn where they are this far into the current client cycle, as the native
+     * client moves them every frame; everything read during the frame (models, overheads,
+     * the follow camera) agrees. Outside the frame the positions are the cycle's again.
+     */
+    protected override onRenderStart(): void {
+        const fraction = clientCycleFraction(getClientCycleFloat());
+        this.osrsClient.playerEcs.setRenderFraction(fraction);
+        this.osrsClient.npcEcs.setRenderFraction(fraction);
+    }
+
+    protected override onRenderEnd(): void {
+        this.osrsClient.playerEcs.setRenderFraction(1);
+        this.osrsClient.npcEcs.setRenderFraction(1);
+    }
 
     override onFrameEnd(): void {
         super.onFrameEnd();

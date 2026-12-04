@@ -646,6 +646,31 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  // Awakened bosses: the Combat Achievement their awakened win awards (so it backfills at login).
+  assert.deepEqual(overlay["4"]["defeat-awakened-leviathan"], { kind: "ca-complete", task: "Leviathan Sleeper" });
+  assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });
+  assert.deepEqual(overlay["4"]["obtain-a-pufferfish-from-drift-net-fishing"], { kind: "obtain", items: ["Pufferfish"], source: "drift-net", count: 1 });
+  // Trailblazer League (2020): every clue tier's casket, on the Reward Casket event Leagues IV uses.
+  assert.deepEqual(overlay["2"]["complete-a-master-clue-scroll"], { kind: "clue", tier: "master", count: 1 });
+  assert.deepEqual(overlay["2"]["complete-an-easy-clue-scroll"].tier, "easy");
+  // Trailblazer League (2020): the timed runs, on the Gauntlet's and the bosses' own timed events ("or less" is inclusive).
+  assert.deepEqual(overlay["2"]["complete-the-gauntlet-in-8-00"], { kind: "deed", event: "gauntlet:timed", where: { corrupted: false }, atMost: { ticks: 800 }, count: 1 });
+  assert.deepEqual(overlay["2"]["complete-the-corrupted-gauntlet-in-8-30"].atMost, { ticks: 850 });
+  assert.deepEqual(overlay["2"]["defeat-zulrah-in-1-30"], { kind: "deed", event: "boss:timed", where: { boss: "Zulrah" }, atMost: { ticks: 150 }, count: 1 });
+  assert.deepEqual(overlay["2"]["defeat-vorkath-in-1-00"].atMost, { ticks: 100 });
+  for (const [id, place] of [["pray-at-the-southern-chaos-temple", "southern-chaos-temple"], ["pray-at-the-western-chaos-temple", "western-chaos-temple"]]) {
+    assert.deepEqual(overlay["4"][id], { kind: "deed", event: "altars:prayed-at", place, count: 1 });
+    assert.ok(catalog.places[place].rects.length, place);
+  }
+  assert.deepEqual(overlay["4"]["have-zahur-make-1-000-unfinished-potions"], { kind: "deed", event: "zahur:unfinished-made", sum: "amount", count: 1000 });
+  assert.deepEqual(overlay["4"]["cast-full-sinister-offering"], { kind: "deed", event: "arceuus:offering-cast", where: { spell: "sinister" }, atLeast: { offered: 3 }, count: 1 });
+  // Rsprox: Beginner log rec 1862 t8068; the Frozen Door and the Hard Mode raid have no award line (Wiki).
+  assert.deepEqual(overlay["4"]["buy-something-from-trader-crewmembers"], { kind: "deed", event: "shop:purchase", where: { shopName: "Trader Stan's Trading Post" }, count: 1 }, "rsprox rec 75 t13942");
+  assert.deepEqual(overlay["4"]["visit-death-s-domain"], { kind: "deed", event: "deaths-office:entered", count: 1 }, "rsprox rec 1718 t581");
+  assert.deepEqual(overlay["4"]["the-frozen-door"], { kind: "quest", name: "The Frozen Door" });
+  assert.deepEqual(overlay["4"]["defeat-the-theatre-of-blood-hardmode"], { kind: "tob", modes: ["hard"], count: 1 });
+  assert.deepEqual(overlay["4"]["defeat-the-theatre-of-blood-hardmode-50-times"], { kind: "tob", modes: ["hard"], count: 50 });
+  assert.deepEqual(overlay["4"]["fill-every-beginner-clue-collection-log-slot"], { kind: "collection-log", category: "Beginner Treasure Trails", count: 16 }, "the category's 16 slots in the cache");
   // Trailblazer League (2020), siblings of other leagues' tasks and the timed runs (Wiki task rows; no Leagues II recording).
   assert.deepEqual(overlay["2"]["complete-the-fight-caves-in-35-00"], { kind: "deed", event: "fight-caves:completed", atMost: { seconds: 2100 }, count: 1 });
   assert.deepEqual(overlay["2"]["complete-the-inferno-in-75-00"].atMost, { seconds: 4500 });
@@ -1296,4 +1321,10 @@ test("a credited solo trigger counts the encounter's report, not the death-blow 
   const { conditionalKill } = require("../plugins/modes/leaguetasks/Triggers.LeagueTasks")._test;
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Royal Titans"], count: 1, credited: true, solo: true }), false);
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Callisto"], count: 1, solo: true }), true, "a death's solo stays a blow condition");
+});
+
+test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
+  assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });

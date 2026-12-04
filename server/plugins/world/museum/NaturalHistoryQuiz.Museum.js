@@ -213,7 +213,6 @@ function answer(player, choice) {
   }
   // The museum's award sends the Kudos message and sound 3653, as for every Kudos.
   api.emitCustomEvent(AWARD_KUDOS_EVENT, { player, amount: KUDOS_PER_CASE, source: `natural-history:${entry.varbit}` });
-  api.emitCustomEvent("museum:natural-history-quiz", { player, varbit: entry.varbit });
   orlandoSays(player, VARIANT.CASE_DONE, () => sender.sendInterfaceRemoval());
   return true;
 }
@@ -252,6 +251,8 @@ function giveReward(player) {
   writeState(player, { rewarded: true, xpPending: true });
   player.getPacketSender().sendVarbit(ids.rewardVarbit, 1);
   player.sendMessage(REWARD_MESSAGE);
+  // Leagues' "Complete the Natural History Quiz": Orlando's hand-in, once per character (rsprox rec 1723 t14663).
+  api.emitCustomEvent("museum:natural-history-quiz", { player });
   core.TaskManager.submit(rewardXpTask(player));
 }
 

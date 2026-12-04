@@ -209,8 +209,6 @@ test("Orlando's \"Sure thing.\" starts the quiz", () => {
 
 test("questions, answers and progress follow the capture", () => {
   const world = makeWorld();
-  const finished = [];
-  world.api.onCustomEvent("museum:natural-history-quiz", (event) => finished.push(event.varbit));
   const player = makePlayer({ [STATE]: { agreed: true } });
   const lizard = QUIZ.cases.find((entry) => entry.plaque === "vm_plaque_lizard");
   const varbit = CacheDefinitions.getVarbitId(lizard.varbit);
@@ -241,7 +239,6 @@ test("questions, answers and progress follow the capture", () => {
   assert.equal(player.varbit(varbit), 3);
   assert.equal(player.attrs.get(KUDOS), 2);
   assert.deepEqual(player.sounds, [3648, 3648, 3648, 3653]);
-  assert.deepEqual(finished, [lizard.varbit], "a finished case tells Leagues (once, with its varbit)");
   // Spam, as rsprox 227/01723.txt:300257.
   assert.ok(player.spam.includes("You have earned Kudos with the Museum!"));
   assert.ok(!player.messages.includes("You have earned Kudos with the Museum!"));
@@ -282,12 +279,15 @@ test("only the captured quiz model components get native rotate speed", () => {
 
 test("all 14 cases, then Orlando's reward once", () => {
   const world = makeWorld();
+  const finished = [];
+  world.api.onCustomEvent("museum:natural-history-quiz", () => finished.push(1));
   const player = makePlayer();
   talkToOrlando(world, player, "Sure thing.");
   for (const entry of QUIZ.cases) finishCase(world, player, entry);
   assert.equal(player.attrs.get(KUDOS), 28);
   // 14 two-bit cases full, as the capture's vm_nathis_display_alldone 2^28 - 1.
   assert.equal(player.varbit(ids.alldone), 2 ** 28 - 1);
+  assert.equal(finished.length, 0, "no case tells Leagues");
 
   player.texts.length = 0;
   talkToOrlando(world, player);
@@ -295,6 +295,7 @@ test("all 14 cases, then Orlando's reward once", () => {
   // The whole hand-in plays: a level-up pop-up mid-chat would have cut it off.
   assert.equal(player.texts.at(-1), "Goodbye.");
   assert.equal(player.varbit(ids.rewarded), 1);
+  assert.equal(finished.length, 1, "the hand-in tells Leagues");
   assert.ok(player.messages.includes("You have gained 1000xp in Slayer and Hunter."));
   // The XP lands on the next tick, once the chat is closed.
   assert.equal(player.experience.size, 0);
@@ -306,6 +307,7 @@ test("all 14 cases, then Orlando's reward once", () => {
   talkToOrlando(world, player);
   assert.deepEqual(player.texts, ["Thanks for all your help, mate. Hope you enjoy the museum!"]);
   assert.deepEqual(Object.fromEntries(player.experience), { Slayer: 1000, Hunter: 1000 });
+  assert.equal(finished.length, 1, "not again on a second talk");
 });
 
 test("XP still owed from a hand-in cut short arrives on the next login", () => {

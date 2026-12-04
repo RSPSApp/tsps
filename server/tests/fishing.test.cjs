@@ -631,11 +631,14 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
   const npcs = new Map();
   const tasks = [];
   const handlers = new Map();
+  // Only fire() calls these: the fishing loop's own emits still go to `emitCustomEvent`.
+  const listeners = new Map();
   const api = new Proxy({
     core,
     getTaskManager: () => ({ submit: (task) => tasks.push(task) }),
     getWorld: () => ({ getNpcs: () => npcs }),
     onNpcInteraction: (name, actions) => handlers.set(name, actions),
+    onCustomEvent: (name, handler) => listeners.set(name, [...(listeners.get(name) ?? []), handler]),
     emitCustomEvent,
   }, { get: (target, name) => target[name] ?? (() => {}) });
   Fishing.register(api);
@@ -703,8 +706,9 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
     return handlers.get("Fishing spot")[option]?.(event);
   }
   const ticks = (count) => { for (let i = 0; i < count; i++) task.execute(); };
+  const fire = (name, event) => { for (const handler of listeners.get(name) ?? []) handler(event); };
   ticks(1);
-  return { core, Fishing, fisher, amount, spot, start, ticks };
+  return { core, Fishing, fisher, amount, spot, start, ticks, fire };
 }
 
 /** Runs `body` with Math.random fixed, restoring it after. */
@@ -781,6 +785,97 @@ test("fishing spots roll on the Wiki's tick lengths after the captured first rol
   }
   assert.equal(Fishing.pikeInterval(() => 0.1), 6, "pike: 6 ticks one time in 5");
   assert.equal(Fishing.pikeInterval(() => 0.5), 5);
+});
+
+test("the skilling timer carries over a re-click: the next catch keeps the rod's 5-tick beat (rsprox 105518)", async () => {
+  const { core, fisher, amount, spot, start, ticks, fire } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 100]] });
+    const caught = () => amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON);
+    const pool = spot(N.ROD_FISHING_SPOT_10, 30);
+    start(p, pool, "Lure");
+    ticks(4);
+    assert.equal(caught(), 1, "timer clear: the captured first roll, 4 after the start line");
+
+    // Clicked again 4 ticks after the catch (recording 105518 t9367): the catch comes the tick after the click, 5
+    // after the last, not the clear timer's 4 after the click.
+    ticks(4);
+    start(p, pool, "Lure");
+    assert.equal(caught(), 1);
+    ticks(1);
+    assert.equal(caught(), 2, "on the old beat");
+
+    // Clicking on every tick never rolls sooner.
+    for (let tick = 0; tick < 10; tick++) {
+      start(p, pool, "Lure");
+      ticks(1);
+      assert.equal(caught(), 2 + Math.floor((tick + 1) / 5), `tick ${tick + 1} after the catch`);
+    }
+
+    // A session that stopped, clicked again on the old timer's last tick, catches the tick after: a spot must be
+    // interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing). Another spot keeps
+    // the timer too.
+    fire("player:interaction-cleared", { player: p });
+    ticks(5);
+    assert.equal(caught(), 4, "no session, no roll");
+    start(p, spot(N.ROD_FISHING_SPOT_10, 31), "Lure");
+    assert.equal(caught(), 4, "never on the click's own tick");
+    ticks(1);
+    assert.equal(caught(), 5, "the tick after the click, not the clear timer's 4");
+    const castLine = p.messages.lastIndexOf("You cast out your line...<br>You attempt to catch a fish.");
+    assert.ok(castLine >= 0 && castLine < p.messages.findLastIndex((m) => /^You catch /.test(m)), "the start line, then the catch");
+
+    // Once the timer has run out a click is a fresh start.
+    fire("player:interaction-cleared", { player: p });
+    ticks(6);
+    start(p, pool, "Lure");
+    ticks(3);
+    assert.equal(caught(), 5);
+    ticks(1);
+    assert.equal(caught(), 6, "the clear timer's 4");
+  });
+});
+
+test("tick manipulation: a skilling delay on the tick of a catch makes 3-tick fishing (Wiki Tick manipulation)", async () => {
+  const { core, fisher, amount, spot, start, ticks, fire } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 100]] });
+    const caught = () => amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON);
+    const pool = spot(N.ROD_FISHING_SPOT_10, 32);
+    const delay = () => fire("skills:delay", { player: p, ticks: 3 });
+    start(p, pool, "Lure");
+    ticks(4);
+    assert.equal(caught(), 1);
+    // Herb and tar (or a knife on teak logs) on the catch's tick, then the spot again.
+    for (let catches = 2; catches <= 4; catches++) {
+      delay();
+      start(p, pool, "Lure");
+      ticks(2);
+      assert.equal(caught(), catches - 1, "the delay has not run out");
+      ticks(1);
+      assert.equal(caught(), catches, "a catch every 3 ticks, not the rod's 5");
+    }
+    // A delay already running is not extended.
+    delay();
+    ticks(1);
+    delay();
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 4);
+    ticks(1);
+    assert.equal(caught(), 5, "the first delay's 3 ticks");
+    // Used partway through the rod's interval a delay does nothing: the timer is still positive (Wiki: it is set "if
+    // the timer is not positive"), so a mistimed one costs no ticks.
+    ticks(3);
+    delay();
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 5);
+    ticks(1);
+    assert.equal(caught(), 6, "the rod's 5-tick beat, not 3 after the delay");
+  });
 });
 
 test("a one-step walk stops fishing even after the route has drained", async () => {
@@ -1449,7 +1544,9 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
     assert.ok(option > 0, `cache exposes ${action}`);
     assert.equal(PM.emitNpcInteraction({player, npc, npcId: npc.getId(), definition: npcDefinition,
       clickType: option, handled: false}), true);
-    for (let i = 0; i < ticks; i++) World.process();
+    // `ticks` is the first roll with the timer clear; a click straight after the last catch waits out the timer
+    // that catch left (docs/fishing.md), so run to the one roll.
+    for (let i = 0; i < ticks + 6 && catchCount === 0; i++) World.process();
     return {catchCount, clueCount, radaCount, xp: skills.getExperience(Skill.FISHING) - beforeXp,
       feathers: beforeBait - inventory.getAmount(baitId),
       fish: inventory.getAmount(fishId) - beforeFish};
@@ -2061,10 +2158,11 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       Date.now = originalNow;
       assert.equal(net.count, 10, "the real task fills the net with passive catches");
       inventory.resetItems();
-      let randomCalls = 0, policyQueries = 0;
+      let randomCalls = 0, policyQueries = 0, caughtPufferfish = 0;
       const emit = PM.emitCustomEvent;
       PM.emitCustomEvent = function (name, payload) {
         if (name === "treasure-trails:vessel-chance" && payload.player === player && payload.vessel === "bottle") policyQueries++;
+        if (name === "drift-net:caught" && payload.player === player && payload.itemId === I.PUFFERFISH) caughtPufferfish += payload.amount;
         return emit.apply(this, arguments);
       };
       const draws = Array.from({length: 10}, () => [0.5, 0]).flat();
@@ -2090,6 +2188,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 1 : 0);
       assert.equal(inventory.getAmount(I.OYSTER), enabled ? 0 : 10, "the opted-out clue branch falls back to fish");
       assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 9 : 0, "repeated clue wins become pufferfish");
+      assert.equal(caughtPufferfish, enabled ? 9 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
       assert.equal(DriftNets.state(player).nets[anchorId], undefined, "the real take action completes");
     } finally {
       Date.now = originalNow;

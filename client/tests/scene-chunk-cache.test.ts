@@ -254,6 +254,11 @@ test("chunk reuse tracks the compact and native vertex layouts", () => {
     assert.equal(native.result.vertexBuf.stride, 20);
     assert.ok(native.chunks > 0, "native geometry must repack compact chunks");
     assert.equal(countPacking(() => byChunk(cache, scene, 1, true)).chunks, 0);
+    const cutaway = countPacking(() => byChunk(cache, scene, 1, true, true));
+    assert.equal(cutaway.result.vertexBuf.stride, 20);
+    assert.ok(cutaway.chunks > 0, "native tile-split geometry cannot reuse ordinary native chunks");
+    assert.ok(cutaway.result.drawCommands.some(command => cutaway.result.createDrawRange(command).roofTile));
+    assert.equal(countPacking(() => byChunk(cache, scene, 1, true, true)).chunks, 0);
     const restored = countPacking(() => byChunk(cache, scene));
     assert.ok(restored.chunks > 0, "compact geometry must repack native chunks");
     assert.deepEqual(canonical(restored.result), canonical(compact));

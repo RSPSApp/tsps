@@ -2,6 +2,7 @@ import "./browser-self";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GameState } from "../game/login/GameState";
+import { RoofCutaway } from "../render/RoofCutaway";
 import { TILE_FLAG_UNDER_ROOF } from "../game/scene/TileRenderFlags";
 import type { WebGLOsrsRendererHost } from "../render/render/hostInterface";
 import { computeWebGPURoofPlaneLimit } from "../render/webgpu/frameConfig";
@@ -17,11 +18,13 @@ test("authored login cameras keep upper floors on both renderers", async () => {
     const client = {
         gameState: GameState.LOGIN_SCREEN, scenePreviewEnabled: false, loadedCache: {}, roofsHidden: true,
         loginState: { presentation: { liveScene: true } }, followPlayerCamera: true,
+        isLoggedIn: () => client.gameState === GameState.LOGGED_IN,
+        clientPlugins: { roofCutaway: () => undefined },
         camera: { getPosX: () => point.x, getPosZ: () => point.y, getScenePitchAngle: () => 128 },
         getCameraTargetPosition: () => undefined, playerEcs: { size: () => 0 },
     };
     const gl = {
-        osrsClient: client, mapManager, maxLevel: 3,
+        osrsClient: client, mapManager, maxLevel: 3, roofCutaway: new RoofCutaway(),
         getCameraTileXY: () => point, getPlayerTileXY: () => point, getRoofTargetTile: () => point,
         getPlayerBasePlane: () => 0, getCameraPitchRs: () => 128, getControlledPlayerWorldViewId: () => -1,
     } as unknown as WebGLOsrsRendererHost;

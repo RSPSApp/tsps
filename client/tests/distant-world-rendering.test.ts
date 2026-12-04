@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./register-render-assets";
 import { ActorDataWriter } from "../render/webgpu/actors/actorPacking";
+import { ACTOR_VERTEX_STRIDE } from "../render/buffer/ActorNormals";
 import { MapManager } from "../game/MapManager";
 import { ClientState } from "../game/ClientState";
 import { sceneryBuildOptions, syncSceneryDetail } from "../render/SceneryPolicy";
@@ -122,7 +123,7 @@ test("cosmetic outlines follow the keyed actor's current pose, rotation, bridge 
 
 test("WebGPU cosmetic draws use ordinary NPC pipelines and zero interaction ids without reading ECS", () => {
     const host: any = Object.create(WebGPUActors.prototype);
-    const geometry = { key: 'pose', opaqueVertices: new Uint8Array(20), opaqueIndices: new Int32Array([0, 1, 2]), alphaVertices: new Uint8Array(0), alphaIndices: new Int32Array(0) };
+    const geometry = { key: 'pose', stride: ACTOR_VERTEX_STRIDE, opaqueVertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), opaqueIndices: new Int32Array([0, 1, 2]), alphaVertices: new Uint8Array(0), alphaIndices: new Int32Array(0) };
     host.renderer = { osrsClient: { npcEcs: rejectEcs } }; host.writer = new ActorDataWriter();
     host.asyncNpcPoses = { get: () => geometry };
     host.geometry = { getOrCreate: (_key: string, vertices: Uint8Array) => vertices.length ? { vertices } : null };
@@ -154,14 +155,15 @@ test("WebGPU cosmetic animation reuses labelled resident geometry and shared pos
     const host: any = Object.create(WebGPUActors.prototype);
     const labels = new Uint8Array([0, 0, 0, 0]);
     const posed = { key: 'resident-body', poseKey: 'shared-walk', matrices: new Float32Array(12),
-        opaqueVertices: new Uint8Array(20), opaqueIndices: new Int32Array([0, 1, 2]), opaqueLabels: labels,
+        stride: ACTOR_VERTEX_STRIDE, opaqueVertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), opaqueIndices: new Int32Array([0, 1, 2]), opaqueLabels: labels,
         alphaVertices: new Uint8Array(0), alphaIndices: new Int32Array(0) };
     let uniforms: any[], uploadedLabels: unknown;
     host.renderer = { osrsClient: { npcEcs: rejectEcs } }; host.writer = new ActorDataWriter();
     host.npcPose = { resolve: () => posed }; host.poseRowFor = () => 7;
     host.asyncNpcPoses = { get() { throw new Error('resident poses must not rebuild CPU meshes'); } };
-    host.geometry = { getOrCreate: (_key: string, vertices: Uint8Array, _indices: unknown, inputLabels: unknown) => {
+    host.geometry = { getOrCreate: (_key: string, vertices: Uint8Array, _indices: unknown, stride: number, inputLabels: unknown) => {
         if (!vertices.length) return null;
+        assert.equal(stride, ACTOR_VERTEX_STRIDE);
         uploadedLabels = inputLabels; return { vertices };
     } };
     host.pipelines = new Map([['npc', [{}, {}]]]); host.actorEntry = (...args: any[]) => { uniforms = args; return 0; };
@@ -174,7 +176,7 @@ test("WebGPU cosmetic animation reuses labelled resident geometry and shared pos
 
 test("500 identical distant NPCs upload map uniforms once and draw as one instance batch", () => {
     const host: any = Object.create(WebGPUActors.prototype);
-    const mesh = { key: 'shared', opaqueVertices: new Uint8Array(20), opaqueIndices: new Int32Array([0, 1, 2]),
+    const mesh = { key: 'shared', stride: ACTOR_VERTEX_STRIDE, opaqueVertices: new Uint8Array(3 * ACTOR_VERTEX_STRIDE), opaqueIndices: new Int32Array([0, 1, 2]),
         alphaVertices: new Uint8Array(0), alphaIndices: new Int32Array(0) };
     const gpu = { vertices: {}, indices: {}, indexCount: 3 }, pipeline = {};
     let entries = 0, flushes = 0;

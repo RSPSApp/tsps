@@ -101,6 +101,12 @@ test("warm complete square builds preserve every geometry byte and scene metadat
         assert.ok(cutawayRanges.some(range => !!range.roofTile));
     }
     console.log(`Lumbridge draw ranges (terrain / loc / loc LOD): stock=${stock.drawRanges.length}/${stock.loc.drawRanges.length}/${stock.loc.drawRangesLod.length}, immersive=${cutaway.drawRanges.length}/${cutaway.loc.drawRanges.length}/${cutaway.loc.drawRangesLod.length}`);
+    const hdCutaway = (await loader.load(state, { ...input, hdMaterials: true, roofCutawayGeometry: true }, immediate)).data!;
+    assert.equal(hdCutaway.vertexStride, 16);
+    assert.equal(hdCutaway.loc.vertexStride, 16);
+    assert.ok(hdCutaway.drawRanges.some(range => !!range.roofTile));
+    assert.ok(hdCutaway.loc.drawRanges.some(range => !!range.roofTile));
+    assert.ok(hdCutaway.groundMaterials?.length);
     const far = await loader.load(state, { ...input, farOnly: true, roofCutawayGeometry: true }, immediate);
     const hdFar = await loader.load(state, { ...input, farOnly: true, hdMaterials: true }, immediate);
     assert.equal(far.data?.vertexStride, 12);

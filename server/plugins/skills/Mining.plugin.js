@@ -362,13 +362,10 @@ let activeSessions;
 const ACTIVE_MINERS = new Set();
 // The tick each player's skilling timer next allows a roll.
 const ROLL_READY_TICKS = new Map();
-<<<<<<< HEAD
 /** player -> consecutive successful rolls of the rock being mined ("mining:streak"). */
 const ROLL_STREAKS = new Map();
-=======
 // The tick a skilling delay ("skills:delay", a knife on teak logs) set that timer to, while it is the delay's.
 const DELAYED_TICKS = new Map();
->>>>>>> upstream/main
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the

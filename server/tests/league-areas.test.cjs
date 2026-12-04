@@ -172,7 +172,8 @@ test("a new league character starts with Misthalin and Karamja; a main character
 });
 
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {
-  for (const type of [1, 2, 3]) {
+  // Leagues II (type 2) has area rules since its map was added (docs/plans/leagues-ii.md, step 7).
+  for (const type of [1, 3]) {
     for (const savedAreas of [null, [MISTHALIN, KARAMJA, ASGARNIA]]) {
       const name = `no-areas-${type}-${savedAreas ? "saved" : "new"}`;
       const player = character(name, "league", { login: false });

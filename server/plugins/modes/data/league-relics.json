@@ -137,11 +137,11 @@
     "drainingStrikes": {"league": 2, "key": "draining-strikes", "accuracyMultiplier": 1.1, "damageMultiplier": 1.1, "restoreChance": 0.5, "restoreFraction": 0.1},
     "explodingAttacks": {"league": 2, "key": "exploding-attacks", "targets": 5, "radius": 1},
     "weaponSpecialist": {"league": 2, "key": "weapon-specialist", "maxCost": 20, "regenPercent": 30},
-    "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combat": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC"]},
-    "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10},
-    "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "damageMultiplier": 1.1, "saveChance": 0.9},
+    "skillingProdigy": {"league": 2, "key": "skilling-prodigy", "levelBoost": 12, "combatSkills": ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC", "SAILING"]},
+    "treasureSeeker2020": {"league": 2, "key": "treasure-seeker", "clueOneIn": 20, "vesselMultiplier": 10, "implingJars": false, "maxCasketRolls": false, "_perks": "Wiki, Treasure Seeker (Trailblazer League 2020): NPC drops, clue vessels, scroll boxes and the fewest steps only; the impling-jar clue chance and maximum casket rolls are Reloaded's"},
+    "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "pvpAccuracyMultiplier": 1.5, "damageMultiplier": 1.1, "saveChance": 0.9, "unsaved": ["CHINCHOMPA", "RED_CHINCHOMPA", "CHINCHOMPA_2", "RED_CHINCHOMPA_2", "BLACK_CHINCHOMPA"], "_unsaved": "Wiki: 90% of ammunition is saved when using ranged weapons, excluding chinchompas"},
     "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25},
-    "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
+    "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
     "soulStealer": { "league": 4, "key": "soul-stealer", "minimumHitFraction": 0.1, "restoreChance": 0.5, "restoreFraction": 0.1 },
@@ -200,7 +200,12 @@
         "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "amethyst", "glassblowing", "spinning"]
       },
-      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 }
+      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
+      "_leagueBatch": "Trailblazer 2020's Production Master (Wiki, Production Master (Trailblazer League 2020)) batches only smelting, smithing and cannonballs, fletching logs and cutting bolt tips, cleaning herbs and making potions (a stackable secondary too), cooking food and making wine, and crafting leather, uncut gems, glass, jewellery, pottery, battlestaves and spinning: no ammunition, stringing, pies or amethyst.",
+      "leagueBatch": { "2": { "mixStackable": true, "batch": {
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+        "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
+      }, "capped": {} } }
     },
     "friendlyForager": {
       "league": [5, 6], "key": "friendly-forager", "tool": "FORAGERS_POUCH", "toolName": "Forager's pouch",
@@ -263,7 +268,7 @@
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
     "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
-      "completes": ["Tree Gnome Village"], "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts)" },
+      "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
     "globetrotter": { "league": 4, "key": "globetrotter", "toolName": "Globetrotter pendant" },
     "bankersNote": { "league": [4, 5], "key": "bankers-note", "toolName": "Banker's note" },
     "clueCompass": { "league": 5, "key": "clue-compass", "toolName": "Clue compass" },

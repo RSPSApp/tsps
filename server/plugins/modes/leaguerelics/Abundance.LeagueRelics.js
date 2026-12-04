@@ -16,12 +16,11 @@
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");
+const attachLevelBoost = require("./LevelBoost.LeagueRelics");
 
 let core;
 let effect;
-let combat;
 
-/** The levels the boost already added to each non-combat skill's current level, saved with those levels. */
 const APPLIED_ATTRIBUTE = "league:abundance-boost-applied";
 
 /** Players whose extra experience is being added, so it brings no extra of its own. */
@@ -31,43 +30,6 @@ const owed = new WeakMap();
 
 function active(player) {
   return Common.effectActive(player, effect);
-}
-
-function nonCombat(skill) {
-  if (!combat) combat = new Set(effect.combatSkills.map((name) => core.Skill[name]));
-  return !combat.has(skill);
-}
-
-/** The level a non-combat skill rests at while the relic is active: base plus the boost. */
-function restingLevel(player, skill, level) {
-  if (!nonCombat(skill) || !active(player)) return level;
-  return level + effect.levelBoost;
-}
-
-/**
- * Each non-combat skill's current level moved by what the boost changed since it was last applied.
- * A rise adds it; a fall takes it back only down to the new resting level (a drained level stays
- * drained), as the Defence pact's boost does.
- */
-function applyBoost(player) {
-  if (!player?.isPlayer?.()) return;
-  const boost = active(player) ? effect.levelBoost : 0;
-  const applied = Number(player.getAttribute(APPLIED_ATTRIBUTE)) || 0;
-  if (boost === applied) return;
-  const skills = player.getSkillManager();
-  const delta = boost - applied;
-  player.setAttribute(APPLIED_ATTRIBUTE, boost);
-  for (const skill of core.Skill.values()) {
-    if (!nonCombat(skill)) continue;
-    const current = skills.getCurrentLevel(skill);
-    const next = delta > 0 ? current + delta : Math.max(current + delta, Math.min(current, skills.getMaxLevel(skill) + boost));
-    if (next !== current) skills.setCurrentLevel(skill, Math.max(1, next), true);
-  }
-}
-
-/** `league:login`, `league:relic-unlocked` and `league:relics-reset`: the boost as the relic now stands. */
-function refresh({ player }) {
-  applyBoost(player);
 }
 
 /** The coins: the inventory while the toggle says so and it has room, else the bank, else the inventory's room. */
@@ -102,10 +64,6 @@ function gained({ player, skill, experience }) {
 module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.abundance;
-  api.persistAttribute(APPLIED_ATTRIBUTE, 0);
-  api.registerRestingLevelModifier(restingLevel);
-  api.onCustomEvent("league:login", refresh);
-  api.onCustomEvent("league:relic-unlocked", refresh);
-  api.onCustomEvent("league:relics-reset", refresh);
+  attachLevelBoost(api, effect, APPLIED_ATTRIBUTE);
   api.onCustomEvent("skills:experience-gained", gained);
 };

@@ -86,7 +86,7 @@ export class ClueScrollPlugin extends Plugin {
         name: "Clue Scroll",
         description: "Show answers to clue scroll riddles, anagrams, ciphers, and cryptic clues",
         tags: ["arrow", "hints", "world", "map", "coordinates", "emotes"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "cluescrollplugin",
     };
 

@@ -1,8 +1,35 @@
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { findDropTarget } from "../../../widgets/menu/utils";
-import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
+import { type WidgetInputControllerDeps, type WidgetInputFrame, cyclesSince } from "./widgetInputTypes";
 import { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
+
+/**
+ * Where a dragged widget's top-left corner goes for a cursor position: the cursor less the
+ * offset it was picked up at, held inside the drag parent. Canvas pixels.
+ */
+export function clampDragTarget(
+    targetX: number,
+    targetY: number,
+    widget: { width?: number; height?: number },
+    parent: { width?: number; height?: number },
+    parentAbsX: number,
+    parentAbsY: number,
+    renderScaleX: number,
+    renderScaleY: number,
+): { x: number; y: number } {
+    const widgetW = (widget.width ?? 0) * renderScaleX;
+    const widgetH = (widget.height ?? 0) * renderScaleY;
+    const parentW = (parent.width ?? 0) * renderScaleX;
+    const parentH = (parent.height ?? 0) * renderScaleY;
+    let x = targetX;
+    let y = targetY;
+    if (x < parentAbsX) x = parentAbsX;
+    if (x + widgetW > parentAbsX + parentW) x = parentAbsX + parentW - widgetW;
+    if (y < parentAbsY) y = parentAbsY;
+    if (y + widgetH > parentAbsY + parentH) y = parentAbsY + parentH - widgetH;
+    return { x, y };
+}
 
 export function processWidgetDragInput(
     deps: WidgetInputControllerDeps,
@@ -16,21 +43,43 @@ export function processWidgetDragInput(
     if (widgetInteraction.clickedWidget && isHolding && widgetInteraction.isWidgetDraggable(widgetInteraction.clickedWidget)) {
         // OSRS counts drag dead time in 20ms client cycles, not render frames; counting
         // frames made the dead time ~40ms at 144Hz and turned fast clicks into drags.
+        // The native timer ticks before it is tested, in the cycle of the press too, so that
+        // cycle already counts as one.
         widgetInteraction.widgetDragDuration =
-            ((deps.getTransmitCycles().cycleCntr | 0) - widgetInteraction.dragClickCycle) | 0;
+            ((deps.getTransmitCycles().cycleCntr | 0) - widgetInteraction.dragClickCycle + 1) | 0;
 
         // Check for drag initiation if not yet dragging
         if (!widgetInteraction.isDraggingWidget) {
             // Dead zone is in logical UI pixels; mouse coords are canvas buffer pixels.
             const [renderScaleX, renderScaleY] = widgetInteraction.getUiRenderScale();
-            const dx = (mx - widgetInteraction.dragClickX) / renderScaleX;
-            const dy = (my - widgetInteraction.dragClickY) / renderScaleY;
+            let dx = (mx - widgetInteraction.dragClickX) / renderScaleX;
+            let dy = (my - widgetInteraction.dragClickY) / renderScaleY;
+            // Natively the dead zone is measured on where the widget would be drawn, held
+            // inside its drag parent: moving the cursor where the widget cannot follow (a
+            // scrollbar handle sideways, an item already at its parent's edge) starts no drag.
+            const held: any = widgetInteraction.clickedWidget;
+            if (!widgetInteraction.clickedWidgetParent) {
+                widgetInteraction.clickedWidgetParent = widgetInteraction.resolveClickedWidgetParent(held);
+            }
+            const dragParent: any = widgetInteraction.clickedWidgetParent;
+            if (dragParent && held._absX !== undefined && held._absY !== undefined &&
+                dragParent._absX !== undefined && dragParent._absY !== undefined) {
+                const target = clampDragTarget(
+                    mx - widgetInteraction.clickedWidgetX,
+                    my - widgetInteraction.clickedWidgetY,
+                    held, dragParent, dragParent._absX, dragParent._absY, renderScaleX, renderScaleY,
+                );
+                dx = (target.x - held._absX) / renderScaleX;
+                dy = (target.y - held._absY) / renderScaleY;
+            }
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             const zone = widgetInteraction.clickedWidget.dragZoneSize ?? 0;
             const threshold = widgetInteraction.clickedWidget.dragThreshold ?? 0;
 
             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
                 widgetInteraction.isDraggingWidget = true;
+                // A new drag owes one cycle, not the cycles since this widget was last dragged.
+                (widgetInteraction.clickedWidget as any)._lastDragEventCycle = undefined;
                 widgetInteraction.dragSourceWidget = widgetInteraction.clickedWidget;
 
                 // Initialize offsets if needed (matches old logic)
@@ -78,7 +127,8 @@ export function processWidgetDragInput(
             const w = widgetInteraction.clickedWidget;
             // UI input can run more often than the native 20 ms client cycle.
             const cycle = deps.getTransmitCycles().cycleCntr | 0;
-            const dragEventDue = (w as any)._lastDragEventCycle !== cycle;
+            const dragCycles = cyclesSince((w as any)._lastDragEventCycle ?? -1, cycle);
+            const dragEventDue = dragCycles > 0;
             if (dragEventDue) (w as any)._lastDragEventCycle = cycle;
 
             // clickedWidgetParent defines clamp/coordinate space.
@@ -89,8 +139,6 @@ export function processWidgetDragInput(
             const renderArea = widgetInteraction.clickedWidgetParent;
             const hasExplicitDragParent = renderArea !== null;
 
-            const widgetWidth = w.width ?? 0;
-            const widgetHeight = w.height ?? 0;
 
             // UI render scale: maps logical widget coordinates to canvas pixel coordinates.
             // All absolute positions (_absX/_absY, mouse coords) are in pixel space,
@@ -112,25 +160,17 @@ export function processWidgetDragInput(
             if (hasExplicitDragParent) {
                 parentAbsX = renderArea._absX ?? widgetInteraction.dragRenderAreaAbsX ?? 0;
                 parentAbsY = renderArea._absY ?? widgetInteraction.dragRenderAreaAbsY ?? 0;
-                const parentWidth = renderArea.width ?? 0;
-                const parentHeight = renderArea.height ?? 0;
                 parentScrollX = renderArea.scrollX ?? 0;
                 parentScrollY = renderArea.scrollY ?? 0;
 
                 // Clamp to parent bounds (only when explicit drag parent is set)
                 // parentAbsX/Y are in pixel space; widget dimensions are logical so
                 // scale them to pixel space for consistent clamping.
-                const widgetPixelW = widgetWidth * renderScaleX;
-                const widgetPixelH = widgetHeight * renderScaleY;
-                const parentPixelW = parentWidth * renderScaleX;
-                const parentPixelH = parentHeight * renderScaleY;
-                if (targetAbsX < parentAbsX) targetAbsX = parentAbsX;
-                if (targetAbsX + widgetPixelW > parentAbsX + parentPixelW)
-                    targetAbsX = parentAbsX + parentPixelW - widgetPixelW;
-
-                if (targetAbsY < parentAbsY) targetAbsY = parentAbsY;
-                if (targetAbsY + widgetPixelH > parentAbsY + parentPixelH)
-                    targetAbsY = parentAbsY + parentPixelH - widgetPixelH;
+                const target = clampDragTarget(
+                    targetAbsX, targetAbsY, w, renderArea, parentAbsX, parentAbsY, renderScaleX, renderScaleY,
+                );
+                targetAbsX = target.x;
+                targetAbsY = target.y;
             }
 
             // Calculate visual position relative to the widget's ACTUAL RENDER PARENT
@@ -276,10 +316,15 @@ export function processWidgetDragInput(
                 mouseY: scriptY,
             };
 
-            if (w.eventHandlers?.onDrag) {
-                deps.getCs2Vm().invokeEventHandler(w, "onDrag", dragCtx);
-            } else if (w.onDrag) {
-                deps.executeScriptListener(w, w.onDrag, dragCtx);
+            // Once per client cycle, as natively: the bank scrolls from this script while an item
+            // is held near its edge, and per frame it scrolled faster the higher the frame rate.
+            // A slow frame makes up the cycles it spans.
+            for (let i = 0; i < dragCycles && widgetInteraction.clickedWidget === w; i++) {
+                if (w.eventHandlers?.onDrag) {
+                    deps.getCs2Vm().invokeEventHandler(w, "onDrag", dragCtx);
+                } else if (w.onDrag) {
+                    deps.executeScriptListener(w, w.onDrag, dragCtx);
+                }
             }
         }
     }

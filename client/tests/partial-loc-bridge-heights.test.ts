@@ -52,7 +52,7 @@ for (const m of bridge) {
 console.log(`Partial loc reload: ${bridge.length} Lumbridge bridge locs keep their heights`);
 
 // The first Falador tightrope is a chain of cache loc 269, one 1x1 segment per
-// tile. Its authored centre height is the same bilinear floor that grounds actors.
+// tile. Its authored centre height is the smooth blend that grounds actors where a tile has no plain ground.
 const falador = builder.buildScene(3008, 3328, 64, 64, true, LocLoadType.MODELS);
 const rope = getSceneLocs(locTypeLoader, falador, 0, 3).locs.filter((m) =>
     m.interactId === 269 && m.level === 3 && (m.sceneZ >> 7) === 3343 - 3328

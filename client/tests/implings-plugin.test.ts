@@ -11,7 +11,7 @@ import { PURO_PURO, regionId } from "../game/plugins/implings/ImplingsOverlay";
 import { ImplingsPlugin } from "../game/plugins/implings/ImplingsPlugin";
 import { bindNpcEvents } from "../runelite/impl/NpcEventSource";
 
-assert.equal(ImplingsPlugin.descriptor.enabledByDefault, false, "fresh installs start disabled");
+assert.equal(ImplingsPlugin.descriptor.enabledByDefault, true, "on by default, as RuneLite");
 
 // --- Impling lookup by NPC id ---------------------------------------------------------------------
 assert.equal(IMPLINGS.length, 39, "RuneLite's 39 impling NPC ids");

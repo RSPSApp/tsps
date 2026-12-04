@@ -646,6 +646,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["keep-the-veteran-void-knight-above-150-hitpoints"], { kind: "deed", event: "pest-control:won", where: { boat: "veteran" }, atLeast: { knightLowest: 150 }, count: 1 });
   // Awakened bosses: the Combat Achievement their awakened win awards (so it backfills at login).
   assert.deepEqual(overlay["4"]["defeat-awakened-leviathan"], { kind: "ca-complete", task: "Leviathan Sleeper" });
   assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });

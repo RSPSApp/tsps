@@ -113,7 +113,7 @@ test("3. GpuPlugin re-reads after a Performance policy change", async () => {
     const { config, clientPlugins } = await setupPlugins(PerformanceMode.HIGH);
     let gpu = clientPlugins.gpuSettings();
     assert.ok(gpu);
-    assert.equal(gpu.msaaSamples, 4);
+    assert.equal(gpu.msaaSamples, 2, "RuneLite's GPU default on the High preset");
     assert.equal(gpu.fpsLimit, 240);
 
     config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);

@@ -145,6 +145,7 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
         name: "Touch Controls",
         description: "On-screen joystick and action button for touch screens.",
         tags: ["input", "mobile"],
+        enabledByDefault: false,
         configKey: "touchcontrolsplugin",
     };
 

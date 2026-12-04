@@ -526,6 +526,9 @@ export function registerClientOps(handlers: HandlerMap): void {
         const osrsClient = (ctx.widgetManager as any).osrsClient;
         const camera = osrsClient?.camera;
         if (!camera) return;
+        // A scripted shot (cam_moveto, cam_lookat, ...) locks the camera: the script's angle is
+        // ignored until cam_reset, as natively.
+        if (camera.isScripted?.()) return;
         const clampedCamAngleX = Math.max(128, Math.min(383, camAngleX));
         if (clampedCamAngleX !== scriptPitchAngle(camera.pitch)) {
             const pitch = Math.max(0, Math.min(512, Math.ceil(((clampedCamAngleX - 128) * 512) / 255)));

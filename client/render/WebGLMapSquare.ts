@@ -1,3 +1,4 @@
+import { HEIGHT_MAP_LAYERS, withSurfaceLayers } from "../game/scene/TileSurface";
 import { VertexBuffer as PackedVertexBuffer } from "./buffer/VertexBuffer";
 import { prepareMapTriangleCorners, prepareTriangleCorners } from "./buffer/MapTriangleCorners";
 import { mat4, vec2 } from "gl-matrix";
@@ -522,10 +523,10 @@ export class WebGLMapSquare {
 
         const heightMapSize = mapData.heightMapSize ?? Scene.MAP_SQUARE_SIZE + borderSize * 2;
         const heightMapTexture = app.createTextureArray(
-            mapData.heightMapTextureData,
+            withSurfaceLayers(mapData.heightMapTextureData, heightMapSize),
             heightMapSize,
             heightMapSize,
-            Scene.MAX_LEVELS,
+            HEIGHT_MAP_LAYERS,
             {
                 internalFormat: PicoGL.R16I,
                 minFilter: PicoGL.NEAREST,
@@ -2242,7 +2243,7 @@ export class WebGLMapSquare {
         }
 
         this.heightMapData.set(mapData.heightMapTextureData);
-        this.heightMapTexture.data(mapData.heightMapTextureData);
+        this.heightMapTexture.data(withSurfaceLayers(mapData.heightMapTextureData, this.heightMapSize));
         this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileOverlays = mapData.tileOverlays;
         this.tileGroundMaterials = mapData.groundMaterials;

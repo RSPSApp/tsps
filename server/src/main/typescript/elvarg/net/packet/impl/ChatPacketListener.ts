@@ -27,20 +27,23 @@ export class ChatPacketListener {
   /** `autoChat`: the client's autochat timer sent it (shown as type 90/91; the "Autochat" public filter shows only these). */
   /** [style] is the colour and effect the speaker typed, sent with each copy of the message. */
   public static handleText(player: any, value: string, autoChat = false, style?: ChatStyle): void {
-    const text = String(value ?? "").replace(/[<>]/g, "").trim().slice(0, 80);
-    if (text.startsWith("::")) {
-      CommandPacketListener.execute(player, text.slice(2));
+    const typed = String(value ?? "").replace(/[<>]/g, "").trim().slice(0, 80);
+    if (typed.startsWith("::")) {
+      CommandPacketListener.execute(player, typed.slice(2));
       return;
     }
-    if (!ChatPacketListener.allowChat(player, text)) return;
+    if (!ChatPacketListener.allowChat(player, typed)) return;
     // Let plugins observe or intercept public chat (e.g. NPC dialogue
     // systems). A plugin that marks the event handled suppresses the broadcast.
     const intercepted = PluginManager.emitSocialPacket({
       player,
-      packet: { type: "public_chat", text, autoChat },
+      packet: { type: "public_chat", text: typed, autoChat },
       handled: false,
     });
     if (intercepted) return;
+    // The OSRS client sentence-cases public chat as it decodes it. Here the overhead line and
+    // the chatbox line both come from this text, so it is cased once for both.
+    const text = Misc.sentenceCase(typed);
     const iconPrefix = (player.getChatIcons?.() ?? [])
       .map((icon: number) => `<img=${icon}>`)
       .join("");

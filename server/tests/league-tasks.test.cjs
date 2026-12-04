@@ -646,6 +646,11 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  // Trailblazer League (2020): the timed runs, on the Gauntlet's and the bosses' own timed events ("or less" is inclusive).
+  assert.deepEqual(overlay["2"]["complete-the-gauntlet-in-8-00"], { kind: "deed", event: "gauntlet:timed", where: { corrupted: false }, atMost: { ticks: 800 }, count: 1 });
+  assert.deepEqual(overlay["2"]["complete-the-corrupted-gauntlet-in-8-30"].atMost, { ticks: 850 });
+  assert.deepEqual(overlay["2"]["defeat-zulrah-in-1-30"], { kind: "deed", event: "boss:timed", where: { boss: "Zulrah" }, atMost: { ticks: 150 }, count: 1 });
+  assert.deepEqual(overlay["2"]["defeat-vorkath-in-1-00"].atMost, { ticks: 100 });
   assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
   for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });

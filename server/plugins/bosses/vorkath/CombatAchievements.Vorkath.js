@@ -77,6 +77,8 @@ function killed(player) {
   if (!fight) return;
   state.fight = null;
   const seconds = (tick() - fight.startTick) * 0.6;
+  // Leagues' timed kills ("Defeat Vorkath on Ungael in 2:00 or less"), from her waking.
+  api.emitCustomEvent("boss:timed", { player, boss: "Vorkath", ticks: tick() - fight.startTick });
   for (const [task, limit] of SPEED) if (seconds < limit) complete(player, task);
   if (!fight.prayerLost) complete(player, "Faithless Encounter");
   state.kills++;

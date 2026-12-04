@@ -37,6 +37,8 @@ const CHANNEL = "distant-world";
 const MAX_POSE_UPDATES = 64;
 const POSE_INTERVAL_MS = 100;
 const REDUCED_SCENERY_RETENTION_MS = 5000;
+const OFFSCREEN_TRIM_RECOVERY_RATIO = 0.75;
+const OFFSCREEN_TRIM_RECOVERY_MS = 5000;
 const fogDistances: readonly number[] = Object.values(FOG_DISTANCE_PRESETS);
 const fogRates: readonly number[] = Object.values(FOG_RATE_PRESETS);
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
@@ -71,6 +73,7 @@ export class DistantWorldPlugin extends Plugin {
     private visibleDensity?: NpcDensity;
     private retainReducedSceneryUntil?: number;
     private trimOffscreenScenery = false;
+    private trimBelowSince?: number;
     private performanceRenderer?: OsrsClient["renderer"];
     private readonly performance = new DistantWorldPerformance();
     private eligible = 0;
@@ -113,6 +116,7 @@ export class DistantWorldPlugin extends Plugin {
     protected async startUp(): Promise<void> {
         this.performance.reset();
         this.trimOffscreenScenery = false;
+        this.trimBelowSince = undefined;
         this.performanceRenderer = undefined;
         this.context = "";
         this.nextTick = this.nextBudget = this.nextCatalog = this.catalogAt = 0;
@@ -257,6 +261,7 @@ export class DistantWorldPlugin extends Plugin {
         this.visibleDensity = undefined;
         this.retainReducedSceneryUntil = undefined;
         this.trimOffscreenScenery = false;
+        this.trimBelowSince = undefined;
         this.performanceRenderer = undefined;
         this.approachStatus = undefined;
         this.catalogRequest = -1; this.pendingResolve = undefined; this.nonce++;
@@ -279,6 +284,7 @@ export class DistantWorldPlugin extends Plugin {
         }
         if (key === "distance" || key === "performanceMode" || key === "scaleTerrain" || key === "terrainFloor" || key === "memoryBudget") {
             this.trimOffscreenScenery = false;
+            this.trimBelowSince = undefined;
         }
         if (key === "npcs" && !this.config.npcs()) this.approach.cancel(undefined, true);
         if (key === "distance" || key === "npcDistance" || key === "npcs") {
@@ -322,6 +328,7 @@ export class DistantWorldPlugin extends Plugin {
         }
         if (!player) {
             this.performance.resetSample();
+            this.trimBelowSince = undefined;
             if (contextChanged || now >= this.nextBudget) {
                 this.nextBudget = now + 1000;
                 this.publish();
@@ -330,6 +337,7 @@ export class DistantWorldPlugin extends Plugin {
         }
         const budgetDue = now >= this.nextBudget;
         if (budgetDue) this.nextBudget = now + 1000;
+        if (!this.world.supported) this.trimBelowSince = undefined;
         const performanceChanged = this.world.supported && this.updatePerformance(now);
         if (performanceChanged) this.nextCatalog = Math.min(this.nextCatalog, now + 750);
         if (now >= this.nextCatalog) {
@@ -355,19 +363,33 @@ export class DistantWorldPlugin extends Plugin {
             this.performanceRenderer = renderer;
             this.performance.resetSample();
             this.trimOffscreenScenery = false;
+            this.trimBelowSince = undefined;
         }
         if (!renderer || renderer.running === false || this.config.performanceMode() === "off"
             || renderer.shouldPauseAdaptiveQuality?.(now)
             || (typeof document !== "undefined" && document.hidden)) {
             this.performance.resetSample();
+            this.trimBelowSince = undefined;
             return false;
         }
         const { stats } = renderer;
-        const geometryAtBudget = stats.geometryGpuBytes / 1048576 >= this.getNumber("memoryBudget");
+        const geometryMiB = stats.geometryGpuBytes / 1048576;
+        const memoryBudget = this.getNumber("memoryBudget");
+        const geometryAtBudget = geometryMiB >= memoryBudget;
         const owner = this.sceneryOwner();
         const terrainFloor = this.scalingFloor("distance");
-        const trimChanged = !this.trimOffscreenScenery && !owner && terrainFloor !== undefined && geometryAtBudget;
-        if (trimChanged) this.trimOffscreenScenery = true;
+        const canTrim = !owner && terrainFloor !== undefined;
+        const wasTrimming = this.trimOffscreenScenery;
+        if (canTrim && geometryAtBudget) this.trimOffscreenScenery = true;
+        // Leave room for the warm ring to rebuild without immediately hitting the budget again.
+        if (canTrim && this.trimOffscreenScenery && geometryMiB < memoryBudget * OFFSCREEN_TRIM_RECOVERY_RATIO) {
+            this.trimBelowSince ??= now;
+            if (now - this.trimBelowSince >= OFFSCREEN_TRIM_RECOVERY_MS) {
+                this.trimOffscreenScenery = false;
+                this.trimBelowSince = undefined;
+            }
+        } else this.trimBelowSince = undefined;
+        const trimChanged = wasTrimming !== this.trimOffscreenScenery;
         if (geometryAtBudget) this.retainReducedSceneryUntil = undefined;
         const fps = this.performance.measureFps(now, stats.frameCount, stats.lastFrameTime);
         if (fps === undefined) return trimChanged;

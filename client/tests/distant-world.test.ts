@@ -481,13 +481,35 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         (plugin as any).updatePerformance(start + 600);
         assert.equal(plugin.scenerySettings()!.drawDistance, 368);
         assert.ok(plugin.scenerySettings()!.retainReducedSceneryUntil! > start + 600);
-        stats.geometryGpuBytes = plugin.getNumber("memoryBudget") * 1048576;
+        const budgetBytes = plugin.getNumber("memoryBudget") * 1048576;
+        stats.geometryGpuBytes = budgetBytes;
         (plugin as any).updatePerformance(start + 650);
         assert.equal(plugin.scenerySettings()!.retainReducedSceneryUntil, undefined, "release parked geometry when the budget is reached");
         assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "budget pressure frees offscreen preloads");
         stats.geometryGpuBytes = 0;
         (plugin as any).updatePerformance(start + 700);
         assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "do not reload the warm ring after freeing it");
+        (plugin as any).updatePerformance(start + 5600);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "a brief period below budget does not re-enable preloading");
+        stats.geometryGpuBytes = budgetBytes * .75;
+        (plugin as any).updatePerformance(start + 5650);
+        stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start + 5700);
+        (plugin as any).updatePerformance(start + 10699);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "returning to the recovery threshold restarts the wait");
+        assert.equal((plugin as any).updatePerformance(start + 10700), true, "publish the recovered streaming policy even without a new FPS sample");
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, false, "sustained memory headroom permits scenery warming again");
+
+        stats.geometryGpuBytes = budgetBytes;
+        (plugin as any).updatePerformance(start + 10800);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "later memory pressure can trim again");
+        stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start + 10900);
+        client.renderer.shouldPauseAdaptiveQuality = () => true;
+        (plugin as any).updatePerformance(start + 11000);
+        client.renderer.shouldPauseAdaptiveQuality = () => false;
+        (plugin as any).updatePerformance(start + 16000);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "adaptive quality pauses interrupt the recovery window");
         plugin.setConfig("memoryBudget", plugin.getNumber("memoryBudget") + 128);
         assert.equal(!!plugin.scenerySettings()!.trimOffscreenScenery, false, "a revised budget permits warming again");
 
@@ -498,7 +520,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         client.renderer.mapManager.hasPendingMapLoads = () => true;
         client.renderer.mapManager.hasPendingVisibleMapLoads = () => false;
         stats.geometryGpuBytes = 0;
-        let now = start + 1000;
+        let now = start + 17000;
         stats.frameCount += 20; stats.lastFrameTime = now;
         (plugin as any).updatePerformance(now);
         now += 600; stats.frameCount += 12; stats.lastFrameTime = now;
@@ -619,6 +641,26 @@ test("cosmetic wandering stays in its radius, respects walls and interpolates wi
     assert.equal(canDistantNpcStep(() => undefined, 0, 3300, 3200, 1, 0, 1), false, 'unloaded collision holds position');
     assert.equal(canDistantNpcStep((_p, x, y) => x === 3301 && y === 3200 ? 0x100 : 0, 0, 3300, 3200, 1, 1, 1), false, 'cannot cut a diagonal corner');
     assert.equal(canDistantNpcStep((_p, x) => x === 3302 ? 0x100 : 0, 0, 3300, 3200, 1, 0, 2), false, 'the whole large-NPC footprint must fit');
+});
+
+test("cosmetic wandering resets when its next tile crosses the allowed boundary", () => {
+    const motion = new DistantNpcMotion();
+    const walker = { ...spawn, radius: 5 };
+    const flags = () => 0;
+    let now = 0;
+    let state = motion.advance(walker, 1, true, now, flags);
+    while (!state.moving && now < 60000) {
+        now += 100;
+        state = motion.advance(walker, 1, true, now, flags);
+    }
+    assert.ok(state.moving, "the preview has started a step before the boundary changes");
+    const allowed = (x: number, y: number) => x === walker.x && y === walker.y;
+    assert.equal(allowed(state.toX, state.toY), false);
+    const reset = motion.advance(walker, 1, true, now + 100, flags, allowed);
+    assert.equal(reset.moving, false);
+    const actor = cosmeticActor(walker, 1, 0, 0);
+    motion.apply(actor, now + 100);
+    assert.deepEqual([actor.x, actor.y], [walker.x + .5, walker.y + .5]);
 });
 
 test("real stationary banker spawns and non-walking types stay fixed", () => {

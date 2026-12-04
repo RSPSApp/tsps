@@ -11,11 +11,13 @@ export function processWidgetIf1ScrollbarInput(
     widgetInteraction: WidgetInteractionController,
 ): void {
     const { input, mx, my, allRoots, getStaticChildren } = frame;
-    if (!widgetInteraction.isDraggingWidget) {
+    {
         state.if1AlternativeScrollbarWidth = state.if1ScrollbarDragging ? 32 : 0;
         state.if1ScrollbarDragging = false;
 
-        const isLeftHeld = input.clickMode2 === ClickMode.LEFT;
+        // A dragged widget keeps the arrows and the handle from the press; the wheel still
+        // scrolls the list under it, as natively.
+        const isLeftHeld = !widgetInteraction.isDraggingWidget && input.clickMode2 === ClickMode.LEFT;
         // OSRS moves an IF1 list 45 pixels per wheel notch.
         const if1WheelDelta = wheelNotches(input.wheelDeltaY);
         if (isLeftHeld || if1WheelDelta !== 0) {

@@ -41,7 +41,8 @@ export function processWidgetScrollWheelInput(
     const { input, mx, my, hits } = frame;
     const wheelDelta = input.wheelDeltaY;
     const pinchDelta = input.pinchZoomDelta ?? 0;
-    if ((wheelDelta !== 0 || pinchDelta !== 0) && hits.length > 0 && !widgetInteraction.isDraggingWidget) {
+    // Also while a widget is dragged, as natively: the bank scrolls under a held item.
+    if ((wheelDelta !== 0 || pinchDelta !== 0) && hits.length > 0) {
         let consumedWheel = false;
         let blockedByVisibleWidget = false;
 

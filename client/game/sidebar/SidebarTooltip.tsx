@@ -8,6 +8,20 @@ const OFFSET_Y = 20;
 const EDGE = 2;
 
 /** Where a tooltip of `width` x `height` goes for a pointer at (x, y): kept inside the window, above the pointer when there is no room below. */
+/**
+ * The element whose tooltip shows once the pointer is over `eventTarget`: the innermost one with a
+ * title, as in Swing. "keep" while the pointer stays on the current one (its title is taken off
+ * while it is the target). A titled control inside it, such as a settings row's alpha slider,
+ * takes over, so the browser's own tooltip for that control never shows beside ours.
+ */
+export function nextTooltipTarget(eventTarget: Element | null, current: HTMLElement | null): HTMLElement | null | "keep" {
+    const next = eventTarget?.closest?.<HTMLElement>("[title]") ?? null;
+    if (current && eventTarget && current.contains(eventTarget) && (!next || next === current || !current.contains(next))) {
+        return "keep";
+    }
+    return next;
+}
+
 export function tooltipPosition(
     x: number,
     y: number,
@@ -55,8 +69,8 @@ export function SidebarTooltip({ root }: { root: RefObject<HTMLElement | null> }
             setShown(null);
         };
         const onOver = (event: MouseEvent): void => {
-            const next = (event.target as Element | null)?.closest?.<HTMLElement>("[title]") ?? null;
-            if (target && (next === target || target.contains(event.target as Node))) return;
+            const next = nextTooltipTarget(event.target as Element | null, target);
+            if (next === "keep") return;
             leave();
             if (!next || !element.contains(next)) return;
             const title = next.getAttribute("title") ?? "";

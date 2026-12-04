@@ -362,6 +362,8 @@ let activeSessions;
 const ACTIVE_MINERS = new Set();
 // The tick each player's skilling timer next allows a roll.
 const ROLL_READY_TICKS = new Map();
+/** player -> consecutive successful rolls of the rock being mined ("mining:streak"). */
+const ROLL_STREAKS = new Map();
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
@@ -566,6 +568,7 @@ function stopMining(activeSessions, player, resetAnim = true) {
   }
   activeSessions.delete(player);
   ACTIVE_MINERS.delete(player);
+  ROLL_STREAKS.delete(player);
   if (resetAnim) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   }
@@ -984,6 +987,13 @@ class MiningTask extends Task {
       const attempt = { player, object: rockObject, rock: state.rock.objectName, oreId: state.rock.oreId, success: result !== null, chance: rollChance(player, state.rock) };
       pluginApi.emitCustomEvent("mining:attempt", attempt);
       const landed = result ?? (attempt.success ? { outcome: state.rock.outcomes ? rollOutcome(state.rock) : null } : null);
+      // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock, ended by a miss or
+      // by stopping (a league's "Mine 5 gem rocks in a row without failing").
+      const run = ROLL_STREAKS.get(player);
+      const streak = landed ? (run?.rock === state.rock.objectName ? run.streak : 0) + 1 : 0;
+      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak });
+      else ROLL_STREAKS.delete(player);
+      if (landed) pluginApi.emitCustomEvent("mining:streak", { player, rock: state.rock.objectName, streak });
       if (!landed) continue;
       if (landed.gem) {
         giveGem(player, landed.gem);

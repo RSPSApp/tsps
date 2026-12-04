@@ -646,6 +646,8 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["dig-up-some-magic-roots"], { kind: "deed", event: "farming:roots", where: { crop: "MAGIC" }, count: 1 });
+  assert.deepEqual(overlay["4"]["mine-5-gem-rocks-in-a-row-without-failing"].atLeast, { streak: 5 });
   assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
   for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });

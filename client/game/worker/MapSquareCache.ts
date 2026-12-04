@@ -26,11 +26,13 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 18: interaction IDs can no longer overwrite the packed geometry height and roof plane.
  * 19: native cutouts write depth and authored paint preserves below-floor openings.
  * 20: preserve shaped openings and store compact-cache face provenance.
+ * 29: shared 117 HD ground metadata and repaired shoreline geometry.
  * 34: use separate stock and HDPS world vertex layouts.
  * 35: distinguish stock, 117 HD and HDPS world layouts and store native words in every actor vertex.
  * 36: store each NPC buffer stride and key native squares by the cache mount identity.
+ * 37: integrate shared 117 HD ground blending and shoreline repair with native layouts.
  */
-export const CACHE_FORMAT = 36;
+export const CACHE_FORMAT = 37;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

@@ -254,11 +254,6 @@ export class WorldResources {
                     visibility: SHADER_STAGES,
                     texture: { sampleType: "float", viewDimension: "2d-array" },
                 },
-                {
-                    binding: MAP_TEXTURE_BINDINGS.groundMaterial,
-                    visibility: SHADER_STAGES,
-                    texture: { sampleType: "uint", viewDimension: "2d-array" },
-                },
                 { binding: MAP_TEXTURE_BINDINGS.waterColumns, visibility: SHADER_STAGES,
                     texture: { sampleType: "unfilterable-float", viewDimension: "2d" } },
                 { binding: MAP_TEXTURE_BINDINGS.terrainShadow, visibility: GPU_SHADER_STAGE.FRAGMENT,

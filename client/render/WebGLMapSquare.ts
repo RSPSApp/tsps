@@ -12,7 +12,6 @@ import PicoGL, {
     VertexBuffer,
 } from "picogl";
 
-import { packGroundTextureData } from "./buffer/GroundTextureData";
 import { VertexBuffer as PackedVertexBuffer } from "./buffer/VertexBuffer";
 import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
@@ -571,10 +570,10 @@ export class WebGLMapSquare {
             },
         );
         const waterMaskTexture = app.createTextureArray(
-            packGroundTextureData(heightMapSize, mapData.groundMaterials, mapData.groundColors, mapData.waterMaskTextureData),
+            mapData.waterMaskTextureData,
             heightMapSize,
             heightMapSize,
-            Scene.MAX_LEVELS * 2,
+            Scene.MAX_LEVELS,
             {
                 internalFormat: PicoGL.RGBA8,
                 minFilter: PicoGL.NEAREST,
@@ -2340,9 +2339,7 @@ export class WebGLMapSquare {
 
         this.heightMapData.set(mapData.heightMapTextureData);
         this.heightMapTexture.data(mapData.heightMapTextureData);
-        this.waterMaskTexture.data(packGroundTextureData(
-            this.heightMapSize, mapData.groundMaterials, mapData.groundColors, mapData.waterMaskTextureData,
-        ));
+        this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileGroundMaterials = mapData.groundMaterials;
         this.refreshUnderwaterGeometry(app, mainProgram, mainAlphaProgram, textureArray,
             textureMaterials, waterTextures, sceneUniformBuffer, mapData, time ?? this.timeLoaded);

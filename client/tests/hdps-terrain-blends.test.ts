@@ -143,7 +143,7 @@ test("clipped fades stay on nonplanar shaped floor triangles after integer verte
             add(3, 2, overlay(3, 8), 6, 2);
             addHdosTerrainBlends(scene, paintAt);
             const buffer = new SceneBuffer({} as TextureLoader, new Map(), 64, false, false, true);
-            buffer.addTerrainTile(scene.tiles[0][2][2]!, 0, 0, true);
+            buffer.addTerrainTile(scene.tiles[0][2][2]!, 0, 0, undefined, 0, true);
             const packedPositions = buffer.indices.map(index => {
                 const at = index * buffer.vertexBuf.stride;
                 return [(buffer.vertexBuf.view.getUint32(at, true) >>> 17) - 16384,

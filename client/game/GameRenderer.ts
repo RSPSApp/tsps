@@ -322,13 +322,20 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     /** A held view or browser power cap should not change the chosen world quality. */
     shouldPauseAdaptiveQuality(now: number): boolean {
-        return this.isHdPowerSaving(now) || this.mapManager.isWaitingForFullScene(this.stats.frameCount);
+        return this.isHdPowerSaving(now) || !this.mapManager.isSceneReady(this.stats.frameCount);
     }
 
     syncHdMapStreamingPolicy(): void {
-        const hd = this.osrsClient.clientPlugins.hdSettings?.();
+        const plugins = this.osrsClient.clientPlugins;
+        const hd = plugins.hdSettings?.();
+        const trimOffscreen = plugins.scenerySettings?.()?.trimOffscreenScenery === true;
         if (!hd) {
-            this.mapManager.setStreamingPolicy(undefined);
+            this.mapManager.setStreamingPolicy(trimOffscreen ? {
+                concurrency: Infinity,
+                waitForVisible: false,
+                preloadOffscreen: false,
+                retainOffscreen: false,
+            } : undefined);
             return;
         }
         const reduceWork = hd.lowMemoryMode || this.isHdPowerSaving();
@@ -336,8 +343,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         this.mapManager.setStreamingPolicy({
             concurrency: Math.max(1, Math.ceil(this.mapManager.maxQueuedTasks * ratio)),
             waitForVisible: hd.zoneStreaming === false,
-            preloadOffscreen: !reduceWork,
-            retainOffscreen: !hd.lowMemoryMode,
+            preloadOffscreen: !reduceWork && !trimOffscreen,
+            retainOffscreen: !hd.lowMemoryMode && !trimOffscreen,
         });
     }
 

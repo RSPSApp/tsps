@@ -6,6 +6,8 @@ export interface ScenerySettings {
     fogHeight?: number;
     /** Optional performance.now() deadline for retaining ready terrain after a distance cut. */
     retainReducedSceneryUntil?: number;
+    /** Release warm geometry outside the visible footprint while managing the geometry budget. */
+    trimOffscreenScenery?: boolean;
     /** Use these settings only when no scenery provider supplies an override. */
     fallback?: true;
 }

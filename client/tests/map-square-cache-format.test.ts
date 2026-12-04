@@ -53,7 +53,7 @@ const db = {
 };
 
 async function main(): Promise<void> {
-    assert.ok(CACHE_FORMAT >= 20, "older squares lack cutout depth, shaped openings or native face provenance");
+    assert.ok(CACHE_FORMAT >= 37, "older squares lack native layouts with shared 117 HD blending and shoreline repair");
     const key = cacheKey(info, watchtower, "");
     assert.notEqual(cacheKey(info, { ...watchtower, hdMaterials: true }, ""), key,
         "compact and 117 HD geometry occupy different cache entries");

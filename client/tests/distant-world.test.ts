@@ -211,7 +211,7 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         clientPlugins,
         npcTypeLoader: { load: () => type }, renderer: { canvas, spawnClickCross, toGLClickXY: () => ({sx:100,sy:95}), stats: { geometryGpuBytes: 0 },
             resolveEffectiveRenderDistanceTiles: () => gpuDistance ?? 120,
-            mapManager: { hasPendingMapLoads: () => false, visibleMaps: [{ mapX: 51, mapY: 50 }] } },
+            mapManager: { hasPendingMapLoads: () => false, hasPendingVisibleMapLoads: () => false, visibleMaps: [{ mapX: 51, mapY: 50 }] } },
         inputManager: { getInteractionMouseX: () => 100, getInteractionMouseY: () => 95 },
         sceneGeometry: { tileHeight: () => 0, npcHeight: () => 128, worldToScreen: (_x: number, h: number) => [100, 100 + h * 10] },
         runMode: true, stopPlayerWalking() { stoppedWalking++; }, isPointOverWidget: () => overWidget,
@@ -489,6 +489,82 @@ test("sidebar lifecycle keeps proxies out of ECS, suppresses live actors, and cl
         plugin.onPluginMessage(new PluginMessage('distant-world', { type: 'unavailable' }));
         assert.match(plugin.getState().status, /has not loaded/);
         assert.equal(plugin.cosmeticNpcs().length, 0);
+        plugin.setConfig("distance", 384);
+        plugin.setConfig('performanceMode', 'custom');
+        plugin.setConfig('scaleTerrain', false);
+        plugin.setConfig('npcDistance', 100);
+        plugin.setConfig('npcDistanceFloor', 90);
+        plugin.setConfig('scaleNpcCount', false);
+        client.renderer.stats.frameTimeFps = 20;
+        for (let i = 1; i <= 10; i++) {
+            client.renderer.stats.frameCount = i * 4;
+            client.renderer.stats.lastFrameTime = i * 200;
+            (plugin as any).updatePerformance(i * 200);
+        }
+        (plugin as any).publish();
+        assert.equal(plugin.scenerySettings()!.drawDistance, 384);
+        assert.equal(plugin.getState().npcDistance, 90);
+        assert.equal(plugin.getState().previewLimit, 500);
+        plugin.setConfig('performanceMode', 'off');
+        assert.equal(plugin.getState().npcDistance, 100, 'off immediately restores requested values');
+        plugin.setConfig("npcs", false);
+        plugin.setConfig("performanceMode", "automatic");
+        const start = Math.ceil(performance.now());
+        stats.frameCount = 100; stats.lastFrameTime = start; stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start);
+        stats.frameCount += 12; stats.lastFrameTime += 600;
+        (plugin as any).updatePerformance(start + 600);
+        assert.equal(plugin.scenerySettings()!.drawDistance, 368);
+        assert.ok(plugin.scenerySettings()!.retainReducedSceneryUntil! > start + 600);
+        const budgetBytes = plugin.getNumber("memoryBudget") * 1048576;
+        stats.geometryGpuBytes = budgetBytes;
+        (plugin as any).updatePerformance(start + 650);
+        assert.equal(plugin.scenerySettings()!.retainReducedSceneryUntil, undefined, "release parked geometry when the budget is reached");
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "budget pressure frees offscreen preloads");
+        stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start + 700);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "do not reload the warm ring after freeing it");
+        (plugin as any).updatePerformance(start + 5600);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "a brief period below budget does not re-enable preloading");
+        stats.geometryGpuBytes = budgetBytes * .75;
+        (plugin as any).updatePerformance(start + 5650);
+        stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start + 5700);
+        (plugin as any).updatePerformance(start + 10699);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "returning to the recovery threshold restarts the wait");
+        assert.equal((plugin as any).updatePerformance(start + 10700), true, "publish the recovered streaming policy even without a new FPS sample");
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, false, "sustained memory headroom permits scenery warming again");
+
+        stats.geometryGpuBytes = budgetBytes;
+        (plugin as any).updatePerformance(start + 10800);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "later memory pressure can trim again");
+        stats.geometryGpuBytes = 0;
+        (plugin as any).updatePerformance(start + 10900);
+        client.renderer.shouldPauseAdaptiveQuality = () => true;
+        (plugin as any).updatePerformance(start + 11000);
+        client.renderer.shouldPauseAdaptiveQuality = () => false;
+        (plugin as any).updatePerformance(start + 16000);
+        assert.equal(plugin.scenerySettings()!.trimOffscreenScenery, true, "adaptive quality pauses interrupt the recovery window");
+        plugin.setConfig("memoryBudget", plugin.getNumber("memoryBudget") + 128);
+        assert.equal(!!plugin.scenerySettings()!.trimOffscreenScenery, false, "a revised budget permits warming again");
+
+        // A reduced quality from the previous session must not survive reconnect.
+        plugin.onGameStateChanged(new GameStateChanged(GameState.LOGIN_SCREEN));
+        assert.equal(plugin.scenerySettings()!.drawDistance, 384);
+        // The visible grid can recover independently of background preloading.
+        client.renderer.mapManager.hasPendingMapLoads = () => true;
+        client.renderer.mapManager.hasPendingVisibleMapLoads = () => false;
+        stats.geometryGpuBytes = 0;
+        let now = start + 17000;
+        stats.frameCount += 20; stats.lastFrameTime = now;
+        (plugin as any).updatePerformance(now);
+        now += 600; stats.frameCount += 12; stats.lastFrameTime = now;
+        (plugin as any).updatePerformance(now);
+        assert.equal(plugin.scenerySettings()!.drawDistance, 368);
+        now += 2000; stats.frameCount += 120; stats.lastFrameTime = now;
+        (plugin as any).updatePerformance(now);
+        assert.equal(plugin.scenerySettings()!.drawDistance, 376);
+
         ClientState.inInstance = true;
         assert.equal(plugin.scenerySettings(), undefined);
         assert.equal(plugin.cosmeticNpcs().length, 0);
@@ -602,6 +678,26 @@ test("cosmetic wandering stays in its radius, respects walls and interpolates wi
     assert.equal(canDistantNpcStep((_p, x) => x === 3302 ? 0x100 : 0, 0, 3300, 3200, 1, 0, 2), false, 'the whole large-NPC footprint must fit');
 });
 
+test("cosmetic wandering resets when its next tile crosses the allowed boundary", () => {
+    const motion = new DistantNpcMotion();
+    const walker = { ...spawn, radius: 5 };
+    const flags = () => 0;
+    let now = 0;
+    let state = motion.advance(walker, 1, true, now, flags);
+    while (!state.moving && now < 60000) {
+        now += 100;
+        state = motion.advance(walker, 1, true, now, flags);
+    }
+    assert.ok(state.moving, "the preview has started a step before the boundary changes");
+    const allowed = (x: number, y: number) => x === walker.x && y === walker.y;
+    assert.equal(allowed(state.toX, state.toY), false);
+    const reset = motion.advance(walker, 1, true, now + 100, flags, allowed);
+    assert.equal(reset.moving, false);
+    const actor = cosmeticActor(walker, 1, 0, 0);
+    motion.apply(actor, now + 100);
+    assert.deepEqual([actor.x, actor.y], [walker.x + .5, walker.y + .5]);
+});
+
 test("real stationary banker spawns and non-walking types stay fixed", () => {
     const bankers = require('../../server/data/definitions/npc-spawns.json').filter((s: { name: string; wanderRadius: number }) => s.name === 'Banker' && s.wanderRadius === 0);
     assert.ok(bankers.length > 100);
@@ -669,16 +765,14 @@ test("sustained dips above the floor stop at Quarter and Farther and allow at mo
     for (let now = 24200; now <= 48000; now += 200) sample(now, 45, false);
     assert.equal(performance.limit("distance", ranges.distance), 256, "with Vanilla NPCs, mild pressure can drop one view step");
     assert.equal(sample(48200, 30, false), true);
-    assert.equal(performance.limit("distance", ranges.distance), 154, "the floor unlocks another step");
+    assert.equal(performance.limit("distance", ranges.distance), 240, "a new floor miss immediately trims terrain");
+    assert.equal(sample(48800, 30, false), true);
+    assert.equal(performance.limit("distance", ranges.distance), 154, "a sustained floor miss unlocks the next preset");
 
     performance.reset();
     for (let now = 0; now < 6000; now += 200) sample(now, 30, true, 1000 / 30);
     assert.equal(performance.density("full"), "full", "a deliberate render cap should not trigger cuts");
-    assert.equal(performance.measureFps(20, 1, 20), undefined);
-    assert.equal(performance.measureFps(70, 2, 60), undefined);
-    assert.equal(performance.measureFps(120, 3, 100), 25, "report the floor miss after a single sample window");
-    assert.equal(performance.measureFps(220, 6, 220), 25);
-    assert.equal(performance.measureFps(320, 6, 220), 0, "a stalled renderer is still measured");
+
 });
 
 test("an empty view skips NPC tiers below the floor, and custom terrain scaling still works", () => {
@@ -689,11 +783,11 @@ test("an empty view skips NPC tiers below the floor, and custom terrain scaling 
     assert.equal(performance.updateFps(200, 30, 29, 31, 0,
         { distance, npcDistance, density: "full" }, load), true, "the explicit floor wins over a lower target");
     assert.equal(performance.limit("npcDistance", npcDistance), 0);
-    assert.equal(performance.limit("distance", distance), 154, "empty NPC presets need no settling time");
+    assert.equal(performance.limit("distance", distance), 240, "empty NPC presets need no settling time");
     assert.equal(performance.density("full"), "full");
     performance.reset();
     assert.equal(performance.updateFps(200, 30, 59, 31, 0, { distance }, { ...load, eligiblePreviews: 20 }), true);
-    assert.equal(performance.limit("distance", distance), 154, "terrain can be the only enabled quality adjustment");
+    assert.equal(performance.limit("distance", distance), 240, "terrain can be the only enabled quality adjustment");
 });
 
 test("a correctly paced 30 FPS cap preserves quality through uneven frame gaps", () => {
@@ -725,7 +819,7 @@ test("a correctly paced 30 FPS cap preserves quality through uneven frame gaps",
         })) cuts++;
     }
     assert.equal(count, 1800);
-    assert.ok(minimumSample < 29, "a short sample can miss the cap");
+    assert.ok(minimumSample >= 29, "the averaged sample remains above the adjusted FPS floor");
     assert.equal(cuts, 0);
     assert.equal(quality.limit("distance", distance), 384);
     assert.equal(quality.limit("npcDistance", npcDistance), 128);
@@ -758,17 +852,20 @@ test("a completed recovery resumes gentle cuts under sustained misses of the tar
     assert.equal(sample(7400, 45), false);
 });
 
-test("geometry limits trim terrain without cutting NPCs on fast frames", () => {
+test("geometry budget holds upward probes without cutting healthy terrain or NPCs", () => {
     const performance = new DistantWorldPerformance();
     const distance = { maximum: 384, floor: 25 };
-    const npcDistance = { maximum: 128, floor: 0 };
-    const ranges = { distance, npcDistance, density: "full" as const };
-    const load = { npcDistance: 128, handoff: 18, geometryAtBudget: true, terrainSettled: true };
-    assert.equal(performance.updateFps(0, 60, 59, 31, 0, ranges, load), false);
-    assert.equal(performance.updateFps(1600, 60, 59, 31, 0, ranges, load), true);
-    assert.equal(performance.limit("distance", distance), 256);
-    assert.equal(performance.limit("npcDistance", npcDistance), 128);
-    assert.equal(performance.density("full"), "full");
+    const sample = (now: number, fps: number, geometryAtBudget: boolean) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget, terrainSettled: true },
+    );
+    assert.equal(sample(0, 60, true), false);
+    assert.equal(sample(1600, 60, true), false);
+    assert.equal(performance.limit("distance", distance), 384);
+    assert.equal(sample(2000, 28, true), true, "the FPS floor still applies");
+    assert.equal(performance.limit("distance", distance), 368);
+    assert.equal(sample(4000, 60, true), false, "memory pressure delays recovery");
+    assert.equal(sample(4200, 60, false), true, "after reclaiming geometry, recovery can resume");
+    assert.equal(performance.limit("distance", distance), 376);
 });
 
 test("quality holds terrain recovery while map streaming is still busy", () => {
@@ -797,10 +894,11 @@ test("automatic terrain recovery advances one streaming step and cuts immediatel
     const range = () => performance.limit("distance", distance);
     const increment = MapManager.SCENE_EXPANDED_STEP_TILES;
     assert.equal(sample(200, 28), true);
+    assert.equal(sample(800, 28), true);
     assert.equal(range(), 25);
-    assert.equal(sample(1400, 32), true);
+    assert.equal(sample(2000, 32), true);
     assert.equal(range(), 25 + increment);
-    assert.equal(sample(1500, 28, false), true, "a floor miss immediately cancels the expansion during streaming");
+    assert.equal(sample(2100, 28, false), true, "a floor miss immediately cancels the expansion during streaming");
     assert.equal(range(), 25);
 
     let now = 5000;
@@ -821,6 +919,7 @@ test("a failed intermediate terrain probe rolls back once before ordinary floor 
     );
     const range = () => performance.limit("distance", distance);
     assert.equal(sample(200, 28), true);
+    assert.equal(sample(800, 28), true);
     assert.equal(range(), 25);
     let now = 2000;
     for (; range() < 121; now += 2000) assert.equal(sample(now, 60), true);
@@ -830,8 +929,112 @@ test("a failed intermediate terrain probe rolls back once before ordinary floor 
     assert.equal(sample(now + 100, 30, false), true);
     assert.equal(range(), 121, "the first floor miss restores the last tested distance");
     assert.ok(performance.nextRecoveryAt > now + 100, "the failed probe starts the retry backoff");
-    assert.equal(sample(now + 200, 30, false), true, "backoff never delays a further emergency reduction");
-    assert.equal(range(), 25, "a sustained floor miss resumes ordinary terrain cuts");
+    assert.equal(sample(now + 200, 30, true), true, "backoff never delays a further emergency reduction after streaming settles");
+    assert.equal(range(), 105, "a sustained floor miss continues the reductions while terrain is streaming");
+});
+
+test("FPS sampling smooths transient stalls while responding to sustained low frame rates", () => {
+    const performance = new DistantWorldPerformance();
+    const measure = (now: number, count: number, frameTime = now) => performance.measureFps(now, count, frameTime);
+    assert.equal(measure(0, 1), undefined);
+    assert.equal(measure(200, 13), undefined);
+    assert.equal(measure(400, 25), undefined);
+    assert.equal(measure(600, 37), 60);
+    assert.equal(measure(800, 43), 50, "one slow interval does not report an emergency");
+    assert.equal(measure(1000, 55), 50);
+    assert.equal(measure(1200, 67), 50);
+    assert.equal(measure(1400, 79), 60);
+    assert.ok(measure(1600, 83)! > 31);
+    assert.ok(measure(1800, 87)! > 31);
+    assert.equal(measure(2000, 91), 20, "sustained 20 FPS reaches the floor");
+    assert.ok(measure(2200, 91, 2000)! < 31, "the first stalled-frame interval is counted");
+    assert.equal(measure(2400, 91, 2000), undefined, "an unchanged stalled frame cannot repeatedly cut quality");
+    assert.equal(measure(2600, 103), 20);
+    assert.equal(measure(2800, 115), 40);
+    assert.equal(measure(3000, 127), 60, "the stall leaves the rolling window");
+    performance.resetSample();
+    assert.equal(measure(3200, 139), undefined, "loading or changing renderers discards the old sample window");
+});
+
+test("a single floor miss in a fully loaded world cannot collapse the whole horizon", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled: true },
+    );
+    assert.equal(sample(10000, 60), false);
+    assert.equal(sample(20000, 25), true);
+    assert.equal(performance.limit("distance", distance), 138, "react immediately without removing the entire horizon");
+    assert.equal(sample(20100, 60), false);
+    assert.equal(sample(21200, 60), true);
+    assert.equal(sample(23000, 60), true);
+    assert.equal(performance.limit("distance", distance), 154);
+    for (let now = 24000; now <= 26000; now += 100) sample(now, 28);
+    assert.equal(performance.limit("distance", distance), 25, "sustained misses still rapidly reach the floor");
+});
+
+test("a streaming-time frame spike trims the horizon incrementally before evaluating new frames", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number, terrainSettled: boolean) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled },
+    );
+    assert.equal(sample(200, 28, false), true);
+    assert.equal(performance.limit("distance", distance), 138);
+    assert.equal(sample(300, 28, false), true, "continued floor misses still lower quality promptly");
+    assert.equal(performance.limit("distance", distance), 122);
+    assert.equal(sample(400, 60, false), false);
+    assert.equal(sample(1600, 60, true), true);
+    assert.equal(performance.limit("distance", distance), 130);
+});
+
+test("healthy FPS can retry recovery if a visible map never settles", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number, terrainSettled = false) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled },
+    );
+    assert.equal(sample(200, 28, true), true);
+    assert.equal(sample(800, 28, true), true);
+    assert.equal(sample(2000, 60), false);
+    assert.equal(sample(8600, 60), false);
+    assert.equal(sample(10000, 60), true, "a stuck visible map cannot hold the reduced view indefinitely");
+    assert.equal(performance.limit("distance", distance), 33);
+    assert.equal(sample(10100, 29), true, "a genuine new floor miss cancels the retry");
+    assert.equal(performance.limit("distance", distance), 25);
+    const due = performance.nextRecoveryAt;
+    assert.equal(sample(due, 60), false);
+    performance.resetSample(); // A scene transition or unfocused window invalidates the healthy interval.
+    assert.equal(sample(due + 8000, 60), false);
+    assert.equal(sample(due + 16000, 60), true);
+});
+
+test("successful recovery steps reduce the backoff left by earlier floor misses", () => {
+    const performance = new DistantWorldPerformance();
+    const distance = { maximum: 154, floor: 25 };
+    const sample = (now: number, fps: number) => performance.updateFps(
+        now, fps, 59, 31, 0, { distance }, { npcDistance: 0, handoff: 18, geometryAtBudget: false, terrainSettled: true },
+    );
+    assert.equal(sample(200, 28), true);
+    assert.equal(sample(800, 28), true);
+    for (let i = 0; i < 3; i++) {
+        const due = performance.nextRecoveryAt;
+        assert.equal(sample(due, 60), true);
+        assert.equal(sample(due + 100, 28), true);
+    }
+    assert.equal(performance.limit("distance", distance), 25);
+    let due = performance.nextRecoveryAt;
+    assert.equal(sample(due, 60), true);
+    let delay = performance.nextRecoveryAt - due;
+    assert.ok(delay > 1800, "the first new probe keeps its retry delay");
+    for (let i = 0; i < 3; i++) {
+        due = performance.nextRecoveryAt;
+        assert.equal(sample(due, 60), true);
+        const next = performance.nextRecoveryAt - due;
+        assert.ok(next < delay, "each successful probe reduces the accumulated delay");
+        delay = next;
+    }
+    assert.equal(delay, 1800);
 });
 
 test("density presets keep distinct NPCs and independent groups", () => {

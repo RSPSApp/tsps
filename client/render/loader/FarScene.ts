@@ -1,9 +1,9 @@
 import { Model } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
-import { SceneTileModel } from "../../rs/scene/SceneTileModel";
+import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { getBridgeLinkedBelow, isBridgeSurfaceTile } from "../../game/scene/BridgeTiles";
 import { TILE_FLAG_FORCE_LOWEST_PLANE } from "../../game/scene/TileRenderFlags";
-import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
+import { hdGroundFaceRecipe, type HdGroundBlend } from "../../game/plugins/hd/HdGroundBlend";
 import type { SceneBuffer } from "../buffer/SceneBuffer";
 
 export const SCENERY_CHUNK_SIZE = 8;
@@ -20,20 +20,22 @@ export function getRenderableTerrainTile(scene: Scene, level: number, x: number,
     if (tile && !tile.skipRender && scene.isPlayerLevel(level, x, y, maxLevel)) return tile;
 }
 
-export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number, blendOnly = false): void {
+export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number,
+    blend?: HdGroundBlend, blendOnly = false): void {
     const forcedGround = getForcedGroundTerrainTile(scene, level, x, y);
-    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blendOnly);
+    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blend, level, blendOnly);
     const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
     if (!tile) return;
-    buffer.addTerrainTile(tile, offset, offset, blendOnly);
+    buffer.addTerrainTile(tile, offset, offset, blend, level, blendOnly);
     if (level === 0) {
         const linked = getBridgeLinkedBelow(tile);
-        if (linked) buffer.addTerrainTile(linked, offset, offset, blendOnly);
+        if (linked) buffer.addTerrainTile(linked, offset, offset, blend, level, blendOnly);
     }
 }
 
 /** Half-resolution interiors; keep edges exact wherever the adjacent patch stays detailed. */
-export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: number, startX: number, startY: number, endX: number, endY: number, maxLevel: number, offset: number): void {
+export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: number, startX: number, startY: number, endX: number, endY: number,
+    maxLevel: number, offset: number, blend?: HdGroundBlend): void {
     const simplePatches = new Map<number, boolean>();
     const isSimplePatch = (x: number, y: number): boolean => {
         if (x < startX || y < startY || x + 2 > endX || y + 2 > endY) return false;
@@ -43,6 +45,7 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
         const tiles = [scene.tiles[level][x]?.[y], scene.tiles[level][x + 1]?.[y],
             scene.tiles[level][x]?.[y + 1], scene.tiles[level][x + 1]?.[y + 1]];
         const first = tiles[0]?.tileModel;
+        const recipe = blend && first ? hdGroundFaceRecipe(first, first.faces[0]?.isOverlay ?? false) : 0;
         const heights = scene.tileHeights[level];
         const smooth = x + 2 <= endX && y + 2 <= endY &&
             Math.abs(heights[x + 1][y] - (heights[x][y] + heights[x + 2][y]) / 2) <= 16 &&
@@ -57,7 +60,10 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
                 scene.isPlayerLevel(level, tx, ty, maxLevel) && (scene.tileRenderFlags[1][tx][ty] & 8) === 0 &&
                 model && !model.visualBlendFaces && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
                 model.overlayId === first.overlayId && model.faces.every(face =>
-                    face.isOverlay === first.faces[0].isOverlay && face.vertices.every(v => v.textureId === -1 && v.hsl >= 0));
+                    face.isOverlay === first.faces[0].isOverlay && !blend?.edgeSplit(tile, level, face.vertices, recipe) &&
+                    face.vertices.every(v => v.textureId === -1 && v.hsl >= 0 &&
+                        // Preserve exact path transitions when a neighbouring overlay donates to this patch.
+                        (!blend || blend.recipeAt(tile, level, v, recipe) === recipe)));
         }));
         simplePatches.set(key, simple);
         return simple;
@@ -65,7 +71,7 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
     for (let x = startX; x < endX; x += 2) for (let y = startY; y < endY; y += 2) {
         if (!isSimplePatch(x, y)) {
             for (let dx = 0; dx < 2 && x + dx < endX; dx++) for (let dy = 0; dy < 2 && y + dy < endY; dy++)
-                addTerrainCell(buffer, scene, level, x + dx, y + dy, maxLevel, offset);
+                addTerrainCell(buffer, scene, level, x + dx, y + dy, maxLevel, offset, blend);
             continue;
         }
         const tiles = [scene.tiles[level][x][y], scene.tiles[level][x + 1][y],
@@ -76,22 +82,26 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             const tile = tiles[Math.min(py, 1) * 2 + Math.min(px, 1)]!;
             return tile.tileModel!.faces.flatMap(face => face.vertices).find(v => v.x === (x + px) * 128 && v.z === (y + py) * 128)!;
         };
-        const recipe = hdGroundMaterial(first.faces[0].isOverlay ? first.overlayId : first.underlayId,
-            first.faces[0].isOverlay, first.faces[0].isOverlay ? first.overlayHsl : first.blendUnderlayHslSw);
-        const vertex = (px: number, py: number) => {
-            const v = sample(px, py);
-            return buffer.vertexBuf.addVertex(v.x + offset, v.y, v.z + offset, v.hsl, 255, -recipe / 64, 0, -1);
-        };
-        const ring: number[] = [vertex(0, 0)];
-        if (!isSimplePatch(x, y - 2)) ring.push(vertex(1, 0));
-        ring.push(vertex(2, 0));
-        if (!isSimplePatch(x + 2, y)) ring.push(vertex(2, 1));
-        ring.push(vertex(2, 2));
-        if (!isSimplePatch(x, y + 2)) ring.push(vertex(1, 2));
-        ring.push(vertex(0, 2));
-        if (!isSimplePatch(x - 2, y)) ring.push(vertex(0, 1));
-        const center = vertex(1, 1);
-        for (let i = 0; i < ring.length; i++) buffer.indices.push(center, ring[i], ring[(i + 1) % ring.length]);
+        const recipe = hdGroundFaceRecipe(first, first.faces[0].isOverlay);
+        const ring = [sample(0, 0)];
+        if (!isSimplePatch(x, y - 2)) ring.push(sample(1, 0));
+        ring.push(sample(2, 0));
+        if (!isSimplePatch(x + 2, y)) ring.push(sample(2, 1));
+        ring.push(sample(2, 2));
+        if (!isSimplePatch(x, y + 2)) ring.push(sample(1, 2));
+        ring.push(sample(0, 2));
+        if (!isSimplePatch(x - 2, y)) ring.push(sample(0, 1));
+        const center = sample(1, 1);
+        if (blend) {
+            for (let i = 0; i < ring.length; i++) {
+                buffer.addTerrainTriangle(tiles[0]!, [center, ring[i], ring[(i + 1) % ring.length]], recipe, offset, offset, blend, level);
+            }
+        } else {
+            // Preserve the compact renderer's existing vertex ordering and UV metadata.
+            const vertex = (v: Vertex) => buffer.vertexBuf.addVertex(v.x + offset, v.y, v.z + offset, v.hsl, 255, -recipe / 64, 0, -1);
+            const indices = ring.map(vertex), centerIndex = vertex(center);
+            for (let i = 0; i < indices.length; i++) buffer.indices.push(centerIndex, indices[i], indices[(i + 1) % indices.length]);
+        }
     }
 }
 

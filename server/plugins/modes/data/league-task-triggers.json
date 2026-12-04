@@ -564,6 +564,7 @@
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "obtain-a-pufferfish-from-drift-net-fishing": {"kind": "obtain", "items": ["Pufferfish"], "source": "drift-net", "count": 1},
     "pray-at-the-southern-chaos-temple": {"kind": "deed", "event": "altars:prayed-at", "place": "southern-chaos-temple", "count": 1},
     "pray-at-the-western-chaos-temple": {"kind": "deed", "event": "altars:prayed-at", "place": "western-chaos-temple", "count": 1},
     "have-zahur-make-1-000-unfinished-potions": {"kind": "deed", "event": "zahur:unfinished-made", "sum": "amount", "count": 1000},

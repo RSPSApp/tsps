@@ -2158,10 +2158,11 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       Date.now = originalNow;
       assert.equal(net.count, 10, "the real task fills the net with passive catches");
       inventory.resetItems();
-      let randomCalls = 0, policyQueries = 0;
+      let randomCalls = 0, policyQueries = 0, caughtPufferfish = 0;
       const emit = PM.emitCustomEvent;
       PM.emitCustomEvent = function (name, payload) {
         if (name === "treasure-trails:vessel-chance" && payload.player === player && payload.vessel === "bottle") policyQueries++;
+        if (name === "drift-net:caught" && payload.player === player && payload.itemId === I.PUFFERFISH) caughtPufferfish += payload.amount;
         return emit.apply(this, arguments);
       };
       const draws = Array.from({length: 10}, () => [0.5, 0]).flat();
@@ -2187,6 +2188,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 1 : 0);
       assert.equal(inventory.getAmount(I.OYSTER), enabled ? 0 : 10, "the opted-out clue branch falls back to fish");
       assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 9 : 0, "repeated clue wins become pufferfish");
+      assert.equal(caughtPufferfish, enabled ? 9 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
       assert.equal(DriftNets.state(player).nets[anchorId], undefined, "the real take action completes");
     } finally {
       Date.now = originalNow;

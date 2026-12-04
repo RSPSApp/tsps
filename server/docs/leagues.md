@@ -2413,6 +2413,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Gilded and wizard sets** (overlay, type 4): `equip-any-set` over the Gilded rune sets (full helm, platebody, legs or skirt, kiteshield), the Gilded dragonhide set (body, chaps, vambraces), and the blue/black gold- or plain-trimmed wizard hat, robe and skirt of one colour and trim (Wiki, Item sets).
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
 - **Farming spells** (overlay, type 4): `farming:spell-cast` { player, spell } from Spells.Farming once a Farming spell is paid and cast ("Cast Resurrect Crops"); those spells are not in CombatSpells/EffectSpells, so the `cast` kind can't name them.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of

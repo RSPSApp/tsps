@@ -524,8 +524,6 @@
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}},
-    "the-frozen-door": {"kind": "quest", "name": "The Frozen Door"},
     "complete-the-natural-history-quiz": {"kind": "deed", "event": "museum:natural-history-quiz", "count": 1}
   },
   "5": {

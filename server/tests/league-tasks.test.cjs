@@ -646,6 +646,11 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  // Trailblazer League (2020): the timed runs, on the Gauntlet's and the bosses' own timed events ("or less" is inclusive).
+  assert.deepEqual(overlay["2"]["complete-the-gauntlet-in-8-00"], { kind: "deed", event: "gauntlet:timed", where: { corrupted: false }, atMost: { ticks: 800 }, count: 1 });
+  assert.deepEqual(overlay["2"]["complete-the-corrupted-gauntlet-in-8-30"].atMost, { ticks: 850 });
+  assert.deepEqual(overlay["2"]["defeat-zulrah-in-1-30"], { kind: "deed", event: "boss:timed", where: { boss: "Zulrah" }, atMost: { ticks: 150 }, count: 1 });
+  assert.deepEqual(overlay["2"]["defeat-vorkath-in-1-00"].atMost, { ticks: 100 });
   for (const [id, place] of [["pray-at-the-southern-chaos-temple", "southern-chaos-temple"], ["pray-at-the-western-chaos-temple", "western-chaos-temple"]]) {
     assert.deepEqual(overlay["4"][id], { kind: "deed", event: "altars:prayed-at", place, count: 1 });
     assert.ok(catalog.places[place].rects.length, place);

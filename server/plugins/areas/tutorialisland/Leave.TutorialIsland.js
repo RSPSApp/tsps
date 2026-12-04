@@ -168,6 +168,19 @@ function onLeave(request) {
   complete(request.player);
 }
 
+/**
+ * "account:skip-onboarding": a test account (the agent MCP's login) that hasn't started the island
+ * skips it, and stands at the world's spawn with nothing, as a new account does on a world
+ * without the tutorial (ours). One that has talked to the Gielinor Guide keeps its progress.
+ */
+function skipOnboarding({ player }) {
+  if (!player || !T.isActive(player) || T.progress(player) > STEP.GIELINOR_TALK) return;
+  if (player.getInterfaceId?.() === T.data.interfaces.experience) player.getPacketSender().sendInterfaceRemoval();
+  player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
+  player.moveTo(core.GameConstants.DEFAULT_LOCATION.clone());
+  T.setProgress(player, STEP.COMPLETED);
+}
+
 // The first Talk-to with the Gielinor Guide offers to skip the island.
 const passedSkipOffer = new WeakSet();
 
@@ -272,9 +285,10 @@ module.exports = function attach(api) {
   api.registerCommand("tutlast", ({ player }) => stepBy(player, -1), core.PlayerRights.ADMINISTRATOR, "Return to the previous tutorial step");
   api.onNpcInteraction("Gielinor Guide", { "Talk-to": talkToGielinorGuide });
   api.onPlayerLogin(onLogin);
+  api.onCustomEvent("account:skip-onboarding", skipOnboarding);
   api.onCanTeleport(onCanTeleport);
   api.onPlayerProcess(onProcess);
   api.onCustomEvent("tutorial-island:leave", onLeave);
 };
 
-Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, SKIP_PENDING_ATTRIBUTE });
+Object.assign(module.exports, { complete, skipTutorial, finishSkip, onLogin, skipOnboarding, SKIP_PENDING_ATTRIBUTE });

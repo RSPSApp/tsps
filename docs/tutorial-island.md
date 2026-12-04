@@ -5,7 +5,9 @@
 - **Data:** `server/plugins/areas/data/tutorial-island.json`.
 - **Ironman tutor:** `server/plugins/modes/ironman/Setup.Ironman.js` (see [ironman.md](ironman.md)).
 
-The plugin is off in the shipped `world.json` (`"plugins": { "TutorialIsland": false }`). A world turns it on with `"plugins": { "TutorialIsland": true }` in its `world.local.json`.
+The plugin is on in the shipped `world.json`, as in OSRS: every new account starts on the island. A world turns it off with `"plugins": { "TutorialIsland": false }` in its `world.local.json`; its new accounts then start at the world's `spawn`.
+
+**Test accounts (ours):** the agent MCP's `login` (unless `onboarding: "show"`) and `load_spawn` send `account:skip-onboarding`. An account that hasn't got past the Gielinor Guide's first talk then ends the tutorial at the world's spawn, without the starter kit or the welcome box. Further on, it keeps its progress.
 
 ## Progress
 

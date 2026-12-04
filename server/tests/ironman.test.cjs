@@ -464,7 +464,19 @@ test("Ironmen use GE only for single-bond buys, with safe collection", async t =
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   const PM = PluginManager;
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  // Loaded once for this file. The shipped world.json runs Tutorial Island, where the Ironman tutor
+  // asks for the mode; the tests below are of a world that turns it off.
+  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
+  const read = WorldDefinition.readWorldConfig;
+  WorldDefinition.readWorldConfig = (...args) => {
+    const world = read(...args) ?? {};
+    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
+  };
+  try {
+    PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  } finally {
+    WorldDefinition.readWorldConfig = read;
+  }
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
   PM.emitServerStartup({});
@@ -765,7 +777,7 @@ test("a Group Ironman can loot a group mate they kill in the Wilderness", () => 
   assert.deepEqual(drop(outsider), [true, false]);
 });
 
-test('new mainland characters choose an account type without enabling Tutorial Island',async t=>{
+test('new mainland characters choose an account type on a world with Tutorial Island off',async t=>{
   process.env.DISABLE_PLAYER_BOTS='1';
   const PM=PluginManager,{PlayerSession}=require('../dist/net/PlayerSession'),{ClientConnection}=require('../dist/net/NetworkBuilder');
   PM.loadFromDirectory(path.resolve(__dirname,'../plugins'));core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});

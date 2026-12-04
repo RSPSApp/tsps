@@ -346,7 +346,19 @@ test("the Citharede Abbey's square (53,49) is the desert; the Abandoned Mine in 
   }
 });
 
-test("a locked area refuses a walk, a teleport and a respawn; open ground and a main character are untouched", () => {
+/**
+ * A world whose spawn is the Wilderness edge, for the test's duration: locked for a league character,
+ * so the league home stands in. The shipped spawn, Lumbridge, is open to every league but Demonic Pacts.
+ */
+function lockedWorldSpawn(t) {
+  const spawn = core.WorldDefinition.WORLD_SPAWN;
+  const shipped = [spawn.getX(), spawn.getY()];
+  spawn.setX(3089).setY(3524);
+  t.after(() => spawn.setX(shipped[0]).setY(shipped[1]));
+}
+
+test("a locked area refuses a walk, a teleport and a respawn; open ground and a main character are untouched", (t) => {
+  lockedWorldSpawn(t);
   const league = character("walker");
   const lumbridgeSide = at(3263, 3220);
   const alKharidSide = at(3270, 3220);
@@ -1024,7 +1036,8 @@ function leaveDeathsOffice(player) {
   return player.getLocation();
 }
 
-test("Death's Office's exit portal: a locked destination leads to the league home, an open one is unchanged", () => {
+test("Death's Office's exit portal: a locked destination leads to the league home, an open one is unchanged", (t) => {
+  lockedWorldSpawn(t);
   const heardEverything = 31;
   const Enforcement = require("../plugins/modes/leagueareas/Enforcement.LeagueAreaUnlocks");
   const homeOf = (player, league) => Enforcement.home(league, player);

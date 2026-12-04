@@ -232,7 +232,11 @@ list, welcome messages and bank title use it. It is plain text of 1 to 64 charac
 as the default respawn point. Set `x` and `y` to the tile coordinates and `z` to the plane
 (`0` is the ground level).
 
-Lumbridge example:
+The shipped world starts in Lumbridge and runs Tutorial Island, as OSRS does: a new account
+starts on the island and arrives at the spawn when it leaves. Turn the island off with
+`"plugins": { "TutorialIsland": false }` and new accounts start at the spawn directly.
+
+Lumbridge (the shipped spawn):
 
 ```json
 {

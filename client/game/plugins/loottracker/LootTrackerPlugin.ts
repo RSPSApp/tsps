@@ -41,7 +41,7 @@ export class LootTrackerPlugin extends Plugin {
         name: "Loot Tracker",
         description: "Track personal loot drops and their estimated value",
         tags: ["loot", "drops", "items", "value"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "loottrackerplugin",
     };
 

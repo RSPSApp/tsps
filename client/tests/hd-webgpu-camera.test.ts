@@ -33,7 +33,6 @@ for (const backend of ["WebGL", "WebGPU"]) {
             osrsClient: {
                 camera, followPlayerCamera: true, controlledPlayerServerId: 7,
                 getCameraTargetPosition: () => undefined,
-                zoomWidth: 256, zoomHeight: 256,
                 playerEcs: {
                     getIndexForServerId: () => 0, size: () => 1,
                     getX: () => 64, getY: () => 64, getLevel: () => 0, getWorldViewId: () => -1,
@@ -130,7 +129,6 @@ test("WebGPU plugin camera focus distance is measured in 3D to the player", () =
         osrsClient: {
             camera, followPlayerCamera: true, controlledPlayerServerId: 7,
             getCameraTargetPosition: () => undefined,
-            zoomWidth: 256, zoomHeight: 256,
             playerEcs: {
                 getIndexForServerId: () => 0, size: () => 1,
                 getX: () => 1625 * 128 + 64, getY: () => 4827 * 128 + 64,
@@ -164,8 +162,7 @@ test("WebGPU stock follow camera focus distance is its 3D distance to the player
     const renderer: any = {
         osrsClient: {
             camera, followPlayerCamera: true, controlledPlayerServerId: 7,
-            getCameraTargetPosition: () => undefined,
-            zoomWidth: 256, zoomHeight: 256, camFollowHeight: 0,
+            getCameraTargetPosition: () => undefined, camFollowHeight: 0,
             playerEcs: {
                 getIndexForServerId: () => 0, size: () => 1,
                 getX: () => 1625 * 128 + 64, getY: () => 4827 * 128 + 64,

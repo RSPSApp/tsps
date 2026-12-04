@@ -227,6 +227,7 @@
       0
     ]
   },
+  "awakened": {"$comment": "Wiki The Whisperer/Strategies 'Awakened mode' and her Awakened infobox. stats are attack, strength, defence, ranged, magic. Ours: the second rotation's eighth special, the four extra souls' tiles, the row of six tentacles' place. With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.", "hitpoints": 2700, "stats": [378, 378, 300, 243, 225], "maxHit": {"magic": 45, "ranged": 53}, "melee": [50, 72], "protectedMelee": [37, 52], "thresholds": [2400, 2120, 1820, 1600, 1310, 1050, 800, 500], "rotations": [["screech", "souls", "seeds", "screech", "souls", "seeds", "screech", "souls"], ["seeds", "screech", "souls", "seeds", "screech", "souls", "seeds", "screech"]], "shadowDrain": 4, "tentacleDamage": 30, "screechBlasts": 5, "screechDamage": 70, "enrageHitpoints": 250, "extraSouls": [[2656, 6376], [2656, 6362], [2648, 6369], [2664, 6368]], "soulTicks": 35, "soulFailDamage": 75, "seedTicks": 26, "darkSeed": [60, 75]},
   "thresholds": [
     720,
     495,
@@ -262,11 +263,12 @@
       "size": 4
     }
   ],
-  "items": {
+  "items": {"awakenerOrb": 28334, 
     "fragment": 28357,
     "fragmentActive": 28356
   },
   "killCountVarp": 3969,
+  "awakenedKillCountVarp": 3972,
   "projectileTiming": {
     "start": 30,
     "end": 90,

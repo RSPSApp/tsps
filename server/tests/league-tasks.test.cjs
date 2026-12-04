@@ -647,7 +647,6 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
   assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });
-  assert.equal(overlay["4"]["fill-every-beginner-clue-collection-log-slot"].count, 16, "the Beginner Treasure Trails page has 16 slots");
   assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
   for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });

@@ -218,7 +218,6 @@
     "pickpocket-a-hero": {"kind": "pickpocket", "npcs": ["Hero"], "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
     "catch-a-lucky-impling-bare-handed": {"kind": "deed", "event": "hunter:impling-caught", "where": {"key": "LUCKY", "barehanded": true}, "count": 1}
   },
   "4": {
@@ -525,7 +524,6 @@
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
     "catch-a-lucky-impling-bare-handed": {"kind": "deed", "event": "hunter:impling-caught", "where": {"key": "LUCKY", "barehanded": true}, "count": 1}
   },
   "5": {
@@ -834,7 +832,6 @@
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
     "catch-a-lucky-impling-bare-handed": {"kind": "deed", "event": "hunter:impling-caught", "where": {"key": "LUCKY", "barehanded": true}, "count": 1}
   },
   "6": {

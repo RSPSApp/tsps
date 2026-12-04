@@ -3831,6 +3831,24 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("stealing valuables can turn up the Wiki's extra items; a statuette completes the task in leagues V and VI", (t) => {
+  const { extraValuable } = require("../plugins/skills/thieving/HouseRobbery.Thieving")._test;
+  for (const type of [5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const sounds = t.mock.method(f.player.getPacketSender(), "sendSoundEffect");
+    extraValuable(f.player, () => 125 / 6250);
+    assert.ok(!done(f, "steal-a-blessed-bone-statuette"), "no extra find");
+    extraValuable(f.player, () => 124 / 6250);
+    assert.equal(f.player.getInventory().getAmount(1662), 1, "the last row: a diamond necklace");
+    assert.ok(!done(f, "steal-a-blessed-bone-statuette"), "not a statuette");
+    extraValuable(f.player, () => 0);
+    assert.equal(f.player.getInventory().getAmount(29338), 1);
+    assert.deepEqual(sounds.mock.calls.map((call) => call.arguments[0]), [2655, 2655]);
+    assert.ok(done(f, "steal-a-blessed-bone-statuette"), `league ${type}: ${f.messages.slice(-3)}`);
+  }
+});
+
 test("memoriam crystals fill the device; its rematch with the Fragment counts as the memory of Seren", (t) => {
   const f = pactsCharacter(t, [3264, 6076, 0], [7]);
   f.player.setLocation(new core.Location(3264, 6076, 2));

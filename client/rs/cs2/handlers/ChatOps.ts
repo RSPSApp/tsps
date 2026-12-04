@@ -56,8 +56,8 @@ const CONSOLE_CHAT_TYPE = 99;
 
 /**
  * The commands the client acts on itself before the line goes to the server: `::toggleroof`,
- * `::renderself` and `::mouseovertext` each flip a client setting. Names match whatever the case.
- * `::displayfps` is not handled: this client's FPS readout has no on/off setting.
+ * `::renderself`, `::mouseovertext` and `::displayfps` each flip a client setting. Names match
+ * whatever the case.
  */
 function runClientCommand(ctx: HandlerContext, command: string, osrsClient: any): void {
     if (!osrsClient) return;
@@ -79,6 +79,8 @@ function runClientCommand(ctx: HandlerContext, command: string, osrsClient: any)
         osrsClient.renderSelf = osrsClient.renderSelf === false;
     } else if (name === "mouseovertext") {
         osrsClient.showMouseOverText = osrsClient.showMouseOverText === false;
+    } else if (name === "displayfps") {
+        osrsClient.toggleDisplayFps?.();
     }
 }
 

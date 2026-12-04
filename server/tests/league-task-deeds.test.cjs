@@ -4456,3 +4456,23 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded: pan an uncut jade from the Digsite tray (rsprox 70 tick 1310), pickpocket a H.A.M. member (rsprox 1723 tick 8665) or a Hero", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  f.player.getInventory().setItem(0, new core.Item(679, 1)); // a full panning tray
+  const search = () => PM.emitItemAction({ player: f.player, item: f.player.getInventory().forSlot(0), itemId: 679, slot: 0, clickType: 2, handled: false });
+  t.mock.method(Math, "random", () => 12 / 40 + 0.01); // an opal (bound 14); the jade is 14-16
+  search();
+  assert.equal(f.player.getInventory().getAmount(item("Uncut jade")), 0, "an opal is no jade");
+  assert.ok(!done(f, "pan-for-an-uncut-jade"));
+  f.player.getInventory().setItem(0, new core.Item(679, 1));
+  Math.random.mock.mockImplementation(() => 15 / 40);
+  search();
+  assert.equal(f.player.getInventory().getAmount(item("Uncut jade")), 1, f.messages.join(" | "));
+  assert.ok(done(f, "pan-for-an-uncut-jade"));
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "H.A.M. member" });
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "hero" });
+  assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-3).join(" | "));
+});
+

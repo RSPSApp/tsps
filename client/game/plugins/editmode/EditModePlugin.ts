@@ -603,11 +603,18 @@ export class EditModePlugin {
         // Imported edits precede the user's draft. Preserve undo and redo spans
         // against their new positions, without recording the import as an action.
         this.finishActiveBrush();
+        const draft = this.config.edits;
         this.undoRestoring = true;
         try {
             this.commitEdits(fresh, true, 0);
         } finally {
             this.undoRestoring = false;
+        }
+        // A saved spawn can replace the already rendered draft spawn at the same key.
+        // Replay the affected draft placements in their saved order.
+        const importedNpcKeys = new Set(fresh.filter(edit => edit.kind === "npc").map(npcKey));
+        for (const edit of draft) {
+            if (edit.kind === "npc" && importedNpcKeys.has(npcKey(edit))) this.dispatch(edit);
         }
         for (const entry of [...this.undoStack, ...this.redoStack]) entry.start += fresh.length;
         return true;

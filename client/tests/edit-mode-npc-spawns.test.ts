@@ -389,6 +389,18 @@ assert.equal(plugin.importNpcSpawnEdits(imported), false, "re-importing the same
 assert.deepEqual(calls, []);
 assert.equal(plugin.getConfig().edits.length, 2, "imported edits are retained for export");
 
+// A restored draft on the same tile takes precedence over the imported baseline in the preview.
+plugin.clearEdits();
+const savedSpawn = imported[1];
+const draftSpawn = { ...savedSpawn, rotation: 2 };
+plugin.setConfig({ edits: [draftSpawn] });
+plugin.reapply();
+calls.length = 0;
+assert.equal(plugin.importNpcSpawnEdits([savedSpawn]), true);
+assert.deepEqual(plugin.getConfig().edits, [savedSpawn, draftSpawn]);
+assert.equal(calls.filter(([name]) => name === "spawnNpc").at(-1)?.[3], draftSpawn.rotation,
+    "the preview retains the draft rotation after importing a saved spawn");
+
 plugin.clearEdits();
 const stackedOverride = { ...imported[0], kind: "npcWander" as const, wanderRadius: 5 };
 assert.equal(plugin.importNpcSpawnEdits([stackedOverride, { ...stackedOverride }]), true);

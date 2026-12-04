@@ -225,6 +225,8 @@ function prayAtChaosAltar({ player, objectId, location }) {
   if (player.getHitpoints?.() <= 0 || player.isDyingReturn?.() === true) return false;
   if (objectId === core.ObjectIdentifiers.CHAOS_ALTAR_3) return false;
   const handled = handlePrayerAltar(player);
+  // Leagues' "Pray at the Southern / Western Chaos Temple": the chaos altar was prayed at, restoring or not (ours: no recording has the tasks).
+  if (handled) api.emitCustomEvent("altars:prayed-at", { player, objectId, location });
   const west = WESTERN_CHAOS_ALTAR;
   if (handled && location?.x === west.x && location?.y === west.y && location?.z === west.z) {
     api.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "pray-at-the-chaos-altar-in-western-wilderness" });

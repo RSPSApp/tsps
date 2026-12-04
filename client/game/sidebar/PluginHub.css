@@ -247,3 +247,10 @@ button.rl-plugin-item-name {
     min-height: 0;
     padding: 4px 10px 10px;
 }
+
+/* "Reset" and "Back" below the settings, full width and stacked as RuneLite's. */
+.rl-plugin-config-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}

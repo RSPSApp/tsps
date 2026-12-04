@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import {
     type ConfigGroupDescriptor,
@@ -358,10 +358,13 @@ export function ConfigPanel({
     descriptor,
     configManager,
     title,
+    footer,
 }: {
     descriptor: ConfigGroupDescriptor;
     configManager: ConfigManager;
     title?: string;
+    /** Shown below the settings, and not under a font's own panel. */
+    footer?: ReactNode;
 }): JSX.Element {
     const [, setVersion] = useState(0);
 
@@ -435,6 +438,7 @@ export function ConfigPanel({
             {groups.length === 0 ? (
                 <p className="rl-sidebar-panel-copy">This plugin has no settings.</p>
             ) : null}
+            {footer}
         </div>
     );
 }

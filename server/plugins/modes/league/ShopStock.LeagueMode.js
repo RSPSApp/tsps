@@ -8,8 +8,9 @@
  * and its 3 unchanged), and none of 10 general store opens in Leagues VI recordings showed an item
  * the store doesn't stock, so a sale to a general store adds nothing either.
  * The league can also expand a shop's normal stock at load time. An addition is an amount, priced by the shop's
- * rates, or `{ amount, price, sellPrice }` where the item has its own: what it costs, and what a league
- * character is paid for one.
+ * rates, or `{ amount, price, sellPrice, near }`: `price` and `sellPrice` where the item has its own (what it
+ * costs, and what a league character is paid for one), `near: [x, y]` for one branch of a shop many places share
+ * (the charter ships'), the row hidden from a player more than 16 tiles from there.
  */
 const Common = require("./Common.LeagueMode");
 
@@ -39,8 +40,19 @@ function sellPrice(request) {
   }
 }
 
+function stockVisible(request) {
+  const type = Common.worldLeague();
+  const additions = type === null ? null : Common.league(type).shopStock?.additions?.[request.shopName];
+  for (const [item, { near }] of Object.entries(additions ?? {})) {
+    if (!near || Common.core.ItemIdentifiers[item] !== request.itemId) continue;
+    const at = request.player.getLocation();
+    if (Math.max(Math.abs(at.getX() - near[0]), Math.abs(at.getY() - near[1])) > 16) request.visible = false;
+  }
+}
+
 module.exports = function attach(api) {
   api.onCustomEvent("shop:keep-stock", keepStock);
   api.onCustomEvent("shop:load-stock", addStock);
+  api.onCustomEvent("shop:stock-visible", stockVisible);
   api.onCustomEvent("shop:sell-price", sellPrice);
 };

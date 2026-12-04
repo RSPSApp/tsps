@@ -268,3 +268,22 @@ test("Skilling Prodigy: a visible +12 on every non-combat skill (Slayer, Woodcut
   for (const player of others(who)) assert.equal(current(player, Skill.COOKING), skills(player).getMaxLevel(Skill.COOKING), player.getUsername());
 });
 
+test("Equilibrium (2020): a tenth of the total level on every gain, with no fifth for the least-experienced skill", () => {
+  const who = cases({ 4: 3 });
+  const gain = (player, skill) => {
+    const skills = player.getSkillManager();
+    const before = skills.getExperience(skill);
+    emit("skills:experience-gained", { player, skill, experience: 10, multiplied: true });
+    return skills.getExperience(skill) - before;
+  };
+  const skills = Skill.values().filter((skill) => skill !== Skill.SAILING);
+  const manager = who.relic.getSkillManager();
+  const total = skills.reduce((sum, skill) => sum + manager.getMaxLevel(skill), 0);
+  const least = skills.reduce((low, skill) => (manager.getExperience(skill) < manager.getExperience(low) ? skill : low));
+  const tenth = Math.floor(Math.floor(total * 0.1 * 10 + 1e-6) / 10);
+  assert.equal(gain(who.relic, Skill.COOKING), tenth);
+  assert.notEqual(least, Skill.COOKING);
+  assert.equal(gain(who.relic, least), tenth, "the same tenth in the least-experienced skill");
+  for (const player of others(who)) assert.equal(gain(player, Skill.COOKING), 0, player.getUsername());
+});
+

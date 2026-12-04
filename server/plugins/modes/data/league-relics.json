@@ -154,7 +154,7 @@
       "boostedLevel": 255, "drainPerTick": 16, "drainFloorAboveBase": 15, "windowTicks": 16, "cooldownMs": 180000,
       "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"]
     },
-    "equilibrium": { "league": [4, 5], "key": "equilibrium", "bonusFraction": 0.1, "leastExperiencedFraction": 0.2 },
+    "equilibrium": { "league": [2, 4, 5], "key": "equilibrium", "bonusFraction": 0.1, "leastExperiencedFraction": 0.2, "leastExperiencedLeagues": [4, 5] },
     "_gatheringComment": "The gathering relics (docs/leagues.md). Wiki numbers unless marked ours: Trickster's and Animal Wrangler's faster box-trap lure (the box trap's 3-tick look for prey cut to 2 ticks: the Wiki gives no figure); the Echo tools' toggles cycle through their modes with our messages; Power Miner's auto-smelt follows its smeltBars conversions and waives other ingredients (iron becomes steel without coal; coal stays coal), its four depletion attempts are counted per rock for everyone who mines it; ordinary single-yield rock glove saves are separate (expert iron lasts seven gathers), and finite-yield stacking remains unverified; a Fishing second chance lands the best fish the player can catch at the spot; Trickster's and Dodgy Deals' coins are multiplied as coin pouches; Corner Cutter's 25% is on the lap's completion bonus; Trickster's and Corner Cutter's Sage's greaves are custom item 50002.",
     "endlessHarvest": {
       "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
@@ -593,8 +593,7 @@
               "name": "Equilibrium",
               "icon": 12,
               "description": "- Each time you gain experience you gain extra equal to 10% of your total level; the extra is not multiplied by the League multiplier.",
-              "grants": [],
-              "_note": "Reloaded's effect differs; no effect for this league yet."
+              "grants": []
             }
           ]
         },

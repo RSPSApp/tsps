@@ -200,8 +200,7 @@ fn hdShadow(position: vec3<f32>, normal: vec3<f32>, pixel: vec2<f32>) -> f32 {
 
 fn hdMappedNormal(
     normal: vec3<f32>,
-    uv: vec2<f32>,
-    layer: f32,
+    detail: vec3<f32>,
     dx: vec3<f32>,
     dy: vec3<f32>,
     ux: vec2<f32>,
@@ -218,9 +217,6 @@ fn hdMappedNormal(
     if (min(dot(tangent, tangent), dot(bitangent, bitangent)) < 1e-10) {
         return normal;
     }
-    // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
-    var detail = hdSampleTexture(layer, uv, ux, uy).xyz;
-    detail = vec3<f32>(detail.xy * 2.0 - 1.0, detail.z);
     return normalize(normalize(tangent) * detail.x + normalize(bitangent) * detail.y + normal * detail.z);
 }
 
@@ -251,6 +247,7 @@ fn hdShade(
     frontFacing: bool,
     pixel: vec2<f32>,
     dx: vec3<f32>, dy: vec3<f32>, ux: vec2<f32>, uy: vec2<f32>,
+    groundNormal: vec3<f32>,
 ) -> vec3<f32> {
     // Bit 2 marks the source faces of lamps/torches, separate from their lit frames.
     if ((i32(metadata.y) & 4) != 0) {
@@ -292,8 +289,15 @@ fn hdShade(
     var shadow = 1.0;
     if (detail > 0.0) {
         shadow = mix(1.0, hdShadow(position, faceNormal, pixel), detail);
-        if (hd.u_hdQuality.w > 0.5 && metadata.x != 0.0 && metadata.z > 0.0) {
-            normal = normalize(mix(normal, hdMappedNormal(normal, uv, metadata.z, dx, dy, ux, uy), detail));
+        if (hd.u_hdQuality.w > 0.5) {
+            if (groundNormal.z > 0.0) {
+                normal = normalize(mix(normal, hdMappedNormal(normal, groundNormal, dx, dy, dx.xz, dy.xz), detail));
+            } else if (metadata.x != 0.0 && metadata.z > 0.0) {
+                // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
+                let sampledNormal = hdSampleTexture(metadata.z, uv, ux, uy).xyz;
+                let tangentNormal = vec3<f32>(sampledNormal.xy * 2.0 - 1.0, sampledNormal.z);
+                normal = normalize(mix(normal, hdMappedNormal(normal, tangentNormal, dx, dy, ux, uy), detail));
+            }
         }
     }
     let base = pow(max(surfaceIn, vec3<f32>(0.0)), vec3<f32>(2.2));

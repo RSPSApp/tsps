@@ -1,4 +1,5 @@
 import { ConfigGroup, ConfigItem, ConfigSection } from "@runelite/client/config/ConfigItem";
+import { isHandheldDevice } from "../../../common/utils/DeviceUtil";
 import { DEFAULT_FOG_HEIGHT_TILES, MAX_FOG_HEIGHT_TILES } from "../ScenePresentation";
 import { MAX_DISTANT_SPAWNS } from "./DistantWorldState";
 import { FOG_DISTANCE_PRESETS, FOG_RATE_PRESETS, NPC_DENSITY_PRESETS, NPC_DISTANCE_PRESETS, VIEW_DISTANCE_PRESETS,
@@ -63,7 +64,7 @@ const items = {
     npcLimit: ConfigItem({ name: "Preview count limit", description: "Maximum number of distant NPC previews to draw at once.",
         range: { min: 16, max: MAX_DISTANT_SPAWNS }, default: 256, section: "advanced", position: 3 }),
     memoryBudget: ConfigItem({ name: "Geometry budget", description: "Pause automatic increases to terrain distance at this geometry memory usage.",
-        range: { min: 64, max: 512 }, units: "MiB", default: 128, section: "advanced", position: 4 }),
+        range: { min: 64, max: 2048 }, units: "MiB", default: isHandheldDevice ? 128 : 512, section: "advanced", position: 4 }),
     showRange: ConfigItem({ name: "Outline live NPC range", description: "Draw the boundary where the server sends live NPC updates.",
         default: false, section: "advanced", position: 5 }),
 };

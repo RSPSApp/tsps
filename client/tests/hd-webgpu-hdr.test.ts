@@ -304,6 +304,7 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
         sampleHeightAtExactPlane: () => -1, getSceneSkyColor: () => [0.6, 0.7, 1],
         shouldDrawScriptedSkybox: () => scriptedSkybox,
         mapManager: { mapSquares: new Map(), worldEntityMapIds: new Set() },
+        roofCutaway: { revision: 0 },
     };
     const extension = createHdWebGPUExtension(() => true, () => options, { device, textureIdIndexMap: new Map() });
     extension.prepareActorVisibility(renderer);

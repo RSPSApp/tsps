@@ -858,6 +858,13 @@
     "step-onto-an-ent-trail": {"kind": "deed", "event": "vale-totems:ent-trail-stepped", "count": 1},
     "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
     "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
-    "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1}
+    "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1},
+    "consume-a-saradomin-s-light": {"kind": "deed", "event": "novelty:used", "where": {"use": "saradomins-light"}, "count": 1},
+    "destroy-the-one-ring-to-rule-them-all": {"kind": "deed", "event": "novelty:used", "where": {"use": "ring-destroyed"}, "count": 1},
+    "use-a-herring-on-a-mighty-tree": {"kind": "deed", "event": "novelty:used", "where": {"use": "herring-on-grand-tree"}, "count": 1},
+    "feed-a-ghast-some-sweets": {"kind": "deed", "event": "novelty:used", "where": {"use": "ghast-fed"}, "count": 1},
+    "smelt-a-mithril-bar-in-a-volcanic-fissure": {"kind": "produce", "items": ["Mithril bar"], "near": {"objects": ["Volcanic Furnace"], "distance": 2}, "count": 1},
+    "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
+    "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1}
   }
 }

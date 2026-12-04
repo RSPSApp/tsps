@@ -3831,6 +3831,95 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a ghast, Saradomin's light", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const useOn = (itemId, objectId) => {
+    const object = new core.GameObject(objectId, f.player.getLocation(), 10, 0);
+    const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object, objectId, handled: false };
+    PM.emitItemOnObject(event);
+  };
+  inventory.adds(1635, 1);
+  useOn(1635, core.CacheDefinitions.getLocId("wilderness_volcanoforge"));
+  assert.equal(inventory.getAmount(1635), 0, "the ring is gone");
+  assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
+  useOn(347, 1967);
+  assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  inventory.adds(10476, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  assert.ok(done(f, "feed-a-ghast-some-sweets"));
+});
+
+test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the Volcanic Furnace only", (t) => {
+  const f = pactsCharacter(t);
+  const jungle = (type) => PM.emitCustomEvent("tai-bwo-wannai-cleanup:jungle-cleared", { player: f.player, jungle: type });
+  jungle("medium");
+  assert.ok(!done(f, "fully-clear-a-dense-jungle"));
+  jungle("dense");
+  assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  f.player.getInventory().adds(995, 100);
+  const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+  PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  for (let i = 0; i < 20 && f.player.getInventory().getAmount(619) === 0; i++) {
+    const options = prompt.getPending(f.player)?.options;
+    const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+    if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+    else manager.advance();
+  }
+  assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
+  assert.equal(f.player.getInventory().getAmount(995), 65);
+  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
+  assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
+  for (const coins of [0, 34, 35]) {
+    const f = pactsCharacter(t);
+    if (coins) f.player.getInventory().adds(995, coins);
+    const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+    PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+    const manager = f.player.getDialogueManager(), prompt = core.MultiChatboxPrompt;
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      const line = manager.getCurrent()?.getText?.() ?? "";
+      seen.push(line);
+      if (/not have enough money/.test(line) || f.player.getInventory().getAmount(619)) break;
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else manager.advance();
+    }
+    assert.equal(f.player.getInventory().getAmount(619), coins === 35 ? 1 : 0);
+    if (coins < 35) {
+      assert.ok(seen.some((line) => line === "I'm afraid you do not have enough money for that, Bwana."));
+      assert.ok(!seen.some((line) => /You purchase/.test(line)), "no false purchase confirmation");
+      assert.ok(!done(f, "sleep-in-paramaya-inn"));
+    }
+  }
+  const f = pactsCharacter(t);
+  f.player.getInventory().setItems(Array.from({ length: 28 }, (_, i) => new core.Item(i === 0 ? 995 : 526, i === 0 ? 176 : 1)));
+  const event = { player: f.player, npcId: core.NpcIdentifiers.KALEB_PARAMAYA, stepId: "g2RMkS", kind: "message", handled: false };
+  PM.emitCustomEvent("npc-dialogue:action", event);
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.equal(f.player.getInventory().getAmount(995), 176);
+  assert.equal(f.player.getInventory().getAmount(619), 0);
+});
+
+test("Saradomin's light is spent once, after confirming", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInventory().adds(13256, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
+  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  assert.ok(!done(f, "consume-a-saradomin-s-light"));
+  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
+  assert.equal(f.player.getInventory().getAmount(13256), 0);
+  assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+});
+
 test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
   const f = pactsCharacter(t);
   const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name, getName: () => name }, handled: false });

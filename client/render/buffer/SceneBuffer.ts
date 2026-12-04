@@ -4,10 +4,11 @@ import { vec3 } from "gl-matrix";
 import { Model, computeTextureCoords } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
 import { SceneTile } from "../../rs/scene/SceneTile";
+import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { TextureLoader } from "../../rs/texture/TextureLoader";
 import { HSL_RGB_MAP, INVALID_HSL_COLOR, packHsl } from "../../rs/util/ColorUtil";
 import { clamp } from "../../common/utils/MathUtil";
-import { addTerrainCell, addFarTerrainChunk, SCENERY_CHUNK_SIZE } from "../loader/FarScene";
+import { addTerrainCell, addFarTerrainChunk, getForcedGroundTerrainTile, getRenderableTerrainTile, SCENERY_CHUNK_SIZE } from "../loader/FarScene";
 import { addHdTerrainGapTile } from "../loader/HdTerrainGaps";
 import type { AnimationDrawRange, AnimationFrames } from "../AnimationFrames";
 import { DrawRange, HD_BACKFACES_ROUTE, NULL_DRAW_RANGE, hdBlendSlotForRoute, newDrawRange } from "../DrawRange";
@@ -18,7 +19,9 @@ import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
 import { weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
-import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
+import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
+import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
+import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
 import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
 import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
@@ -152,7 +155,7 @@ export class SceneBuffer {
 
     /**
      * Full-heightmap [level][x][y] HD ground recipe grid (0 = none), border included.
-     * Populated by addTerrain; the HD terrain shader blends neighbours across tile borders.
+     * Populated by addTerrain for HD ground objects and grass.
      */
     groundMaterials?: Uint8Array[][];
 
@@ -232,39 +235,50 @@ export class SceneBuffer {
         return (finalHue << 10) + (finalSat << 7) + finalLum;
     }
 
-    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number): void {
+    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number, blend?: HdGroundBlend, renderLevel = tile.level): void {
         const tileModel = tile.tileModel;
         if (!tileModel) {
             return;
         }
         for (const face of tileModel.faces) {
-            const groundMaterial = this.hdMaterials ? hdGroundMaterial(
-                face.isOverlay ? tileModel.overlayId : tileModel.underlayId,
-                face.isOverlay,
-                face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
-            ) : 0;
-            for (const vertex of face.vertices) {
-                const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
+            const recipe = this.hdMaterials ? hdGroundFaceRecipe(tileModel, face.isOverlay) : 0;
+            this.addTerrainFace(tile, face.vertices, recipe, offsetX, offsetY, blend, renderLevel);
+        }
+    }
 
-                if (textureIndex !== -1) {
-                    this.usedTextureIds.add(vertex.textureId);
-                }
+    addTerrainFace(tile: SceneTile, vertices: SceneTileModel["faces"][number]["vertices"], recipe: HdGroundMaterial,
+        offsetX: number, offsetY: number, blend: HdGroundBlend | undefined, renderLevel: number): void {
+        const split = blend?.edgeSplit(tile, renderLevel, vertices, recipe);
+        if (!split) {
+            this.addTerrainTriangle(tile, vertices, recipe, offsetX, offsetY, blend, renderLevel);
+            return;
+        }
+        const { edge, midpoint } = split;
+        const a = vertices[edge], b = vertices[(edge + 1) % 3], c = vertices[(edge + 2) % 3];
+        // Keep the winding and allow a second side of the original face to be split too.
+        this.addTerrainFace(tile, [a, midpoint, c], recipe, offsetX, offsetY, blend, renderLevel);
+        this.addTerrainFace(tile, [midpoint, b, c], recipe, offsetX, offsetY, blend, renderLevel);
+    }
 
-                const index = this.vertexBuf.addVertex(
-                    vertex.x + offsetX,
-                    vertex.y,
-                    vertex.z + offsetY,
-                    vertex.hsl,
-                    0xff,
-                    // Untextured terrain never samples its cache UVs. Negative
-                    // U encodes the HD recipe without changing HSL or priorities.
-                    this.hdMaterials && vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
-                    vertex.v,
-                    textureIndex,
-                );
+    private readonly groundBlendWords = new Uint32Array(3);
 
-                this.indices.push(index);
+    addTerrainTriangle(tile: SceneTile, vertices: SceneTileModel["faces"][number]["vertices"], recipe: HdGroundMaterial,
+        offsetX: number, offsetY: number, blend: HdGroundBlend | undefined, renderLevel: number): void {
+        const words = this.groundBlendWords;
+        const mixedRecipes = blend?.writeFace(words, tile, renderLevel, vertices, recipe) ?? false;
+        for (let corner = 0; corner < 3; corner++) {
+            const vertex = vertices[corner];
+            const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
+            if (textureIndex !== -1) {
+                this.usedTextureIds.add(vertex.textureId);
             }
+            const blendWord = blend ? words[corner] : 0;
+            // Stock terrain keeps its palette and base HD recipe. Only blendable untextured
+            // triangles use the spare V and scenery metadata word for 117 HD interpolation.
+            const index = this.vertexBuf.addVertex(vertex.x + offsetX, vertex.y, vertex.z + offsetY, vertex.hsl, 0xff,
+                this.hdMaterials && vertex.textureId === -1 ? -recipe / 64 : vertex.u, blendWord ? (mixedRecipes ? corner : 0) : vertex.v,
+                textureIndex, true, 0, false, 0, undefined, 0, false, false, false, blendWord);
+            this.indices.push(index);
         }
     }
 
@@ -404,11 +418,38 @@ export class SceneBuffer {
         return finishBuild(this.addTerrainSteps(scene, borderSize, maxLevel, coreSize, worldTileOffset));
     }
 
+    private groundBlend?: HdGroundBlend;
+
     *addTerrainSteps(scene: Scene, borderSize: number, maxLevel: number, coreSize: number = Scene.MAP_SQUARE_SIZE, worldTileOffset: number = borderSize, farOnly = false): Generator<void, number> {
         this.setHeightBounds(scene);
-        // The grid covers the whole scene (border included), not just the meshed core, so
-        // fragments at the edge of the visible core can still sample their border neighbours.
-        if (this.hdMaterials) {
+        // Use the same set of surfaces as the actual mesh, including the neighbours outside
+        // the drawn core. The donor pass yields by column for the streaming worker.
+        const blend = this.hdMaterials ? new HdGroundBlend(scene.sizeY * 128 + 1) : undefined;
+        this.groundBlend = undefined;
+        if (blend) {
+            for (let x = 0; x < scene.sizeX; x++) {
+                yield;
+                for (let level = 0; level < scene.levels; level++) for (let y = 0; y < scene.sizeY; y++) {
+                    const forced = getForcedGroundTerrainTile(scene, level, x, y);
+                    if (forced) blend.addTile(forced, level);
+                    const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
+                    if (!tile) continue;
+                    blend.addTile(tile, level);
+                    const linked = level === 0 ? getBridgeLinkedBelow(tile) : undefined;
+                    if (linked) blend.addTile(linked, level);
+                }
+            }
+            const hasShoreline = yield* blend.repairShorelines((x, y, originalLevel) => {
+                if (x < 0 || x >= scene.sizeX || y < 0 || y >= scene.sizeY) return;
+                const forced = getForcedGroundTerrainTile(scene, 0, x, y);
+                if (forced?.originalLevel === originalLevel) return forced;
+                const tile = getRenderableTerrainTile(scene, 0, x, y, maxLevel);
+                if (tile?.originalLevel === originalLevel) return tile;
+                const linked = getBridgeLinkedBelow(tile);
+                return linked?.originalLevel === originalLevel ? linked : undefined;
+            });
+            this.groundBlend = hasShoreline ? blend : undefined;
+            // Keep the bordered tile grids for grass and other consumers of the authored tile data.
             this.groundMaterials = buildGroundMaterialGrid(scene);
             this.groundColors = buildGroundColorGrid(scene);
         }
@@ -434,15 +475,15 @@ export class SceneBuffer {
                 if (this.roofCutawayGeometry && level > 0 && !farOnly) {
                     for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) {
                         const start = this.indexByteOffset();
-                        addTerrainCell(this, scene, level, x, y, maxLevel, offset);
+                        addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
                         emit(start, [x - worldTileOffset, y - worldTileOffset]);
                     }
                 } else {
                     const start = this.indexByteOffset();
                     if (detail === 0) {
-                        for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset);
+                        for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
                     } else {
-                        addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset);
+                        addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset, blend);
                     }
                     emit(start);
                 }
@@ -476,7 +517,7 @@ export class SceneBuffer {
             const start = this.indexByteOffset();
             const endX = Math.min(end, cx + SCENERY_CHUNK_SIZE), endZ = Math.min(end, cz + SCENERY_CHUNK_SIZE);
             for (let x = cx; x < endX; x++) for (let z = cz; z < endZ; z++) {
-                if (insideArea(x, z)) addHdTerrainGapTile(this, scene, x, z, offset);
+                if (insideArea(x, z)) addHdTerrainGapTile(this, scene, x, z, offset, this.groundBlend);
             }
             const elements = (this.indexByteOffset() - start) / 4;
             if (!elements) continue;
@@ -485,6 +526,7 @@ export class SceneBuffer {
             if (!farOnly) this.drawCommands.push(command);
             this.drawCommandsLod.push(command);
         }
+        this.groundBlend = undefined;
     }
 
     private splitHdScenerySpan(offset: number, elements: number, stockAlpha: boolean): Map<number, GeometrySpan> | undefined {
@@ -1042,11 +1084,7 @@ function tileGroundMaterial(tile: SceneTile | undefined): number {
     }
     let underlayMaterial = 0;
     for (const face of tileModel.faces) {
-        const material = hdGroundMaterial(
-            face.isOverlay ? tileModel.overlayId : tileModel.underlayId,
-            face.isOverlay,
-            face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
-        );
+        const material = hdGroundFaceRecipe(tileModel, face.isOverlay);
         if (face.isOverlay) {
             if (material > 0) return material;
         } else if (material > 0) {

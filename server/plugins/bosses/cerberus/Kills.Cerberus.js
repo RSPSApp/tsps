@@ -39,6 +39,8 @@ function cerberusDeath({ npc, killer }) {
   const total = countKill(player, own, (kills) => sendBossKillCount(player, Common.message("killCount", { kills })));
   player.setAttribute(Common.KILLS_ATTRIBUTE, Math.max(own, total ?? 0));
   if (total == null) player.getPacketSender().sendConfig(Common.data.kill.killCountVarp, own);
+  // "cerberus:killed" { player, souls }: a league's "Defeat Cerberus before she summons souls" (souls is 0).
+  Common.api.emitCustomEvent("cerberus:killed", { player, souls: fight?.life.soulsSummoned ?? 0 });
 }
 
 /** "slayer:task-kill": Cerberus' Slayer experience is her own, not her hitpoints. */

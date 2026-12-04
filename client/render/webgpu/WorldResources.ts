@@ -247,11 +247,6 @@ export class WorldResources {
                     visibility: SHADER_STAGES,
                     texture: { sampleType: "float", viewDimension: "2d-array" },
                 },
-                {
-                    binding: MAP_TEXTURE_BINDINGS.groundMaterial,
-                    visibility: SHADER_STAGES,
-                    texture: { sampleType: "uint", viewDimension: "2d-array" },
-                },
             ],
         });
 

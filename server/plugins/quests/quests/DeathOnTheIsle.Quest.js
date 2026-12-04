@@ -321,6 +321,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     "clodius.done",
     "chest.opened",
     "icon.found",
+    "statue.activated",
+    "statue.migrated",
     "wine",
   ];
 
@@ -338,6 +340,16 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     if (on && varbit !== undefined && varbit !== null) {
       player.getPacketSender().sendVarbit(varbit, 1);
     }
+  }
+
+  function statueActivated(player) {
+    if (!hasFlag(player, "statue.migrated")) {
+      // Old saves only recorded finding the icon; an absent icon was consumed at the statue.
+      if (hasFlag(player, "icon.found") && !hasItem(player, ICON)
+          && !player.getBanks().some(bank => bank?.getAmount(ICON) > 0)) setFlag(player, "statue.activated");
+      setFlag(player, "statue.migrated");
+    }
+    return hasFlag(player, "statue.activated");
   }
 
   function maskAssignment(player) {
@@ -524,7 +536,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     sender.sendVarbit(VARBIT_MASK_ASSIGNMENT, maskAssignment(player));
     sender.sendVarbit(VARBIT_FINAL_FIGHT, Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0);
     if (quest.isComplete(player)) {
-      sender.sendVarbit(VARBIT_ALDARIN_PENDANT, hasFlag(player, "icon.found") ? 1 : 0);
+      sender.sendVarbit(VARBIT_ALDARIN_PENDANT, statueActivated(player) ? 1 : 0);
       sender.sendVarbit(
         VARBIT_ATES_PIECE_HUNT,
         hasFlag(player, "icon.found") ? 2 : hasFlag(player, "chest.opened") ? 1 : 0
@@ -1396,6 +1408,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         setFlag(player, "icon.found");
         if (!hasItem(player, ICON)) addItem(player, ICON);
         player.getPacketSender().sendVarbit(VARBIT_ATES_PIECE_HUNT, 2);
+        setFlag(player, "statue.migrated");
         return;
       case "Q8AJrp":
         api.getItemOnGroundManager().registerLocation(player, new Item(WATER_RUNE, 1), player.getLocation().clone());
@@ -1505,7 +1518,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return;
       case "-1VVkQ":
         removeItems(player, ICON);
+        setFlag(player, "statue.activated");
+        setFlag(player, "statue.migrated");
         player.getPacketSender().sendVarbit(VARBIT_ALDARIN_PENDANT, 1);
+        api.emitCustomEvent("death-on-the-isle:statue-activated", { player });
         return;
       case "owpmxZ":
         event.handled = true;
@@ -2030,7 +2046,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     skills.addExperiences(Skill.AGILITY, 7500);
     skills.addExperiences(Skill.CRAFTING, 5000);
     removeItems(player, PROP_SWORD);
-    player.getPacketSender().sendVarbit(VARBIT_ALDARIN_PENDANT, hasFlag(player, "icon.found") ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_ALDARIN_PENDANT, statueActivated(player) ? 1 : 0);
   }
 
   // ==========================================================================
@@ -2076,6 +2092,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("death-on-the-isle:aldarin-statue", (request) => { request.found = statueActivated(request.player); });
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDeath(handleNpcDeath);

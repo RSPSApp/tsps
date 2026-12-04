@@ -131,6 +131,7 @@ import {
     parseInteractionTarget,
 } from "../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
+import { roofRangeVisible, type RoofPlaneMask } from "../RoofCutaway";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
 import { sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
 import {
@@ -317,6 +318,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
         lod: boolean = false,
         alpha: boolean = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
 
         const totalRanges = drawRanges.length | 0;
@@ -325,7 +327,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
             return;
         }
 
-        const cullPlanes = !!drawRangePlanes && roofPlaneLimit < 3;
+        const cullPlanes = !!drawRangePlanes && (roofPlaneLimit < 3 || roofMask !== undefined);
         const cullLimit = roofPlaneLimit | 0;
         const filtered = host.roofFilteredDrawIndices;
         filtered.length = 0;
@@ -351,7 +353,7 @@ export function drawWithRoofPlaneFilter(host: WebGLOsrsRendererHost,
             // Missing plane metadata should never happen, but default to visible to avoid
             // accidentally dropping geometry.
             const plane = cullPlanes && i < drawRangePlanes!.length ? drawRangePlanes![i] : 0;
-            if (plane <= cullLimit && (!map || moving || sceneryRangeVisible(drawRanges[i], baseX, baseZ,
+            if (roofRangeVisible(drawRanges[i], plane, cullLimit, roofMask) && (!map || moving || sceneryRangeVisible(drawRanges[i], baseX, baseZ,
                 point!.x, point!.y, distance, lodDistance, lod, host.osrsClient.camera.frustum, host.hdShadowFrustum))) {
                 filtered.push(i);
             }

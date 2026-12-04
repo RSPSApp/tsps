@@ -15,9 +15,21 @@ import { CAMERA_ZOOM_BIG, CAMERA_ZOOM_SMALL } from "../../../runelite/api/gameva
 const ATMOSPHERE_SLOTS = new Set([(161 << 16) | 1, (164 << 16) | 1, (165 << 16) | 9, (548 << 16) | 27]);
 
 function isAtmosphereEffect(widgetManager: WidgetManager, w: { uid?: number; groupId?: number }): boolean {
-    const groupId = typeof w.groupId === "number" ? w.groupId | 0 : ((w.uid ?? 0) >>> 16);
-    const container = widgetManager.getContainerUidForGroup?.(groupId);
-    return container !== undefined && ATMOSPHERE_SLOTS.has(container);
+    let groupId = typeof w.groupId === "number" ? w.groupId | 0 : ((w.uid ?? 0) >>> 16);
+    const seen = new Set<number>();
+    // A screen effect may mount its own layer inside itself: Fossil Island's underwater water
+    // layer (169) is mounted at 609:2, and 609 itself in overlay_atmosphere 161:1. Walk the
+    // mount chain so the nested layer is still recognised as part of the effect.
+    while (!seen.has(groupId)) {
+        seen.add(groupId);
+        const container = widgetManager.getContainerUidForGroup?.(groupId);
+        if (container === undefined) return false;
+        if (ATMOSPHERE_SLOTS.has(container)) return true;
+        const parentGroup = container >>> 16;
+        if (parentGroup === 0 || parentGroup === groupId) return false;
+        groupId = parentGroup;
+    }
+    return false;
 }
 
 export function processWidgetScrollWheelInput(

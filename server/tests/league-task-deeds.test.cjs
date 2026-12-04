@@ -4618,6 +4618,26 @@ test("Leagues II overlay, second batch: differently worded twins take the later 
   assert.ok(done(f, "craft-any-rune"), f.messages.slice(-2).join(" | "));
 });
 
+test("Leagues II has its own area map: Varrock is Misthalin (area 1) and an area-bound trigger completes there", (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1]);
+  f.player.setAttribute("league:type", 2);
+  const query = { x: 3213, y: 3424, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", query);
+  assert.equal(query.area, 1);
+  const kourend = { x: 1640, y: 3670, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", kourend);
+  assert.equal(kourend.area, 20, "Kourend's squares are owned, but the league offers no way to unlock it");
+  assert.ok(!require("../plugins/modes/data/league-areas.json").leagues[2].areas.includes(20));
+  f.player.setAttribute("league:areas", [1, 2]);
+  const steal = () => PM.emitCustomEvent("thieving:success", { player: f.player, method: "stall", stall: "Tea stall", itemId: item("Cup of tea"), objectId: 635 });
+  f.player.moveTo(new core.Location(2965, 3380, 0));
+  steal();
+  assert.ok(!done(f, "steal-from-the-varrock-tea-stall"), "a tea stall in Falador is not Varrock's");
+  f.player.moveTo(new core.Location(3270, 3410, 0));
+  steal();
+  assert.ok(done(f, "steal-from-the-varrock-tea-stall"), f.messages.join(" | "));
+});
+
 test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
   core.RegionManager.loadMapFiles(3210, 3420);
   const f = pactsCharacter(t, [3210, 3420, 0], [1]);

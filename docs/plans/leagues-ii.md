@@ -10,11 +10,11 @@ Live wiki only if offline lacks it.
   Misthalin 79, Morytania 73, Tirannwn 59, Wilderness 74. `/Tasks/Clues` repeats General's 57 clue tasks; skip it.
 
 ## Pieces (one PR each, in order)
-1. Parse task rows (`server/scripts/generate-league2-tasks.mjs`, offline mirror). No server change.
-2. Generator: add league type 2 to `server/scripts/generate-league-tasks.ts`, taking its rows from step 1's
+1. (done, #7166) Parse task rows (`server/scripts/generate-league2-tasks.mjs`, offline mirror). No server change.
+2. (done) Generator: add league type 2 to `server/scripts/generate-league-tasks.ts`, taking its rows from step 1's
    `parsePages` (these rows carry no task id or region, unlike the other leagues').
    Output `league-tasks.json` entry `"2"`. Tests: catalog shape, counts per tier.
-3. Points and tiers: wiki tier points for this league (check the tier headers) into `league-tasks.json`.
+3. (done with 2) Points and tiers: wiki tier points for this league (check the tier headers) into `league-tasks.json`.
 4. Areas: map each region page to the client area enum (3412) ids.
 5. Triggers: overlay `league-task-triggers.json` league `"2"`, by existing event kinds first, rsprox per task.
 6. Relics: `/Relics` tiers (0/500/2000/4000/7500/15000 points), reuse leaguerelics units where Trailblazer Reloaded
@@ -24,3 +24,5 @@ Live wiki only if offline lacks it.
 9. Verify in client (headless) per AGENTS.md worktree rules.
 
 Rules: no rsprox for Leagues II. Use the wiki, and say so in each PR body. Don't touch main ports; use worktree slots.
+
+Step 2 as built: `generate-league2-tasks.mjs <wiki.db> <out.json> <dir>/trailblazer-league.wikitext` writes one `{{LeagueTaskRow|..|id=|tier=|region=}}` line per task (regions renamed to the other leagues' spellings); `yarn generate:league-tasks --from <dir>` then reads it as league type 2 like the other leagues' pages (the rest of `<dir>` as before; any page the mirror has can be copied from `wiki.db`). 670 of the 963 tasks got a derived trigger, area from their region and a rule category.

@@ -174,6 +174,7 @@ import { resolveFogRange } from "./RenderDistancePolicy";
 import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
+import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
 import { WorldEntityAnimator } from "./WorldEntityAnimator";
 import { SceneBuffer } from "./buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "./buffer/SceneBuffer";
@@ -234,6 +235,7 @@ export type {
 export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public definitionContentEpoch = 0;
     private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     type: OsrsRendererType = WEBGL;
 
     dataLoader = new SdMapDataLoader();
@@ -391,6 +393,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     hoverLineProgram?: Program;
 
     public roofPlaneLimit?: number;
+    readonly roofCutaway = new RoofCutaway<WebGLMapSquare>();
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
@@ -872,6 +875,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     constructor(public osrsClient: OsrsClient) {
         super(osrsClient);
         this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         // PERF: Initialize bound toCssEvent function once
         this.boundToCssEvent = (gx?: number, gy?: number) =>
             this.toCssEvent(gx, gy, this.currentFrameCount);
@@ -1877,8 +1881,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     override render(time: number, deltaTime: number, resized: boolean): void {
         const hd = this.osrsClient.clientPlugins.hdEnabled();
-        if (hd !== this.hdMapMaterials) {
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hd !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hd;
+            this.roofCutawayGeometry = roofCutawayGeometry;
             this.cancelMapGeometryLoads();
             this.clearMaps();
             if (this.instanceActive) this.scheduleInstanceLocRebuild();
@@ -2482,8 +2488,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         lod: boolean = false,
         alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset, roofMask);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

@@ -98,7 +98,7 @@ async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
     const host: any = {
         osrsClient: {
             loadedCache: {},
-            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false, realWeather: () => weatherEnabled ? { weather: true } : undefined },
+            clientPlugins: { objectSettings: () => ({}), hdEnabled: () => false, roofCutawayEnabled: () => false, realWeather: () => weatherEnabled ? { weather: true } : undefined },
             workerPool: { queueLoad: (_loader: unknown, input: { weatherGround: boolean }) => {
                 weatherRequests.push(input.weatherGround);
                 return new Promise((resolve) => builds.push(resolve));

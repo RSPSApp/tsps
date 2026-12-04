@@ -5,6 +5,8 @@ export type SdMapLoaderInput = {
     hdMaterials?: boolean;
     /** Include the optional terrain and scenery coverage used by Real Weather. */
     weatherGround?: boolean;
+    /** Split upper-plane geometry by placement tile for Immersive Roofs. */
+    roofCutawayGeometry?: boolean;
     mapProfileEnabled?: boolean;
     /** Reuse/store this build in the browser's IndexedDB map square cache. */
     persistentCache?: boolean;

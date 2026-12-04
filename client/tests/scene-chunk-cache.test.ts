@@ -99,14 +99,14 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
     return out;
 }
 
-function direct(sceneModels: SceneModel[]): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function direct(sceneModels: SceneModel[], roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
     finishBuild(addSceneModels(hashBuf, textureLoader, buffer, sceneModels, false));
     return buffer;
 }
 
-function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }
@@ -149,6 +149,41 @@ test("packing by chunk draws what packing everything at once draws, cold and reu
     assert.equal(warm.result.vertexCount(), cold.result.vertexCount());
     assert.equal(warm.result.indices.length, cold.result.indices.length);
     assert.deepEqual(Array.from(warm.result.usedTextureIds), Array.from(cold.result.usedTextureIds));
+});
+
+test("upper-plane scenery ranges keep a single placement tile for roof culling", () => {
+    const model = models[4];
+    const scene = Array.from({ length: 40 }, (_, i) => sceneModel(model, (i % 5) * 128 + 64, (i % 8) * 128 + 64, {
+        level: 1, planeCullLevel: 1, priority: 1, forceMerge: false, lowDetail: false, sceneHeight: 0,
+        roofTile: [i % 5 + 1, i % 8],
+    }));
+    const stock = direct(scene);
+    const buffer = direct(scene, true);
+    assert.ok(stock.drawCommands.length < buffer.drawCommands.length, "the stock client keeps upper-plane batches merged");
+    assert.ok(stock.drawCommandsLod.length < buffer.drawCommandsLod.length);
+    assert.ok(stock.drawCommands.every(command => !stock.createDrawRange(command).roofTile));
+    const cache = new SceneChunkCache();
+    byChunk(cache, scene);
+    const enabled = countPacking(() => byChunk(cache, scene, 1, true));
+    assert.ok(enabled.packed > 0, "a plugin toggle cannot reuse stock chunk geometry");
+    assert.deepEqual(canonical(enabled.result), canonical(buffer));
+    const disabled = countPacking(() => byChunk(cache, scene));
+    assert.ok(disabled.packed > 0, "disabling the plugin switches back to stock batches");
+    assert.deepEqual(canonical(disabled.result), canonical(stock));
+    for (const list of [buffer.drawCommands, buffer.drawCommandsLod]) {
+        for (const command of list) {
+            const range = buffer.createDrawRange(command);
+            assert.ok(range.roofTile, "the native cutoff needs the placement of every upper-plane range");
+            const [x, y] = range.roofTile!;
+            if (!command.roofTile) {
+                assert.ok(command.instances.every(instance => instance.roofTile?.[0] === x && instance.roofTile?.[1] === y),
+                    "a shared model may only be drawn in a batch whose instances share the same cutoff");
+            }
+        }
+        assert.ok(new Set(list.map(command => buffer.createDrawRange(command).roofTile?.join(","))).size > 1);
+        assert.ok(list.every(command => buffer.createDrawRange(command).roofTile![0] >= 1),
+            "use the original placement, even when the model centre is on another tile");
+    }
 });
 
 test("a changed model repacks only its own chunk", () => {
@@ -236,4 +271,36 @@ test("weather-off trees keep normal batching and weather toggles invalidate chun
     assert.equal(build(false, false, cache).drawCommands.length, 1);
     assert.equal(build(true, false, cache).drawCommands.length, 30);
     assert.equal(build(false, false, cache).drawCommands.length, 1);
+});
+
+test("weather wind and merged canopies retain each upper-plane cutaway tile in reused chunks", () => {
+    const model = makeModel(60);
+    const trees = Array.from({ length: 4 }, (_, i) => sceneModel(model, (i >> 1) * 128 + 64, 64, {
+        interactId: 1276, weatherCanopy: true, level: 1, planeCullLevel: 1, priority: 0,
+        lowDetail: false, forceMerge: false, sceneHeight: 0, roofTile: [i >> 1, 0],
+    }));
+    for (const hd of [false, true]) {
+        for (const minimize of [false, true]) {
+            const cache = new SceneChunkCache();
+            const build = (weather: boolean, cutaway: boolean) => countPacking(() => {
+                const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, hd, cutaway);
+                finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, trees, minimize, cache, 1, weather));
+                return buffer;
+            });
+            build(true, false);
+            const { result: both, chunks } = build(true, true);
+            assert.equal(chunks, 1, "enabling cutaway repacks weather geometry");
+            assert.equal(both.drawCommands.length, 2);
+            assert.deepEqual(both.drawCommands.map(command => both.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.ok(both.drawCommands.every(command => command.wind?.flags));
+            if (minimize) {
+                assert.ok(both.drawCommands.every(command => command.wind!.flags & WEATHER_MERGED_CANOPY));
+            }
+            const reused = build(true, true);
+            assert.equal(reused.chunks, 0);
+            assert.deepEqual(reused.result.drawCommands.map(command => reused.result.createDrawRange(command).roofTile), [[0, 0], [1, 0]]);
+            assert.equal(build(false, true).chunks, 1, "disabling weather repacks cutaway geometry");
+            assert.equal(build(false, false).chunks, 1, "disabling cutaway restores ordinary geometry");
+        }
+    }
 });

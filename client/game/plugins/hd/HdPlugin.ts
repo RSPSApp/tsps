@@ -97,7 +97,7 @@ export class HdPlugin extends Plugin {
         weatherLighting: WeatherSceneLighting;
         lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
         lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number;
-            roof: number | undefined; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile;
+            roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile;
             weatherLight?: WeatherSceneLighting["source"] };
     }>();
     private readonly shadowMatrix = mat4.create();
@@ -309,6 +309,7 @@ export class HdPlugin extends Plugin {
         set("u_hdShadowStrength", shadowSize ? 0.5 : 0);
         const shadowDistance = Math.min(this.options.shadowDistance, drawDistance);
         const roof = roofShadows ? 3 : renderer.roofPlaneLimit;
+        const cutawayRevision = roofShadows ? 0 : renderer.roofCutaway.revision;
         const previous = state.lastShadow;
         const windMode = hdWindMode(this.options);
         const windProfile = resolveHdLightingEnvironment(environment, season,
@@ -319,7 +320,7 @@ export class HdPlugin extends Plugin {
             Math.abs(x - previous.x) < 2 && Math.abs(z - previous.z) < 2 &&
             plane === previous.plane && environment === previous.environment &&
             shadowDistance === previous.distance && roof === previous.roof && shadowMode === previous.mode &&
-            windMode === previous.windMode && windProfile === previous.windProfile &&
+            cutawayRevision === previous.cutawayRevision && windMode === previous.windMode && windProfile === previous.windProfile &&
             state.weatherLighting.source === previous.weatherLight;
         if (!shadowSize || !reuseWorldShadow) state.wind.update(renderer, this.options, now, windProfile, area.instantTransition, plane);
         set("u_hdWind", state.wind.params);
@@ -375,7 +376,7 @@ export class HdPlugin extends Plugin {
                 renderer.renderOpaquePass();
                 renderer.renderTransparentPass();
                 state.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance,
-                    roof, mode: shadowMode, windMode, windProfile, weatherLight: state.weatherLighting.source };
+                    roof, cutawayRevision, mode: shadowMode, windMode, windProfile, weatherLight: state.weatherLighting.source };
             }
             // Reset actor depth every frame so an old pose cannot shadow the
             // current pose. A native depth blit keeps world geometry cached.

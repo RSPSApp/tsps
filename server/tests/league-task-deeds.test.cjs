@@ -3831,6 +3831,180 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
+  const f = pactsCharacter(t);
+  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name, getName: () => name }, handled: false });
+  const inventory = f.player.getInventory();
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  /** Talk-to, taking the first listed option each menu offers, to the end of the chat. */
+  const talk = (name, ...picks) => {
+    manager.reset();
+    const npc = npcAt(t, f, name, 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => picks.includes(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
+  say("Arnold Lydspor", "_sNVIa");
+  assert.equal(inventory.getAmount(1965), 1);
+  assert.ok(done(f, "receive-a-gift-from-arnold"), `${f.messages}`);
+
+  talk("Camarst", "Got anything strong to drink?");
+  assert.ok(!done(f, "order-a-drink-at-the-old-nite"), "no coins, no beer");
+  inventory.adds(995, 10);
+  talk("Camarst", "Got anything strong to drink?");
+  assert.equal(inventory.getAmount(995), 8);
+  assert.equal(inventory.getAmount(1917), 1);
+  assert.ok(done(f, "order-a-drink-at-the-old-nite"));
+
+  inventory.resetItems();
+  f.player.setAttribute("quest.swan_song.stage", 190);
+  for (let i = 0; i < 19; i++) inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.equal(inventory.getAmount(995), 380);
+  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
+  inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.ok(done(f, "sell-20-iron-sheets"));
+
+  inventory.adds(2187, 1);
+  assert.ok(!done(f, "feed-longramble"));
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: 12466, stepId: "fVX5us", definition: { name: "Longramble", getName: () => "Longramble" }, handled: false });
+  assert.ok(done(f, "feed-longramble"), "The Path of Glouphrie's own trade");
+  say("Malignius Mortifer", "zYJA9e");
+  assert.ok(done(f, "become-a-mushroom"));
+});
+
+test("a deposit counts for Peer only through Peer's box", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInterfaceId = () => 192; // the fixture has no client to hold the box open
+  const deposit = (source) => {
+    PM.emitCustomEvent("bank:open-deposit-box", { player: f.player, source });
+    f.player.getInventory().adds(995, 5);
+    PM.emitInterfaceActionClick({ player: f.player, buttonId: (192 << 16) | 31, action: 1, handled: false });
+  };
+  deposit(undefined);
+  assert.ok(!done(f, "deposit-an-item-using-peer-the-seer"), "an ordinary box is not Peer");
+  deposit("peer-the-seer");
+  assert.ok(done(f, "deposit-an-item-using-peer-the-seer"), `${f.messages}`);
+});
+
+test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
+  const f = pactsCharacter(t);
+  await emote(f, 15);
+  assert.ok(!done(f, "headbang-with-ket-sal-k-uk"), "nobody to headbang with");
+  npcAt(t, f, "Ket'sal K'uk", 1, 0);
+  await emote(f, 15);
+  assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
+});
+
+test("a Penguin Agility lap needs all four sections in order", (t) => {
+  const f = pactsCharacter(t, [2634, 4054, 0], [8]);
+  const I = core.ObjectIdentifiers;
+  const hop = (id) => PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Cross", clickType: 1, location: f.player.getLocation(), object: { getId: () => id, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  for (const id of [I.STEPPING_STONE_18, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(!done(f, "complete-the-penguin-agility-course"), "the icicles were skipped");
+  for (const id of [I.STEPPING_STONE_18, I.STEPPING_STONE_19, I.ICICLES, I.ICE, I.SNOW_JUMP]) hop(id);
+  assert.ok(done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+});
+
+test("an ent's flower stepped on; an ent seed exchanged for a nest", (t) => {
+  const f = pactsCharacter(t);
+  const Trails = require("../plugins/minigames/valetotems/Trails.ValeTotems");
+  Trails.step(f.player, { parts: [{}], ent: {} }, 0);
+  assert.ok(done(f, "step-onto-an-ent-trail"), `${f.messages}`);
+  const inventory = f.player.getInventory();
+  const use = (spawnId) => {
+    const npc = core.NPC.create(spawnId, f.player.getLocation().clone());
+    if (spawnId === core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1"))
+      assert.notEqual(npc.getContentId(f.player), spawnId, "the packet carries the resolved variant");
+    return PM.emitItemOnNpc({ player: f.player, target: npc, item: new core.Item(31018), itemId: 31018,
+      definition: npc.getCurrentDefinition(f.player), npcId: npc.getContentId(f.player), slot: 0, handled: false });
+  };
+  const ent = core.CacheDefinitions.getNpcId("ent_totems_ent_destination_1");
+  inventory.adds(31018, 5);
+  use(7234); // the Woodcutting Guild's
+  assert.equal(inventory.getAmount(31018), 5, "only the Vale Totems ents");
+  for (let i = 0; i < 27; i++) inventory.adds(item("Logs"), 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 5, "no room for the nest");
+  assert.ok(!done(f, "exchange-an-ent-seed-with-an-ent"));
+  inventory.resetItems();
+  inventory.adds(31018, 1);
+  use(ent);
+  assert.equal(inventory.getAmount(31018), 0);
+  assert.ok([5074, 22798, 5070, 5071, 5072].some((id) => inventory.getAmount(id) === 1));
+  assert.ok(done(f, "exchange-an-ent-seed-with-an-ent"));
+});
+
+test("the Chasm of Fire's recorded lift rides down to the third level", async (t) => {
+  core.RegionManager.loadMapFiles(1437, 10094);
+  core.RegionManager.loadMapFiles(1458, 10075);
+  const f = pactsCharacter(t, [1437, 10094, 0], [20]);
+  const ride = async (x, y, z) => {
+    f.player.moveTo(new core.Location(x, y, z));
+    f.player.needsPlacement = false;
+    await send(f, { type: "object_option", id: 30258, x, y, clickType: 1 }, 6);
+  };
+  await ride(1437, 10094, 2);
+  assert.equal(f.player.getLocation().getZ(), 1, `${f.player.getLocation()} ${f.messages}`);
+  assert.ok(!done(f, "enter-level-3-of-the-chasm-of-fire"));
+  await ride(1458, 10075, 1);
+  assert.equal(f.player.getLocation().getZ(), 0);
+  assert.ok(done(f, "enter-level-3-of-the-chasm-of-fire"), `${f.messages}`);
+});
+
+test("a desert bandit takes offence at a god item, once", (t) => {
+  const f = pactsCharacter(t, [3170, 2980, 0], [6]);
+  const bandit = npcAt(t, f, "Bandit", 1, 0);
+  const shouts = [];
+  t.mock.method(bandit, "forceChat", (line) => shouts.push(line));
+  const hit = () => PM.emitCombatHitResolved({ attacker: f.player, target: bandit, hit: { getSpell: () => null, getCombatType: () => core.CombatType.MELEE,
+    getTotalDamage: () => 0, isAccurate: () => false, getHandleAfterHitEffects: () => false, getHits: () => [] } });
+  hit();
+  assert.deepEqual(shouts, [], "no god item, no offence");
+  f.player.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(item("Holy symbol")));
+  hit();
+  hit();
+  assert.deepEqual(shouts, ["Time to die, Saradominist filth!"]);
+  assert.ok(done(f, "offend-some-bandits"), `${f.messages}`);
+});
+
+test("Fishing Guild: the real door turns away 67 Fishing and credits coming in at 68", async (t) => {
+  const f = pactsCharacter(t, [2611, 3393, 0], [1, 4]);
+  core.RegionManager.loadMapFiles(2611, 3394);
+  const click = () => send(f, { type: "object_option", id: 20925, x: 2611, y: 3394, clickType: 1 }, 4);
+  const level = (value) => f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, value);
+  level(67);
+  await click();
+  assert.ok(f.player.getDialogueManager().getCurrent()?.getText().startsWith("Hello, only the top fishers"), `${f.messages}`);
+  assert.ok(!done(f, "enter-the-fishing-guild"));
+  f.player.getDialogueManager().reset();
+  level(68);
+  await click();
+  assert.ok(done(f, "enter-the-fishing-guild"), `${f.player.getLocation()} ${f.messages}`);
+});
+
+test("Inferior Demonbane as the final blow; a trip between two grown spirit trees", (t) => {
+  const f = pactsCharacter(t);
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.DARK_DEMONBANE });
+  assert.ok(!done(f, "inferior-demonslaying"));
+  killWith(f, "Lesser demon", { spell: core.CombatSpells.INFERIOR_DEMONBANE });
+  assert.ok(done(f, "inferior-demonslaying"), `${f.messages}`);
+  const trip = (planted, fromPlanted) => PM.emitCustomEvent("spirit-trees:travelled", { player: f.player, tree: "Hosidius", planted, fromPlanted });
+  trip(true, false);
+  trip(false, true);
+  assert.ok(!done(f, "travel-between-your-spirit-trees"));
+  trip(true, true);
+  assert.ok(done(f, "travel-between-your-spirit-trees"));
+});
+
 test("places: a real cup of tea drunk in Auburn Valley (RSProx 237/1104 tick 1286)", async (t) => {
   // Two characters: a second sip on one would wait on the eat delay.
   const drinkAt = async (at) => {
@@ -3890,4 +4064,60 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   const f = pactsCharacter(t, [1640, 2915, 0], [21]);
   PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
+});
+
+test("Galvek's Pool of Dreams rematch keeps all items through a real player death", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), true);
+  const names = ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"];
+  for (const name of names) f.player.getInventory().adds(item(name), 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  for (const name of names) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2466, 2845]);
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
+
+});
+
+test("Galvek's Pool of Dreams rematch keeps all items when Galvek dies during the death animation", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), true);
+  const names = ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"];
+  for (const name of names) f.player.getInventory().adds(item(name), 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  core.TaskManager.process();
+  const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
+  quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
+  assert.ok(f.messages.some((m) => String(m).includes("the memory fades")), "the kill landed mid-death");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  for (const name of names) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2466, 2845]);
+  assert.equal(f.player.getAttribute("dragon-slayer-ii:galvek-rematch"), false);
+
+});
+
+test("Galvek's queued deck damage does not follow the player to the pool", (t) => {
+  const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
+  quest.setStage(f.player, quest.completionValue);
+  PM.emitObjectInteraction({ player: f.player, objectId: 31825, option: "Reminisce", clickType: 1,
+    location: f.player.getLocation(), object: { getId: () => 31825, getDefinition: () => undefined,
+      getLocation: () => f.player.getLocation() }, handled: false });
+  const queue = f.player.getCombat().getHitQueue();
+  queue.addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+  const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
+  quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
+  assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });

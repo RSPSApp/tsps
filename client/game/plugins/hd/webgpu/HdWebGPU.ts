@@ -264,7 +264,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private shadowPrepared = false;
     private refreshWorldShadow = false;
     private lastShadow?: { time: number; x: number; z: number; plane: number;
-        environment: unknown; distance: number; roof: number; mode: HdOptions["shadowMode"]; windMode: number;
+        environment: unknown; distance: number; roof: number; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number;
         windProfile?: HdWindProfile; weatherLight?: WeatherSceneLighting["source"] };
     /** Binding 9 is a 1x1 placeholder while drawing the shadow map into its own texture. */
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
@@ -559,6 +559,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const revision = this.inputs.update(renderer, plane, environment, options);
         const roofShadows = options.roofShadows && environment.allowRoofShadows !== false;
         const roof = roofShadows ? 3 : renderer.getRoofPlaneLimit();
+        const cutawayRevision = roofShadows ? 0 : renderer.roofCutaway.revision;
         const previous = this.lastShadow;
         const shadowDistance = Math.min(options.shadowDistance, fogEnd);
         const maps = this.shadowMaps;
@@ -569,7 +570,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             Math.abs(x - previous.x) >= 2 || Math.abs(z - previous.z) >= 2 ||
             plane !== previous.plane || environment !== previous.environment ||
             shadowDistance !== previous.distance || roof !== previous.roof || options.shadowMode !== previous.mode ||
-            windMode !== previous.windMode || windProfile !== previous.windProfile ||
+            cutawayRevision !== previous.cutawayRevision || windMode !== previous.windMode || windProfile !== previous.windProfile ||
             this.weatherLighting.source !== previous.weatherLight);
         if (!maps || refreshShadow) this.wind.update(renderer, options, now, windProfile, area.instantTransition, plane);
         this.uniforms.set(this.wind.params, OFF_WIND);
@@ -589,7 +590,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
                     Math.round(this.shadowMatrix[component] * maps.size / 2) * 2 / maps.size;
             }
             this.shadowFrustum.setPlanes(this.shadowMatrix);
-            this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, mode: options.shadowMode,
+            this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, cutawayRevision, mode: options.shadowMode,
                 windMode, windProfile, weatherLight: this.weatherLighting.source };
         }
 

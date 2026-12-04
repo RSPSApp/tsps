@@ -709,6 +709,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         // CPU-side interactions with latest camera
         profiler.startPhase("interact");
         host.osrsClient.clientPlugins.updateInteractionPointer(camera);
+        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         const leftClickedNow = inputManager.leftClickX !== -1 && inputManager.leftClickY !== -1;
         const pickedNow = inputManager.pickX !== -1 && inputManager.pickY !== -1;
         const cycleChanged = (clientCycle | 0) !== (host.lastInteractionClientCycle | 0);
@@ -746,7 +747,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const playerDataTexture = npcDataTexture;
 
         profiler.startPhase("roof");
-        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         // The camera transform positions the scene within the full-window GL viewport;
         // scissoring also clips geometry that projects beyond the gameframe viewport.
         host.app.enable(PicoGL.SCISSOR_TEST).scissor(

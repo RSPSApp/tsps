@@ -101,6 +101,7 @@ module.exports = function registerSwanSongQuest(api) {
 
   const HERMAN_NPC_ID = NpcIdentifiers.HERMAN_CARANOS; // 4291
   const FRANKLIN_NPC_ID = NpcIdentifiers.FRANKLIN_CARANOS; // 4292
+  const PAGE_OF_FRANKLIN = "Franklin Caranos";
   const ARNOLD_NPC_ID = NpcIdentifiers.ARNOLD_LYDSPOR; // 4293
   const RAMARA_NPC_ID = NpcIdentifiers.RAMARA_DU_CROISSANT; // 4296
   const MALIGNIUS_NPC_ID = NpcIdentifiers.MALIGNIUS_MORTIFER; // 1783
@@ -439,6 +440,8 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (npcId === FRANKLIN_NPC_ID) {
+      // After the quest he buys iron sheets (Wiki); NpcErrands pays.
+      if (stage >= STAGE_COMPLETE && sheetCount(player) > 0) return { page: PAGE_OF_FRANKLIN, variant: "with-one-or-more-iron-sheets-in-inventory" };
       if (stage >= STAGE_ARMY && stage < STAGE_COMPLETE) return "back-to-herman-talking-to-franklin-again";
       if (stage !== STAGE_JOBS && stage !== STAGE_JOBS_DONE) return null;
       if (!flag(player, FRANKLIN_MET_ATTRIBUTE)) return "helping-franklin";
@@ -643,6 +646,7 @@ module.exports = function registerSwanSongQuest(api) {
     let text = event.text;
     if (typeof text !== "string") return;
     if (npcId === FRANKLIN_NPC_ID) {
+      if (text.includes("give you [amount] gp")) text = text.replace("[amount]", String(sheetCount(player) * 20));
       if (text.includes("[the broken sections/")) {
         const remaining = WALL_TILES.length - wallsRepaired(player);
         const label =

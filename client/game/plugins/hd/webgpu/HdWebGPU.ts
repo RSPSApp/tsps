@@ -259,7 +259,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
     private shadowPrepared = false;
     private refreshWorldShadow = false;
     private lastShadow?: { time: number; x: number; z: number; plane: number;
-        environment: unknown; distance: number; roof: number; mode: HdOptions["shadowMode"]; windMode: number;
+        environment: unknown; distance: number; roof: number; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number;
         windProfile?: HdWindProfile };
     /** Binding 9 is a 1x1 placeholder while drawing the shadow map into its own texture. */
     readonly depthBindGroupEntries: GPUBindGroupEntry[];
@@ -552,6 +552,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const revision = this.inputs.update(renderer, plane, environment, options);
         const roofShadows = options.roofShadows && environment.allowRoofShadows !== false;
         const roof = roofShadows ? 3 : renderer.getRoofPlaneLimit();
+        const cutawayRevision = roofShadows ? 0 : renderer.roofCutaway.revision;
         const previous = this.lastShadow;
         const shadowDistance = Math.min(options.shadowDistance, fogEnd);
         const maps = this.shadowMaps;
@@ -562,13 +563,15 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
             Math.abs(x - previous.x) >= 2 || Math.abs(z - previous.z) >= 2 ||
             plane !== previous.plane || environment !== previous.environment ||
             shadowDistance !== previous.distance || roof !== previous.roof || options.shadowMode !== previous.mode ||
-            windMode !== previous.windMode || windProfile !== previous.windProfile);
+            cutawayRevision !== previous.cutawayRevision || windMode !== previous.windMode || windProfile !== previous.windProfile);
         if (!maps || refreshShadow) this.wind.update(renderer, options, now, windProfile, area.instantTransition, plane);
         this.uniforms.set(this.wind.params, OFF_WIND);
         this.uniforms.set(this.wind.actors, OFF_WIND + 4);
 
         const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off";
-        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, surfaceFog, revision), OFF_MIST);
+        const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = this.surfaceEnvironment.groundFog;
+        const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
+        this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, groundFogOpacity, revision), OFF_MIST);
         if (maps && refreshShadow) {
             const target = vec3.fromValues(x, renderer.sampleHeightAtExactPlane(x, z, plane), z);
             const eye = vec3.scaleAndAdd(vec3.create(), target, direction, 100);
@@ -580,7 +583,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
                     Math.round(this.shadowMatrix[component] * maps.size / 2) * 2 / maps.size;
             }
             this.shadowFrustum.setPlanes(this.shadowMatrix);
-            this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, mode: options.shadowMode,
+            this.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance, roof, cutawayRevision, mode: options.shadowMode,
                 windMode, windProfile };
         }
 
@@ -604,10 +607,9 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms[OFF_FOG + 2] = resolveHdFogDensity(fogInput);
         this.uniforms[OFF_FOG + 3] = this.inverseView[13];
         this.uniforms.set(hdFogBounds(renderer.mapManager.getGridTileBounds?.()), OFF_FOG_BOUNDS);
-        const [groundFogStart, groundFogEnd, groundFogOpacity] = this.surfaceEnvironment.groundFog;
         this.uniforms[OFF_GROUND_FOG] = groundFogStart;
         this.uniforms[OFF_GROUND_FOG + 1] = groundFogEnd;
-        this.uniforms[OFF_GROUND_FOG + 2] = surfaceFog ? groundFogOpacity : 0;
+        this.uniforms[OFF_GROUND_FOG + 2] = groundFogOpacity;
         this.uniforms[OFF_GROUND_FOG + 3] = Number(options.shadowMode === "FAST");
         this.uniforms[OFF_SURFACE_OPTIONS] = options.parallaxOcclusionMapping === false ? 0 : 1;
         this.uniforms[OFF_SURFACE_OPTIONS + 1] = options.underwaterCaustics === false ? 0 : 1;

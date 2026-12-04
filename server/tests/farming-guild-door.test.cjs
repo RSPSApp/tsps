@@ -195,9 +195,13 @@ for (const [name, level, start, to, end] of RECORDED_RUNS) {
   test(`${name}: a boost to ${level} Farming runs straight through`, (t) => {
     settle();
     const { player, lines } = tierActor(t, level - 5, ...start, 5);
+    const emit = t.mock.method(core.PluginManager, "emitCustomEvent");
     run(player, to);
     tick(12);
     assert.equal(lines.length, 0);
+    // The gate lane is two tiles wide, so a run may say it twice; the task counts once.
+    assert.deepEqual([...new Set(emit.mock.calls.filter((call) => call.arguments[0] === "farming-guild:tier-entered")
+      .map((call) => call.arguments[1].level))], [level], "the league deed");
     const [x, y] = at(player);
     assert.ok(start[0] === 1248 ? y > 3745 : x < 1243, `through the gate: ${[x, y]}`);
   });

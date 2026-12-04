@@ -251,6 +251,8 @@ function giveReward(player) {
   writeState(player, { rewarded: true, xpPending: true });
   player.getPacketSender().sendVarbit(ids.rewardVarbit, 1);
   player.sendMessage(REWARD_MESSAGE);
+  // Recorded (1723 t14663): the easy task lands with the reward message.
+  api.emitCustomEvent("league:complete-task", { player, id: "complete-the-natural-history-quiz" });
   core.TaskManager.submit(rewardXpTask(player));
 }
 

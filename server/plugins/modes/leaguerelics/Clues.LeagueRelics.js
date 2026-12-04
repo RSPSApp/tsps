@@ -13,7 +13,8 @@ module.exports = function attachClues(api, effect) {
   api.onCustomEvent("npc-drops:tertiary-chance", (request) => {
     if (Array.isArray(request.rules) && active(request.player)) request.rules.push({ pattern: CLUE_SCROLL, outOf: effect.clueOneIn });
   });
-  api.onCustomEvent("hunter:impling-clue-chance", (request) => {
+  // A version of the relic without these perks (Trailblazer 2020's) sets `implingJars` / `maxCasketRolls` to false.
+  if (effect.implingJars !== false) api.onCustomEvent("hunter:impling-clue-chance", (request) => {
     if (active(request.player)) request.oneIn = Math.min(request.oneIn, effect.clueOneIn);
   });
   api.onCustomEvent("treasure-trails:vessel-chance", (request) => {
@@ -22,7 +23,7 @@ module.exports = function attachClues(api, effect) {
   api.onCustomEvent("treasure-trails:trail-length", (request) => {
     if (active(request.player)) request.length = request.minimum;
   });
-  api.onCustomEvent("treasure-trails:casket-rolls", (request) => {
+  if (effect.maxCasketRolls !== false) api.onCustomEvent("treasure-trails:casket-rolls", (request) => {
     if (active(request.player)) request.rolls = request.maximum;
   });
 };

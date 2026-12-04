@@ -5,6 +5,9 @@
  * of the player's total level, 20% when the skill is the one they have the least experience in. The
  * bonus is not multiplied by the league's rate (nor the world's). Sailing, released after both leagues, is neither
  * the least-experienced skill nor part of the total level.
+ *
+ * Trailblazer League (2020)'s tier 5 Equilibrium (Wiki) is the flat 10% only: no least-experienced fifth
+ * (the effect's `leastExperiencedLeagues` names the leagues that have it).
  */
 const Common = require("./Common.LeagueRelics");
 

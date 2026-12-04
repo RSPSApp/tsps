@@ -53,6 +53,7 @@ before(async () => {
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerRestingLevelModifier: (modifier) => require("../dist/game/content/skill/SkillManager").SkillManager.registerRestingLevelModifier(modifier),
     registerMagicAttackAccuracyModifier: modifier("magicAccuracy"),
     registerMagicDamageBonusModifier: modifier("magicDamageBonus"),
     registerMeleeAttackAccuracyModifier: modifier("meleeAccuracy"),
@@ -162,6 +163,44 @@ test("Quick Shot: ranged speed halved rounding up, accuracy and damage up, ammun
   assert.equal(emit("combat:consume-charge", { player: who.relic, itemId: 1, skip: false }).skip, false, "the 10% that is spent");
 });
 
+test("Quick Shot: +100% accuracy against an NPC, +50% against a player, and the chinchompas stay unsaved", () => {
+  const who = cases(QUICK_SHOT);
+  assert.equal(modify("rangedAccuracy", who.relic, 1000), 2000, "no target: an NPC's rate");
+  who.relic.getCombat().setTarget(who.main);
+  assert.equal(modify("rangedAccuracy", who.relic, 1000), 1500, "Wiki: 50% against players");
+  who.relic.getCombat().setTarget(null);
+  Math.random = () => 0.5;
+  const I = core.ItemIdentifiers;
+  for (const itemId of [I.CHINCHOMPA_2, I.RED_CHINCHOMPA_2, I.BLACK_CHINCHOMPA]) {
+    assert.equal(emit("ranged:ammo-saving", { player: who.relic, itemId, amount: 3, saved: 0 }).saved, 0, `chinchompa ${itemId} is thrown, never saved`);
+  }
+  assert.equal(emit("ranged:ammo-saving", { player: who.relic, itemId: I.RUNE_ARROW, amount: 3, saved: 0 }).saved, 3, "arrows still are");
+});
+
+test("Double Cast: +125% magic accuracy against an NPC, +50% against a player; binds land on a creature only at +60 Magic attack (+20 in Void mage)", () => {
+  const who = cases(DOUBLE_CAST);
+  assert.equal(modify("magicAccuracy", who.relic, 1000), 2250);
+  who.relic.getCombat().setTarget(who.main);
+  assert.equal(modify("magicAccuracy", who.relic, 1000), 1500);
+  who.relic.getCombat().setTarget(null);
+  for (const player of others(who)) assert.equal(modify("magicAccuracy", player, 1000), 1000, player.getUsername());
+
+  const npc = core.NPC.create(core.CacheDefinitions.getNpcId("Cow") ?? 2790, new Location(3200, 3201, 0));
+  const roll = (target) => {
+    who.relic.getCombat().setCastSpell(core.CombatSpells.ICE_BARRAGE);
+    const event = { attacker: who.relic, target, combatType: core.CombatType.MAGIC, forceAccurate: false };
+    hooks.onCombatHitRoll(event);
+    return event.forceAccurate === true;
+  };
+  const bonuses = who.relic.getBonusManager().getAttackBonus();
+  bonuses[3] = 0;
+  assert.equal(roll(npc), false, "no gear: no sure bind");
+  bonuses[3] = 60;
+  assert.equal(roll(npc), true, "+60 Magic attack: a sure bind on a creature");
+  assert.equal(roll(who.main), false, "not against a player");
+  bonuses[3] = 0;
+});
+
 test("Fluid Strikes: melee speed halved rounding up and +25% accuracy", () => {
   const who = cases(FLUID_STRIKES);
   const { RANGED, MELEE } = core.CombatType;
@@ -196,10 +235,11 @@ test("Double Cast: magic speed halved rounding up, 90% of runes and staff charge
   assert.equal(emit("magic:rune-saving", { player: who.relic, saved: false }).saved, false, "the 10% that is spent");
 });
 
-test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as common, the fewest steps; the Reloaded one's bonus casket is not here", () => {
+test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as common, the fewest steps; not the Reloaded one's bonus casket, impling jars or maximum rolls", () => {
   const who = cases({ 3: 1 });
   assert.deepEqual(emit("npc-drops:tertiary-chance", { player: who.relic, rules: [] }).rules.map((rule) => rule.outOf), [20]);
-  assert.equal(emit("hunter:impling-clue-chance", { player: who.relic, oneIn: 100 }).oneIn, 20);
+  assert.equal(emit("hunter:impling-clue-chance", { player: who.relic, oneIn: 100 }).oneIn, 100, "no impling-jar perk in 2020");
+  assert.equal(emit("treasure-trails:casket-rolls", { player: who.relic, rolls: 3, maximum: 5 }).rolls, 3, "no maximum casket rolls in 2020");
   assert.equal(emit("treasure-trails:vessel-chance", { player: who.relic, multiplier: 1 }).multiplier, 10);
   assert.equal(emit("treasure-trails:trail-length", { player: who.relic, length: 5, minimum: 3 }).length, 3);
   for (const player of others(who)) {
@@ -208,12 +248,24 @@ test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as com
   }
 });
 
-test("Skilling Prodigy: every non-combat skill is boosted by 12 (invisibly), combat skills are not", () => {
+test("Skilling Prodigy: a visible +12 on every non-combat skill (Slayer, Woodcutting, Agility too), combat skills not; no stacking with a stew; a relog adds nothing twice", () => {
   const who = cases({ 0: 3 });
-  const boost = (player, skill) => emit("skills:level-boost", { player, skill, boost: 0 }).boost;
-  for (const skill of [Skill.COOKING, Skill.HERBLORE, Skill.AGILITY, Skill.CONSTRUCTION]) assert.equal(boost(who.relic, skill), 12, String(skill));
-  for (const skill of [Skill.ATTACK, Skill.PRAYER, Skill.MAGIC, Skill.HITPOINTS]) assert.equal(boost(who.relic, skill), 0, String(skill));
-  for (const player of others(who)) assert.equal(boost(player, Skill.COOKING), 0, player.getUsername());
+  const skills = (player) => player.getSkillManager();
+  const current = (player, skill) => skills(player).getCurrentLevel(skill);
+  emit("league:relic-unlocked", { player: who.relic, league: 2, tier: 0, slot: 3, relic: "skilling-prodigy" });
+  for (const skill of [Skill.WOODCUTTING, Skill.AGILITY, Skill.SLAYER, Skill.CONSTRUCTION, Skill.COOKING]) {
+    assert.equal(current(who.relic, skill), skills(who.relic).getMaxLevel(skill) + 12, `${skill.getName()} at base + 12`);
+    assert.equal(skills(who.relic).getRestingLevel(skill), skills(who.relic).getMaxLevel(skill) + 12, "decay and restoration settle there");
+  }
+  for (const skill of [Skill.ATTACK, Skill.PRAYER, Skill.MAGIC, Skill.HITPOINTS]) assert.equal(current(who.relic, skill), skills(who.relic).getMaxLevel(skill), `${skill.getName()} is unboosted`);
+  emit("league:login", { player: who.relic, league: 2 });
+  assert.equal(current(who.relic, Skill.COOKING), skills(who.relic).getMaxLevel(Skill.COOKING) + 12, "a relog adds nothing twice");
+  // Wiki: a +5 spicy stew will not stack with the +12 boost: the level stays base + 12.
+  skills(who.relic).setMaxLevel(Skill.COOKING, 50);
+  skills(who.relic).setCurrentLevel(Skill.COOKING, 62);
+  skills(who.relic).setCurrentLevel(Skill.COOKING, Math.min(62 + 5, skills(who.relic).getRestingLevel(Skill.COOKING)));
+  assert.equal(current(who.relic, Skill.COOKING), 62);
+  for (const player of others(who)) assert.equal(current(player, Skill.COOKING), skills(player).getMaxLevel(Skill.COOKING), player.getUsername());
 });
 
 test("Equilibrium (2020): a tenth of the total level on every gain, with no fifth for the least-experienced skill", () => {

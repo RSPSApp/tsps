@@ -63,6 +63,7 @@ module.exports = {
     require("./leaguerelics/ArcaneGrimoire.LeagueRelics")(api);
     require("./leaguerelics/BarbarianGathering.LeagueRelics")(api);
     require("./leaguerelics/Abundance.LeagueRelics")(api);
+    require("./leaguerelics/SkillingProdigy.LeagueRelics")(api);
     require("./leaguerelics/ConnivingClues.LeagueRelics")(api);
     require("./leaguerelics/NaturesAccord.LeagueRelics")(api);
     require("./leaguerelics/Larcenist.LeagueRelics")(api);

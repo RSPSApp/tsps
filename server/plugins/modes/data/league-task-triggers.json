@@ -501,7 +501,8 @@
     "kill-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
     "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
-    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
+    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
+    "tan-a-cow-hide-in-the-kharidian-desert": {"kind": "deed", "event": "tanning:done", "items": ["Cowhide"], "area": 6, "count": 1}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},

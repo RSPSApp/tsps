@@ -4523,6 +4523,17 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
+for (const type of [2, 4, 5]) test(`enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313, league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3140, 3430, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  f.player.moveTo(new core.Location(3140, 3430, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(!done(f, "enter-the-cooks-guild"), "outside its door");
+  f.player.moveTo(new core.Location(3142, 3450, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(done(f, "enter-the-cooks-guild"), "inside its walls");
+});
+
 test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 2);

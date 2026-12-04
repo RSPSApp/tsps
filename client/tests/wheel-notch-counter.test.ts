@@ -54,6 +54,32 @@ counter.reset();
 assert.equal(feed([[6, 20000], [6, 20016], [-6, 20032]]), 0, "one down, then one up");
 assert.equal(counter.add(-6, 20048), 0);
 
+// --- A wheel with detents counts every click, however small its pixel delta or fast the spin.
+{
+    counter.reset();
+    const events = (list: [object, number][]) => list.reduce((sum, [event, at]) => sum + (counter.addEvent?.(event, at) ?? NaN), 0);
+    const spin = (event: object, count: number, everyMs: number, from: number): [object, number][] =>
+        Array.from({ length: count }, (_, i) => [event, from + i * everyMs]);
+    // A macOS mouse in Chrome: a few pixels and a legacy 120 per click.
+    assert.equal(events(spin({ deltaY: 4, deltaMode: 0, wheelDeltaY: -120 }, 10, 50, 30000)), 10, "ten quick clicks of 4 pixels");
+    assert.equal(events(spin({ deltaY: -48, deltaMode: 0, wheelDeltaY: 120 }, 5, 60, 31000)), -5);
+    // Windows: 100 pixels and 120 legacy; a fast spin arrives merged.
+    assert.equal(events(spin({ deltaY: 100, deltaMode: 0, wheelDeltaY: -120 }, 5, 30, 32000)), 5);
+    assert.equal(events([[{ deltaY: 300, deltaMode: 0, wheelDeltaY: -360 }, 33000]]), 3);
+    // A device that reports 120 pixels a click does not gain a notch over five clicks.
+    assert.equal(events(spin({ deltaY: 120, deltaMode: 0, wheelDeltaY: -120 }, 5, 40, 34000)), 5);
+    // Firefox reports lines: three a click.
+    assert.equal(events(spin({ deltaY: 3, deltaMode: 1 }, 4, 40, 35000)), 4);
+    assert.equal(events([[{ deltaY: -6, deltaMode: 1 }, 36000]]), -2);
+    assert.equal(events([[{ deltaY: 1, deltaMode: 2 }, 37000]]), 1, "a page");
+    // A trackpad stays a pixel stream: its legacy delta is three times the pixels, also at 40.
+    assert.equal(im.discreteWheelNotches({ deltaY: 40, deltaMode: 0, wheelDeltaY: -120 }), undefined);
+    assert.equal(im.discreteWheelNotches({ deltaY: 6, deltaMode: 0, wheelDeltaY: -18 }), undefined);
+    assert.equal(im.discreteWheelNotches({ deltaY: 6, deltaMode: 0 }), undefined, "no legacy delta (Firefox pixels)");
+    counter.reset();
+    assert.equal(events(spin({ deltaY: 6, deltaMode: 0, wheelDeltaY: -18 }, 40, 16, 40000)), 3, "the swipe is still three notches");
+}
+
 // --- An input without a counter (a test double) still gets a notch per 100, at least one.
 assert.equal(im.inputWheelNotches({ wheelDeltaY: 250 }), 3);
 assert.equal(im.inputWheelNotches({ wheelDeltaY: 250, wheelNotchesY: 1 }), 1);

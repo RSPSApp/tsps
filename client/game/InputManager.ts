@@ -51,16 +51,27 @@ export const WHEEL_GESTURE_GAP_MS = 200;
  *
  * A mouse wheel reports about 100 per notch on Windows and a few pixels per notch on macOS; a
  * trackpad reports a stream of small pixel deltas, many per frame. Counting every frame that
- * had any movement as a notch made a trackpad scroll a list several rows per frame. Here the
- * travel of one gesture is added up: its first event is a notch at once (so a single click of
- * any wheel scrolls), and each further 100 of travel is another.
+ * had any movement as a notch made a trackpad scroll a list several rows per frame.
+ *
+ * A wheel's clicks are told from a pixel stream per event (see discreteWheelNotches) and count
+ * as they come, however small their delta and however fast the spin. For a pixel stream the
+ * travel of one gesture is added up: its first event is a notch at once, and each further 100
+ * of travel is another.
  */
 export class WheelNotchCounter {
     private travel = 0;
     private emitted = 0;
     private lastEventMs = Number.NEGATIVE_INFINITY;
 
-    /** The whole notches (signed) this event adds. */
+    /** The whole notches (signed) a wheel event adds. */
+    addEvent(event: WheelEventDeltas, timeMs: number): number {
+        const clicks = discreteWheelNotches(event);
+        if (clicks === undefined) return this.add(event.deltaY, timeMs);
+        this.reset();
+        return clicks;
+    }
+
+    /** The whole notches (signed) this much pixel travel adds. */
     add(deltaY: number, timeMs: number): number {
         if (!deltaY || !Number.isFinite(deltaY)) return 0;
         const sign = Math.sign(deltaY);
@@ -82,6 +93,39 @@ export class WheelNotchCounter {
         this.emitted = 0;
         this.lastEventMs = Number.NEGATIVE_INFINITY;
     }
+}
+
+export interface WheelEventDeltas {
+    deltaY: number;
+    /** 0 pixels, 1 lines, 2 pages. */
+    deltaMode?: number;
+    /** The legacy value Chrome and Safari still send: 120 per wheel click, upwards positive. */
+    wheelDeltaY?: number;
+}
+
+/** The lines a wheel click scrolls by default where the browser reports lines (Firefox). */
+const LINES_PER_WHEEL_CLICK = 3;
+const LEGACY_WHEEL_CLICK = 120;
+
+/**
+ * The clicks (signed, down positive) of an event that comes from a wheel with detents, or
+ * undefined for a pixel stream (a trackpad or a free-spinning wheel).
+ *
+ * - Lines or pages: a wheel; three lines a click, a page one.
+ * - Pixels with a legacy delta that is a whole number of 120s: Chrome and Safari send that for a
+ *   wheel click whatever the pixel delta (about 100 on Windows, a few on macOS). A trackpad's
+ *   legacy delta is three times its pixels, which is left to the pixel count even when it
+ *   happens to land on 120.
+ */
+export function discreteWheelNotches(event: WheelEventDeltas): number | undefined {
+    const { deltaY } = event;
+    if (!deltaY || !Number.isFinite(deltaY)) return undefined;
+    const sign = Math.sign(deltaY);
+    if (event.deltaMode === 1) return sign * Math.max(1, Math.round(Math.abs(deltaY) / LINES_PER_WHEEL_CLICK));
+    if (event.deltaMode === 2) return sign * Math.max(1, Math.round(Math.abs(deltaY)));
+    const legacy = Math.abs(event.wheelDeltaY ?? 0);
+    if (legacy === 0 || legacy % LEGACY_WHEEL_CLICK !== 0 || legacy === Math.abs(deltaY) * 3) return undefined;
+    return sign * (legacy / LEGACY_WHEEL_CLICK);
 }
 
 /**
@@ -1189,7 +1233,7 @@ export class InputManager {
             this.wheelCamDeltaX += event.deltaX;
             this.wheelCamDeltaY += event.deltaY;
         } else {
-            this.addWheelNotches(this.wheelNotchCounter.add(event.deltaY, this.lastInputTimeMs));
+            this.addWheelNotches(this.wheelNotchCounter.addEvent(event as WheelEventDeltas, this.lastInputTimeMs));
             this.wheelDeltaY += event.deltaY;
             this.countedWheelDeltaY = this.wheelDeltaY;
         }

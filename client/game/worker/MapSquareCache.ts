@@ -13,8 +13,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
+ * 29: shared 117 HD ground metadata and repaired shoreline geometry.
  */
-export const CACHE_FORMAT = 26;
+export const CACHE_FORMAT = 29;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -107,6 +108,8 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.smoothTerrain,
         input.minimizeDrawCalls,
         ...(input.hdMaterials ? ["hdMaterials"] : []),
+        // The opt-in geometry has its own cache entry. Stock and far geometry keep their keys.
+        ...(input.roofCutawayGeometry && !input.farOnly ? ["roofCutawayGeometry:v1"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),

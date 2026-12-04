@@ -131,3 +131,25 @@ test("activity stays at zero after damage and repairs, and a win awards no comme
     if (!match.ended) match.finish(false, "test over");
   }
 });
+
+test("a won game says the Void Knight's lowest hitpoints (a league's veteran 150 task)", () => {
+  const { player, match } = startMatch();
+  const events = [], emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => { if (name === "pest-control:won") events.push(payload); };
+  try {
+    const state = match.players.get(player);
+    state.activity = 100;
+    state.rewardEligible = true;
+    const top = match.knight.getHitpoints();
+    tick(match);
+    match.knight.setHitpoints(top - 40);
+    tick(match);
+    match.knight.setHitpoints(top);
+    tick(match);
+    match.finish(true, "test win");
+    assert.deepEqual(events.map((e) => e.knightLowest), [top - 40]);
+  } finally {
+    api.emitCustomEvent = emit;
+    if (!match.ended) match.finish(false, "test over");
+  }
+});

@@ -699,6 +699,7 @@ class PestControlMatch {
     if (cycle === this.lastCycle) return;
     this.lastCycle = cycle;
     this.elapsedTicks++;
+    this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
 
     if (this.knight.getHitpoints() <= 0) {
       this.finish(false, "The Void Knight was killed. The island is lost.");
@@ -1008,8 +1009,8 @@ class PestControlMatch {
       const state = this.players.get(player);
       if (won && state.rewardEligible && state.activity >= MIN_REWARD_ACTIVITY) {
         const commendations = commendationsFor(player, this.boat.points);
-        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control").
-        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key });
+        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control"; `knightLowest`, the Void Knight's lowest hitpoints in it, for "without letting the Void Knight fall below 150").
+        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key, knightLowest: this.knightLowest ?? Infinity });
         setPoints(player, getPoints(player) + commendations);
         const coins = player.getSkillManager().getCombatLevel() * 10;
         player.getInventory().adds(ItemIdentifiers.COINS, coins);

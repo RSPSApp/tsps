@@ -646,8 +646,6 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
-  assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
-  assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
   // Rsprox: Beginner log rec 1862 t8068; the Frozen Door and the Hard Mode raid have no award line (Wiki).
   assert.deepEqual(overlay["4"]["buy-something-from-trader-crewmembers"], { kind: "deed", event: "shop:purchase", where: { shopName: "Trader Stan's Trading Post" }, count: 1 }, "rsprox rec 75 t13942");
   assert.deepEqual(overlay["4"]["visit-death-s-domain"], { kind: "deed", event: "deaths-office:entered", count: 1 }, "rsprox rec 1718 t581");
@@ -1305,4 +1303,10 @@ test("a credited solo trigger counts the encounter's report, not the death-blow 
   const { conditionalKill } = require("../plugins/modes/leaguetasks/Triggers.LeagueTasks")._test;
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Royal Titans"], count: 1, credited: true, solo: true }), false);
   assert.equal(conditionalKill({ kind: "kill", npcs: ["Callisto"], count: 1, solo: true }), true, "a death's solo stays a blow condition");
+});
+
+test("Dorgesh-Kaan chest loot and a six-cow window are overlay rows", () => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  assert.deepEqual(overlay["4"]["steal-a-diamond-in-dorgesh-kaan"], { kind: "deed", event: "thieving:dorgesh-chest-looted", items: ["Uncut diamond"], count: 1 });
+  assert.deepEqual(overlay["4"]["kill-6-cows-in-10-seconds"], { kind: "kill", npcs: ["Cow"], window: { count: 6, ticks: 16 } }, "10 seconds, as 5 is 8 ticks and 6 is 10");
 });

@@ -2405,6 +2405,9 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **TzHaar-Ket-Rak's Special challenge** (overlay): on a league character the menu lists the
+  "League-only Challenge" once the Sixth is completed - six Unbound JalTok-Jads (Wiki stats, 700
+  hitpoints) - and completing it emits `tzhaar-ket-rak:challenge-completed` number 8.
 - **Awakened Whisperer** (overlay): the Whispered combat achievement; an awakener's orb at the Odd
   Figure now starts the awakened fight.
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at

@@ -40,6 +40,23 @@ test("reading the camera pitch and writing it back leaves it unchanged", () => {
     }
 });
 
+test("cam_forceangle is ignored while a scripted shot holds the camera", () => {
+    const camera = new Camera(0, 0, 0, 100, 700);
+    let scripted = true;
+    camera.isScripted = () => scripted;
+    const widgetManager = { osrsClient: { camera } };
+    run(Opcodes.CAM_FORCEANGLE, [383, 0], [], { widgetManager });
+    assert.deepEqual([camera.pitch, camera.yaw], [100, 700]);
+    scripted = false;
+    run(Opcodes.CAM_FORCEANGLE, [383, 0], [], { widgetManager });
+    assert.deepEqual([camera.pitch, camera.yaw], [512, 0]);
+    // Outside 128-383 the angle is held to the limits the camera has.
+    run(Opcodes.CAM_FORCEANGLE, [0, 0], [], { widgetManager });
+    assert.equal(camera.pitch, 0);
+    run(Opcodes.CAM_FORCEANGLE, [900, 0], [], { widgetManager });
+    assert.equal(camera.pitch, 512);
+});
+
 test("client_version reports the loaded cache's revision and minor 1", () => {
     const widgetManager = { osrsClient: { loadedCache: { info: { revision: 242 } } } };
     assert.deepEqual(run(Opcodes.CLIENT_VERSION, [], [], { widgetManager, clientRevision: 235 }), [242, 1]);

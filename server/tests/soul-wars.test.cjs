@@ -543,8 +543,11 @@ test('the activity bar falls 3 a tick from 18 ticks in; an empty one removes the
 
 // ------------------------------------------------------------------ the end
 
-test('five kills end it two ticks on: the winners, Zeal, the stats and the end screen', () => {
+test('five kills end it two ticks on: the winners, Zeal, the stats and the end screen', (t) => {
   const { game, players } = startGame(2);
+  const won = [];
+  const emit = Common.api.emitCustomEvent;
+  t.mock.method(Common.api, 'emitCustomEvent', (name, event) => { if (name === 'soul-wars:won') won.push(event.player); return emit.call(Common.api, name, event); });
   for (let i = 0; i < 5; i++) game.scored('red');
   ticks(2);
   assert.equal(game.over, true);
@@ -558,6 +561,7 @@ test('five kills end it two ticks on: the winners, Zeal, the stats and the end s
   }
   const winner = players.find((p) => Common.getVarp(p, 'total_wins') === 1);
   assert.ok(winner, 'the red player counts a win');
+  assert.deepEqual(won, [winner], 'the league task event goes to the winner only (rsprox 79, tick 885)');
 });
 
 test('on time, equal kills is a draw', () => {

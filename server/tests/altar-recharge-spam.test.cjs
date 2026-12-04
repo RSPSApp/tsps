@@ -13,11 +13,12 @@ const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 
 let core;
 const interactions = new Map();
+const emitted = [];
 before(() => {
   CachePipeline.initialize();
   core = PluginManager.getCoreApi();
   require("../plugins/objects/Altars.plugin").register(new Proxy({
-    core, onObjectInteraction: (name, actions) => interactions.set(name, actions),
+    core, onObjectInteraction: (name, actions) => interactions.set(name, actions), emitCustomEvent: (name, event) => emitted.push([name, event]),
   }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
 });
 
@@ -42,4 +43,15 @@ test("a recharge is a spam line; a full Prayer refusal a game message", (t) => {
   const full = prayAt(t, 70);
   assert.deepEqual(full.game, ["You already have full Prayer points."]);
   assert.deepEqual(full.typed, []);
+});
+
+test("a chaos altar prayed at tells the league, at full Prayer too (Pray at the Southern / Western Chaos Temple)", (t) => {
+  for (const current of [30, 70]) {
+    const p = new Player(new BotPlayerSession());
+    p.setUsername("chaosaltar");
+    p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 70).setCurrentLevel(core.Skill.PRAYER, current);
+    emitted.length = 0;
+    assert.equal(interactions.get("Chaos altar")["Pray-at"]({ player: p, objectId: 411, location: { x: 3240, y: 3608, z: 0 } }), true);
+    assert.deepEqual(emitted.filter(([name]) => name === "altars:prayed-at").map(([, event]) => event.player), [p], `at ${current}`);
+  }
 });

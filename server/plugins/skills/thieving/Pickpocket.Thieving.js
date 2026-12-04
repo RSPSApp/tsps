@@ -410,7 +410,7 @@ function succeed(player, npc, target, name, npcId) {
   // The client's loot tracker gets the loot as it landed, one entry per success.
   if (target.lootTracker !== false) pluginApi.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: given.flatMap((item) => item.tracked ?? [[item.id, item.amount]]) });
   player.getSkillManager().addExperiences(core.Skill.THIEVING, target.xp);
-  pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: target.petBase, method: "pickpocket", target: target.name });
+  pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: target.petBase, method: "pickpocket", target: target.name, npcId });
 }
 
 /** Caught: the message and the NPC's line now (no pickpocket animation); the stun follows. */

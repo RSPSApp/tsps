@@ -277,6 +277,8 @@
     "defeat-vorkath-15-times-without-leaving": {"kind": "kill-each", "npcs": {"Vorkath": 15}, "noLeave": true, "place": "ungael"},
     "enhance-a-trident-of-the-seas": {"kind": "deed", "event": "trident:enhanced", "count": 1},
     "complete-the-hallowed-sepulchre-in-6-30": {"kind": "deed", "event": "hallowed-sepulchre:floor-completed", "where": {"floor": 5}, "atMost": {"time": 650}, "count": 1},
+    "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
+    "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
     "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "5": {

@@ -401,6 +401,19 @@ test("Tier 6: Draining Strikes and Exploding Attacks skip special attacks (read 
   };
   inMultiWay = true;
   assert.equal(attack([primary], false), 3, "a copy on each of the three cows within one tile of the primary (the others are two away)");
+  // Six cows within one tile: the cap of five.
+  for (let i = 0; i < 3; i++) {
+    const cow = core.NPC.create(core.CacheDefinitions.getNpcId("Cow") ?? 2790, new Location(3199 + i, 3200, 0));
+    const queue = cow.getCombat().getHitQueue();
+    const add = queue.addPendingHit.bind(queue);
+    queue.addPendingHit = (hit, cycleNow) => { queued++; return add(hit, cycleNow); };
+    around.push(cow);
+  }
+  assert.equal(attack([primary], false), 5, "five targets at most");
+  wield(boom, core.ItemIdentifiers.SCYTHE_OF_VITUR);
+  assert.equal(attack([primary, primary, primary], false), 0, "the Scythe of Vitur's three hits do not explode (Wiki)");
+  boom.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(-1, 0));
+  assert.equal(attack([primary], false), 5, "an ordinary weapon again");
   assert.equal(attack([primary], true), 0, "no explosion from a special attack");
   assert.equal(attack([primary, around[0], around[1]], false), 0, "none from a burst's splash hits");
   inMultiWay = false;

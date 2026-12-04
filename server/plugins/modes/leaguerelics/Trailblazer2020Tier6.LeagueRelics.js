@@ -3,7 +3,7 @@
  * Specialist). All three give +10% accuracy and +10% damage with every style. Then:
  * - Draining Strikes: a landed single-target, non-special hit has a 50% chance to restore hitpoints
  *   and prayer by 10% of its damage (rounded up).
- * - Exploding Attacks: in multicombat a landed, non-special hit also strikes up to five more targets
+ * - Exploding Attacks: in multicombat a landed, non-special, single-target (not the Scythe of Vitur's) hit also strikes up to five more targets
  *   for the same damage (ours: the extra targets are those one tile around the primary one, as
  *   Superior Sorcerer's splash; the Wiki gives no reach).
  * - Weapon Specialist: special attack energy regenerates 30% a cycle and no special costs more than 20%.
@@ -45,7 +45,7 @@ function resolved({ attacker, target, hit }) {
   if (Common.effectActive(attacker, draining) && Math.random() < draining.restoreChance) {
     restore(attacker, Math.ceil(hit.getTotalDamage() * draining.restoreFraction));
   }
-  if (!Common.effectActive(attacker, exploding)) return;
+  if (!Common.effectActive(attacker, exploding) || Launch.of(hit).scythe) return; // the Wiki: no Exploding Attacks for the Scythe of Vitur
   const areas = api.getAreaManager();
   if (!areas.inMulti(attacker) || !areas.inMulti(target)) return;
   const candidates = target.isNpc() ? attacker.getLocalNpcs() : attacker.getLocalPlayers();

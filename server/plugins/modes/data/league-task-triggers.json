@@ -472,6 +472,7 @@
     "build-a-waka-canoe": {"kind": "deed", "event": "canoes:shaped", "where": {"shape": "waka"}, "count": 1},
     "light-a-bullseye-lantern": {"kind": "deed", "event": "oil-lights:lit", "items": ["Bullseye lantern"], "count": 1},
     "craft-4-runes-with-1-essence": {"kind": "deed", "event": "runecrafting:success", "atLeast": {"amountPerEssence": 4}, "count": 1},
+    "cast-resurrect-crops": {"kind": "deed", "event": "farming:spell-cast", "where": {"spell": "resurrect crops", "success": true}, "count": 1},
     "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
     "eat-a-magic-cabbage": {"kind": "deed", "event": "food:eaten", "where": {"itemId": 1967}, "count": 1},
     "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},

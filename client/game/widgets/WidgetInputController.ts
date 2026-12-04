@@ -11,6 +11,7 @@ import {
     type WidgetInputControllerDeps,
     type WidgetInputState,
     createWidgetInputState,
+    cyclesSince,
 } from "./input/widgetInputTypes";
 import { processConstructionKeyboardInput, processWidgetKeyboardInput } from "./input/widgetKeyboardInput";
 import { processWidgetMenuWheelInput } from "./input/widgetMenuWheelInput";
@@ -103,6 +104,8 @@ export class WidgetInputController {
 
         const transmitCycles = this.deps.getTransmitCycles();
         const hoverCycle = transmitCycles.cycleCntr | 0;
+        frame.cyclesDue = cyclesSince(this.state.lastHeldInputCycle, hoverCycle);
+        this.state.lastHeldInputCycle = hoverCycle;
         if (this.state.lastHoverListenerCycle !== hoverCycle) {
             this.state.lastHoverListenerCycle = hoverCycle;
             processWidgetHoverInput(this.deps, this.state, frame, widgetManager, widgetInteraction);

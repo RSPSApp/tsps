@@ -19,6 +19,8 @@ export function processWidgetIf1ScrollbarInput(
         // OSRS moves an IF1 list 45 pixels per wheel notch.
         const if1WheelDelta = wheelNotches(input.wheelDeltaY);
         if (isLeftHeld || if1WheelDelta !== 0) {
+            // The arrows move a list 4 pixels per 20 ms client cycle, not per frame.
+            const arrowStep = 4 * (frame.cyclesDue ?? 1);
             const SCROLLBAR_WIDTH = 16;
             const ARROW_HEIGHT = 16;
             let handledWheel = false;
@@ -56,7 +58,7 @@ export function processWidgetIf1ScrollbarInput(
                             my >= absY &&
                             my < absY + ARROW_HEIGHT
                         ) {
-                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) - 4);
+                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) - arrowStep);
                             widgetManager.invalidateScroll(widget);
                             return true;
                         }
@@ -66,7 +68,7 @@ export function processWidgetIf1ScrollbarInput(
                             my >= absY + widgetHeight - ARROW_HEIGHT &&
                             my < absY + widgetHeight
                         ) {
-                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) + 4);
+                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) + arrowStep);
                             widgetManager.invalidateScroll(widget);
                             return true;
                         }

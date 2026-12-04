@@ -1,6 +1,6 @@
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { findDropTarget } from "../../../widgets/menu/utils";
-import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
+import { type WidgetInputControllerDeps, type WidgetInputFrame, cyclesSince } from "./widgetInputTypes";
 import { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 
@@ -31,6 +31,8 @@ export function processWidgetDragInput(
 
             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
                 widgetInteraction.isDraggingWidget = true;
+                // A new drag owes one cycle, not the cycles since this widget was last dragged.
+                (widgetInteraction.clickedWidget as any)._lastDragEventCycle = undefined;
                 widgetInteraction.dragSourceWidget = widgetInteraction.clickedWidget;
 
                 // Initialize offsets if needed (matches old logic)
@@ -78,7 +80,8 @@ export function processWidgetDragInput(
             const w = widgetInteraction.clickedWidget;
             // UI input can run more often than the native 20 ms client cycle.
             const cycle = deps.getTransmitCycles().cycleCntr | 0;
-            const dragEventDue = (w as any)._lastDragEventCycle !== cycle;
+            const dragCycles = cyclesSince((w as any)._lastDragEventCycle ?? -1, cycle);
+            const dragEventDue = dragCycles > 0;
             if (dragEventDue) (w as any)._lastDragEventCycle = cycle;
 
             // clickedWidgetParent defines clamp/coordinate space.
@@ -276,10 +279,15 @@ export function processWidgetDragInput(
                 mouseY: scriptY,
             };
 
-            if (w.eventHandlers?.onDrag) {
-                deps.getCs2Vm().invokeEventHandler(w, "onDrag", dragCtx);
-            } else if (w.onDrag) {
-                deps.executeScriptListener(w, w.onDrag, dragCtx);
+            // Once per client cycle, as natively: the bank scrolls from this script while an item
+            // is held near its edge, and per frame it scrolled faster the higher the frame rate.
+            // A slow frame makes up the cycles it spans.
+            for (let i = 0; i < dragCycles && widgetInteraction.clickedWidget === w; i++) {
+                if (w.eventHandlers?.onDrag) {
+                    deps.getCs2Vm().invokeEventHandler(w, "onDrag", dragCtx);
+                } else if (w.onDrag) {
+                    deps.executeScriptListener(w, w.onDrag, dragCtx);
+                }
             }
         }
     }

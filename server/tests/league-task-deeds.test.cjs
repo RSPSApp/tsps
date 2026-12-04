@@ -3831,6 +3831,14 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("a jar stored in the boss lair display", (t) => {
+  const f = pactsCharacter(t);
+  PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "CAPE_RACK", itemId: 1 });
+  assert.ok(!done(f, "add-a-jar-to-a-display-case"));
+  PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "BOSS_LAIR_DISPLAY", itemId: 1 });
+  assert.ok(done(f, "add-a-jar-to-a-display-case"));
+});
+
 test("Aldarin migration counts an old placed icon but preserves inventory and bank icons", (t) => {
   for (const held of ["inventory", "bank", "placed"]) {
     const f = pactsCharacter(t);

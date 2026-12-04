@@ -2405,6 +2405,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **Boss jar** (overlay): a jar stored in the achievement gallery's boss lair display.
 - **Statues, bells and Bardur** (overlay): all six statues of Ates activated
   (`ates-statues:activated` from the pendant; the Aldarin one is Death on the Isle's, so the single Aldarin task stays unmapped); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
   traded to Bardur after The Fremennik Trials (`bardur:traded`).

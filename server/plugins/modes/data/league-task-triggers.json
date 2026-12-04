@@ -522,7 +522,9 @@
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
-    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1}
+    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "steal-a-diamond-in-dorgesh-kaan": {"kind": "deed", "event": "thieving:dorgesh-chest-looted", "items": ["Uncut diamond"], "count": 1},
+    "kill-6-cows-in-10-seconds": {"kind": "kill", "npcs": ["Cow"], "window": {"count": 6, "ticks": 16}}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},

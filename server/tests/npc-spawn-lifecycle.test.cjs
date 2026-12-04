@@ -113,6 +113,27 @@ test("login and a bot's registration activate nearby NPCs", () => {
   assert.equal(live(MAN).length, 1);
 });
 
+// A wanderer rolls 1/8 per tick for a new destination (docs/npc-spawns.md, "Wander rate").
+test("a wanderer picks a new destination on a roll under 1/8, and not above it", (t) => {
+  spawnFile([{ id: MAN, x: 3222, y: 3218 }]);
+  const [man] = live(MAN);
+  assert.ok(man, "the Man spawned");
+  assert.equal(man.getMovementCoordinator().getRadius(), 5, "with the default wander radius");
+  t.mock.method(World, "isLocationActive", () => true);
+  const steps = t.mock.method(man.getMovementQueue(), "addSteps", () => {});
+  const rolls = (roll, ticks) => {
+    steps.mock.resetCalls();
+    // The same value serves the roll and both destination offsets (0.99: 5 tiles north-east of the spawn).
+    const random = t.mock.method(Math, "random", () => roll);
+    for (let tick = 0; tick < ticks; tick++) man.getMovementCoordinator().process();
+    random.mock.restore();
+    return steps.mock.callCount();
+  };
+  assert.equal(rolls(0.13, 100), 0, "0.13 is no wander");
+  assert.equal(rolls(0.99, 100), 0, "nor is a high roll");
+  assert.equal(rolls(0.12, 10), 10, "0.12 is one, every tick it comes up: also mid-walk");
+});
+
 test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   const woundedSoldier = NpcIdentifiers.SOLDIER_8;
   const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === woundedSoldier);

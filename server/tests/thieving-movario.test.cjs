@@ -232,7 +232,7 @@ test('a failure with Darve next to the player: he strikes a tick later, says not
 // Ours, as a stall guard catches a thief (rsprox 1554 tick 1128, 1098 tick 14190: the guard walks a tile a tick from the
 // next tick and strikes on the tick it arrives, stepping as the engine's NPC pursuit does): Darve 3 tiles off, a step into
 // a wander walk as the player fails, walks up, diagonally first, and strikes as he arrives, without wandering, although he
-// has the spawns' wander radius (5), his region is active and the wander roll (Math.random below 0.26) comes up every tick.
+// has the spawns' wander radius (5), his region is active and the wander roll (Math.random below 1/8) comes up every tick.
 test('a failure with Darve a few tiles off: he walks a tile a tick and strikes as he arrives', (t) => {
   const movario = spawn(t, 'dorgesh_dark_wizard', 2706, 5240);
   const darve = spawn(t, 'dorgesh_khazard_bodyguard', 2709, 5240);

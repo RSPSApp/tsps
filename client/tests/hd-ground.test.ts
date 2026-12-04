@@ -102,6 +102,25 @@ test("HD terrain blends the shared diagonal on a shaped path and retains the ori
     }
 });
 
+test("roof cutaway keeps HD terrain blending on its independently culled upper tiles", () => {
+    const scene = new Scene(4, 4, 4);
+    paintGround(scene, 1, 1, 1, 10, 2);
+    paintGround(scene, 1, 2, 1);
+    const batched = new SceneBuffer({} as any, new Map(), 32, false, true);
+    const cutaway = new SceneBuffer({} as any, new Map(), 32, false, true, true);
+    batched.addTerrain(scene, 1, 3, 2);
+    cutaway.addTerrain(scene, 1, 3, 2);
+    for (const far of [false, true]) {
+        const packed = groundFaces(cutaway, far, 1);
+        assert.ok(packed.every(vertex => vertex.blend >>> 31 === 1));
+        assert.deepEqual(packed, groundFaces(batched, far, 1));
+        const commands = (far ? cutaway.drawCommandsLod : cutaway.drawCommands).filter(command => command.instances[0].level === 1);
+        const batchedCommands = (far ? batched.drawCommandsLod : batched.drawCommands).filter(command => command.instances[0].level === 1);
+        assert.equal(batchedCommands.length, 1, "normal terrain remains chunk-batched");
+        assert.deepEqual(commands.map(command => cutaway.createDrawRange(command).roofTile), [[0, 0], [0, 1]]);
+    }
+});
+
 test("HD terrain uses border donors without blending across physical floors or hard overlays", () => {
     const scene = new Scene(4, 3, 3);
     const grass = paintGround(scene, 1, 1, 0);

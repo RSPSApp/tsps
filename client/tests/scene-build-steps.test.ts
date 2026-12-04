@@ -90,7 +90,18 @@ test("warm complete square builds preserve every geometry byte and scene metadat
     assert.equal(actual.data?.loc.vertexStride, 12);
     assert.equal(actual.data?.groundMaterials, undefined);
 
-    const far = await loader.load(state, { ...input, farOnly: true }, immediate);
+    const stock = actual.data!;
+    const cutaway = (await loader.load(state, { ...input, roofCutawayGeometry: true }, immediate)).data!;
+    assert.equal(stock.roofLocPlanes, undefined, "stock squares omit roof metadata");
+    assert.equal(cutaway.roofLocPlanes?.length, 64 * 64);
+    for (const [stockRanges, cutawayRanges] of [[stock.drawRanges, cutaway.drawRanges],
+        [stock.loc.drawRanges, cutaway.loc.drawRanges], [stock.loc.drawRangesLod, cutaway.loc.drawRangesLod]] as const) {
+        assert.ok(cutawayRanges.length > stockRanges.length, "only opt-in builds split roof ranges");
+        assert.ok(stockRanges.every(range => !range.roofTile));
+        assert.ok(cutawayRanges.some(range => !!range.roofTile));
+    }
+    console.log(`Lumbridge draw ranges (terrain / loc / loc LOD): stock=${stock.drawRanges.length}/${stock.loc.drawRanges.length}/${stock.loc.drawRangesLod.length}, immersive=${cutaway.drawRanges.length}/${cutaway.loc.drawRanges.length}/${cutaway.loc.drawRangesLod.length}`);
+    const far = await loader.load(state, { ...input, farOnly: true, roofCutawayGeometry: true }, immediate);
     const hdFar = await loader.load(state, { ...input, farOnly: true, hdMaterials: true }, immediate);
     assert.equal(far.data?.vertexStride, 12);
     assert.equal(hdFar.data?.vertexStride, 16);
@@ -101,6 +112,9 @@ test("warm complete square builds preserve every geometry byte and scene metadat
         assert.ok(sources.every(source => source.stride === stride && source.data.byteLength % stride === 0));
     }
     assert.ok(far.data?.farOnly);
+    assert.equal(far.data.roofLocPlanes, undefined);
+    assert.ok(far.data.drawRanges.every(range => !range.roofTile) && far.data.loc.drawRanges.every(range => !range.roofTile),
+        "far squares keep stock batching even while the plugin is enabled");
     assert.equal(far.data.locsAnimated.length, 0, "horizon scenery does not bake animated meshes");
     assert.equal(far.data.terrainPickVertices.length, 0);
     assert.equal(far.data.tileLocIdsByLevel.length, 0, "horizon scenery has no interaction or sound-emitter catalog");

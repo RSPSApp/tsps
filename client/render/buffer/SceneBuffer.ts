@@ -50,17 +50,23 @@ export type ModelInfo = {
     heightOffset: number;
     level: number;
     planeCullLevel?: number; // Original physical level before bridge demotion, for roof/plane culling
+    roofTile?: [number, number]; // Source tile, independent of the model centre or decoration offset.
     contourGround: ContourGroundType;
     priority: number;
     interactType: InteractType;
     interactId: number;
 };
 
+export function modelRoofTile(model: ModelInfo): [number, number] {
+    return model.roofTile ?? [model.sceneX >> 7, model.sceneZ >> 7];
+}
+
 export type DrawCommand = {
     offset: number;
     elements: number;
     instances: ModelInfo[];
     chunk?: [number, number];
+    roofTile?: [number, number];
     bounds?: number[]; // Union of every baked animation frame, in model units.
     wind?: { flags: number; modelHeight: number };
     hdTerrainGap?: true;
@@ -159,6 +165,7 @@ export class SceneBuffer {
         initVertexCount: number,
         readonly smoothActor: boolean = false,
         readonly hdMaterials: boolean = smoothActor,
+        readonly roofCutawayGeometry: boolean = false,
     ) {
         const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
         this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
@@ -291,6 +298,13 @@ export class SceneBuffer {
         const cached = this.rangeCache.get(command);
         if (cached) return cached;
         const range = newDrawRange(command.offset, command.elements, command.instances.length);
+        // Upper-floor scenery batches share a placement tile. Merged batches and
+        // terrain record it explicitly, while instanced and animated locs retain it.
+        const instance = command.instances[0];
+        if (this.roofCutawayGeometry && (instance.planeCullLevel ?? instance.level) > 0) {
+            range.roofTile = command.roofTile ??
+                (instance.contourGround !== ContourGroundType.TERRAIN ? modelRoofTile(instance) : undefined);
+        }
         if (command.hdTerrainGap) range.hdTerrainGap = true;
         if (command.hdBlendSlot) range.hdBlendSlot = command.hdBlendSlot;
         if (command.hdBackfaces) range.hdBackfaces = true;
@@ -445,18 +459,30 @@ export class SceneBuffer {
                 const instance: ModelInfo = { sceneX: 0, sceneZ: 0, heightOffset: 0, level,
                     contourGround: ContourGroundType.TERRAIN, priority: 0, interactType: InteractType.NONE, interactId: 0xffff };
                 const chunk: [number, number] = [cx - worldTileOffset, cy - worldTileOffset];
-                const start = this.indexByteOffset();
-                if (detail === 0) {
-                    for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
+                const emit = (start: number, roofTile?: [number, number]) => {
+                    const elements = (this.indexByteOffset() - start) / 4;
+                    if (elements === 0) return;
+                    const command: DrawCommand = { offset: start, elements, instances: [instance], chunk, roofTile };
+                    if (detail === 0) {
+                        this.drawCommands.push(command); this.drawCommandsInteract.push(command);
+                    } else {
+                        this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
+                    }
+                };
+                if (this.roofCutawayGeometry && level > 0 && !farOnly) {
+                    for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) {
+                        const start = this.indexByteOffset();
+                        addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
+                        emit(start, [x - worldTileOffset, y - worldTileOffset]);
+                    }
                 } else {
-                    addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset, blend);
-                }
-                const command: DrawCommand = { offset: start, elements: (this.indexByteOffset() - start) / 4, instances: [instance], chunk };
-                if (command.elements === 0) continue;
-                if (detail === 0) {
-                    this.drawCommands.push(command); this.drawCommandsInteract.push(command);
-                } else {
-                    this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
+                    const start = this.indexByteOffset();
+                    if (detail === 0) {
+                        for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
+                    } else {
+                        addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset, blend);
+                    }
+                    emit(start);
                 }
             }
         }
@@ -729,6 +755,7 @@ export class SceneBuffer {
                 elements: elements,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(sceneModel.sceneX / 1024) * 8, Math.floor(sceneModel.sceneZ / 1024) * 8],
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(sceneModel) : undefined,
                 instances: [
                     {
                         sceneX: 0,
@@ -766,6 +793,7 @@ export class SceneBuffer {
                 hdVoidDense: group.hdVoidDense,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
                     {
                         sceneX: 0,

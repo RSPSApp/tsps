@@ -33,6 +33,9 @@ try {
             } as unknown as TouchControlsClient;
             const plugin = injector.runWith(() => new TouchControlsPlugin(client));
             plugin.onClientTick();
+            assert.equal(plugin.getUiState().visible, false, "the plugin is off until the player turns it on");
+            plugin.setEnabledState(true);
+            plugin.onClientTick();
             assert.equal(plugin.getUiState().visible, search === "?touch=1" || (search !== "?touch=0" && scenario.visible), `${scenario.name}/${search}: Default`);
             for (const mode of [PadMode.ON, PadMode.OFF, PadMode.DEFAULT]) {
                 manager.setConfigValue(TouchControlsConfig, "padMode", mode);

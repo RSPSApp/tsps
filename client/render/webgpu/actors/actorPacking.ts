@@ -1,4 +1,5 @@
 import { npcInterpolation } from "../../npc/NpcInterpolation";
+import { npcFootprint, packFadeAndFootprint, playerFootprint } from "../../../game/scene/ActorFootprint";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { clamp } from "../../../common/utils/MathUtil";
 import type { NpcEcs } from "../../../game/ecs/NpcEcs";
@@ -357,7 +358,8 @@ export function packNpcActorData(
     writer.data[offset + 3] = ecs.getServerId(ecsId);
     packActorColorOverride(writer, index, ecs.getColorOverride(ecsId));
     // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
-    writer.data[index * 8 + 6] = ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0;
+    writer.data[index * 8 + 6] = packFadeAndFootprint(
+        ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0, npcFootprint(ecs, client.npcTypeLoader, ecsId));
     writer.data[offset + 7] = 0;
     return index;
 }
@@ -400,6 +402,7 @@ export function packPlayerActorData(
     writer.data[offset + 2] = renderPlane | (rot << 2);
     writer.data[offset + 3] = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
     packActorColorOverride(writer, index, pe.getColorOverride(pid));
+    writer.data[offset + 6] = packFadeAndFootprint(0, playerFootprint(pe, pid));
     return index;
 }
 

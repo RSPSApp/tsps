@@ -54,7 +54,7 @@ Status:
 
 Each unit has an `init` (ids, recipes, the spool as a bow string source) and an `attach` (hooks only), run in that order as the Slayer plugin does.
 
-A recipe in `fletching.json` takes its group's defaults (tool, ticks, menu, animation, sound, message) and overrides what differs. It starts from one item pair: its tool on its first material, or its first material on its second. Every recipe one pair starts shares a menu, so a knife on teak logs offers the teak stock and the hunter's spear together.
+A recipe in `fletching.json` takes its group's defaults (tool, ticks, menu, animation, sound, message) and overrides what differs. It starts from one item pair: its tool on its first material, or its first material on its second. Every recipe one pair starts shares a menu, so a knife on teak logs offers the teak stock and the hunter's spear together. A recipe with `skillDelay` (the teak and mahogany stocks, 3) sets the shared skilling timer when it starts (`SkillActions.delaySkilling`; Wiki Tick manipulation), so a rock clicked next rolls when it runs out (docs/mining.md).
 
 ## Behaviour
 

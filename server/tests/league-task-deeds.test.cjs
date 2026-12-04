@@ -4401,6 +4401,15 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
 });
 
+test("the League-only TzHaar-Ket-Rak challenge counts in leagues IV, V and VI", (t) => {
+  for (const [type, id] of [[4, "complete-tzhaar-ket-raks-special-challenge"], [5, "complete-tzhaar-ket-rak-s-special-challenge"]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player: f.player, number: 8 });
+    assert.ok(done(f, id), `league ${type}`);
+  }
+});
+
 test("Galvek's Pool of Dreams rematch keeps all items through a real player death", (t) => {
   const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
   const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");

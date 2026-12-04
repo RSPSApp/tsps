@@ -3185,6 +3185,21 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
   assert.deepEqual(quests, [["Tree Gnome Village"]], "Wiki: unlocking it autocompletes Tree Gnome Village");
 });
 
+test("Fairy's Flight completes Tree Gnome Village for Reloaded, Raging Echoes and Demonic Pacts, not Trailblazer 2020 (its Kandarin unlock does)", () => {
+  const quests = [];
+  const saved = custom["league:complete-quests"];
+  custom["league:complete-quests"] = [(request) => quests.push(request.quests)];
+  try {
+    for (const type of [2, 4, 5]) {
+      const player = character(`gnome${type}`, "league", {}, type);
+      emit("league:relic-unlocked", { player, league: type, relic: "fairys-flight" });
+    }
+  } finally {
+    custom["league:complete-quests"] = saved;
+  }
+  assert.deepEqual(quests, [["Tree Gnome Village"], ["Tree Gnome Village"]], "types 4 and 5 only");
+});
+
 test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks' Guild bank's diary and Alchemy Guild's Herblore strike it, as live does", () => {
   const who = cases(BANK_HEIST);
   const player = who.relic;

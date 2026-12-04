@@ -162,6 +162,44 @@ test("Quick Shot: ranged speed halved rounding up, accuracy and damage up, ammun
   assert.equal(emit("combat:consume-charge", { player: who.relic, itemId: 1, skip: false }).skip, false, "the 10% that is spent");
 });
 
+test("Quick Shot: +100% accuracy against an NPC, +50% against a player, and the chinchompas stay unsaved", () => {
+  const who = cases(QUICK_SHOT);
+  assert.equal(modify("rangedAccuracy", who.relic, 1000), 2000, "no target: an NPC's rate");
+  who.relic.getCombat().setTarget(who.main);
+  assert.equal(modify("rangedAccuracy", who.relic, 1000), 1500, "Wiki: 50% against players");
+  who.relic.getCombat().setTarget(null);
+  Math.random = () => 0.5;
+  const I = core.ItemIdentifiers;
+  for (const itemId of [I.CHINCHOMPA_2, I.RED_CHINCHOMPA_2, I.BLACK_CHINCHOMPA]) {
+    assert.equal(emit("ranged:ammo-saving", { player: who.relic, itemId, amount: 3, saved: 0 }).saved, 0, `chinchompa ${itemId} is thrown, never saved`);
+  }
+  assert.equal(emit("ranged:ammo-saving", { player: who.relic, itemId: I.RUNE_ARROW, amount: 3, saved: 0 }).saved, 3, "arrows still are");
+});
+
+test("Double Cast: +125% magic accuracy against an NPC, +50% against a player; binds land on a creature only at +60 Magic attack (+20 in Void mage)", () => {
+  const who = cases(DOUBLE_CAST);
+  assert.equal(modify("magicAccuracy", who.relic, 1000), 2250);
+  who.relic.getCombat().setTarget(who.main);
+  assert.equal(modify("magicAccuracy", who.relic, 1000), 1500);
+  who.relic.getCombat().setTarget(null);
+  for (const player of others(who)) assert.equal(modify("magicAccuracy", player, 1000), 1000, player.getUsername());
+
+  const npc = core.NPC.create(core.CacheDefinitions.getNpcId("Cow") ?? 2790, new Location(3200, 3201, 0));
+  const roll = (target) => {
+    who.relic.getCombat().setCastSpell(core.CombatSpells.ICE_BARRAGE);
+    const event = { attacker: who.relic, target, combatType: core.CombatType.MAGIC, forceAccurate: false };
+    hooks.onCombatHitRoll(event);
+    return event.forceAccurate === true;
+  };
+  const bonuses = who.relic.getBonusManager().getAttackBonus();
+  bonuses[3] = 0;
+  assert.equal(roll(npc), false, "no gear: no sure bind");
+  bonuses[3] = 60;
+  assert.equal(roll(npc), true, "+60 Magic attack: a sure bind on a creature");
+  assert.equal(roll(who.main), false, "not against a player");
+  bonuses[3] = 0;
+});
+
 test("Fluid Strikes: melee speed halved rounding up and +25% accuracy", () => {
   const who = cases(FLUID_STRIKES);
   const { RANGED, MELEE } = core.CombatType;
@@ -196,10 +234,11 @@ test("Double Cast: magic speed halved rounding up, 90% of runes and staff charge
   assert.equal(emit("magic:rune-saving", { player: who.relic, saved: false }).saved, false, "the 10% that is spent");
 });
 
-test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as common, the fewest steps; the Reloaded one's bonus casket is not here", () => {
+test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as common, the fewest steps; not the Reloaded one's bonus casket, impling jars or maximum rolls", () => {
   const who = cases({ 3: 1 });
   assert.deepEqual(emit("npc-drops:tertiary-chance", { player: who.relic, rules: [] }).rules.map((rule) => rule.outOf), [20]);
-  assert.equal(emit("hunter:impling-clue-chance", { player: who.relic, oneIn: 100 }).oneIn, 20);
+  assert.equal(emit("hunter:impling-clue-chance", { player: who.relic, oneIn: 100 }).oneIn, 100, "no impling-jar perk in 2020");
+  assert.equal(emit("treasure-trails:casket-rolls", { player: who.relic, rolls: 3, maximum: 5 }).rolls, 3, "no maximum casket rolls in 2020");
   assert.equal(emit("treasure-trails:vessel-chance", { player: who.relic, multiplier: 1 }).multiplier, 10);
   assert.equal(emit("treasure-trails:trail-length", { player: who.relic, length: 5, minimum: 3 }).length, 3);
   for (const player of others(who)) {

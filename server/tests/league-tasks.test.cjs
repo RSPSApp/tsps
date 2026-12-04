@@ -135,6 +135,8 @@ const levelUp = (player, skill, level) => hooks.onPlayerLevelUp({ player, skill,
 
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
+    // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
+    2: { tiers: [202, 254, 223, 253, 31], medium: 50, total: 115770 },
     4: { tiers: [269, 390, 385, 390, 46], medium: 40, total: 145490 },
     5: { tiers: [224, 536, 437, 345, 47], medium: 30, total: 141080 },
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).

@@ -230,7 +230,8 @@ export class HdPlugin extends Plugin {
             scriptedSkybox && !state.replaceScriptedSky), hd: true };
         const fog = resolveFogRange(fogOptions);
         const skyColor = renderer.skyColor ?? environment.fogColor;
-        if (weather) writeWeatherSkyReflections(state.weatherReflections, weather);
+        if (weather) writeWeatherSkyReflections(state.weatherReflections, weather,
+            state.sky.updateLegacyLightning(this.options, Date.now(), area));
         else state.sky.update(this.options, environment, {
             now: Date.now(), perspective: renderer.osrsClient.camera.projectionType !== ProjectionType.ORTHO,
             scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogOptions.fogHeight, fogColor: skyColor, area, position: [x, z], season,

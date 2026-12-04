@@ -548,7 +548,8 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         const area = resolveHdSkyArea(renderer, x, z, plane, options);
         this.uniforms[OFF_LIGHT_DIRECTION + 3] = resolveHdSceneCausticsLayer(environment,
             options.underwaterCaustics, this.materials.sceneCausticsLayer);
-        if (weather) writeWeatherSkyReflections(this.weatherReflections, weather);
+        if (weather) writeWeatherSkyReflections(this.weatherReflections, weather,
+            this.sky.updateLegacyLightning(options, Date.now(), area));
         else this.sky.update(options, environment, {
             now: Date.now(), perspective: camera.projectionType === ProjectionType.PERSPECTIVE,
             scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogInput.fogHeight, fogColor,

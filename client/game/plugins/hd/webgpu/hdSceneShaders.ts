@@ -459,9 +459,7 @@ function shade(skip: string, wireframe: boolean): string {
             hd.u_hdGroundFog.z * sceneFogHeight(input.v_hdPosition.y);
         fog = 1.0 - (1.0 - max(fog, hdDistanceFog)) * (1.0 - clamp(groundFog, 0.0, 1.0));
         fogColor = mix(hd.u_hdFogColor.rgb, vec3<f32>(0.25), min(hd.u_hdSky[11].w, 1.0));
-        if (hd.u_hdFogColor.w > 0.5) {
-            fogColor = hd.u_hdFogColor.rgb;
-        } else if (fog > 0.0001 && hd.u_hdSky[0].w > 0.5) {
+        if (hd.u_hdFogColor.w <= 0.5 && fog > 0.0001 && hd.u_hdSky[0].w > 0.5) {
             let ray = normalize(input.v_hdPosition - hd.u_hdInverseView[3].xyz);
             let skyVisibility = smoothstep(0.85, 1.0, fog);
             fogColor = hdSkyColor(hd.u_hdSky, ray, skyVisibility);

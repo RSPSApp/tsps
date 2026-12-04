@@ -227,7 +227,7 @@ const resource = () => {
 const values = new Map<string, unknown>();
 let programBinds = 0;
 const program = { bind() { programBinds++; }, uniform: (name: string, value: unknown) => values.set(name, value), samplers: { u_textures: 0 } as Record<string, number> };
-let rebuilds = 0, terrainSamples = 0;
+let rebuilds = 0, terrainSamples = 0, terrainHeight = 0;
 let sceneryFog: import("../game/plugins/ScenePresentation").SceneryFog | undefined;
 let weatherOptions: WeatherOptions | undefined;
 const weatherDefaults = readWeatherOptions(plugin.configManager.getConfig(WeatherConfig));
@@ -251,7 +251,7 @@ const renderer = {
         camera: { projectionType: ProjectionType.PERSPECTIVE, viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
     mapManager: { visibleMaps: [], visibleMapCount: 0, getGridTileBounds: () => ({ minX: -16, minY: -24, maxX: 80, maxY: 104 }) },
     textureIdIndexMap: new Map(),
-    sampleHeightAtExactPlane: () => { terrainSamples++; return 0; }, shouldUseDirectTextureScenePass: () => true,
+    sampleHeightAtExactPlane: () => { terrainSamples++; return terrainHeight; }, shouldUseDirectTextureScenePass: () => true,
     framebuffer: {}, textureFramebuffer: {},
     // The swap lands when the test calls finishRebuild (a real compile takes frames).
     rebuildScenePrograms: () => { rebuilds++; return { then: (done: () => void) => { finishRebuild = done; } }; },
@@ -265,7 +265,10 @@ const renderer = {
     }, renderTransparentPass() {},
 };
 assert.equal(plugin.transformSceneProgram(["vertex", "fragment"])[1], "fragment", "HD off compiles no HD code");
+const originalRandom = Math.random;
+Math.random = () => 0;
 plugin.sceneProgramsReady(renderer, [program]);
+Math.random = originalRandom;
 assert.deepEqual(program.samplers, { u_textures: 0, u_hdShadowMap: 1, u_hdMaterials: 2, u_hdTextures: 3, u_hdDetailTextures: 4,
     u_hdLightGrid: 5 },
     "Keep units free for the HD samplers so draw calls already hold their textures");
@@ -322,10 +325,19 @@ plugin.onConfigChanged({ getGroup: () => HdConfig.group });
 plugin.beforeSceneRender(renderer, () => {});
 assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [0, 0], "Water reflections have their own toggle");
 renderer.playerPosUni = [3600, 3350]; // Darkmeyer has authored ground fog.
+terrainHeight = 2;
 renderer.skyboxModel = 61359;
 plugin.beforeSceneRender(renderer, () => {});
 assert.deepEqual(values.get("u_hdFog"), [0, -1, 0]);
 assert.equal((values.get("u_hdGroundFog") as number[])[2], 0.5);
+assert.equal((values.get("u_hdMist") as number[])[1], 0.4, "HD mist follows authored opacity");
+weatherOptions = { ...weatherDefaults, lighting: false, weather: true };
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal((values.get("u_hdGroundFog") as number[])[2], 0, "Real Weather takes over outdoor ground fog");
+assert.equal((values.get("u_hdMist") as number[])[1], 0, "Real Weather also takes over outdoor HD mist");
+weatherOptions = undefined;
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal((values.get("u_hdMist") as number[])[1], 0.4, "Disabling Real Weather restores authored HD mist");
 sceneryFog = { mode: "off" };
 plugin.beforeSceneRender(renderer, () => {});
 assert.deepEqual(values.get("u_hdFog"), [0, -1, 0]);
@@ -368,7 +380,7 @@ function checkWeatherReflections(host: typeof renderer, sky: Float32Array) {
     assert.equal(sky[16], Math.fround((1 - frame.night) * transmission));
     assert.equal(sky[22], Math.fround(frame.night * transmission));
     assert.equal(sky[23], 1);
-    assert.equal(sky[47], 0, "The independent HD lightning must not affect weather-owned reflections");
+    assert.equal(sky[47], 0, "Legacy HD lightning is off by default");
     return frame;
 }
 
@@ -400,6 +412,30 @@ renderer.skyboxModel = -1;
 renderer.stats.frameCount++;
 plugin.beforeSceneRender(renderer, () => {});
 assert.equal(glSky()[3], 1, "Pausing weather lighting restores HD's sky");
+const originalDateNow = Date.now;
+let lightningTime = originalDateNow();
+Date.now = () => lightningTime;
+try {
+    renderer.playerPosUni = [3550, 3290]; // Barrows has authored lightning.
+    plugin.configManager.setConfigValue(HdConfig, "legacyLightning", true);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    weatherOptions = undefined;
+    renderer.stats.frameCount++;
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.equal(glSky()[47], 0);
+    lightningTime += 40;
+    weatherOptions = { ...weatherDefaults, previewTime: "Day", previewWeather: "Clear" };
+    renderer.stats.frameCount++;
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.equal(glSky()[3], -1);
+    assert.equal(glSky()[47], 7, "Real Weather keeps the scheduled HD lightning flash");
+    plugin.configManager.setConfigValue(HdConfig, "legacyLightning", false);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.equal(glSky()[47], 0, "Disabling legacy lightning clears the flash with Real Weather active");
+} finally {
+    Date.now = originalDateNow;
+}
 weatherOptions = undefined;
 clearWeatherFrame(renderer);
 plugin.disposeRenderer(renderer);
@@ -667,7 +703,9 @@ const gpuDevice = {
     },
 };
 let hdGpuEnabled = false;
+Math.random = () => 0;
 const hdGpu = createHdWebGPUExtension(() => hdGpuEnabled, () => gpuOptions, { device: gpuDevice, textureIdIndexMap: layers });
+Math.random = originalRandom;
 const hdGpuAtlas = () => hdGpu.bindGroupEntries.find((entry: GPUBindGroupEntry) => entry.binding === 8).resource;
 const depthAtlas = () => hdGpu.depthBindGroupEntries.find((entry: GPUBindGroupEntry) => entry.binding === 8).resource;
 const gpuPlaceholder = hdGpuAtlas();
@@ -727,6 +765,17 @@ const rainyDay = checkWeatherReflections(gpuRenderer, gpuSky());
 assert.ok(rainyDay.cloud > 0.1 && rainyDay.night < 0.1);
 assert.ok(gpuUniforms[49] > 0, "Outdoor fog remains enabled while weather replaces the scripted model");
 hdGpu.drawBackground(gpuRenderer, {}, 1); // A weather-owned sky must not create or draw the HD sky pass.
+gpuRenderer.playerPosUni = [3600, 3350];
+weatherOptions = undefined;
+gpuRenderer.stats.frameCount++;
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuUniforms[54], 0.5);
+assert.equal(gpuUniforms[193], Math.fround(0.4), "WebGPU mist follows authored opacity");
+weatherOptions = { ...weatherDefaults, previewTime: "Day", previewWeather: "Rain", weather: true };
+gpuRenderer.stats.frameCount++;
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuUniforms[54], 0, "Real Weather takes over outdoor WebGPU ground fog");
+assert.equal(gpuUniforms[193], 0, "Real Weather also takes over outdoor WebGPU mist");
 gpuRenderer.playerPosUni = [1288, 1240];
 gpuRenderer.stats.frameCount++;
 hdGpu.prepareActorVisibility(gpuRenderer);
@@ -738,6 +787,27 @@ gpuRenderer.playerPosUni = [3220, 3220];
 gpuRenderer.skyboxModel = -1;
 hdGpu.prepareActorVisibility(gpuRenderer);
 assert.equal(gpuSky()[3], 1, "Disabling weather restores HD's sky");
+lightningTime = originalDateNow();
+Date.now = () => lightningTime;
+try {
+    gpuRenderer.playerPosUni = [3550, 3290];
+    gpuOptions.legacyLightning = true;
+    weatherOptions = { ...weatherDefaults, previewTime: "Day", previewWeather: "Clear" };
+    gpuRenderer.stats.frameCount++;
+    hdGpu.prepareActorVisibility(gpuRenderer);
+    assert.equal(gpuSky()[47], 0);
+    lightningTime += 40;
+    gpuRenderer.stats.frameCount++;
+    hdGpu.prepareActorVisibility(gpuRenderer);
+    assert.equal(gpuSky()[3], -1);
+    assert.equal(gpuSky()[47], 7, "WebGPU retains authored lightning while weather owns the sky");
+    weatherOptions = undefined;
+    gpuRenderer.stats.frameCount++;
+    hdGpu.prepareActorVisibility(gpuRenderer);
+    assert.equal(gpuSky()[47], 7, "Switching back to HD's sky preserves the same active flash");
+} finally {
+    Date.now = originalDateNow;
+}
 clearWeatherFrame(gpuRenderer);
 hdGpu.dispose();
 

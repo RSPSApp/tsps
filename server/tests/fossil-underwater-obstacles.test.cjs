@@ -74,6 +74,14 @@ function tick(count = 1) {
   for (let i = 0; i < count; i++) TaskManager.process();
 }
 
+test('the anchor rope and drowning return to the small island, not the water tile', () => {
+  const DATA = require('../plugins/areas/data/fossil-island-underwater.json');
+  // 3769,3898 is the water overlay (520) beside the islet; 3765,3898 is the dry tile the
+  // teeth-grip zip line also lands on. Both the rope and drowning use this point.
+  assert.deepEqual(DATA.surface, [3765, 3898, 0]);
+  assert.equal(RegionManager.blocked(new Location(3765, 3898, 0), null), false);
+});
+
 test('an obstacle: from either side, the cave-wall swim to the far side (231/00714)', (t) => {
   const p = realPlayer(t, 3759, 10260);
   // The click runs the tick after arriving (when the recording faces it); the swim is the tick after.

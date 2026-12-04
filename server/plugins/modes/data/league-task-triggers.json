@@ -1,5 +1,8 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
+  "2": {
+    "pickpocket-a-diamond-from-a-tzhaar": {"kind": "pickpocket-loot", "npcs": ["TzHaar-Hur"], "items": ["Uncut diamond"], "count": 1}
+  },
   "4": {
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
@@ -255,7 +258,7 @@
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
     "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
-    "eat-a-magic-cabbage": {"kind": "eat", "items": ["Cabbage"], "count": 1},
+    "eat-a-magic-cabbage": {"kind": "deed", "event": "food:eaten", "where": {"itemId": 1967}, "count": 1},
     "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},
     "deposit-an-item-using-peer-the-seer": {"kind": "deed", "event": "bank:deposit-box-deposited", "where": {"source": "peer-the-seer"}, "count": 1},
     "order-a-drink-at-the-old-nite": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "old-nite-drink"}, "count": 1},
@@ -277,6 +280,16 @@
     "defeat-vorkath-15-times-without-leaving": {"kind": "kill-each", "npcs": {"Vorkath": 15}, "noLeave": true, "place": "ungael"},
     "enhance-a-trident-of-the-seas": {"kind": "deed", "event": "trident:enhanced", "count": 1},
     "complete-the-hallowed-sepulchre-in-6-30": {"kind": "deed", "event": "hallowed-sepulchre:floor-completed", "where": {"floor": 5}, "atMost": {"time": 650}, "count": 1},
+    "pet-a-stray-dog-in-varrock": {"kind": "deed", "event": "stray-dogs:petted", "area": 1, "count": 1},
+    "try-and-feed-a-stray-dog-something-exotic": {"kind": "deed", "event": "stray-dogs:exotic-refused", "area": 1, "count": 1},
+    "slash-a-web-in-varrock-sewers": {"kind": "deed", "event": "web:slashed", "area": 1, "count": 1},
+    "complete-the-hallowed-sepulchre-in-8-00": {"kind": "deed", "event": "hallowed-sepulchre:floor-completed", "where": {"floor": 5}, "atMost": {"time": 800}, "count": 1},
+    "enter-the-farming-guild-s-mid-tier": {"kind": "deed", "event": "farming-guild:tier-entered", "where": {"level": 65}, "count": 1},
+    "obtain-adamantite-ore-at-the-blast-mine": {"kind": "deed", "event": "blast-mine:ore-collected", "where": {"itemId": 449}, "count": 1},
+    "kill-8-penguins-within-5-seconds": {"kind": "kill", "npcs": ["Penguin"], "window": {"count": 8, "ticks": 8}},
+    "kill-three-chickens-in-6-seconds": {"kind": "kill", "npcs": ["Chicken"], "window": {"count": 3, "ticks": 10}},
+    "inferior-demonbane-demon-kill": {"kind": "kill-any-with", "spells": ["inferior demonbane"], "excluding": ["Imp"], "count": 1},
+    "kill-a-port-sarim-prisoner": {"kind": "kill", "npcs": ["Mugger", "Pirate", "Thief", "Black knight", "Wormbrain"], "count": 1, "place": "port-sarim-jail"},
     "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
     "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
     "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}

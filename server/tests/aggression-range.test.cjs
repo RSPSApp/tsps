@@ -185,6 +185,8 @@ test("an NPC with its own hunt range does not hunt as far as it can attack", (t)
   assert.equal(definition.getHuntRangeFor(10), 10, "no entry, magic: still as far as it can cast");
   definition.setHuntRange(3);
   assert.equal(definition.getHuntRangeFor(10), 3, "an entry equal to the default still counts");
+  definition.setHuntRange(2);
+  assert.equal(definition.getHuntRangeFor(10), 2, "and one below it");
   definition.setHuntRange(8);
   assert.equal(definition.getHuntRangeFor(6), 8, "and may be further than the attack reaches");
 
@@ -193,8 +195,9 @@ test("an NPC with its own hunt range does not hunt as far as it can attack", (t)
   for (const id of [510, 5088, 5089]) assert.equal(range(id), 5, `level 20 dark wizard ${id}`);
   assert.equal(range(5938), 4, "Wallasalki");
   assert.equal(range(2259), 4, "level 88 dagannoth");
-  assert.equal(range(core.NpcIdentifiers.ABERRANT_SPECTRE), 3, "aberrant spectre");
-  assert.equal(range(core.NpcIdentifiers.THROWER_TROLL_6), 8);
+  for (const id of [2, 3, 4, 5, 6, 7]) assert.equal(range(id), 2, `aberrant spectre ${id}`);
+  for (const id of [13787, 13788]) assert.equal(range(id), 5, `Frost Nagua ${id}`);
+  assert.equal(range(796), 7, "locust rider: further than its six-tile shot");
 });
 
 test("a level 7 dark wizard takes a player three tiles away, not four", (t) => {

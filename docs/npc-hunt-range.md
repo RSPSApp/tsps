@@ -36,15 +36,28 @@ ceiling: reached in several recordings and not exceeded.
 | Dagannoth (level 88) | 2259, 5942 | 4 | 379 | 36 | 186 in 29 | none | local 1000371, 1863, local 1000368 |
 | Elite Dark Ranger | 13467, 13468 | 5 | 167 | 8 | 75 in 6 | 16 tiles, 476 tick 1354 | 471, 475, 472 |
 | Elite Dark Mage | 13469, 13470 | 5 | 73 | 5 | 32 in 5 | none | 471, 475, 472 |
-| Armoured zombie (ranged) | 12725-12729 | 5 | 274 | 9 | 79 in 9 | none | 1836, local 1000444, 3227 |
-| Aberrant spectre | 2-5 | 3 | 103 | 21 | 1 in 1 (77 at 2 tiles) | 18 tiles, local 1001304 tick 754 | local 1001304 |
-| Thrower troll | 4135-4139 | 8 | 42 | 7 | 12 in 7 | none | 1633, 3279, 2960 |
+| Aberrant spectre | 2-7 | 2 | 103 | 21 | 77 in 18 | 3 tiles, local 1001304; 18 tiles, local 1001304 tick 754 | local 1000230, 83, 1858 |
 | Locust rider | 796 | 7 | 26 | 5 | 10 in 3 | none | 3016, 3015, 3023 |
 | Scarab Mage | 794 | 6 | 41 | 6 | 14 in 4 | none | 3015, 3016, 3023 |
-| Frost Nagua | 13788 | 5 | 14 | 5 | 9 in 4 | none | 1147, local 1001302, 1148 |
+| Frost Nagua | 13787, 13788 | 5 | 14 | 5 | 9 in 4 | none | 1147, local 1001302, 1148 |
 
-The four engagements beyond a ceiling are single ticks at 15-18 tiles, further than the NPC can
-attack; they are not hunts at the edge of a range and are not counted.
+The four engagements at 15-18 tiles are single ticks further than the NPC can attack; they are
+not hunts at the edge of a range and are not counted. The aberrant spectre's one engagement at 3
+tiles is in the same recording as its 18-tile one.
+
+Notes:
+
+- The hunt is not instant: an NPC can stand inside its range for a tick or two before it turns
+  (a wizard in 1723 stood at 3 tiles on ticks 4730-4731 and turned at 2 on 4733, just after its
+  last fight ended). The ceiling is therefore the furthest distance an NPC ever turned from, not
+  the distance of every engagement.
+- Many of the recordings are from Leagues and Grid Master worlds, including the four dark wizard
+  ones. No relic or league rule is known to change an NPC's hunt range, but that was not
+  checked against a main-world recording for each monster.
+- Aberrant spectres 6 and 7 (Stronghold Slayer Cave) have no recorded engagement; they get the
+  value of 2-5 as the same monster ([Aberrant spectre](https://oldschool.runescape.wiki/w/Aberrant_spectre)).
+- Frost Naguas were recorded as 13788 on the tiles where this server spawns 13787, so both ids
+  carry the value.
 
 ### Dark wizards
 
@@ -52,7 +65,7 @@ attack; they are not hunts at the edge of a range and are not counted.
   ignores a low-level player who stands further out, and turns on them on the tick they come
   within 3 tiles:
   - 1723 tick 2336: the player is 4 tiles away for 9 ticks; taken when the wizard steps to 3.
-  - 1723 tick 4733: 4 tiles away for over 20 ticks; taken at 3.
+  - 1723 tick 4733: 4 tiles away for over 20 ticks; taken at 2, two ticks after coming within 3.
   - 1718 tick 8149: 8 tiles away for 10 ticks, then walks in; taken at 3.
   - local 1000358 tick 4323: 9 tiles away for 18 ticks; taken on reaching 2.
   - local 1000359 tick 4426 (5087, the Varrock stone circle): running in from 14 tiles; taken at 3.
@@ -66,6 +79,12 @@ attack; they are not hunts at the edge of a range and are not counted.
 
 - **Spinolyps** (5947, 5961, 5963): 681 of 1,237 engagements are at 10 tiles and 19 are at 15-17,
   so there is no clean ceiling. They hunt at 6 (their attack distance), likely too short.
+- **Thrower trolls** (4135-4139): they throw from up to 8 tiles on the tick they turn (42
+  engagements in 7 recordings, 12 at 8 tiles; 1633 tick 197). Here they attack from 6 and
+  Trollheim keeps them on their tile, so a hunt range of 8 would leave a troll facing a player it
+  cannot hit. Their attack distance has to change with it.
+- **Armoured zombies** (ranged, 12725-12729): at most 5 tiles in 274 engagements, but this
+  server has no spawns of them.
 - Bosses, raid, minigame and quest-fight NPCs: their targeting is scripted, so the first turn
   towards a player is not a hunt.
 - Monsters with few engagements (Ogress Shaman: 7, at most 4 tiles; Deviant spectre: 6, at most 2)

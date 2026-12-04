@@ -11,10 +11,16 @@
 const LIGHT = 13256; // Saradomin's light
 const LIGHT_ATTRIBUTE = "saradomins-light:consumed";
 const LIGHT_VARBIT = 4733; // GODWARS_SARADOMIN_LIGHT
+const LIGHT_EFFECT_SCRIPT = 1068; // saradomin_light_effect
+const LIGHT_SUBMIT_SOUND = 1306;
 const PURPLE_SWEETS = [4561, 10476];
 
 const ASK = "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and "
   + "enlighten your vision. If you submit, it will help you see through the darkness of Zamorak's evil.";
+const ALREADY_CONSUMED = "You have already been enlightened by the light of Saradomin. Perhaps you could give it to someone else.";
+const PROMPT_TITLE = "Submit to the light of Saradomin?";
+const SUBMIT_OPTION = "Yes, let the light in.";
+const CANCEL_OPTION = "No, cancel.";
 const SUBMITTED = "You submit to the light of Saradomin. Zamorak's darkness will henceforth have no effect on you.";
 
 let api;
@@ -33,22 +39,38 @@ function restoreLight({ player }) {
   syncLightVarbit(player);
 }
 
+function showLightDialogue(player, text, after) {
+  const chain = new core.DialogueChainBuilder()
+    .add(new core.ItemStatementDialogue(0, LIGHT, text));
+  chain.add(after
+    ? new core.ActionDialogue(1, { execute: after })
+    : new core.EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
+}
+
+function showSubmitPrompt(player) {
+  api.sendMultiChatboxPrompt(player, PROMPT_TITLE,
+    SUBMIT_OPTION, () => submit(player), CANCEL_OPTION, () => {});
+}
+
 function submit(player) {
   if (player.getAttribute(LIGHT_ATTRIBUTE) || player.getInventory().getAmount(LIGHT) < 1) return;
   player.getInventory().deleteNumber(LIGHT, 1);
   player.setAttribute(LIGHT_ATTRIBUTE, true);
   syncLightVarbit(player);
-  player.sendMessage(SUBMITTED);
+  const sender = player.getPacketSender();
+  sender.sendClientScript(LIGHT_EFFECT_SCRIPT);
+  sender.sendSound(LIGHT_SUBMIT_SOUND, 1, 0);
+  showLightDialogue(player, SUBMITTED);
   used(player, "saradomins-light");
 }
 
 function consumeLight({ player }) {
   if (player.getAttribute(LIGHT_ATTRIBUTE)) {
-    player.sendMessage("You have already consumed the light.");
+    showLightDialogue(player, ALREADY_CONSUMED);
     return true;
   }
-  player.sendMessage(ASK);
-  api.sendMultiChatboxPrompt(player, "Submit to the light?", "Yes.", () => submit(player), "No.", () => {});
+  showLightDialogue(player, ASK, () => showSubmitPrompt(player));
   return true;
 }
 
@@ -78,7 +100,6 @@ function onNpc(event) {
 module.exports = {
   name: "NoveltyUses",
   description: "Consuming Saradomin's light, a gold ring in the Volcanic Forge, a herring on the Grand Tree and sweets for a ghast.",
-  _test: { submit },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

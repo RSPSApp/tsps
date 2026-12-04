@@ -2877,3 +2877,5 @@ music but does not draw a music polygon for this copy. The session owns unlockin
 so relog/return work and manual music modes remain respected. The generated Modern and Classic
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
+
+- **Leagues IV batch H** (overlay): `enter { place }` for Zanaris and the Kalphite Lair (the lair derived from its name), `kill` Lesser demon in `wizards-tower`; Soul Wars' `soul-wars:won` { player } (the winner's `release`, rsprox 79 tick 885) and Runecrafting's `runecrafting:located` { player, itemId } (a talisman's Locate that names a direction, rsprox 83 tick 269; the message now reads "The talisman pulls towards the south-west.", as live).

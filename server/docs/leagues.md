@@ -2413,6 +2413,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Varrock deeds** (overlay, type 4, area 1): `stray-dogs:petted` { player, npc } (a Stray dog's Pet that happened: not the cat-ears refusal), `stray-dogs:exotic-refused` { player, npc, itemId } (Shaikahan or marinated J'bones offered to a dog) and `web:slashed` { player, object } (Wilderness.plugin's web cut, whichever web, sent when the web turns slashed, 2 ticks after the message, as live awards it).
 - **Trailblazer Reloaded siblings** (overlay, type 4): the Sepulchre in 8:00 (800 ticks), the Farming Guild's mid tier (65), Blast Mine adamantite (449), 8 penguins in 5 seconds, 3 chickens in 6 seconds, the Inferior Demonbane kill and a Port Sarim prisoner reuse their Pacts siblings' kinds.
 - **Gilded and wizard sets** (overlay, type 4): `equip-any-set` over the Gilded rune sets (full helm, platebody, legs or skirt, kiteshield), the Gilded dragonhide set (body, chaps, vambraces), and the blue/black gold- or plain-trimmed wizard hat, robe and skirt of one colour and trim (Wiki, Item sets).
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.

@@ -4466,6 +4466,38 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
+test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3210, 3420, 0));
+  f.player.needsPlacement = false;
+  const dog = npcBeside(t, f, "Stray dog", "pet");
+  // Cat ears: the dog barks and backs away (Wiki), so no pet happens and the task is not awarded.
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.CAT_EARS, 1));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(!done(f, "pet-a-stray-dog-in-varrock"), `refused with cat ears: ${f.messages}`);
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(done(f, "pet-a-stray-dog-in-varrock"), `petted: ${f.messages}`);
+  const bones = item("Shaikahan bones");
+  f.player.getInventory().setItem(0, new core.Item(bones, 1));
+  assert.ok(!done(f, "try-and-feed-a-stray-dog-something-exotic"));
+  await send(f, { type: "item_on_npc", targetIndex: dog.npc.getIndex(), itemId: bones, slot: 0, widgetId: 149 << 16 }, 6);
+  assert.ok(done(f, "try-and-feed-a-stray-dog-something-exotic"), f.messages.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(bones), 1, "the bones are kept");
+  const web = new core.GameObject(733, new core.Location(3211, 3420, 0), 10, 0, null);
+  core.ObjectManager.register(web, true);
+  t.after(() => { try { core.ObjectManager.deregister(web, true); } catch { /* slashed */ } });
+  f.player.getInventory().add(new core.Item(item("Knife"), 1), true);
+  t.mock.method(Math, "random", () => 0);
+  PM.emitObjectInteraction({ player: f.player, objectId: 733, option: "Slash", clickType: 1, location: web.getLocation(), x: 3211, y: 3420, z: 0,
+    object: web, definition: core.ObjectDefinition.forId(733), handled: false });
+  assert.ok(!done(f, "slash-a-web-in-varrock-sewers"), "live awards it when the web turns slashed, 2 ticks on (rsprox 1704 t659 -> t661)");
+  await ticks(f, 3);
+  assert.ok(done(f, "slash-a-web-in-varrock-sewers"), f.messages.join(" | "));
+});
+
 test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
   const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
   f.player.setAttribute("league:type", 4);

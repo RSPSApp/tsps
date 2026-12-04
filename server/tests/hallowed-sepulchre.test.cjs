@@ -15,6 +15,7 @@ const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Location } = require('../dist/game/model/Location');
 
 let Common, Run, hooks;
+const floorsCompleted = [];
 const collectionObtains = [];
 
 /** Whether the test player has done Sins of the Father (the Sepulchre's quest). */
@@ -47,6 +48,7 @@ before(async () => {
     emitCustomEvent: (name, request) => {
       if (name === 'quest:is-complete' && request.key === 'sins_of_the_father') request.complete = questDone;
       if (name === 'collection-log:obtain') collectionObtains.push(request);
+      if (name === 'hallowed-sepulchre:floor-completed') floorsCompleted.push(request);
     },
     spawnNpc: ({ id, x, y, z }) => fakeNpc(id, new Location(x, y, z)),
     removeNpc: (npc) => { npc.registered = false; hooks.removed.push(npc); },
@@ -576,6 +578,16 @@ test('the obelisk: Activate restores full energy and sends it to the orb', () =>
   assert.deepEqual(p.energySent, [100], 'the full orb is sent; the tick only sends below full');
   assert.match(p.messages.at(-1), /fully restores your energy/);
   run.finish();
+});
+
+test('a finished floor says the whole run\'s time (the league\'s Sepulchre in 6:30)', () => {
+  const p = fakePlayer();
+  const run = startRun(p, 0);
+  run.spent = 123;
+  run.pause();
+  floorsCompleted.length = 0;
+  run.leave(true);
+  assert.deepEqual(floorsCompleted.map(({ floor, time }) => [floor, time]), [[1, 123]]);
 });
 
 test('the obelisk: Exit asks, credits a finished floor and resets to the lobby', () => {

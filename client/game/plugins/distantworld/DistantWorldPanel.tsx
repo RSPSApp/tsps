@@ -78,7 +78,7 @@ function DistantWorldPanel({ plugin }: { plugin: DistantWorldPlugin }) {
     const npcTarget = plugin.getNumber("npcDistance");
     const npcDensity = plugin.requestedDensity();
     const activeDensity = Object.entries(NPC_DENSITY_PRESETS).find(([, value]) => value === state.npcDensity)?.[0];
-    const activeView = presetLabel(VIEW_DISTANCE_PRESETS, state.distance);
+    const requestedView = plugin.getNumber("distance");
     const activeNpcDistance = presetLabel(NPC_DISTANCE_PRESETS, state.npcDistanceTier);
     const targetFps = plugin.getNumber("targetFps");
     const minimumFps = plugin.getNumber("minimumFps");
@@ -96,8 +96,8 @@ function DistantWorldPanel({ plugin }: { plugin: DistantWorldPlugin }) {
             <h3>Terrain</h3>
             <DistanceControl plugin={plugin} setting="distance" presets={VIEW_DISTANCE_PRESETS} label="View distance" disabled={!canSetScenery} />
             {state.sceneryOwner && <p className="dw-note">{state.sceneryOwner} controls terrain and fog.</p>}
-            {state.sceneryActive && <p className="dw-note">{activeView && !state.sceneryOwner && state.distance !== plugin.getNumber("distance")
-                ? `Auto quality is using ${activeView} at ${state.distance} tiles.` : `Drawing ${state.distance} tiles.`}</p>}
+            {state.sceneryActive && <p className="dw-note">{!state.sceneryOwner && state.distance !== requestedView
+                ? `Auto quality is drawing ${state.distance} of ${requestedView} tiles.` : `Drawing ${state.distance} tiles.`}</p>}
         </section>
 
         <section className="dw-section" aria-label="Fog">
@@ -221,7 +221,7 @@ function DistantWorldPanel({ plugin }: { plugin: DistantWorldPlugin }) {
                 <NumberControl plugin={plugin} setting="npcLimit" disabled={!showNpcs} />
                 <NumberControl plugin={plugin} setting="memoryBudget" disabled={!canSetScenery || performanceMode === "off"
                     || (performanceMode === "custom" && !plugin.config.scaleTerrain())} />
-                {state.sceneryActive && <p className="dw-note">{state.gpuMiB} MiB in use. At budget, auto quality waits before raising view distance.</p>}
+                {state.sceneryActive && <p className="dw-note">{state.gpuMiB} MiB in use. At budget, auto quality releases offscreen maps before pausing distance increases.</p>}
                 <label className="dw-check">
                     <input type="checkbox" checked={plugin.config.showRange()}
                         onChange={event => plugin.setConfig("showRange", event.currentTarget.checked)} />

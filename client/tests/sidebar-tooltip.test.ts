@@ -19,6 +19,10 @@ assert.deepEqual(tooltipPosition(0, 5, 2000, 30, 1280, 20), { left: 2, top: 2 })
     const css = readFileSync(new URL("../game/sidebar/Sidebar.css", import.meta.url), "utf8");
     assert.match(css, /\.rl-tooltip \{[^}]*white-space: pre-line;/, "Name: and its description on separate lines");
     assert.match(css, /\.rl-tooltip \{[^}]*pointer-events: none;/);
+    // Panel text is kept off an opaque layer, so Windows does not tint its edges (ClearType).
+    assert.match(css, /\.rl-sidebar-panel-body \{[^}]*will-change: opacity;[^}]*background: none;/);
+    assert.doesNotMatch(css, /\.rl-sidebar-panel(-body)? \{[^}]*will-change: transform/, "a transform would move the panels' fixed menus");
+    assert.match(css, /\.rl-tooltip \{[^}]*will-change: transform;/);
     const panels = readFileSync(new URL("../game/sidebar/SidebarPanels.css", import.meta.url), "utf8");
     assert.match(panels, /::-webkit-scrollbar \{\s*width: 7px;/, "RuneLite's 7 px scrollbar");
     assert.match(panels, /@supports not selector\(::-webkit-scrollbar\) \{\s*\.rl-sidebar-scrollable \{[^}]*scrollbar-width: thin;/);

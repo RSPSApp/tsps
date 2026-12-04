@@ -159,6 +159,13 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    /* No coloured fringes on the text. On Windows Chromium smooths text per colour channel
+       (ClearType), which tints the edges of these pixel fonts red, blue and green; RuneLite
+       draws them without. It only does so on an opaque layer, so the panel's contents get a
+       layer of their own with no background (the panel behind paints it). Opacity is used, and
+       not a transform, because that would re-anchor the fixed menus panels open at the mouse. */
+    will-change: opacity;
+    background: none;
 }
 
 /* The open/close arrow RuneLite draws at the game's top-right edge without custom chrome
@@ -277,4 +284,6 @@
     color: var(--rl-text);
     white-space: pre-line;
     pointer-events: none;
+    /* As the panel: no per-channel smoothing. It has its own background, so by the hint. */
+    will-change: transform;
 }

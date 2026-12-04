@@ -646,6 +646,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });
   assert.deepEqual(overlay["4"]["obtain-a-pufferfish-from-drift-net-fishing"], { kind: "obtain", items: ["Pufferfish"], source: "drift-net", count: 1 });
   // Trailblazer League (2020): every clue tier's casket, on the Reward Casket event Leagues IV uses.
   assert.deepEqual(overlay["2"]["complete-a-master-clue-scroll"], { kind: "clue", tier: "master", count: 1 });

@@ -2878,6 +2878,7 @@ so relog/return work and manual music modes remain respected. The generated Mode
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
 
+- **Leagues IV batch R**: Catch a Lucky Impling bare-handed (`hunter:impling-caught` now carries `key` and `barehanded`; deed `where` `{key: "LUCKY", barehanded: true}`, also types 2 and 5).
 - **Leagues IV batch Q**: Obtain a pufferfish from Drift Net Fishing: `obtain` with `source: "drift-net"`, on `drift-net:caught` { player, itemId, amount } (each item a net-owner collects, taken or banked; a discarded catch tells nothing).
 - **Trailblazer League (2020) clue caskets** (overlay, type 2): the beginner to master "Complete a ... clue scroll" rows reuse Leagues IV's `clue` kind (`treasure-trails:casket-opened`).
 - **Trailblazer League (2020) timed runs** (overlay, type 2): the Gauntlet in 5:00 / 8:00 and the Corrupted Gauntlet in 5:00 / 7:00 / 8:30 on `gauntlet:timed` (`atMost` 500 / 800 / 500 / 700 / 850 ticks: "or less" is inclusive, unlike the Pacts "under 4:30"); `boss:timed` { player, boss, ticks } from the Zulrah and Vorkath fights (the length their speed Combat Achievements use): Zulrah in 1:30, 0:54 and 0:42 (150, 90, 70 ticks), Vorkath in 2:00, 1:00 and 0:45 (200, 100, 75). No recording: Wiki task rows.

@@ -4537,6 +4537,25 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
+for (const type of [4, 5]) test(`pan an uncut jade from the Digsite tray, pickpocket a H.A.M. member or a Hero (league type ${type}; rsprox 70 t1310 is the tray Search and 1723 t8665 the H.A.M. pickpocket, both Raging Echoes recordings)`, (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", type);
+  f.player.getInventory().setItem(0, new core.Item(679, 1)); // a full panning tray
+  const search = () => PM.emitItemAction({ player: f.player, item: f.player.getInventory().forSlot(0), itemId: 679, slot: 0, clickType: 2, handled: false });
+  t.mock.method(Math, "random", () => 12 / 40 + 0.01); // an opal (bound 14); the jade is 14-16
+  search();
+  assert.equal(f.player.getInventory().getAmount(item("Uncut jade")), 0, "an opal is no jade");
+  assert.ok(!done(f, "pan-for-an-uncut-jade"));
+  f.player.getInventory().setItem(0, new core.Item(679, 1));
+  Math.random.mock.mockImplementation(() => 15 / 40);
+  search();
+  assert.equal(f.player.getInventory().getAmount(item("Uncut jade")), 1, f.messages.join(" | "));
+  assert.ok(done(f, "pan-for-an-uncut-jade"));
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "H.A.M. member" });
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "hero" });
+  assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-3).join(" | "));
+});
+
 for (const type of [2, 4, 5]) test(`waka canoe, bullseye lantern lit, 4 runes from 1 essence (league type ${type}; the recordings rsprox 1723 t9318, 95 t1895, 1757 t18632 are Raging Echoes', rev 227)`, (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", type);
@@ -4849,6 +4868,14 @@ test("Trailblazer Reloaded: tan a cowhide with the Al Kharid tanner (area 6), no
   assert.ok(done(f, "tan-a-cow-hide-in-the-kharidian-desert"), f.messages.slice(-2).join(" | "));
 });
 
+
+test("Leagues II: the identically worded H.A.M. member and Hero pickpockets take the same rows (#7305's convention)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "H.A.M. member" });
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "hero" });
+  assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-2).join(" | "));
+});
 
 for (const type of [2, 4]) test(`Enter Draynor Manor: only the front door's crossing awards it (rsprox: none; the Wiki's task text), league type ${type}`, (t) => {
   const f = pactsCharacter(t, [3108, 3352, 0], [1]);

@@ -77,6 +77,10 @@ const MULTI_TREE_DEPLETION_THRESHOLD = 2;
 // and regenerates one per tick while nobody is; it falls on the first log after reaching 0.
 const treeDespawnTimers = new Map();
 const BIRD_NEST_DROP_CHANCE = 256;
+// The tick each player's skilling timer next allows a roll, while it runs (see firstRollTick).
+const ROLL_READY_TICKS = new Map();
+// The tick a skilling delay ("skills:delay", a knife on teak logs) set that timer to, while it is the delay's.
+const DELAYED_TICKS = new Map();
 let woodcuttingTick = 0;
 let activeSessionsRef = null;
 let pluginApi;
@@ -1374,17 +1378,33 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
     privateArea: treeObject.getPrivateArea(),
     objectType: treeObject.getType(),
     objectFace: treeObject.getFace(),
-    nextActionTick: woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS),
+    nextActionTick: firstRollTick(player, tree),
     nextAnimationTick: woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS),
   });
 
   sendSpam(player, namedLine(SWING_MESSAGE, tree));
   player.performAnimation(new Animation(axe.animationId));
+  // A timer running out on this tick rolls with the swing (the chop task has already run this tick).
+  if (activeSessions.get(player).nextActionTick <= woodcuttingTick) processWoodcuttingTick(activeSessions, woodcuttingTick, player);
   return true;
 }
 
-function processWoodcuttingTick(activeSessions, currentTick) {
-  for (const [player, state] of activeSessions) {
+/**
+ * The tick of a new session's first roll. The skilling timer the last roll left is kept while it runs, on this tree
+ * or another: the roll comes when it runs out, on the click's own tick or the next if that is when (rsprox 1540
+ * t116-122: an oak clicked every tick still logs every 4; 1540 t118, 4072 t107, 105423 t862: a re-click on the tick
+ * it runs out logs with the swing). Once it has run out the first roll is `firstRollTicks` (2) after the swing. A
+ * felled tree leaves no timer (clearSkillingTimer): in 363 main-game captures the next tree rolled 2 after its swing.
+ */
+function firstRollTick(player, tree) {
+  const ready = ROLL_READY_TICKS.get(player);
+  if (ready !== undefined && ready >= woodcuttingTick) return ready;
+  return woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
+}
+
+/** `only`: a single player's session, rolled outside the task on the tick its timer runs out (startWoodcutting). */
+function processWoodcuttingTick(activeSessions, currentTick, only = null) {
+  for (const [player, state] of only ? [[only, activeSessions.get(only)]] : activeSessions) {
     if (!player || !player.isRegistered() || player.getHitpoints() <= 0) {
       activeSessions.delete(player);
       continue;
@@ -1460,12 +1480,12 @@ function processWoodcuttingTick(activeSessions, currentTick) {
     if (pause === "restart") {
       // After a busy modal, with the tree still standing, in reach and an axe held: start over as
       // a click on the tree does (startWoodcutting): the swing message and animation, then the
-      // first roll (SkillActions.modalPause).
-      state.nextActionTick = currentTick + (state.tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
+      // first roll (SkillActions.modalPause), on a timer still running if it runs out now.
+      state.nextActionTick = firstRollTick(player, state.tree);
       state.nextAnimationTick = currentTick + (state.tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
       sendSpam(player, namedLine(SWING_MESSAGE, state.tree));
       player.performAnimation(new Animation(state.axe.animationId));
-      continue;
+      if (currentTick < state.nextActionTick) continue;
     }
 
     tickTreeDespawnTimer(state, currentTick);
@@ -1480,6 +1500,7 @@ function processWoodcuttingTick(activeSessions, currentTick) {
     }
     // Content may chop faster ("skills:action-interval", a league relic's 2-tick pace).
     state.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.WOODCUTTING, "chop", state.tree.actionTicks ?? WOODCUTTING_ACTION_INTERVAL_TICKS);
+    ROLL_READY_TICKS.set(player, state.nextActionTick);
     // Content may turn a miss into a hit ("woodcutting:attempt", a league relic's second chance).
     const attempt = { player, object: activeTree, logId: state.tree.logId, success: rollLog(player, state.tree, state.axe, state) };
     pluginApi.emitCustomEvent("woodcutting:attempt", attempt);
@@ -1557,6 +1578,8 @@ function processWoodcuttingTick(activeSessions, currentTick) {
       else if (!depleteTree(player, activeTree, state.tree)) continue;
       Sounds.sendSound(player, Sound.WOODCUTTING_TREE_DOWN);
       stopWoodcutting(activeSessions, player);
+      // The felling roll leaves no timer: the next tree starts afresh (firstRollTick).
+      clearSkillingTimer(player);
       continue;
     }
   }
@@ -1625,6 +1648,28 @@ function interruptForEmote({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
 }
 
+function clearSkillingTimer(player) {
+  ROLL_READY_TICKS.delete(player);
+  DELAYED_TICKS.delete(player);
+}
+
+function endWoodcuttingSession({ player }) {
+  stopWoodcutting(activeSessionsRef, player, false);
+  clearSkillingTimer(player);
+}
+
+/**
+ * A skilling delay (SkillActions.delaySkilling, a knife on teak logs) sets the timer to `ticks` from now, clearing
+ * the interval the last roll left; a tree clicked meanwhile rolls when it runs out (Wiki Tick_manipulation: 3-tick
+ * woodcutting turns the axe's 4 ticks into 3). A delay already running is not extended.
+ */
+function delaySkillingTimer({ player, ticks }) {
+  const ready = ROLL_READY_TICKS.get(player);
+  if (ready !== undefined && ready > woodcuttingTick && DELAYED_TICKS.get(player) === ready) return;
+  ROLL_READY_TICKS.set(player, woodcuttingTick + ticks);
+  DELAYED_TICKS.set(player, woodcuttingTick + ticks);
+}
+
 module.exports = {
   name: "Woodcutting",
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
@@ -1655,9 +1700,8 @@ module.exports = {
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
 
-    api.onPlayerDisconnect(({ player }) => {
-      stopWoodcutting(activeSessions, player, false);
-    });
+    api.onPlayerDisconnect(endWoodcuttingSession);
+    api.onCustomEvent("skills:delay", delaySkillingTimer);
     api.onCustomEvent("level-up:popup-opened", pauseWoodcutting);
     api.onCustomEvent("player:emote", interruptForEmote);
     api.onCustomEvent("player:interaction-cleared", interruptForInteraction);

@@ -104,8 +104,18 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   "You cast out your line...". Spots of the same kind without captures (frog spawn, monkfish,
   minnows, the other eels, anglerfish) use the same line as their kind; dark crabs keep
   "You begin to fish..".
-- **First roll:** 3 ticks after the start line for nets and cages, 4 for harpoons and rods, then
-  every roll interval. The tool's animation restarts on every roll, caught or not (minnows'
+- **First roll:** with the skilling timer clear, 3 ticks after the start line for nets and cages, 4
+  for harpoons and rods, then every roll interval.
+- **The timer carries over:** every roll sets the player's skilling timer to the next roll's tick. A
+  click on this spot or another while it runs rolls when it runs out, a tick after the start line or
+  on the click's own tick if that is when, so clicking again never rolls sooner (rsprox 105518
+  t9367: a fly rod clicked again 4 ticks after a catch caught the tick after, not 4 after the
+  click). Once it has run out the first roll is the tool's own, above.
+- **Tick manipulation** (Wiki [Tick manipulation](https://oldschool.runescape.wiki/w/Tick_manipulation),
+  3-tick fishing): an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`;
+  a knife on teak or mahogany logs, 3 ticks) on the tick of a catch replaces the interval that catch
+  left with its own, so the spot clicked again rolls 3 ticks later whatever the tool. A delay already
+  running is not extended. The tool's animation restarts on every roll, caught or not (minnows'
   2-tick rolls keep a 5-tick animation timer). Rods cast once (`human_fishing_casting`), then
   play `human_fish_onspot` on each roll; barbarian rods use `human_fishing_casting_brut` and
   `human_fishing_onspot_brut`. The infernal eel recording only repeats the cast animation.
@@ -232,6 +242,11 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
 - What live OSRS says when the karambwanji run out mid-session is not recorded; the loop stops
   with the generic "You do not have the required bait." So do sandworms and dark fishing bait.
 - The missing-tool line ("You don't have the right tool to fish there.") is not recorded.
+- Only one main-game recording shows a re-click with the timer running (105518, a fly rod; 1108
+  t16426 agrees but is a Leagues VI world); nets, cages and harpoons follow it unrecorded, and
+  Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing, and
+  of the Wiki's delays only the knife on teak or mahogany logs sends `skills:delay`: herb and swamp
+  tar, food and kebbit claws don't yet.
 
 ## Crystal harpoon signets
 

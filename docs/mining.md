@@ -374,8 +374,9 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - Of the Wiki's skilling-timer delays only the knife on teak or mahogany logs sets Mining's timer; herb tar, food,
-  kebbit claws, the antelope antler and celastrus bark don't send `skills:delay` yet. Woodcutting and Fishing keep no
-  timer of their own, so they ignore it.
+  kebbit claws, the antelope antler and celastrus bark don't send `skills:delay` yet. Woodcutting and Fishing keep
+  their own timers and honour it too (docs/woodcutting.md, docs/fishing.md); the three timers are not one shared timer,
+  so mining a rock doesn't delay a tree clicked next.
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on

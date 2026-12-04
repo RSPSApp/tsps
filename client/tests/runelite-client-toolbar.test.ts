@@ -100,10 +100,9 @@ async function main(): Promise<void> {
     const tooltips = (): string[] => pluginToolbar.getNavigations().map((b) => b.tooltip);
     assert.deepEqual(
         tooltips(),
-        ["Configuration"],
-        "Notes and Menu Entry Swapper are off by default",
+        ["Configuration", "Notes"],
+        "Notes is on by default and Menu Entry Swapper off, as RuneLite",
     );
-    await pluginManager.setPluginEnabled(NotesPlugin, true);
     await pluginManager.setPluginEnabled(MenuSwapperPlugin, true);
     assert.deepEqual(tooltips(), ["Configuration", "Menu Entry Swapper", "Notes"]);
     await pluginManager.setPluginEnabled(MenuSwapperPlugin, false);

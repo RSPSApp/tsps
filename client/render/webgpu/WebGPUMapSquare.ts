@@ -414,6 +414,7 @@ export class WebGPUMapSquare implements MapSquare {
     /** Loc CSR arrays for interaction queries (SceneRaycaster, hover highlights). */
     collisionMaps: CollisionMap[] = [];
     tilePresenceByLevel?: Uint8Array[];
+    roofLocPlanes?: Uint8Array;
     tileLocOffsetsByLevel?: Uint32Array[];
     tileLocIdsByLevel?: Int32Array[];
     tileLocTypeRotByLevel?: Uint8Array[];
@@ -539,6 +540,7 @@ export class WebGPUMapSquare implements MapSquare {
         for (const unused of prepared?.values() ?? []) unused.destroy();
         square.collisionMaps = (mapData.collisionDatas ?? []).map(CollisionMap.fromData);
         square.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        square.roofLocPlanes = mapData.roofLocPlanes;
         square.tileRenderFlags = mapData.tileRenderFlags;
         square.objSurfaceHeights = mapData.objSurfaceHeights;
         square.tileOverlays = mapData.tileOverlays;
@@ -748,6 +750,7 @@ export class WebGPUMapSquare implements MapSquare {
         prepareMapTriangleCorners(mapData);
         if (mapData.collisionDatas) this.collisionMaps = mapData.collisionDatas.map(CollisionMap.fromData);
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         this.tileLocOffsetsByLevel = mapData.tileLocOffsetsByLevel;
         this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
         this.tileLocTypeRotByLevel = mapData.tileLocTypeRotByLevel;

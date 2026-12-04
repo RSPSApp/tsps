@@ -47,11 +47,16 @@ export type ModelInfo = {
     heightOffset: number;
     level: number;
     planeCullLevel?: number; // Original physical level before bridge demotion, for roof/plane culling
+    roofTile?: [number, number]; // Source tile, independent of the model centre or decoration offset.
     contourGround: ContourGroundType;
     priority: number;
     interactType: InteractType;
     interactId: number;
 };
+
+export function modelRoofTile(model: ModelInfo): [number, number] {
+    return model.roofTile ?? [model.sceneX >> 7, model.sceneZ >> 7];
+}
 
 export type DrawCommand = {
     offset: number;
@@ -283,7 +288,7 @@ export class SceneBuffer {
         const instance = command.instances[0];
         if ((instance.planeCullLevel ?? instance.level) > 0) {
             range.roofTile = command.roofTile ??
-                (instance.contourGround !== ContourGroundType.TERRAIN ? [instance.sceneX >> 7, instance.sceneZ >> 7] : undefined);
+                (instance.contourGround !== ContourGroundType.TERRAIN ? modelRoofTile(instance) : undefined);
         }
         if (command.hdTerrainGap) range.hdTerrainGap = true;
         if (command.hdBlendSlot) range.hdBlendSlot = command.hdBlendSlot;
@@ -707,7 +712,7 @@ export class SceneBuffer {
                 elements: elements,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(sceneModel.sceneX / 1024) * 8, Math.floor(sceneModel.sceneZ / 1024) * 8],
-                roofTile: group.planeCullLevel > 0 ? [sceneModel.sceneX >> 7, sceneModel.sceneZ >> 7] : undefined,
+                roofTile: group.planeCullLevel > 0 ? modelRoofTile(sceneModel) : undefined,
                 instances: [
                     {
                         sceneX: 0,
@@ -745,7 +750,7 @@ export class SceneBuffer {
                 hdVoidDense: group.hdVoidDense,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
-                roofTile: group.planeCullLevel > 0 ? [group.models[0].sceneX >> 7, group.models[0].sceneZ >> 7] : undefined,
+                roofTile: group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
                     {
                         sceneX: 0,

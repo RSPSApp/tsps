@@ -52,6 +52,7 @@ import {
     SceneFragment,
     SceneModel,
     getModelFaces,
+    modelRoofTile,
     isModelFaceTransparent,
 } from "../buffer/SceneBuffer";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
@@ -627,7 +628,7 @@ function createModelGroups(
         const hdVoidDense = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const hdLocVisibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, sceneModel.hdFaceProfile) : 0;
         // The native draw filter needs one placement tile per upper-plane range.
-        const tileKey = planeCullLevel > 0 ? `:${sceneModel.sceneX >> 7}:${sceneModel.sceneZ >> 7}` : "";
+        const tileKey = planeCullLevel > 0 ? `:${modelRoofTile(sceneModel).join(":")}` : "";
         const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}${tileKey}`;
         const group = modelGroupMap.get(chunkKey);
         if (group) {
@@ -661,7 +662,7 @@ function groupByLevelAndPlane(models: SceneModel[], splitRoofTiles = false): Map
     const groups = new Map<string, SceneModel[]>();
     for (const sm of models) {
         const planeCull = sm.planeCullLevel ?? sm.level;
-        const tile = splitRoofTiles && planeCull > 0 ? `:${sm.sceneX >> 7}:${sm.sceneZ >> 7}` : "";
+        const tile = splitRoofTiles && planeCull > 0 ? `:${modelRoofTile(sm).join(":")}` : "";
         const key = `${sm.level}:${planeCull}${tile}`;
         const list = groups.get(key);
         if (list) list.push(sm);
@@ -938,7 +939,7 @@ export function* addSceneModelsByChunk(
             parts.push(
                 `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
                 `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
-                `${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
+                `${sm.roofTile?.join(":") ?? ""},${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
                 `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${sm.hdGroundColor ?? 0}`,
             );
         }
@@ -2526,6 +2527,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             doorDrawRangesInteractLodAlphaPlanes.buffer,
             ...bridgeSurfaceFlags.flat().map((column) => column.buffer),
             ...tilePresenceByLevel.map((a) => a.buffer),
+            sceneLocs.roofLocPlanes.buffer,
             ...tileLocOffsetsByLevel.map((a) => a.buffer),
             ...tileLocIdsByLevel.map((a) => a.buffer),
             ...tileLocTypeRotByLevel.map((a) => a.buffer),
@@ -2654,6 +2656,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 bridgeSurfaceFlags,
 
                 tilePresenceByLevel,
+                roofLocPlanes: sceneLocs.roofLocPlanes,
                 tileLocOffsetsByLevel,
                 tileLocIdsByLevel,
                 tileLocTypeRotByLevel,

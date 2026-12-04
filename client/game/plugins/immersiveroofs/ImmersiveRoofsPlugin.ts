@@ -6,7 +6,7 @@ import { findCutawayTiles } from "./RoofFootprints";
 export class ImmersiveRoofsPlugin extends Plugin implements ClientPlugin {
     static descriptor: PluginDescriptor = {
         name: "Immersive Roofs",
-        description: "Hide the roofs of buildings you are inside or hover over.",
+        description: "Hide upper floors of buildings you are inside or hover over.",
         tags: ["roof", "rendering", "building"],
         enabledByDefault: false,
         configKey: "immersiveroofs",

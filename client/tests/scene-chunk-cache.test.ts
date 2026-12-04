@@ -153,6 +153,7 @@ test("upper-plane scenery ranges keep a single placement tile for roof culling",
     const model = models[4];
     const scene = Array.from({ length: 40 }, (_, i) => sceneModel(model, (i % 5) * 128 + 64, (i % 8) * 128 + 64, {
         level: 1, planeCullLevel: 1, priority: 1, forceMerge: false, lowDetail: false, sceneHeight: 0,
+        roofTile: [i % 5 + 1, i % 8],
     }));
     const buffer = direct(scene);
     for (const list of [buffer.drawCommands, buffer.drawCommandsLod]) {
@@ -161,11 +162,13 @@ test("upper-plane scenery ranges keep a single placement tile for roof culling",
             assert.ok(range.roofTile, "the native cutoff needs the placement of every upper-plane range");
             const [x, y] = range.roofTile!;
             if (!command.roofTile) {
-                assert.ok(command.instances.every(instance => (instance.sceneX >> 7) === x && (instance.sceneZ >> 7) === y),
+                assert.ok(command.instances.every(instance => instance.roofTile?.[0] === x && instance.roofTile?.[1] === y),
                     "a shared model may only be drawn in a batch whose instances share the same cutoff");
             }
         }
         assert.ok(new Set(list.map(command => buffer.createDrawRange(command).roofTile?.join(","))).size > 1);
+        assert.ok(list.every(command => buffer.createDrawRange(command).roofTile![0] >= 1),
+            "use the original placement, even when the model centre is on another tile");
     }
 });
 

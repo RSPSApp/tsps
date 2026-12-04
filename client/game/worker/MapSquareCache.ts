@@ -14,8 +14,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
  * 27: upper-plane ranges retain their placement tile for local roof culling.
+ * 28: source placement tiles and native roof/attachment plane metadata.
  */
-export const CACHE_FORMAT = 27;
+export const CACHE_FORMAT = 28;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

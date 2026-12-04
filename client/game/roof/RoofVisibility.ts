@@ -22,12 +22,18 @@ export interface RoofTile extends TilePoint {
     plane: number;
 }
 
+/** Plane bitsets for the native geometry in a world tile column. */
+export interface RoofColumnGeometry {
+    surfacePlanes: number;
+    attachmentPlanes: number;
+}
+
 export interface RoofCutawayContext {
     playerTile?: RoofTile;
     playerPlane: number;
     hoverTile(): RoofTile | undefined;
     tileFlags(x: number, y: number, plane: number): number;
-    roofModelAt(x: number, y: number, floor: number): boolean;
+    columnGeometryAt(x: number, y: number): RoofColumnGeometry;
 }
 
 /** Camera pitch (RS units, 128-383) below which the camera/line-of-sight roof checks apply. */

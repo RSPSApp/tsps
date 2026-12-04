@@ -1,7 +1,6 @@
 import { resolveRoofReferencePlane, type RoofTile } from "../../../game/roof/RoofVisibility";
 import { resolveBridgePromotedPlane } from "../../../game/scene/PlaneResolver";
 import { getTileRenderFlagAt } from "../../../game/scene/TileRenderFlags";
-import { isRoofLocModelType } from "../../loc/SceneLocs";
 import { Scene } from "../../../rs/scene/Scene";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { pickSceneTerrain } from "../terrain/pick";
@@ -29,18 +28,25 @@ export function selectRoofCutaway(host: WebGLOsrsRendererHost): RoofTile[] | und
             return resolveRoofReferencePlane(host.mapManager, host.getPlayerBasePlane(), tile);
         },
         hoverTile: () => pickRoofHover(host),
-        tileFlags: (x, y, plane) => getTileRenderFlagAt(host.mapManager, plane, x, y),
-        roofModelAt(x, y, floor) {
+        tileFlags: (x, y, plane) => {
             const map = host.mapManager.getMapForWorldTile(x, y);
-            if (!map || map.farOnly) return false;
+            return map && !map.farOnly ? getTileRenderFlagAt(host.mapManager, plane, x, y) : 0;
+        },
+        columnGeometryAt(x, y) {
+            const map = host.mapManager.getMapForWorldTile(x, y);
+            if (!map || map.farOnly) return { surfacePlanes: 0, attachmentPlanes: 0 };
             const localX = x - map.getRenderBaseTileX();
             const localY = y - map.getRenderBaseTileY();
-            for (let plane = floor; plane < Scene.MAX_LEVELS; plane++) {
-                if (map.getLocTypeRotsAtLocal(plane, localX, localY).some(typeRot => isRoofLocModelType(typeRot & 0x3f))) {
-                    return true;
-                }
+            const tileIndex = localY * map.getLocalTileSpan() + localX;
+            const locPlanes = map.roofLocPlanes?.[tileIndex] ?? 0;
+            let surfacePlanes = locPlanes & 0xf;
+            // The terrain pick mesh records the same native cull plane as the draw range.
+            const start = map.terrainPickTileOffsets[tileIndex] ?? 0;
+            const end = map.terrainPickTileOffsets[tileIndex + 1] ?? 0;
+            for (let tri = start; tri < end; tri++) {
+                surfacePlanes |= 1 << (map.terrainPickPlanes[tri] >> 2);
             }
-            return false;
+            return { surfacePlanes, attachmentPlanes: locPlanes >> 4 };
         },
     });
 }

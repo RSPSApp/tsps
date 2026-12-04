@@ -63,3 +63,13 @@ test("with no respawn point set the tutorial's portal leads to Lumbridge, and ou
   player.setAttribute("respawn-point:point", "edgeville");
   assert.equal(exitOverride(player), null);
 });
+
+test("stepping into the office tells the league (Visit Death's Domain, rsprox 1718 tick 581)", (t) => {
+  const player = actor(t);
+  const seen = [];
+  PM.createApi("DeathsOfficeEnteredTest").onCustomEvent("deaths-office:entered", (event) => seen.push(event.player));
+  const request = { player };
+  PM.emitCustomEvent("deaths-office:enter", request);
+  assert.equal(request.entered, true);
+  assert.deepEqual(seen, [player]);
+});

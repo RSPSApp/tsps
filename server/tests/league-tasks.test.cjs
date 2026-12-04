@@ -646,6 +646,13 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  // Rsprox: Beginner log rec 1862 t8068; the Frozen Door and the Hard Mode raid have no award line (Wiki).
+  assert.deepEqual(overlay["4"]["buy-something-from-trader-crewmembers"], { kind: "deed", event: "shop:purchase", where: { shopName: "Trader Stan's Trading Post" }, count: 1 }, "rsprox rec 75 t13942");
+  assert.deepEqual(overlay["4"]["visit-death-s-domain"], { kind: "deed", event: "deaths-office:entered", count: 1 }, "rsprox rec 1718 t581");
+  assert.deepEqual(overlay["4"]["the-frozen-door"], { kind: "quest", name: "The Frozen Door" });
+  assert.deepEqual(overlay["4"]["defeat-the-theatre-of-blood-hardmode"], { kind: "tob", modes: ["hard"], count: 1 });
+  assert.deepEqual(overlay["4"]["defeat-the-theatre-of-blood-hardmode-50-times"], { kind: "tob", modes: ["hard"], count: 50 });
+  assert.deepEqual(overlay["4"]["fill-every-beginner-clue-collection-log-slot"], { kind: "collection-log", category: "Beginner Treasure Trails", count: 16 }, "the category's 16 slots in the cache");
   // Trailblazer League (2020), siblings of other leagues' tasks and the timed runs (Wiki task rows; no Leagues II recording).
   assert.deepEqual(overlay["2"]["complete-the-fight-caves-in-35-00"], { kind: "deed", event: "fight-caves:completed", atMost: { seconds: 2100 }, count: 1 });
   assert.deepEqual(overlay["2"]["complete-the-inferno-in-75-00"].atMost, { seconds: 4500 });

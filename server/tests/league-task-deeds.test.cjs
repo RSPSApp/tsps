@@ -4465,3 +4465,16 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded: through the Al Kharid gate (event) and into Puro-Puro (place; rsprox 67 tick 78)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("al-kharid-gate:crossed", { player: f.player });
+  assert.ok(done(f, "go-through-the-al-kharid-gate"));
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"));
+  f.player.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 9, 21]);
+  f.player.moveTo(new core.Location(2590, 4320, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(done(f, "enter-puro-puro-from-gielinor"), f.messages.slice(-2).join(" | "));
+});
+

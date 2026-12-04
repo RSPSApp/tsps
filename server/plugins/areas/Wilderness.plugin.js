@@ -749,7 +749,12 @@ function slashWeb(api, event, usedItem) {
   }
   player.sendMessage(WEB_SLASH_MESSAGE);
   websBeingSlashed.add(key);
-  api.getTaskManager().submit(new api.core.CountdownTask({}, WEB_SLASHED_DELAY_TICKS, () => turnWebSlashed(api, object, key)));
+  // "web:slashed" { player, object }: a web cut through, for the league tasks (Varrock sewers). Live awards
+  // the task when the web turns slashed, WEB_SLASHED_DELAY_TICKS after the message (rsprox 227/1704 t659 -> t661).
+  api.getTaskManager().submit(new api.core.CountdownTask({}, WEB_SLASHED_DELAY_TICKS, () => {
+    turnWebSlashed(api, object, key);
+    if (player.isRegistered?.() !== false) api.emitCustomEvent("web:slashed", { player, object });
+  }));
 }
 
 module.exports = {

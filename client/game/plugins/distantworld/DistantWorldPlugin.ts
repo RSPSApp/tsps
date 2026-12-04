@@ -70,6 +70,8 @@ export class DistantWorldPlugin extends Plugin {
     private actors: CosmeticNpc[] = [];
     private visibleDensity?: NpcDensity;
     private retainReducedSceneryUntil?: number;
+    private trimOffscreenScenery = false;
+    private performanceRenderer?: OsrsClient["renderer"];
     private readonly performance = new DistantWorldPerformance();
     private eligible = 0;
     private readonly poses = new Map<string, { seqId: number; frameId: number }>();
@@ -110,6 +112,8 @@ export class DistantWorldPlugin extends Plugin {
 
     protected async startUp(): Promise<void> {
         this.performance.reset();
+        this.trimOffscreenScenery = false;
+        this.performanceRenderer = undefined;
         this.context = "";
         this.nextTick = this.nextBudget = this.nextCatalog = this.catalogAt = 0;
         this.serverUnavailable = false;
@@ -237,6 +241,7 @@ export class DistantWorldPlugin extends Plugin {
         return {
             drawDistance: this.terrainDistance(), detailDistance: hd?.detailDistance ?? Math.max(40, this.world.viewDistance + 8),
             retainReducedSceneryUntil: this.retainReducedSceneryUntil,
+            trimOffscreenScenery: this.trimOffscreenScenery,
             fog: this.getFog(),
             fogHeight: this.getNumber("fogHeight"),
         };
@@ -251,12 +256,15 @@ export class DistantWorldPlugin extends Plugin {
         this.approach.cancel(undefined, true); this.world.clear(); this.actors = []; this.eligible = 0; this.poses.clear(); this.motion.clear(); this.poseCursor = 0;
         this.visibleDensity = undefined;
         this.retainReducedSceneryUntil = undefined;
+        this.trimOffscreenScenery = false;
+        this.performanceRenderer = undefined;
         this.approachStatus = undefined;
         this.catalogRequest = -1; this.pendingResolve = undefined; this.nonce++;
     }
     onGameStateChanged(event: GameStateChanged): void {
         if (event.getGameState() === GameState.LOADING || event.getGameState() === GameState.LOGGED_IN) return;
         this.reset(); this.context = ""; this.nextCatalog = 0; this.catalogAt = 0; this.serverUnavailable = false; this.world.supported = true;
+        this.performance.reset();
         this.publish();
     }
     private updateConfig(event: ConfigChanged): void {
@@ -268,6 +276,9 @@ export class DistantWorldPlugin extends Plugin {
             this.performance.reset();
             this.retainReducedSceneryUntil = undefined;
             this.visibleDensity = undefined;
+        }
+        if (key === "distance" || key === "performanceMode" || key === "scaleTerrain" || key === "terrainFloor" || key === "memoryBudget") {
+            this.trimOffscreenScenery = false;
         }
         if (key === "npcs" && !this.config.npcs()) this.approach.cancel(undefined, true);
         if (key === "distance" || key === "npcDistance" || key === "npcs") {
@@ -340,6 +351,11 @@ export class DistantWorldPlugin extends Plugin {
     }
     private updatePerformance(now: number): boolean {
         const renderer = this.client.renderer;
+        if (this.performanceRenderer !== renderer) {
+            this.performanceRenderer = renderer;
+            this.performance.resetSample();
+            this.trimOffscreenScenery = false;
+        }
         if (!renderer || renderer.running === false || this.config.performanceMode() === "off"
             || renderer.shouldPauseAdaptiveQuality?.(now)
             || (typeof document !== "undefined" && document.hidden)) {
@@ -348,14 +364,16 @@ export class DistantWorldPlugin extends Plugin {
         }
         const { stats } = renderer;
         const geometryAtBudget = stats.geometryGpuBytes / 1048576 >= this.getNumber("memoryBudget");
+        const owner = this.sceneryOwner();
+        const terrainFloor = this.scalingFloor("distance");
+        const trimChanged = !this.trimOffscreenScenery && !owner && terrainFloor !== undefined && geometryAtBudget;
+        if (trimChanged) this.trimOffscreenScenery = true;
         if (geometryAtBudget) this.retainReducedSceneryUntil = undefined;
         const fps = this.performance.measureFps(now, stats.frameCount, stats.lastFrameTime);
-        if (fps === undefined) return false;
-        const owner = this.sceneryOwner();
+        if (fps === undefined) return trimChanged;
         const distance = this.terrainDistance(owner);
         const ranges: ScalingRanges = {};
         const requestedDistance = this.getNumber("distance");
-        const terrainFloor = this.scalingFloor("distance");
         if (!owner && terrainFloor !== undefined) ranges.distance = { maximum: requestedDistance, floor: terrainFloor };
         const showNpcs = this.config.npcs();
         if (showNpcs) {
@@ -370,15 +388,15 @@ export class DistantWorldPlugin extends Plugin {
                 npcDistance: showNpcs ? this.previewDistance(distance) : 0,
                 handoff: this.world.viewDistance + 3,
                 geometryAtBudget,
-                terrainSettled: !renderer.mapManager.hasPendingMapLoads(stats.frameCount),
+                terrainSettled: !renderer.mapManager.hasPendingVisibleMapLoads(stats.frameCount),
                 eligiblePreviews: showNpcs && this.world.request >= 0 && now - this.catalogAt <= 8000
                     ? this.eligible : undefined,
             });
-        if (changed && !owner && !geometryAtBudget && this.terrainDistance() < distance) {
+        if (changed && !owner && !geometryAtBudget && !this.trimOffscreenScenery && this.terrainDistance() < distance) {
             // Keep ready geometry available for the retry, including its backoff.
             this.retainReducedSceneryUntil = Math.max(now, this.performance.nextRecoveryAt) + REDUCED_SCENERY_RETENTION_MS;
         }
-        return changed;
+        return changed || trimChanged;
     }
     private buildActors(player: Tile, now: number): void {
         const active = this.config.npcs() && this.world.supported && now - this.catalogAt <= 8000;

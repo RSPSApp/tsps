@@ -45,15 +45,18 @@ export class NPCMovementCoordinator {
                     return;
                 }
                 const queue = this.npc.getMovementQueue();
-                // A blocked step keeps its checkpoint forever; drop it so the NPC can roll a new wander.
-                if (queue.isStepBlocked()) {
+                const active = World.isLocationActive(this.npc.getLocation());
+                // A blocked wanderer stands still and keeps its destination until the next roll replaces
+                // it (docs/npc-spawns.md, "Wander route"). Ours: one nobody can see drops it, so it can
+                // go back to sleep.
+                if (!active && queue.isStepBlocked()) {
                     queue.reset();
                 }
                 // 1/8 per server tick, re-rolled mid-walk (docs/npc-spawns.md, "Wander rate"): in rev 242
                 // rsprox captures an idle wanderer starts a walk on 10-13% of ticks, consistent with 1/8
                 // less the rolls for a blocked tile or its own.
                 // Only in active regions, so NPCs nobody can see finish their walk and go back to sleep.
-                if (World.isLocationActive(this.npc.getLocation()) && Math.random() < NPCMovementCoordinator.WANDER_CHANCE) {
+                if (active && Math.random() < NPCMovementCoordinator.WANDER_CHANCE) {
                     this.wander();
                 }
                 break;
@@ -143,8 +146,10 @@ export class NPCMovementCoordinator {
         const dy = Math.round(Math.random() * this.radius * 2 - this.radius);
         const dest = spawn.clone().add(dx, dy);
         if (!dest.equals(this.npc.getLocation())) {
+            // The destination itself, not the tiles of a line to it: each step is aimed at it afresh
+            // (diagonal, then east/west, then north/south), so a wanderer slides along a wall.
             this.npc.getMovementQueue().reset();
-            this.npc.getMovementQueue().addSteps(dest);
+            this.npc.getMovementQueue().addCheckpoint(dest);
         }
     }
 

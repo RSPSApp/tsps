@@ -99,6 +99,8 @@ export class NpcDefinition {
     private combatFollowDistance: number = 7;
     /** Where an aggressive NPC searches for a target, from its current south-west tile. */
     private huntRange: number = 3;
+    /** How far this NPC's ranged or magic attack reaches (npc-combat-defs.json `attackRange`); 0 until `setAttackRange` sets one. */
+    private attackRange: number = 0;
     /** Set once `setHuntRange` gave this NPC its own range (npc-combat-defs.json `huntRange`). */
     private huntRangeSet: boolean = false;
     private actions: string[] = [];
@@ -378,6 +380,18 @@ export class NpcDefinition {
 
     public getHuntRange(): number {
         return this.huntRange;
+    }
+
+    /**
+     * This NPC's own attack range, or `fallback` (its combat method's reach) when it has none. The attack
+     * range is per NPC (Wiki Aggressiveness#Attack range); most here still use the method's 6 or 10.
+     */
+    public getAttackRange(fallback: number): number {
+        return this.attackRange > 0 ? this.attackRange : fallback;
+    }
+
+    public setAttackRange(range: number): void {
+        this.attackRange = Math.max(1, Math.trunc(range));
     }
 
     public setHuntRange(range: number): void {

@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     const config = inject(ConfigManager);
     const set = (key: string, value: unknown) => config.setConfigValue(GroundItemsConfig, key as any, value);
     const plugin = new GroundItemsPlugin(client);
-    assert.equal(plugin.isEnabled(), false, "ground item overlays are opt-in");
+    assert.equal(plugin.isEnabled(), true, "ground items are on for a fresh profile, as RuneLite");
     plugin.setEnabledState(true);
     plugin.guidePrice = (id) => prices[id] ?? 0;
     const changed = () => plugin.onConfigChanged({ getGroup: () => "grounditems" } as any);
@@ -90,7 +90,7 @@ async function main(): Promise<void> {
     set("highlightedItems", "Rune scimitar");
     await plugin.start();
     changed();
-    assert.equal(GroundItemsPlugin.descriptor.enabledByDefault, false, "off by default to avoid ground item overlay cost");
+    assert.equal(GroundItemsPlugin.descriptor.enabledByDefault, true, "on by default, as RuneLite");
 
     // --- Merging and prices ------------------------------------------------------------------
     store.update({ kind: "snapshot", serial: 1, stacks: [

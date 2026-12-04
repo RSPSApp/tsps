@@ -288,6 +288,33 @@ export class Misc {
     return -1;
   }
 
+  /**
+   * Public chat as the OSRS client shows it: the first letter of each sentence capitalised, the
+   * rest of each word lower case ("hello THERE. how are you" reads "Hello there. How are you").
+   * A capital after a space or other non-letter is kept. Mirrors sentenceCaseOsrs in
+   * client/rs/chat/ChatText.ts.
+   */
+  public static sentenceCase(text: string): string {
+    let out = "";
+    // 2: start of a sentence, 1: start of a word, 0: inside a word.
+    let state = 2;
+    for (const original of text) {
+      let ch = original;
+      // Java's title case leaves the micro sign and the florin as they are.
+      const upper = ch === "\u00b5" || ch === "\u0192" ? ch : ch.toUpperCase();
+      const lower = ch.toLowerCase();
+      if (state === 0) ch = lower;
+      else if ((state === 2 || (ch === upper && ch !== lower)) && upper.length === ch.length) ch = upper;
+      if (ch.toUpperCase() !== ch.toLowerCase()) state = 0;
+      else if (ch === "." || ch === "?" || ch === "!") state = 2;
+      else if (/[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/.test(ch)) {
+        if (state !== 2) state = 1;
+      } else state = 1;
+      out += ch;
+    }
+    return out;
+  }
+
   public static ucFirst(str: string): string {
     str = str.toLowerCase();
     if (str.length > 1) {

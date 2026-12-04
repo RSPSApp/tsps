@@ -2371,13 +2371,17 @@ test("Transmute: the ledger, carried or worn, is endless nature runes; an item u
   assert.equal(strings.get(4), "1. Logs");
   assert.equal(strings.get(8), "<col=ff3045>5. Maple logs (Current)</col>");
   assert.equal(strings.get(12), "9. Redwood logs");
+  const boxes = [];
+  player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...chain.getDialogues().values()) });
   const none = { player, usedItemId: I.BRONZE_BAR, usedWithItemId: I.TRANSMUTATION_LEDGER, handled: false };
   hooks.onItemOnItem(none);
-  assert.equal(none.handled, false, "the game's own answer");
+  assert.equal(none.handled, true);
+  assert.equal(boxes.at(-1).getText(), "The book doesn't react to that item.", "Wiki transcript: an untransmutable item");
   strings.clear();
-  assert.equal(itemActions.get("Transmutation ledger").Read({ player }), true, "Read opens the scroll");
-  assert.equal(strings.get(2), "Transmutation ledger");
-  assert.ok([...strings.values()].some((line) => line.startsWith("Logs (Normal): Logs > ")), "every row, its tiers in order");
+  assert.equal(itemActions.get("Transmutation ledger").Read({ player }), true);
+  assert.equal(boxes.at(-1).getText(), "The book eminates energy, using items on it will show you more about your new found power.", "Wiki transcript: Reading the ledger");
+  assert.equal(boxes.at(-1).getItemId(), I.TRANSMUTATION_LEDGER);
+  assert.equal(strings.size, 0, "no journal scroll");
 });
 
 test("Transmute: the spells are left alone for a character without the relic, another league's or a main character", (t) => {

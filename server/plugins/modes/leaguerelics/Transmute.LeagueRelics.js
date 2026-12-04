@@ -22,14 +22,14 @@
  * - The ledger (`TRANSMUTATION_LEDGER`), carried or worn in the shield slot, is an endless source
  *   of nature runes for every spell (`onSpellRuneBypass`; the client's magic_runecount counts it
  *   so). An item used on it opens the journal scroll with its row: the row's name, its tiers
- *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has is left
- *   to the game's own answer.
+ *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has gets the
+ *   item box "The book doesn't react to that item.".
  *
- * - Read lists every row with its tiers (live's own screen is unrecorded).
+ * - Read: the item box "The book eminates energy, using items on it will show you more about your
+ *   new found power." (Wiki, Transcript:Transmutation ledger, spelling as recorded there).
  *
  * Not here, and why: Divergence on the highest tier (nothing records the answer; the cast does
- * nothing), and
- * which skilling actions pause the automatic casts (the Wiki's strategy notes only).
+ * nothing), and which skilling actions pause the automatic casts (the Wiki's strategy notes only).
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");
@@ -250,19 +250,25 @@ function showRow(player, itemId) {
     : `${index + 1}. ${name}`)));
 }
 
-// ponytail: Read lists every row, one line each; live's own screen is unrecorded (no rsprox covers it).
+/** An item box beside the ledger: the Wiki's transcript lines for Read and for an item it does not react to. */
+function ledgerBox(player, text) {
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.ItemStatementDialogue(0, core.ItemIdentifiers[effect.ledger], text));
+  player.getDialogueManager().startDialogues(chain);
+}
+
 function readLedger(player) {
-  const rows = new Set([...table().values()].map((found) => found.row));
-  showScroll(player, effect.messages.readTitle, [...rows].map((row) => `${row.name}: ${row.items.map((id) => core.ItemDefinition.forId(id).getName()).join(" > ")}`));
+  ledgerBox(player, effect.messages.read);
   return true;
 }
 
 function itemOnLedger(event) {
   const ledger = core.ItemIdentifiers[effect.ledger];
   const other = event.usedItemId === ledger ? event.usedWithItemId : event.usedWithItemId === ledger ? event.usedItemId : -1;
-  if (other < 0 || !lookup(other)) return;
+  if (other < 0) return;
   event.handled = true;
-  showRow(event.player, other);
+  if (lookup(other)) showRow(event.player, other);
+  else ledgerBox(event.player, effect.messages.noReact);
 }
 
 module.exports = function attach(api) {

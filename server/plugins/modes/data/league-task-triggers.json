@@ -254,7 +254,8 @@
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
-    "enter-the-cooks-guild": {"kind": "enter", "place": "cooks-guild"}
+    "enter-the-cooks-guild": {"kind": "enter", "place": "cooks-guild"},
+    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "5": {
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
@@ -550,6 +551,7 @@
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
     "steal-a-blessed-bone-statuette": {"kind": "deed", "event": "house-robbery:statuette", "count": 1}
   },
   "6": {
@@ -861,6 +863,7 @@
     "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
     "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
     "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1},
+    "complete-tzhaar-ket-rak-s-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
     "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"},
     "defeat-awakened-duke-sucellus": {"kind": "ca-complete", "task": "Duke Sucellus Sleeper"},
     "steal-a-blessed-bone-statuette": {"kind": "deed", "event": "house-robbery:statuette", "count": 1},

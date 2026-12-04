@@ -4475,3 +4475,12 @@ test("Leagues II overlay: a task the Wiki words like a later league's takes its 
   assert.deepEqual(overlay["cast-home-teleport"], { kind: "deed", event: "magic:home-teleport-landed", count: 1 });
 });
 
+test("Leagues II overlay, second batch: differently worded twins take the later leagues' trigger (a Falador lap, Zenyte jewellery)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.deepEqual(overlay["complete-the-falador-agility-course"], { kind: "agility-laps", courses: ["falador"], count: 1 });
+  assert.equal(overlay["equip-all-zenyte-jewelry"].kind, "equip-each");
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 1, runeId: 556, amountPerEssence: 1, runeAmount: 1 });
+  assert.ok(done(f, "craft-any-rune"), f.messages.slice(-2).join(" | "));
+});

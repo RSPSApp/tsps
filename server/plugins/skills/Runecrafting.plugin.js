@@ -22,6 +22,7 @@ const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
@@ -55,6 +56,21 @@ const BLOOD_RIFT_LOCKED_MESSAGE = "You need to complete Sins of the Father befor
 const BLOOD_RIFT_KOUREND_TEXT = "The rift cannot find the true Blood Altar. However, if you bring a<br>sample of the Dark Altar's power to the rift, the Dark Altar can<br>redirect the rift to the place in Arceuus where it focuses the Blood<br>Altar's energy.";
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /**
+ * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
+ * 1818 (human_teleport_other_casting), graphic 343 (teleport_other_casting) and sound 199, two ticks
+ * later graphic 342 (height 92), animation 1816 and sound 200 on the player, and the landing, with
+ * prayer drained, five ticks after the cast.
+ */
+const ABYSS_TELEPORT_LINE = "Veniens! Sallakar! Rinnesset!";
+const ABYSS_CAST_ANIMATION = 1818;
+const ABYSS_CAST_GRAPHIC = 343;
+const ABYSS_CAST_SOUND = 199;
+const ABYSS_LEAVE_SOUND = 200;
+const ABYSS_LEAVE_GRAPHIC = 342;
+const ABYSS_LEAVE_ANIMATION = 1816;
+const ABYSS_LEAVE_TICK = 2;
+const ABYSS_TELEPORT_TICKS = 5;
+/**
  * The Ourania Altar (Wiki: Ourania Altar) binds pure and daeyalt essence into a random rune each,
  * rolled out of `rolls` on its level's weights. The XP is 1.7 times the crafted rune's (1.5 times
  * that for daeyalt), and the medium Ardougne Diary adds a rune at the rune's `extraChance`, no XP.
@@ -78,7 +94,7 @@ function riftGuardianBase(altarId) {
 /** The Ourania Altar's rift guardian base, whatever rune is made (Wiki: Rift guardian). */
 const OURANIA_RIFT_GUARDIAN_BASE = 1487213;
 const ABYSS_TELEPORT_STEP = "o8m7y6";
-const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg"]);
+const ESSENCE_TELEPORT_STEPS = new Set(["ILlRUH", "SvUvek", "PDYldg", "ervkx7"]);
 const CROMPERTY_ESSENCE_TELEPORT_STEP = "EkCGKW";
 const ARDOUGNE_ESSENCE_TELEPORT_TASK = "have-wizard-cromperty-teleport-you-to-the-rune-e";
 const VARROCK_ESSENCE_TELEPORT_TASK = "have-aubury-teleport-you-to-the-essence-mine";
@@ -99,6 +115,10 @@ const ESSENCE_PORTAL_IMPACT = 110;
  * the player after 100 cycles, area sounds 127 and 126, and the landing four ticks later.
  */
 const ESSENCE_TELEPORT_LINE = "Senventior Disthine Molenko!";
+/** The wizards whose transcripts' teleport this plugin casts, chant included. */
+const CHANTING_WIZARDS = new Set(["Archmage Sedridor", "Aubury", "Brimstail", "Wizard Cromperty", "Wizard Distentor"]);
+/** A teleport before Rune Mysteries is complete (rsprox captures 105650, 105652). */
+const ESSENCE_REFUSAL = "You need to have completed the Rune Mysteries Quest to use this feature.";
 const CURSE_CASTING = 108;
 const CURSE_SOUND_CAST = 127;
 const CURSE_SOUND_IMPACT = 126;
@@ -476,7 +496,13 @@ function craftOurania(player) {
       objectId: OURANIA_ALTAR,
       essenceIds: [...essenceIds],
     });
+    reportDaeyalt(player, [...essenceIds]);
   }
+}
+
+/** "runecrafting:daeyalt-used" { player }: runes were just bound from daeyalt essence. */
+function reportDaeyalt(player, essenceIds) {
+  if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
 /**
@@ -619,6 +645,7 @@ function handleCraftRunes(event) {
       essenceIds: craftedEssenceIds,
       altarId: event.objectId,
     });
+    reportDaeyalt(player, craftedEssenceIds);
   }
 
   event.handled = true;
@@ -778,11 +805,21 @@ function handleEnterRuins({ player, objectId }) {
 function handleRuneEssenceTeleport(event) {
   const player = event.player;
   if (!hasCompletedRuneMysteries(player)) {
-    player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+    player.sendMessage(ESSENCE_REFUSAL);
     return true;
   }
   teleportToEssenceMine(player, event.npc);
   return true;
+}
+
+/**
+ * The transcripts write the chant as an overhead line before the teleport action; the cast says it
+ * itself, on one tick with the rest (rsprox 105338 tick 3662).
+ */
+function skipTranscriptChant(event) {
+  if (event.step?.presentation !== "overhead") return;
+  if (String(event.text).toLowerCase() !== ESSENCE_TELEPORT_LINE.toLowerCase()) return;
+  if (CHANTING_WIZARDS.has(event.definition?.getName?.())) event.skip = true;
 }
 
 /**
@@ -961,7 +998,8 @@ function abyssalBraceletProtects(player) {
   return true;
 }
 
-function teleportToAbyss(player) {
+function teleportToAbyss(player, mage) {
+  if (player.getAttribute(TRAVEL_ATTRIBUTE)) return;
   if (!hasCompletedEnterTheAbyss(player)) {
     player.sendMessage(ABYSS_LOCKED_MESSAGE);
     return;
@@ -969,20 +1007,36 @@ function teleportToAbyss(player) {
   if (!TeleportHandler.checkReqs(player, ABYSS_OUTER_RING_LANDING)) {
     return;
   }
-  player.getSkillManager().setCurrentLevels(Skill.PRAYER, 0);
   // The Mage of Zamorak skulls the player for 10 minutes (Wiki), unless a worn abyssal bracelet prevents it.
   if (!abyssalBraceletProtects(player)) {
     pluginApi.core.CombatFactory.skull(player, pluginApi.core.SkullType.WHITE_SKULL, ABYSS_SKULL_SECONDS);
   }
-  // The Wilderness Diary's "Have the Mage of Zamorak teleport you to the Abyss.", on landing.
+  player.getPacketSender().sendInterfaceRemoval();
   // The outer ring: its obstacles (the inner ring's way in) and its monsters come first.
-  requestTeleport(player, ABYSS_OUTER_RING_LANDING.clone(), () => {
-    pluginApi.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "have-the-mage-of-zamorak-teleport-you-to-the-aby" });
-  });
+  const leave = { [ABYSS_LEAVE_TICK]: () => leaveForAbyss(player) };
+  travel(player, ABYSS_TELEPORT_TICKS, ABYSS_OUTER_RING_LANDING.clone(), leave, undefined, () => landInAbyss(player));
+  mage?.forceChat?.(ABYSS_TELEPORT_LINE);
+  mage?.performAnimation?.(new Animation(ABYSS_CAST_ANIMATION));
+  mage?.performGraphic?.(new Graphic(ABYSS_CAST_GRAPHIC));
+  mage?.setPositionToFace?.(player.getLocation());
+  player.getPacketSender().sendSound(ABYSS_CAST_SOUND, 1, 0);
+}
+
+function leaveForAbyss(player) {
+  player.performGraphic(new Graphic(ABYSS_LEAVE_GRAPHIC, 0, 92));
+  player.performAnimation(new Animation(ABYSS_LEAVE_ANIMATION));
+  player.getPacketSender().sendSound(ABYSS_LEAVE_SOUND, 1, 0);
+}
+
+function landInAbyss(player) {
+  player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  player.getSkillManager().setCurrentLevels(Skill.PRAYER, 0);
+  // The Wilderness Diary's "Have the Mage of Zamorak teleport you to the Abyss."
+  pluginApi.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "have-the-mage-of-zamorak-teleport-you-to-the-aby" });
 }
 
 function handleZamorakTeleport(event) {
-  teleportToAbyss(event.player);
+  teleportToAbyss(event.player, event.npc);
   return true;
 }
 
@@ -993,18 +1047,18 @@ function handleDialogueAction(event) {
 
   const player = event.player;
   if (event.stepId === ABYSS_TELEPORT_STEP) {
-    teleportToAbyss(player);
+    teleportToAbyss(player, event.npc);
   } else if (event.stepId === CROMPERTY_ESSENCE_TELEPORT_STEP) {
     const npcName = event.npc?.getCurrentDefinition?.(player)?.getName?.();
     if (npcName !== "Wizard Cromperty") return;
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
   } else if (ESSENCE_TELEPORT_STEPS.has(event.stepId)) {
     if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage("You need to complete Rune Mysteries before using this teleport.");
+      player.sendMessage(ESSENCE_REFUSAL);
     } else {
       teleportToEssenceMine(player, event.npc);
     }
@@ -1163,6 +1217,7 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    ElementalAmulets.attach(api);
     Raiments.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
@@ -1177,6 +1232,7 @@ module.exports = {
     }
     api.onNpcInteraction("Mage of Zamorak", { Teleport: handleZamorakTeleport });
     api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+    api.onCustomEvent("npc-dialogue:line", skipTranscriptChant);
 
     for (const objectName of RIFT_OBJECT_NAMES) {
       api.onObjectInteraction(objectName, {

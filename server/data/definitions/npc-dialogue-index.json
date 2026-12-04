@@ -1183,6 +1183,14 @@
         "avan-talking-to-avan-after-assembling-the-family-crest",
         "post-quest-dialogue-talking-to-avan-after-the-quest"
       ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "avan-talking-to-avan",
+        "avan-talking-to-avan-again",
+        "post-miniquest-dialogue-avan"
+      ]
     }
   ],
   "386": [
@@ -1207,6 +1215,14 @@
         "avan-talking-to-avan-after-assembling-the-family-crest",
         "post-quest-dialogue-talking-to-avan-after-the-quest"
       ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "avan-talking-to-avan",
+        "avan-talking-to-avan-again",
+        "post-miniquest-dialogue-avan"
+      ]
     }
   ],
   "387": [
@@ -1230,6 +1246,14 @@
         "avan-talking-to-avan-after-obtaining-all-crest-pieces",
         "avan-talking-to-avan-after-assembling-the-family-crest",
         "post-quest-dialogue-talking-to-avan-after-the-quest"
+      ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "avan-talking-to-avan",
+        "avan-talking-to-avan-again",
+        "post-miniquest-dialogue-avan"
       ]
     }
   ],
@@ -4638,13 +4662,15 @@
       "variants": [
         "the-council-members-olaf-the-bard",
         "the-council-members-olaf-the-bard-talking-to-him-again",
+        "the-council-members-olaf-the-bard-talking-to-him-again-talking-to-him-again-afterwards",
         "the-council-members-olaf-the-bard-performing-with-the-lyre",
         "the-council-members-olaf-the-bard-subsequent-dialogue-with-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-olaf-the-bard",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-boots-to-olaf",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-olaf-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-olaf-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-olaf"
       ]
     }
   ],
@@ -8697,6 +8723,7 @@
         "on-the-trail-talking-to-the-carnillean-guard-after-talking-to-the-barman",
         "on-the-trail-talking-to-the-carnillean-guard-after-the-conversation-with-evelot",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard",
+        "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-obtaining-the-dusty-scroll",
         "more-mahjarrat-more-problems-talking-to-the-guard",
         "post-quest-talking-to-the-guard-post-quest"
@@ -9095,6 +9122,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -9106,6 +9134,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -9409,6 +9449,7 @@
         "talking-to-dr-fenkenstrain-with-the-body-parts-talking-to-dr-fenkenstrain-again-after-sewing-the-body-parts-together",
         "getting-the-conductor-talking-to-dr-fenkenstrain-with-the-conductor",
         "talking-to-dr-fenkenstrain-after-using-the-conductor",
+        "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again",
         "convincing-dr-fenkenstrain-to-stop-his-experiments",
         "post-quest-dialogue-dr-fenkenstrain"
       ]
@@ -14180,6 +14221,7 @@
       "page": "Transcript:Maria Gunnars",
       "variants": [
         "before-the-fremennik-trials",
+        "travelling-to-neitiznot-before-the-fremennik-isles",
         "after-the-fremennik-isles",
         "talking-to-maria-gunnars-on-neitiznot"
       ]
@@ -14210,6 +14252,7 @@
       "page": "Transcript:Maria Gunnars",
       "variants": [
         "before-the-fremennik-trials",
+        "travelling-to-neitiznot-before-the-fremennik-isles",
         "after-the-fremennik-isles",
         "talking-to-maria-gunnars-on-neitiznot"
       ]
@@ -14473,6 +14516,7 @@
       "page": "Transcript:Mord Gunnars",
       "variants": [
         "before-the-fremennik-trials",
+        "travelling-to-jatizso-before-the-fremennik-isles",
         "after-the-fremennik-isles-at-rellekka",
         "after-the-fremennik-isles-on-jatizso"
       ]
@@ -14878,6 +14922,7 @@
       "page": "Transcript:Mord Gunnars",
       "variants": [
         "before-the-fremennik-trials",
+        "travelling-to-jatizso-before-the-fremennik-isles",
         "after-the-fremennik-isles-at-rellekka",
         "after-the-fremennik-isles-on-jatizso"
       ]
@@ -26627,6 +26672,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -26639,6 +26685,82 @@
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
       ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3511": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3512": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3513": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
+    }
+  ],
+  "3514": [
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "the-four-scouts-talking-to-a-scout-without-ghostly-robes",
+        "the-four-scouts-scout-east-of-tai-bwo-wannai",
+        "the-four-scouts-scout-south-of-the-tree-gnome-stronghold",
+        "the-four-scouts-scout-near-falador",
+        "the-four-scouts-scout-at-the-shantay-pass",
+        "the-four-scouts-when-the-last-scout-is-found",
+        "the-four-scouts-talking-to-a-scout-again",
+        "talking-to-khazard-again-talking-to-a-scout-after-receiving-the-severed-leg",
+        "talking-to-khazard-after-killing-bouncer-s-ghost-talking-to-a-scout-after-killing-bouncer-s-ghost"
+      ]
     }
   ],
   "3515": [
@@ -26647,6 +26769,13 @@
       "variants": [
         "standard-dialogue",
         "during-the-general-s-shadow"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "talking-to-sin-seer",
+        "talking-to-sin-seer-talking-to-the-sin-seer-after-getting-the-note"
       ]
     }
   ],
@@ -26728,6 +26857,7 @@
       "page": "Transcript:Merlin's Crystal",
       "variants": [
         "investigating-merlin-s-entrapment-sir-gawain",
+        "investigating-keep-le-faye-sir-gawain",
         "searching-for-excalibur-asking-the-knights-sir-gawain"
       ]
     }
@@ -28956,6 +29086,8 @@
     {
       "page": "Transcript:The Fremennik Trials",
       "variants": [
+        "the-non-council-members-sailor",
+        "the-non-council-members-sailor-travelling-to-miscellania-during-the-trials",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-the-sailor",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-the-sailor",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-ballad-to-the-sailor",
@@ -33823,6 +33955,7 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-peer-the-seer-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-peer-the-seer-the-bodyguard-contract",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-peer-the-seer-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-peer-the-seer",
         "the-council-members-peer-the-seer",
         "the-council-members-peer-the-seer-s-trial",
         "the-council-members-peer-the-seer-s-trial-talking-to-peer-the-seer-again",
@@ -33852,8 +33985,10 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-convincing-thorvald-to-be-a-bodyguard",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-thorvald-his-token",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-thorvald",
         "the-council-members-thorvald-the-warrior",
         "the-council-members-thorvald-the-warrior-talking-to-thorvald-again",
         "the-council-members-peer-the-seer-entering-the-arena",
@@ -34289,7 +34424,8 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-the-reveller",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-manni-his-legendary-cocktail",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again-2"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-manni"
       ]
     }
   ],
@@ -34331,8 +34467,10 @@
         "the-council-members-sigli-the-huntsman-talking-to-sigli-after-defeating-the-draugen-subsequent-dialogue-with-sigli",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-sigli",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-sigli-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-bowstring-to-sigli",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-sigli-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-sigli-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-sigli"
       ]
     }
   ],
@@ -34351,6 +34489,7 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-swensen-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-swensen-the-forecast",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-swensen-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-swensen",
         "the-council-members-swensen-s-trial-attempting-to-climb-down-the-ladder-or-trapdoor-before-accepting-the-challenge",
         "the-council-members-swensen-s-trial-talking-to-swensen",
         "the-council-members-swensen-s-trial-talking-to-swensen-again",
@@ -34393,12 +34532,14 @@
     {
       "page": "Transcript:The Fremennik Trials",
       "variants": [
+        "the-non-council-members-yrsa",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-yrsa",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-yrsa",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-yrsa-talking-to-yrsa-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-yrsa",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-fiscal-statement-to-yrsa",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-yrsa-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-yrsa-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-yrsa"
       ]
     }
   ],
@@ -34419,7 +34560,8 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-the-fisherman",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-the-fisherman-talking-to-the-fisherman-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-fisherman-the-map",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-the-fisherman-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-the-fisherman-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-the-fisherman"
       ]
     }
   ],
@@ -34440,7 +34582,8 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-skulgrimen",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-skulgrimen-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-fish-to-skulgrimen",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-skulgrimen-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-skulgrimen-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-skulgrimen"
       ]
     }
   ],
@@ -34470,6 +34613,8 @@
     {
       "page": "Transcript:The Fremennik Trials",
       "variants": [
+        "the-non-council-members-sailor",
+        "the-non-council-members-sailor-travelling-to-miscellania-during-the-trials",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-the-sailor",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-the-sailor",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-ballad-to-the-sailor",
@@ -34492,6 +34637,12 @@
       "variants": [
         "investigating-the-disturbance-after-acquiring-the-unsealed-letter-brundt",
         "longhall-celebration"
+      ]
+    },
+    {
+      "page": "Transcript:The Fremennik Trials",
+      "variants": [
+        "the-non-council-members-agnar"
       ]
     }
   ],
@@ -39881,9 +40032,18 @@
       "variants": [
         "caleb",
         "caleb-talking-to-caleb-again",
+        "caleb-talking-to-caleb-after-getting-his-crest-piece",
         "caleb-talking-to-caleb-again-after-obtaining-the-first-crest-piece",
         "caleb-talking-to-caleb-after-assembling-the-family-crest",
         "post-quest-dialogue-talking-to-caleb-after-the-quest"
+      ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "caleb-talking-to-caleb",
+        "caleb-talking-to-caleb-again",
+        "post-miniquest-dialogue-caleb"
       ]
     }
   ],
@@ -40940,6 +41100,7 @@
       "page": "Transcript:Merlin's Crystal",
       "variants": [
         "investigating-merlin-s-entrapment-sir-gawain",
+        "investigating-keep-le-faye-sir-gawain",
         "searching-for-excalibur-asking-the-knights-sir-gawain"
       ]
     }
@@ -41043,6 +41204,7 @@
       "page": "Transcript:Merlin's Crystal",
       "variants": [
         "investigating-merlin-s-entrapment-sir-gawain",
+        "investigating-keep-le-faye-sir-gawain",
         "searching-for-excalibur-asking-the-knights-sir-gawain"
       ]
     }
@@ -41199,6 +41361,7 @@
       "page": "Transcript:Merlin's Crystal",
       "variants": [
         "investigating-merlin-s-entrapment-sir-gawain",
+        "investigating-keep-le-faye-sir-gawain",
         "searching-for-excalibur-asking-the-knights-sir-gawain"
       ]
     }
@@ -48747,6 +48910,16 @@
         "starting-off-dimintheis-talking-to-dimintheis-again-after-obtaining-a-crest-piece",
         "the-crest-reassembled-talking-to-dimintheis"
       ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "starting-out-talking-to-dimintheis",
+        "starting-out-talking-to-dimintheis-again",
+        "returning-to-dimintheis-talking-to-dimintheis",
+        "returning-to-dimintheis-talking-to-dimintheis-again-before-handing-out-the-money",
+        "post-miniquest-dialogue-dimintheis"
+      ]
     }
   ],
   "4985": [
@@ -54251,9 +54424,18 @@
       "variants": [
         "caleb",
         "caleb-talking-to-caleb-again",
+        "caleb-talking-to-caleb-after-getting-his-crest-piece",
         "caleb-talking-to-caleb-again-after-obtaining-the-first-crest-piece",
         "caleb-talking-to-caleb-after-assembling-the-family-crest",
         "post-quest-dialogue-talking-to-caleb-after-the-quest"
+      ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "caleb-talking-to-caleb",
+        "caleb-talking-to-caleb-again",
+        "post-miniquest-dialogue-caleb"
       ]
     }
   ],
@@ -54350,6 +54532,14 @@
         "johnathon-returning-after-defeating-chronozon",
         "post-quest-dialogue-talking-to-johnathon-after-the-quest"
       ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "johnathon-talking-to-johnathon",
+        "johnathon-talking-to-johnathon-again",
+        "post-miniquest-dialogue-johnathon"
+      ]
     }
   ],
   "5444": [
@@ -54378,6 +54568,14 @@
         "johnathon-talking-to-johnathon-again-2",
         "johnathon-returning-after-defeating-chronozon",
         "post-quest-dialogue-talking-to-johnathon-after-the-quest"
+      ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "johnathon-talking-to-johnathon",
+        "johnathon-talking-to-johnathon-again",
+        "post-miniquest-dialogue-johnathon"
       ]
     }
   ],
@@ -70736,8 +70934,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -71989,8 +72189,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -72017,8 +72219,10 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-convincing-thorvald-to-be-a-bodyguard",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-thorvald-his-token",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-thorvald",
         "the-council-members-thorvald-the-warrior",
         "the-council-members-thorvald-the-warrior-talking-to-thorvald-again",
         "the-council-members-peer-the-seer-entering-the-arena",
@@ -72054,6 +72258,7 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-peer-the-seer-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-peer-the-seer-the-bodyguard-contract",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-peer-the-seer-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-peer-the-seer",
         "the-council-members-peer-the-seer",
         "the-council-members-peer-the-seer-s-trial",
         "the-council-members-peer-the-seer-s-trial-talking-to-peer-the-seer-again",
@@ -72077,6 +72282,7 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-swensen-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-swensen-the-forecast",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-swensen-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-swensen",
         "the-council-members-swensen-s-trial-attempting-to-climb-down-the-ladder-or-trapdoor-before-accepting-the-challenge",
         "the-council-members-swensen-s-trial-talking-to-swensen",
         "the-council-members-swensen-s-trial-talking-to-swensen-again",
@@ -72195,8 +72401,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -72582,8 +72790,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -72911,8 +73121,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85360,8 +85572,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85464,8 +85678,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85547,8 +85763,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85630,8 +85848,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85713,8 +85933,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -85769,6 +85991,12 @@
         "investigating-the-disturbance-after-acquiring-the-unsealed-letter-brundt",
         "longhall-celebration"
       ]
+    },
+    {
+      "page": "Transcript:The Fremennik Trials",
+      "variants": [
+        "the-non-council-members-agnar"
+      ]
     }
   ],
   "9274": [
@@ -85791,13 +86019,15 @@
       "variants": [
         "the-council-members-olaf-the-bard",
         "the-council-members-olaf-the-bard-talking-to-him-again",
+        "the-council-members-olaf-the-bard-talking-to-him-again-talking-to-him-again-afterwards",
         "the-council-members-olaf-the-bard-performing-with-the-lyre",
         "the-council-members-olaf-the-bard-subsequent-dialogue-with-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-olaf-the-bard",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-olaf",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-boots-to-olaf",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-olaf-again"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-olaf-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-olaf"
       ]
     }
   ],
@@ -85829,7 +86059,8 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-the-reveller",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-manni-his-legendary-cocktail",
-        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again-2"
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-manni-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-manni"
       ]
     }
   ],
@@ -85929,8 +86160,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -86012,8 +86245,10 @@
         "starting-off-talking-to-brundt-the-chieftain",
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-brundt-talking-to-brundt-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-the-map-to-brundt",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-brundt-again",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-brundt",
         "the-council-members-talking-to-brundt",
         "post-quest-dialogue"
       ]
@@ -86040,8 +86275,10 @@
         "the-council-members-sigmund-the-merchant-s-small-favour-finding-the-unique-flower-s-whereabouts-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-sigli-s-bowstring-talking-to-thorvald",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-convincing-thorvald-to-be-a-bodyguard",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-giving-thorvald-his-token",
         "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-talking-to-swensen-the-navigator-talking-to-thorvald-again-2",
+        "the-council-members-sigmund-the-merchant-s-small-favour-the-sailor-s-favor-finding-askeladden-s-written-promise-talking-to-thorvald",
         "the-council-members-thorvald-the-warrior",
         "the-council-members-thorvald-the-warrior-talking-to-thorvald-again",
         "the-council-members-peer-the-seer-entering-the-arena",
@@ -104546,6 +104783,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -104557,6 +104795,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -104591,6 +104841,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -104602,6 +104853,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -104636,6 +104899,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -104647,6 +104911,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -104839,6 +105115,7 @@
         "on-the-trail-talking-to-the-carnillean-guard-after-talking-to-the-barman",
         "on-the-trail-talking-to-the-carnillean-guard-after-the-conversation-with-evelot",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard",
+        "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-obtaining-the-dusty-scroll",
         "more-mahjarrat-more-problems-talking-to-the-guard",
         "post-quest-talking-to-the-guard-post-quest"
@@ -105086,6 +105363,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105097,6 +105375,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105131,6 +105421,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105142,6 +105433,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105176,6 +105479,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105187,6 +105491,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105221,6 +105537,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105232,6 +105549,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105266,6 +105595,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105277,6 +105607,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105311,6 +105653,7 @@
       "page": "Transcript:Secrets of the North",
       "variants": [
         "on-the-trail-talking-to-hazeel-alomone",
+        "on-the-trail-talking-to-hazeel-after-he-is-summoned",
         "on-the-trail-talking-to-hazeel-or-general-khazard-after-khazard-is-summoned",
         "on-the-trail-talking-to-general-khazard",
         "the-mysterious-benefactor-talking-to-hazeel-or-general-khazard-after-reading-the-dusty-scroll",
@@ -105322,6 +105665,18 @@
         "more-mahjarrat-more-problems-defeating-the-creature",
         "more-mahjarrat-more-problems-entering-the-crevice-after-defeating-the-strange-creature",
         "more-mahjarrat-more-problems-talking-to-hazeel-or-general-khazard-after-the-strange-barrier-disappears"
+      ]
+    },
+    {
+      "page": "Transcript:The General's Shadow",
+      "variants": [
+        "starting-the-miniquest",
+        "starting-the-miniquest-talking-to-khazard-again",
+        "returning-to-khazard",
+        "returning-to-khazard-speaking-to-khazard-again",
+        "talking-to-khazard-after-finding-all-of-the-scouts",
+        "talking-to-khazard-again",
+        "talking-to-khazard-after-killing-bouncer-s-ghost"
       ]
     }
   ],
@@ -105551,6 +105906,7 @@
         "on-the-trail-talking-to-the-carnillean-guard-after-talking-to-the-barman",
         "on-the-trail-talking-to-the-carnillean-guard-after-the-conversation-with-evelot",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard",
+        "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-obtaining-the-dusty-scroll",
         "more-mahjarrat-more-problems-talking-to-the-guard",
         "post-quest-talking-to-the-guard-post-quest"
@@ -105610,6 +105966,7 @@
         "on-the-trail-talking-to-the-carnillean-guard-after-talking-to-the-barman",
         "on-the-trail-talking-to-the-carnillean-guard-after-the-conversation-with-evelot",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard",
+        "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-being-allowed-to-question-the-family",
         "the-mysterious-benefactor-talking-to-the-carnillean-guard-after-obtaining-the-dusty-scroll",
         "more-mahjarrat-more-problems-talking-to-the-guard",
         "post-quest-talking-to-the-guard-post-quest"
@@ -109165,6 +109522,16 @@
         "starting-off-dimintheis-talking-to-dimintheis-again",
         "starting-off-dimintheis-talking-to-dimintheis-again-after-obtaining-a-crest-piece",
         "the-crest-reassembled-talking-to-dimintheis"
+      ]
+    },
+    {
+      "page": "Transcript:Family Pest",
+      "variants": [
+        "starting-out-talking-to-dimintheis",
+        "starting-out-talking-to-dimintheis-again",
+        "returning-to-dimintheis-talking-to-dimintheis",
+        "returning-to-dimintheis-talking-to-dimintheis-again-before-handing-out-the-money",
+        "post-miniquest-dialogue-dimintheis"
       ]
     }
   ],
@@ -113390,6 +113757,7 @@
         "a-missing-fox-talking-to-wolf-after-inspecting-the-cat-bed",
         "a-missing-fox-talking-to-wolf-after-inspecting-the-cat-bed-talking-to-wolf-again",
         "fox-tracking-talking-to-guild-hunter-wolf-after-talking-to-fox",
+        "fox-tracking-talking-to-guild-hunter-wolf-for-the-first-time-after-giving-fox-the-poultice",
         "fox-tracking-talking-to-guild-hunter-wolf-after-giving-fox-the-poultice",
         "finishing-up-talking-to-guild-hunter-wolf-after-turning-in-the-report",
         "finishing-up-talking-to-guild-hunter-wolf-after-repairing-the-bed"

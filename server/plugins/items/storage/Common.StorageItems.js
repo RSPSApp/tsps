@@ -18,6 +18,8 @@ const AMOUNT_EVENT = "storage:amount";
 const TAKE_EVENT = "storage:take";
 /** `storage:empty-to-bank` `{ player, key, moved, left }`: a carried or worn container of family `key` empties into the bank. */
 const BANK_EMPTY_EVENT = "storage:empty-to-bank";
+/** `storage:owned` `{ player, itemId, owned }`: whether the player owns a container of the item's family in any form (open or closed), carried, worn or banked. */
+const OWNED_EVENT = "storage:owned";
 
 const DATA = require("../data/storage-items.json");
 
@@ -91,6 +93,21 @@ function attributeOf(family) {
   return `storage-items:${family.key}`;
 }
 
+/** Whether `id` is a members item on a free-to-play world. */
+function membersOnly(id) {
+  return !core.WorldDefinition.isMembersWorld() && core.CacheDefinitions.getItem(id)?.isMembers === true;
+}
+
+/**
+ * Whether `item` is one of the family's, or holds the family's container (`holders`: a forestry basket holds a kit).
+ * `inUse`: only a holder the player may use on this world.
+ */
+function ofFamily(family, item, inUse = false) {
+  const name = nameOf(item);
+  if (family.names.includes(name)) return true;
+  return family.holders?.includes(name) === true && !(inUse && membersOnly(item.getId()));
+}
+
 function familyOf(item) {
   const name = nameOf(item);
   for (const family of FAMILIES.values()) if (family.names.includes(name)) return family;
@@ -103,8 +120,8 @@ function isOpen(family, item) {
 
 /** The family's items the player carries: inventory, then (for wearable ones) the worn slot. */
 function carried(player, family) {
-  const items = player.getInventory().getValidItems().filter((item) => family.names.includes(nameOf(item)));
-  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => family.names.includes(nameOf(item))));
+  const items = player.getInventory().getValidItems().filter((item) => ofFamily(family, item, true));
+  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => ofFamily(family, item, true)));
   return items;
 }
 
@@ -118,11 +135,11 @@ function hasOpen(player, family) {
  */
 function owns(player, family) {
   if (carried(player, family).length) return true;
-  if (player.getEquipment().getValidItems().some((item) => family.names.includes(nameOf(item)))) return true;
+  if (player.getEquipment().getValidItems().some((item) => ofFamily(family, item))) return true;
   const { Bank } = core;
   for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
     if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
-    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && family.names.includes(nameOf(item)))) return true;
+    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && ofFamily(family, item))) return true;
   }
   return false;
 }
@@ -371,6 +388,12 @@ function destroyed({ player, itemId }) {
   if (family && !owns(player, family)) setContents(player, family, []);
 }
 
+/** `storage:owned`: another form of the container (the Knapsack closed for the open one) is the same container. */
+function answerOwned(event) {
+  const family = familyOf(new core.Item(event.itemId, 1));
+  if (family && owns(event.player, family)) event.owned = true;
+}
+
 /** `storage:empty-to-bank`: what a carried or worn container of the family holds goes into the bank, as far as it fits. */
 function answerBankEmpty(event) {
   const family = FAMILIES.get(event.key);
@@ -393,6 +416,7 @@ module.exports = {
   AMOUNT_EVENT,
   TAKE_EVENT,
   BANK_EMPTY_EVENT,
+  OWNED_EVENT,
   DATA,
   FAMILIES,
   init,
@@ -407,6 +431,8 @@ module.exports = {
   nameOf,
   isStackable,
   isNoted,
+  membersOnly,
+  ofFamily,
   register,
   attributeOf,
   familyOf,
@@ -432,6 +458,7 @@ module.exports = {
   pickupInto,
   answerContents,
   answerBankEmpty,
+  answerOwned,
   answerRoom,
   answerGather,
   answerAmount,

@@ -1,27 +1,66 @@
 ---
 quest: Temple of the Eye
 key: temple_of_the_eye
-status: in-progress
-tested: 2026-11-01
-tester: agent MCP
-model: Claude Opus 5.5
-commit: fix/1814-gotr-audit
-cache: osrs-241_2026-10-20
+status: passed-with-issues
+tested: 2026-12-01
+tester: agent
+model: claude-sonnet-5-5
+commit: dc84bb636
+cache: osrs-242_2026-11-03
 start: fresh account, Rune Mysteries and Enter the Abyss completed by command, master skills
-travel: ::tele between steps (declared); every interaction a real click
+travel: travel_to
 ---
 
 # Temple of the Eye
 
-Audited against RSProx 1693 (rev 226, a full playthrough, tick refs below), the pinned Quest Helper
-and the Wiki for issue [#1814](https://github.com/RSPSApp/tsps/issues/1814).
-
-The temple's scenes run on the cache's own template squares, the ones Quest Helper's tiles and the
-captured cameras name: the untouched temple (2368-2431,5632-5695) for stages 95-110 and 120, the
-vision at 2400,5738, and the tutorial's temple (2432-2495,5696-5759). Live copies them into an
-instance; each scene here uses its own private copy with owner-only NPCs and locs.
+Played start to finish on 30 November 2026 against RSProx 105707, 105815, 106125, 106181 (rev 242,
+five full playthroughs with 1693; the first four had not been audited before). Scene timing and
+looks were checked against the recordings, not against a live client side by side. 105707, 105815,
+106125 and 106181 are local recordings, not on rsprox.net.
 
 ## Findings
+
+Newest first.
+
+- **fixed** Escape or a world click during the vision left the player in its copy, locked, tinted
+  and with the side tabs closed; every cutscene now keeps them while its chat is up
+  ([#7107](https://github.com/RSPSApp/tsps/pull/7107) review).
+
+Fixed from the rev 242 recordings (30 November 2026):
+
+- **fixed** Closing Persten's copy conversation at tote 50 or 55 left no way to reach 60.
+- **fixed** The riddle card opened as the talk started, setting tote 70/75/80 and the seen bits early.
+  It now opens when the apprentice shows it.
+- **fixed** The one-time teleports had no cast, animation, sound or delay, and landed on one tile
+  (the tower one inside the door). Both now play as captured and land in the captured areas.
+- **fixed** No object or statement boxes, quest sounds, fireworks, empty bucket, start menu title,
+  or automatic Dark Mage conversation after the energy puzzle; "reading" the incantation used
+  made-up text.
+- **fixed** Stages 15, 25, 35, 60, 90 and 105/110 now move on the captured lines (tote stays 105
+  through the vision).
+- **fixed** No screen fades, side tabs left open, and wrong music through the temple scenes. The
+  incantation now plays in its own copy of the basement, and "Jas!" returns the player to the
+  markings.
+- **fixed** The abyssal rift never appeared. Persten walked into it instead of being dragged, the
+  rumble had no debris, creatures did not come out or die, and the closing beam and rift closing
+  were missing.
+- **fixed** Rift tutorial: live's tutorial varbit 13759 and its guardian/workbench/barrier bits,
+  portals opening and closing on the captured lines, hint arrows, rift guardians rising on the
+  pile and walking out, the barrier's health bar with captured damage and heals, the creature
+  cast rebuilt after each altar trip, 1-3 fragments per mine, and six missing item boxes.
+- **fixed** Completion jingle, scroll model and reward lines; basement portal sound.
+
+Open:
+
+- **open** Quest-time Runecraft XP stays at the Wiki's 4,210. The four rev 242 recordings give only
+  3,880 (nothing for placing or assembling cells); 1693 (rev 226) gave the full 4,210.
+- **open** The tutorial fight's damage rolls use the ranges seen, not a known formula; the altars
+  keep their own music; two locs live adds (the arrival's southern portal, one along y=5680
+  while exploring) are not placed.
+- **open** `npc-dialogues.json`: Persten's "Yes." teleport menu has an empty branch, and one line
+  reads "accidently" where live says "accidentally" (dumper fixes).
+
+### Earlier findings
 
 Fixed for #1814:
 
@@ -112,16 +151,29 @@ each raw13×13×4 window from the actual instance and checks its packed-entry ha
 All captured rotations are zero; coordinates come from the raw models, avoiding the rotated-point
 normalization defect found in RSProx1.0.5 during the Below Ice Mountain audit.
 
-Known gaps:
-
-- The tutorial's fight is staged, and the beam's map anims aren't sent.
-- `npc-dialogues.json`: Persten's "Yes." teleport menu has an empty branch (a jump the parser left
-  behind). The quest handles the choice itself; the dumper should be fixed upstream.
-- Stage 25 is set on teleport here; capture 3994 sets it just before the teleport prompt.
-- No capture loses tutorial items, so recovery is ours: the rock and workbench reopen for lost
-  essence at the Mind altar's step, and Tamara replaces stones or a medium cell (with our wording).
+Known gaps recorded then (the tutorial fight, the beam's map anims, stage 25 timing) are covered by
+the 30 November findings above. Still open from that list: no recording loses tutorial items, so
+the recovery lines for lost altar items are ours.
 
 ## Runs
+
+- **2026-12-01, agent MCP, Escape check (#7107 review):** a new account set to tote 90 by command
+  plays the incantation, arrival, vision and rift, sending the client's close during each. The
+  line, the scene and its movement lock stay; control returns in the tutorial. The closing scene's
+  Escape is covered by the same guard and was not pressed live.
+
+- **2026-11-30, agent MCP, fresh account:** placed outside Persten with `::tele` (the only
+  teleport command); `travel_to`, a Lumbridge Teleport out of the Abyss and the Al Kharid toll
+  gate for travel. Every stage 0 to 130 by real clicks: the amulet, tea, teleport, energy puzzle,
+  Persten's conversation closed twice and resumed, both teleports, the three riddles and answer
+  11, the incantation, temple arrival, apprentices, vision, rift scene, the whole tutorial
+  (relogged mid-tutorial before the Mind altar), the closing scene and completion. Rewards: 1
+  quest point, 9,210 Runecraft XP, a medium pouch. Relog, Sedridor's repeat dialogue and the
+  basement portal to the minigame lobby checked. Three faults found in this run were fixed and
+  covered by the focused tests: the Mind portal not opening after Tamara's line, the first
+  guardian-made bit set a step early, and Persten asking after the amulet she had just taken.
+  Quest Helper was not run (bridge not built).
+
 
 - **2026-11-04, #2405, own slot5 native MCP and GPU browser:** declared saved checkpoints
   for stage90 arrival, stage115/progress30 before Mind, and progress70 before the third power-up;

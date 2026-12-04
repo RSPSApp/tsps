@@ -667,13 +667,13 @@ test('Secrets of the North keeps the barman and its General Khazard forms', () =
   try {
     const player = playerFixture();
     quest.setStage(player, 3);
-    player.setAttribute('quest.secrets_of_the_north.stage', 3);
+    player.setAttribute('quest.secrets_of_the_north.stage', 18);
 
     transcripts.length = 0;
-    assert.equal(barmanTalk(player), false, 'Fight Arena yields the barman during the SOTN 3-5 window');
+    assert.equal(barmanTalk(player), false, 'Fight Arena yields the barman during the SOTN 14-24 trail');
     assert.equal(transcripts.length, 0);
 
-    player.setAttribute('quest.secrets_of_the_north.stage', 6);
+    player.setAttribute('quest.secrets_of_the_north.stage', 28);
     assert.equal(barmanTalk(player), true, 'Fight Arena takes the barman outside the SOTN window');
 
     assert.equal(

@@ -9,6 +9,7 @@
  * Each var is an `option_camera_effect_*_disabled` flag: 1 means the effect is off. The client's
  * settings scripts treat a sub-row as off and lock it while its master is off (struct param 1080
  * names the group); the sub-row keeps its own value for when the master is turned back on.
+ * - "ungated": a shake the cache puts under neither master, so no row turns it off (the Barcrawl's sway).
  * A shake with no amplitude stops one and is always sent.
  */
 const COMBAT_MASTER = { settingId: 425, varbit: 16106 }; // option_camera_effect_combat_disabled
@@ -17,6 +18,7 @@ const ATMOSPHERIC_MASTER = { settingId: 426, varbit: 16110 }; // option_camera_e
 const EFFECTS = {
   combat: { master: COMBAT_MASTER },
   atmospheric: { master: ATMOSPHERIC_MASTER },
+  ungated: {},
   doom: { master: COMBAT_MASTER, settingId: 445, varbit: 17776 }, // Doom of Mokhaiotl
   shamans: { master: COMBAT_MASTER, settingId: 427, varbit: 16107 }, // Lizardman shamans
   olm: { master: COMBAT_MASTER, settingId: 428, varbit: 16108 }, // the Great Olm
@@ -34,7 +36,7 @@ function disabled(sender, varbit) {
 function allowed(sender, effect) {
   const entry = EFFECTS[effect];
   if (!entry) throw new Error(`Unknown camera shake effect: ${effect}`);
-  if (disabled(sender, entry.master.varbit)) return false;
+  if (entry.master && disabled(sender, entry.master.varbit)) return false;
   return entry.varbit === undefined || !disabled(sender, entry.varbit);
 }
 

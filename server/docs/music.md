@@ -99,8 +99,8 @@ hint's name may be the registered one, "<name> Quest" (Observatory, Waterfall, L
 of a numbered pair ("Monkey Madness" is Monkey Madness I), or a cache spelling listed in
 `CACHE_QUEST_NAMES` ("Digsite" is The Dig Site). `tests/music.test.cjs` lists the hinted quests the
 server has not got (While Guthix Sleeps, The Blood Moon Rises, Song of the Elves, A Night at the
-Theatre, Garden of Death, and the General's Shadow and Lair of Tarn Razorlor miniquests): their tracks
-stay locked until those arrive.
+Theatre, Garden of Death, and the Lair of Tarn Razorlor miniquest): their tracks stay locked until
+those arrive.
 
 Holiday-event tracks ("during a Christmas event.", 15 slots) have no event plugins to unlock them yet;
 `data/music-holiday-tracks.json` keeps them out of the music cape requirement.

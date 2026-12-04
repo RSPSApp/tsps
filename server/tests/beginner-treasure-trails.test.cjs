@@ -53,6 +53,7 @@ function fixture() {
     event: (slot = 0) => ({player, slot, item: items[slot], itemId: items[slot]?.getId()}),
     move: target => { position = new core.Location(target.x, target.y, target.z); },
     finish: () => { for (const d of chain.getDialogues().values()) if (d instanceof core.ActionDialogue) d.send(player); },
+    said: () => [...chain.getDialogues().values()].filter(d => d instanceof core.NpcDialogue).map(d => d.getText()),
   };
 }
 
@@ -232,6 +233,62 @@ test("all six emote clues require location, actual equipment and talking to pers
   }
 });
 
+// Wiki Transcript:Uri; a medium Uri stays after refusing (rsprox 235/1060). Unhandled, the click would
+// reach Uri's success transcript, which announces a new clue that was never given.
+test("Uri refuses a player out of the outfit and waits for it to go back on",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  f.worn.push(new core.Item(1153,1)); // anything else worn is allowed
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);assert.ok(uri);
+  const taken=f.worn.shift();
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, Comrade."]);
+  f.finish();
+  assert.notEqual(uri.removed,true,"he stays");
+  assert.equal(f.items[0].getId(),23182,"no step is completed");
+  f.worn.push(taken);
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);f.finish();
+  assert.equal(f.items[0].getId(),23245);assert.equal(uri.removed,true);
+});
+
+test("Uri refuses and leaves once the clue he came for is gone",()=>{
+  const f=fixture();
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  Runtime.emote({player:f.player,slot:step.emote});
+  const uri=f.spawned.at(-1);
+  f.items[0]=null;
+  assert.equal(f.talk(trail,Runtime.data().uri,uri).handled,true);
+  assert.deepEqual(f.said(),["I do not believe we have any business, Comrade."]);
+  assert.equal(uri.removed,true);
+});
+
+// rsprox 91 ticks 13876-14121 and 1862: a random phrase, "What?", then the box. The box's words are the
+// Wiki transcript's.
+test("Uri says one of his phrases, the player answers, and the box says what was given",()=>{
+  for(const [length,text] of [[2,"You have been given a new clue!"],[1,"You have been given a casket!"]]){
+    const f=fixture();
+    f.api.onCustomEvent("npc-dialogue:start",request=>request.select([
+      {type:"random",options:[{steps:[{npc:"What's cheese?"}]}]},{player:"What?"},
+      {type:"message",text:"You have been given a [new clue/casket]!"}]));
+    const step=Runtime.data().steps.find(s=>s.kind==="emote");
+    const trail=f.place(step,length);
+    for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+    Runtime.emote({player:f.player,slot:step.emote});
+    const chains=[];
+    f.player.getDialogueManager=()=>({startDialogues:chain=>chains.push([...chain.getDialogues().values()])});
+    f.talk(trail,Runtime.data().uri,f.spawned.at(-1));
+    assert.deepEqual(chains[0].filter(d=>d.getText).map(d=>[d instanceof core.PlayerDialogue?"player":"npc",d.getText()]),
+      [["npc","What's cheese?"],["player","What?"]]);
+    chains[0].find(d=>d instanceof core.ActionDialogue).send(f.player);
+    assert.equal(chains[1].find(d=>d instanceof core.ItemStatementDialogue).getText(),text);
+  }
+});
+
 test("canonical rewards cover all items with an exact full weighted probability table",()=>{
   assert.equal(Rewards.TABLE.entries.length,74);
   assert.equal(Rewards.TABLE.entries.reduce((sum,e)=>sum+e.weight,0),Rewards.TABLE.out_of);
@@ -374,4 +431,120 @@ test("impling clue ownership uses the beginner capacity query without changing e
     f.items[1]=new core.Item(24361,1);assert.equal(C.ownsClue(f.player,"BEGINNER"),true);
     f.items[2]=new core.Item(core.ItemIdentifiers.CLUE_SCROLL_EASY_,1);assert.equal(C.ownsClue(f.player,"EASY"),true);
   }finally{Object.assign(C.H,previous);}
+});
+
+test("Uri's refusal is read from his Wiki transcript",()=>{
+  const f=fixture();
+  const asked=[];
+  f.api.onCustomEvent("npc-dialogue:start",request=>{
+    asked.push([request.npcId,request.variant,request.exact]);
+    request.select([{npc:"A line from the transcript."}]);
+  });
+  const step=Runtime.data().steps.find(s=>s.kind==="emote"&&s.equipment.length>1);
+  const trail=f.place(step);
+  for(const id of step.equipment)f.worn.push(new core.Item(id,1));
+  Runtime.emote({player:f.player,slot:step.emote});
+  f.worn.shift();
+  f.talk(trail,Runtime.data().uri,f.spawned.at(-1));
+  assert.deepEqual(asked,[[Runtime.data().uri,"speaking-with-another-player-s-uri-or-with-incorrect-attire",true]]);
+  assert.deepEqual(f.said(),["A line from the transcript."]);
+});
+
+test("beginner clue steps are only given inside the areas a league player has unlocked", () => {
+  const f = fixture();
+  const LOCKED_AREA = 7, OPEN_AREA = 1;
+  // Stand-in regions: squares west of x 3200 are in a locked area, the rest in an unlocked one.
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3200) && steps.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
+});
+
+test("a beginner step in an area that is later locked is rolled again, keeping its progress", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const west = Runtime.data().steps.find(step => step.location.x < 3200);
+  const item = new core.Item(23182, 1);
+  item.setMetaValue(Runtime.TRAIL_META, { ...Runtime.stateOf(item), row: west.row, length: 3, completed: 1, task: null, hotcold: Runtime.data().hotcold[0].row });
+  const before = item.getMetaValue(Runtime.TRAIL_META);
+  const after = Runtime.stateOf(item, f.player);
+  assert.equal(after.completed, 1);
+  assert.equal(after.length, 3);
+  assert.equal(after.token, before.token);
+  assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200);
+});
+
+test("Twisted League clues only give steps inside Kourend (the league's clue area rule, not its unlocks)", () => {
+  const f = fixture();
+  // Stand-ins: squares west of x 3000 are Kourend (the rule's area key); the rest are not.
+  f.api.onCustomEvent("league:profile", query => { query.league = 1; });
+  f.api.onCustomEvent("league:area-at", query => { query.key = query.x < 3000 ? "kourend" : "misthalin"; query.area = null; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3000) && steps.some(step => step.location.x >= 3000));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x < 3000, `step ${state.row} is outside Kourend`);
+  }
+});
+
+// A league character with no open area: no beginner step is open, so the scroll box is refused and kept (rec 1107, tick 1712).
+function lockedEverywhere(f) {
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = 7; query.key = "karamja"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = []; });
+}
+
+test("a league character with no open beginner step is refused the scroll box and keeps it", () => {
+  const f = fixture();
+  lockedEverywhere(f);
+  const check = { player: f.player, tier: "beginner", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", check);
+  assert.equal(check.allowed, false);
+  assert.equal(Runtime.NO_OPEN_STEPS, "You need to unlock more regions to do any Beginner clue steps.");
+  const main = { player: f.player, tier: "beginner", allowed: true };
+  const unlocked = fixture();
+  unlocked.api.emitCustomEvent("treasure-trails:box-check", main);
+  assert.equal(main.allowed, true, "a main character is never refused");
+  const easy = { player: f.player, tier: "easy", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", easy);
+  assert.equal(easy.allowed, true, "other tiers are not this rule");
+});
+
+test("beginner advance gives the next step inside an unlocked area and counts the finished one", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const open = Runtime.data().steps.find(step => step.location.x >= 3200);
+  assert.ok(Runtime.data().steps.some(step => step.location.x < 3200), "locked steps exist to be wrongly rolled");
+  // One roll hits a locked step about half the time without the filter, so roll many (as the master nextItem test does).
+  for (let i = 0; i < 100; i++) {
+    const trail = f.place(open, 2);
+    assert.equal(Runtime.advance(f.player, trail), true);
+    const after = f.items[0].getMetaValue(Runtime.TRAIL_META);
+    if (i === 0) assert.equal(after.completed, 1);
+    assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200, `step ${after.row} is in a locked area (roll ${i})`);
+  }
+});
+
+test("beginner Hot/Cold targets are only in unlocked areas for a league character", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const hot = Runtime.data().hotcold;
+  assert.ok(hot.some(target => target.location.x < 3200) && hot.some(target => target.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const state = Runtime.stateOf(new core.Item(23182, 1), f.player);
+    const target = hot.find(entry => entry.row === state.hotcold);
+    if (target) assert.ok(target.location.x >= 3200, `hot/cold target ${state.hotcold} is in a locked area`);
+  }
 });

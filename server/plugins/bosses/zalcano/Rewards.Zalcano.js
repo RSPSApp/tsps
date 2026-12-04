@@ -204,6 +204,8 @@ function countKill(player) {
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig?.(Common.ids.varps.kills, kills);
   sendBossKillCount(player, Common.message("killCount", { kills }));
+  // Everyone rewarded killed her: miners are in no damage record, so the death alone credits at most one.
+  Common.api.emitCustomEvent("combat-achievements:kill", { player, monster: "Zalcano", count: kills });
 }
 
 /** On login, the kill count's varp (the collection log and hiscores read it). */

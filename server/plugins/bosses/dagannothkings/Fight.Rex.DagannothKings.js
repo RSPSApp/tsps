@@ -36,7 +36,8 @@ function methodClass() {
     }
 
     hits(character, target) {
-      return [new PendingHit(character, target, this, Common.HIT_DELAY.rex)];
+      // The Echo Rex's blow lands on the tick he swings.
+      return [new PendingHit(character, target, this, character?.__echoKings ? Common.ECHO.attacks.rex.hitDelay : Common.HIT_DELAY.rex)];
     }
   };
   return RexMethod;

@@ -27,7 +27,7 @@ const DIALOGUE_OPTION_BUTTON_IDS = [2494, 2495, 2496, 2497, 2498, 2482, 2483, 24
 // Approximate Chaos Temple surface location matching the current bot hotspot anchor.
 const TRAINING_TELEPORT_DESTINATION = new Location(2955, 3816, 0);
 // Count Draynor lives in Draynor Manor's basement (OSRS).
-const COUNT_DRAYNOR_TELEPORT_DESTINATION = new Location(3077, 9772, 0);
+const COUNT_DRAYNOR_TELEPORT_DESTINATION = new Location(3077, 9771, 0);
 // Deranged archaeologist lives at the south end of the Tar Swamp (3683, 3706);
 // the path reaches him over the decaying trunk at 3682,3716, so land just north
 // of it: walkable, connected and beside the trunk's Climb side.

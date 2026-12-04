@@ -24,21 +24,32 @@ const variants = require("../../../data/definitions/npc-encounter-variants.json"
  * appearance replaces; `echo` the official Echo stub whose models it wears. KBD and Amoxliatl
  * have no stub: `echoRow` names their `leagues_echo_bosses` row, whose struct holds the single
  * Echo model the League Areas panel draws. `models` is a recorded model list, worn in place of
- * either. `profile` names the Wiki profile when it differs from `role`: the Wiki gives Dusk one
- * Echo profile (its phase-4 form's).
+ * either. `profile` names the Wiki profile when it differs from `role`; `levelFrom: "normal"` shows
+ * the normal form's own cache level instead of the profile's, where live sends that one.
  */
 const ROLES = [
   // rsprox.net 1140 (7 of 7): the row's model in place of her body (54438), her 54437, and 60339.
   { boss: "amoxliatl", role: "boss", normal: "amoxliatl", echo: null, echoRow: "leagues_echo_amoxliatl", models: [60338, 54437, 60339] },
   { boss: "cerberus", role: "boss", normal: "cerberus_attacking", echo: "league_6_cerberus" },
   { boss: "corrupted-hunllef", role: "boss", normal: "crystal_hunllef_melee_hm", echo: "league_6_crystal_hunllef_melee" },
+  // Its death form: the Echo death stub's model on the normal death form, as live sends it.
+  { boss: "corrupted-hunllef", role: "death", normal: "crystal_hunllef_death_hm", echo: "league_6_crystal_hunllef_death", profile: "boss" },
   { boss: "dagannoth-kings", role: "rex", normal: "dagcave_melee_boss", echo: "league_6_dagcave_melee_boss" },
   { boss: "dagannoth-kings", role: "prime", normal: "dagcave_magic_boss", echo: "league_6_dagcave_magic_boss" },
   { boss: "dagannoth-kings", role: "supreme", normal: "dagcave_ranged_boss", echo: "league_6_dagcave_ranged_boss" },
-  { boss: "grotesque-guardians", role: "dawn", normal: "gargboss_dawn_phase1", echo: "league_6_gg_dawn_alive" },
-  { boss: "grotesque-guardians", role: "dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive" },
-  // Phase 4 is a size-6 form with its own rig; the only Echo Dusk is size 4.
-  { boss: "grotesque-guardians", role: "dusk-final", normal: "gargboss_dusk_phase4", echo: null, profile: "dusk" },
+  // As live sends the Echo Guardians (Leagues VI recordings, docs/echo-grotesque-guardians.md): Dusk (Echo)
+  // is the size-6 phase-4 Dusk wearing model 60406, which no stub has; Dawn keeps her name; the
+  // third gargoyle is the size-4 Dusk stub's model under its own name and level.
+  { boss: "grotesque-guardians", role: "dusk", normal: "gargboss_dusk_phase4", echo: null, models: [60406] },
+  { boss: "grotesque-guardians", role: "dawn", normal: "gargboss_dawn_phase1", echo: "league_6_gg_dawn_alive", name: "Dawn" },
+  { boss: "grotesque-guardians", role: "definitely-not-dusk", normal: "gargboss_dusk_phase2_attacking", echo: "league_6_gg_dusk_alive",
+    name: "Definitely Not Dusk" },
+  // Their death forms wear the death stubs' models, as live sends them at the smash. Definitely Not
+  // Dusk's shows the normal death form's level (328; 19 of 19 recorded), which the Wiki doesn't give.
+  { boss: "grotesque-guardians", role: "dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death", name: "Dusk (Echo)", profile: "dusk" },
+  { boss: "grotesque-guardians", role: "dawn-death", normal: "gargboss_dawn_death", echo: "league_6_gg_dawn_death", name: "Dawn", profile: "dawn" },
+  { boss: "grotesque-guardians", role: "definitely-not-dusk-death", normal: "gargboss_dusk_death", echo: "league_6_gg_dusk_death",
+    name: "Definitely Not Dusk", profile: "definitely-not-dusk", levelFrom: "normal" },
   { boss: "hespori", role: "boss", normal: "hespori", echo: "league_6_hespori" },
   { boss: "kalphite-queen", role: "ground", normal: "kalphite_queen", echo: "league_6_kalphite_queen" },
   { boss: "kalphite-queen", role: "air", normal: "kalphite_flyingqueen", echo: "league_6_kalphite_flyingqueen" },
@@ -81,7 +92,9 @@ function profileOf(entry) {
  */
 function typeCustomisation(entry, normal, echo, profile, rowModel) {
   const custom = { name: entry.name ?? `${normal.name} (Echo)` };
-  if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
+  if (entry.levelFrom === "normal") {
+    if (Number.isSafeInteger(normal.combatLevel) && normal.combatLevel > 0) custom.combatLevel = normal.combatLevel;
+  } else if (Number.isSafeInteger(profile.combat_level)) custom.combatLevel = profile.combat_level;
   if (entry.models?.length) {
     custom.models = [...entry.models];
     custom.recolours = [];

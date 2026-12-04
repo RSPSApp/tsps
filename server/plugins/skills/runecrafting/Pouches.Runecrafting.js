@@ -419,6 +419,7 @@ function stitch(event) {
   skills.addExperiences(core.Skill.CRAFTING, STITCH_XP);
   player.sendMessage("You attempt to stitch together all of the pouches.");
   player.sendMessage(`Your colossal pouch can hold ${capacity(player, colossal)} essence.`);
+  pluginApi.emitCustomEvent("runecrafting:pouches-stitched", { player });
   return true;
 }
 

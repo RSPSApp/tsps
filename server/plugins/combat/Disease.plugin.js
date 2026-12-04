@@ -11,6 +11,8 @@
  * Wiki: the drained skill is any but Hitpoints and Prayer, all equally likely; one already at 1
  * takes the damage on Hitpoints instead (so disease can kill). Reapplying resets it to the source's
  * value. An inoculation bracelet stops the drain and the damage, but does not cure. Death cures it.
+ * A delay (Player.delayFor) halts the clock and a drain due at 0 until it ends; the step then runs and
+ * the period starts again (osrs-docs: Timers, toxins are a normal timer).
  *
  *   "disease:inflict" { player, value }               diseases a player who isn't immune
  *   "disease:cure"    { player, amount?, immunity? }   takes `amount` off (all when absent); once
@@ -27,6 +29,7 @@ const INOCULATION_BRACELET = "Inoculation bracelet";
 const DISEASED_LINE = "You have become diseased!";
 
 let core = null;
+let emit = () => {};
 const tasks = new WeakMap();
 
 function valueOf(player) {
@@ -50,6 +53,11 @@ function restart(player, value) {
       super(STEP_TICKS, player, false);
     }
     execute() {
+      if (player.isDelayed?.()) {
+        this.setDelay(1);
+        return;
+      }
+      this.setDelay(STEP_TICKS);
       step(player, this);
     }
   })();
@@ -84,6 +92,7 @@ function later(player, ticks, action) {
       super(ticks, player, false);
     }
     execute() {
+      if (player.isDelayed?.()) return;
       this.stop();
       if (player.isRegistered?.() && player.getHitpoints() > 0) action();
     }
@@ -117,6 +126,9 @@ function drain(player, amount) {
 function inflict({ player, value }) {
   const amount = Math.trunc(Number(value));
   if (!player?.isPlayer?.() || !(amount > 0) || valueOf(player) < 0) return;
+  const status = { target: player, kind: "disease", allow: true };
+  emit("combat:status-apply", status);
+  if (status.allow === false) return;
   const was = valueOf(player);
   set(player, amount);
   if (was <= 0) player.sendMessage(DISEASED_LINE);
@@ -168,6 +180,7 @@ module.exports = {
   members: true,
   register(api) {
     core = api.core;
+    emit = (name, payload) => api.emitCustomEvent?.(name, payload);
     api.persistAttribute(DISEASE_ATTRIBUTE, 0);
     api.onCustomEvent("disease:inflict", inflict);
     api.onCustomEvent("disease:cure", cure);

@@ -132,7 +132,13 @@
     { "name": "Earthen nagua", "npcs": ["Earthen Nagua"], "items": ["Earthbound tecpatl"], "leagues": [6] },
     { "name": "Custodian stalkers and Ancient Custodian", "npcs": ["Mature custodian stalker", "Elder custodian stalker", "Ancient Custodian"], "items": ["Antler guard"], "leagues": [6] },
     { "name": "Vale offerings", "items": ["Bow string spool", "Fletching knife", "Greenman mask"], "leagues": [6] },
-    { "name": "Doom of Mokhaiotl", "items": ["Confliction gauntlets", "Mokhaiotl cloth", "/^Eye of ayak/", "Avernic treads"], "leagues": [6] }
+    { "name": "Doom of Mokhaiotl", "items": ["Confliction gauntlets", "Mokhaiotl cloth", "/^Eye of ayak/", "Avernic treads"], "leagues": [6] },
+    {"name": "Yama", "npcs": ["Yama"], "items": ["Soulflame horn", "Oathplate helm", "Oathplate chest", "Oathplate legs", "Dossier", "Forgotten lockbox", "Oathplate shards"], "leagues": [1001]},
+    {"name": "Branda the Fire Queen", "npcs": ["Branda the Fire Queen"], "items": ["Fire element staff crown", "Mystic vigour prayer scroll", "Giantsoul amulet"], "leagues": [1001]},
+    {"name": "Eldric the Ice King", "npcs": ["Eldric the Ice King"], "items": ["Ice element staff crown", "Deadeye prayer scroll", "Giantsoul amulet"], "leagues": [1001]},
+    {"name": "Doom of Mokhaiotl", "npcs": ["Doom of Mokhaiotl"], "items": ["Avernic treads", "Eye of Ayak (uncharged)", "Mokhaiotl cloth"], "leagues": [1001]},
+    {"name": "Amoxliatl", "npcs": ["Amoxliatl", "Frost nagua", "The Hueycoatl"], "items": ["Tooth half of key (moon key)"], "leagues": [1001]},
+    {"name": "Dragon knife sources", "npcs": ["Wyrm", "Drake", "Hydra", "Alchemical Hydra"], "items": ["Dragon knife", "Dragon thrownaxe"], "leagues": [1001]}
   ],
   "rollers": {
     "superior-slayer-monster": { "items": ["*"] },

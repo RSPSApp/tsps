@@ -17,6 +17,8 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `Offer.Slayer.js` | A choice of tasks with a typed kill count, where content offers one (`slayer:task-offer`) |
 | `Combat.Slayer.js` | The Slayer level needed to attack |
 | `Checks.Slayer.js` | The enchanted (and eternal) gem's and slayer ring's Check |
+| `Partner.Slayer.js` | Slayer Partners: the `slayer_partner` panel, the invitation, and the partnership |
+| `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
 | `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
@@ -352,6 +354,69 @@ rsprox captures, rev 242 (recordings 1002084 t127, 1002067 t185-t2842, 1001683, 
   then the overlay closes. Completing the task doesn't close it; the next task kill after it
   closed opens it again (on the closing tick too, recording 1001788 t2702).
 
+### Slayer Partners
+
+Co-op Slayer (#6960): the `slayer_partner` panel (68), the invitation, and a partnership that
+survives logging out. Sources: rsprox **67** (rev 227.1, a Leagues V world) and **724** (231.1),
+which open the panel from the gem's inventory Partner and the worn ring's fifth op; the 2024
+[update post](https://oldschool.runescape.wiki/w/Update:Slayer_Partners) and
+[devblog](https://oldschool.runescape.wiki/w/Update:Re-introducing:_Slayer_Partners) with their
+screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w/Slayer#Slayer_Partners).
+
+- **Entry points:** the enchanted gem and eternal gem (`onItemAction` Partner), an equipped
+  slayer ring (`jewellery:action` "Partner", from its Rub row and its fifth worn op — item param
+  454), and the slayer helmet, whose item actions hand the click over as `slayer:partner`
+  (`SlayerHelmet.plugin.js`).
+- **Opening (captured, both recordings):** `runclientscript 2524 [-1,-1]`, `if_opensub 161:16
+  id=68`, `if_settext 68:4` = `Current partner: <col=ff0000>(none)</col>`, `if_settext 68:5` =
+  the rules, then `runclientscript 746 ["New partner"]`. Script 746 writes the button's label and
+  its op (68:7), so the label is data, not a string sent as text.
+- **Partnered:** the panel reads `Current partner: <col=ffffff><name></col>` (the name white after
+  the line's orange label), drops the "Use the button" line, and
+  the button's label becomes `Dismiss partner` (the devblog's partnership screenshot; live's own
+  partnered panel was never recorded).
+- **Inviting:** the button opens the chatbox name prompt and the typed name sends the offer. The
+  inviter sees the chatbox statement `Sending partnership offer...`; the target gets a dialogue
+  titled `Slayer Partner offer: <name> (<combat level>)` with `Accept.` / `Decline.` (both from
+  the devblog's and the reporter's screenshots; the packets are uncaptured). Both boxes are owned
+  by the offer (`withChatboxOwner` / `startDialogues(…, owner)`), so ending it — an answer, a new
+  offer from the same inviter, a logout — closes those two and never a dialogue either player has
+  opened since; an answer to an offer that has been replaced only tells the target it is gone.
+- **Conditions (Wiki and update post):** neither player may hold a task or an unselected Mortimer
+  roll, neither may already have a partner, and Irons may not partner (Group Irons may, with a
+  member of their own group — asked of `ironman:mode` and `grouping:get`). A target holding a
+  dialogue, an interface or a chatbox input prompt is refused with the trade request's own line (`That player is currently
+  busy.`) rather than having their conversation taken over; the offer ends, and the inviter's
+  statement goes with it, if the target closes it unanswered.
+- **Ending:** either player dismisses from the panel. Mortimer rolling a player's tasks while
+  their partner is offline or on another world ends it for both (Slayer changelog, 19 August
+  2026): `Choice.Slayer.js` emits `slayer:tasks-rolled` and `Partner.Slayer.js` unpairs. Receiving
+  any new task while the partner is offline or in another world ends it too, after a warning
+  (Wiki); that belongs with shared assignments (below).
+- **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
+  (git-ignored, `TSPS_SLAYER_PARTNERS_FILE` for tests), keyed `profile|encoded` the way the
+  grouping store keys accounts, so a dismissal by one player is the same fact for an offline
+  partner — the record of an offline partner cannot be read out of their save.
+- **Ours:** the name prompt's wording, every refusal line, and the four offer-answer lines — the
+  acceptor's `You accepted <name>'s partnership offer.`, the inviter's `<name> accepted your
+  partnership offer.`, the decliner's `You declined <name>'s partnership offer.` and the inviter's
+  `<name> declined your partnership offer.` — the line when a Mortimer roll ends a partnership
+  (`Your Slayer partner wasn't here when your tasks were rolled, so you are no longer partners.`),
+  plus the redraw of the panel in place after a
+  dismissal. No capture, Wiki page or transcript has any of them; nothing is said when a
+  partnership is dismissed, since the panel itself redraws. The button's op is enabled with
+  `if_setevents`, which live does not send: this client transmits an op only when its flag is set,
+  and live's answers the click without one.
+- **Not built:** shared assignments (the 15 combined tasks, the primary's block list, both varps
+  written), shared kills (30 tiles and the same world, with the too-far line), the contribution
+  split of points and streaks, ending the partnership on a new task while the partner is offline
+  or in another world (and the warning before it), and showing how many kills a partner has on the
+  current task. Changelog rules for those phases: Mortimer tasks are not shared with a partner who
+  hasn't unlocked him, the 5,000 XP boss task bonus needs the player's own boss kills, a partner
+  must meet every task's quest and other requirements, and a Group Ironman who has left the group
+  since partnering is checked again when a task is assigned. Offers don't check the target's
+  ignore list; no source says whether live does.
+
 ## Captured messages (rsprox captures)
 
 - **Assigning:** "Your new task is to kill # X."
@@ -374,6 +439,17 @@ rsprox captures, rev 242 (recordings 1002084 t127, 1002067 t185-t2842, 1001683, 
   line, red but for the task and its count ("<col=ef1020>You're assigned to kill </col>bats<col=ef1020>;
   only </col>17<col=ef1020> more to go."), with a Konar area after the task name; then the streak
   line. With no task, "You need something new to hunt."
+- **Contact Master** (the ring's Rub row and worn "Master" option; no capture, so the Wiki's own
+  transcripts): the master who assigned the current task, or, with none held, the most advanced the
+  player may take tasks from (Wiki, Enchanted gem; Slayer ring) — that rung's combat and Slayer
+  levels *and* the quest it needs (Wiki, Slayer Master: Mazchna Priest in Peril, Chaeldar Lost City,
+  Duradel Shilo Village, Mortimer Fallen From Grace far enough to enter Wyrmscraig Cavern, the
+  stage the quest first puts the player there). Konar during a task plays
+  "via-an-enchanted-gem-or-a-slayer-ring-during-a-task" whole — "How am I doing so far?", "Who are
+  you?", "Where are you?", "Got any tips for me?", "Nothing really." — and every other master plays
+  "via-the-astral-contact-spell" with its assignment row taken out, since the ring cannot assign
+  tasks, spend points or sell equipment. Nieve and Spria have neither variant: their page default
+  plays, filtered the same way.
 - **Slayer helmet** (recordings 1040, 95, 1864, 4099; 76 for the lock):
   - assembling: "You combine the items into a Slayer helm." (spam, sound 2241); without the
     Malevolent masquerade, "You have not unlocked the ability to combine these items.";
@@ -471,6 +547,27 @@ Konar's lines are the Wiki's.
 | `::slayertask <amount> <task>` | Sets a task outright |
 | `::mortimertasks <amount>` | Sets how many Mortimer tasks are done (modifier unlocks, third choice) |
 
+## Slayer Kill Log
+
+The gem's Log, the ring's Rub → Open Log and worn Log, the helmet's Log and the POH adventure log's
+"Slayer log" all open the `kill_log` interface (549) with 54 Slayer rows
+under the title "Slayer Kill Log" (Log.Slayer.js). Rows and columns are captured, not derived: rsprox
+2905 (rev 230) shows the open (`if_opensub com=161:16 id=549`, `if_setevents_v1 com=549:16 start=0
+end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills array and a streak array —
+which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
+call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
+and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
+the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+`slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
+carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
+filter splits a row where live splits one task into several (Basilisk knights out of
+Basilisks, Spiritual mages/rangers/warriors out of Spiritual Creatures, Vyrewatch out of Vampyres)
+and a separate row covers the superiors themselves. The log is not every Slayer task: Hellhounds,
+Dagannoths, cows, goblins and the other low-tier tasks have no row on live either, so they have none
+here. Every logged monster the player kills counts, on task or not (Wiki: the log records "every
+kill"), kept per player in `slayer:kill-log`; the streak is the kills since that row's own Reset
+Streak (`slayer:kill-log-bases`), the boss log's model.
+
 ## Not built
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
@@ -479,5 +576,6 @@ Konar's lines are the Wiki's.
   Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
   making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** the gem's and helmet's Partner and Log, killerwatts, fever spiders,
-  harpie bug swarms and mogres. Zygomites don't regenerate.
+- **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
+  Zygomites don't regenerate. Slayer Partners' shared tasks, kills and points are not built
+  (its panel, invitation and partnership are; Slayer Partners above).

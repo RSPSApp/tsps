@@ -13,6 +13,7 @@
  */
 
 const Shared = require("./Shared.Tempoross");
+const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf, coveOfNpc } = require("./Cove.Tempoross");
 
 const { DATA, ITEM, ANIM, GFX, SOUND } = Shared;
@@ -116,6 +117,7 @@ class Cannons {
       if (player.__temporossLoading === crate && Shared.actionOf(player) === "load") {
         Shared.stopAction(player);
         player.sendMessage("The surge of lightning arcs from the cannon into you...");
+        CombatAchievements.hit(this.fight, player);
         stun(player);
       }
     }
@@ -197,6 +199,7 @@ function load(player, fight, crate, fishId) {
   player.getInventory().delete(fishId, 1);
   player.getInventory().refreshItems();
   crate.queue.push(fishId);
+  CombatAchievements.loaded(fight, player, crate);
   Shared.addXp(player, "FISHING", (Shared.xpBase(player) / 10) * ammo.xp);
   fight.addPoints(player, ammo.points);
 }

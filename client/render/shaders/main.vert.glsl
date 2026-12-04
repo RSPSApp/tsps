@@ -35,7 +35,6 @@ layout(location = 0) in uvec3 a_vertex;
 
 out vec4 v_color;
 out vec2 v_texCoord;
-out vec2 v_worldUv;
 out vec3 v_worldPos;
 flat out uint v_texId;
 flat out float v_alphaCutOff;
@@ -81,7 +80,8 @@ ModelInfo decodeModelInfo(int offset) {
 }
 
 void main() {
-    int offset = int(texelFetch(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId() + u_drawIdOffset), 0).r);
+    uvec4 drawInfo = texelFetch(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId() + u_drawIdOffset), 0);
+    int offset = int(drawInfo.r);
 
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, vec4(-1, -1, -1, 0));
 
@@ -105,7 +105,6 @@ void main() {
     if (float(modelInfo.planeCullLevel) > u_roofPlaneLimit + 0.5) {
         v_color = vec4(0.0);
         v_texCoord = vec2(0.0);
-        v_worldUv = vec2(0.0);
         v_worldPos = vec3(0.0);
         v_texId = 0u;
         v_alphaCutOff = 1.0;
@@ -134,19 +133,15 @@ void main() {
     localPos /= 128.0;
 
     localPos += vec3(u_mapPos.x, 0, u_mapPos.y) * vec3(64);
-    v_worldUv = localPos.xz;
     v_worldPos = localPos;
 
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));
     float isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    vec2 playerOffset = vec2(localPos.x - u_playerPos.x, localPos.z - u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
-    v_fogAmount = isWorldEntityDraw ? 0.0 : fogFactorOSRS(playerOffset);
+    v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 

@@ -420,8 +420,8 @@ Amy (Falador), then Marlo, Ellie and Angelo give contracts at the Wiki's tiers f
 client's home. Each home's hotspots show, per player, broken (Repair: a plank, or a steel bar
 for a sink, range or bath), repaired, old (Remove), empty (Build: the Wiki's planks) or the new piece.
 The client pays the tier's experience and Carpenter points and restores run energy (the Carpenter's
-outfit adds to the experience, see below). Last-tier contract repeats the last tier; Rewards opens the shop
-(673) with the Wiki's prices; the supply crate rolls the Wiki's table.
+outfit adds to the experience, see below). Last-tier contract repeats the last tier; Amy's Rewards, and
+"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table.
 
 **rsprox captures** (the user's own rev 241/242 runs in `rsprox/mahogany-homes/`: 42 sessions,
 143 completed contracts at every tier but Expert, all twelve clients; cited by recording id and tick):
@@ -431,7 +431,14 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
   go help could be in any of those cities, it might be a bit of a journey to get there!". Continuing
   that line sets `con_contract_discussed` and offers "I'd like a construction contract." / "Thanks
   for the information."; the first is followed by "What kind of contract would you like?" and the
-  tier menu. A later Talk-to, and Marlo/Ellie/Angelo before Amy, are not captured (ours).
+  tier menu. Marlo/Ellie/Angelo's later Talk-to, and theirs before Amy, are not captured (ours).
+- **Amy's later Talk-to** is not in these captures (no public rsprox recording opens 673; the ones with Amy nearby
+  were not read) and follows the Wiki's
+  [Transcript:Amy](https://oldschool.runescape.wiki/w/Transcript:Amy) ("Subsequent dialogue"): "What's my current
+  contract?" or "I'd like a construction contract.", "Could I see the reward shop?" (opens 673), "How is the company
+  doing?", "Why don't you have a construction cape?" (Construction cape worn, trimmed or not) and "Nothing, never
+  mind.". The menu's title and the chathead animations are ours; a current contract answers with the captured
+  Last-tier reminder instead of the transcript's shorter line.
 - **Tier menu** (Contract, op3): "Select an option", `Beginner Contract`, `Novice Contract (Requires
   20 Construction)` ..., `I'll pass actually.`; a tier above the player's level is prefixed `<str>`.
   The pick says "Could I have a/an <tier> contract please?" ("an adept"), and on its continue the job
@@ -598,6 +605,19 @@ let me borrow your blueprints ..."; leaving it shows "The Estate agent returns y
 (message box). The Wilderness theme is only listed once it can be used (the captures show it
 rarely, so when it shows otherwise isn't known).
 
+A bought starter house is in Rimmington unless a mode answers `construction:starter-house`
+{ player, location } with another town's name. A Demonic Pacts league character's is in Aldarin,
+as recorded (rsprox 237/01098 at Civitas's estate agent: "I can sell you a starting house in
+Aldarin for 1000 coins.", then on Yes `poh_house_location` 0 -> 13 and "Thank you. Go through the
+Aldarin house portal ..."). A Raging Echoes character buys in Brimhaven (rsprox 227/01723 and
+227/1000359 show both Brimhaven lines and `poh_house_location` 0 -> 5). A move is refused before the coins go when the new town's portal is
+somewhere the player may not go (`TeleportHandler.destinationAllowed`): a league character's
+house moves only into unlocked areas (Wiki Demonic_Pacts_League/Guide/Construction), with the
+league's own "You haven't unlocked that area yet." (no recording has the refusal). Teleport to
+House's Cast, like its Outside and the house tablet, goes by the house portal in the house's own
+town (`construction:house-tablet`), so a league asks about that town rather than the spell's fixed
+Rimmington.
+
 The exit portal's Lock and Remove board advert (rsprox captures local 1001005, local 1001008 and
 248, rev 229): Lock answers on the click's tick in a message box, "Your house is now locked to all
 visitors." or "Visitors can now enter your house.", and sets `poh_house_locked`; a guest gets "You
@@ -632,17 +652,76 @@ building mode.", "You need a tinderbox to light the fire." and "Incense burners 
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
 checks after building mode, and lit torches lasting until the house unloads.
 
+Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
+stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
+`docs/makeover.md`, through the `makeover:open` event) and Preen plays `poh_pose_at_dresser` with
+one of five held player lines, each with its own chathead anim ("Looking good!" 567, "Do I look
+okay?" 575, "How about this?" 554, "Hmm, how do I look?" 588, "Hmm..." 592), then three ticks
+later "Select an option": "Change hair", "Change facial hair" (each opens that category) or
+"Finish". World clicks during those three ticks are dropped, not replayed after them (a second
+Preen at t7389 got no response, and the menu came at t7390, three ticks after the first). Preen on the plain shaving
+stand is only "Looking good!" (567) with a continue. Ours: Shave opening facial hair (no Shave click
+is recorded; the hairdressers' Shave and Preen's "Change facial hair" both open it), the
+hairdressers' hat refusal applying here, guests using them, and a walk click during the wait being
+dropped like the rest (no walk-off is recorded).
+
+Bedroom wardrobes (`Bedroom`), from rsprox capture 229/2610, the look read from player_info
+(the transcriber's appearance filters): Change-clothes on the shoe box, drawers or a wardrobe plays
+`human_openheavychest` (shoe box, drawers) or `human_openhighcupboard` (wardrobes), the loc anim
+`poh_wardrobe_wooden_open`, `poh_drawers_open` or `poh_wardrobe_open`, and synth 96. Next tick
+the player steps one tile further from the furniture, the camera moves two tiles to that step's
+left (height 300) and looks at the player (height 250), and "Select an option" offers the tier's
+changes: shoe box shoes; oak drawers + hands; oak wardrobe + sleeves; teak drawers shoes, hands,
+torso style, sleeves; teak wardrobe Change top and shoes; mahogany Change top, legwear style and
+shoes; gilded Change top and Change legwear. Change top opens torso style, sleeves, top colour,
+hands and Back; Change legwear opens legwear style, legwear colour, shoes and Back. Each change
+applies at once with synth 942, is kept, and re-sends the menu: shoes swaps the two shoe kits and
+picks one of the six shoe colours at random; hands swaps the two hand kits; sleeves, torso style
+and legwear style step to the next kit in id order and wrap (sleeves 26-32, 84-88, 260, 263, 264;
+legwear 38-41, 100-104, then 36); top and legwear colours step through the 29 colours and wrap.
+Top colour answers a tick later with no sound. Finish, or leaving the menu any other way (walking
+off, as recorded; a teleport, Escape or another dialogue, ours), resets the camera. Ours:
+the kit lists past what was recorded (the character designer's kits below the newest batch, ids
+248 and up, plus the recorded 260, 263 and 264), female kits (the recording is a male player),
+staying put when the tile behind is blocked, and guests using it.
+
+Chapel instruments (`Altars`), from rsprox capture 229/2849, every click in building mode (which
+doesn't refuse Play): Play on the windchimes plays `human_use_windchimes`, loc anim `windchimes`
+and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` and synth 932; on the
+organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
+interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
+player who plays (a plain `synth_sound`); no guest was recorded.
+
+Heraldry stands (`Workshop`), from rsprox capture 229/2599 (the pluming stand, then the banner
+easel built in its place): Make-helmet on the pluming stand, and Use on either easel, opens "What
+would you like to make?" (the list menu) with the seven heraldic items, the ones that stand
+can't make struck through and answered with "You can't do that here.". The pluming stand
+makes the three helmets, the banner easel all seven. A helmet or shield replaces the plain full
+helm or kiteshield with the crest's `poh_helmet_<crest>` / `poh_shield_<crest>` (`_adamant`,
+`_rune`), plays `human_use_armour_repair_stand` and gives 37.5 (helmet) or 40 (shield) Crafting
+xp; a tick later "You make a helmet in your colours." or "You make a shield with your symbol
+on." and synth 2103. The banner starts a tick after the pick: `human_use_painting_stand`, a plank
+and a bolt of cloth into `poh_banner_<crest>`, 42.5 xp, then "You make a banner with your
+symbol on." and synth 2104. Without the helm, an item box with it says "You need a steel full
+helm."; without the banner's materials, "You need a wooden plank and a piece of cloth.". The
+crest is the one Sir Renitee assigned (`sir-renitee:crest`). Ours: the shield easel's list
+(helmets and kiteshields, as the Wiki says; no recording uses one), the levels (Wiki: 38, 43, 48)
+and their refusal, the no-crest refusal (the Wiki's "You must speak to the chief herald of
+Falador before you can make heraldic items."), the kiteshield's missing-item box (as the
+helm's), the banner's 42.5 xp (one make, shown as 42), and guests using them.
+
 Already there before this page: portal chamber and nexus teleports, altars and incense burners,
 spellbook and occult altars, pools, costume room storage, servants, the Estate agent, guests and
 adverts, house options, the house viewer, chairs.
 
 Moving the house to Hosidius needs a visit to Great Kourend first, and Aldarin a visit to
-Varlamore (Wiki). Nothing else in tsps records those visits (the cache's
-`zeah_playerhasvisited` and `varlamore_visited` varbits are never set, and varbits aren't saved),
-so `House` keeps `visitedKourend` / `visitedVarlamore` in the house save from
-`onPlayerMapSquareChange`, which fires once per 64x64 map square crossed. It is a global hook
-because both regions span hundreds of map squares, the case `docs/agents/areas.md` gives it for;
-the estate agent also accepts either varbit if a quest ever sets it.
+Varlamore (Wiki). The cache's `zeah_playerhasvisited` and `varlamore_visited` varbits are not
+saved (the Kourend quest's boat ride and the quetzals' first Fortis landing set and resend them,
+and `AreaUnlocks.LeagueMode` also gives it to a league character born in Varlamore), so `House`
+keeps `visitedKourend` / `visitedVarlamore` in the house save from `onPlayerMapSquareChange`,
+which fires once per 64x64 map square crossed. It is a global hook because both regions span
+hundreds of map squares, the case `docs/agents/areas.md` gives it for; the estate agent also
+accepts either varbit if a quest ever sets it.
 
 ### Servants
 

@@ -73,6 +73,8 @@ export interface SceneRaycastOptions {
     basePlane?: number;
     /** If set, only pick locs on visible planes, with no actor or item hits. */
     locPlaneLimit?: number;
+    /** Include decorative scenery and ignore separate boat scenes for roof hover. */
+    roofHover?: boolean;
 }
 
 export class SceneRaycaster {
@@ -325,7 +327,7 @@ export class SceneRaycaster {
 
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
-            if (!map || map.farOnly) continue;
+            if (!map || map.farOnly || (options?.roofHover && this.mapManager.worldEntityMapIds.has(map.id))) continue;
 
             // For world entity maps (ships), transform the ray to account for the
             // bobbing/rotation animation so loc hit-testing matches the rendered position.
@@ -354,7 +356,7 @@ export class SceneRaycaster {
             // Ground/OBJ hits via tile traversal in this map along the ray segment [tEnter, tExit]
             // Collect ground items and LOCs via efficient DDA tile traversal
             // (only visits tiles the ray actually passes through)
-            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit);
+            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
 
             // NPC hits for this map (3D AABB in world space)
             if (locPlaneLimit === undefined) this.collectNpcHitsForMap(map, effectiveRay, maxDistance, hits, basePlane);
@@ -433,6 +435,7 @@ export class SceneRaycaster {
         hits: SceneRaycastHit[],
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const baseX = map.getRenderBaseTileX();
         const baseY = map.getRenderBaseTileY();
@@ -483,6 +486,7 @@ export class SceneRaycaster {
                 resolvedLocTypes,
                 basePlane,
                 locPlaneLimit,
+                roofHover,
             );
             if (tileX === endTileX && tileY === endTileY) break;
             if (nextX < nextY) {
@@ -507,6 +511,7 @@ export class SceneRaycaster {
         resolvedLocTypes?: Map<number, LocType>,
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const local = this.getMapLocalTile(map, worldTileX, worldTileY);
         if (!local) {
@@ -626,7 +631,7 @@ export class SceneRaycaster {
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
-                        if (!locType || (!this.isLocTypeInteractive(locType) &&
+                        if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
                             !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
 
                         const packedTypeRot =
@@ -658,20 +663,27 @@ export class SceneRaycaster {
                         const centerX = anchorWorldX + sizeX * 0.5;
                         const centerZ = anchorWorldY + sizeY * 0.5;
                         const groundY = this.sampleHeightAt(centerX, centerZ, level | 0);
-                        let entityX = (anchorWorldX << 7) + (sizeX << 6);
-                        let entityZ = (anchorWorldY << 7) + (sizeY << 6);
-                        if ((packedTypeRot & 0x3f) === LocModelType.WALL_DECORATION_OUTSIDE) {
+                        const tileCenterX = (anchorWorldX << 7) + (sizeX << 6);
+                        const tileCenterZ = (anchorWorldY << 7) + (sizeY << 6);
+                        let entityX = tileCenterX;
+                        let entityZ = tileCenterZ;
+                        const rawType = packedTypeRot & 0x3f;
+                        const diagonalOffset =
+                            rawType === LocModelType.WALL_DECORATION_DIAGONAL_OUTSIDE ||
+                            rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE;
+                        if (rawType === LocModelType.WALL_DECORATION_OUTSIDE || diagonalOffset) {
                             // Match SceneBuilder's wall decoration placement.
                             let displacement = 16;
                             const wallIndex = locTypeRots.findIndex((packed) => (packed & 0x3f) <= LocModelType.WALL_RECT_CORNER);
                             if (wallIndex >= 0) {
                                 displacement = this.osrsClient.locTypeLoader.load(locIds[wallIndex]).decorDisplacement;
                             }
-                            entityX += displacement * [1, 0, -1, 0][rawRotation];
-                            entityZ += displacement * [0, -1, 0, 1][rawRotation];
+                            if (diagonalOffset) displacement = (displacement / 2) | 0;
+                            entityX += displacement * (diagonalOffset ? [1, -1, -1, 1] : [1, 0, -1, 0])[rawRotation];
+                            entityZ += displacement * (diagonalOffset ? [-1, -1, 1, 1] : [0, -1, 0, 1])[rawRotation];
                         }
 
-                        const tHit = this.intersectLocModel(
+                        let tHit = this.intersectLocModel(
                             ray,
                             maxDistance,
                             locType,
@@ -686,8 +698,21 @@ export class SceneRaycaster {
                                 level,
                                 entityX - (baseX << 7),
                                 entityZ - (baseY << 7),
+                                locType.id | 0,
                             ),
                         );
+                        if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
+                            // SceneLocs draws shape 8's opposite face without the decoration offset.
+                            const oppositeHit = this.intersectLocModel(
+                                ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
+                                tileCenterX, tileCenterZ, groundY,
+                                this.animatedLocAt(map, locId, level,
+                                    tileCenterX - (baseX << 7), tileCenterZ - (baseY << 7), locType.id | 0),
+                            );
+                            if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {
+                                tHit = oppositeHit;
+                            }
+                        }
                         if (tHit === undefined) continue;
 
                         hits.push({
@@ -1043,8 +1068,14 @@ export class SceneRaycaster {
             modelType = LocModelType.NORMAL;
             modelRotation = (rawRotation + 4) & 0x7;
         }
-        if (modelType === LocModelType.WALL_DECORATION_OUTSIDE) {
+        if (rawType >= LocModelType.WALL_DECORATION_OUTSIDE &&
+            rawType <= LocModelType.WALL_DECORATION_DIAGONAL_DOUBLE) {
             modelType = LocModelType.WALL_DECORATION_INSIDE;
+            if (rawType === LocModelType.WALL_DECORATION_DIAGONAL_INSIDE) {
+                modelRotation = ((rawRotation + 2) & 3) + 4;
+            } else if (rawType !== LocModelType.WALL_DECORATION_OUTSIDE) {
+                modelRotation = rawRotation + 4;
+            }
         }
         return { modelType, rawRotation, modelRotation };
     }
@@ -1079,6 +1110,7 @@ export class SceneRaycaster {
         level: number,
         sceneX: number,
         sceneZ: number,
+        drawnId: number = locId,
     ): LocAnimated | undefined {
         const animated = map.locsAnimated;
         if (!animated || animated.length === 0) return undefined;
@@ -1093,7 +1125,10 @@ export class SceneRaycaster {
             }
             this.animatedLocIndex.set(animated, index);
         }
-        const matches = index.get(`${locId | 0}|${sceneX | 0}|${sceneZ | 0}`);
+        // The scene animates a multiloc under the form it draws: the Interdimensional rift is 11355 on
+        // the map and animates as 11354.
+        const matches = index.get(`${locId | 0}|${sceneX | 0}|${sceneZ | 0}`)
+            ?? index.get(`${drawnId | 0}|${sceneX | 0}|${sceneZ | 0}`);
         return matches?.find((entry) => (entry.level | 0) === (level | 0)) ?? matches?.[0];
     }
 

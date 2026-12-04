@@ -15,6 +15,7 @@ Each **site** is one NPC at one place, gathered across recordings from the game'
 - **`still_share`:** how often it never left its tile.
 - **`facing`, `facing_share`:** the direction it stood facing, and how many sightings agree.
 - **`range_p90`:** how far from the site 90% of its sightings were, in tiles (the larger axis).
+- **`range_max`:** the farthest from the site any of them was. The wander step needs it, so the sites file must carry it.
 - **`labels`:** followers, roaming NPCs, props, instances and special-world-only NPCs. These are never used to change a spawn, except `unnamed`, which only says the NPC is a nameless multinpc parent (Aubury's `aubury_3op`).
 
 The file holds NPC data only, no player names.
@@ -31,7 +32,7 @@ yarn refine:npc-spawns --sites npc-sites.json --write   # change it
 2. **Stand still:** when the NPC stood still in at least 90% of 3+ watched sightings, the spawn gets `wanderRadius: 0`.
 3. **Facing:** when, standing still, more than half of the sightings agree on a facing that differs from what the spawn gets now (its own `direction`, else south, the default), the spawn gets that `direction`. A majority is enough because NPCs that serve players turn towards them, so sightings catch them turned: the Grand Exchange's north clerks face north in only 61–65% of them, and its west banker faces west in 79%.
 
-4. **Wander range:** an NPC that walks and can't be attacked (no form offers Attack) gets its `range_p90` as `wanderRadius`, at least 1, when that's less than what it has now (the loader's default is 5). A monster's sightings include chasing players, so they don't measure its wander; and no radius is widened.
+4. **Wander range:** an NPC that walks and can't be attacked (no form offers Attack) gets, as `wanderRadius`, the largest `range_max` of any site of that NPC (at least 1), when that's less than what it has now (the loader's default is 5). A radius can't be narrower than ground the NPC covered, so `range_p90` isn't used, and a sites file without `range_max` changes no radius. A monster's sightings include chasing players, so they don't measure its wander; and no radius is widened.
 
 Options: `--min-watched`, `--min-facing` (default 0.5), `--reach`, `--only still|facing|wander`, and `--spawns <file>` to refine another copy of the spawn file.
 
@@ -67,6 +68,30 @@ Issue #1706: the Blue Moon Inn's bartender and Aubury walked out from behind the
 
 **The Prifddinas rabbit** (9118, the Elven rabbit cave) was set by hand to `wanderRadius` 7, wider than the default of 5. One recording (2026-11-15, live world 369, rev 242) watched it out of combat for 33 ticks after the player arrived. In that time it roamed the whole closed cave floor, x 3291–3300 and y 12574–12583, as far south as (3293, 12574). From its Wiki spawn at (3295, 12581), radius 5 stops at y 12576; radius 7 covers the floor, and the cave's walls bound the rest.
 
+**The hunter area north of Falador** (issue #6898, added to OSRS on 11 November 2026): six copper longtails at `wanderRadius` 9 and six ruby harvests at 10, set by hand. The tiles are the Wiki's [Copper longtail](https://oldschool.runescape.wiki/w/Copper_longtail) and [Ruby harvest](https://oldschool.runescape.wiki/w/Ruby_harvest) spawns. Four recordings (12 November 2026, revision 242) show the same twelve creatures roaming x 2974–3004, z 3394–3417, which is farther than the default of 5 reaches from those tiles; the widest single creature spans 18 tiles (longtail) and 20 (ruby harvest), and each radius is half that. No recording catches one, so none shows a respawn tile.
+
+### Measured radii, monsters included (2026-11-28)
+
+The client cache has no wander range (OSRS keeps it server-side), so it was measured again for every spawned NPC from 3,141 rsprox recordings, this time from the widest ground an NPC covers rather than where it spends 90% of its time.
+
+**Method:**
+- A sighting is one NPC while it stays in view and moves at most two tiles a tick, so relocations (fishing spots) don't count as walking.
+- Ticks where it faces someone are left out. Once it takes a hit, shows a health bar, chases or jumps, only what it did before counts.
+- Spawns are grouped by NPC id and current radius. The span is the widest x or y distance that at least three sightings from two recordings reached, and the radius is half of it, rounded up.
+- A span above 0 is high confidence with at least 5,000 idle ticks over 5 recordings, 5 sightings of 200+ ticks, and 30% of the long sightings within a tile of the span.
+
+**Applied (5,460 spawns: 4,519 wider, 941 narrower, of which 93 now stand still):**
+- **High confidence** (2,363 spawns, 239 groups): the measured radius. This includes the 93 now at 0 (61 NPC ids), which have their own bar: at least 2,000 idle ticks over 3 recordings, and here not one sighting of them moved a tile (the least watched have as few as 5 sightings, 3 recordings or 2,195 ticks).
+- **At least this far** (3,097 spawns, 141 groups): NPCs seen walking further than their radius where the value isn't pinned down (rats, goblins, imps and others). They get the smaller of the measured radius and half the median long sighting, so the value errs low. A spawn already at 0 was left alone.
+
+**Left alone:** medium-confidence differences, spawns with too few sightings, groups where one or two sightings went much further than the rest, fishing spots at 0, and Junior Jim (a shipwright who stands at 0).
+
+**Cautions:**
+- The `refine:npc-spawns` wander step no longer narrows to the 90th percentile (step 4 above). Its stand-still step still sets 0 where a site is still in 90% of sightings.
+- The measurement counts recordings from every world, special ones included. It skips instances, and measures a multinpc parent under its own id.
+- Radii of about 7 and more have a soft edge: read them as approximate.
+- Walls can hide a larger radius, which makes little difference in game.
+
 **Not done yet:**
-- **wander ranges for monsters**, which need sightings that leave out their fights (the rabbit above is the one exception so far);
+- **medium-confidence and unwatched spawns**, which need more recordings;
 - **ambient lines and animations**, which need a small feature to play them.

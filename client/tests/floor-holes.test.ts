@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
 import path from "node:path";
 
+import { SceneBuffer } from "../render/buffer/SceneBuffer";
+import { addHdTerrainGapTile } from "../render/loader/HdTerrainGaps";
+import { Model } from "../rs/model/Model";
 import { Scene } from "../rs/scene/Scene";
 import { LocEntity } from "../rs/scene/entity/LocEntity";
 import { ModelData } from "../rs/model/ModelData";
@@ -33,6 +36,31 @@ function floorHolesDrawDark(): void {
     }
     scene.tileUnderlays[0][6][6] = 0; // enclosed floor hole
     scene.tileUnderlays[0][0][6] = 0; // unloaded map edge
+    scene.tileUnderlays[0][4][4] = 0; // fountain basin
+    scene.tileUnderlays[0][8][8] = 0; // water elsewhere on the same loc does not fill the hole
+
+    const basin = (offset: number) => Object.assign(new Model(), {
+        faceCount: 4,
+        // Upward-facing blue bed with three translucent ripples a unit above it.
+        verticesX: Int32Array.of(-60 + offset, 60 + offset, -60 + offset, -10 + offset, -30 + offset, -45 + offset),
+        verticesY: Int32Array.of(8, 8, 8, 7, 7, 7),
+        verticesZ: Int32Array.of(-60, -60, 60, -45, -30, -10),
+        indices1: Int32Array.of(0, 3, 3, 3),
+        indices2: Int32Array.of(1, 4, 4, 4),
+        indices3: Int32Array.of(2, 5, 5, 5),
+        faceColors1: Int32Array.of(0x8935, 0x94e7, 0x94e7, 0x94e7),
+        faceColors3: Int32Array.of(0x8935, 0x94e7, 0x94e7, 0x94e7),
+        faceAlphas: Int8Array.of(0, 128, 128, 128),
+    });
+    scene.newLoc(0, 4, 4, 0, 1, 1, basin(0), 0, 0n, 10);
+    scene.newLoc(0, 8, 8, 0, 1, 1, basin(128), 0, 0n, 10);
+    for (const x of [7, 9]) {
+        scene.tileOverlays[0][x][4] = 1;
+        scene.tileShapes[0][x][4] = 1;
+        scene.newLoc(0, x, 4, 0, 1, 1, basin(0), 0, 0n, 10);
+    }
+    // The fixture meets the hidden half of this tile only along the diagonal.
+    scene.tileRotations[0][9][4] = 2;
 
     const floorType = {
         getHueBlend: () => 0,
@@ -44,8 +72,8 @@ function floorHolesDrawDark(): void {
         {} as any,
         {} as any,
         { load: () => floorType } as any,
-        {} as any,
-        {} as any,
+        { load: () => ({ textureId: -1, primaryRgb: 0xff00ff, secondaryRgb: -1 }) } as any,
+        { load: () => ({ name: "Fountain", actions: [], transforms: undefined }) } as any,
         {} as any,
         new Map(),
     );
@@ -58,6 +86,20 @@ function floorHolesDrawDark(): void {
         ...hole.faces.flatMap((face: any) => face.vertices.map((vertex: any) => vertex.y)),
     );
     assert.ok(deepest >= 60, "the pit bottom is below the floor in the client's y-down space");
+
+    assert.ok(!scene.tiles[0][4][4]?.tileModel, "a basin model supplies the water surface below the rim");
+    assert.ok(scene.tiles[0][8][8]?.tileModel?.isFloorHole, "water must actually overlap the opening");
+    const gapBuffer = new SceneBuffer({} as any, new Map(), 0);
+    addHdTerrainGapTile(gapBuffer, scene, 4, 4, 0);
+    assert.equal(gapBuffer.indices.length, 0, "HD gap fill also keeps the basin visible");
+
+    const paintedBorder = scene.tiles[0][7][4].tileModel!;
+    assert.equal(paintedBorder.faces.length, 1, "keep painted pavement on the basin border");
+    assert.equal(paintedBorder.hiddenFaces.length, 1, "hidden terrain remains available for picking");
+    addHdTerrainGapTile(gapBuffer, scene, 7, 4, 0);
+    assert.equal(gapBuffer.indices.length, 0, "do not cap the hidden half above basin water");
+    addHdTerrainGapTile(gapBuffer, scene, 9, 4, 0);
+    assert.equal(gapBuffer.indices.length, 3, "keep filling the hidden half outside the basin");
 
     const edge = scene.tiles[0][0][6]?.tileModel;
     assert.equal(edge, undefined, "an unloaded map edge stays open");
@@ -253,7 +295,8 @@ function transparentOverlayControls(): void {
     const floor = { getHueBlend: () => 0, getHueMultiplier: () => 1, saturation: 0, lightness: 0 };
     const builder = new SceneBuilder({} as any, {} as any, { load: () => floor } as any,
         { load: (id: number) => ({ primaryRgb: 0xff00ff, textureId: id === 1 ? 7 : -1, secondaryRgb: -1 }) } as any,
-        {} as any, { textureLoader: { isSd: () => true, getAverageHsl: () => 0 } } as any, new Map());
+        { load: () => ({ name: "Floor decoration", actions: [] }) } as any,
+        { getModelAnimated: () => undefined, textureLoader: { isSd: () => true, getAverageHsl: () => 0 } } as any, new Map());
     builder.addTileModels(scene, false);
     assertPit(scene.tiles[0][6][6]?.tileModel, "generic full cutout");
     assertPit(scene.tiles[0][2][8]?.tileModel, "legacy missing-floor hole beside a cutout");

@@ -245,3 +245,48 @@ test("a STASH build whose materials are gone by the next tick builds nothing", (
   assert.equal(f.inv.getAmount(I.BRONZE_NAILS), 10, "the nails stay");
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION), xp);
 });
+
+// Beginner trails have their own runtime, and their three units were missed. Wiki "STASH": Construction 12,
+// two planks and ten nails for 150 XP (rsprox 227/1862 ticks 5132, 5305 and 5528).
+test("the three beginner STASH units build at level 12 and hold their emote outfits", (t) => {
+  let interact = null;
+  const real = PM.createApi("StashBeginnerTest");
+  Stash(new Proxy(real, { get: (target, key) => (key === "onBeforeObjectInteraction" ? (handler) => { interact = handler; } : target[key]) }));
+  const units = [...Stash.stashes()].filter(([, entry]) => entry.tier.name === "beginner");
+  const outfits = units.map(([, entry]) => entry.step.equipment.flatMap((requirement) => requirement.anyOf).sort((a, b) => a - b))
+    .sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(outfits, [
+    [I.RED_CAPE, I.CHEFS_HAT], // Iffie Nitter
+    [I.LEATHER_BOOTS, I.BRONZE_AXE], // Bob's Brilliant Axes
+    [I.GOLD_RING, I.GOLD_NECKLACE], // Aris
+  ]);
+  for (const [locId] of units) {
+    const f = actor(t);
+    const construction = (level) => f.p.getSkillManager().setMaxLevels(core.Skill.CONSTRUCTION, level, false).setCurrentLevels(core.Skill.CONSTRUCTION, level, false);
+    const use = () => { const event = { player: f.p, objectId: locId, handled: false }; interact(event); return event; };
+    const unit = Stash.stashes().get(locId);
+    const ids = unit.step.equipment.map((requirement) => requirement.anyOf[0]);
+    assert.ok(unit.varbit >= 0, `unit ${locId} has its built varbit`);
+    [[I.SAW, 1], [I.HAMMER, 1], [I.PLANK, 2], [I.BRONZE_NAILS, 10]].forEach(([id, amount]) => f.inv.add(new core.Item(id, amount)));
+    construction(11);
+    assert.equal(use().handled, true);
+    core.TaskManager.process();
+    assert.equal(f.messages.at(-1), "You do not have the required construction level in order to build a STASH unit here.");
+    construction(12);
+    const gained = [];
+    t.mock.method(f.p.getSkillManager(), "addExperiences", (_skill, amount) => { gained.push(amount); return f.p.getSkillManager(); });
+    use();
+    core.TaskManager.process();
+    assert.deepEqual(f.p.getAttribute(Stash.BUILT_ATTRIBUTE), [locId]);
+    assert.deepEqual(gained, [150]);
+    assert.equal(f.inv.getAmount(I.PLANK), 0);
+    assert.equal(f.inv.getAmount(I.BRONZE_NAILS), 0);
+    ids.forEach((id, slot) => f.inv.setItem(10 + slot, new core.Item(id, 1)));
+    use();
+    assert.equal(f.messages.at(-1), "You deposit your items into the STASH unit.");
+    assert.deepEqual(f.p.getAttribute(Stash.STORED_ATTRIBUTE)?.[locId], ids);
+    use();
+    assert.equal(f.messages.at(-1), "You withdraw your items from the STASH unit.");
+    for (const id of ids) assert.equal(f.inv.getAmount(id), 1);
+  }
+});

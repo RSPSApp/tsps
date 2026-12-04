@@ -4,6 +4,64 @@ Code: `server/plugins/minigames/ImpetuousImpulses.plugin.js` and its units in
 `server/plugins/minigames/impetuousimpulses/`. Catching implings belongs to the Hunter plugin
 (`skills/hunter/Catching.Hunter.js`).
 
+## Entering from Zanaris
+
+`Entry.ImpetuousImpulses.js`: Enter on the Zanaris crop circle (loc 24991 at 2427,4446), Hunter 17.
+All eight crop-circle uses in the rsprox database (92, 95, 163, 543, 1104, 1749, 1850, 1858) match:
+the player arrives beside the circle and faces it; the next tick they walk onto its centre tile; two
+ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` (1118) and area
+sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
+Puro-Puro (minimap state 2), which tsps does not do yet.
+
+## Magical wheat
+
+`Wheat.ImpetuousImpulses.js`. From rsprox database 1104 and 25 other recordings: on the tick after
+reaching the wheat the player is already two tiles on, with an exact move from where they stood and
+the push's seq, cleared when the move ends.
+
+| push | seq | exact move | XP (toggle on) |
+| --- | --- | --- | --- |
+| fast | `ii_human_walk_thru_wheat_fast` (6593) | 150 cycles | 4 |
+| medium | `ii_human_walk_thru_wheat_mid_speed` (6594) | 210 cycles | 2 |
+| slow | `ii_human_walk_thru_wheat_slowly` (6595) | 270 cycles | 0 |
+
+Counting the tick on reaching the wheat, those are the Wiki's 6, 8 and 10 ticks. The captured XP
+arrives with the push, not at its end. The `..._affinity` seqs (637, 8891, 8892: 60, 120 and 180
+cycles) are the faster pushes after a temporary crop circle (Farmer's Affinity), which is not
+implemented.
+
+## Elnock's conversation and free equipment
+
+`Elnock.ImpetuousImpulses.js`: Talk-to plays his transcript. The butterfly net, seven impling jars
+and impling scroll come from its "Do you have some spare equipment I can use?" option, once per
+account; with under nine free slots he says to clear some space. His later talk offers a lost scroll
+only once the kit has been claimed (rsprox database 1104 goes straight to the menu without either).
+The menus after "Can I catch these
+implings then?" are a dumper correction (osrsreboxed-db) from rsprox database 67 and 1104.
+What follows the jars and thieving-imps answers in the first conversation is not captured; it ends
+there, as the Wiki's later menu does.
+
+## Buying impling jars
+
+`JarSales.ImpetuousImpulses.js`: "Can I buy a few impling jars?" is on both follow-up menus and his
+later one. Jars are 2,000 coins each, up to ten a day (Wiki); the day is the UTC date.
+
+The conversation is the transcript's. The plugin answers its number prompt and conditions, fills in
+its blanks and makes the sale on "Yes", on the tick the next line shows. Asking for more than is left
+plays "That's too many" and asks again.
+
+From rsprox database 1104 (rev 237, ticks 685-699): the count prompt "How many jars would you like to
+purchase? (1 - 10)", the menu title "Purchase 10 impling jars for 20,000 coins?", and with too little
+room the message "You don't have enough inventory space to do that." and no more chat.
+
+As in that capture, the count prompt, the total line and the menu each come a tick after the click or
+number before them. One difference: live leaves the old box up for the tick before the prompt and
+before the menu, while the dialogue runner closes the chatbox for it.
+
+No capture in the RSProx database shows a sale going through, so what he says then, and the lines for
+0, too many, too few coins and a used-up day, are the Wiki's unverified. So are the singular "jar" in
+the total and the menu title, and any sound a sale makes.
+
 ## Equipment storage
 
 `Storage.ImpetuousImpulses.js`: Elnock Inquisitor's Exchange option (op 4) and Quick-withdraw (op 5).
@@ -86,3 +144,40 @@ Ours (not captured): sieve on eight or more paste makes the oil like paste on th
 vial gives the oil the same way (first free slot); the too-few line is shared by every order; a
 missing sieve says "You need a sieve to make anchovy oil." and a missing vial "You need an empty vial
 to make anchovy oil."; the repellent is made the same tick as the click, not the next.
+
+## Imp defenders
+
+`Defenders.ImpetuousImpulses.js`: the imp defenders (npc 5738) free jarred implings.
+
+From rsprox database 100688 (rev 227, Leagues V, ticks 1649-1654), the one theft in the recordings:
+
+| tick | what happens |
+| --- | --- |
+| 1651 | "The imp tried to steal one of your implings, but you stopped him!"; the defender faces the player, seq 6629, area sound 3724 (range 10) |
+| 1652 | "The imp steals one of your imps and sets it free!"; it lets go of the player, seq 6630, spotanim 1136, "Be free!", projectile 1146 to the landing tile, sound 3725, the jar leaves the inventory |
+| 1653 | the freed impling (the overworld npc, here 1637) appears on the defender's tile with seq 6617; map anim 1126, sound 3722 (range 8) and an empty impling jar (despawn 99, public) on the landing tile |
+| 1654 | the defender walks on |
+
+The player stood one tile away, had 62 Thieving and no repellent, and held three gourmet jars; the
+first went. Elnock's warning is already in his transcript (rsprox database 1104, 101492).
+
+From the Wiki (Imp defender, Imp repellent): they try whenever the player is near; the lowest tier
+jarred impling goes first, never a crystal one; Thieving and carried imp repellent lower the chance;
+the freed impling can't be caught by another player; the jar is knocked a few steps away.
+
+The Wiki's Bug note says a defender that has freed one impling never tries again until the server
+restarts, even if it respawns. That is how the live game plays, so it is copied: each of the map's
+defenders gets one theft per server run. Failed tries don't use it up.
+
+Guessed (no capture or Wiki figure; constants at the top of the file):
+
+- A defender works from one tile away.
+- An idle one in range starts trying with 1 in 50 a tick. 100688 and 101492 have one start in 117
+  ticks with a defender beside a player holding jars.
+- It tries at most twice, one tick apart, and then waits 10 ticks before it can start again.
+- The chance a try works runs from 75% at 1 Thieving to 25% at 99 (current level), halved by a
+  carried repellent. The repellent isn't used up.
+- The jar lands one or two clear steps away in a straight line.
+- A freed impling stays for 100 ticks and isn't replaced.
+- Another player trying to catch it reads "You can't catch that impling."
+

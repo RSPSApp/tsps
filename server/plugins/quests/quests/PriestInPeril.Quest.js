@@ -737,7 +737,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     const def = MONK_SPELL_DEFS[name];
     const spell = Object.create(def.base());
     spell.castAnimation = () => new Animation(def.anim);
-    spell.startGraphic = () => new Graphic(def.cast, GraphicHeight.SURGE_CAST);
+    spell.startGraphic = () => new Graphic(def.cast, GraphicHeight.SPELL_CAST);
     spell.endGraphic = () => new Graphic(def.impact, GraphicHeight.SURGE_IMPACT);
     spell.castProjectile = (source, target) => Projectile.createProjectile(source, target, def.projectile, def.launch,
       def.end, 43, 31);

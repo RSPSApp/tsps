@@ -20,14 +20,17 @@ const EXPECTED = [
   [558,3206,3208,1,100],[558,3023,3640,5,100],[558,3224,9910,1,100],[558,3283,3728,6,100],
   [561,3311,3853,3,200],[561,3307,3859,4,200],
   [555,3298,3316,4,100],[555,3028,3637,5,100],[555,2960,3899,5,100],
+  // Body rune tiles with an untyped respawn override, confirmed by captures (#3551); a sixth value is the plane.
+  [559,3021,3637,5,100],[559,3091,3865,15,100],[559,3194,3495,2,100],[559,3223,3583,2,100],
+  [559,3229,3566,2,100],[559,3232,3574,2,100],[559,3290,3191,1,100,1],
 ];
 test("audited ordinary F2P rune spawns use real cache IDs, exact tiles, quantities and timers", () => {
   const runeIds = new Set(EXPECTED.map(row => row[0]));
-  assert.equal(spawns.filter(row => runeIds.has(row.id) && row.members !== true).length, EXPECTED.length, "this audited batch is exactly23 rune spawns");
-  for (const [id,x,y,amount,respawn] of EXPECTED) {
+  assert.equal(spawns.filter(row => runeIds.has(row.id) && row.members !== true).length, EXPECTED.length, "no unaudited F2P rune spawns");
+  for (const [id,x,y,amount,respawn,z = 0] of EXPECTED) {
     assert.match(CacheDefinitions.getItem(id)?.name ?? "", /rune$/);
-    const found = spawns.filter(s => s.id === id && s.location.x === x && s.location.y === y && s.location.z === 0);
-    assert.equal(found.length,1,"exact spawn "+id+"@"+x+","+y+",0");
+    const found = spawns.filter(s => s.id === id && s.location.x === x && s.location.y === y && s.location.z === z);
+    assert.equal(found.length,1,"exact spawn "+id+"@"+x+","+y+","+z);
     assert.equal(found[0].amt,amount);
     assert.equal(found[0].respawn,respawn);
   }

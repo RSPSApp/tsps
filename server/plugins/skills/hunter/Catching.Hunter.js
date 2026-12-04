@@ -6,11 +6,14 @@ const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
 const falcons = new Map();
+const returning = new Map();
 const caught = new Map();
 // Players wearing a falconer's glove, so leaving the falconry grounds is checked for them only.
 const gloved = new Set();
 const pendingLoot = new WeakMap();
 const IMPLING_CATCH_SOUND = 2623;
+// Every net throw at a butterfly or moth plays 2623, hit or miss.
+const NET_THROW_SOUND = 2623;
 // The caught impling plays ii_impling_caught and is removed two ticks after the catch.
 const CAUGHT_TICKS = 2;
 // Outside Puro-Puro implings have no fixed spawns; the previous one-minute return is kept.
@@ -23,13 +26,26 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
 const NO_SPACE_MESSAGE = "You'll need to clear some space in your pack to catch this impling without a jar.";
-// A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051): the grab, the creature's
-// out-of-hands graphic and sound 7870 (45 cycles late) and the spam line on the tick the player
-// reaches it; it is gone a tick later.
+// A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051) or one netted without a jar
+// (capture 1001961, rev 242): the grab or throw, the creature's out-of-hands graphic and sound 7870
+// (45 cycles late) and the spam line on the tick the player reaches it; it is gone a tick later.
 const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
 const RELEASED_TICKS = 1;
+// A missed net throw at a butterfly or moth plays flapping_1 on the throw tick, says nothing and is
+// followed by another try 4 ticks later (rsprox captures 1001961, 1001959, rev 242, as reported in
+// review). No capture has a barehanded miss: ours does the same.
+const MISS_SOUND = 1999;
+const RETRY_TICKS = 4;
+// Live words the sapphire glacialis without "catch and", netted or barehanded (rsprox 95, local
+// 101557, 105662, 106000). A jarred butterfly has its own game message (local 101140); none jars a moth.
+const RELEASE_ONLY = "sapphire glacialis butterfly";
+const JARRED_BUTTERFLY_MESSAGE = "You manage to catch the butterfly and place it in a jar.";
+const JARRED_MOTH_MESSAGE = "You catch the creature in a jar.";
+// Ours: clicking again throws the net no sooner than this after the last throw.
+const NET_THROW_TICKS = 2;
+const lastNetThrow = new WeakMap();
 // The falcon's own graphics (cache gamevals falcon_launch_anim, falcon_travel_anim, falcon_hit_anim) with
 // the numbers rsprox capture 3414 records for the Falconry grounds' falconers: spotanim 918 at height 150
 // on the sender, then falcon_travel_anim 922 starting at client cycle 24 and flying 8 cycles per tile
@@ -47,6 +63,11 @@ const FALCON_START_HEIGHT = 150;
 const FALCON_END_HEIGHT = 5;
 const FALCON_ANGLE = 10;
 const FALCON_PROGRESS = 64;
+// A miss flies at the kebbit's tile and straight back to the glove (rsprox 1001530 and the
+// other falconry captures, rev 242/243): leg 1 150 -> 50 over 8 cycles a tile, leg 2 50 -> 100
+// back over 16 cycles a tile, both on the launch tick, angle 0.
+const FALCON_MISS_HEIGHT = 50;
+const FALCON_MISS_RETURN_HEIGHT = 100;
 
 function gloves(player, id) {
   if (id > 0) gloved.add(player);
@@ -106,7 +127,7 @@ function catchFalcon(player, npc, def) {
   if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
   const reservation = { player };
   H.reserved.set(npc, reservation);
-  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player)) gloves(player, I.FALCONERS_GLOVE_2); };
+  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player) && !returning.has(player)) gloves(player, I.FALCONERS_GLOVE_2); };
   // The farther the kebbit, the longer the falcon flies (Wiki: running up to it shortens the travel). The catch
   // resolves on the last tick that starts before the projectile lands; the hit graphic covers the rest.
   const from = player.getLocation().clone(), to = npc.getLocation().clone();
@@ -114,10 +135,13 @@ function catchFalcon(player, npc, def) {
   const ticks = Math.max(1, Math.floor(arrival / 30));
   const hitDelay = Math.max(0, arrival - ticks * 30);
   const hitTicks = Math.ceil((hitDelay + FALCON_HIT_CYCLES) / 30);
+  // Live rolls the catch on the launch tick and sends the miss's out-and-back pair then (rsprox
+  // 1001530, rev 242), so the outcome is known before the bird is drawn on its way.
+  let hit = false;
   if (!begin(player, ticks, ANIM.FALCON, () => {
     H.reserved.delete(npc);
     if (!hasFalcon(player) || !available(npc) || !nearby(player, npc, 8) || !requireLevel(player, def.level)) { cancel(); return; }
-    if (!chance(player, def)) {
+    if (!hit) {
       cancel(); player.sendMessage("The kebbit evades your falcon."); return;
     }
     const falcon = H.api.spawnNpc({ id: def.falcon, x: npc.getLocation().getX(), y: npc.getLocation().getY(),
@@ -133,13 +157,31 @@ function catchFalcon(player, npc, def) {
     npc.performGraphic(H.core.Graphic.delayed(FALCON_HIT_GRAPHIC, hitDelay));
     hide(npc, 10, hitTicks);
     player.sendMessage("Your falcon catches the kebbit. Retrieve it to collect the catch.");
-  }, cancel)) cancel();
-  else {
-    gloves(player, I.FALCONERS_GLOVE);
-    player.performGraphic(H.core.Graphic.delayed(FALCON_LAUNCH_GRAPHIC, 0, FALCON_START_HEIGHT));
+  }, cancel)) { cancel(); return; }
+  hit = chance(player, def);
+  gloves(player, I.FALCONERS_GLOVE);
+  player.performGraphic(H.core.Graphic.delayed(FALCON_LAUNCH_GRAPHIC, 0, FALCON_START_HEIGHT));
+  if (hit) {
     new H.core.Projectile(from, to, npc, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
       FALCON_START_HEIGHT, FALCON_END_HEIGHT, player.getPrivateArea()).withAngle(FALCON_ANGLE).withProgress(FALCON_PROGRESS).sendProjectile();
+  } else {
+    const returnCycles = missFlight(from, to, player, arrival);
+    returning.set(player, H.tick + Math.ceil(returnCycles / 30));
   }
+}
+
+/**
+ * The falcon's miss: leg 1 to the kebbit's tile and leg 2 back to the glove, both sent on the
+ * launch tick (rsprox 1001530, rev 242). The second leg locks on the player and is twice as slow.
+ */
+function missFlight(from, to, player, arrival) {
+  const area = player.getPrivateArea();
+  const returnCycles = arrival + (arrival - FALCON_LAUNCH_CYCLES) * 2;
+  new H.core.Projectile(from, to, null, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
+    FALCON_START_HEIGHT, FALCON_MISS_HEIGHT, area).withAngle(0).withProgress(FALCON_PROGRESS).sendProjectile();
+  new H.core.Projectile(to, player.getLocation().clone(), player, FALCON_TRAVEL_PROJECTILE, arrival, returnCycles,
+    FALCON_MISS_HEIGHT, FALCON_MISS_RETURN_HEIGHT, area).withAngle(0).withProgress(0).sendProjectile();
+  return returnCycles;
 }
 
 /** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
@@ -197,33 +239,85 @@ function catchNpc({ player, npc, npcId }) {
     player.sendMessage(`You need a Hunter level of at least ${required} to catch this ${name.endsWith(" moth") ? "moth" : "butterfly"}${net ? "" : " barehanded"}.`);
     return true;
   }
-  if (!net) { catchBarehanded(player, npc, npcId, def, name); return true; }
-  const jar = I.BUTTERFLY_JAR;
-  const jarred = player.getInventory().contains(jar);
-  const inputs = jarred ? [[jar, 1]] : [];
-  const outputs = jarred ? [[def.jar, 1]] : [];
-  if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return true; }
-  begin(player, 2, weapon === I.MAGIC_BUTTERFLY_NET ? ANIM.NET : ANIM.BUTTERFLY, () => {
-    if (!available(npc) || !nearby(player, npc) || !requireLevel(player, required)
-      || player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() !== weapon) return;
-    const improved = weapon === I.MAGIC_BUTTERFLY_NET;
-    const curve = improved && def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
-    const catchBonus = improved && (def.handsLow === undefined || def.boost === "restore") ? 20 / 256 : 0;
-    if (!chance(player, curve, catchBonus, required)) {
-      player.sendMessage("The creature slips away."); return;
-    }
-    if (!exchange(player, inputs, outputs)) return;
-    xp(player, def.xp, "butterfly", npcId);
-    if (!jarred) freed(player, def);
-    player.sendMessage(jarred ? "You catch the creature in a jar." : "You catch the creature in your net and release it.");
-  });
+  if (!net) catchBarehanded(player, npc, npcId, def, name);
+  else catchNetted(player, npc, npcId, def, weapon);
   return true;
+}
+
+/**
+ * A net throw resolves on the tick the player reaches the creature, as implings do: animation, outcome
+ * and XP together.
+ */
+function catchNetted(player, npc, npcId, def, weapon) {
+  if (!active(player) || player.busy()) return;
+  const wait = (lastNetThrow.get(player) ?? -Infinity) + NET_THROW_TICKS - H.tick;
+  if (wait > 0) { tryAgain(player, npc, npcId, wait); return; }
+  const I = H.core.ItemIdentifiers;
+  const jarred = player.getInventory().contains(I.BUTTERFLY_JAR);
+  const inputs = jarred ? [[I.BUTTERFLY_JAR, 1]] : [];
+  const outputs = jarred ? [[def.jar, 1]] : [];
+  if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
+  C.cancel(player);
+  player.getSkillManager().stopSkillable();
+  const improved = weapon === I.MAGIC_BUTTERFLY_NET;
+  player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.OLD_NET));
+  player.getPacketSender().sendSound(NET_THROW_SOUND, 1, 0);
+  lastNetThrow.set(player, H.tick);
+  const curve = improved && def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
+  const catchBonus = improved && (def.handsLow === undefined || def.boost === "restore") ? 20 / 256 : 0;
+  if (!chance(player, curve, catchBonus, def.level)) {
+    miss(player, npc, npcId);
+    return;
+  }
+  if (!exchange(player, inputs, outputs)) return;
+  xp(player, def.xp, "butterfly", npcId);
+  if (!jarred) {
+    freed(player, def);
+    releaseCatch(player, npc, def);
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
+  } else {
+    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
+  }
+}
+
+function miss(player, npc, npcId) {
+  player.getPacketSender().sendSound(MISS_SOUND, 1, 0);
+  tryAgain(player, npc, npcId, RETRY_TICKS);
+}
+
+/**
+ * The next try at a butterfly or moth that got away: up to it, wherever it has flown, and Catch again.
+ * A walk or another interaction cancels the wait and a teleport drops the interaction, as for a repeating
+ * pickpocket; it also ends once the creature is gone, the weapon changes or the player is busy or fighting.
+ */
+function tryAgain(player, npc, npcId, ticks) {
+  const slot = H.core.Equipment.WEAPON_SLOT;
+  const weapon = player.getEquipment().get(slot).getId();
+  H.core.TaskManager.submit(new H.core.CountdownTask(player.getIndex(), ticks, () => {
+    if (player.getInteractingMobile() !== npc || !active(player) || player.busy() || !available(npc)
+      || player.getCombat().getTarget() || player.getCombat().getAttacker()
+      || player.getEquipment().get(slot).getId() !== weapon) return;
+    player.getMovementQueue().walkToEntity(npc, () => catchNpc({ player, npc, npcId }));
+  }));
 }
 
 /** "snowy knight butterfly", "moonlight moth": the creature as catch lines name it. */
 function creatureName(def) {
   const name = String(H.core.CacheDefinitions.getNpc(def.npc)?.name ?? "").toLowerCase();
   return name.endsWith(" moth") ? name : `${name} butterfly`;
+}
+
+function releaseMessage(name) {
+  return name === RELEASE_ONLY ? `You release the ${name}.` : `You catch and release the ${name}.`;
+}
+
+/** The creature let go (or netted and released): its out-of-hands graphic and sound, gone a tick later. */
+function releaseCatch(player, npc, def) {
+  const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
+  if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
+  player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
+  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
 }
 
 function catchBarehanded(player, npc, npcId, def, name) {
@@ -233,17 +327,15 @@ function catchBarehanded(player, npc, npcId, def, name) {
   player.performAnimation(new H.core.Animation(ANIM.IMPLING_HANDS));
   const curve = def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
   if (!chance(player, curve, def.handsLow === undefined ? 20 / 256 : 0, def.hands)) {
-    player.sendMessage("The creature slips away."); return;
+    miss(player, npc, npcId);
+    return;
   }
-  const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
-  if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
-  player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
-  player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, `You catch and release the ${name}.`);
+  releaseCatch(player, npc, def);
+  player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(name));
   // `hunter:barehand-caught` { player, name }: "moonlight moth" (a league's "Catch a moonlight moth bare-handed").
   H.api.emitCustomEvent("hunter:barehand-caught", { player, name });
   xp(player, def.handsXp, "butterfly", npcId);
   freed(player, def);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
 }
 
 /** A butterfly let go straight from the hands or net gives its boost (sunlight moths also restore run energy). */
@@ -261,6 +353,10 @@ function freed(player, def) {
  */
 function catchImpling(player, npc, npcId, def) {
   if (!available(npc) || !nearby(player, npc) || !active(player) || player.busy()) return;
+  // Content may refuse the catch (Puro-Puro: an impling an imp defender freed from someone else).
+  const attempt = { player, npc, allow: true };
+  H.api.emitCustomEvent("hunter:impling-catch", attempt);
+  if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
   const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
@@ -455,6 +551,11 @@ function login({ player }) {
 }
 
 function process() {
+  for (const [player, due] of returning) {
+    if (H.tick < due) continue;
+    returning.delete(player);
+    if (hasFalcon(player)) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  }
   for (const state of caught.values()) {
     if (state.appearAt !== undefined && H.tick >= state.appearAt && state.falcon.isRegistered()) {
       state.falcon.setVisible(true);
@@ -472,6 +573,7 @@ function process() {
 }
 
 function cleanup({ player }) {
+  returning.delete(player);
   const state = falcons.get(player);
   if (state) removeFalcon(state);
   if (hasFalcon(player)) gloves(player, -1);

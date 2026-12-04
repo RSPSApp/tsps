@@ -6,6 +6,10 @@
     "part": "TAILFEATHERS",
     "masters": [
       0
+    ],
+    "regions": [
+      "kandarin",
+      "varlamore"
     ]
   },
   {
@@ -15,6 +19,10 @@
     "part": "KEBBITY_TUFT",
     "masters": [
       0
+    ],
+    "regions": [
+      "kandarin",
+      "varlamore"
     ]
   },
   {
@@ -24,6 +32,11 @@
     "part": "BLUE_BUTTERFLY_WING",
     "masters": [
       0
+    ],
+    "regions": [
+      "fremennik",
+      "kourend",
+      "varlamore"
     ]
   },
   {
@@ -34,6 +47,9 @@
     "masters": [
       0,
       1
+    ],
+    "regions": [
+      "morytania"
     ]
   },
   {
@@ -44,6 +60,9 @@
     "masters": [
       0,
       2
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -53,6 +72,9 @@
     "part": "KEBBITY_TUFT",
     "masters": [
       0
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -63,6 +85,12 @@
     "masters": [
       0,
       2
+    ],
+    "regions": [
+      "fremennik",
+      "kandarin",
+      "kourend",
+      "varlamore"
     ]
   },
   {
@@ -72,6 +100,9 @@
     "part": "KEBBITY_TUFT",
     "masters": [
       0
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -82,6 +113,9 @@
     "masters": [
       0,
       2
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -92,6 +126,9 @@
     "masters": [
       0,
       1
+    ],
+    "regions": [
+      "karamja"
     ]
   },
   {
@@ -103,6 +140,9 @@
       0,
       1,
       2
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -113,6 +153,11 @@
     "masters": [
       0,
       1
+    ],
+    "regions": [
+      "kandarin",
+      "kourend",
+      "varlamore"
     ]
   },
   {
@@ -125,6 +170,9 @@
       1,
       2,
       3
+    ],
+    "regions": [
+      "kharidian_desert"
     ]
   },
   {
@@ -135,6 +183,9 @@
     "masters": [
       0,
       1
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -148,6 +199,9 @@
       2,
       3,
       4
+    ],
+    "regions": [
+      "fremennik"
     ]
   },
   {
@@ -160,6 +214,11 @@
       1,
       3,
       4
+    ],
+    "regions": [
+      "kandarin",
+      "kourend",
+      "misthalin"
     ]
   },
   {
@@ -172,6 +231,9 @@
       2,
       3,
       4
+    ],
+    "regions": [
+      "fremennik"
     ]
   },
   {
@@ -184,6 +246,9 @@
       1,
       3,
       4
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -195,6 +260,9 @@
       0,
       1,
       2
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -208,6 +276,9 @@
       3,
       4,
       5
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -222,6 +293,11 @@
       3,
       4,
       5
+    ],
+    "regions": [
+      "kandarin",
+      "tirannwn",
+      "varlamore"
     ]
   },
   {
@@ -234,6 +310,9 @@
       3,
       4,
       5
+    ],
+    "regions": [
+      "kandarin"
     ]
   },
   {
@@ -246,6 +325,9 @@
       3,
       4,
       5
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -257,6 +339,9 @@
       0,
       1,
       4
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -268,6 +353,9 @@
       0,
       3,
       5
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -279,6 +367,9 @@
       0,
       4,
       5
+    ],
+    "regions": [
+      "misthalin"
     ]
   },
   {
@@ -290,6 +381,9 @@
       0,
       3,
       5
+    ],
+    "regions": [
+      "varlamore"
     ]
   },
   {
@@ -300,6 +394,9 @@
     "masters": [
       0,
       5
+    ],
+    "regions": [
+      "varlamore"
     ]
   }
 ]

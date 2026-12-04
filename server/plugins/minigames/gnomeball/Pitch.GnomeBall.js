@@ -284,6 +284,8 @@ function later(ticks, action) {
 
 /** Animation, sound, and a ball flying at a goal or winger. Returns its travel ticks. */
 function throwBall(player, goal, target = null) {
+  // `gnomeball:thrown` { player }: a ball thrown, at the goal or to a winger (Grid Master's tile).
+  api.emitCustomEvent("gnomeball:thrown", { player });
   const from = player.getLocation();
   const flight = BALL_THROW_RELEASE_CYCLES + 5 * Math.max(1, from.getDistance(goal));
   player.performAnimation(new core.Animation(PLAYER.THROW));

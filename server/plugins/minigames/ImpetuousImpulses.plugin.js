@@ -2,32 +2,36 @@
 
 /**
  * Impetuous Impulses: Puro-Puro, reached through the Zanaris crop circle (Hunter 17, not
- * boostable), Elnock's equipment gift and jar exchanges, and the magical wheat push.
+ * boostable), Elnock's equipment gift, jar sales and jar exchanges, and the magical wheat push.
  * Catching implings is already the Hunter plugin's (skills/hunter/Catching.Hunter.js); this
- * plugin adds the entry gate, the exit portal, Elnock, the wheat and the roaming spawns. Each unit lives in
- * ./impetuousimpulses/.
+ * plugin adds the entry gate, the exit portal, Elnock, the wheat, the roaming spawns and the imp
+ * defenders. Each unit lives in ./impetuousimpulses/.
  */
 const Entry = require("./impetuousimpulses/Entry.ImpetuousImpulses");
 const Elnock = require("./impetuousimpulses/Elnock.ImpetuousImpulses");
 const Wheat = require("./impetuousimpulses/Wheat.ImpetuousImpulses");
 const Roaming = require("./impetuousimpulses/Roaming.ImpetuousImpulses");
+const Defenders = require("./impetuousimpulses/Defenders.ImpetuousImpulses");
 const JarGenerator = require("./impetuousimpulses/JarGenerator.ImpetuousImpulses");
 const Area = require("./impetuousimpulses/Area.ImpetuousImpulses");
 const Supplies = require("./impetuousimpulses/Supplies.ImpetuousImpulses");
 const Storage = require("./impetuousimpulses/Storage.ImpetuousImpulses");
+const JarSales = require("./impetuousimpulses/JarSales.ImpetuousImpulses");
 
 module.exports = {
   name: "ImpetuousImpulses",
-  description: "Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment and jar exchanges, his equipment storage, the magical wheat and roaming spawns.",
+  description: "Adds Puro-Puro: the Zanaris crop circle entry, the exit portal, Elnock's equipment, jar sales and jar exchanges, his equipment storage, the magical wheat, roaming spawns and imp defenders freeing jarred implings.",
   members: true,
   _test: {
     init(api) {
       Entry.init(api);
       Elnock.init(api);
       Storage.init(api);
+      JarSales.init(api);
       Wheat.init(api);
       Area.init(api);
       Roaming.init(api);
+      Defenders.init(api);
     },
     enterCropCircle: Entry.enterCropCircle,
     fieldOf: Entry.fieldOf,
@@ -39,12 +43,12 @@ module.exports = {
     trade: Elnock.trade,
     elnock: Elnock._test,
     storage: Storage._test,
+    jarSales: JarSales._test,
     GIFT_ATTRIBUTE: Elnock.GIFT_ATTRIBUTE,
     fastChance: Wheat.fastChance,
     mediumChance: Wheat.mediumChance,
     rollTier: Wheat.rollTier,
     pushThrough: Wheat.pushThrough,
-    process: Wheat.process,
     cancel: Wheat.cancel,
     TIERS: Wheat.TIERS,
     pushes: Wheat.pushes,
@@ -52,15 +56,18 @@ module.exports = {
     setXpEnabled: Wheat.setXpEnabled,
     WHEAT_XP_ATTRIBUTE: Wheat.WHEAT_XP_ATTRIBUTE,
     roaming: Roaming,
+    defenders: Defenders,
   },
   register(api) {
     Entry(api);
     Elnock(api);
     Storage(api);
+    JarSales(api);
     Supplies(api);
     JarGenerator(api);
     Wheat(api);
     Roaming(api);
+    Defenders(api);
     Area(api);
   },
 };

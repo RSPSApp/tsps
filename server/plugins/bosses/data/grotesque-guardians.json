@@ -51,7 +51,11 @@
       "stoneBall": "gargboss_stun_ranged_projectile",
       "explosion": "gargboss_exploding_projectile",
       "falling": "gg_falling_projectile",
-      "debris": "gargboss_debris_shadow_90",
+      "shadow180": "gargboss_debris_shadow_180",
+      "shadow210": "gargboss_debris_shadow_210",
+      "shadow240": "gargboss_debris_shadow_240",
+      "shadow270": "gargboss_debris_shadow_270",
+      "stunned": "stunned_thieving",
       "lightning": "gg_dawn_lightning_fast",
       "enragedLightning": "gg_dusk_lightning_enraged",
       "sphere": "gargboss_healing_sphere_small",
@@ -66,7 +70,14 @@
     "arrive": [1697, 4567],
     "dusk": [1689, 4573],
     "dawn": [1701, 4573],
+    "_dawnPerch": "rsprox 2205 and 2207: where Dawn takes off from at half health and comes back down.",
+    "dawnPerch": [1699, 4573],
     "outside": [3426, 3541, 2]
+  },
+  "_dawnFlight": "rsprox 1754, 1863, 2189-2228 (12 captures): Dawn takes her flying form, plays gg_dawn_fly_up 3 ticks later and is gone 2 ticks after that.",
+  "dawnFlight": {
+    "upAfter": 3,
+    "goneAfter": 5
   },
   "_travel": "rsprox: the passageway up moves the player 5 ticks after the click, the escape down 3; a fade around each.",
   "travel": {
@@ -109,12 +120,28 @@
       "warnTicks": 2
     }
   },
+  "_rockfall": "Wiki (Grotesque Guardians/Strategies): 9 or 10 rocks a fall, 3x3, up to 22, a direct hit knocks out for 10 ticks. The recordings disagree on the count (mostly 11); the Wiki's is used. The rest is rsprox 1754, 1863 and 2189-2228: the first fall 16 ticks after Dawn takes off, then every 15 to 30; 3 rocks within 3 tiles of the player (none aimed at their tile), the others anywhere on the roof; each falls from 200 to 2 as a projectile starting 90 to 106 cycles on and landing 6 to 9 ticks later, over a shadow and with sound 1021; the knockout shows stunned_thieving at 124 with the block animation and sound 2727.",
   "rockfall": {
-    "rocks": 9,
     "max": 22,
     "stunTicks": 10,
-    "warnTicks": 3,
-    "every": 6
+    "stunHeight": 124,
+    "stunSound": 2727,
+    "firstAfter": 16,
+    "every": [15, 30],
+    "rocks": [9, 10],
+    "aimed": 3,
+    "aimedRange": 3,
+    "startCycles": [90, 106],
+    "startHeight": 200,
+    "endHeight": 2,
+    "sound": 1021,
+    "soundRadius": 4,
+    "speeds": [
+      { "ticks": 6, "endCycles": 185, "shadow": "shadow180", "soundDelay": 170 },
+      { "ticks": 7, "endCycles": 215, "shadow": "shadow210", "soundDelay": 200 },
+      { "ticks": 8, "endCycles": 245, "shadow": "shadow240", "soundDelay": 230 },
+      { "ticks": 9, "endCycles": 275, "shadow": "shadow270", "soundDelay": 255 }
+    ]
   },
   "lightning": {
     "min": 5,
@@ -709,6 +736,199 @@
     "closeOneMinute": "<col=ff0000>The instance will close automatically in 1 minute.",
     "closeThirtySeconds": "<col=ff0000>The instance will close automatically in 30 seconds.",
     "closed": "The instance has closed.",
+    "durationBest": "Fight duration: <col=ff0000>{time}</col> (new personal best)",
+    "echoFailed": "The Echo encounter could not be started.",
+    "echoSlayerLevel": "You need a Slayer level of {level} to fight the Echo of the Grotesque Guardians.",
     "_unverified": "locked has no capture behind it (the recordings use the key on the entrance); stoned is put on Dawn's stone ball, the recordings giving the line but not its attack"
+  },
+  "_echo": "Leagues VI Echo Grotesque Guardians (Wiki: Grotesque Guardians (Echo), Dusk (Echo), Dawn (Echo), Definitely Not Dusk; facts and recordings in docs/echo-grotesque-guardians.md). Damage is the Wiki's; ids, tiles and ticks are the recordings'. Keys ending _ours mark values neither gives.",
+  "echo": {
+    "slayerLevel": 75,
+    "names": {
+      "npcs": {
+        "dusk": "gargboss_dusk_phase4",
+        "dawnSpawn": "gargboss_dawn_spawn",
+        "dawn": "gargboss_dawn_phase1",
+        "dawnDying": "gargboss_dawn_phase3",
+        "dawnDeath": "gargboss_dawn_death",
+        "dndSpawn": "gargboss_dusk_spawn",
+        "dnd": "gargboss_dusk_phase2_attacking",
+        "duskDeath": "gargboss_dusk_death"
+      },
+      "locs": {
+        "fire": "echo_gargboss_fire",
+        "bell": "slayer_roof_bell_noop"
+      },
+      "seqs": {
+        "slash": "gg_dusk_enrage_attack_slash",
+        "ranged": "gg_dusk_enrage_attack_ranged",
+        "special": "gg_dusk_enrage_attack_special",
+        "dawnSpawn": "gg_dawn_spawn",
+        "dawnFly": "gg_dawn_spawn_fly",
+        "dawnStun": "gg_dawn_attack_stun",
+        "dawnKick": "gg_dawn_attack_slash",
+        "dawnDeath": "gg_dawn_death",
+        "dawnSmash": "gg_dawn_death_smash",
+        "dndSpawn": "gg_dusk_spawn",
+        "dndJump": "gg_dusk_spawn_jump",
+        "dndDebris": "gg_dusk_attack_forcefield",
+        "duskDeath": "gg_dusk_death",
+        "duskSmash": "gg_dusk_death_smash",
+        "fireEnd": "gg_projectile_lightning_enraged_end",
+        "flyback": "human_troll_flyback",
+        "bell": "gg_bell_swinging"
+      },
+      "spotanims": {
+        "cone": "leagues_6_gg_dawn_lightning_fast",
+        "line": "leagues_6_gg_dusk_lightning_enraged_start",
+        "orb": "leagues_6_gargboss_standard_ranged_projectile",
+        "blast": "leagues_6_gargboss_stun_ranged_projectile",
+        "blastImpact": "windwave_impact",
+        "stoned": "gargoyle_stoning_impact",
+        "shadow90": "gargboss_debris_shadow_90",
+        "shadow120": "gargboss_debris_shadow_120",
+        "shadow150": "gargboss_debris_shadow_150"
+      }
+    },
+    "_arena": "Recorded: Dawn and Definitely Not Dusk step onto their perches a tile a tick as teleports without the jump flag (a glide). Dusk (Echo) waits on the roof's middle facing south and jumps 3 tiles south when phase 2 begins; Dawn lands on her perch from 4 tiles east, Definitely Not Dusk on his from 4 tiles west; the bell is its no-op form for the whole visit.",
+    "arena": {
+      "dusk": [1694, 4575],
+      "duskFaceAngle": 2033,
+      "duskPhase2": [1694, 4572],
+      "dawnSpawn": [1705, 4573],
+      "dawnFaceAngle": 469,
+      "dawnSpawnFace": "WEST",
+      "dndSpawn": [1685, 4573],
+      "dndFaceAngle": 1593,
+      "dndSpawnFace": "EAST",
+      "perchSteps": 4,
+      "bell": [1695, 4583],
+      "bellShape": 10,
+      "bellRotation": 3,
+      "flungTo": [1696, 4582]
+    },
+    "travel": {
+      "moveTicks": 4,
+      "closeFadeTicks": 2
+    },
+    "_phases": "The Wiki gives 90%, 60% and 30%. Recorded (19 kills): Dawn appears on the hit that takes Dusk below 90% (14; the next hit in 5), Definitely Not Dusk on the hit that takes him below about 65% (16; his bar at 36-39 of 60), and phase 2 begins on the hit that takes him below a third (19 of 19, the first hitsplat of the tick; his bar at 20-23 of 60). The Wiki's are used (docs/echo-grotesque-guardians.md, Recorded difference).",
+    "phases": {
+      "dawnBelow": 0.9,
+      "dndBelow": 0.6,
+      "phase2Below": 0.3
+    },
+    "dusk": {
+      "_attacks": "Recorded: his first attack 6 ticks after the player arrives, then one every 6; the cone when the player was beside one of his sides on the tick before, the orbs otherwise (diagonal or 2+ tiles away), in every recorded attack.",
+      "firstAttackTicks": 6,
+      "attackTicks": 6,
+      "_afterPhase2Ticks": "recorded: his first attack after the leap 9-14 ticks on, 11 in 8 of 19",
+      "afterPhase2Ticks": 11,
+      "seqDelay": 15,
+      "cone": {
+        "_note": "Wiki: 25-32, not reduced by prayer. Recorded: beside a side, a row of 3 then a row of 5 centred on the player; beside a corner tile, a fan of 2, 3 and 4 tiles out from that corner. The rows light 10 cycles apart; a player still on one the tick after the attack is hit the tick after that (59 of 61).",
+        "min": 25,
+        "max": 32,
+        "rowDelay": 10,
+        "_phase2": "Wiki: from phase 2 the cone \"hits three times per attack\", 25-34 each (its infobox keeps 32). The three land together, on the cone's hit tick: the Wiki gives no spacing. Recorded: one 25-32 hit (Recorded difference in the docs page).",
+        "phase2": { "hits": 3, "max": 34 },
+        "sounds": [
+          [428, 15],
+          [1471, 15]
+        ]
+      },
+      "orbs": {
+        "_note": "Wiki: two orbs of up to 21, up to 12 with Protect from Missiles; the first hits its maximum whenever it hits. Recorded: launched 30 and 60 cycles on.",
+        "max": 21,
+        "protectedMax": 12,
+        "starts": [30, 60],
+        "flightBase": 10,
+        "flightPerTile": 5,
+        "startHeight": 200,
+        "endHeight": 124,
+        "_flight_ours": "flight = 10 + 5 a tile, fitted to the recorded 15-50 cycles"
+      },
+      "line": {
+        "_note": "Phase 2: every attack also sends echoing flames from his middle toward the player, 8 steps, 10 cycles a step: every tile within `width` of the ray from his middle tile nearest the player, timed by its Chebyshev distance from that tile (65 of 101 recorded lines exactly; diagonals 2-3 wide). A fire loc rises on each tile 1 + delay/30 ticks on and goes 15 ticks after it rose, its end animation the tick before (1042 of 1042). A player still on the line the tick after is hit the tick after that, in the cone or not. Wiki (Dusk (Echo)'s infobox): flame wall 20 x 4, so four hits of up to 20. Recorded: two hits of 15-20 (Recorded difference in the docs page); the minimum, which the Wiki does not give, is the recorded one.",
+        "length": 8,
+        "width": 0.71,
+        "stepDelay": 10,
+        "fireTicks": 15,
+        "hits": 4,
+        "min": 15,
+        "max": 20,
+        "_min_ours": "the recorded minimum",
+        "sound": 1471,
+        "soundStep": 5,
+        "soundRange": 10,
+        "fireShape": 10,
+        "fireRotation": 0
+      },
+      "phase2": {
+        "seqCycles": 90,
+        "flungCycles": 81,
+        "flungTicks": 3,
+        "flungSay": "Arghhh!",
+        "flungSounds": [
+          [3201, 0],
+          [3879, 81]
+        ],
+        "bellAfterTicks": 2
+      }
+    },
+    "_trample": "Wiki: up to 32 under Dusk (Echo). Recorded: 'You get trampled under Dusk's massive body.' in both phases.",
+    "trample": {
+      "min": 20,
+      "max": 32,
+      "every": 4,
+      "_ours": "the minimum and how often (the normal fight's cadence)"
+    },
+    "dawn": {
+      "_note": "Wiki: three stone blasts every 12 ticks (every 6 from phase 2), two round the player and one on their tile, up to 12 each (1 with Protect from Missiles), frozen 4 ticks; a kick of up to 14 when the player stands beside her. Recorded: she can be attacked 8 ticks after she appears and attacks 8 ticks after that; each blast flies about 35 + 10 cycles a tile, its shadow the shortest of 90/120/150 cycles that lasts until it lands.",
+      "flyAfterTicks": 4,
+      "activeTicks": 8,
+      "firstAttackTicks": 8,
+      "phase1Ticks": 12,
+      "phase2Ticks": 6,
+      "blasts": 3,
+      "blastRange": 2,
+      "max": 12,
+      "protectedMax": 1,
+      "freezeTicks": 4,
+      "kickMax": 14,
+      "launch": 30,
+      "flightBase": 35,
+      "flightPerTile": 10,
+      "startHeight": 200,
+      "endHeight": 124,
+      "impactHeight": 124,
+      "sound": 9959,
+      "soundRange": 10,
+      "shadows": [
+        [90, "shadow90"],
+        [120, "shadow120"],
+        [150, "shadow150"]
+      ]
+    },
+    "dnd": {
+      "_note": "Wiki: debris every 12 ticks (every 6 from phase 2), each rock on one tile, 10-17 and a 12-tick stun on a hit. Recorded: he can be attacked 8 ticks after he appears and drops 9-11 rocks (8 in 5 of 160 volleys) 4 ticks after that, each falling as the normal fight's rockfall does; a rock hits the player who stood on its tile at the end of the tick before it lands (every recorded hit; none for a step onto it on the landing tick).",
+      "jumpAfterTicks": 4,
+      "activeTicks": 8,
+      "firstAttackTicks": 4,
+      "phase1Ticks": 12,
+      "phase2Ticks": 6,
+      "rocks": [9, 11],
+      "min": 10,
+      "max": 17,
+      "stunTicks": 12
+    },
+    "_death": "Recorded: Dusk's death takes Dawn and Definitely Not Dusk with him a tick later (17 of 19): Definitely Not Dusk's smash at 1, Dawn's death at 1 and smash at 2, his own smash at 3; Definitely Not Dusk gone at 5, Dawn at 6, Dusk at 7, when the kill count, the time, the statues and the loot (on his middle tile) come. Fight duration is sent the tick he dies. Ours: Dawn or Definitely Not Dusk killed first plays the same death at once (no recording kills either first).",
+    "death": {
+      "duskSmashTicks": 3,
+      "duskGoneTicks": 7,
+      "othersAfterTicks": 1,
+      "dawnSmashAfter": 1,
+      "dawnGoneAfter": 5,
+      "dndGoneAfter": 4
+    }
   }
 }

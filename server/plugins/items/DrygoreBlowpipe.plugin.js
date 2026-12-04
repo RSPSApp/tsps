@@ -97,6 +97,7 @@ function initialize(api) {
 
 module.exports = {
   name: "DrygoreBlowpipe",
+  description: "The Drygore blowpipe: its attack, and in Leagues VI its double accuracy roll and burn.",
   members: true,
   register(api) {
     initialize(api);

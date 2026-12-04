@@ -21,6 +21,7 @@ const { World } = require("../dist/game/World");
 const { Item } = require("../dist/game/model/Item");
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const ItemDefinitionLoader = require("../plugins/items/ItemDefinitionLoader.plugin");
 const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
 
 // The revenant table roll is stubbed before the loot modules take their own reference to it.
@@ -71,6 +72,8 @@ const api = new Proxy({
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  // Player-trade policy stays closed until the item loader has run, and the drop lifetime asks it.
+  ItemDefinitionLoader.register({ log() {}, registerContentEndpoint() {}, onPlayerLogin() {} });
   core = PluginManager.getCoreApi();
   const own = new Map();
   NpcDrops.register(new Proxy({

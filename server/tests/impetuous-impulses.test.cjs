@@ -53,7 +53,24 @@ function player({ hunter = 17, boost = 0, strength = 1, items = {} } = {}) {
     getLocation: () => p.location,
     moveTo: (destination) => { p.moved.push(destination); p.location = destination; },
     setLocation: (destination) => { p.location = destination; },
-    performAnimation() {},
+    animations: [], graphics: [], steps: [], blocked: false,
+    performAnimation: (animation) => p.animations.push(animation.getId()),
+    performGraphic: (graphic) => p.graphics.push(graphic.getId()),
+    setPositionToFace: (location) => { p.faced = location; },
+    getHitpoints: () => 99,
+    isRegistered: () => true,
+    getForceMovement: () => p.slide ?? null,
+    setForceMovement: (slide) => { p.slide = slide; if (slide) p.slides.push(slide); },
+    slides: [],
+    getMovementQueue: () => {
+      const queue = {
+        isMovementBlocked: () => p.blocked,
+        setBlockMovement: (blocked) => { p.blocked = blocked; return queue; },
+        reset: () => queue,
+        stepWhileHeld: (dx, dy) => { p.steps.push([dx, dy]); p.location = p.location.transform(dx, dy); return true; },
+      };
+      return queue;
+    },
     varbits: new Map(),
     packets: [],
     getPacketSender() {
@@ -70,18 +87,88 @@ function player({ hunter = 17, boost = 0, strength = 1, items = {} } = {}) {
   return p;
 }
 
-test("Hunter 17 gates the crop circle and cannot be boosted into it", () => {
+/** Collects the tasks a test submits, so it can tick them itself. */
+function captureTasks(t) {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  return tasks;
+}
+
+const WHEAT_SEQUENCES = {
+  ii_human_walk_thru_wheat_fast: 6593, ii_human_walk_thru_wheat_mid_speed: 6594, ii_human_walk_thru_wheat_slowly: 6595,
+};
+/** Ticks a push's task until it lets the player go; returns how many ticks that took. */
+function runPush(task, p) {
+  let ticks = 0;
+  while (plugin._test.pushes.has(p) && ticks < 50) { task.execute(); ticks++; }
+  return ticks;
+}
+/** Mocks the tasks and sequence names once for a test; the returned push gives the task holding its player. */
+function pusher(t) {
+  const tasks = captureTasks(t);
+  t.mock.method(core.CacheDefinitions, "getSeqId", (name) => WHEAT_SEQUENCES[name] ?? null);
+  return (p, random) => {
+    assert.equal(plugin._test.pushThrough({ player: p, object: WHEAT, random }), true);
+    return tasks.at(-1);
+  };
+}
+
+test("Hunter 17 gates the crop circle and cannot be boosted into it", (t) => {
+  captureTasks(t);
   const weak = player({ hunter: 16, boost: 5 });
   assert.equal(plugin._test.enterCropCircle({ player: weak, object: { getLocation: () => FIELD } }), true);
   assert.match(weak.messages.at(-1), /Hunter level of 17/);
   assert.equal(weak.getAttribute(plugin._test.ENTRY_ATTRIBUTE), undefined);
 
   const strong = player();
-  assert.equal(plugin._test.enterCropCircle({ player: strong, object: { getLocation: () => FIELD } }), false);
+  assert.equal(plugin._test.enterCropCircle({ player: strong, object: { getLocation: () => FIELD.clone() } }), true);
   assert.deepEqual(strong.getAttribute(plugin._test.ENTRY_ATTRIBUTE), [2427, 4446, 0]);
 });
 
-test("the exit portal returns to the remembered field; otherwise the Zanaris one", () => {
+test("entering walks onto the circle, draws the player up and lands them in Puro-Puro", (t) => {
+  const tasks = captureTasks(t);
+  t.mock.method(core.CacheDefinitions, "getSeqId", (name) => (name === "ii_human_teleport" ? 6601 : null));
+  t.mock.method(core.CacheDefinitions, "getSpotanimId", (name) => (name === "ii_portal_spotanim" ? 1118 : null));
+  const sounds = [];
+  t.mock.method(core.Sounds, "playAreaSound", (sound) => sounds.push(sound));
+  const p = player();
+  p.location = new Location(2426, 4446, 0);
+  plugin._test.enterCropCircle({ player: p, object: { getLocation: () => FIELD.clone() } });
+  assert.equal(p.blocked, true);
+  assert.deepEqual(p.faced, FIELD);
+
+  const [task] = tasks;
+  const seen = [];
+  for (let tick = 1; tick <= 12; tick++) {
+    const before = [p.steps.length, p.animations.length, p.moved.length, sounds.length];
+    task.execute();
+    if (sounds.length > before[3]) seen.push([tick, "sound"]);
+    if (p.steps.length > before[0]) seen.push([tick, "step"]);
+    if (p.animations.length > before[1]) seen.push([tick, "portal"]);
+    if (p.moved.length > before[2]) seen.push([tick, "arrive"]);
+  }
+  // rsprox database 1104 and seven more: the step, the portal two ticks later, the landing eleven after it.
+  assert.deepEqual(seen, [[1, "step"], [3, "sound"], [3, "portal"], [12, "arrive"]]);
+  assert.deepEqual(sounds, [{ soundId: 3727, x: 2427, y: 4446, level: 0, radius: 10 }]);
+  assert.deepEqual(p.steps, [[1, 0]]);
+  assert.deepEqual([p.animations, p.graphics], [[6601], [1118]]);
+  assert.deepEqual([p.moved[0].getX(), p.moved[0].getY(), p.moved[0].getZ()], [2591, 4319, 0]);
+  assert.equal(p.blocked, false);
+});
+
+test("being moved away cancels the entry and frees the player", (t) => {
+  const tasks = captureTasks(t);
+  const p = player();
+  p.location = new Location(2426, 4446, 0);
+  plugin._test.enterCropCircle({ player: p, object: { getLocation: () => FIELD.clone() } });
+  p.location = new Location(3222, 3218, 0);
+  tasks[0].execute();
+  assert.equal(p.blocked, false);
+  assert.deepEqual([p.steps, p.moved], [[], []]);
+});
+
+test("the exit portal returns to the remembered field; otherwise the Zanaris one", (t) => {
+  captureTasks(t);
   const defaulted = player();
   plugin._test.moveToField(defaulted);
   assert.deepEqual([defaulted.moved[0].getX(), defaulted.moved[0].getY(), defaulted.moved[0].getZ()], [2427, 4446, 0]);
@@ -106,61 +193,70 @@ test("wheat chances interpolate and fast is rolled before medium", () => {
   assert.equal(plugin._test.rollTier(50, sequence(0.9, 0.9)), plugin._test.TIERS[2]);
 });
 
-test("a push waits its tier's ticks, moves two tiles and awards no XP", () => {
-  const p = player({ strength: 1 });
-  assert.equal(plugin._test.pushThrough({ player: p, object: WHEAT, random: () => 0.99 }), true);
-  assert.match(p.messages.at(-1), /hard work/);
-  assert.equal(plugin._test.pushes.get(p).ticks, 10);
+test("a push lands two tiles on at once and slides there for the tier's ticks", (t) => {
+  // rsprox database 1104 and 25 more: 6593 over 150 client cycles, 6594 over 210, 6595 over 270.
+  const startPush = pusher(t);
+  // Slow can't be rolled at 99: the medium roll is certain there.
+  const tiers = [[99, sequence(0, 0), 6593, 5, /most efficient/], [99, sequence(0.99, 0), 6594, 7, /wheat\.$/],
+    [1, sequence(0.99, 0.99), 6595, 9, /hard work/]];
+  for (const [strength, random, animation, ticks, message] of tiers) {
+    const p = player({ strength });
+    p.location = new Location(2565, 4300, 0);
+    const task = startPush(p, random);
+    assert.match(p.messages.at(-1), message);
+    assert.deepEqual([p.location.getX(), p.location.getY(), p.location.getZ()], [2567, 4300, 0], "moved as the push starts");
+    assert.deepEqual(p.animations, [animation]);
+    const [slide] = p.slides;
+    assert.deepEqual([slide.getStart().getX(), slide.getEnd().getX(), slide.getEnd().getY()], [2565, 2, 0]);
+    assert.deepEqual([slide.getSpeed(), slide.getReverseSpeed(), slide.getDirection()], [0, ticks * 30, 1], "east");
+    assert.equal(p.blocked, true);
+    assert.equal(plugin._test.pushThrough({ player: p, object: WHEAT, random: () => 0 }), true);
+    assert.equal(p.slides.length, 1, "a second click mid-push does nothing");
 
-  for (let i = 0; i < 9; i++) plugin._test.process(p);
-  assert.equal(p.moved.length, 0);
-  plugin._test.process(p);
-  assert.equal(p.moved.length, 1);
-  assert.deepEqual([p.moved[0].getX(), p.moved[0].getY(), p.moved[0].getZ()], [2567, 4300, 0]);
-  assert.equal(p.xp, 0);
+    assert.equal(runPush(task, p), ticks);
+    assert.deepEqual(p.animations, [animation, -1], "the animation is cleared when the slide ends");
+    assert.equal(p.blocked, false);
+    assert.equal(p.getForceMovement(), null);
+    assert.equal(plugin._test.pushes.has(p), false);
+    assert.equal(p.xp, 0);
+  }
 });
 
-test("leaving or moving cancels a pending push", () => {
+test("leaving Puro-Puro or being moved mid-push frees the player", (t) => {
+  const startPush = pusher(t);
   const leaving = player();
-  plugin._test.pushThrough({ player: leaving, object: WHEAT, random: () => 0.99 });
+  startPush(leaving, () => 0.99);
   plugin._test.cancel(leaving);
-  plugin._test.process(leaving);
-  assert.equal(leaving.moved.length, 0);
+  assert.equal(leaving.blocked, false);
+  assert.equal(plugin._test.pushes.has(leaving), false);
 
-  const walking = player();
-  plugin._test.pushThrough({ player: walking, object: WHEAT, random: () => 0.99 });
-  walking.location = new Location(2565, 4301, 0);
-  plugin._test.process(walking);
-  assert.equal(plugin._test.pushes.has(walking), false);
-  assert.equal(walking.moved.length, 0);
+  const teleported = player();
+  const task = startPush(teleported, () => 0.99);
+  teleported.location = new Location(3222, 3218, 0);
+  assert.equal(runPush(task, teleported), 1);
+  assert.equal(teleported.blocked, false);
+  assert.equal(teleported.animations.length, 1, "the teleport's own animation is left alone");
 });
 
-test("Elnock's toggle awards the tier's Strength XP once on, and nothing while off", () => {
+test("Elnock's toggle awards the tier's Strength XP once on, and nothing while off", (t) => {
+  const startPush = pusher(t);
   // Opted out by default since 1 March 2023: a fast push still moves the player, it just pays nothing.
   const off = player({ strength: 99 });
   assert.equal(plugin._test.xpEnabled(off), false);
-  plugin._test.pushThrough({ player: off, object: WHEAT, random: sequence(0, 0) });
-  for (let i = 0; i < 6; i++) plugin._test.process(off);
-  assert.equal(off.moved.length, 1, "the push still completes with XP off");
+  startPush(off, sequence(0, 0));
+  assert.equal(off.moved.length, 1, "the push still happens with XP off");
   assert.equal(off.xp, 0, "off by default, as since 1 March 2023");
+  plugin._test.cancel(off);
 
-  const fast = player({ strength: 99 });
-  plugin._test.setXpEnabled(fast, true);
-  plugin._test.pushThrough({ player: fast, object: WHEAT, random: sequence(0, 0) });
-  for (let i = 0; i < 6; i++) plugin._test.process(fast);
-  assert.equal(fast.xp, 4, "a fast push is 4 XP");
-
-  const medium = player({ strength: 99 });
-  plugin._test.setXpEnabled(medium, true);
-  plugin._test.pushThrough({ player: medium, object: WHEAT, random: sequence(0.99, 0) });
-  for (let i = 0; i < 8; i++) plugin._test.process(medium);
-  assert.equal(medium.xp, 2, "a medium push is 2 XP");
-
-  const slow = player({ strength: 1 });
-  plugin._test.setXpEnabled(slow, true);
-  plugin._test.pushThrough({ player: slow, object: WHEAT, random: sequence(0.99, 0.99) });
-  for (let i = 0; i < 10; i++) plugin._test.process(slow);
-  assert.equal(slow.xp, 0, "a slow push is worth nothing either way");
+  for (const [strength, random, xp, label] of [[99, sequence(0, 0), 4, "fast"], [99, sequence(0.99, 0), 2, "medium"],
+    [1, sequence(0.99, 0.99), 0, "slow"]]) {
+    const p = player({ strength });
+    plugin._test.setXpEnabled(p, true);
+    startPush(p, random);
+    // The captures send the XP with the push, not at the end of it.
+    assert.equal(p.xp, xp, `a ${label} push is ${xp} XP`);
+    plugin._test.cancel(p);
+  }
 });
 
 test("the wheat branch asks the question that matches the current toggle", () => {
@@ -196,17 +292,66 @@ test("Elnock plays the \"before learning\" transcript until he has taught the pl
   assert.equal(variant({ player: p, npcId: ELNOCK_NPC_ID }), AFTER_LEARNING);
 });
 
-test("the wheat branch is reachable only after he has taught the player", () => {
-  // The transcript that contains the wheat option is the "after learning" one, so this guards the
-  // path that makes the toggle reachable at all.
-  const dialogs = require("../data/definitions/npc-dialogues.json");
-  const el = dialogs["Elnock Inquisitor"];
+test("the wheat question is on his first menu and his later one", () => {
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
   const { BEFORE_LEARNING, AFTER_LEARNING } = plugin._test.elnock;
   const hasWheat = (name) => JSON.stringify(el.variants[name]).includes("Can you tell me about the wheat?");
 
   assert.equal(el.default, BEFORE_LEARNING, "his default transcript is the pre-learning one");
-  assert.equal(hasWheat(BEFORE_LEARNING), false, "the pre-learning text has no wheat branch");
-  assert.equal(hasWheat(AFTER_LEARNING), true, "the wheat branch lives in the post-learning text");
+  assert.equal(hasWheat(BEFORE_LEARNING), true, "rsprox database 67 and 1104 offer it before he has taught");
+  assert.equal(hasWheat(AFTER_LEARNING), true);
+});
+
+test("his first conversation leads to the equipment request", () => {
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
+  const { BEFORE_LEARNING, KIT_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CLAIMED_CONDITION, KIT_STEP } = plugin._test.elnock;
+  const opening = el.variants[BEFORE_LEARNING].find((step) => step.type === "choice");
+  const catching = opening.options.find((option) => option.text === "Can I catch these implings then?");
+  const followUp = catching.steps.at(-1);
+  assert.ok(followUp.options.some((option) => option.text === "Do you have some spare equipment I can use?"),
+    "live shows a follow-up menu, not the opening questions again");
+
+  // The conditions and hand-over step the plugin answers are the ones the export carries.
+  const kit = el.branches["elnock:free-equipment"];
+  const conditions = kit.filter((step) => step.type === "condition");
+  assert.deepEqual(conditions.map((step) => step.text), [KIT_CLAIMED_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CONDITION]);
+  assert.equal(conditions[2].steps[0].id, KIT_STEP);
+});
+
+test("Talk-to is left to his transcript", () => {
+  const actions = {};
+  const noop = () => {};
+  const api = new Proxy({ core, onNpcInteraction: (name, handlers) => Object.assign(actions, handlers) },
+    { get: (target, key) => target[key] ?? noop });
+  require("../plugins/minigames/impetuousimpulses/Elnock.ImpetuousImpulses")(api);
+  assert.deepEqual(Object.keys(actions), ["Trade"]);
+});
+
+test("his spare equipment answer follows the claim and the free space", () => {
+  const { kitCondition, ELNOCK_NPC_ID, KIT_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CLAIMED_CONDITION } = plugin._test.elnock;
+  const answers = (p) => [KIT_CLAIMED_CONDITION, KIT_NO_ROOM_CONDITION, KIT_CONDITION]
+    .map((text) => kitCondition({ player: p, npcId: ELNOCK_NPC_ID, text }));
+
+  assert.deepEqual(answers(player()), [false, false, true]);
+  assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 19 } })), [false, false, true], "9 free slots are enough");
+  assert.deepEqual(answers(player({ items: { [ItemIds.BABY_IMPLING_JAR]: 20 } })), [false, true, false]);
+  const claimed = player();
+  plugin._test.gift(claimed);
+  assert.deepEqual(answers(claimed), [true, false, false]);
+  assert.equal(kitCondition({ player: player(), npcId: 1, text: KIT_CONDITION }), null, "another NPC is left alone");
+});
+
+test("the hand-over step gives the kit once, with no game message", () => {
+  const { dialogueAction, ELNOCK_NPC_ID, KIT_STEP } = plugin._test.elnock;
+  const p = player();
+  const event = { player: p, npcId: ELNOCK_NPC_ID, stepId: KIT_STEP };
+  dialogueAction(event);
+  dialogueAction({ ...event, handled: false });
+  assert.equal(event.handled, true);
+  assert.equal(p.getInventory().getAmount(ItemIds.BUTTERFLY_NET), 1);
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 7);
+  assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_SCROLL), 1);
+  assert.deepEqual(p.messages, []);
 });
 
 test("the scroll question is answered from the inventory, or he offers one forever", () => {
@@ -214,6 +359,7 @@ test("the scroll question is answered from the inventory, or he offers one forev
   const text = "If the player has an Impling scroll in their inventory:";
   const withScroll = player({ items: { [core.ItemIdentifiers.IMPLING_SCROLL]: 1 } });
   const without = player();
+  for (const p of [withScroll, without]) p.setAttribute(plugin._test.GIFT_ATTRIBUTE, true);
 
   // The transcript's wording is inverted: these steps are what he says to someone WITHOUT one, so
   // the branch has to answer "no scroll" for the offer to play and "has scroll" to fall through to
@@ -222,16 +368,18 @@ test("the scroll question is answered from the inventory, or he offers one forev
     "holding the scroll skips the offer and reaches his menu");
   assert.equal(wheatCondition({ player: without, npcId: ELNOCK_NPC_ID, text }), true,
     "without one he offers it");
+  // Both answers to the offer end the talk: without the kit yet, it would hide the equipment option.
+  assert.equal(wheatCondition({ player: player(), npcId: ELNOCK_NPC_ID, text }), false);
 });
 
 test("accepting the scroll offer actually hands one over", () => {
-  const { wheatAction, ELNOCK_NPC_ID, SCROLL_STEP } = plugin._test.elnock;
+  const { dialogueAction, ELNOCK_NPC_ID, SCROLL_STEP } = plugin._test.elnock;
   const p = player();
   const scroll = core.ItemIdentifiers.IMPLING_SCROLL;
   assert.equal(p.getInventory().getAmount(scroll), 0);
 
   const event = { player: p, npcId: ELNOCK_NPC_ID, stepId: SCROLL_STEP };
-  wheatAction(event);
+  dialogueAction(event);
   assert.equal(event.handled, true);
   assert.equal(p.getInventory().getAmount(scroll), 1, "the narration alone gave nothing before");
   // Handled steps stop the engine sending their own line, so the plugin has to say it.
@@ -241,29 +389,29 @@ test("accepting the scroll offer actually hands one over", () => {
 test("the export's textless prompt marker no longer ends the wheat branch", () => {
   // The bare "Turn wheat Strengh XP ON?" line came out of the export as an `unavailable` marker,
   // which ends playback. Handling it continues the branch, so the Yes/No behind it still plays.
-  const { wheatAction, ELNOCK_NPC_ID, PROMPT_GAP_STEP } = plugin._test.elnock;
+  const { dialogueAction, ELNOCK_NPC_ID, PROMPT_GAP_STEP } = plugin._test.elnock;
   const event = { player: player(), npcId: ELNOCK_NPC_ID, stepId: PROMPT_GAP_STEP };
-  wheatAction(event);
+  dialogueAction(event);
   assert.equal(event.handled, true, "handled carries on with the rest of the branch");
   assert.equal(event.end, undefined, "and must not close the dialogue");
 });
 
 test("confirming either wheat outcome sets the toggle", () => {
-  const { wheatAction, ELNOCK_NPC_ID, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP } = plugin._test.elnock;
+  const { dialogueAction, ELNOCK_NPC_ID, WHEAT_XP_ON_STEP, WHEAT_XP_OFF_STEP } = plugin._test.elnock;
   const p = player();
 
   const on = { player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_XP_ON_STEP };
-  wheatAction(on);
+  dialogueAction(on);
   assert.equal(plugin._test.xpEnabled(p), true);
   assert.equal(on.handled, true);
 
   const off = { player: p, npcId: ELNOCK_NPC_ID, stepId: WHEAT_XP_OFF_STEP };
-  wheatAction(off);
+  dialogueAction(off);
   assert.equal(plugin._test.xpEnabled(p), false);
   assert.equal(off.handled, true);
 
   const other = { player: p, npcId: ELNOCK_NPC_ID, stepId: "not-a-step" };
-  wheatAction(other);
+  dialogueAction(other);
   assert.equal(other.handled, undefined, "an unrelated step is left for its own handler");
 });
 
@@ -750,4 +898,222 @@ test("Puro-Puro fixed implings use world spawns, cross wheat and return after a 
     assert.equal(npc.hasFlag("movement:ignore-clipping"), true, "flight survives the fixed return path");
     assert.equal(unchangedCount(), 51);
   });
+});
+
+/** A buyer in a real conversation with Elnock: the dialogue runner, his imported transcript and the sales unit. */
+function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
+  const sales = plugin._test.jarSales;
+  const { DialogueManager } = require("../dist/game/model/dialogues/DialogueManager");
+  const { startTranscript } = require("../plugins/quests/QuestRuntime");
+  const items = new Map([[ItemIds.COINS, coins], [ItemIds.BABY_IMPLING_JAR, filled]]);
+  const attributes = new Map(), menus = [], prompts = [], lines = [], messages = [];
+  let amountAction = null;
+  const sender = new Proxy({
+    getChatboxGroupId: () => -1,
+    sendEnterAmountPrompt: (title) => { prompts.push(title); return sender; },
+  }, { get: (target, name) => target[name] ?? (() => sender) });
+  const p = {
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getUsername: () => "Buyer", getDisplayName: () => "Buyer", getPacketSender: () => sender,
+    getDialogueManager: () => manager, sendMessage: (message) => messages.push(message),
+    setEnteredAmountAction: (action) => { amountAction = action; },
+    getEquipment: () => ({ getItems: () => [] }), getLocation: () => FIELD,
+    getInventory: () => ({
+      getAmount: (id) => items.get(id) ?? 0,
+      contains: (id) => (items.get(id) ?? 0) > 0,
+      containsNumber: (id) => (items.get(id) ?? 0) > 0,
+      adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
+      deleteNumber: (id, amount) => items.set(id, items.get(id) - amount),
+      refreshItems() {},
+      // Coins are one stack; jars take a slot each.
+      getFreeSlots: () => 28 - [...items]
+        .reduce((sum, [id, held]) => sum + (id === ItemIds.COINS ? Math.min(held, 1) : held), 0),
+    }),
+  };
+  const manager = new DialogueManager(p);
+  const handlers = new Map();
+  const api = {
+    core,
+    emitCustomEvent: (name, payload) => {
+      for (const handler of handlers.get(name) ?? []) handler(payload);
+      if (name === "npc-dialogue:line" && payload.step.npc !== undefined) lines.push(payload.text);
+    },
+    onCustomEvent: (name, handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+    onNpcDialogueCondition: (handler) => t.mock.method(PluginManager, "emitNpcDialogueCondition",
+      (event) => handler(event) ?? null),
+    persistAttribute() {},
+    sendMultiChatboxPrompt: (_player, title, ...options) => menus.push({ title, options }),
+  };
+  require("../plugins/minigames/impetuousimpulses/JarSales.ImpetuousImpulses")(api);
+  const tasks = captureTasks(t);
+  /** One game tick: each waiting countdown is a tick long here. */
+  const tick = () => tasks.splice(0).forEach((task) => task.execute());
+  const click = () => manager.advance();
+
+  /** Clicks through lines and ticks until the chat waits on a menu or a number, or ends. */
+  const play = () => {
+    const open = menus.length, asked = prompts.length;
+    for (let steps = 0; steps < 50 && menus.length === open && prompts.length === asked; steps++) {
+      const current = manager.getCurrent();
+      if (current && !current.isSelfAdvancing?.()) click();
+      else if (tasks.length) tick();
+      else return;
+    }
+  };
+  return {
+    attributes, menus, prompts, lines, messages, tick, click,
+    close: () => manager.reset(),
+    start() {
+      startTranscript(api, p, sales.ELNOCK_NPC_ID, sales.PAGE, sales.AFTER_LEARNING,
+        () => [{ type: "call", branch: "elnock:buy-jars" }]);
+    },
+    enter: (amount) => amountAction.execute(amount),
+    jars: () => items.get(ItemIds.IMPLING_JAR) ?? 0,
+    coins: () => items.get(ItemIds.COINS) ?? 0,
+    ask() {
+      this.start();
+      play();
+    },
+    answer(amount) { amountAction.execute(amount); play(); },
+    choose(label) {
+      const { options } = menus.at(-1);
+      options[options.indexOf(label) + 1]();
+      play();
+    },
+  };
+}
+
+test("buying jars asks how many, confirms the total and charges 2,000 a jar", (t) => {
+  const buyer = jarBuyer(t);
+  buyer.ask();
+  assert.deepEqual(buyer.prompts, ["How many jars would you like to purchase? (1 - 10)"]);
+  assert.deepEqual(buyer.lines, [
+    "I usually prefer trading these jars for implings, but if you desperately need them I'm willing to sell you up to 10 jars per day.",
+    "I will sell these jars for 2,000 coins each. How many would you like to purchase?",
+  ]);
+  buyer.answer(3);
+  assert.equal(buyer.lines.at(-1), "So you would like to purchase 3 jars, costing you a total of 6,000 coins. Is that correct?");
+  assert.equal(buyer.menus.at(-1).title, "Purchase 3 impling jars for 6,000 coins?");
+  assert.equal(buyer.jars(), 0, "nothing changes hands before Yes");
+  buyer.choose("Yes");
+  assert.equal(buyer.jars(), 3);
+  assert.equal(buyer.coins(), 94000);
+  assert.equal(buyer.lines.at(-1), "Here you go. You can come back if you need more and tomorrow I will have another 10 jars ready for purchase.");
+  assert.deepEqual(buyer.messages, []);
+});
+
+test("the count prompt, the total line and the menu each wait a tick", (t) => {
+  const buyer = jarBuyer(t);
+  const total = "So you would like to purchase 2 jars, costing you a total of 4,000 coins. Is that correct?";
+  buyer.start();
+  buyer.click(); // past the player's question
+  buyer.click(); // "I usually prefer..."
+  buyer.click(); // "I will sell these jars..."
+  assert.equal(buyer.prompts.length, 0);
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 1);
+  buyer.enter(2);
+  assert.notEqual(buyer.lines.at(-1), total);
+  buyer.tick();
+  assert.equal(buyer.lines.at(-1), total);
+  buyer.click();
+  assert.equal(buyer.menus.length, 0);
+  buyer.tick();
+  assert.equal(buyer.menus.length, 1);
+});
+
+test("closing the chat during a wait stops the sale there", (t) => {
+  const buyer = jarBuyer(t);
+  const toPrompt = () => { buyer.start(); buyer.click(); buyer.click(); buyer.click(); };
+  toPrompt();
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.prompts.length, 0, "no prompt");
+  toPrompt();
+  buyer.tick();
+  const said = buyer.lines.length;
+  buyer.enter(2);
+  buyer.close();
+  buyer.tick();
+  assert.equal(buyer.lines.length, said, "no total line");
+});
+
+test("too many asks again, and ten jars is the day's lot", (t) => {
+  const buyer = jarBuyer(t);
+  const { BOUGHT_ATTRIBUTE } = plugin._test.jarSales;
+  buyer.ask();
+  buyer.answer(3);
+  buyer.choose("Yes");
+  buyer.ask();
+  assert.equal(buyer.prompts.at(-1), "How many jars would you like to purchase? (1 - 7)");
+  buyer.answer(8);
+  assert.equal(buyer.lines.at(-1), "That's too many, I can let you purchase a maximum of 7 jars for a total of 14,000 coins today.");
+  assert.equal(buyer.prompts.length, 3, "the number prompt comes back");
+  buyer.answer(7);
+  assert.equal(buyer.menus.at(-1).title, "Purchase 7 impling jars for 14,000 coins?");
+  buyer.choose("Yes");
+  assert.equal(buyer.jars(), 10);
+  assert.equal(buyer.coins(), 80000);
+  assert.equal(buyer.lines.at(-1), "Here you go. If you need some more I'll have 10 new jars ready for purchase tomorrow.");
+  buyer.ask();
+  assert.equal(buyer.lines.at(-1), "You've already purchased 10 jars today, that's enough. Please come back tomorrow if you'd like to buy more.");
+  assert.equal(buyer.prompts.length, 3);
+  // Yesterday's purchases do not count.
+  buyer.attributes.set(BOUGHT_ATTRIBUTE, { day: "2000-01-01", count: 10 });
+  buyer.ask();
+  assert.equal(buyer.prompts.at(-1), "How many jars would you like to purchase? (1 - 10)");
+});
+
+test("no jars change hands for 0, No, too few coins or too little room", (t) => {
+  const refused = "My time is valuable, please give me a serious offer next time.";
+  const none = jarBuyer(t);
+  none.ask();
+  none.answer(0);
+  assert.equal(none.lines.at(-1), refused);
+  none.ask();
+  none.answer(2);
+  none.choose("No");
+  assert.equal(none.lines.at(-1), refused);
+  assert.deepEqual([none.jars(), none.coins()], [0, 100000]);
+
+  const poor = jarBuyer(t, { coins: 3999 });
+  poor.ask();
+  poor.answer(2);
+  poor.choose("Yes");
+  assert.equal(poor.lines.at(-1), "You don't seem to have brought enough coins, please come back with 4,000 coins if you'd like to buy the jars.");
+  assert.deepEqual([poor.jars(), poor.coins()], [0, 3999]);
+
+  // rsprox database 1104, tick 699: the game message and nothing more from him.
+  const full = jarBuyer(t, { filled: 28 - 1 });
+  full.ask();
+  full.answer(1);
+  const said = full.lines.length;
+  full.choose("Yes");
+  assert.deepEqual(full.messages, [plugin._test.jarSales.NO_ROOM_MESSAGE]);
+  assert.equal(full.lines.length, said);
+  assert.deepEqual([full.jars(), full.coins()], [0, 100000]);
+
+  // Spending the last coin frees their slot for the jar.
+  const exact = jarBuyer(t, { coins: 2000, filled: 27 });
+  exact.ask();
+  exact.answer(1);
+  exact.choose("Yes");
+  assert.deepEqual([exact.jars(), exact.coins(), exact.messages], [1, 0, []]);
+});
+
+test("both follow-up menus offer the jar sales", () => {
+  const el = require("../data/definitions/npc-dialogues.json")["Elnock Inquisitor"];
+  const { BEFORE_LEARNING } = plugin._test.elnock;
+  const { BUY_OPTION, afterPrompt, AFTER_LEARNING, INPUT_STEP } = plugin._test.jarSales;
+  const opening = el.variants[BEFORE_LEARNING].find((step) => step.type === "choice");
+  const followUp = opening.options.find((option) => option.text === "Can I catch these implings then?").steps.at(-1);
+  const second = followUp.options.find((option) => option.text.startsWith("So what's this equipment")).steps.at(-1);
+  for (const menu of [followUp, second]) {
+    const buy = menu.options.find((option) => option.text === BUY_OPTION);
+    assert.deepEqual(buy.steps, [{ type: "call", branch: "elnock:buy-jars" }]);
+  }
+  // What follows the number prompt, replayed after "That's too many".
+  const branch = el.branches["elnock:buy-jars"];
+  const rest = branch.slice(branch.findIndex((step) => step.id === INPUT_STEP) + 1);
+  assert.deepEqual(afterPrompt(el.variants[AFTER_LEARNING]), rest);
 });

@@ -141,9 +141,9 @@
       "level": 1,
       "busy": true,
       "note": "rsprox captures local GertrudesCat (rev 242) ticks 375-382 and 694-701, 3222 ticks 10828-10833 and 11368-11370, 3225 ticks 55-57",
-      "unverified": "the south approach: live walks onto the fence tile (3308,3492), which this cache's collision (clipType 2) blocks, so the climb starts from 3308,3491",
+      "unverified": "the south approach: live walks onto the fence tile (3308,3492), which this cache's collision (clipType 2) blocks, so the climb starts from 3308,3491 and keeps live's move one tile south: from the fence to 3308,3493 (live 3308,3493 to 3308,3494 from the fence tile)",
       "between": {"ends":[[3308,3491,0],[3308,3493,0]],"cross":{
-        "forward":[{"wait":2},{"move":[3308,3494],"from":[3308,3493],"anim":"WALK_FENCE_NORTH","speed":[0,104],"ticks":3}],
+        "forward":[{"wait":2},{"move":[3308,3493],"from":[3308,3492],"anim":"WALK_FENCE_NORTH","speed":[0,104],"ticks":3}],
         "back":[{"move":[3308,3491],"from":[3308,3492],"anim":"CLIMB_OVER","speed":[0,60],"ticks":3}]
       }}
     },
@@ -964,12 +964,13 @@
       "object": 19849,
       "level": 25,
       "xp": 1,
+      "note": "Both ways face south, into the mountain. Up: rsprox capture 2821 ticks 133-141 (and local capture 1002115): human_climbing_loop over 250 client cycles, the walk on tick 7, landed on tick 8. Down: local capture 1002123: a step back, then human_climbing_down, over 240 cycles, landed on tick 8",
       "between": {
         "ends": [[2324,3497,0],[2322,3502,0]],
-        "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
-          {"anim":-1}
-        ]
+        "cross": {
+          "forward": [{"sound":2454,"loops":13,"delay":30},{"move":"to","anim":"WALK_BACKWARDS","delay":7,"speed":[0,240],"dir":"south","ticks":0},{"wait":1},{"anim":"CLIMB_ROCKS"},{"wait":7},{"tele":"to"},{"anim":-1}],
+          "back": [{"sound":2454,"loops":13,"delay":15},{"move":"to","anim":"CLIMB_LOOP","delay":15,"speed":[0,250],"dir":"south","ticks":0},{"wait":7},{"anim":819},{"wait":1},{"tele":"to"},{"anim":-1}]
+        }
       }
     },
     {
@@ -2069,11 +2070,10 @@
       "xp": 0,
       "requires": [{"skills":{"agility":15},"equipped":[{"slot":"feet","ids":[3105,3107],"message":"You'll need some climbing boots to go that way."}]}],
       "start": "You climb onto the rock...",
-      "end": "...and step down the other side.",
       "unverified": "the slip back down that the Wiki transcript mentions (no capture, no rate)",
       "note": "rsprox capture 3 (the rock at 2910,3686); the Wiki's Troll Stronghold transcript, \"Climbing the rocks north of the Death Plateau\"",
       "script": "trollheimRockStep",
-      "params": {"alongY":[[2856,3611],[2834,3628]],"delay":30,"speed":[30,94]}
+      "params": {"alongY":[[2856,3611],[2834,3628]],"delay":30,"speed":[30,94],"ticks":3,"successMessage":"...and step down the other side.","landOnStart":true}
     },
     {
       "name": "Rocks (Trollheim advanced)",
@@ -2688,7 +2688,7 @@
       "object": 17068,
       "at": [3252,3179,0],
       "level": 8,
-      "unverified": "the grapple's steps and both ends (no capture; ends from the map)",
+      "note": "Wiki: Broken Raft; rsprox capture 347 (rev 230): the grapple both ways (docs/agility-shortcuts.md)",
       "requires": [
         {
           "method":"grapple",
@@ -2697,27 +2697,22 @@
             {"slot":"weapon","name":"crossbow","message":"You need a crossbow equipped to do that."},
             {"slot":"ammunition","ids":[9419],"message":"You need a mithril grapple tipped bolt with a rope to do that."}
           ]
-        },
-        {
-          "method":"barehanded",
-          "skills": {"agility":48},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
-            {"anim":-1}
-          ]
         }
       ],
-      "between": {
-        "ends": [[3246,3179,0],[3253,3179,0]],
-        "cross": [
-          {"face":"object"},
-          {"anim":"FIRE_GRAPPLE"},
-          {"gfx":"GRAPPLE_GRAPHIC"},
-          {"wait":6},
-          {"anim":-1},
-          {"tele":"to"}
-        ]
-      }
+      "keepAnimation": true,
+      "script": "riverLumRaft",
+      "params": {"grapple": true}
+    },
+    {
+      "name": "Broken Raft",
+      "object": [17069,17070],
+      "level": 48,
+      "unverified": "the whole crossing (no capture of Jump-to; the grapple's swims without the shots)",
+      "note": "Wiki: Broken Raft, 48 Agility without a mith grapple since 12 August 2026",
+      "requires": [{"method":"barehanded","skills": {"agility":48}}],
+      "keepAnimation": true,
+      "script": "riverLumRaft",
+      "params": {"grapple": false}
     },
     {
       "name": "Pipe (Brimhaven Dungeon Entrance)",
@@ -2871,7 +2866,7 @@
         }
       ],
       "between": {
-        "ends": [[3228,3470,0],[3228,3472,0]],
+        "ends": [[3228,3470,0],[3228,3471,0]],
         "cross": [
           {"sound":2461},
           {"sound":2461,"delay":75},
@@ -2879,7 +2874,7 @@
           {"anim":-1}
         ]
       },
-      "note": "rsprox captures 3220"
+      "note": "rsprox captures 3220; the ends from the revision 243 recording GardenOfTraquility (ticks 8065, 8318)"
     },
     {
       "name": "Rocky handholds (Rellekka Hunter area) (1)",
@@ -2887,11 +2882,11 @@
       "at": [2741,3830,1],
       "level": 35,
       "xp": 1,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the movement and both ends (no capture; ends from the map); both ways face east, up the cliff",
       "between": {
         "ends": [[2740,3830,1],[2744,3830,1]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"ticks":4},
+          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"dir":"east","ticks":4},
           {"anim":-1}
         ]
       }
@@ -2902,11 +2897,11 @@
       "at": [2742,3830,1],
       "level": 35,
       "xp": 1,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the movement and both ends (no capture; ends from the map); both ways face east, up the cliff",
       "between": {
         "ends": [[2740,3830,1],[2744,3830,1]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"ticks":4},
+          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"dir":"east","ticks":4},
           {"anim":-1}
         ]
       }
@@ -2917,11 +2912,11 @@
       "at": [2743,3830,1],
       "level": 35,
       "xp": 1,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the movement and both ends (no capture; ends from the map); both ways face east, up the cliff",
       "between": {
         "ends": [[2740,3830,1],[2744,3830,1]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"ticks":4},
+          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"dir":"east","ticks":4},
           {"anim":-1}
         ]
       }
@@ -3189,30 +3184,35 @@
     },
     {
       "name": "Rocks (Giants' Plateau) (1)",
-      "object": 62423,
-      "at": [2867,3428,0],
+      "object": 62403,
+      "at": [3392,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "busy": true,
+      "unverified": "the 62403 direction is uncaptured; it mirrors 62404's local capture 1002312",
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }
     },
     {
       "name": "Rocks (Giants' Plateau) (2)",
-      "object": 62424,
-      "at": [2868,3428,0],
+      "object": 62404,
+      "at": [3395,3155,0],
       "level": 54,
       "xp": 7.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "busy": true,
+      "note": "Local capture 1002312 (rev 243): Climb on 62404 from 3396,3155 - exactmove 3396->3391 over 90 cycles, human_climbing_loop, climbing_loop x5 delay 5, BUSY on, reset and XP 3 ticks later",
       "between": {
-        "ends": [[2866,3428,0],[2869,3428,0]],
+        "ends": [[3391,3155,0],[3396,3155,0]],
         "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,90],"ticks":3},
           {"anim":-1}
         ]
       }
@@ -3974,7 +3974,6 @@
       "object": [53238,53240],
       "at": [[2871,3007,0],[2871,3004,0]],
       "level": 79,
-      "unverified": "the reverse direction (only one direction was captured; it mirrors that one)",
       "requires": [
         {
           "skills": {"agility":79},
@@ -3982,12 +3981,31 @@
         }
       ],
       "between": {
-        "ends": [[2871,3007,0],[2871,3004,0]],
-        "cross": [
-          {"sound":2454,"loops":4,"delay":10},
-          {"move":"to","anim":"CRAWL_DOWN_ROCKS","delay":10,"speed":[0,90],"dir":"south","ticks":3},
-          {"anim":-1}
-        ]
+        "ends": [[2871,3008,0],[2871,3003,0]],
+        "via": [[2871,3007],[2871,3004]],
+        "cross": {
+          "forward": [
+            {"face":"via1"},
+            {"wait":1},
+            {"render":737},
+            {"sound":2454,"loops":4},
+            {"walk":[[2871,3006]],"tilesPerTick":2,"traversalType":1},
+            {"walk":["via1"],"tilesPerTick":2,"traversalType":1},
+            {"wait":2},
+            {"render":null},
+            {"walk":["to"]}
+          ],
+          "back": [
+            {"face":"via1"},
+            {"wait":1},
+            {"walk":["via0"]},
+            {"wait":1},
+            {"sound":2454,"loops":4,"delay":10},
+            {"move":"via1","anim":"CRAWL_DOWN_ROCKS","delay":10,"speed":[0,90],"dir":"south","ticks":3},
+            {"anim":-1},
+            {"walk":["to"]}
+          ]
+        }
       },
       "note": "rsprox captures 2950, 3030"
     },

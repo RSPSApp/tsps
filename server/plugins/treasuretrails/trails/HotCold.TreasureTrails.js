@@ -8,6 +8,7 @@
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
+const League = require("./LeagueAreas.TreasureTrails");
 // The beginner device's bands and Feel lines are the master device's too (Wiki "Treasure Trails/Guide/Hot
 // Cold", rsprox 236/3931).
 const { reading, playFeelSound } = require("../beginner/Runtime.BeginnerTreasureTrails");
@@ -65,7 +66,8 @@ function masterTrails(player) {
 function aim(player, trail, random = Math.random) {
   const current = Runtime.stillHeld(player, trail);
   if (!current || current.state.hotcold) return;
-  const target = pick(Runtime.data(current.tier).hotcold, random);
+  // The target is in an area the player has unlocked (the same league rule as every step).
+  const target = pick(League.openSteps(player, Runtime.data(current.tier).hotcold), random);
   current.item.setMetaValue(Runtime.metaKey(current.tier), { ...current.state, hotcold: target.row, previous: null });
   player.getInventory().refreshItems();
 }

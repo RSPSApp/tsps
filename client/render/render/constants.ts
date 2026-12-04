@@ -9,12 +9,13 @@ const WATER_FLAG_HAS_FOAM = 1;
 const WATER_FLAG_NORMAL_MAP_2 = 2;
 const WATER_TEXTURE_SIZE = 128;
 const PUBLIC_PATH = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
+export const WATER_CAUSTICS_ASSET = `${PUBLIC_PATH}/images/water/caustics_map.jpg`;
 const WATER_TEXTURE_ASSETS = [
     `${PUBLIC_PATH}/images/water/water_normal_map_1.png`,
     `${PUBLIC_PATH}/images/water/water_normal_map_2.png`,
     `${PUBLIC_PATH}/images/water/water_flow_map.png`,
     `${PUBLIC_PATH}/images/water/water_foam.jpg`,
-    `${PUBLIC_PATH}/images/water/caustics_map.jpg`,
+    WATER_CAUSTICS_ASSET,
 ] as const;
 
 export interface WaterMaterialParams {
@@ -253,7 +254,7 @@ export function getMaxAnisotropy(mode: TextureFilterMode): number {
     }
 }
 
-export type BrowserQualityProfileKey = "desktop" | "mobile-touch" | "ios-safari" | "low-end";
+export type BrowserQualityProfileKey = "desktop" | "medium" | "mobile-touch" | "ios-safari" | "low-end";
 
 export interface BrowserQualityProfile {
     key: BrowserQualityProfileKey;
@@ -275,14 +276,22 @@ export const DESKTOP_QUALITY_PROFILE: BrowserQualityProfile = {
     label: "Desktop",
     defaultSceneScale: 1,
     fxaaEnabled: false,
-    renderDistanceCap: 90,
-    lodThresholdCap: 90,
+    renderDistanceCap: 160,
+    lodThresholdCap: 160,
     groundItemOverlayMaxEntries: 40,
     groundItemOverlayRadius: 12,
     hitsplatMaxEntries: MAX_HIT_ENTRIES,
     healthBarMaxEntries: 256,
     overheadTextMaxEntries: 256,
     overheadPrayerMaxEntries: 256,
+};
+
+export const MEDIUM_QUALITY_PROFILE: BrowserQualityProfile = {
+    ...DESKTOP_QUALITY_PROFILE,
+    key: "medium",
+    label: "Medium",
+    renderDistanceCap: 20,
+    lodThresholdCap: 20,
 };
 
 export const MOBILE_TOUCH_QUALITY_PROFILE: BrowserQualityProfile = {
@@ -390,8 +399,9 @@ export const RENDER_CONSTANTS = {
     MOBILE_PORTRAIT_MIN_LAYOUT_HEIGHT: 800,
     /**
      * Widest useful landscape mobile gameframe: the stock 765px frame plus the right-hand
-     * side-panel and tab-stone column (~51px). Below this the All Settings window (512px)
-     * no longer fits beside the open side panel and overlaps it (iPad at 400%).
+     * side-panel and tab-stone column (~51px). The All Settings window (512px) does not fit
+     * beside an open side panel at this width (iPad at 400%), so fitAllSettingsBesideSidePanel
+     * closes the panel there.
      */
     MOBILE_LANDSCAPE_MIN_LAYOUT_WIDTH: 816,
     PLAYER_FOOTPRINT_RADIUS: (0.4 * 128) | 0,

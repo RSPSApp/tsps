@@ -15,6 +15,7 @@ import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
 import { getNpcMenuActions } from "./menu/WorldMenuBuilder";
 import { handleCommandShortcut } from "./chat/commandShortcuts";
+import { handleChatIconsPluginMessage, redrawChatInputLine } from "./chat/liveChatIcons";
 
 import { directionToDelta } from "../common/Direction";
 import { ChatMessageType } from "../common/chat/ChatMessageType";
@@ -386,6 +387,7 @@ import { NotificationDisplay } from "./widgets/NotificationDisplay";
 import { PlayerDesignController } from "./widgets/PlayerDesignController";
 import { SpellSelectionController } from "./widgets/SpellSelectionController";
 import { applyWildernessHudLayout } from "./widgets/WildernessHud";
+import { fitAllSettingsBesideSidePanel } from "./widgets/MobileHudLayout";
 import {
     type SelectedSpellInfo,
     type SpellSelectionState,
@@ -3472,6 +3474,20 @@ export class OsrsClient {
         // Subscribe to server-side GFX (spot) messages and forward to renderer
         try {
             const unsubVisual=subscribePluginMessages(message => {
+                if (
+                    handleChatIconsPluginMessage(message, {
+                        getLocalChatIcons: () => this.localChatNameIcons,
+                        setLocalChatIcons: (icons) => {
+                            this.localChatNameIcons = icons;
+                        },
+                        markChatTransmit,
+                        widgetManager: this.widgetManager,
+                        executeScriptListener: (widget, listener) =>
+                            this.executeScriptListener(widget as any, listener),
+                    })
+                ) {
+                    return;
+                }
                 const renderer=this.renderer as any;
                 receiveActorVisual(message,renderer?.gfxManager??renderer?.actors?.getActorGfxManager?.());
             });
@@ -3983,13 +3999,23 @@ export class OsrsClient {
                             // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
                             this.varManager.setVarbit(8119, 1);
                         }
-                        this.localChatNameIcons = Array.isArray(chatIcons)
+                        const nextChatIcons = Array.isArray(chatIcons)
                             ? chatIcons
                                   .map((icon) => Number(icon))
                                   .filter((icon) => Number.isFinite(icon) && icon >= 0)
                                   .map((icon) => icon | 0)
                             : [];
-                        this.localChatNamePrefix = typeof chatPrefix === "string" ? chatPrefix : "";
+                        const nextChatPrefix = typeof chatPrefix === "string" ? chatPrefix : "";
+                        const chatIdentityChanged =
+                            nextChatPrefix !== this.localChatNamePrefix ||
+                            nextChatIcons.length !== this.localChatNameIcons.length ||
+                            nextChatIcons.some((icon, idx) => icon !== this.localChatNameIcons[idx]);
+                        this.localChatNameIcons = nextChatIcons;
+                        this.localChatNamePrefix = nextChatPrefix;
+                        if (chatIdentityChanged) {
+                            markChatTransmit();
+                            redrawChatInputLine(this);
+                        }
                         this.localPlayerIsAdmin =
                             typeof isAdmin === "boolean"
                                 ? isAdmin
@@ -4861,6 +4887,9 @@ export class OsrsClient {
                 }
             }
         }
+
+        // After the layout above, so the cache's width test reads the sizes now on screen.
+        fitAllSettingsBesideSidePanel(widgetManager, (id) => this.runClientScriptWithInts(id, []));
 
     }
 
@@ -8055,10 +8084,6 @@ export class OsrsClient {
 
     private applyDisplayDefaults(): void {
         this.renderDistance = clampRenderDistance(this.renderDistance);
-        // CS2 mobile_setfps can leave targetFps stuck at ~20; desktop must not keep that.
-        if (!isMobileMode && this.targetFps > 0 && this.targetFps < 60) {
-            this.targetFps = DEFAULT_FPS_LIMIT;
-        }
         try {
             if (this.renderer) {
                 this.renderer.fpsLimit = this.targetFps;
@@ -8078,11 +8103,7 @@ export class OsrsClient {
     }
 
     setTargetFps(limit: number): void {
-        let next = Number.isFinite(limit) ? Math.max(0, limit | 0) : 0;
-        // Ignore CS2/mobile battery caps on desktop (values like 20 pin the limiter).
-        if (!isMobileMode && next > 0 && next < 60) {
-            next = DEFAULT_FPS_LIMIT;
-        }
+        const next = Number.isFinite(limit) ? Math.max(0, limit | 0) : 0;
         this.targetFps = next;
         try {
             if (this.renderer) {

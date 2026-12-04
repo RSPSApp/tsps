@@ -331,7 +331,7 @@ test('a free world refuses combination runes and spends nothing', async (t) => {
   assert.equal(count(f, I.MUD_RUNE), 0);
   assert.equal(count(f, I.PURE_ESSENCE), 4, 'the essence is kept');
   assert.equal(count(f, I.EARTH_RUNE), 4);
-  assert.ok(f.all().includes("To use this item please login to a members' world."), f.all().join(' | '));
+  assert.ok(f.all().includes("To use this item please login to a members' server."), f.all().join(' | '));
 });
 
 test('daeyalt essence binds first at 1.5 times the XP; the pure essence waits for a second use (Wiki: Daeyalt essence)', async (t) => {

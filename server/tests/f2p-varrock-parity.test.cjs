@@ -60,7 +60,7 @@ function harness(name) {
 function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
-  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28,
+  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, refreshItems: noop,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
@@ -71,7 +71,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3 }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; } }),
@@ -79,7 +79,7 @@ function player() {
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
-    performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
+    performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text), forceChat: noop, setRunEnergy: value => { p.runEnergy = value; },
   }; p.manager = new DialogueManager(p); return p;
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
@@ -135,11 +135,13 @@ test('Restless river scene has three captured projectiles, delayed reward and sa
   h.hooks.onItemOnObject[0]({player:p,itemId:I.GHOSTS_SKULL,objectId:15061,object:coffin(core)});
   assert.equal(p.items.get(I.GHOSTS_SKULL),0);assert.equal(p.configs.get(107),5);assert.equal(p.xp.length,0);
   h.tick(3);assert.ok(p.getArea() instanceof core.TemplatedInstanceArea);assert.equal(p.blocked,true);
+  assert.deepEqual(p.log.find(row=>row[0]==='sendHideNpcOps'),['sendHideNpcOps',true]);assert.equal(p.varbits.get(6719),2);
   const release=p.getArea(),first=release.sourceTile(3252,3193);
   assert.deepEqual(p.log.find(row=>row[0]==='sendCameraMoveTo'),['sendCameraMoveTo',first.getX(),first.getY(),350,{rate:100,rate2:100,heightRelative:false}]);
   h.tick(14);assert.equal(p.log.filter(row=>row[0]==='sendProjectile').length,3);assert.equal(p.xp.length,0);
   assert.deepEqual(p.log.filter(row=>row[0]==='sendCameraLookAt').at(-1).slice(3),[25,{rate:5,rate2:5,heightRelative:false}]);
   h.tick(6);assert.equal(h.quest.getStage(p),5);assert.deepEqual(p.xp,[[core.Skill.PRAYER.getIndex(),1125]]);assert.equal(p.getArea(),null);
+  assert.deepEqual(p.log.filter(row=>row[0]==='sendHideNpcOps').at(-1),['sendHideNpcOps',false]);assert.equal(p.varbits.get(6719),0);
   assert.deepEqual([p.getLocation().getX(),p.getLocation().getY()],[3247,3193]);
   const q=player();h.quest.setStage(q,4);q.attrs.set('restless-ghost:release-pending',1);h.hooks.onPlayerLogin.at(-1)({player:q});h.hooks.onPlayerLogin.at(-1)({player:q});assert.equal(q.xp.length,1);
 });
@@ -293,8 +295,11 @@ test('Rune Mysteries complete short-route dialogue round trip gives the package,
   h.talk(p,5034);continueToMenu(h,p);h.choose(p,'Okay, here you are.');continueToMenu(h,p);h.choose(p,"Actually, I'm not interested.");continueToMenu(h,p);h.choose(p,'Yes, certainly.');
   h.continueUntil(p,()=>!p.manager.getCurrent());assert.equal(p.items.get(I.RESEARCH_PACKAGE),1);assert.equal(h.quest.getStage(p),3);assert.ok(p.log.some(row=>row[0]==='text'&&String(row[2]).includes("don't remember telling")));
   h.talk(p,2886);continueToMenu(h,p);h.choose(p,"I've been sent here with a package for you.");continueToMenu(h,p);assert.equal(h.quest.getStage(p),5);assert.equal(p.items.get(I.RESEARCH_NOTES_4),1);h.choose(p,"I'd love a cup of tea.");h.continueUntil(p,()=>!p.manager.getCurrent());assert.ok(p.messages.includes('Aubury hands you a cup of tea.'));
+  assert.equal(p.runEnergy,100);
   h.talk(p,5034);h.continueUntil(p,()=>h.quest.isComplete(p));assert.equal(p.items.get(I.RESEARCH_NOTES_4),0);assert.equal(p.items.get(I.AIR_TALISMAN),1);
-  assert.ok(p.prompt?.options?.includes("Can you teleport me to the Rune Essence Mine?"), "completion keeps Sedridor's follow-up menu");
+  // The chatbox closes for the completion scroll; Sedridor's menu follows when it is closed.
+  assert.equal(p.prompt ?? null,null);h.emit('interface:closed',{player:p,interfaceId:153});continueToMenu(h,p);
+  assert.ok(p.prompt?.options?.includes("Can you teleport me to the Rune Essence Mine?"), "Sedridor's follow-up menu");
   assert.ok(p.prompt?.options?.includes("I'd better get going."));
 });
 

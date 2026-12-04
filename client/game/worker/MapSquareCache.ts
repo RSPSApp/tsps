@@ -4,7 +4,6 @@ import type { SdMapData } from "../../render/loader/SdMapData";
 import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { VarManager } from "../../rs/config/vartype/VarManager";
 import { Scene } from "../../rs/scene/Scene";
-import { isLowEndDevice } from "../../common/utils/DeviceUtil";
 import { BaseTypeLoader } from "../../rs/config/TypeLoader";
 
 /**
@@ -13,11 +12,18 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 7: rev 242 multilocs (loc opcodes 97/98) are built. Until #4007/#4135 the browser decoded them
  *    with a stale ByteBuffer.js and drew none, and the squares stored then kept serving that
  *    (Edgeville's poll booth and loot chest, issue #4240).
+ * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
+ * 29: shared 117 HD ground metadata and repaired shoreline geometry.
  */
-export const CACHE_FORMAT = 7;
+export const CACHE_FORMAT = 29;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
-export const MAX_SQUARES = isLowEndDevice ? 64 : 256;
+// The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
+export let MAX_SQUARES = 256;
+
+export function setMapSquareCacheLimit(limit: number): void {
+    MAX_SQUARES = Math.max(1, Math.min(256, limit | 0));
+}
 
 const DB_NAME = "map-square-cache";
 
@@ -101,6 +107,9 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.loadNpcs,
         input.smoothTerrain,
         input.minimizeDrawCalls,
+        ...(input.hdMaterials ? ["hdMaterials"] : []),
+        // The opt-in geometry has its own cache entry. Stock and far geometry keep their keys.
+        ...(input.roofCutawayGeometry && !input.farOnly ? ["roofCutawayGeometry:v1"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),

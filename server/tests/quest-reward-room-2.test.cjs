@@ -3,8 +3,7 @@
 // Quest steps that dead-end on a full inventory, or on a dropped item, by real packet.
 // - Curse of Arrav: rsprox 3168 t6402-t6448 and t9133-t9136. Live goes by whether the item is held: a
 //   skeleton re-gives after a drop, and says "nothing of interest" while it is held.
-// - Dig Site: the Wiki has no certificate check at Terry Balando, so a lost certificate can't stop him.
-// - Icthlarin's symbol: refused before the jump, as a drop would land on the far side of the pit.
+// - Dig Site: the letter, the bush and the panning route; the rest is in dig-site-quest.test.cjs.
 // - Eagles' Peak: the step frees 3 slots and gives 4 items, inside a dialogue, so the last goes to the ground.
 // No capture shows a full bag at any of these: refusal wording is ours.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -30,9 +29,7 @@ const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPers
 
 const HOME = [3222, 3218];
 const CONTINUE_CHILD = { 231: 5, 217: 5, 193: 0, 229: 2 };
-const SYMBOL = 4683;
 const DIG = "the_dig_site";
-const ICTH = "ictlharins_little_helper";
 const CURSE = "curse_of_arrav";
 const BIT_LEVER_NORTH_PULLED = 1 << 7;
 const SKELETON_NOTHING = "You search the skeleton, but find nothing of interest.";
@@ -312,14 +309,8 @@ test("Dig Site: the journal remembers the curator's stamp after a stage 1 reload
   assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /curator stamped my letter/);
 });
 
-/** The three first-exam students have their lost items back (the level 1 exam needs all three answers). */
-const studentsHelped = (f) => {
-  for (const item of ["animal-skull", "teddy", "special-cup"]) f.p.setAttribute(`quest.the_dig_site.student.${item}`, 2);
-  return f;
-};
-
-test("Dig Site: the first student signs after a reload following letter delivery", async (t) => {
-  const started = studentsHelped(actor(t, DIG, 1));
+test("Dig Site: a reload after letter delivery still offers the first exam", async (t) => {
+  const started = actor(t, DIG, 1);
   put(started, I.UNSTAMPED_LETTER, 0);
   await talk(t, started, N.CURATOR_HAIG_HALEN);
   assert.equal(started.inv.getAmount(I.SEALED_LETTER), 1);
@@ -327,104 +318,13 @@ test("Dig Site: the first student signs after a reload following letter delivery
   assert.equal(started.inv.getAmount(I.SEALED_LETTER), 0);
 
   const restored = await reloadDigSite(t, started);
-  await talk(t, restored, N.STUDENT);
-  assert.equal(restored.inv.getAmount(I.LEVEL_1_CERTIFICATE), 1);
   assert.equal(stageOf(restored, DIG), 2);
-});
-
-test("Dig Site: a legacy save after the first exam still points to the students", async (t) => {
   const digSite = quest(DIG);
-  for (const stage of [2, 3]) {
-    const restored = await reloadDigSite(t, actor(t, DIG, stage));
-    assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /three students/);
-  }
+  assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /take the level 1 exam/);
 });
 
-test("Dig Site: the student refuses a full bag and the exam waits; with room he signs", async (t) => {
-  // The students only take part once the examiner has the curator's stamped letter (stage 1).
-  const letterDelivered = (f) => { f.p.setAttribute("quest.the_dig_site.letter_delivered", true); return f; };
-  const control = studentsHelped(letterDelivered(actor(t, DIG, 1)));
-  await talk(t, control, N.STUDENT);
-  assert.equal(control.inv.getAmount(I.LEVEL_1_CERTIFICATE), 1, "control: the certificate");
-  assert.equal(stageOf(control, DIG), 2, "control: and the stage");
-
-  const f = studentsHelped(letterDelivered(actor(t, DIG, 1)));
-  fill(f);
-  await talk(t, f, N.STUDENT);
-  assert.equal(stageOf(f, DIG), 1, "the exam waits");
-  assert.ok(anyRoomMessage(f), JSON.stringify(f.messages));
-  assert.equal(f.messages.includes("The student signs your certificate."), false, "and isn't signed");
-  freeSlot(f);
-  await talk(t, f, N.STUDENT);
-  assert.equal(f.inv.getAmount(I.LEVEL_1_CERTIFICATE), 1, "with room he signs");
-  assert.equal(stageOf(f, DIG), 2);
-});
-
-test("Dig Site: Terry doesn't need the certificates, and needs room for the compound", async (t) => {
-  const certificates = () => [I.LEVEL_1_CERTIFICATE, I.LEVEL_2_CERTIFICATE, I.LEVEL_3_CERTIFICATE];
-
-  const lost = actor(t, DIG, 4);
-  await talk(t, lost, N.TERRY_BALANDO);
-  assert.equal(lost.inv.getAmount(I.CHEMICAL_COMPOUND), 1, "no certificates: he still hands it over");
-  assert.equal(stageOf(lost, DIG), 7, "and the stage moves");
-
-  const swap = actor(t, DIG, 4);
-  certificates().forEach((id, slot) => put(swap, id, slot));
-  fill(swap);
-  await talk(t, swap, N.TERRY_BALANDO);
-  assert.equal(swap.inv.getAmount(I.CHEMICAL_COMPOUND), 1, "control: a full bag holding certificates has room once they go");
-  assert.equal(swap.inv.getAmount(I.LEVEL_1_CERTIFICATE), 0, "control: they go, as before");
-
-  const full = actor(t, DIG, 4);
-  fill(full);
-  await talk(t, full, N.TERRY_BALANDO);
-  assert.equal(stageOf(full, DIG), 4, "a full bag with none to free waits");
-  assert.ok(anyRoomMessage(full), JSON.stringify(full.messages));
-  freeSlot(full);
-  await talk(t, full, N.TERRY_BALANDO);
-  assert.equal(full.inv.getAmount(I.CHEMICAL_COMPOUND), 1, "with room he hands it over");
-});
-
-// ------------------------------------------------------------------ Icthlarin's Little Helper
-
-test("Icthlarin: the pit refuses a full bag before the jump; with room it gives the symbol", async (t) => {
-  const control = actor(t, ICTH, 16);
-  await clickLoc(t, control, O.PIT);
-  assert.equal(control.inv.getAmount(SYMBOL), 1, "control: the symbol");
-  assert.equal(stageOf(control, ICTH), 17, "control: and the stage");
-
-  const f = actor(t, ICTH, 16);
-  fill(f);
-  await clickLoc(t, f, O.PIT);
-  assert.equal(stageOf(f, ICTH), 16, "the stage waits");
-  assert.ok(anyRoomMessage(f), JSON.stringify(f.messages));
-  assert.ok(Math.abs(f.p.getLocation().getX() - HOME[0]) <= 2, "and the player hasn't jumped");
-  freeSlot(f);
-  await clickLoc(t, f, O.PIT);
-  assert.equal(f.inv.getAmount(SYMBOL), 1, "with room it gives it");
-  assert.equal(stageOf(f, ICTH), 17);
-});
-
-test("Icthlarin: at the next stage a dropped symbol comes back at the pit, and no second one", async (t) => {
-  const lost = actor(t, ICTH, 17);
-  await clickLoc(t, lost, O.PIT);
-  assert.equal(lost.inv.getAmount(SYMBOL), 1, "a dropped symbol comes back");
-
-  const holding = actor(t, ICTH, 17);
-  put(holding, SYMBOL, 0);
-  await clickLoc(t, holding, O.PIT);
-  assert.equal(holding.inv.getAmount(SYMBOL), 1, "control: no second symbol");
-
-  const full = actor(t, ICTH, 17);
-  fill(full);
-  await clickLoc(t, full, O.PIT);
-  assert.equal(full.inv.getAmount(SYMBOL), 0, "control: no room");
-  assert.ok(anyRoomMessage(full), JSON.stringify(full.messages));
-
-  const early = actor(t, ICTH, 15);
-  await clickLoc(t, early, O.PIT);
-  assert.equal(early.inv.getAmount(SYMBOL), 0, "control: none before the ceremony");
-});
+// Icthlarin's Little Helper: the pit's symbol hand-out is tests/icthlarins-little-helper-capture.test.cjs (the flashback
+// swaps the holy symbol for the unholy one in its slot, as live does; a full bag with neither waits).
 
 // ------------------------------------------------------------------ The Curse of Arrav
 
@@ -501,8 +401,11 @@ test("Curse of Arrav: the chest's code key waits for room and comes back", async
 
 test("Eagles' Peak: what doesn't fit of the costumes goes to the ground", async (t) => {
   const start = () => {
-    const f = actor(t, "eagles_peak", 4);
-    f.p.setAttribute("quest.eagles_peak.bits", 1 << 11);
+    // eaglepeak_quest 15 with eaglepeak_nickolaus_chat 4: Asyff has been asked for the costumes.
+    const f = actor(t, "eagles_peak", 15);
+    f.p.setAttribute("eagles-peak:stage-format", 1);
+    f.p.setAttribute("eagles-peak:varbits", { 3110: 4 });
+    f.p.getPacketSender().sendVarbit(3110, 4);
     put(f, I.EAGLE_FEATHER, 0, 10);
     put(f, I.SWAMP_TAR, 1);
     put(f, I.YELLOW_DYE, 2);

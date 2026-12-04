@@ -1,30 +1,25 @@
 /**
  * Clock Tower (members).
  *
- * The words come from the "Clock Tower" transcript page; this plugin supplies the
- * variant selector for Brother Kojo, the start hook, the prose-condition answers
- * for the black-cog and white-cog gameplay branches, the cog gathering/placing
- * loop, the rat-poison trough, the cage gates/levers and the completion reward.
+ * Built against the user's revision 242 capture of a whole run (local recording 1002024, ticks
+ * 10796-11566; docs/quests/clock-tower/README.md), with the "Clock Tower" transcript page for the
+ * words and the OSRS Wiki for what the run did not take. This plugin supplies Brother Kojo's
+ * variant selector, the start (after "Well, I'll do my best.", tick 10849), the cogs and their
+ * spindles, the red-hot black cog, the blue cog cell's wall, the rat cage's levers, the poisoned
+ * trough and the rats, the unhinged gate and the completion reward.
  *
- * Stages (varp 10, "cogquest" in the cache varp dump): 1 tasked, 2 one cog
- * placed, 3 two placed, 4 three placed, 5 all four placed, 6 complete. The
- * cooled/blue/black/white/red bits use the reference's cog_bits positions and
- * are kept in the persisted "quest.clock_tower.bits" attribute.
+ * Stages (varp 10, "cogquest"): 1 tasked, 2-5 one more cog placed each ("The cog fits
+ * perfectly.", ticks 10997, 11206, 11332, 11522), 6 complete, sent as 8 (tick 11560). Which cogs
+ * are placed, whether the black cog was cooled and whether the rats were poisoned live in the
+ * persisted "quest.clock_tower.bits" attribute: live sent no variable for them.
  *
- * Cog mapping (cache loc dump): objects 29-32 are the brokeclockpole_*
- * red/black/white/blue spindles that accept cogs; objects 25-28 are the
- * clockpole_* decoys ("The cog doesn't seem to fit.").
- *
- * Source: pinned Quest Helper `clocktower/ClockTower.java` and the OSRS Wiki.
- * Rewards per the OSRS Wiki: 1 Quest point, 500 coins.
- *
- * Lever A/B transform 33->35 and 34->36 (cache ids, QH's CTLEVERA2 check).
- * The death-throes gate 39 is removed through the world object API once the
- * player reads the post-poison condition; gates 37/38 stay with Doors.
+ * Cog mapping (cache loc dump): objects 29-32 are the brokeclockpole_* red/black/white/blue
+ * spindles that accept cogs; objects 25-28 are the clockpole_* decoys.
  */
 module.exports = function registerClockTowerQuest(api) {
   const {
     Animation,
+    CacheDefinitions,
     CountdownTask,
     Equipment,
     GameObject,
@@ -32,37 +27,34 @@ module.exports = function registerClockTowerQuest(api) {
     ItemIdentifiers,
     MapObjects,
     NpcIdentifiers,
+    NPCRespawnTask,
     ObjectIdentifiers,
     ObjectManager,
     Location,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const KOJO_NPC_ID = NpcIdentifiers.BROTHER_KOJO; // 3606
   const CAGE_RAT_NPC_IDS = new Set([
-    NpcIdentifiers.DUNGEON_RAT_4, // 3607
-    NpcIdentifiers.DUNGEON_RAT_5, // 3608
-    NpcIdentifiers.DUNGEON_RAT_6, // 3609
+    NpcIdentifiers.DUNGEON_RAT_4, // 3607 clocktower_rat
+    NpcIdentifiers.DUNGEON_RAT_5, // 3608 clocktower_rat2
+    NpcIdentifiers.DUNGEON_RAT_6, // 3609 clocktower_rat3
   ]);
-  const RAT_RESPAWN_TICKS = 25; // Wiki: dungeon rat respawn time 25 ticks.
-  const RAT_RESPAWN_KEY = new Object();
-  const RAT_DEATH_KEY = new Object();
-  const dyingCageRats = new Set();
 
   const VARP_CLOCK_TOWER = 10; // "cogquest"
 
   const STAGE_STARTED = 1;
-  const STAGE_ONE_PLACED = 2;
-  const STAGE_TWO_PLACED = 3;
-  const STAGE_THREE_PLACED = 4;
   const STAGE_ALL_PLACED = 5;
   const STAGE_COMPLETE = 6;
-  // Cache DB row 14 column 19: native getState completes at varp 10 >= 8.
+  // Cache DB row 14 column 19: native getState completes at varp 10 >= 8 (sent 5 -> 8, tick 11560).
   const WIRE_COMPLETE = 8;
 
   const PAGE = "Clock Tower";
   const START_HOOK = "quest:clock-tower:start";
+  // Live sets varp 10 to 1 as "Well, I'll do my best." is continued, the same tick Kojo's warning
+  // opens (tick 10849), not when "Yes." is picked (tick 10826).
+  const START_LINE = "Thank you again! And remember to be careful, the cellar is full of strange beasts!";
 
   const WHITE_COG_ITEM_ID = ItemIdentifiers.WHITE_COG; // 20
   const BLACK_COG_ITEM_ID = ItemIdentifiers.BLACK_COG; // 21
@@ -101,29 +93,44 @@ module.exports = function registerClockTowerQuest(api) {
     [...COG_SPINDLE_BY_ITEM].map(([itemId, objectId]) => [objectId, itemId])
   );
 
-  const LEVER_OBJECT_IDS = new Set([
-    ObjectIdentifiers.LEVER, // 33 ctlevera
-    ObjectIdentifiers.LEVER_2, // 34 ctleverb
-    ObjectIdentifiers.LEVER_3, // 35 ctlevera2
-    ObjectIdentifiers.LEVER_4, // 36 ctleverb2
+  // The rat cage. Lever A (ctlevera 33 at 2591,9661) opens the cage's gate (ctratgatea 37 at
+  // 2595,9657, face 2): tick 11408 sends the lever's up form ctlevera2 35, removes the gate and
+  // adds inactiveprisondoor 1548 on the tile east (2596,9657), face 3, with lever (2400) and the
+  // player's lever_switch_up_down (2141). Lever B (ctleverb 34 at 2593,9661) works nothing.
+  const LEVER_A = ObjectIdentifiers.LEVER; // 33 ctlevera
+  const LEVER_B = ObjectIdentifiers.LEVER_2; // 34 ctleverb
+  const LEVER_A_UP = ObjectIdentifiers.LEVER_3; // 35 ctlevera2
+  const LEVER_B_UP = ObjectIdentifiers.LEVER_4; // 36 ctleverb2
+  const LEVER_FLIPS = new Map([
+    [LEVER_A, LEVER_A_UP],
+    [LEVER_A_UP, LEVER_A],
+    [LEVER_B, LEVER_B_UP],
+    [LEVER_B_UP, LEVER_B],
   ]);
-  const DEATH_THROES_GATE_OBJECT_ID = ObjectIdentifiers.GATE_3; // 39
+  const LEVER_ANIMATION_ID = 2141; // lever_switch_up_down
+  const LEVER_SOUND_ID = 2400; // lever
+  const CAGE_GATE = { id: ObjectIdentifiers.GATE, x: 2595, y: 9657, z: 0, face: 2 }; // ctratgatea 37
+  const CAGE_GATE_OPEN = { id: 1548, x: 2596, y: 9657, z: 0, face: 3 }; // inactiveprisondoor
+  const LEVER_A_TILE = { x: 2591, y: 9661, z: 0 };
+  const CAGE_GATE_SOUND_ID = 71; // iron_door_open, as the unhinged gate (ours: the cage gate's own Open is unrecorded)
+
+  const DEATH_THROES_GATE_OBJECT_ID = ObjectIdentifiers.GATE_3; // 39 ctratgatec
   const FOOD_TROUGH_OBJECT_ID = ObjectIdentifiers.FOOD_TROUGH; // 40
-  const PUSH_WALL_OBJECT_ID = ObjectIdentifiers.WALL_5; // 1597 "Wall" Push
+  const PUSH_WALL_OBJECT_ID = ObjectIdentifiers.WALL_5; // 1597 secretdoor2 "Wall" Push
   const PUSH_WALL_TILE = { x: 2575, y: 9631, z: 0 };
-  const WHITE_COG_EXIT_LADDER_ID = 17385; // "Ladder" Climb-up at 2575,9655
-  const WHITE_COG_EXIT_LADDER_TILE = { x: 2575, y: 9655, z: 0 };
-  const WHITE_COG_SURFACE_TILE = { x: 2575, y: 3255, z: 0 }; // open Trapdoor 100, walkable
   const CANONICAL_TROUGH_TILE = { x: 2586, y: 9654, z: 0 }; // Food trough 40, 2x1 origin
-  const LEVER_ANIMATION_ID = 2141;
-  const LEVER_TILES = new Map([
-    [ObjectIdentifiers.LEVER, { x: 2591, y: 9661, z: 0 }],
-    [ObjectIdentifiers.LEVER_2, { x: 2593, y: 9661, z: 0 }],
-  ]);
-  const LEVER_TRANSFORMS = new Map([
-    [ObjectIdentifiers.LEVER, ObjectIdentifiers.LEVER_3], // 33 -> 35
-    [ObjectIdentifiers.LEVER_2, ObjectIdentifiers.LEVER_4], // 34 -> 36
-  ]);
+
+  // The poisoned rats (ticks 11424-11464): they walk to the trough, then four ticks later on to
+  // the unhinged gate; each plays giant_rat_update_death 11 to 13 ticks after the messages, is
+  // gone three ticks after that and is back where it spawned 24 ticks later.
+  const RAT_TROUGH_TILE = { x: 2586, y: 9654, z: 0 };
+  const RAT_GATE_TILE = { x: 2579, y: 9656, z: 0 };
+  const RAT_TO_GATE_TICKS = 4;
+  const RAT_DEATH_TICKS = [11, 12, 13];
+  const RAT_REMOVE_TICKS = 3;
+  const RAT_RESPAWN_TICKS = 24;
+  const RAT_DEATH_ANIMATION_ID = CacheDefinitions.getSeqId("giant_rat_update_death"); // 4935
+  const dyingCageRats = new Set();
 
   const BITS_ATTRIBUTE = "quest.clock_tower.bits";
   const BIT_COOLED = 1 << 0;
@@ -132,14 +139,7 @@ module.exports = function registerClockTowerQuest(api) {
   const BIT_WHITE = 1 << 3;
   const BIT_RED = 1 << 4;
   const BIT_RATS_POISONED = 1 << 5;
-  const BIT_LEVER_A = 1 << 6; // preserved value; old saves mean lever A pulled
-  const BIT_LEVER_B = 1 << 7;
-  const LEVER_BIT_BY_ID = new Map([
-    [ObjectIdentifiers.LEVER, BIT_LEVER_A],
-    [ObjectIdentifiers.LEVER_3, BIT_LEVER_A],
-    [ObjectIdentifiers.LEVER_2, BIT_LEVER_B],
-    [ObjectIdentifiers.LEVER_4, BIT_LEVER_B],
-  ]);
+  // Bits 6 and 7 were per-player lever states in old saves; the levers are the world's now.
   const COG_BIT_BY_ITEM = new Map([
     [BLUE_COG_ITEM_ID, BIT_BLUE],
     [BLACK_COG_ITEM_ID, BIT_BLACK],
@@ -148,10 +148,15 @@ module.exports = function registerClockTowerQuest(api) {
   ]);
 
   // Condition step ids on the "Clock Tower" page.
-  const BLACK_COG_NO_WATER_CONDITION_ID = "kyeI6B";
   const RAT_DOOR_BEFORE_CONDITION_ID = "CZof4l";
   const RAT_TROUGH_CONDITION_ID = "DS6nNq";
   const RAT_DOOR_AFTER_CONDITION_ID = "D5rCfO";
+  // Message steps that are message boxes on live (messagebox 229): the black cog's two lines
+  // (tick 11289; the red-hot one is the Wiki's {{tbox}}) and the unhinged gate's (tick 11459).
+  const RED_HOT_MESSAGE_ID = "rBR-bF";
+  const POUR_WATER_MESSAGE_ID = "mqrwyA";
+  const UNHINGED_MESSAGE_ID = "MW9aBv";
+  const BOX_MESSAGE_IDS = new Set([RED_HOT_MESSAGE_ID, POUR_WATER_MESSAGE_ID, UNHINGED_MESSAGE_ID]);
   // Action step ids.
   const BLACK_COG_RECEIVE_ACTION_ID = "PVgrzA";
   const WATCH_RECEIVE_ACTION_ID = "-2P78v";
@@ -159,8 +164,9 @@ module.exports = function registerClockTowerQuest(api) {
 
   /** Transient branch context for the condition prose (never persisted). */
   const whiteCogAction = new WeakMap();
-  const ratGateLocation = new WeakMap();
+  const ratGate = new WeakMap();
   const blackCogGroundItem = new WeakMap();
+  const pendingStart = new WeakSet();
 
   let quest;
 
@@ -178,6 +184,10 @@ module.exports = function registerClockTowerQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
+
+  const at = ({ x, y, z }) => new Location(x, y, z);
+  const sameTile = (location, tile) => !!location &&
+    location.x === tile.x && location.y === tile.y && (location.z ?? 0) === tile.z;
 
   function carryingCog(player) {
     for (const itemId of COG_ITEM_IDS) if (held(player, itemId)) return true;
@@ -197,7 +207,7 @@ module.exports = function registerClockTowerQuest(api) {
     return null;
   }
 
-  /** The cooled cog is an extra item; the emptied container keeps its own slot. */
+  /** Ours: the cooled cog is an extra item, so a full pack is refused before the box. */
   function hasBlackCogSpace(player) {
     if (player.getInventory().getFreeSlots() > 0) return true;
     player.getInventory().full();
@@ -272,9 +282,9 @@ module.exports = function registerClockTowerQuest(api) {
     }
     if (stage >= STAGE_COMPLETE) return { page: "Brother Kojo", variant: "after-clock-tower" };
     if (stage >= STAGE_ALL_PLACED) return "finishing-up";
-    if (stage >= STAGE_THREE_PLACED) return "placing-the-cogs-after-placing-three-cogs";
-    if (stage >= STAGE_TWO_PLACED) return "placing-the-cogs-after-placing-two-cogs";
-    if (stage >= STAGE_ONE_PLACED) return "placing-the-cogs-after-placing-a-cog";
+    if (stage >= 4) return "placing-the-cogs-after-placing-three-cogs";
+    if (stage >= 3) return "placing-the-cogs-after-placing-two-cogs";
+    if (stage >= 2) return "placing-the-cogs-after-placing-a-cog";
     if (stage >= STAGE_STARTED) return "starting-out-talking-to-brother-kojo-again";
     return "starting-out";
   }
@@ -283,6 +293,7 @@ module.exports = function registerClockTowerQuest(api) {
   function answerCondition({ npcId, player, text }) {
     if (npcId !== KOJO_NPC_ID) return null;
     const value = String(text).toLowerCase();
+    // The Wiki's condition puts ice gloves with the water: "has a bucket of water or ice gloves equipped".
     if (value.includes("does not have a bucket of water or ice gloves equipped")) {
       return !waterContainer(player) && !wearingIceGloves(player);
     }
@@ -301,28 +312,67 @@ module.exports = function registerClockTowerQuest(api) {
     return null;
   }
 
+  /** "Yes." only promises the start; it happens on the warning line (START_LINE). */
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== KOJO_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+    if (quest.getStage(player) === 0) pendingStart.add(player);
+  }
+
+  /** Line events come as a branch is built; `before` runs as this line is shown. */
+  function handleLine(event) {
+    const { player, npcId, text } = event;
+    if (npcId !== KOJO_NPC_ID || !pendingStart.has(player) || text !== START_LINE) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      if (!pendingStart.delete(player) || quest.getStage(player) !== 0) return;
+      // varp 10 -> 1, then the chat line, then Kojo's warning (tick 10849).
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, quest.name ?? "Clock Tower"));
+    };
+  }
+
+  /** Black cog into the pack in the container's place: the emptied bucket keeps its slot (tick 11293). */
+  function receiveBlackCog(player) {
+    const groundItem = blackCogGroundItem.get(player);
+    blackCogGroundItem.delete(player);
+    // Ours: someone else took the floor's cog while the box was up; nothing is poured or taken.
+    const items = api.core.World.getItems?.();
+    if (groundItem && (groundItem.pendingRemoval === true
+      || (typeof groundItem.getPosition === "function" && Array.isArray(items) && !items.includes(groundItem)))) return;
+    const inventory = player.getInventory();
+    const container = waterContainer(player);
+    if (container) {
+      const slot = inventory.getSlot?.(container.waterId) ?? -1;
+      if (slot >= 0 && typeof inventory.setItem === "function") {
+        inventory.setItem(slot, new Item(container.emptyId, 1)).refreshItems?.();
+      } else {
+        inventory.deleteNumber(container.waterId, 1);
+        inventory.adds(container.emptyId, 1);
+      }
+    }
+    setBit(player, BIT_COOLED);
+    if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);
+    if (groundItem && held(player, BLACK_COG_ITEM_ID)) {
+      api.getItemOnGroundManager().deregister(groundItem);
+    }
   }
 
   function handleAction(event) {
     const { player, stepId } = event;
+    if (event.npcId === KOJO_NPC_ID && event.kind === "message" && BOX_MESSAGE_IDS.has(stepId)) {
+      event.box = { statement: true };
+      if (stepId === UNHINGED_MESSAGE_ID) {
+        // The gate swings and the player walks through as the box is continued (tick 11467).
+        const gate = ratGate.get(player);
+        ratGate.delete(player);
+        event.after = () => { if (gate) api.emitCustomEvent("door:open", { player, object: gate, handled: false }); };
+      }
+      return;
+    }
     if (stepId === BLACK_COG_RECEIVE_ACTION_ID) {
-      const groundItem = blackCogGroundItem.get(player);
-      blackCogGroundItem.delete(player);
       event.handled = true;
-      const inventory = player.getInventory();
-      const container = waterContainer(player);
-      if (container) {
-        inventory.deleteNumber(container.waterId, 1);
-        inventory.adds(container.emptyId, 1);
-      }
-      setBit(player, BIT_COOLED);
-      if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);
-      if (groundItem && held(player, BLACK_COG_ITEM_ID)) {
-        api.getItemOnGroundManager().deregister(groundItem);
-      }
+      receiveBlackCog(player);
       return;
     }
     if (stepId === WATCH_RECEIVE_ACTION_ID) {
@@ -342,87 +392,64 @@ module.exports = function registerClockTowerQuest(api) {
     }
   }
 
-  /** The "door after poisoning" branch removes the unhinged gate for natural passage. */
-  function handleCondition(event) {
-    if (event.npcId !== KOJO_NPC_ID || event.stepId !== RAT_DOOR_AFTER_CONDITION_ID) return;
-    const location = ratGateLocation.get(event.player);
-    ratGateLocation.delete(event.player);
-    if (location) removeDeathThroesGate(location);
-  }
-
-  function removeDeathThroesGate(location) {
-    const at = new Location(location.x, location.y, location.z);
-    const gate = MapObjects.get(DEATH_THROES_GATE_OBJECT_ID, at, null);
-    if (gate) ObjectManager.deregister(gate, true);
-  }
-
-  function transformLever(baseId, replacementId, location) {
-    const at = new Location(location.x, location.y, location.z);
-    const base = MapObjects.get(baseId, at, null);
-    if (!base) return;
-    const type = base.getType();
-    const face = base.getFace();
-    ObjectManager.deregister(base, true);
-    if (!MapObjects.get(replacementId, at, null)) {
-      ObjectManager.register(new GameObject(replacementId, at, type, face, null), true);
+  function swapLoc(remove, add) {
+    const old = MapObjects.get(remove.id, at(remove), null);
+    if (!old) return false;
+    const type = old.getType();
+    ObjectManager.deregister(old, true);
+    if (!MapObjects.get(add.id, at(add), null)) {
+      ObjectManager.register(new GameObject(add.id, at(add), type, add.face, null), true);
     }
+    return true;
   }
 
-  /** Replays durable lever states onto the world objects after login. */
-  function syncLeverTransforms(player) {
-    const value = bits(player);
-    for (const [baseId, replacementId] of LEVER_TRANSFORMS) {
-      const tile = LEVER_TILES.get(baseId);
-      const bit = LEVER_BIT_BY_ID.get(baseId);
-      if (tile && bit && (value & bit)) transformLever(baseId, replacementId, tile);
-    }
+  /** A lever flips to its other form in place; lever A's flip also opens or shuts the cage gate. */
+  function pullLever(player, objectId, location) {
+    const replacement = LEVER_FLIPS.get(objectId);
+    const lever = MapObjects.get(objectId, at(location), null);
+    if (!lever) return;
+    player.performAnimation(new Animation(LEVER_ANIMATION_ID));
+    player.getPacketSender().sendSoundEffect(LEVER_SOUND_ID, 1, 0);
+    swapLoc({ id: objectId, ...location, face: lever.getFace() }, { id: replacement, ...location, face: lever.getFace() });
+    // Ours: pulling ctlevera2 back down shuts the cage again (the recording pulls it up once).
+    if (objectId === LEVER_A) swapLoc(CAGE_GATE, CAGE_GATE_OPEN);
+    else if (objectId === LEVER_A_UP) swapLoc(CAGE_GATE_OPEN, CAGE_GATE);
   }
 
-  function killCageRats() {
+  /** The poisoned rats walk to the trough, then the gate, keel over and come back later. */
+  function poisonCageRats() {
     const world = api.getWorld();
     if (!world?.getNpcs) return;
-    const doomed = [];
+    let index = 0;
     for (const npc of [...world.getNpcs()]) {
       if (!npc || !CAGE_RAT_NPC_IDS.has(npc.getId()) || dyingCageRats.has(npc)) continue;
       dyingCageRats.add(npc);
-      const location = npc.getLocation();
-      const definition = npc.getCurrentDefinition?.() ?? npc.getDefinition?.();
-      const deathAnim = definition?.getDeathAnim?.() ?? 0;
-      if (deathAnim > 0) npc.performAnimation?.(new Animation(deathAnim));
-      npc.getMovementQueue?.()?.setBlockMovement?.(true);
-      npc.getMovementQueue?.()?.reset?.();
+      const deathTick = RAT_DEATH_TICKS[index++ % RAT_DEATH_TICKS.length];
+      npc.setScriptedMovement?.(true);
       npc.getCombat?.()?.reset?.();
-      doomed.push({
-        npc,
-        id: npc.getId(),
-        x: location.getX(),
-        y: location.getY(),
-        z: location.getZ(),
-        deathTicks: Math.max(1, definition?.getDeathTicks?.() ?? 2),
-      });
-    }
-    if (!doomed.length) return;
-    const remove = () => {
-      for (const rat of doomed) {
-        api.removeNpc(rat.npc);
-        dyingCageRats.delete(rat.npc);
-      }
-    };
-    const deathTicks = Math.max(...doomed.map(rat => rat.deathTicks));
-    TaskManager.submit(new CountdownTask(RAT_DEATH_KEY, deathTicks, () => {
-      remove();
-      const respawnTicks = Math.max(0, RAT_RESPAWN_TICKS - deathTicks);
-      const respawn = () => {
-        for (const rat of doomed) {
-          api.spawnNpc({ id: rat.id, x: rat.x, y: rat.y, z: rat.z, wanderRadius: 0 });
-        }
+      const walk = (tile) => {
+        const queue = npc.getMovementQueue?.();
+        if (!queue) return;
+        queue.reset();
+        queue.addFirstStep?.(at(tile));
       };
-      if (respawnTicks > 0) TaskManager.submit(new CountdownTask(RAT_RESPAWN_KEY, respawnTicks, respawn));
-      else respawn();
-    }));
+      walk(RAT_TROUGH_TILE);
+      TaskManager.submit(new CountdownTask(npc, RAT_TO_GATE_TICKS, () => walk(RAT_GATE_TILE)));
+      TaskManager.submit(new CountdownTask(npc, deathTick, () => {
+        const queue = npc.getMovementQueue?.();
+        queue?.reset?.();
+        queue?.setBlockMovement?.(true);
+        npc.performAnimation?.(new Animation(RAT_DEATH_ANIMATION_ID));
+        TaskManager.submit(new CountdownTask(npc, RAT_REMOVE_TICKS, () => {
+          dyingCageRats.delete(npc);
+          if (!npc.isRegistered?.()) return;
+          api.removeNpc(npc);
+          TaskManager.submit(new NPCRespawnTask(npc, RAT_RESPAWN_TICKS));
+        }));
+      }));
+    }
   }
 
-  /** Cogs onto their spindle, rat poison onto the trough. */
   function isCanonicalTrough(location) {
     return !!location &&
       location.z === CANONICAL_TROUGH_TILE.z &&
@@ -430,30 +457,19 @@ module.exports = function registerClockTowerQuest(api) {
       (location.x === CANONICAL_TROUGH_TILE.x || location.x === CANONICAL_TROUGH_TILE.x + 1);
   }
 
-  /** QH checks the shared transformed lever object CTLEVERA2 (35), not a player bit. */
-  function canonicalLeverIsUp() {
-    return MapObjects.get(
-      ObjectIdentifiers.LEVER_3,
-      new Location(2591, 9661, 0),
-      null
-    ) !== null;
-  }
-
+  /** Cogs onto their spindle, rat poison onto the trough. */
   function handleItemOnObject(event) {
     const { player, itemId, objectId, location } = event;
     if (itemId === RAT_POISON_ITEM_ID && objectId === FOOD_TROUGH_OBJECT_ID) {
       if (!isCanonicalTrough(location)) return;
       event.handled = true;
       if (!questActive(player) || hasBit(player, BIT_RATS_POISONED)) return;
-      if (!canonicalLeverIsUp()) {
-        player.sendMessage("The rat cage is still closed. Pull the lever first.");
-        return;
-      }
       player.getInventory().deleteNumber(RAT_POISON_ITEM_ID, 1);
       setBit(player, BIT_RATS_POISONED);
-      killCageRats();
+      // The four lines are game messages on the tick of arrival (tick 11424).
       whiteCogAction.set(player, "trough");
       startTranscript(api, player, KOJO_NPC_ID, PAGE, "white-cog");
+      poisonCageRats();
       return;
     }
     if (!COG_ITEM_IDS.has(itemId)) return;
@@ -463,11 +479,11 @@ module.exports = function registerClockTowerQuest(api) {
       player.sendMessage("The cog doesn't seem to fit.");
       return;
     }
-    if (!questActive(player)) return;
     if (hasBit(player, COG_BIT_BY_ITEM.get(itemId))) {
       player.sendMessage("You have already placed a cog here.");
       return;
     }
+    if (!questActive(player)) return;
     player.getInventory().deleteNumber(itemId, 1);
     setBit(player, COG_BIT_BY_ITEM.get(itemId));
     player.sendMessage("The cog fits perfectly.");
@@ -477,7 +493,7 @@ module.exports = function registerClockTowerQuest(api) {
     }
   }
 
-  /** Bucket of water on the red-hot black cog. */
+  /** Bucket (or jug) of water used on the red-hot black cog: the same as taking it with one (Wiki). */
   function handleItemOnGroundItem(event) {
     if (!WATER_CONTAINERS.has(event.inventoryItemId) || event.groundItemId !== BLACK_COG_ITEM_ID) {
       return;
@@ -517,75 +533,67 @@ module.exports = function registerClockTowerQuest(api) {
       return;
     }
     if (groundItemId !== BLACK_COG_ITEM_ID || hasBit(player, BIT_COOLED)) return;
-    if (wearingIceGloves(player)) {
-      setBit(player, BIT_COOLED);
-      player.sendMessage("The ice gloves cool down the cog. You can carry it now.");
-      return;
-    }
+    // Take with a bucket of water (or ice gloves) opens the box first; the cog is taken and the
+    // bucket emptied as it is continued (ticks 11288-11293). Without either: the red-hot box.
     event.handled = true;
     if (!hasBlackCogSpace(player)) return;
     blackCogGroundItem.set(player, event.groundItem);
     startTranscript(api, player, KOJO_NPC_ID, PAGE, "black-cog");
   }
 
-  /** Levers transform; ordinary cage gates stay with Doors; gate 39 needs dead rats. */
+  /** The secret wall, the levers and the unhinged gate. */
   function handleObjectInteraction(event) {
     const { player, objectId, location } = event;
-    if (
-      objectId === WHITE_COG_EXIT_LADDER_ID &&
-      location &&
-      location.x === WHITE_COG_EXIT_LADDER_TILE.x &&
-      location.y === WHITE_COG_EXIT_LADDER_TILE.y &&
-      location.z === WHITE_COG_EXIT_LADDER_TILE.z
-    ) {
+    if (objectId === PUSH_WALL_OBJECT_ID && sameTile(location, PUSH_WALL_TILE)) {
       event.handled = true;
-      api.emitCustomEvent("ladders:climbUp", {
-        player,
-        destination: new Location(WHITE_COG_SURFACE_TILE.x, WHITE_COG_SURFACE_TILE.y, WHITE_COG_SURFACE_TILE.z),
-      });
+      const wall = MapObjects.get(PUSH_WALL_OBJECT_ID, at(PUSH_WALL_TILE), null);
+      if (wall) api.emitCustomEvent("door:open", { player, object: wall, handled: false });
       return;
     }
-    if (
-      objectId === PUSH_WALL_OBJECT_ID &&
-      location &&
-      location.x === PUSH_WALL_TILE.x &&
-      location.y === PUSH_WALL_TILE.y &&
-      location.z === PUSH_WALL_TILE.z
-    ) {
+    if (LEVER_FLIPS.has(objectId)) {
+      if (!location || location.y !== 9661 || (location.x !== 2591 && location.x !== 2593)) return;
       event.handled = true;
-      const here = player.getLocation();
-      const x = here.getX() >= PUSH_WALL_TILE.x ? PUSH_WALL_TILE.x - 1 : PUSH_WALL_TILE.x + 1;
-      player.moveTo(new Location(x, PUSH_WALL_TILE.y, here.getZ()));
+      pullLever(player, objectId, { x: location.x, y: location.y, z: location.z ?? 0 });
       return;
     }
-    if (LEVER_OBJECT_IDS.has(objectId)) {
-      event.handled = true;
-      player.performAnimation(new Animation(LEVER_ANIMATION_ID));
-      const bit = LEVER_BIT_BY_ID.get(objectId);
-      if (bit) setBit(player, bit);
-      const replacement = LEVER_TRANSFORMS.get(objectId);
-      if (replacement && location) {
-        transformLever(objectId, replacement, new Location(location.x, location.y, location.z));
-      }
-      return;
-    }
-    // Gates 37/38 are ordinary Open gates owned by Doors; only the unhinged
-    // death-throes gate 39 is quest dialogue.
     if (objectId !== DEATH_THROES_GATE_OBJECT_ID) return;
     event.handled = true;
-    if (!questActive(player)) return;
+    // Before the rats are poisoned the gate does not open ("This door does not seem to be
+    // openable.", the Wiki's {{mes}}); afterwards its box, then the gate (Doors' pass-through).
     whiteCogAction.set(player, "door");
-    ratGateLocation.set(player, location);
+    const gate = MapObjects.get(DEATH_THROES_GATE_OBJECT_ID, at({ x: location.x, y: location.y, z: location.z ?? 0 }), null);
+    if (gate && hasBit(player, BIT_RATS_POISONED)) ratGate.set(player, gate);
     startTranscript(api, player, KOJO_NPC_ID, PAGE, "white-cog");
   }
 
+  /**
+   * The cage gate belongs to the lever, not to Doors: an ordinary Open let players in without the
+   * lever and left lever and gate out of step (the lever's swap then found no gate). Not recorded;
+   * ours, after the 2004 script: from outside it stays shut ("The door doesn't seem to open from
+   * here..."); from inside it swings open as lever A does, and lever A goes up with it.
+   */
+  function handleCageGate(event) {
+    const { player, objectId, location } = event;
+    if (objectId !== CAGE_GATE.id || !sameTile(location, CAGE_GATE)) return;
+    event.handled = true;
+    if (player.getLocation().getX() > CAGE_GATE.x) {
+      player.sendMessage("The door doesn't seem to open from here...");
+      return;
+    }
+    if (!swapLoc(CAGE_GATE, CAGE_GATE_OPEN)) return;
+    player.getPacketSender().sendSoundEffect(CAGE_GATE_SOUND_ID, 1, 0);
+    const lever = MapObjects.get(LEVER_A, at(LEVER_A_TILE), null);
+    if (lever) swapLoc({ id: LEVER_A, ...LEVER_A_TILE, face: lever.getFace() }, { id: LEVER_A_UP, ...LEVER_A_TILE, face: lever.getFace() });
+  }
+
   function handleLogin({ player }) {
-    syncLeverTransforms(player);
     refreshQuestList(player);
   }
 
-  function handleBootstrap({ player }) {
-    syncLeverTransforms(player);
+  function forget({ player }) {
+    pendingStart.delete(player);
+    ratGate.delete(player);
+    blackCogGroundItem.delete(player);
   }
 
   api.persistAttribute(BITS_ATTRIBUTE);
@@ -616,7 +624,9 @@ module.exports = function registerClockTowerQuest(api) {
     questPoints: 1,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemLabel: "500 Coins",
-    scrollItemId: COINS_ITEM_ID,
+    // The scroll shows the black cog at 78,125 (tick 11560).
+    scrollItemId: BLACK_COG_ITEM_ID,
+    scrollItemPosition: [78, 125],
     buildJournal,
     onReward: rewardOnCompletion,
   });
@@ -624,12 +634,13 @@ module.exports = function registerClockTowerQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnGroundItem(handleItemOnGroundItem);
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("door:toggle", handleCageGate);
   api.onPlayerLogin(handleLogin);
-  api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
+  api.onPlayerLogout(forget);
 };

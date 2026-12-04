@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-198 quests · ✅ passed: 24 · ⚠️ passed with issues: 21 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 49 · untested: 89
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 68
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -21,8 +21,8 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Alfred Grimhand's Barcrawl | untested |  |  |  |  |
 | [Animal Magnetism](animal-magnetism/README.md) | untested |  |  |  |  |
 | [Another Slice of H.A.M.](another-slice-of-ham/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 3 |
-| [At First Light](at-first-light/README.md) | ⚠️ passed with issues |  | agent |  | 1 |
-| [Bear Your Soul](bear-your-soul/README.md) | 🔄 in progress | 2026-10-31 | agent | DeepSeek V4.1 Flash |  |
+| [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
+| [Bear Your Soul](bear-your-soul/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Below Ice Mountain](below-ice-mountain/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 6 |
 | [Beneath Cursed Sands](beneath-cursed-sands/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 1 |
 | [Between a Rock...](between-a-rock/README.md) | 🔄 in progress | 2026-11-13 | agent | claude-opus-5-5 |  |
@@ -30,17 +30,17 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Biohazard](biohazard/README.md) | 🔄 in progress |  | agent |  | 2 |
 | [Black Knights' Fortress](black-knights-fortress/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 9 |
 | [Bone Voyage](bone-voyage/README.md) | ✅ passed |  | agent |  |  |
-| [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 3 |
+| [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 4 |
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 6 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
-| [Clock Tower](clock-tower/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
+| [Clock Tower](clock-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | Cold War | untested |  |  |  |  |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
 | [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |
-| [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 3 |
-| Creature of Fenkenstrain | untested |  |  |  |  |
+| [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-11-09 | agent | claude-opus-5-5 | 2 |
+| [Creature of Fenkenstrain](creature-of-fenkenstrain/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [Current Affairs](current-affairs/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| Curse of the Empty Lord | untested |  |  |  |  |
+| [Curse of the Empty Lord](curse-of-the-empty-lord/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 |  |
 | [Daddy's Home](daddys-home/README.md) | 🔁 needs recheck | 2026-11-22 | agent | claude-opus-5-5 | 1 |
 | [Darkness of Hallowvale](darkness-of-hallowvale/README.md) | untested |  |  |  |  |
 | [Death on the Isle](death-on-the-isle/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
@@ -58,23 +58,23 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Druidic Ritual](druidic-ritual/README.md) | ✅ passed | 2026-10-22 | agent |  |  |
 | [Dwarf Cannon](dwarf-cannon/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 | 4 |
 | [Eadgar's Ruse](eadgars-ruse/README.md) | untested |  |  |  |  |
-| Eagles' Peak | untested |  |  |  |  |
+| [Eagles' Peak](eagles-peak/README.md) | ⚠️ passed with issues | 2026-11-27 | agent | claude-opus-5-5 | 1 |
 | [Elemental Workshop I](elemental-workshop-i/README.md) | ✅ passed | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Elemental Workshop II](elemental-workshop-ii/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Enakhra's Lament](enakhras-lament/README.md) | untested |  |  |  |  |
 | [Enlightened Journey](enlightened-journey/README.md) | 🔁 needs recheck | 2026-11-23 | agent | claude-opus-5-5 |  |
-| Enter the Abyss | untested |  |  |  |  |
+| [Enter the Abyss](enter-the-abyss/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Ernest the Chicken](ernest-the-chicken/README.md) | ⚠️ passed with issues | 2026-11-02 | agent | DeepSeek V4.1 Flash | 1 |
 | [Ethically Acquired Antiquities](ethically-acquired-antiquities/README.md) | untested |  |  |  |  |
 | [Fairytale I - Growing Pains](fairytale-i-growing-pains/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Fairytale II - Cure a Queen](fairytale-ii-cure-a-queen/README.md) | ⚠️ passed with issues | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Fallen From Grace](fallen-from-grace/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 8 |
-| Family Crest | untested |  |  |  |  |
-| [Family Pest](family-pest/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 | 6 |
+| [Family Crest](family-crest/README.md) | 🔄 in progress | 2026-11-26 | agent | claude-opus-5-5 | 1 |
+| [Family Pest](family-pest/README.md) | 🔄 in progress | 2026-11-26 | agent | claude-opus-5-5 |  |
 | [Fight Arena](fight-arena/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [Fishing Contest](fishing-contest/README.md) | ✅ passed |  | agent |  |  |
 | Forgettable Tale... | untested |  |  |  |  |
-| [Garden of Tranquillity](garden-of-tranquillity/README.md) | untested |  |  |  |  |
+| [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
 | [Getting Ahead](getting-ahead/README.md) | ⚠️ passed with issues | 2026-10-23 | agent |  | 3 |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
@@ -85,12 +85,12 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Heroes' Quest](heroes-quest/README.md) | untested |  |  |  | 1 |
 | [His Faithful Servants](his-faithful-servants/README.md) | untested |  |  |  |  |
 | [Holy Grail](holy-grail/README.md) | 🔁 needs recheck | 2026-11-02 | agent | claude-opus-5-5 | 4 |
-| Hopespear's Will | untested |  |  |  |  |
+| [Hopespear's Will](hopespears-will/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 3 |
 | [Horror from the Deep](horror-from-the-deep/README.md) | 🔄 in progress |  | agent |  |  |
-| Icthlarin's Little Helper | untested |  |  |  |  |
+| [Icthlarin's Little Helper](ictlharins-little-helper/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | Imp Catcher | untested |  |  |  |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
-| In Search of Knowledge | untested |  |  |  |  |
+| [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
 | [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
@@ -102,7 +102,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Making Friends with My Arm | untested |  |  |  |  |
 | [Making History](making-history/README.md) | ⚠️ passed with issues | 2026-11-11 | agent | claude-opus-5-5 |  |
 | [Meat and Greet](meat-and-greet/README.md) | ✅ passed |  | agent |  |  |
-| [Merlin's Crystal](merlins-crystal/README.md) | untested |  |  |  |  |
+| [Merlin's Crystal](merlins-crystal/README.md) | ⚠️ passed with issues | 2026-11-26 | agent | claude-opus-5-5 | 2 |
 | [Misthalin Mystery](misthalin-mystery/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 1 |
 | [Monk's Friend](monks-friend/README.md) | ✅ passed |  | agent |  |  |
 | [Monkey Madness I](monkey-madness-i/README.md) | 🔁 needs recheck | 2026-10-31 | agent | claude-opus-5-5 | 5 |
@@ -118,7 +118,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Olaf's Quest](olafs-quest/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | One Small Favour | untested |  |  |  |  |
 | [Pandemonium](pandemonium/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 | 5 |
-| Perilous Moons | untested |  |  |  |  |
+| [Perilous Moons](perilous-moons/README.md) | 🔄 in progress | 2026-12-03 | agent | claude-sonnet-5-5 | 2 |
 | [Pirate's Treasure](pirates-treasure/README.md) | ✅ passed | 2026-10-25 | community |  |  |
 | [Plague City](plague-city/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 1 |
 | [Priest in Peril](priest-in-peril/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |
@@ -134,21 +134,21 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Roving Elves](roving-elves/README.md) | untested |  |  |  |  |
 | [Royal Trouble](royal-trouble/README.md) | 🔁 needs recheck | 2026-11-05 | agent | DeepSeek V4.1 Flash |  |
 | [Rum Deal](rum-deal/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
-| [Rune Mysteries](rune-mysteries/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 4 |
+| [Rune Mysteries](rune-mysteries/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 5 |
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 5 |
-| [Scrambled!](scrambled/README.md) | untested |  |  |  |  |
-| [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 1 |
-| [Secrets of the North](secrets-of-the-north/README.md) | untested |  |  |  |  |
+| [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 4 |
+| [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
+| [Secrets of the North](secrets-of-the-north/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 |  |
 | Shades of Mort'ton | untested |  |  |  |  |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
-| [Shadows of Custodia](shadows-of-custodia/README.md) | untested |  |  |  |  |
+| [Shadows of Custodia](shadows-of-custodia/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sheep Herder](sheep-herder/README.md) | untested |  |  |  |  |
-| [Sheep Shearer](sheep-shearer/README.md) | 🔁 needs recheck | 2026-11-07 | agent | claude-opus-5-5 | 5 |
+| [Sheep Shearer](sheep-shearer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-11-03 | agent | claude-opus-5-5 | 7 |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
-| [Sins of the Father](sins-of-the-father/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [Skippy and the Mogres](skippy-and-the-mogres/README.md) | 🔁 needs recheck | 2026-10-31 | agent | deepseek-v4.1-flash | 1 |
-| [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-08 | agent | claude-sonnet-5-5 |  |
+| [Sins of the Father](sins-of-the-father/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Skippy and the Mogres](skippy-and-the-mogres/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
+| [Sleeping Giants](sleeping-giants/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
 | [Spirits of the Elid](spirits-of-the-elid/README.md) | untested |  |  |  |  |
 | Swan Song | untested |  |  |  |  |
@@ -156,22 +156,24 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |
 | Temple of Ikov | untested |  |  |  |  |
-| [Temple of the Eye](temple-of-the-eye/README.md) | 🔄 in progress | 2026-11-01 | agent MCP | Claude Opus 5.5 |  |
+| [Temple of the Eye](temple-of-the-eye/README.md) | ⚠️ passed with issues | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
 | [The Corsair Curse](the-corsair-curse/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
 | The Curse of Arrav | untested |  |  |  |  |
 | [The Depths of Despair](the-depths-of-despair/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
-| The Dig Site | untested |  |  |  |  |
+| [The Dig Site](the-dig-site/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-sonnet-5-5 | 3 |
+| [The Enchanted Key](the-enchanted-key/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 |  |
 | The Eyes of Glouphrie | untested |  |  |  |  |
 | [The Feud](the-feud/README.md) | untested |  |  |  |  |
 | [The Final Dawn](the-final-dawn/README.md) | untested |  |  |  |  |
-| The Forsaken Tower | untested |  |  |  |  |
+| [The Forsaken Tower](the-forsaken-tower/README.md) | ⚠️ passed with issues | 2026-11-29 | agent | claude-opus-5-5 | 1 |
 | The Fremennik Exiles | untested |  |  |  |  |
 | The Fremennik Isles | untested |  |  |  |  |
-| The Fremennik Trials | untested |  |  |  |  |
+| [The Fremennik Trials](fremennik-trials/README.md) | ⚠️ passed with issues | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [The Frozen Door](the-frozen-door/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 |  |
 | The Garden of Death | untested |  |  |  |  |
+| [The General's Shadow](the-generals-shadow/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 5 |
 | [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  |  |
 | [The Golem](the-golem/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [The Grand Tree](grand-tree/README.md) | 🔁 needs recheck | 2026-10-29 | agent | claude-haiku-5-5 | 4 |
@@ -182,30 +184,30 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Knight's Sword](the-knights-sword/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 6 |
 | [The Lost Tribe](the-lost-tribe/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [The Path of Glouphrie](the-path-of-glouphrie/README.md) | untested |  |  |  |  |
-| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-10-25 | agent |  | 2 |
-| [The Red Reef](the-red-reef/README.md) | untested |  |  |  |  |
-| [The Restless Ghost](the-restless-ghost/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
-| [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | untested |  |  |  |  |
+| [The Queen of Thieves](the-queen-of-thieves/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-fable-5-2 | 4 |
+| [The Red Reef](the-red-reef/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 |  |
+| [The Restless Ghost](the-restless-ghost/README.md) | 🔁 needs recheck | 2026-12-02 | agent | claude-fable-5-2 | 2 |
+| [The Ribbiting Tale of a Lily Pad Labour Dispute](the-ribbiting-tale-of-a-lily-pad-labour-dispute/README.md) | ⚠️ passed with issues | 2026-12-02 | agent | claude-sonnet-5-5 | 2 |
 | [The Slug Menace](the-slug-menace/README.md) | untested |  |  |  |  |
 | [The Tourist Trap](the-tourist-trap/README.md) | untested |  |  |  |  |
 | [The Writing's on the Wall](writings-on-the-wall/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 | 10 |
 | Throne of Miscellania | untested |  |  |  |  |
 | [Tower of Life](tower-of-life/README.md) | untested |  |  |  |  |
 | [Tree Gnome Village](tree-gnome-village/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 |  |
-| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-10-25 | agent |  | 1 |
-| Troll Romance | untested |  |  |  |  |
+| [Tribal Totem](tribal-totem/README.md) | ✅ passed | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
+| [Troll Romance](troll-romance/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Troll Stronghold](troll-stronghold/README.md) | untested |  |  |  |  |
-| [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-03 | agent | deepseek-v4.1-flash | 1 |
+| [Troubled Tortugans](troubled-tortugans/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Twilight's Promise](twilights-promise/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | Underground Pass | untested |  |  |  |  |
 | Vale Totems | untested |  |  |  |  |
-| [Vampyre Slayer](vampyre-slayer/README.md) | 🔁 needs recheck | 2026-11-03 | agent | claude-opus-5-5 | 3 |
+| [Vampyre Slayer](vampyre-slayer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Wanted!](wanted/README.md) | untested |  |  |  |  |
 | [Watchtower](watchtower/README.md) | 🔄 in progress | 2026-11-22 | agent | claude-opus-5-5 |  |
-| [Waterfall Quest](waterfall-quest/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 3 |
-| [What Lies Below](what-lies-below/README.md) | untested |  |  |  |  |
+| [Waterfall Quest](waterfall-quest/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
+| [What Lies Below](what-lies-below/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [While Guthix Sleeps](while-guthix-sleeps/README.md) | untested |  |  |  | 1 |
 | [Witch's House](witchs-house/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 5 |
-| [Witch's Potion](witchs-potion/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [X Marks the Spot](x-marks-the-spot/README.md) | ✅ passed | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
+| [Witch's Potion](witchs-potion/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 |  |
+| [X Marks the Spot](x-marks-the-spot/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
 | [Zogre Flesh Eaters](zogre-flesh-eaters/README.md) | 🔄 in progress | 2026-11-18 | agent | claude-opus-5-5 |  |

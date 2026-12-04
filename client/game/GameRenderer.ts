@@ -2,7 +2,7 @@ import { Schema } from "leva/dist/declarations/src/types";
 
 import { Renderer } from "./render/Renderer";
 import { SceneBuilder } from "../rs/scene/SceneBuilder";
-import { isMobileMode } from "../common/utils/DeviceUtil";
+import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { clamp } from "../common/utils/MathUtil";
 import { ProjectionType } from "./Camera";
 import { OsrsRendererType } from "./GameRenderers";
@@ -19,6 +19,11 @@ import { type MultiLocReloadGroup, multiLocVariants, multiLocVarps } from "../re
 import { getMapPlaneId, getMapSquareId } from "../rs/map/MapFileIndex";
 import type { SdMapData } from "../render/loader/SdMapData";
 import type { SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
+import { resolveMapLoadingPadding } from "../render/RenderDistancePolicy";
+import type { HdCpuUsageLimit } from "./plugins/hd/HdConfig";
+
+const HD_CPU_WORKER_RATIO: Readonly<Record<HdCpuUsageLimit, number>> = { MAX: 1, HIGH: 0.75, MEDIUM: 0.5, LOW: 0.25, MINIMAL: 0 };
+const HD_UNFOCUSED_DELAY_MS = 15_000;
 
 /** Optional details of a LOC change (moves, rotations, shape changes). */
 export type LocChangeOptions = {
@@ -78,6 +83,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     widgetsOverlay?: WidgetsOverlay;
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
+    private hdUnfocusedAt?: number;
 
     registerMinimapSource(data: SdMapData): void {
         const input = data.minimapInput;
@@ -270,27 +276,66 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     }
 
     protected override getEffectiveFpsLimit(): number {
-        // The GPU cap still honours the handheld's selected battery limit.
+        // The preset supplies the default cap; explicit Performance/GPU choices are already
+        // folded into the values below. The renderer/target FPS control is an upper cap on every
+        // platform (the hidden-tab cap still wins at 30).
+        const policy = getPerformancePolicy();
         const gpu = this.osrsClient.clientPlugins.gpuSettings();
-        let limit = gpu ? gpu.fpsLimit : super.getEffectiveFpsLimit();
-        let target = gpu && !isMobileMode ? 0 : Number(this.osrsClient.targetFps) | 0;
-        // Never honor CS2 mobile battery caps (~20) on desktop.
-        if (!isMobileMode && target > 0 && target < 60) {
-            target = 0;
-            this.osrsClient.targetFps = 0;
-            if (this.fpsLimit > 0 && this.fpsLimit < 60) {
-                this.fpsLimit = 0;
-            }
-        }
+        const hd = this.osrsClient.clientPlugins.hdSettings?.();
+        if (!hd?.powerSaving) this.hdUnfocusedAt = undefined;
+        const hdLimit = hd ? (hd.unlockFps ? hd.fpsTarget : 50) : undefined;
+        let limit = gpu
+            ? gpu.fpsLimit
+            : hdLimit ?? policy.fpsLimit ?? super.getEffectiveFpsLimit();
+        const target = Number(this.osrsClient.targetFps) | 0;
         if (target > 0) {
             limit = limit > 0 ? Math.min(limit, target) : target;
         }
         try {
-            if (typeof document !== "undefined" && document.hidden) {
+            if ((typeof document !== "undefined" && document.hidden) || (hd?.powerSaving && this.isHdPowerSaving())) {
                 limit = limit > 0 ? Math.min(limit, 30) : 30;
             }
         } catch {}
         return limit > 0 ? limit : 0;
+    }
+
+    isHdPowerSaving(now: number = performance.now()): boolean {
+        const enabled = this.osrsClient.clientPlugins.hdSettings?.()?.powerSaving;
+        const unfocused = typeof document !== "undefined" && (document.hidden || document.hasFocus?.() === false);
+        if (!enabled || !unfocused) {
+            this.hdUnfocusedAt = undefined;
+            return false;
+        }
+        this.hdUnfocusedAt ??= now;
+        return now - this.hdUnfocusedAt >= HD_UNFOCUSED_DELAY_MS;
+    }
+
+    /** A held view or browser power cap should not change the chosen world quality. */
+    shouldPauseAdaptiveQuality(now: number): boolean {
+        return this.isHdPowerSaving(now) || !this.mapManager.isSceneReady(this.stats.frameCount);
+    }
+
+    syncHdMapStreamingPolicy(): void {
+        const plugins = this.osrsClient.clientPlugins;
+        const hd = plugins.hdSettings?.();
+        const trimOffscreen = plugins.scenerySettings?.()?.trimOffscreenScenery === true;
+        if (!hd) {
+            this.mapManager.setStreamingPolicy(trimOffscreen ? {
+                concurrency: Infinity,
+                waitForVisible: false,
+                preloadOffscreen: false,
+                retainOffscreen: false,
+            } : undefined);
+            return;
+        }
+        const reduceWork = hd.lowMemoryMode || this.isHdPowerSaving();
+        const ratio = reduceWork ? 0 : (HD_CPU_WORKER_RATIO[hd.cpuUsageLimit] ?? 1);
+        this.mapManager.setStreamingPolicy({
+            concurrency: Math.max(1, Math.ceil(this.mapManager.maxQueuedTasks * ratio)),
+            waitForVisible: hd.zoneStreaming === false,
+            preloadOffscreen: !reduceWork && !trimOffscreen,
+            retainOffscreen: !hd.lowMemoryMode && !trimOffscreen,
+        });
     }
 
     override start(): void {
@@ -312,6 +357,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     }
 
     override cleanUp(): void {
+        this.hdUnfocusedAt = undefined;
         this.clearMinimapSources();
         this.osrsClient.inputManager.cleanUp();
     }
@@ -375,11 +421,12 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         if (!ClientState.scenePositionReady || ClientState.inInstance || this.mapManager.getGridRevision() !== 0) return;
         const client = this.osrsClient;
         const distance = this.resolveEffectiveRenderDistanceTiles(this.stats.frameCount);
+        this.syncHdMapStreamingPolicy();
         this.mapManager.update(
             tileX + 0.5, tileY + 0.5, client.camera, this.stats.frameCount,
             Math.max(client.mapRadius, Math.ceil((distance + 32) / 64)),
             ClientState.baseX, ClientState.baseY,
-            Math.max(client.expandedMapLoading | 0, MapManager.getSceneryPadding(distance)),
+            resolveMapLoadingPadding(client, MapManager.getSceneryPadding(distance)),
             distance,
         );
     }

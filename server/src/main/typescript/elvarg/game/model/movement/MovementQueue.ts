@@ -107,6 +107,8 @@ export class MovementQueue {
     /** True when the current cycle was spent running, so energy must not restore on it. */
     private ranThisCycle = false;
     private externalMovementUntil = 0;
+    /** The last world cycle a step hold (holdStepsFor) keeps this mobile in place; -1 for none. */
+    private stepHoldUntilCycle = -1;
     private lastMoveCycle = -2;
     private blockedByDynamicOccupancy = false;
     private routeEvaluated = false;
@@ -513,6 +515,21 @@ export class MovementQueue {
         return this.movedThisCycle;
     }
 
+    /**
+     * Keeps the mobile in place for `ticks` world cycles from this one, without the freeze's side effects: the
+     * queued route is kept, walk clicks are still taken and walked once the hold ends, and no freeze timer,
+     * immunity or message is set. For a hold briefer than a freeze (the Chaos druid's cast, docs/chaos-druids.md).
+     */
+    public holdStepsFor(ticks: number): void {
+        if (!(ticks > 0)) return;
+        this.stepHoldUntilCycle = Math.max(this.stepHoldUntilCycle, World.getProcessCycle() + Math.floor(ticks) - 1);
+    }
+
+    /** Whether a step hold keeps the mobile in place this world cycle. */
+    public isStepHeld(): boolean {
+        return World.getProcessCycle() <= this.stepHoldUntilCycle;
+    }
+
     /** Stepped during the current world cycle (unlike didMoveThisCycle, never stale before this actor's turn). */
     public steppedThisWorldCycle(): boolean {
         return this.lastMoveCycle === World.getProcessCycle();
@@ -595,6 +612,11 @@ export class MovementQueue {
 
         const forceOneStepThroughFreeze = this.forceOneStepThroughFreeze;
         this.forceOneStepThroughFreeze = false;
+        if (!heldStep && this.isStepHeld()) {
+            // The route stays queued and is walked once the hold ends.
+            this.isMoving = false;
+            return;
+        }
         if (!heldStep && !(forceOneStepThroughFreeze
             ? this.getMobilityIgnoringFreeze()
             : this.getMobility()).canMove()) {
@@ -964,7 +986,8 @@ export class MovementQueue {
 
         // A pet waits out its owner's death and catches up once they respawn.
         const npcCharacter = this.character.isNpc() ? this.character.getAsNpc() : null;
-        if (npcCharacter?.isPet() && npcCharacter.getOwner() === following && following.isRegistered()
+        const ownedPet = npcCharacter?.isPet() === true && npcCharacter.getOwner() === following;
+        if (ownedPet && following.isRegistered()
             && (following.getHitpoints() <= 0 || following.getAsPlayer()?.isDyingReturn?.() === true)) {
             this.reset();
             return;
@@ -996,6 +1019,13 @@ export class MovementQueue {
             return;
         }
 
+        // A pet waits out its owner's teleport windup without dropping follow, so it teleports
+        // beside its owner once they land (OSRS 14 Oct 2026: pets follow through teleports).
+        if (ownedPet && following.isTeleportingReturn()) {
+            this.reset();
+            return;
+        }
+
         if (following.getPrivateArea() != this.character.getPrivateArea()) {
             if (this.tryTeleportPetToFollower(following)) {
                 return;
@@ -1021,13 +1051,16 @@ export class MovementQueue {
             return;
         }
 
-        // Pets snap back to their owner when they fall behind. Every other follower keeps
+        // Pets snap back to their owner when they fall behind or after their owner teleports
+        // (including short teleports, Fairy Rings, and PoH exits). Every other follower keeps
         // chasing: OSRS follow is a persistent interaction, so a player can follow another
         // across the whole map and a leader outrunning the 15-tile view does not end it.
+        const ownerTeleported = ownedPet &&
+            following.getTeleportSerial() !== this.character.getFollowedTeleportSerial();
         const tooFarAway = !following
             .getLocation()
             .isWithinDistance(this.character.getLocation(), GameConstants.PET_FOLLOW_AUTO_TELEPORT_DISTANCE);
-        if (tooFarAway && this.tryTeleportPetToFollower(following)) {
+        if ((tooFarAway || ownerTeleported) && this.tryTeleportPetToFollower(following)) {
             return;
         }
 
@@ -1144,24 +1177,33 @@ export class MovementQueue {
             return false;
         }
 
-        const tiles: Location[] = [];
+        const targetPrivateArea = following.getPrivateArea();
+        const targetLocation = following.getLocation();
+        const preferredTiles: Location[] = [];
+        const fallbackTiles: Location[] = [];
         for (const tile of following.outterTiles()) {
-            if (RegionManager.blocked(tile, following.getPrivateArea())) {
+            if (RegionManager.blocked(tile, targetPrivateArea)) {
                 continue;
             }
-            tiles.push(tile);
+            if (RegionManager.canMovestart(tile, targetLocation, npc.getSize(), npc.getSize(), targetPrivateArea)) {
+                preferredTiles.push(tile);
+            } else {
+                fallbackTiles.push(tile);
+            }
         }
 
+        const tiles = preferredTiles.length > 0 ? preferredTiles : fallbackTiles;
         const destination =
             tiles.length > 0
                 ? tiles[Misc.getRandom(tiles.length - 1)]
-                : following.getLocation().clone();
+                : targetLocation.clone();
 
         npc.setVisible(false);
         npc.moveTo(destination);
         npc.setVisible(true);
-        npc.setArea(following.getArea());
-        npc.setPositionToFace(following.getLocation());
+        npc.setArea(targetPrivateArea ?? following.getArea());
+        npc.syncFollowedTeleportSerial(following);
+        npc.setPositionToFace(targetLocation);
         npc.setMobileInteraction(following);
         return true;
     }

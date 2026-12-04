@@ -1,10 +1,11 @@
 /**
- * The Morytania boats between Burgh de Rott, Meiyerditch, the Icyene Graveyard and Slepe, once
- * Sins of the Father is complete, as rsprox 231/392 (ticks 5337-8060) and 239/4266 (tick 786)
- * play them (plugins/world/data/ferries.json "morytania", docs/morytania-boats.md):
+ * The Morytania boats between Burgh de Rott, Meiyerditch, the Icyene Graveyard and Slepe, from
+ * Sins of the Father's stage 42, as rsprox 231/392 (ticks 5337-8060), 239/4266 (tick 786) and the
+ * quest's own captures play them (plugins/world/data/ferries.json "morytania",
+ * docs/morytania-boats.md):
  *
- * - Board on a dock's boat asks "Where would you like to go?" with the other three docks, always
- *   in the order Burgh de Rott, Meiyerditch, Icyene Graveyard, Slepe.
+ * - Board on a dock's boat asks "Where would you like to go?" with the other docks, always in the
+ *   order Burgh de Rott, Meiyerditch, Icyene Graveyard, Slepe (Slepe from stage 80).
  * - The pick starts the dock's morytania-* fade route: fade out with an empty message box, song
  *   147 and jingle 137; the line "You board the boat and sail to <dock>." and the minimap off a
  *   tick later; the landing on the tenth tick; the fade back in on the twelfth.
@@ -13,8 +14,9 @@
  *   788), and the trip starts on the second. Arrivals land on the boat; Jump-onto on the rock
  *   (sang_boat_jump_rock) jumps back with "You jump onto the rocky wall.".
  *
- * Before the quest is complete the docks stay with Darkness of Hallowvale's and Sins of the
- * Father's own crossings.
+ * Before stage 42 the docks stay with Darkness of Hallowvale's own crossings. What the first sail
+ * to the Icyene Graveyard does to the quest is Graveyard.SinsOfTheFather.js (ferries:departed
+ * and ferries:arrived).
  */
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
@@ -84,7 +86,7 @@ function board(event) {
   if (Common.travelling(player) || boarding.has(player)) return;
   const pairs = [];
   for (const dock of settings().docks) {
-    if (dock === from) continue;
+    if (dock === from || !Common.passes(player, dock.gate)) continue;
     pairs.push(dock.option, () => sail(player, dock, from));
   }
   Common.api.sendMultiChatboxPrompt(player, settings().title, ...pairs);

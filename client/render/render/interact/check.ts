@@ -31,7 +31,7 @@ import {
     subscribeTick,
 } from "../../../network/ServerConnection";
 import { sendLogin } from "../../../network/ServerConnection";
-import { sendPlayerOption, sendWorldEntityOption } from "../../../network/serverConnection/outgoing/interact";
+import { sendPlayerOption, sendWorldEntityOption, sendLocInteract } from "../../../network/serverConnection/outgoing/interact";
 import { flushPackets } from "../../../network/packet";
 import { createTextureArray } from "../../../picogl/PicoTexture";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
@@ -103,9 +103,9 @@ import { layoutWidgets } from "../../../widgets/layout/WidgetLayout";
 import { collectWidgetsAtPoint } from "../../../widgets/menu/utils";
 import {
     getCanvasCssSize,
+    hasCoarsePointer,
     isIos,
     isMobileMode,
-    isTouchDevice,
     isWebGL2Supported,
 } from "../../../common/utils/DeviceUtil";
 import { clamp } from "../../../common/utils/MathUtil";
@@ -132,6 +132,7 @@ import type { PlayerAnimKey } from "../../../game/ecs/PlayerEcs";
 import { GameState, LoginIndex } from "../../../game/login";
 import { Ray, rayIntersectsBox } from "../../../game/math/Raycast";
 import {
+    buildLocSubEntries,
     getNpcMenuActions,
     isMouseInUIRegion as checkMouseInUIRegion,
 } from "../../../game/menu/WorldMenuBuilder";
@@ -280,7 +281,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
         host.lastInteractionMenuOptionCount = 0;
         let raycastHitCount = 0;
 
-        const menuCooldown = isTouchDevice ? 50 : 10;
+        // Touch-menu rules follow the main pointer, not touch hardware: a mouse-driven PC with a
+        // touchscreen, precision touchpad or pen tablet reports maxTouchPoints > 0, and treating it
+        // as a phone dropped right-clicks for 50 frames after each menu and kept stale menus open.
+        const touchMenu = hasCoarsePointer;
+        const menuCooldown = touchMenu ? 50 : 10;
 
         if (
             menuCooldownBlocksPass({
@@ -291,7 +296,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 cooldownFrames: menuCooldown,
                 leftClicked,
                 picked,
-                touch: isTouchDevice,
+                touch: touchMenu,
             })
         ) {
             if (mouseX === -1 || mouseY === -1) {
@@ -304,7 +309,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
         }
 
         // Don't auto close menu on touch devices
-        if (host.osrsClient.menuOpen && !picked && !isMouseDown && isTouchDevice) {
+        if (host.osrsClient.menuOpen && !picked && !isMouseDown && touchMenu) {
             return;
         }
 
@@ -406,6 +411,16 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             npcIds.clear();
             const playerIds = host.cachedPlayerIds;
             playerIds.clear();
+            // OSRS draws one actor per tile centre, so a stack is in the menu once: the drawn actor
+            // lists its tile-mates, which are never hit on their own. Owners are player ECS
+            // indices, and NPCs as -1 - server id.
+            const stackedTileOwners = new Map<number, number>();
+            const claimStackedTile = (worldSubX: number, worldSubY: number, owner: number): boolean => {
+                const key = ((worldSubX >> 7) << 15) | (worldSubY >> 7);
+                const current = stackedTileOwners.get(key);
+                if (current === undefined) stackedTileOwners.set(key, owner);
+                return current === undefined || current === owner;
+            };
             const hoveredTile = host.osrsClient.hoveredTile;
 
             // add Walk here only when no item/spell is selected.
@@ -526,8 +541,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             ): void => {
                 const idx = ecsIndex | 0;
                 if (idx < 0) return;
-                // OSRS stops adding actors at 400 entries, and lists a stacked actor once for
-                // every actor under the cursor it shares a tile with.
+                // OSRS stops adding actors at 400 entries.
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
                 const sidRaw = playerEcs.getServerIdForIndex?.(idx);
@@ -889,6 +903,18 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             };
 
+            // The player you are fighting is drawn before other actors, so a stack they are in is theirs.
+            const fightingSid = ClientState.combatTargetPlayerIndex | 0;
+            if (fightingSid !== -1) {
+                const fightingIdx = playerEcs.getIndexForServerId?.(fightingSid);
+                if (typeof fightingIdx === "number" && fightingIdx >= 0
+                    && raycastHits.some((hit) => (hit.playerEcsIndex ?? -1) === fightingIdx)) {
+                    const subX = playerEcs.getX(fightingIdx) | 0;
+                    const subY = playerEcs.getY(fightingIdx) | 0;
+                    if ((subX & 127) === 64 && (subY & 127) === 64) claimStackedTile(subX, subY, fightingIdx);
+                }
+            }
+
             // Process raycast hits to build menu entries
             let lastTagKey: string | null = null;
             for (let hitIndex = raycastHits.length - 1; hitIndex >= 0; hitIndex--) {
@@ -1012,6 +1038,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                     // LOC actions inserted 4..0, then Examine; op flags from the server hide ops.
                     const opFlags = host.osrsClient.locOpFlagsAt?.(worldTileX, worldTileY, interactId);
+                    const locLevel = hit.locLevel ?? interactionPlane;
                     for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
                         const customAction = warpActions?.get(actionIdx);
                         const option = customAction ?? (resolvedLocType.entityOps
@@ -1019,7 +1046,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                             : resolvedLocType.actions?.[actionIdx]);
                         if (!option) continue;
                         if (!customAction && opFlags !== undefined && (opFlags & (1 << actionIdx)) === 0) continue;
-                        menuEntries.push({
+                        const entry: OsrsMenuEntry = {
                             option,
                             targetId: interactId,
                             targetType: MenuTargetType.LOC,
@@ -1028,7 +1055,27 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                             mapX: localX,
                             mapY: localY,
                             actionIndex: actionIdx,
-                        });
+                        };
+                        // The option's cache sub-ops (a fairy ring's favourites) open a nested menu;
+                        // picking a row answers the option with that 1-based row.
+                        if (!customAction) {
+                            const subEntries = buildLocSubEntries(
+                                resolvedLocType,
+                                actionIdx,
+                                { id: interactId, name: targetName, mapX: localX, mapY: localY },
+                                host.osrsClient.varManager,
+                                ({ subOp, name }) => sendLocInteract(
+                                    interactId,
+                                    { x: worldTileX, y: worldTileY },
+                                    locLevel,
+                                    name,
+                                    actionIdx + 1,
+                                    subOp,
+                                ),
+                            );
+                            if (subEntries.length > 0) entry.subEntries = subEntries;
+                        }
+                        menuEntries.push(entry);
                         // A loc's first option (the sail cloth's Trim) stays the left-click over
                         // "Set heading" (live: Trim on a left-click while a gust waits).
                         if (actionIdx === 0 && walkHereEntry?.swapPinned) delete walkHereEntry.swapPinned;
@@ -1236,6 +1283,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                         // OSRS X-ray menu: when centered on a tile, also add all entities at same coords.
                         if ((playerSubX & 127) === 64 && (playerSubY & 127) === 64) {
+                            if (!claimStackedTile(playerSubX, playerSubY, ecsIndex | 0)) continue;
                             // NPCs at same coords (size=1)
                             const npcsAtTile = npcEcs.queryByTile(worldTileX, worldTileY);
                             for (const otherNpcEcsId of npcsAtTile) {
@@ -1315,6 +1363,10 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
                         // OSRS X-ray menu: when a size-1 NPC is centered on a tile, add all entities at same coords.
                         if (npcSize === 1 && (localSubX & 127) === 64 && (localSubY & 127) === 64) {
+                            const hitMapId = npcEcs.getMapId(ecsId) | 0;
+                            const npcWorldSubX = (((hitMapId >> 8) & 0xff) << 13) + localSubX;
+                            const npcWorldSubY = ((hitMapId & 0xff) << 13) + localSubY;
+                            if (!claimStackedTile(npcWorldSubX, npcWorldSubY, -1 - (npcServerId | 0))) continue;
                             // Other NPCs on the same coords
                             const npcsAtTile = npcEcs.queryByTile(worldTileX, worldTileY);
                             for (const otherNpcEcsId of npcsAtTile) {
@@ -1344,12 +1396,6 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                 selfAdded = true;
                             }
                             // Players on the same coords
-                            const hitMapId = hit.mapId | 0;
-                            const hitMapX = (hitMapId >> 8) & 0xff;
-                            const hitMapY = hitMapId & 0xff;
-                            const npcWorldSubX = (hitMapX << 13) + localSubX;
-                            const npcWorldSubY = (hitMapY << 13) + localSubY;
-
                             for (const otherPlayerIndex of playerEcs.getAllActiveIndices()) {
                                 const otherIdx = otherPlayerIndex | 0;
                                 if ((playerEcs.getX(otherIdx) | 0) !== npcWorldSubX) continue;

@@ -7,21 +7,28 @@
  * Evidence: rsprox capture 1702 (rev 226) ticks 4790-5673 plays the whole miniquest:
  *  - Hopespear (lotg_hopespear 11391, multinpc lotg_hopespear_there 11301) stands at
  *    3744,4391; varbit 13619 `hopespear` goes 0->1 on his "You must defeat high priests..." line.
- *  - Each grave (43122-43126) opens "Select an option" with the five names; the chosen name
- *    is the player's line (seq lotg_player_invokes_high_priest 9289), then on continue
+ *  - Each grave (43122-43126) first steps its caller back a tile: they face it the tick after
+ *    arriving, step back, face it again, and "Select an option" with the five names opens six
+ *    ticks after arriving (all five graves, and 1694). The chosen name is the player's line (seq lotg_player_invokes_high_priest 9289), then on continue
  *    "An undead goblin high priest rises from the grave..." and the priest is added beside
  *    the grave (seq 9311, spotanim 2056, sound 5333).
  *  - A priest beaten unarmed dies (no ghost) and drops its bone four ticks later.
+ *  - How the priests and Strongbones' skoblins fight: ../hopespearswill/Combat.HopespearsWill.js.
  *  - Bury in Yu'biusk: "You dig a hole in the ground..." (seq 827, sound 2738), next tick
  *    "You bury the bones and feel a wave of gratitude from the spirit of <name>.", the bone
  *    goes, varbit hopespear_priest_<n> (13620-13624) 0->1 and Prayer XP. The fifth bone sets
  *    `hopespear` 1->2 (miniquest complete); no scroll, jingle or chat line is sent.
  * Prayer XP per bone (1,250 / 2,500 / 5,000 / 10,000 / 20,000) matches the capture and the
  * OSRS Wiki "Hopespear's Will" reward table. Dialogue: Transcript:Ghost (Hopespear).
+ * OSRS Wiki: the requirements (50 Prayer, Land of the Goblins, Desert Treasure I, Fairytale II);
+ * a new priest's death despawns the last one's bones; dying to a priest loses the carried bones;
+ * weapons, armour and spells count at any point in the fight, not only at the kill.
+ * Burying a bone outside Yu'biusk says the line of Transcript:Hopespear's Will.
  */
 module.exports = function registerHopespearsWill(api) {
-  const { Animation, Graphic, ItemIdentifiers: I, Skill } = api.core;
+  const { Animation, CombatType, ItemIdentifiers: I, Skill } = api.core;
   const { registerQuest } = require("../QuestRuntime");
+  require("../hopespearswill/Combat.HopespearsWill").attach(api);
 
   const VARBIT_HOPESPEAR = 13619;
   const PRIEST_VARBITS = [13620, 13621, 13622, 13623, 13624];
@@ -36,6 +43,13 @@ module.exports = function registerHopespearsWill(api) {
   const START_LINE = "You must defeat high priests without using any weapons, armour or spells.";
   const GHOSTSPEAK_CONDITION = "Ck-Tdl";
   const NO_GHOSTSPEAK_CONDITION = "SX39ir";
+  const PRAYER_REQUIREMENT = 50;
+  const REQUIRED_QUESTS = ["land_of_the_goblins", "desert_treasure_i", "fairytale_ii_cure_a_queen"];
+  // The repo's usual refusal; no capture shows live's.
+  const REQUIREMENTS_MESSAGE = "You do not meet all of the requirements to start Hopespear's Will.";
+  const OUTSIDE_YUBIUSK_MESSAGE = "You should go to Yu'biusk before you bury this bone.";
+  // Ours: how near its priest a death still counts as dying to it.
+  const FIGHT_RANGE = 15;
 
   // Index 0-4: Snothead, Snailfeet, Mosschin, Redeyes, Strongbones (cache names and ids).
   const NAMES = ["Snothead", "Snailfeet", "Mosschin", "Redeyes", "Strongbones"];
@@ -51,10 +65,15 @@ module.exports = function registerHopespearsWill(api) {
     { x: 3745, y: 4389 },
     { x: 3742, y: 4392 },
   ];
+  // rsprox 1702: where the caller steps back to, so the priest rises between them and the grave.
+  const CALLER_TILES = [
+    { x: 3740, y: 4385 },
+    { x: 3744, y: 4385 },
+    { x: 3740, y: 4389 },
+    { x: 3744, y: 4389 },
+    { x: 3742, y: 4391 },
+  ];
   const INVOKE_ANIMATION = 9289; // lotg_player_invokes_high_priest
-  const RISE_ANIMATION = 9311; // lotg_clawing_out_of_the_ground
-  const RISE_GRAPHIC = 2056; // lotg_claw_out_of_ground_dust_spotanim
-  const RISE_SOUND = 5333;
   const BURY_ANIMATION = 827; // human_pickupfloor
   const BURY_SOUND = 2738;
   // Yu'biusk: Land of the Goblins' arrival (3540,4386) and the capture's burial tile (3571,4374) are in it.
@@ -65,11 +84,18 @@ module.exports = function registerHopespearsWill(api) {
   let quest = null;
   /** player -> the priest it summoned (one at a time, owned by that player). */
   const summoned = new WeakMap();
+  /** Priests attacked with a weapon, armour or a spell at any point: they keep their bones. */
+  const ritualBroken = new WeakSet();
 
-  function landOfTheGoblinsComplete(player) {
-    const request = { player, key: "land_of_the_goblins", complete: null };
+  function questComplete(player, key) {
+    const request = { player, key, complete: null };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function meetsRequirements(player) {
+    return player.getSkillManager().getMaxLevel(Skill.PRAYER) >= PRAYER_REQUIREMENT
+      && REQUIRED_QUESTS.every((key) => questComplete(player, key));
   }
 
   function buried(player) {
@@ -132,12 +158,34 @@ module.exports = function registerHopespearsWill(api) {
 
   function handleLine({ player, npcId, text }) {
     if (npcId !== HOPESPEAR_NPC_ID && npcId !== HOPESPEAR_VISIBLE_NPC_ID) return;
-    if (String(text ?? "").includes(START_LINE) && quest.getStage(player) < STAGE_STARTED) {
-      quest.setStage(player, STAGE_STARTED);
+    if (!String(text ?? "").includes(START_LINE) || quest.getStage(player) >= STAGE_STARTED) return;
+    if (!meetsRequirements(player)) {
+      player.sendMessage(REQUIREMENTS_MESSAGE);
+      return;
     }
+    quest.setStage(player, STAGE_STARTED);
   }
 
   // ------------------------------------------------------------------ Graves
+
+  /** The step back from the grave, then the names (ticks after arriving as captured). */
+  function stepBackFromGrave(player, index, grave) {
+    const { CountdownTask, Location } = api.core;
+    const tile = CALLER_TILES[index];
+    const at = (ticks, run) => api.getTaskManager().submit(new CountdownTask(player, ticks, run));
+    const face = () => player.setPositionToFace(new Location(grave.x, grave.y, grave.z));
+    at(1, face);
+    // Queued a tick early: the walk is taken on the following tick, the capture's second.
+    at(1, () => {
+      player.getMovementQueue().reset();
+      player.getMovementQueue().addSteps(new Location(tile.x, tile.y, grave.z));
+    });
+    at(4, face);
+    at(6, () => {
+      const here = player.getLocation();
+      if (here.getX() === tile.x && here.getY() === tile.y) sayName(player, index);
+    });
+  }
 
   function sayName(player, graveIndex) {
     const { DialogueChainBuilder, OptionDialogue, PlayerDialogue, ActionDialogue } = api.core;
@@ -164,7 +212,7 @@ module.exports = function registerHopespearsWill(api) {
 
   function raisePriest(player, index) {
     const current = summoned.get(player);
-    if (current?.isRegistered?.() && !current.isDying?.()) return;
+    if (current?.isRegistered() && !current.isDyingFunction()) return;
     player.sendMessage("An undead goblin high priest rises from the grave...");
     const tile = PRIEST_TILES[index];
     const npc = api.spawnNpc({
@@ -178,25 +226,29 @@ module.exports = function registerHopespearsWill(api) {
     });
     if (!npc) return;
     summoned.set(player, npc);
-    npc.performAnimation?.(new Animation(RISE_ANIMATION));
-    npc.performGraphic?.(new Graphic(RISE_GRAPHIC));
-    player.getPacketSender().sendSound(RISE_SOUND, 1, 0);
+    api.emitCustomEvent("high-priest:rise", { player, npc });
   }
 
   function handleObject(event) {
     const index = GRAVE_OBJECT_IDS.indexOf(event.objectId);
-    if (index === -1 || !landOfTheGoblinsComplete(event.player)) return;
+    if (index === -1 || !questComplete(event.player, "land_of_the_goblins")) return;
     event.handled = true;
-    sayName(event.player, index);
+    stepBackFromGrave(event.player, index, event.location);
+  }
+
+  /** Every attack on a priest counts, a splash or a swing before unequipping included. */
+  function watchRitual({ attacker, target, method }) {
+    if (!attacker?.isPlayer?.() || !target?.isNpc?.() || !PRIEST_NPC_IDS.includes(target.getId())) return;
+    if (method.type() === CombatType.MAGIC || !unarmed(attacker)) ritualBroken.add(target);
   }
 
   /** The bone is always on the priest's table; it stays off the floor unless the ritual was kept. */
-  function withholdBone({ player, npcId, context }) {
+  function withholdBone({ player, npc, npcId, context }) {
     const index = PRIEST_NPC_IDS.indexOf(npcId);
     if (index === -1 || !context?.handledItemIds) return;
     // rsprox 1702: each priest dropped its own bone and nothing else (the table also lists plain bones).
     context.handledItemIds.add(I.BONES);
-    if (!player || !owesBone(player, index)) context.handledItemIds.add(BONE_ITEM_IDS[index]);
+    if (!player || ritualBroken.has(npc) || !owesBone(player, index)) context.handledItemIds.add(BONE_ITEM_IDS[index]);
   }
 
   function owesBone(player, index) {
@@ -209,6 +261,44 @@ module.exports = function registerHopespearsWill(api) {
   function handleNpcDeath({ killer, npc }) {
     if (!killer || summoned.get(killer) !== npc) return;
     summoned.delete(killer);
+  }
+
+  /** Wiki: a new priest's death despawns the bones the last one left on the floor. */
+  function despawnOldBones({ npc }) {
+    const owner = npc.getOwner();
+    if (!owner || summoned.get(owner) !== npc) return;
+    const { ItemOnGroundManager } = api.core;
+    for (const groundItem of ItemOnGroundManager.ownedBy(owner.getUsername())) {
+      if (BONE_ITEM_IDS.includes(groundItem.getItem().getId())) ItemOnGroundManager.deregister(groundItem);
+    }
+  }
+
+  // ------------------------------------------------------------------- Death
+
+  function dyingToPriest(player) {
+    const npc = summoned.get(player);
+    return !!npc?.isRegistered()
+      && npc.getLocation().getZ() === player.getLocation().getZ()
+      && npc.getLocation().getDistance(player.getLocation()) <= FIGHT_RANGE;
+  }
+
+  /** A bone carried into a death against a priest is neither kept as one of the player's items... */
+  function keepNoBone(event) {
+    if (BONE_ITEM_IDS.includes(event.item.getId()) && dyingToPriest(event.player)) event.keep = false;
+  }
+
+  /**
+   * ...nor left on the floor or in a grave (Wiki: it is lost, and the priest must be fought again).
+   * The per-item hook runs before any grave takes the death's items.
+   */
+  function loseBone(event) {
+    if (BONE_ITEM_IDS.includes(event.item.getId()) && dyingToPriest(event.player)) event.handled = true;
+  }
+
+  function dismissPriest({ player }) {
+    const npc = summoned.get(player);
+    summoned.delete(player);
+    if (npc?.isRegistered()) api.removeNpc(npc);
   }
 
   // ------------------------------------------------------------------- Bones
@@ -225,9 +315,12 @@ module.exports = function registerHopespearsWill(api) {
     const index = BONE_ITEM_IDS.indexOf(itemId);
     if (index === -1) return;
     event.handled = true;
-    if (!inYubiusk(player) || quest.getStage(player) !== STAGE_STARTED || ((buried(player) >> index) & 1)) {
-      // Ours: no capture buries a bone outside Yu'biusk; the line restates Hopespear's request.
-      player.sendMessage("Hopespear asked you to bury these bones in Yu'biusk.");
+    if (!inYubiusk(player)) {
+      player.sendMessage(OUTSIDE_YUBIUSK_MESSAGE);
+      return;
+    }
+    if (quest.getStage(player) !== STAGE_STARTED || ((buried(player) >> index) & 1)) {
+      player.sendMessage("Nothing interesting happens.");
       return;
     }
     if (player.getAttribute("quest.hopespears_will.burying")) return;
@@ -288,16 +381,17 @@ module.exports = function registerHopespearsWill(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("combat:attack-started", watchRitual);
   api.onCustomEvent("npc-drops:context", withholdBone);
   api.onObjectInteraction(handleObject);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(despawnOldBones);
+  api.onShouldKeepItemOnDeath(keepNoBone);
+  api.onPlayerDeathItemDrop(loseBone);
+  api.onCustomEvent("player:died", dismissPriest);
   // Cache names: "Snothead's bone" ... "Redeyes' bone", "Strongbones' bone".
   for (const name of NAMES) api.onItemAction(name.endsWith("s") ? `${name}' bone` : `${name}'s bone`, { Bury: bury });
   api.onPlayerLogin(({ player }) => syncVarbits(player));
   // The summoned priest is owner-only; it goes with its owner (LotG removes its tracked fights the same way).
-  api.onPlayerLogout(({ player }) => {
-    const npc = summoned.get(player);
-    summoned.delete(player);
-    if (npc?.isRegistered?.()) api.removeNpc(npc);
-  });
+  api.onPlayerLogout(dismissPriest);
 };

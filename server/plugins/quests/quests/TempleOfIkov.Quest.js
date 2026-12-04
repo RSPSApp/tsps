@@ -119,8 +119,29 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const ICE_CHEST_TILES = [
     [2710, 9850], [2719, 9838], [2729, 9850], [2747, 9848], [2738, 9835], [2745, 9821],
   ];
-  /** West side of the lava, in the skeleton corridor, per Winelda's teleport. */
-  const WINELDA_LANDING_TILE = { x: 2644, y: 9890, z: 0 };
+  // Winelda's teleport, as recorded (rsprox capture 106174, rev 242.1, ticks 2063-2074): she casts
+  // and the camera turns to the player, who vanishes in smoke, is put down across the lava 8 ticks
+  // after the last continue and gets the camera back 3 ticks later.
+  const WINELDA_LANDING_TILE = { x: 2664, y: 9876, z: 0 };
+  const WINELDA_CAMERA_FROM = { x: 2659, y: 9880, height: 1500 };
+  const WINELDA_CAMERA_AT = { x: 2654, y: 9875, height: 50 };
+  const WINELDA_CAMERA_CUT = { rate: 100, rate2: 232 };
+  const WINELDA_CAMERA_PAN = { rate: 3, rate2: 10 };
+  const WINELDA_CAST_SPOTANIM = 111; // teleport_casting
+  const WINELDA_CAST_HEIGHT = 92;
+  const SMOKEPUFF_DISAPPEAR_ANIM = 804; // human_smokepuff_tele_disappear
+  const SMOKEPUFF_APPEAR_ANIM = 803; // human_smokepuff_tele_appear
+  const SMOKEPUFF_SPOTANIM = 86;
+  const WINELDA_TELEPORT_SOUND = 200;
+  // The Fire Warrior's Fire Blast, as recorded (106174, ticks 1842-1870): every 4 ticks, the impact
+  // 90 cycles after the cast. Only seen from 1 tile away, so the same timing serves every distance.
+  const FIRE_WARRIOR_CAST_ANIM = 9144; // human_caststrike_walkmerge
+  const FIRE_WARRIOR_CAST_HEIGHT = 92;
+  const FIRE_WARRIOR_PROJECTILE_START = 51;
+  const FIRE_WARRIOR_PROJECTILE_END = 90;
+  const FIRE_WARRIOR_HIT_DELAY = 3;
+  const FIRE_WARRIOR_IMPACT_HEIGHT = 124;
+  const FIRE_WARRIOR_MAX_HIT = 8; // Wiki: Fire Warrior of Lesarkus
   const BRIDGE_WALL_ID = 3550;
   const BRIDGE_ROWS = new Set([9828, 9829]);
   // Attributed maintainer requirement 5911243892, not independently decoded parity.
@@ -559,21 +580,50 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
   }
 
+  /** Only the root hand-in was recorded; her repeat teleport plays the same scene. */
+  function playWineldaTeleport(player, winelda) {
+    const { Graphic } = api.core;
+    const from = player.getLocation().clone(), to = constructLocation(WINELDA_LANDING_TILE);
+    const puff = (at) => player.getPacketSender().sendGlobalGraphic(new Graphic(SMOKEPUFF_SPOTANIM), at);
+    const lookAt = (tile, motion) => player.getPacketSender()
+      .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_AT.height, motion);
+    ObstacleRunner.run({ player }, [
+      { run: () => {
+        winelda?.performGraphic(Graphic.atHeight(WINELDA_CAST_SPOTANIM, WINELDA_CAST_HEIGHT));
+        player.getPacketSender().sendCameraMoveTo(WINELDA_CAMERA_FROM.x, WINELDA_CAMERA_FROM.y,
+          WINELDA_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
+        lookAt(WINELDA_CAMERA_AT, WINELDA_CAMERA_CUT);
+      } },
+      { wait: 1 },
+      { anim: SMOKEPUFF_DISAPPEAR_ANIM },
+      { sound: WINELDA_TELEPORT_SOUND },
+      { run: () => puff(from) },
+      { wait: 3 },
+      { run: () => lookAt(WINELDA_LANDING_TILE, WINELDA_CAMERA_PAN) },
+      { wait: 4 },
+      { tele: [to.getX(), to.getY(), to.getZ()] },
+      { anim: SMOKEPUFF_APPEAR_ANIM },
+      { run: () => puff(to) },
+      { wait: 3 },
+    // The camera comes back however the scene ends, a death or another teleport included.
+    ], { keepAnimation: true, onFinish: () => player.getPacketSender().sendCameraReset() });
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (npcId === WINELDA_NPC_ID) {
       if (stepId === WINELDA_ROOT_TELEPORT_STEP_ID) {
         if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
         if (quest.getStage(player) >= STAGE_CROSSED_LAVA) return;
-        if (limpwurtCount(player) < LIMPWURT_REQUIRED) return;
+        if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player)) return;
         takeLimpwurts(player);
         quest.setStage(player, STAGE_CROSSED_LAVA);
-        player.moveTo(constructLocation(WINELDA_LANDING_TILE));
+        playWineldaTeleport(player, event.npc);
         return;
       }
       if (stepId === WINELDA_REPEAT_TELEPORT_STEP_ID) {
-        if (quest.getStage(player) < STAGE_CROSSED_LAVA) return;
-        player.moveTo(constructLocation(WINELDA_LANDING_TILE));
+        if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player)) return;
+        playWineldaTeleport(player, event.npc);
         return;
       }
     }
@@ -788,6 +838,29 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (quest.isComplete(killer) || sideOf(killer) !== SIDE_GUARDIANS) return;
     if (!wearingArmadylPendant(killer)) return;
     startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien");
+  }
+
+  function fireWarriorSpell() {
+    const { Animation, CombatSpells, Graphic, Projectile } = api.core;
+    const spell = Object.create(CombatSpells.FIRE_BLAST);
+    spell.castAnimation = () => new Animation(FIRE_WARRIOR_CAST_ANIM);
+    spell.startGraphic = () => Graphic.atHeight(CombatSpells.FIRE_BLAST.startGraphic().getId(), FIRE_WARRIOR_CAST_HEIGHT);
+    spell.endGraphic = () => Graphic.atHeight(CombatSpells.FIRE_BLAST.endGraphic().getId(), FIRE_WARRIOR_IMPACT_HEIGHT);
+    spell.castProjectile = (source, target) => Projectile.createProjectile(source, target, 130,
+      FIRE_WARRIOR_PROJECTILE_START, FIRE_WARRIOR_PROJECTILE_END, 43, 31);
+    spell.maximumHit = () => FIRE_WARRIOR_MAX_HIT;
+    spell.hitDelay = () => FIRE_WARRIOR_HIT_DELAY;
+    return spell;
+  }
+
+  function fireWarriorCombat() {
+    const spell = fireWarriorSpell();
+    return class FireWarriorCombat extends api.core.MagicCombatMethod {
+      start(npc, target) {
+        npc.getCombat().setCastSpell(spell);
+        super.start(npc, target);
+      }
+    };
   }
 
   function canLaunchFireWarriorAttack(player, method) {
@@ -1605,6 +1678,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.persistAttribute(TRAP_DISARMED_ATTRIBUTE, 0);
   api.persistAttribute(TRAP_DOOR_UNLOCKED_ATTRIBUTE, 0);
   api.persistAttribute(FIRE_WARRIOR_DEFEATED_ATTRIBUTE, 0);
+  api.registerNpcCombatMethodProvider(FIRE_WARRIOR_NPC_ID, fireWarriorCombat());
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);

@@ -844,6 +844,7 @@ test('real ItemOnGroundManager respawns a captured bottle after four ticks', () 
     getInventory: () => inventory, getMovementQueue: () => ({ reset() {} }), getSize: () => 1,
     getLastItemPickup: () => ({ reset() {} }), getSession: () => ({ getChannel: () => ({ readyState: 1 }) }),
     getPacketSender: () => packet, sendMessage: () => {}, isPlayer: () => true,
+    getAsPlayer() { return this; }, getAttribute: () => undefined,
   };
   const ours = () => World.getItems().filter(item => item.getOwner() === username && item.getItem().getId() === I.BOTTLE);
   const tick = () => { ItemOnGroundManager.process(); TaskManager.process(); };
@@ -881,7 +882,7 @@ test('real ItemOnGroundManager respawns a captured bottle after four ticks', () 
   for (const item of [...ours()]) { ItemOnGroundManager.deregister(item); tick(); }
 });
 
-test('Camdozaal rubble transforms per owner with canonical drops and exact world-slot restore', () => {
+test('Camdozaal golems rise per owner, keep canonical drops and disintegrate when left', () => {
   const h = harness('npcs/CamdozaalGolems.plugin');
   const bounds = h.hooks.registerArea[0].getBoundaries()[0];
   assert.equal(bounds.inside(new core.Location(3017, 5784, 0)), true);
@@ -892,11 +893,10 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
   assert.equal(rubbleDefinition.getName(), '<col=00ffff>Rubble</col>');
   assert.equal(rubbleDefinition.getActions()[0], 'Awaken');
   assert.ok(golemDefinition.getActions().includes('Attack'));
-  assert.equal(require('../plugins/npcs/CamdozaalGolems.plugin').members, true, 'Chaos Golems are members-only');
   core.RegionManager.loadMapFiles(3017, 5784);
   assert.equal(core.RegionManager.blocked(new core.Location(3017, 5784, 0), null), false);
 
-  function rubble(x, y) {
+  function rubble(x, y, rubbleId = 10690) {
     let transformation = -1;
     let hitpoints = rubbleDefinition.getHitpoints();
     let owner = null;
@@ -906,10 +906,10 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
       ...state,
       getNpcTransformationId: () => transformation,
       setNpcTransformationId(id) { transformation = id; return npc; },
-      getCurrentDefinition: () => core.NpcDefinition.forId(transformation !== -1 ? transformation : 10690),
-      getContentId: () => transformation !== -1 ? transformation : 10690,
-      getId: () => transformation !== -1 ? transformation : 10690,
-      getRealId: () => 10690,
+      getCurrentDefinition: () => core.NpcDefinition.forId(transformation !== -1 ? transformation : rubbleId),
+      getContentId: () => transformation !== -1 ? transformation : rubbleId,
+      getId: () => transformation !== -1 ? transformation : rubbleId,
+      getRealId: () => rubbleId,
       getMaxHitpoints() { return this.getCurrentDefinition().getHitpoints(); },
       getHitpoints: () => hitpoints,
       setHitpoints(value) { hitpoints = value; return npc; },
@@ -917,8 +917,10 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
       setOwner(value) { owner = value; return npc; },
       getLocation: () => location,
       moveTo(to) { location = to; return npc; },
-      getMovementQueue: () => ({ reset() { npc.movementResets++; } }),
-      getCombat: () => ({ reset() { npc.combatResets++; } }),
+      setMaxHitpoints: () => npc,
+      performAnimation: () => npc,
+      getMovementQueue: () => ({ reset() { npc.movementResets++; }, setBlockMovement() {} }),
+      getCombat: () => ({ reset() { npc.combatResets++; }, attack(target) { npc.target = target; }, clearDamageMap() {} }),
       isRegistered: () => npc.registered,
     };
     return npc;
@@ -929,7 +931,14 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
   const p1 = player(); p1.username = 'One'; p1.moveTo(new core.Location(3022, 5782, 0));
   const p2 = player(); p2.username = 'Two'; p2.moveTo(new core.Location(3022, 5782, 0));
   const one = rubble(3017, 5784), two = rubble(3015, 5806);
+  const area = h.hooks.registerArea[0];
+  const { RISE_TICKS, DISINTEGRATE_DISTANCE } = require('../plugins/npcs/CamdozaalGolems.plugin')._test;
+  const wait = (p, ticks) => { for (let i = 0; i < ticks; i++) area.process(p); };
   invoke(p1, one); invoke(p2, two);
+  wait(p1, RISE_TICKS - 1); wait(p2, RISE_TICKS - 1);
+  assert.equal(one.getNpcTransformationId(), -1, 'still rubble while the golem rises');
+  wait(p1, 1); wait(p2, 1);
+  assert.equal(one.target, p1, 'the risen golem goes for whoever woke it');
   assert.equal(one.getNpcTransformationId(), 10689);
   assert.equal(two.getNpcTransformationId(), 10689, 'two players may own different golems concurrently');
   assert.equal(one.getOwner(), p1);
@@ -944,6 +953,21 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
   const p3 = player(); p3.username = 'Three';
   invoke(p3, one);
   assert.equal(one.getOwner(), p1, 'another player cannot steal the same owned golem');
+
+  // Free-to-play worlds: only Chaos golems are members-only (Wiki infoboxes). Chaos rubble (10690) is refused and stays
+  // rubble; Flawed rubble (10696) awakens.
+  const wasMembers = core.WorldDefinition.isMembersWorld;
+  core.WorldDefinition.isMembersWorld = () => false;
+  try {
+    const f2p = player(); f2p.username = 'F2P'; f2p.moveTo(new core.Location(3022, 5782, 0));
+    const chaosRubble = rubble(3017, 5790, 10690), flawedRubble = rubble(3019, 5792, 10696);
+    invoke(f2p, chaosRubble);
+    assert.ok(f2p.messages.some(text => text.includes("members' world")), 'Chaos rubble is refused on a free-to-play world');
+    assert.equal(require('../plugins/npcs/CamdozaalGolems.plugin')._test.stateByPlayer.has(f2p), false, 'nothing was awakened');
+    invoke(f2p, flawedRubble);
+    assert.equal(require('../plugins/npcs/CamdozaalGolems.plugin')._test.stateByPlayer.has(f2p), true, 'Flawed rubble awakens on a free-to-play world');
+    h.hooks.onPlayerLogout[0]({ player: f2p });
+  } finally { core.WorldDefinition.isMembersWorld = wasMembers; }
 
   // Canonical npc-drops: Chaos core is tertiary 2/15, not guaranteed and not quest-gated.
   const drops = require('../plugins/npcs/NpcDrops.plugin').__internals;
@@ -963,32 +987,33 @@ test('Camdozaal rubble transforms per owner with canonical drops and exact world
     assert.equal(drops.rollTable(table10690, {}, two).some(drop => drop.itemId === I.CHAOS_CORE), false);
   } finally { Math.random = originalRandom; }
 
-  // Death restores real rubble ownership/id for the normal respawn, with no quest grant.
+  // Death releases the golem for the normal NPC respawn, with no quest grant.
   h.hooks.onNpcDeath[0]({ npcId: 10689, npc: one });
-  assert.equal(one.getNpcTransformationId(), 10690, 'death restores the real rubble id');
   assert.equal(one.getOwner(), null, 'normal world rubble owner is cleared');
   assert.equal(h.worldItems.some(item => item.getItem().getId() === I.CHAOS_CORE), false);
 
-  // Retreat: a moving golem returns to its original world slot, owner and HP once.
-  two.moveTo(new core.Location(3035, 5760, 0));
-  h.hooks.registerArea[0].postLeave(p2, false);
-  assert.equal(two.getNpcTransformationId(), 10690);
+  // Leaving the ruins: the golem dies with no killer, once.
+  area.postLeave(p2, false);
+  assert.equal(two.getHitpoints(), 0);
   assert.equal(two.getOwner(), null);
-  assert.deepEqual([two.getLocation().getX(), two.getLocation().getY()], [3015, 5806]);
-  assert.equal(two.getHitpoints(), rubbleDefinition.getHitpoints());
-  assert.ok(two.movementResets >= 1 && two.combatResets >= 1 && p2.log.length >= 0);
   const resets = [two.movementResets, two.combatResets];
-  h.hooks.registerArea[0].postLeave(p2, false);
-  assert.deepEqual([two.movementResets, two.combatResets], resets, 'restore happens only once');
+  area.postLeave(p2, false);
+  assert.deepEqual([two.movementResets, two.combatResets], resets, 'it disintegrates only once');
 
-  // Logout restores another owned slot, then the same rubble can be awakened again.
+  // Logging out while it is still rising: it settles back as rubble.
   const three = rubble(3023, 5775);
   invoke(p1, three);
-  assert.equal(three.getNpcTransformationId(), 10689);
   h.hooks.onPlayerLogout[0]({ player: p1 });
-  assert.equal(three.getNpcTransformationId(), 10690);
+  assert.equal(three.getNpcTransformationId(), -1);
+  assert.equal(three.getOwner(), null);
+
+  // The same rubble wakes again; walking far away disintegrates the golem.
   invoke(p1, three);
+  wait(p1, RISE_TICKS);
   assert.equal(three.getNpcTransformationId(), 10689);
+  p1.moveTo(new core.Location(three.getLocation().getX() + DISINTEGRATE_DISTANCE + 1, three.getLocation().getY(), 0));
+  wait(p1, 1);
+  assert.equal(three.getHitpoints(), 0);
 });
 
 test('Defender of Varrock keeps an owner-only Elias at the base landing', () => {

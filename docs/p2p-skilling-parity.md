@@ -30,7 +30,25 @@ The quest sourhog appears at the captured accessible tile (3162,9699), instead o
 
 Recording 96 contains the complete quest at ticks 10034–10856, followed by ordinary foundry play. It is a Leagues V capture, revision 227: account XP modifiers and unrelated League announcements are not copied into the main-game quest.
 
-The introduction and repairs use a private workshop at the captured cache coordinates. The existing foundry plugin supplies its ambient animation through a custom event from the private area. At captured stage 25, the player leaves that workshop for the public foundry at (3366,11495), where canonical Kovac 11560 supplies the sword tutorial. Preform work, passive cooling and storage continue through the existing public foundry area.
+Five later main-game captures (revisions 241-242) correct and extend it: 105403 holds the whole quest, 105410 it from the repairs on, and 105407, 106220 and 106222 the start and repairs. 105405 and 105406 add foundry use outside the quest. They are local recordings; RSProx has no public link for them.
+
+What they settle:
+
+- **Start:** below 15 Smithing, two message boxes ("The giant doesn't take any interest in you.", then the requirements line). The giant is the cache multi 11494, walking a small patch (x 3360-3366, y 3146-3148); once the player agrees it reads "Kovac" with Talk-to, and it waits until they follow him in.
+- **Introduction:** a held empty chatbox and fade, the cutscene two ticks later with the cutscene locs, cutscene_status, hidden menus and closed side tabs; the same fade back to the workshop after "We fix tools...".
+- **Workshop:** inspect-only lava pool, waterfall, crucible, mould jig, storage and crate; tool multilocs whose repaired forms offer "Inspect" ("What did this thing do again?"). Dropping an item warns that it will vanish.
+- **Repairs:** varbits 13904-13906 turn 1 when Kovac has talked the player through a tool, and a later click goes straight to the offer. The polishing wheel plays 1249 then 7197, the grindstone synth 2739, and without a chisel an item box asks for one. "What's left to fix, Kovac?" names only the unrepaired tools.
+- **Leaving for the foundry:** the screen fades as "then we can start." shows and the player stays on their tile.
+- **Talks resumed mid-way:** "Okay little one... ready to make sword now?", "What was I suppose to be doing again?", "What do I need to do again?", and the sword hand-in resumes after the sword has been passed over.
+- **Preform:** Kovac's talk shows each tool's icon box; the preform uses stance sequences 7518/7520/7519.
+- **Cave and exit:** with the last step on tick S, the fade out is on S+2, the move on S+4 and the fade back in on S+5 (105403 and 105406); leaving lands at (3361, 3148).
+- **Journal and scroll:** the journal text, the preform model, the two reward lines and jingle 154.
+
+The lines the Wiki transcript lacks come from the dumper's reviewed correction for "Sleeping Giants". Until its export is imported into `npc-dialogues.json`, those talks fall back to the fuller transcript variants.
+
+Not reproduced: Kovac sometimes walks after the player in the workshop (no rule fits every capture; only the scripted walk to the trip hammer is played), and two invisible blocking locs (7526, 13506) are left out.
+
+The introduction and repairs use a private workshop at the captured cache coordinates, not an instance. The existing foundry plugin supplies its ambient animation through a custom event from the private area. At captured stage 25, the player leaves that workshop for the public foundry, standing where they were, and canonical Kovac 11560 supplies the sword tutorial. Preform work, passive cooling and storage continue through the existing public foundry area.
 
 The opening uses all twelve recorded camera movement/look commands plus reset: initial view at tick 10060, pans at offsets 1, 6, 14, and 22, then the fixed conversation view at (3371,11493), height 700, looking at (3368,11486), height 400. Exact recorded rate pairs are sent, including the differing 3/3 and 2/2 look rates. The quest distinguishes accepted stage 5, arrival 10, repair briefing 15, repaired briefing 20, and sword tutorial 25 while retaining the existing saved story stage model.
 

@@ -116,12 +116,15 @@ function recordFor(player, npc) {
   lastFought.set(player, now);
   const record = byPlayer.get(player);
   if (!record || now - record.lastTick > IDLE_TICKS) {
-    byPlayer.set(player, { startTick: now, lastTick: now, dealt: [], killingBlow: null });
+    byPlayer.set(player, { startTick: now, lastTick: now, dealt: [], killingBlow: null, poisonStart: poisonSplats(player) });
   } else {
     record.lastTick = now;
   }
   return byPlayer.get(player);
 }
+
+/** Green (poison or venom) splats that have landed with damage on this player; it only grows. */
+const poisonSplats = (player) => Number(player?.getCombat?.()?.getHitQueue?.()?.getPoisonSplatCount?.() ?? 0);
 
 function defenceLevel(npc) {
   const level = Number(npc?.getDefenceLevel?.());
@@ -279,6 +282,10 @@ function summary(player, npc, record, event, loweredBy = defence.get(npc)?.by ??
     /** Damage taken in the fight without the protection prayer for its combat type, from any NPC. */
     damageTakenOffPrayer() {
       return hitsTaken.filter((entry) => !entry.onPrayer).reduce((sum, entry) => sum + entry.damage, 0);
+    },
+    /** Poison and venom splats that landed on the player during the fight (green hits). */
+    poisonDamageTaken() {
+      return Math.max(0, poisonSplats(player) - (record.poisonStart ?? 0));
     },
     /** The player's prayer (a PrayerHandler name, "PROTECT_FROM_MELEE") was on for the killing blow. */
     prayedAtKill(prayer) {

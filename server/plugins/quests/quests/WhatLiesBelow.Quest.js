@@ -1,173 +1,180 @@
 /**
  * What Lies Below (members).
  *
- * The words come from the "What Lies Below" transcript page in
- * data/definitions/npc-dialogues.json; this plugin supplies the NPC variant
- * selector (Rat Burgiss, Surok Magis, Zaff, Anna Jones), the prose-condition
- * answers, the folder/paper loop, the outlaw paper drops, the Surok item
- * hand-ins, the statue excavation/tunnel shortcut, the Zaff ring hand-out and
- * the King Roald boss fight and completion.
+ * The words come from the "What Lies Below" transcript page in data/definitions/npc-dialogues.json;
+ * this plugin picks the variant per stage, answers the page's conditions and runs everything the
+ * page only describes. Flow, stages, animations, graphics, sounds, camera and both cutscenes follow
+ * rsprox capture 105917 (rev 242, the whole quest played start to finish); post-quest Rat is
+ * capture 3172. What the capture doesn't reach comes from the OSRS Wiki.
  *
- * Stages (varp 992 "surok_main", varbit 3523 "surok_quest" bits 0-7; found with
- * `lookup-gameval varbit surok` and `lookup-gameval varp surok`): 0 not
- * started, 10 folder task, 20 folder handed in (letter to Surok), 30 Surok's
- * briefing (wand + diary), 55 wand infused, 60 Surok's letter in hand, 70
- * letter delivered (visit Zaff), 80 Beacon ring + instructions, 110 King Roald
- * fight, 120 King freed / Surok sealed, 140 complete. The values follow the
- * RuneLite quest-helper step map (0/5/10/20/25/30/40/45/46/50/55/60/61/70/71/
- * 72/80/81/110/115/120/140). The completed stage is sent to cache varbit 3523
- * as 150 (quest DB table 0 column 19's completion threshold); the durable stage
- * stays 140 so existing saves keep their post-quest dialogue.
+ * Stages are varbit 3523 "surok_quest" (varp 992), live's own values:
+ *   10 accepted, 20 folder handed in, 25 asked to carry a letter, 30 letter given,
+ *   40 Surok burnt it, 45 agreed to hear him, 50 wand and diary, 55 wand infused,
+ *   60 Surok's letter, 70 Rat read it, 71, 72, 80 sent to Zaff, 81 Zaff's briefing,
+ *   110 ring and instructions, 115 arresting Surok, 120 fight, 140 Surok sealed, 150 complete.
+ * The rest of varp 992 is sent as live sends it: 3525 folder pages, 3524/3529 the dug statue and
+ * 9654 "surok_vis" (1 from stage 80: the library's multinpc 6186 shows Surok's second form).
  *
- * Sub-state lives in the cache's own bits so the client keeps in step:
- * varbit 3525 "surok_foldercheck" (bits 9-11) is the folder's page count (0-5),
- * varbit 3527 "surok_clothes" (bit 13) turns Surok into his Dagon'hai form for
- * the fight. varbit 3524 "surok_tunnelcheck" is deliberately NOT sent: the
- * statue's client transform would swap it to the open model (23058) whose
- * clicks the server map cannot resolve, so the excavate option stays and
- * re-clicking an opened statue enters the tunnel instead.
+ * Saves from before this plugin used its own values (30 meant briefed, 140 complete); they are
+ * converted once at login (STAGE_VERSION_ATTRIBUTE).
  *
- * Rewards per the wiki: 1 Quest Point, 8,000 Runecraft XP, 2,000 Defence XP,
- * the Beacon ring (given by Zaff during the quest), the Chaos Altar shortcut
- * and 5 battlestaves in Zaff's shop (shop stock is not editable here).
- *
- * Gaps/approximations:
- * - The Dagon'hai history bookcase (objects 23091/23092 in the library's
- *   north-east corner) is not implemented: the search message is not in any
- *   transcript and the 5-Kudos museum hand-in does not exist on this server.
- * - Reading Sin'keth's diary quotes the diary transcript's tunnel paragraph;
- *   there is no book interface for the full multi-page text.
- * - The statue never swaps to its open model (see above); the tunnel entrance
- *   is a teleport to the cave's stairs (3179,5190), and the tunnel portal
- *   (23095) moves the player to the Chaos Maze's third level (2276,4848,3).
- *   The portal's "needs a chaos talisman/tiara" line is not in the transcript.
- * - 42 Mining is answered as satisfied: the OSRS change of 9 Nov 2022 made it a
- *   recommendation, not a requirement.
- * - The library fight is an approximation: an ownerOnly King Roald (4163) is
- *   spawned and attacks; he cannot be killed (before-death is prevented), the
- *   low-hitpoint hint is sent from the hit hook, and operating the ring
- *   teleports him away or restarts the fight. The room-darkening cutscene and
- *   the door escape (condition 1-Sc21) are not simulated.
- * - Surok's letter read/unread state is not tracked, so the "destroyed after
- *   reading" branch (ku3VvI) is left unanswered.
- * - Surok has no post-quest variant on the page; after completion his standard
- *   transcript page plays.
- *
- * Source: OSRS Wiki (What Lies Below, Quick guide, Transcript:What Lies Below,
- * Sin'keth's diary, Statue (Tunnel of Chaos), Tunnel of Chaos, Chaos Altar);
- * stage values from RuneLite quest-helper; ids from the cache gamevals.
+ * Not from a capture: the ring used too soon, leaving the fight by its door, Surok throwing the
+ * player out before Zaff, the books' search message, and which tiles the failed exits land on.
  */
 module.exports = function registerWhatLiesBelowQuest(api) {
   const {
+    ActionDialogue,
+    Animation,
     Bank,
+    DialogueChainBuilder,
+    Equipment,
+    Graphic,
     Item,
     ItemIdentifiers,
     Location,
+    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
+    ObjectManager,
+    PlayerDialogue,
+    Projectile,
     Skill,
+    StatementDialogue,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const {
+    registerQuest, startTranscript, openBook, openLongScroll, bookPagesFromSpreads, questStartMessage,
+  } = require("../QuestRuntime");
+  const { createQuestScenes } = require("../QuestScenes");
+  const BOOKS = require("../data/what-lies-below-books.json");
 
   const PAGE = "What Lies Below";
+  const QUEST_KEY = "what_lies_below";
 
-  const VARP_SUROK_MAIN = 992; // "992 surok_main"
-  const VARBIT_SUROK_QUEST = 3523; // "3523 surok_quest varp=992 bits=0-7"
-  const VARBIT_FOLDER_CHECK = 3525; // "3525 surok_foldercheck varp=992 bits=9-11"
-  const VARBIT_SUROK_CLOTHES = 3527; // "3527 surok_clothes varp=992 bits=13-13"
+  const VARP_SUROK_MAIN = 992;
+  const VARBIT_SUROK_QUEST = 3523;
+  const VARBIT_TUNNEL_CHECK = 3524; // statue 23096: 0 Excavate, 1 Enter
+  const VARBIT_FOLDER_CHECK = 3525; // pages in Rat's folder
+  const VARBIT_PORTAL = 3529; // set with 3524 by the dig
+  const VARBIT_SUROK_VIS = 9654; // npc 6186: 0 first form, 1 second form
 
   const STAGE_STARTED = 10;
-  const STAGE_FOLDER_RETURNED = 20;
-  const STAGE_BRIEFED = 30;
-  const STAGE_WAND_INFUSED = 55;
+  const STAGE_PAGES_RETURNED = 20;
+  const STAGE_LETTER_OFFERED = 25;
+  const STAGE_LETTER_GIVEN = 30;
+  const STAGE_LETTER_BURNT = 40;
+  const STAGE_SECRET = 45;
+  const STAGE_BRIEFED = 50;
+  const STAGE_INFUSED = 55;
   const STAGE_SUROK_LETTER = 60;
-  const STAGE_RAT_KNOWS = 70;
-  const STAGE_ZAFF_RING = 80;
-  const STAGE_FIGHT = 110;
-  const STAGE_KING_DEFEATED = 120;
-  const STAGE_COMPLETE = 140;
-  const VARBIT_COMPLETE = 150; // cache DB table 0 row 159 column 19
+  const STAGE_RAT_READ = 70;
+  const STAGE_RAT_SECRET = 71;
+  const STAGE_RAT_PLAN = 72;
+  const STAGE_SEE_ZAFF = 80;
+  const STAGE_ZAFF_BRIEFING = 81;
+  const STAGE_ARREST = 110;
+  const STAGE_ARRESTING = 115;
+  const STAGE_FIGHT = 120;
+  const STAGE_SEALED = 140;
+  const STAGE_COMPLETE = 150;
+
+  /** Stage values saved before STAGE_VERSION 2, to their live equivalents. */
+  const OLD_STAGES = new Map([
+    [20, STAGE_LETTER_GIVEN], [30, STAGE_BRIEFED], [70, STAGE_SEE_ZAFF], [80, STAGE_ARREST],
+    [110, STAGE_ARREST], [120, STAGE_SEALED], [140, STAGE_COMPLETE],
+  ]);
+  const STAGE_VERSION = 2;
 
   const RUNECRAFT_LEVEL = 35;
   const PAPERS_NEEDED = 5;
   const RUNES_NEEDED = 15;
 
   const RAT_NPC_ID = NpcIdentifiers.RAT_BURGISS; // 4158
-  const SUROK_NPC_ID = NpcIdentifiers.SUROK_MAGIS; // 4159 (4160 is the transform variant)
-  const ZAFF_NPC_ID = NpcIdentifiers.ZAFF; // 2880 (4161 is the WLB variant id)
+  const SUROK_PARENT_NPC_ID = 6186; // multinpc: 4159, then 4160 from stage 80
+  const SUROK_NPC_ID = NpcIdentifiers.SUROK_MAGIS; // 4159
+  const ZAFF_NPC_ID = NpcIdentifiers.ZAFF; // 2880
+  const ZAFF_CUTSCENE_NPC_ID = NpcIdentifiers.ZAFF_2; // 4161
   const ANNA_NPC_ID = NpcIdentifiers.ANNA_JONES; // 4162
-  const FIGHT_KING_NPC_ID = NpcIdentifiers.KING_ROALD_2; // 4163, level 47 / 75 hp
+  const FIGHT_KING_NPC_ID = NpcIdentifiers.KING_ROALD_2; // 4163, level 47, 75 hp
 
   const SUROK_NPC_IDS = new Set([NpcIdentifiers.SUROK_MAGIS, NpcIdentifiers.SUROK_MAGIS_2]);
   const ZAFF_NPC_IDS = new Set([NpcIdentifiers.ZAFF, NpcIdentifiers.ZAFF_2]);
   const KING_ROALD_NPC_IDS = new Set([
-    NpcIdentifiers.KING_ROALD, // 1399
-    NpcIdentifiers.KING_ROALD_3, // 5215 (the talkable palace king)
-    NpcIdentifiers.KING_ROALD_5, // 8042
-    NpcIdentifiers.KING_ROALD_6, // 11019
-    NpcIdentifiers.KING_ROALD_7, // 12621
+    NpcIdentifiers.KING_ROALD, NpcIdentifiers.KING_ROALD_3, NpcIdentifiers.KING_ROALD_5,
+    NpcIdentifiers.KING_ROALD_6, NpcIdentifiers.KING_ROALD_7,
   ]);
-  const WLB_NPC_IDS = new Set([
-    RAT_NPC_ID,
-    ...SUROK_NPC_IDS,
-    ...ZAFF_NPC_IDS,
-    ANNA_NPC_ID,
-    ...KING_ROALD_NPC_IDS,
-  ]);
+  const WLB_NPC_IDS = new Set([RAT_NPC_ID, ...SUROK_NPC_IDS, ...ZAFF_NPC_IDS, ANNA_NPC_ID, ...KING_ROALD_NPC_IDS]);
   const OUTLAW_NPC_IDS = new Set([
-    NpcIdentifiers.OUTLAW, // 4167
-    NpcIdentifiers.OUTLAW_2,
-    NpcIdentifiers.OUTLAW_3,
-    NpcIdentifiers.OUTLAW_4,
-    NpcIdentifiers.OUTLAW_5,
-    NpcIdentifiers.OUTLAW_6,
-    NpcIdentifiers.OUTLAW_7,
-    NpcIdentifiers.OUTLAW_8,
-    NpcIdentifiers.OUTLAW_9,
-    NpcIdentifiers.OUTLAW_10, // 4176
+    NpcIdentifiers.OUTLAW, NpcIdentifiers.OUTLAW_2, NpcIdentifiers.OUTLAW_3, NpcIdentifiers.OUTLAW_4,
+    NpcIdentifiers.OUTLAW_5, NpcIdentifiers.OUTLAW_6, NpcIdentifiers.OUTLAW_7, NpcIdentifiers.OUTLAW_8,
+    NpcIdentifiers.OUTLAW_9, NpcIdentifiers.OUTLAW_10,
   ]);
 
-  const DIARY_ITEM_ID = ItemIdentifiers.SINKETHS_DIARY; // 11002
-  const EMPTY_FOLDER_ITEM_ID = ItemIdentifiers.AN_EMPTY_FOLDER; // 11003
-  const USED_FOLDER_ITEM_ID = ItemIdentifiers.USED_FOLDER; // 11006
-  const FULL_FOLDER_ITEM_ID = ItemIdentifiers.FULL_FOLDER; // 11007
-  const PAPER_ITEM_ID = ItemIdentifiers.RATS_PAPER; // 11008
-  const LETTER_TO_SUROK_ITEM_ID = ItemIdentifiers.LETTER_TO_SUROK; // 11009
-  const SUROKS_LETTER_ITEM_ID = ItemIdentifiers.SUROKS_LETTER; // 11010
-  const INSTRUCTIONS_ITEM_ID = ItemIdentifiers.ZAFFS_INSTRUCTIONS; // 11011
-  const WAND_ITEM_ID = ItemIdentifiers.WAND; // 11012
-  const INFUSED_WAND_ITEM_ID = ItemIdentifiers.INFUSED_WAND; // 11013
-  const BEACON_RING_ITEM_ID = ItemIdentifiers.BEACON_RING; // 11014
-  const BRONZE_PICKAXE_ITEM_ID = ItemIdentifiers.BRONZE_PICKAXE; // 1265
-  const BOWL_ITEM_ID = ItemIdentifiers.BOWL; // 1923
-  const CHAOS_RUNE_ITEM_ID = ItemIdentifiers.CHAOS_RUNE; // 562
-  const CHAOS_TALISMAN_ITEM_ID = ItemIdentifiers.CHAOS_TALISMAN; // 1452
-  const CHAOS_TIARA_ITEM_ID = ItemIdentifiers.CHAOS_TIARA; // 5543
-  const CATALYTIC_TIARA_ITEM_ID = ItemIdentifiers.CATALYTIC_TIARA; // 26801
-  const RUNECRAFT_CAPE_ITEM_ID = ItemIdentifiers.RUNECRAFT_CAPE; // 9765
+  const HISTORY_ITEM_ID = ItemIdentifiers.DAGONHAI_HISTORY; // 11001
+  const DIARY_ITEM_ID = ItemIdentifiers.SINKETHS_DIARY;
+  const EMPTY_FOLDER_ITEM_ID = ItemIdentifiers.AN_EMPTY_FOLDER;
+  const USED_FOLDER_ITEM_ID = ItemIdentifiers.USED_FOLDER;
+  const FULL_FOLDER_ITEM_ID = ItemIdentifiers.FULL_FOLDER;
+  const PAPER_ITEM_ID = ItemIdentifiers.RATS_PAPER;
+  const LETTER_TO_SUROK_ITEM_ID = ItemIdentifiers.LETTER_TO_SUROK;
+  const SUROKS_LETTER_ITEM_ID = ItemIdentifiers.SUROKS_LETTER;
+  const INSTRUCTIONS_ITEM_ID = ItemIdentifiers.ZAFFS_INSTRUCTIONS;
+  const WAND_ITEM_ID = ItemIdentifiers.WAND;
+  const INFUSED_WAND_ITEM_ID = ItemIdentifiers.INFUSED_WAND;
+  const BEACON_RING_ITEM_ID = ItemIdentifiers.BEACON_RING;
+  const BRONZE_PICKAXE_ITEM_ID = ItemIdentifiers.BRONZE_PICKAXE;
+  const BOWL_ITEM_ID = ItemIdentifiers.BOWL;
+  const CHAOS_RUNE_ITEM_ID = ItemIdentifiers.CHAOS_RUNE;
+  const TUNNEL_PASSES = [
+    ItemIdentifiers.CHAOS_TALISMAN, ItemIdentifiers.CHAOS_TIARA,
+    ItemIdentifiers.CATALYTIC_TIARA, ItemIdentifiers.RUNECRAFT_CAPE,
+  ];
 
-  const STATUE_OBJECT_ID = ObjectIdentifiers.STATUE_80; // 23057 "Statue", Excavate
-  const TUNNEL_PORTAL_OBJECT_ID = ObjectIdentifiers.PORTAL_60; // 23095 "Portal", Use
-  const CHAOS_ALTAR_OBJECT_ID = ObjectIdentifiers.ALTAR_55; // 34769 chaos runecraft altar
+  const STATUE_PARENT_OBJECT_ID = 23096; // surok_statuebase: the multiloc on the map
+  const STATUE_OBJECT_ID = ObjectIdentifiers.STATUE_80; // 23057, Excavate
+  const OPEN_STATUE_OBJECT_ID = 23058; // "Open statue", Enter
+  const TUNNEL_PORTAL_OBJECT_ID = ObjectIdentifiers.PORTAL_60; // 23095
+  const CHAOS_ALTAR_OBJECT_ID = ObjectIdentifiers.ALTAR_55; // 34769
+  const FIGHT_DOOR_OBJECT_ID = 23056; // surok_newdoor, only in the fight's copy
+  const HISTORY_BOOKCASE_OBJECT_ID = 23091; // surok_bookcase: the western of the north-east pair
 
-  const KING_SPAWN_TILE = { x: 3209, y: 3495, z: 0 };
-  const TUNNEL_ENTRY_TILE = { x: 3179, y: 5190, z: 0 };
-  const CHAOS_MAZE_TILE = { x: 2276, y: 4848, z: 3 };
+  const STATUE_SOUND_TILE = { x: 3283, y: 3467 };
+  const TUNNEL_ENTRY_TILE = { x: 3179, y: 5191, z: 0 };
+  const CHAOS_MAZE_TILE = { x: 2270, y: 4836, z: 1 };
   const ZAFF_SHOP_TILE = { x: 3204, y: 3434, z: 0 };
   const VARROCK_SOUTH_TILE = { x: 3222, y: 3380, z: 0 };
   const VARROCK_CENTRE = { x: 3212, y: 3425 };
   const RING_ZAFF_RANGE = 9;
   const RING_FAR_BLOCKS = 100;
-  const LOW_KING_HITPOINTS = 5;
-  const KING_REVIVE_HITPOINTS = 5;
+  const LOW_KING_HITPOINTS = 5; // transcript: "less than 5 hitpoints" (message and ring); quick guide: 2 or less
+  const SUMMON_ZAFF_MESSAGE = "Now would be a good time to summon Zaff!";
+  const RAT_PAPER_DROP_MESSAGE = "<col=ef1020>Untradeable drop: Rat's paper</col>";
+  const BATTLESTAFF_MESSAGE = "Zaff will now sell you battlestaves in his store, as a thank you for your help.";
 
-  const START_HOOK = "quest:what-lies-below:start";
-  const RUNE_MYSTERIES_KEY = "rune_mysteries";
+  // The fight's copy of the palace library: live's rebuild_region of (3200,3480)-(3231,3503).
+  const LIBRARY_SCENE = "what-lies-below-library";
+  const LIBRARY_INSTANCE = { sourceChunk: [400, 435], size: [4, 3] };
+  const LIBRARY_BOUNDS = [[3200, 3231, 3480, 3503, 0]];
+  const FIGHT_START = [3210, 3495, 0];
+  const LIBRARY_EXIT = [3210, 3496, 0];
+  const LIBRARY_RETURN = { x: 3208, y: 3496, z: 0 };
+  const KING_START = [3210, 3490, 0];
+  const SUROK_START = [3209, 3496, 0];
+  const ZAFF_START = [3209, 3493, 0];
+  const MOVED_DESK = { x: 3209, y: 3493 };
+  const FIGHT_LOCS = [
+    { id: FIGHT_DOOR_OBJECT_ID, x: 3210, y: 3490, type: 0, face: 3 },
+    { id: 7178, x: 3211, y: 3490, type: 10, face: 1 }, // fai_varrock_posh_bookcase_short2
+    { id: 7440, x: 3210, y: 3496, type: 10, face: 1 }, // fai_varrock_posh_desk_untidy
+  ];
+  const SUROKS_THEME = 250;
+  const SHOUT_TICKS = 25;
+  // The quests the transcript's conditional fight shouts name.
+  const KING_SHOUT_QUESTS = new Map([
+    ["If the player has completed Shield of Arrav:", "shield_of_arrav"],
+    ["If the player has completed Garden of Tranquillity:", "garden_of_tranquillity"],
+    ["If the player has completed Darkness of Hallowvale:", "darkness_of_hallowvale"],
+  ]);
 
-  const PAPERS_ATTRIBUTE = "what-lies-below:papers";
-  const TUNNEL_ATTRIBUTE = "what-lies-below:tunnel";
-
-  // --- Variant names -------------------------------------------------------
   const RAT_START_VARIANT = "starting-the-quest-before-the-quest-is-started";
   const RAT_START_AGAIN_VARIANT = "starting-the-quest-talking-to-rat-burgiss-again";
   const RAT_PAPERS_VARIANT = "collecting-the-pages-using-the-folder-and-pages-on-rat-burgiss";
@@ -179,7 +186,6 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const RAT_RING_VARIANT = "talking-to-rat-burgiss";
   const RAT_FINISH_VARIANT = "after-surok-has-been-defeated-talking-to-rat-burgiss";
   const RAT_POST_VARIANT = "post-quest-dialogue-talking-to-rat-burgiss";
-
   const SUROK_FIRST_VARIANT = "talking-to-surok-magis";
   const SUROK_AGAIN_VARIANT = "talking-to-surok-magis-talking-to-surok-magis-again";
   const SUROK_ITEM_VARIANT = "talking-to-surok-magis-talking-to-surok-magis-again-using-the-wand-or-diary-on-surok-magis";
@@ -187,26 +193,51 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const SUROK_DELIVER_VARIANT = "talking-to-surok-after-imbuing-the-wand-delivering-the-items";
   const SUROK_LETTER_VARIANT = "talking-to-surok-after-imbuing-the-wand-talking-to-surok-magis-again";
   const SUROK_CONFRONT_VARIANT = "confronting-surok-magis";
-  const SUROK_FIGHT_START_VARIANT = "confronting-surok-magis-2";
-  const SUROK_DEFEATED_TAIL_VARIANT = "after-surok-has-been-defeated-talking-to-surok";
-
+  const SUROK_ARREST_VARIANT = "confronting-surok-magis-2";
+  const SUROK_DEFEATED_VARIANT = "after-surok-has-been-defeated-talking-to-surok";
   const ZAFF_INTRO_VARIANT = "talking-to-zaff";
   const ZAFF_AGAIN_VARIANT = "talking-to-zaff-talking-to-zaff-again";
   const ZAFF_RING_VARIANT = "talking-to-zaff-talking-to-zaff-again-operating-the-ring";
   const ZAFF_INSTRUCTIONS_VARIANT = "talking-to-zaff-talking-to-zaff-again-interacting-with-zaff-s-instructions";
+  const ZAFF_TOO_SOON_VARIANT = "while-fighting-king-roald-talking-to-zaff-if-the-player-operates-the-ring-too-soon";
   const ZAFF_DEFEATED_VARIANT = "after-surok-has-been-defeated-talking-to-zaff";
   const RING_SPENT_VARIANT = "after-surok-has-been-defeated";
   const FIGHT_VARIANT = "while-fighting-king-roald";
-
+  const READING_VARIANT = "collecting-the-pages-reading-the-documents";
   const ANNA_STOP_VARIANT = "statue-of-saradomin-attempting-to-dig-the-statue-of-saradomin-before-talking-to-anna-jones";
   const ANNA_GIVE_VARIANT = "statue-of-saradomin-talking-to-anna-jones-before-digging-the-statue-of-saradomin";
-  const ANNA_EXCAVATE_VARIANT = "statue-of-saradomin-talking-to-anna-jones-before-digging-the-statue-of-saradomin-excavating-the-statue-after-talking-to-anna-jones";
-
+  const ANNA_EXCAVATED_VARIANT = "statue-of-saradomin-talking-to-anna-jones-before-digging-the-statue-of-saradomin-excavating-the-statue-after-talking-to-anna-jones";
   const KING_LETTER_VARIANT = "talking-to-surok-after-imbuing-the-wand-talking-to-king-roald-with-surok-s-letter-in-their-inventory";
   const INFUSE_VARIANT = "imbuing-the-wand-at-the-chaos-altar";
   const INFUSED_ON_RAT_VARIANT = "imbuing-the-wand-at-the-chaos-altar-talking-to-rat-burgiss-with-the-infused-wand-diary";
 
-  // --- Prose condition step ids -------------------------------------------
+  // Lines that live ties a hand-over or a stage change to.
+  const RAT_KILL_LINE = "Kill the outlaws and get those papers back";
+  const RAT_NO_ROOM_LINE = "Oh, wait a minute. I was going to give you a folder";
+  const RAT_LIKED_LINE = "Now, I liked the way you handled yourself";
+  const RAT_JOB_LINE = "Yes, well, I'm sure that may be the case.";
+  const GOT_IT_LINE = "Letter. Wizard. Varrock. Library. Got it!";
+  const RAT_TREASON_LINE = "This letter is treasonous!";
+  const RAT_SECRET_LINE = "I'm just getting to that.";
+  const RAT_PLAN_LINE = "Okay, here's what I need you to do.";
+  const RAT_ZAFF_LINE = "His name is Zaff.";
+  const SUROK_HERE_LINE = "Here it is!";
+  const SUROK_ANGER_LINE = "Of all the luck!";
+  const SUROK_SECRET_LINE = "My secret is this.";
+  const SUROK_RESEARCH_LINE = "In my research, I have uncovered";
+  const SUROK_WAND_LINE = "Take this metal wand.";
+  const SUROK_THANKS_LINE = "Excellent! Well done!";
+  const SUROK_GUARD_LINE = "So! You're with the Secret Guard";
+  const SUROK_FIGHT_LINE = "I am a Dagon'hai! I run from nothing.";
+  const ZAFF_PLAN_LINE = "Okay, so what do I do now?";
+  const ZAFF_RING_LINE = "Take this beacon ring and some instructions.";
+  const ZAFF_THANKS_LINE = "Okay, thanks, Zaff!";
+  const WAND_REPLACED_LINE = "Here you are. Try not to lose this one!";
+  const WAND_SPARE_LINE = "Hmph! In the meantime, here's another metal wand.";
+  const START_PROMPT = "Start the What Lies Below quest?";
+  const ACCUSE_OPTION = "Yes, and you have some explaining to do!";
+
+  // Prose condition ids on the page.
   const COND_NO_RUNECRAFT = "0ANaEM";
   const COND_HAS_RUNECRAFT = "6PAV30";
   const COND_HAS_SPACE = "TtRxLP";
@@ -250,6 +281,9 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const COND_LETTER_DESTROYED_READ = "ku3VvI";
   const COND_ZAFF_ONE_SPACE = "rvvSum";
   const COND_ZAFF_TWO_SPACES = "6_-P3t";
+  const COND_ZAFF_HAS_RING = "hPduM1";
+  const COND_ZAFF_BANKED_RING = "S2p6HZ";
+  const COND_ZAFF_NO_ROOM = "xgclJB";
   const COND_HAS_RING = "tM4ikL";
   const COND_LOST_RING = "YD6w5n";
   const COND_RING_NO_SPACE = "7ohqD8";
@@ -270,9 +304,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const COND_RING_SUCCESS = "N8-M5H";
   const COND_TALK_SUROK_FIGHT = "gfTK6F";
   const COND_RING_ON_SUROK_FIGHT = "bFWrLD";
+  const COND_LEFT_BY_DOOR = "1-Sc21";
   const COND_RING_SPENT = "8Iu-H7";
 
-  // --- Action/message step ids --------------------------------------------
+  // Action and message step ids.
   const ACTION_GIVE_FOLDER = "9OiX8O";
   const ACTION_GIVE_FOLDER_AGAIN = "1zlpyj";
   const ACTION_TAKE_FOLDER = "hNHQSL";
@@ -281,7 +316,6 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const ACTION_GIVE_WAND = "fO5C1F";
   const ACTION_GIVE_DIARY = "XFp_i-";
   const ACTION_GIVE_PICKAXE = "nPRrax";
-  const ACTION_DIG = "APAgLV";
   const ACTION_TELEPORT_OUT = "jqX-BV";
   const ACTION_GIVE_SUROKS_LETTER = "PepH7r";
   const ACTION_GIVE_SUROKS_LETTER_AGAIN = "pRyGCh";
@@ -289,35 +323,45 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const ACTION_GIVE_RING = "ZpM2H-";
   const ACTION_GIVE_RING_AGAIN = "fdFTWH";
   const ACTION_GIVE_INSTRUCTIONS_AGAIN = "4w2LWG";
+  const ACTION_RING_ZAFF_APPEARS = "St0EOa";
   const ACTION_RING_FAIL_TELEPORT = "5eaQx8";
-  const ACTION_START_FIGHT = "dkELhA";
-  const ACTION_KING_FREED = "GG-gcf";
   const ACTION_COMPLETE = "ZJvcFu";
-  const LINE_WAND_REPLACED = "Here you are. Try not to lose this one!";
-  const LINE_WAND_SPARE = "Hmph! In the meantime, here's another metal wand. Go and make another infused wand for me...and be more careful this time! My patience is growing thin!";
-  const LINE_BRIEFING_DIARY = "I have also given you a copy of a diary I...uh...acquired. It may also help you to find that which you seek.";
-  const LINE_RAT_SEES_LETTER = "I'm sure I don't know what you mean. Let me see the letter, please.";
+  const ACTION_POST_QUEST_RING = "-qkbDJ";
+  /** Message steps live shows in a message box. */
+  const BOXED_MESSAGES = new Set(["24Bsbw", "-7Corj", "YIsrvp"]);
 
-  // --- Transient per-interaction context ----------------------------------
+  const STAGE_VERSION_ATTRIBUTE = "what-lies-below:stage-version";
+  const PAPERS_ATTRIBUTE = "what-lies-below:papers";
+  const TUNNEL_ATTRIBUTE = "what-lies-below:tunnel";
+  const READ_LETTER_ATTRIBUTE = "what-lies-below:read-letter";
+  const FAILED_ATTRIBUTE = "what-lies-below:failed";
+  const SCENE_EXIT_ATTRIBUTE = "what-lies-below:scene-exit";
+  const RUNE_MYSTERIES_KEY = "rune_mysteries";
+
+  /** player -> what an item use or ring operation told the transcript. */
   const interaction = new WeakMap();
-  /** player -> ownerOnly King Roald NPC while stage 110. */
-  const fightKing = new Map();
-  /** Players already told to summon Zaff in the current fight. */
-  const prompted = new Set();
+  /** player -> { scene, king, surok, zaff, phase, hinted, sealed } while in the library copy. */
+  const fights = new Map();
+  /** Players mid-excavation. */
+  const digging = new WeakSet();
 
   let quest;
+  const Scenes = createQuestScenes(api, { onEnd: handleSceneEnd, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const contextOf = (player) => interaction.get(player) || {};
   const isPlayer = (value) => typeof value?.getInventory === "function";
-  /** The fight variant's random step is combat chatter, not part of the ring/arrest. */
-  const dropRandomStep = (steps) => steps.filter((step) => step.type !== "random");
+  const nameOf = (player) => player.getDisplayName?.() ?? player.getUsername();
+
+  function hasCompleted(player, key) {
+    const request = { player, key, complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
 
   function meetsRequirements(player) {
     if (player.getSkillManager().getMaxLevel(Skill.RUNECRAFTING) < RUNECRAFT_LEVEL) return false;
-    const request = { player, key: RUNE_MYSTERIES_KEY, complete: false };
-    api.emitCustomEvent("quest:is-complete", request);
-    return request.complete === true;
+    return hasCompleted(player, RUNE_MYSTERIES_KEY);
   }
 
   function inBank(player, itemId) {
@@ -337,6 +381,19 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     return true;
   }
 
+  function take(player, itemId) {
+    if (held(player, itemId)) player.getInventory().deleteNumber(itemId, 1);
+  }
+
+  function setStageFrom(player, from, to) {
+    const stage = quest.getStage(player);
+    if (stage >= from && stage < to) quest.setStage(player, to);
+  }
+
+  // ==========================================================================
+  // Varp 992's other bits
+  // ==========================================================================
+
   function papersInFolder(player) {
     return Number(player.getAttribute(PAPERS_ATTRIBUTE)) || 0;
   }
@@ -350,98 +407,204 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     return (Number(player.getAttribute(TUNNEL_ATTRIBUTE)) || 0) === 1;
   }
 
-  function openTunnel(player) {
-    player.setAttribute(TUNNEL_ATTRIBUTE, 1);
+  function sendTunnelBits(player) {
+    const open = tunnelIsOpen(player) ? 1 : 0;
+    player.getPacketSender().sendVarbit(VARBIT_PORTAL, open);
+    player.getPacketSender().sendVarbit(VARBIT_TUNNEL_CHECK, open);
   }
 
-  function hasChaosAccess(player) {
-    return (
-      held(player, CHAOS_TALISMAN_ITEM_ID) ||
-      held(player, CHAOS_TIARA_ITEM_ID) ||
-      held(player, CATALYTIC_TIARA_ITEM_ID) ||
-      held(player, RUNECRAFT_CAPE_ITEM_ID)
-    );
+  function sendSurokVis(player) {
+    player.getPacketSender().sendVarbit(VARBIT_SUROK_VIS, quest.getStage(player) >= STAGE_SEE_ZAFF ? 1 : 0);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === QUEST_KEY) sendSurokVis(player);
+  }
+
+  function migrateStages(player) {
+    if (player.getAttribute(STAGE_VERSION_ATTRIBUTE) === STAGE_VERSION) return;
+    player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
+    const mapped = OLD_STAGES.get(quest.getStage(player));
+    if (mapped !== undefined) quest.setStage(player, mapped);
   }
 
   function hasFolder(player) {
-    return (
-      held(player, EMPTY_FOLDER_ITEM_ID) ||
-      held(player, USED_FOLDER_ITEM_ID) ||
-      held(player, FULL_FOLDER_ITEM_ID)
-    );
+    return held(player, EMPTY_FOLDER_ITEM_ID) || held(player, USED_FOLDER_ITEM_ID) || held(player, FULL_FOLDER_ITEM_ID);
   }
 
   function hasBankedFolder(player) {
-    return [EMPTY_FOLDER_ITEM_ID, USED_FOLDER_ITEM_ID, FULL_FOLDER_ITEM_ID]
-      .some((itemId) => inBank(player, itemId));
+    return [EMPTY_FOLDER_ITEM_ID, USED_FOLDER_ITEM_ID, FULL_FOLDER_ITEM_ID].some((itemId) => inBank(player, itemId));
+  }
+
+  function giveFolder(player) {
+    if (hasFolder(player) || hasBankedFolder(player)) return;
+    if (giveItem(player, EMPTY_FOLDER_ITEM_ID)) setPapers(player, 0);
   }
 
   function ownsBeaconRing(player) {
     return held(player, BEACON_RING_ITEM_ID)
-      || player.getEquipment().get(api.core.Equipment.RING_SLOT)?.getId?.() === BEACON_RING_ITEM_ID;
+      || player.getEquipment().get(Equipment.RING_SLOT)?.getId?.() === BEACON_RING_ITEM_ID;
+  }
+
+  function hasBronzePickaxe(player) {
+    return held(player, BRONZE_PICKAXE_ITEM_ID)
+      || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === BRONZE_PICKAXE_ITEM_ID;
   }
 
   // ==========================================================================
-  // Transcript variant selection
+  // Transcript variants
   // ==========================================================================
 
   function ratVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return RAT_POST_VARIANT;
-    if (stage >= STAGE_KING_DEFEATED) return RAT_FINISH_VARIANT;
-    if (stage >= STAGE_ZAFF_RING) return RAT_RING_VARIANT;
-    if (stage >= STAGE_RAT_KNOWS) return RAT_SEE_ZAFF_VARIANT;
+    if (stage >= STAGE_SEALED) return RAT_FINISH_VARIANT;
+    if (stage >= STAGE_ARREST) return RAT_RING_VARIANT;
+    if (stage >= STAGE_SEE_ZAFF) return RAT_SEE_ZAFF_VARIANT;
     if (stage >= STAGE_SUROK_LETTER) return RAT_SUROK_LETTER_VARIANT;
-    if (stage >= STAGE_BRIEFED) return RAT_AFTER_LETTER_VARIANT;
-    if (stage >= STAGE_FOLDER_RETURNED) return RAT_LOST_LETTER_VARIANT;
+    if (stage >= STAGE_LETTER_BURNT) return RAT_AFTER_LETTER_VARIANT;
+    if (stage >= STAGE_LETTER_GIVEN) return RAT_LOST_LETTER_VARIANT;
     if (stage >= STAGE_STARTED && held(player, FULL_FOLDER_ITEM_ID)) return RAT_FOLDER_HANDIN_VARIANT;
     if (stage >= STAGE_STARTED) return RAT_START_AGAIN_VARIANT;
     return RAT_START_VARIANT;
   }
 
   function surokVariant(player, stage) {
-    if (stage >= STAGE_COMPLETE) return null; // sealed; his standard page plays
-    if (stage >= STAGE_KING_DEFEATED) return SUROK_DEFEATED_TAIL_VARIANT;
-    if (stage >= STAGE_FIGHT) return null; // handled by handleNpcInteraction
-    if (stage >= STAGE_ZAFF_RING) return SUROK_FIGHT_START_VARIANT;
-    if (stage >= STAGE_RAT_KNOWS) return SUROK_CONFRONT_VARIANT;
+    if (stage >= STAGE_COMPLETE) return null; // his own page
+    if (stage >= STAGE_SEALED) return SUROK_DEFEATED_VARIANT;
+    if (stage >= STAGE_ARREST) return SUROK_ARREST_VARIANT;
+    if (stage >= STAGE_SEE_ZAFF) return SUROK_CONFRONT_VARIANT;
     if (stage >= STAGE_SUROK_LETTER) return SUROK_LETTER_VARIANT;
-    if (stage >= STAGE_WAND_INFUSED) {
+    if (stage >= STAGE_INFUSED) {
       return held(player, INFUSED_WAND_ITEM_ID) ? SUROK_DELIVER_VARIANT : SUROK_MISSING_VARIANT;
     }
     if (stage >= STAGE_BRIEFED) return SUROK_AGAIN_VARIANT;
-    if (stage >= STAGE_FOLDER_RETURNED) return SUROK_FIRST_VARIANT;
+    if (stage >= STAGE_LETTER_GIVEN) return SUROK_FIRST_VARIANT;
     return null;
   }
 
   function zaffVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return { page: "Zaff", variant: "standard-dialogue-members-worlds" };
-    if (stage >= STAGE_KING_DEFEATED && stage < STAGE_COMPLETE) return ZAFF_DEFEATED_VARIANT;
-    if (stage >= STAGE_ZAFF_RING && stage < STAGE_KING_DEFEATED) return ZAFF_AGAIN_VARIANT;
-    if (stage >= STAGE_RAT_KNOWS && stage < STAGE_ZAFF_RING) return ZAFF_INTRO_VARIANT;
-    return null; // standard shop dialogue
+    if (stage >= STAGE_SEALED) return ZAFF_DEFEATED_VARIANT;
+    if (stage >= STAGE_ARREST) {
+      return player.getAttribute(FAILED_ATTRIBUTE) === 1 ? ZAFF_TOO_SOON_VARIANT : ZAFF_AGAIN_VARIANT;
+    }
+    if (stage >= STAGE_SEE_ZAFF) return ZAFF_INTRO_VARIANT;
+    return null; // shop dialogue
   }
 
   function annaVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) {
-      return tunnelIsOpen(player) ? "after-excavating-the-statue"
-        : "after-completing-what-lies-below-while-the-statue-is-intact";
+      return tunnelIsOpen(player) ? { page: "Anna Jones", variant: "after-excavating-the-statue" }
+        : { page: "Anna Jones", variant: "after-completing-what-lies-below-while-the-statue-is-intact" };
     }
-    if (stage >= STAGE_KING_DEFEATED || stage < STAGE_BRIEFED) return null;
+    if (stage < STAGE_BRIEFED) return null;
     if (tunnelIsOpen(player)) {
       interaction.set(player, { annaTalk: true });
-      return ANNA_EXCAVATE_VARIANT;
+      return ANNA_EXCAVATED_VARIANT;
     }
     return ANNA_GIVE_VARIANT;
   }
 
-  /** Which transcript variant an NPC plays, by stage (Talk-to only). */
   function selectVariant({ npcId, player }) {
+    if (!WLB_NPC_IDS.has(npcId)) return null;
     interaction.delete(player);
     const stage = quest.getStage(player);
     if (npcId === RAT_NPC_ID) return ratVariant(player, stage);
     if (SUROK_NPC_IDS.has(npcId)) return surokVariant(player, stage);
     if (ZAFF_NPC_IDS.has(npcId)) return zaffVariant(player, stage);
     if (npcId === ANNA_NPC_ID) return annaVariant(player, stage);
+    return null;
+  }
+
+  const lineOf = (step) => String(step?.player ?? step?.npc ?? step?.text ?? "");
+  const branchesOf = (step) => [step?.steps, ...(step?.options ?? []).map((option) => option.steps)];
+
+  /** The steps from the first one whose line starts with `prefix`, wherever it is nested. */
+  function stepsFrom(steps, prefix) {
+    for (let index = 0; index < (steps?.length ?? 0); index++) {
+      if (lineOf(steps[index]).startsWith(prefix)) return steps.slice(index);
+      for (const child of branchesOf(steps[index])) {
+        const found = stepsFrom(child, prefix);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  /** The same steps with everything after the line starting with `prefix` removed (a cutscene follows it). */
+  function stepsUpTo(steps, prefix) {
+    const result = [];
+    for (const step of steps) {
+      if (lineOf(step).startsWith(prefix)) {
+        result.push(step);
+        break;
+      }
+      const copy = { ...step };
+      if (step.steps) copy.steps = stepsUpTo(step.steps, prefix);
+      if (step.options) {
+        copy.options = step.options.map((option) => ({ ...option, steps: stepsUpTo(option.steps ?? [], prefix) }));
+      }
+      result.push(copy);
+    }
+    return result;
+  }
+
+  /**
+   * Rat's other two openings end "same as above" for the acceptance menu written under the first
+   * option; the page's jump would replay the first option instead (live asks the menu: capture 105917).
+   */
+  function withStartMenu(steps) {
+    const menus = [];
+    (function find(list) {
+      for (const step of list ?? []) {
+        if (step.type === "choice" && step.prompt === START_PROMPT) menus.push(step);
+        branchesOf(step).forEach(find);
+      }
+    })(steps);
+    if (!menus.length) return steps;
+    return (function replace(list) {
+      return list.map((step) => {
+        if (step.type === "jump" && /^above/i.test(String(step.reference ?? ""))) return menus[0];
+        if (step === menus[0]) return step;
+        const copy = { ...step };
+        if (step.steps) copy.steps = replace(step.steps);
+        if (step.options) copy.options = step.options.map((option) => ({ ...option, steps: replace(option.steps ?? []) }));
+        return copy;
+      });
+    })(steps);
+  }
+
+  const from = (prefix) => (steps) => stepsFrom(steps, prefix) ?? steps;
+
+  /** Conversations picked up where an interrupted one stopped, or cut where a scene takes over. */
+  function talkRoute(player, npcId, stage) {
+    if (npcId === RAT_NPC_ID) {
+      if (stage === 0) return { variant: RAT_START_VARIANT, select: withStartMenu };
+      if (stage === STAGE_PAGES_RETURNED) return { variant: RAT_FOLDER_HANDIN_VARIANT, select: from(RAT_LIKED_LINE) };
+      if (stage === STAGE_LETTER_OFFERED) return { variant: RAT_FOLDER_HANDIN_VARIANT, select: from(RAT_JOB_LINE) };
+      if (stage === STAGE_RAT_READ) return { variant: RAT_SUROK_LETTER_VARIANT, select: from(RAT_TREASON_LINE) };
+      if (stage === STAGE_RAT_SECRET) return { variant: RAT_SUROK_LETTER_VARIANT, select: from(RAT_SECRET_LINE) };
+      if (stage === STAGE_RAT_PLAN) return { variant: RAT_SUROK_LETTER_VARIANT, select: from(RAT_PLAN_LINE) };
+      return null;
+    }
+    if (SUROK_NPC_IDS.has(npcId)) {
+      if (stage === STAGE_LETTER_BURNT) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_ANGER_LINE) };
+      if (stage === STAGE_SECRET) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_SECRET_LINE) };
+      if (stage >= STAGE_ARREST && stage < STAGE_SEALED) {
+        return { variant: SUROK_ARREST_VARIANT, select: (steps) => stepsUpTo(steps, SUROK_FIGHT_LINE) };
+      }
+      return null;
+    }
+    if (npcId === ZAFF_NPC_ID && stage === STAGE_ZAFF_BRIEFING) {
+      if (held(player, INSTRUCTIONS_ITEM_ID) && ownsBeaconRing(player)) {
+        quest.setStage(player, STAGE_ARREST);
+        return null;
+      }
+      return {
+        variant: ZAFF_INTRO_VARIANT,
+        select: (steps) => stepsFrom(steps, ZAFF_PLAN_LINE) ?? steps,
+      };
+    }
     return null;
   }
 
@@ -455,337 +618,288 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const ctx = contextOf(player);
     const stage = quest.getStage(player);
     const inventory = player.getInventory();
+    const readLetter = player.getAttribute(READ_LETTER_ATTRIBUTE) === 1;
+    const lostSuroksLetter = stage >= STAGE_SUROK_LETTER && stage < STAGE_RAT_READ && !held(player, SUROKS_LETTER_ITEM_ID);
 
     switch (stepId) {
-      // Rat: start and folder task.
-      case COND_NO_RUNECRAFT:
-        return !meetsRequirements(player);
-      case COND_HAS_RUNECRAFT:
-        return meetsRequirements(player);
-      case COND_HAS_SPACE:
-        return !inventory.isFull();
-      case COND_NO_SPACE:
-        return inventory.isFull();
-      case COND_FOLDER_NO_SPACE:
-        return !hasFolder(player) && !hasBankedFolder(player) && !inventory.isFull();
-      case COND_HAS_FOLDER:
-        return hasFolder(player);
-      case COND_LOST_FOLDER:
-        return !hasFolder(player) && !hasBankedFolder(player);
-      case "hPduM1": // Zaff: already carrying the Beacon ring
-        return ownsBeaconRing(player);
-      case "S2p6HZ": // Zaff: the ring is banked
-        return inBank(player, BEACON_RING_ITEM_ID);
-      case "xgclJB": // Zaff: no room for a replacement
-        return inventory.isFull();
-      case COND_FOLDER_ON_RAT:
-        return ctx.item === "folder-on-rat" && held(player, EMPTY_FOLDER_ITEM_ID);
-      case COND_PAPER_ON_RAT:
-        return ctx.item === "paper-on-rat" && held(player, PAPER_ITEM_ID);
-      case COND_USED_FOLDER_ON_RAT:
-        return ctx.item === "used-folder-on-rat" && held(player, USED_FOLDER_ITEM_ID);
-      case COND_READ_EMPTY_FOLDER:
-        return ctx.read === "empty";
-      case COND_READ_PAPER:
-        return ctx.read === "paper" || ctx.read === "used";
-
-      // Rat: letters.
+      case COND_NO_RUNECRAFT: return !meetsRequirements(player);
+      case COND_HAS_RUNECRAFT: return meetsRequirements(player);
+      case COND_HAS_SPACE: return !inventory.isFull();
+      case COND_NO_SPACE: return inventory.isFull();
+      case COND_FOLDER_NO_SPACE: return !hasFolder(player) && !hasBankedFolder(player) && !inventory.isFull();
+      case COND_HAS_FOLDER: return hasFolder(player);
+      case COND_LOST_FOLDER: return !hasFolder(player) && !hasBankedFolder(player);
+      case COND_ZAFF_HAS_RING: return ownsBeaconRing(player);
+      case COND_ZAFF_BANKED_RING: return inBank(player, BEACON_RING_ITEM_ID);
+      case COND_ZAFF_NO_ROOM: return inventory.isFull();
+      case COND_FOLDER_ON_RAT: return ctx.item === "folder-on-rat" && held(player, EMPTY_FOLDER_ITEM_ID);
+      case COND_PAPER_ON_RAT: return ctx.item === "paper-on-rat" && held(player, PAPER_ITEM_ID);
+      case COND_USED_FOLDER_ON_RAT: return ctx.item === "used-folder-on-rat" && held(player, USED_FOLDER_ITEM_ID);
+      case COND_READ_EMPTY_FOLDER: return ctx.read === "empty";
+      case COND_READ_PAPER: return ctx.read === "paper";
       case COND_LOST_LETTER_TO_SUROK:
-        return stage >= STAGE_FOLDER_RETURNED && stage < STAGE_BRIEFED && !held(player, LETTER_TO_SUROK_ITEM_ID);
-      case COND_LETTER_NO_SPACE:
-        return inventory.isFull();
-
-      // Surok: the first briefing.
-      case COND_NO_LETTER:
-        return !held(player, LETTER_TO_SUROK_ITEM_ID);
-      case COND_HAS_LETTER:
-        return held(player, LETTER_TO_SUROK_ITEM_ID);
-
-      // Surok: wand/diary repeats.
-      case COND_HAS_WAND:
-        return held(player, WAND_ITEM_ID);
-      case COND_WAND_IN_BANK:
-        return inBank(player, WAND_ITEM_ID);
-      case COND_WAND_NO_SPACE:
-        return inventory.isFull();
-      case COND_WAND_SPACE:
-        return !inventory.isFull();
-      case COND_HAS_DIARY:
-        return held(player, DIARY_ITEM_ID);
-      case COND_NO_DIARY:
-        return !held(player, DIARY_ITEM_ID);
-      case COND_WAND_ON_SUROK:
-        return ctx.item === "wand-on-surok";
-      case COND_DIARY_ON_SUROK:
-        return ctx.item === "diary-on-surok";
-
-      // Anna and the statue.
-      case COND_NO_BRONZE_PICKAXE:
-        return !held(player, BRONZE_PICKAXE_ITEM_ID);
-      case COND_HAS_BRONZE_PICKAXE:
-        return held(player, BRONZE_PICKAXE_ITEM_ID);
-      case COND_NO_42_MINING:
-        return false; // 42 Mining is only recommended since 9 Nov 2022
-      case COND_42_MINING:
-        return ctx.annaTalk !== true;
-      case COND_TALKED_ANNA:
-        return ctx.annaTalk === true;
-
-      // Chaos altar.
-      case COND_NO_15_RUNES:
-        return ctx.infusion === "fail";
-      case COND_15_RUNES:
-        return ctx.infusion === "ok";
-
-      // Infused wand / diary on Rat.
-      case COND_INFUSED_ON_RAT:
-        return ctx.item === "infused-on-rat";
-      case COND_DIARY_ON_RAT:
-        return ctx.item === "diary-on-rat";
-
-      // Surok: delivering the materials.
+        return stage >= STAGE_LETTER_GIVEN && stage < STAGE_LETTER_BURNT && !held(player, LETTER_TO_SUROK_ITEM_ID);
+      case COND_LETTER_NO_SPACE: return inventory.isFull();
+      case COND_NO_LETTER: return !held(player, LETTER_TO_SUROK_ITEM_ID);
+      case COND_HAS_LETTER: return held(player, LETTER_TO_SUROK_ITEM_ID);
+      case COND_HAS_WAND: return held(player, WAND_ITEM_ID);
+      case COND_WAND_IN_BANK: return inBank(player, WAND_ITEM_ID);
+      case COND_WAND_NO_SPACE: return inventory.isFull();
+      case COND_WAND_SPACE: return !inventory.isFull();
+      case COND_HAS_DIARY: return held(player, DIARY_ITEM_ID);
+      case COND_NO_DIARY: return !held(player, DIARY_ITEM_ID);
+      case COND_WAND_ON_SUROK: return ctx.item === "wand-on-surok";
+      case COND_DIARY_ON_SUROK: return ctx.item === "diary-on-surok";
+      case COND_NO_BRONZE_PICKAXE: return !held(player, BRONZE_PICKAXE_ITEM_ID);
+      // Not the branch to take once this conversation has just handed one over.
+      case COND_HAS_BRONZE_PICKAXE: return ctx.pickaxeGiven !== true && held(player, BRONZE_PICKAXE_ITEM_ID);
+      case COND_NO_42_MINING: return false; // 42 Mining is only recommended since 9 November 2022
+      case COND_42_MINING: return ctx.annaTalk !== true;
+      case COND_TALKED_ANNA: return ctx.annaTalk === true;
+      case COND_NO_15_RUNES: return ctx.infusion === "fail";
+      case COND_15_RUNES: return ctx.infusion === "ok";
+      case COND_INFUSED_ON_RAT: return ctx.item === "infused-on-rat";
+      case COND_DIARY_ON_RAT: return ctx.item === "diary-on-rat";
       case COND_LOST_INFUSED:
-        return stage >= STAGE_BRIEFED && !held(player, INFUSED_WAND_ITEM_ID);
-      case COND_SPARE_WAND:
-        return held(player, WAND_ITEM_ID) && held(player, INFUSED_WAND_ITEM_ID);
-      case COND_NO_BOWL:
-        return !held(player, BOWL_ITEM_ID);
-      case COND_HAS_BOWL:
-        return held(player, BOWL_ITEM_ID);
-
-      // Surok's letter.
-      case COND_LETTER_DESTROYED:
-        return stage >= STAGE_SUROK_LETTER && !held(player, SUROKS_LETTER_ITEM_ID);
-      case COND_LETTER_SPACE:
-        return !inventory.isFull();
-      case COND_LETTER_NO_ROOM:
-        return inventory.isFull();
-      case COND_LETTER_DESTROYED_READ:
-        return false; // read/unread is not tracked
-
-      // Zaff.
-      case COND_ZAFF_ONE_SPACE:
-        return inventory.getFreeSlots() < 2;
-      case COND_ZAFF_TWO_SPACES:
-        return inventory.getFreeSlots() >= 2;
-      case COND_HAS_RING:
-        return held(player, BEACON_RING_ITEM_ID);
-      case COND_LOST_RING:
-        return !held(player, BEACON_RING_ITEM_ID);
-      case COND_RING_NO_SPACE:
-        return inventory.isFull();
-      case COND_RING_SPACE:
-        return !inventory.isFull();
-      case COND_HAS_INSTRUCTIONS:
-        return held(player, INSTRUCTIONS_ITEM_ID);
-      case COND_INSTRUCTIONS_NO_SPACE:
-        return !held(player, INSTRUCTIONS_ITEM_ID) && inventory.isFull();
-      case COND_INSTRUCTIONS_SPACE:
-        return !held(player, INSTRUCTIONS_ITEM_ID) && !inventory.isFull();
-
-      // Beacon ring.
-      case COND_RING_NEAR_ZAFF:
-        return ctx.ring === "near";
-      case COND_RING_AWAY:
-        return ctx.ring === "far";
-      case COND_RING_TOO_FAR:
-        return ctx.ring === "nowhere";
-      case COND_RING_ON_SUROK:
-        return ctx.ring === "on-surok";
-      case COND_INSTRUCTIONS_ON_SUROK:
-        return ctx.item === "instructions-on-surok";
-      case COND_INSTRUCTIONS_ON_RAT:
-        return ctx.item === "instructions-on-rat";
-      case COND_RING_ON_RAT:
-        return ctx.item === "ring-on-rat";
-      case COND_RAT_TALK:
-        return ctx.item === undefined;
-
-      // The King Roald fight.
-      case COND_KING_LOW:
-        return false; // the hint is sent from the hit hook
-      case COND_RING_TOO_SOON:
-        return ctx.ring === "too-soon";
-      case COND_RING_SUCCESS:
-        return ctx.ring === "success";
-      case COND_TALK_SUROK_FIGHT:
-        return ctx.talkDuringFight === true;
-      case COND_RING_ON_SUROK_FIGHT:
-        return ctx.ring === "on-surok-during-fight";
-      case COND_RING_SPENT:
-        return ctx.ring === "after";
-
-      default:
-        return null;
+        return stage >= STAGE_INFUSED && stage < STAGE_SUROK_LETTER && !held(player, INFUSED_WAND_ITEM_ID);
+      case COND_SPARE_WAND: return held(player, WAND_ITEM_ID) && held(player, INFUSED_WAND_ITEM_ID);
+      case COND_NO_BOWL: return !held(player, BOWL_ITEM_ID);
+      case COND_HAS_BOWL: return held(player, BOWL_ITEM_ID);
+      case COND_LETTER_DESTROYED: return lostSuroksLetter && !readLetter;
+      case COND_LETTER_SPACE: return !inventory.isFull();
+      case COND_LETTER_NO_ROOM: return inventory.isFull();
+      case COND_LETTER_DESTROYED_READ: return lostSuroksLetter && readLetter;
+      case COND_ZAFF_ONE_SPACE: return inventory.getFreeSlots() < 2;
+      case COND_ZAFF_TWO_SPACES: return inventory.getFreeSlots() >= 2;
+      case COND_HAS_RING: return held(player, BEACON_RING_ITEM_ID);
+      case COND_LOST_RING: return !held(player, BEACON_RING_ITEM_ID);
+      case COND_RING_NO_SPACE: return inventory.isFull();
+      case COND_RING_SPACE: return !inventory.isFull();
+      case COND_HAS_INSTRUCTIONS: return held(player, INSTRUCTIONS_ITEM_ID);
+      case COND_INSTRUCTIONS_NO_SPACE: return !held(player, INSTRUCTIONS_ITEM_ID) && inventory.isFull();
+      case COND_INSTRUCTIONS_SPACE: return !held(player, INSTRUCTIONS_ITEM_ID) && !inventory.isFull();
+      case COND_RING_NEAR_ZAFF: return ctx.ring === "near";
+      case COND_RING_AWAY: return ctx.ring === "far";
+      case COND_RING_TOO_FAR: return ctx.ring === "nowhere";
+      case COND_RING_ON_SUROK: return ctx.ring === "on-surok";
+      case COND_INSTRUCTIONS_ON_SUROK: return ctx.item === "instructions-on-surok";
+      case COND_INSTRUCTIONS_ON_RAT: return ctx.item === "instructions-on-rat";
+      case COND_RING_ON_RAT: return ctx.item === "ring-on-rat";
+      case COND_RAT_TALK: return ctx.item === undefined;
+      case COND_KING_LOW: return false; // sent by the hit hook
+      case COND_RING_TOO_SOON: return ctx.ring === "too-soon";
+      case COND_RING_SUCCESS: return false; // the cure scene is run here
+      case COND_TALK_SUROK_FIGHT: return ctx.talkDuringFight === true;
+      case COND_RING_ON_SUROK_FIGHT: return ctx.ring === "on-surok-during-fight";
+      case COND_LEFT_BY_DOOR: return false; // sent by the door
+      case COND_RING_SPENT: return ctx.ring === "after";
+      default: return null;
     }
   }
 
   // ==========================================================================
-  // Dialogue hooks, actions and lines
+  // Dialogue lines, menus and actions
   // ==========================================================================
-
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (npcId !== RAT_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
-  }
-
-  /** The wiki dump's help branch loops back into the small-talk menu instead of
-   * reaching the acceptance choice, so stop it and ask that ourselves. */
-  const START_OPTION = "Shall I get them back for you?";
-  const startPrompting = new Set();
 
   function startQuest(player) {
     if (quest.getStage(player) !== 0) return;
+    player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
     quest.setStage(player, STAGE_STARTED);
-    if (!hasFolder(player)) {
-      setPapers(player, 0);
-      giveItem(player, EMPTY_FOLDER_ITEM_ID, "Rat Burgiss hands you an empty folder.");
+    player.sendMessage(questStartMessage(player, quest.name));
+  }
+
+  function acceptQuest(player) {
+    startQuest(player);
+    giveFolder(player);
+  }
+
+  function ratLine(player, text, event) {
+    if (text.startsWith(RAT_KILL_LINE)) event.before = () => acceptQuest(player);
+    else if (text.startsWith(RAT_NO_ROOM_LINE)) event.before = () => startQuest(player);
+    else if (text.startsWith(RAT_LIKED_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_STARTED, STAGE_PAGES_RETURNED);
+    } else if (text.startsWith(RAT_JOB_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_PAGES_RETURNED, STAGE_LETTER_OFFERED);
+    } else if (text === GOT_IT_LINE) event.before = () => receiveLetterToSurok(player);
+    else if (text.startsWith(RAT_TREASON_LINE)) event.before = () => ratReadsLetter(player);
+    else if (text.startsWith(RAT_SECRET_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_RAT_READ, STAGE_RAT_SECRET);
+    } else if (text.startsWith(RAT_PLAN_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_RAT_READ, STAGE_RAT_PLAN);
+    } else if (text.startsWith(RAT_ZAFF_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_RAT_READ, STAGE_SEE_ZAFF);
     }
   }
 
-  function handleStartChoice(event) {
-    const { player, npcId, option } = event;
-    if (npcId !== RAT_NPC_ID || option !== START_OPTION) return;
-    if (quest.getStage(player) !== 0 || startPrompting.has(player)) return;
-    startPrompting.add(player);
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) {
-      startQuest(player);
+  function receiveLetterToSurok(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_PAGES_RETURNED || stage >= STAGE_LETTER_GIVEN) return;
+    if (!held(player, LETTER_TO_SUROK_ITEM_ID) && !giveItem(player, LETTER_TO_SUROK_ITEM_ID)) return;
+    quest.setStage(player, STAGE_LETTER_GIVEN);
+  }
+
+  function ratReadsLetter(player) {
+    if (quest.getStage(player) !== STAGE_SUROK_LETTER || !held(player, SUROKS_LETTER_ITEM_ID)) return;
+    take(player, SUROKS_LETTER_ITEM_ID);
+    quest.setStage(player, STAGE_RAT_READ);
+  }
+
+  /** The letter goes up in flames in Surok's hands (seq 6096, spotanim 1037, synth 3523). */
+  function burnPaper(player, surok) {
+    surok?.performAnimation?.(new Animation(6096));
+    surok?.performGraphic?.(Graphic.atHeight(1037, 5));
+    player.getPacketSender().sendSoundEffect?.(3523, 1, 0, 255);
+  }
+
+  function handSurokTheLetter(player, surok) {
+    if (quest.getStage(player) !== STAGE_LETTER_GIVEN || !held(player, LETTER_TO_SUROK_ITEM_ID)) return;
+    take(player, LETTER_TO_SUROK_ITEM_ID);
+    quest.setStage(player, STAGE_LETTER_BURNT);
+    Scenes.later(player, 2, () => burnPaper(player, surok));
+  }
+
+  function giveBriefingItems(player) {
+    if (quest.getStage(player) !== STAGE_SECRET) return;
+    if (!held(player, WAND_ITEM_ID) && !giveItem(player, WAND_ITEM_ID)) return;
+    if (!held(player, DIARY_ITEM_ID)) giveDiary(player);
+    quest.setStage(player, STAGE_BRIEFED);
+  }
+
+  function giveDiary(player) {
+    if (player.getInventory().getFreeSlots() > 0) {
+      player.getInventory().adds(DIARY_ITEM_ID, 1);
       return;
     }
-    TaskManager.submit(new CountdownTask(player, 1, () => {
-      startPrompting.delete(player);
-      if (player.isRegistered?.() === false || quest.getStage(player) !== 0) return;
-      player.getDialogueManager()?.reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-      api.sendMultiChatboxPrompt(player, "Do you want to help Rat Burgiss?",
-        "Yes.", () => startQuest(player),
-        "No.", () => {});
-    }));
+    api.getItemOnGroundManager().registerLocation(player, new Item(DIARY_ITEM_ID, 1), player.getLocation().clone());
   }
 
-  function setSurokClothes(player, robed) {
-    player.getPacketSender().sendVarbit(VARBIT_SUROK_CLOTHES, robed ? 1 : 0);
+  function deliverToSurok(player) {
+    if (quest.getStage(player) !== STAGE_INFUSED) return;
+    if (!held(player, INFUSED_WAND_ITEM_ID) || !held(player, BOWL_ITEM_ID)) return;
+    take(player, INFUSED_WAND_ITEM_ID);
+    take(player, BOWL_ITEM_ID);
+    player.getInventory().adds(SUROKS_LETTER_ITEM_ID, 1);
+    player.setAttribute(READ_LETTER_ATTRIBUTE, 0);
+    quest.setStage(player, STAGE_SUROK_LETTER);
   }
 
-  function startFight(player) {
-    if (fightKing.has(player)) return;
-    quest.setStage(player, STAGE_FIGHT);
-    setSurokClothes(player, true);
-    const king = api.spawnNpc({
-      id: FIGHT_KING_NPC_ID,
-      x: KING_SPAWN_TILE.x,
-      y: KING_SPAWN_TILE.y,
-      z: KING_SPAWN_TILE.z,
-      owner: player,
-      ownerOnly: true,
-      wanderRadius: 0,
-    });
-    if (!king) return;
-    king.__skipDefaultRespawn = true;
-    fightKing.set(player, king);
-    prompted.delete(player);
-    king.getCombat().attack(player);
+  function replaceWand(player) {
+    if (held(player, WAND_ITEM_ID) || held(player, INFUSED_WAND_ITEM_ID)) return;
+    if (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(WAND_ITEM_ID, 1);
   }
 
-  function endFight(player, retry) {
-    const king = fightKing.get(player);
-    if (king) {
-      fightKing.delete(player);
-      api.removeNpc(king);
+  function surokLine(player, text, event) {
+    if (text === SUROK_HERE_LINE) {
+      event.after = () => handSurokTheLetter(player, event.npc);
+      event.pauseTicks = 6;
+    } else if (text.startsWith(SUROK_RESEARCH_LINE)) event.before = () => burnPaper(player, event.npc);
+    else if (text.startsWith(SUROK_SECRET_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_LETTER_BURNT, STAGE_SECRET);
+    } else if (text.startsWith(SUROK_WAND_LINE)) event.before = () => giveBriefingItems(player);
+    else if (text.startsWith(SUROK_THANKS_LINE)) event.before = () => deliverToSurok(player);
+    else if (text.startsWith(SUROK_GUARD_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_ARREST, STAGE_ARRESTING);
+    } else if (text.startsWith(SUROK_FIGHT_LINE)) {
+      event.before = () => setStageFrom(player, STAGE_ARREST, STAGE_FIGHT);
+      event.after = () => startFight(player);
+    } else if (text === WAND_REPLACED_LINE || text.startsWith(WAND_SPARE_LINE)) {
+      event.before = () => replaceWand(player);
     }
-    prompted.delete(player);
-    if (retry) quest.setStage(player, STAGE_ZAFF_RING);
+  }
+
+  function receiveRing(player) {
+    if (quest.getStage(player) !== STAGE_ZAFF_BRIEFING) return;
+    if (player.getInventory().getFreeSlots() < 2) return;
+    if (!ownsBeaconRing(player)) player.getInventory().adds(BEACON_RING_ITEM_ID, 1);
+    if (!held(player, INSTRUCTIONS_ITEM_ID)) player.getInventory().adds(INSTRUCTIONS_ITEM_ID, 1);
+  }
+
+  function zaffLine(player, text, event) {
+    if (text === ZAFF_PLAN_LINE) {
+      event.before = () => setStageFrom(player, STAGE_SEE_ZAFF, STAGE_ZAFF_BRIEFING);
+    } else if (text === ZAFF_RING_LINE) event.before = () => receiveRing(player);
+    else if (text === ZAFF_THANKS_LINE) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_ZAFF_BRIEFING && ownsBeaconRing(player)) {
+          player.setAttribute(FAILED_ATTRIBUTE, 0);
+          quest.setStage(player, STAGE_ARREST);
+        }
+      };
+    }
+  }
+
+  function handleDialogueLine(event) {
+    const { player, npcId } = event;
+    const text = String(event.text ?? "");
+    if (!player) return;
+    if (npcId === RAT_NPC_ID) ratLine(player, text, event);
+    else if (SUROK_NPC_IDS.has(npcId)) surokLine(player, text, event);
+    else if (ZAFF_NPC_IDS.has(npcId)) zaffLine(player, text, event);
+  }
+
+  /** Live only offers to accuse Rat once Surok's letter has been read. */
+  function handleDialogueMenu(event) {
+    const { player, npcId } = event;
+    if (npcId !== RAT_NPC_ID || player.getAttribute(READ_LETTER_ATTRIBUTE) === 1) return;
+    if (!event.options?.some?.((option) => option.text === ACCUSE_OPTION)) return;
+    event.options = event.options.filter((option) => option.text !== ACCUSE_OPTION);
   }
 
   function handleDialogueAction(event) {
-    const { player, stepId } = event;
+    const { player, npcId, stepId } = event;
     if (!player || stepId === undefined) return;
+    if (event.kind === "message" && BOXED_MESSAGES.has(stepId)) {
+      event.box = { statement: true };
+      return;
+    }
     switch (stepId) {
-      case "-qkbDJ": // Zaff's post-quest replacement ring
-        if (!ZAFF_NPC_IDS.has(event.npcId) || !quest.isComplete(player)) return;
+      case ACTION_POST_QUEST_RING:
+        if (!ZAFF_NPC_IDS.has(npcId) || !quest.isComplete(player)) return;
         event.handled = true;
-        if (!ownsBeaconRing(player) && !inBank(player, BEACON_RING_ITEM_ID)) {
-          giveItem(player, BEACON_RING_ITEM_ID);
-        }
+        if (!ownsBeaconRing(player) && !inBank(player, BEACON_RING_ITEM_ID)) giveItem(player, BEACON_RING_ITEM_ID);
         return;
       case ACTION_GIVE_FOLDER:
       case ACTION_GIVE_FOLDER_AGAIN:
         event.handled = true;
-        if (!hasFolder(player) && !hasBankedFolder(player)) {
-          setPapers(player, 0);
-          giveItem(player, EMPTY_FOLDER_ITEM_ID);
-        }
+        giveFolder(player);
         return;
       case ACTION_TAKE_FOLDER:
         event.handled = true;
-        player.getInventory().deleteNumber(FULL_FOLDER_ITEM_ID, 1);
+        take(player, FULL_FOLDER_ITEM_ID);
         if (held(player, PAPER_ITEM_ID)) {
           player.getInventory().deleteNumber(PAPER_ITEM_ID, player.getInventory().getAmount(PAPER_ITEM_ID));
         }
         setPapers(player, 0);
-        if (quest.getStage(player) < STAGE_FOLDER_RETURNED) {
-          quest.setStage(player, STAGE_FOLDER_RETURNED);
-        }
+        setStageFrom(player, STAGE_STARTED, STAGE_PAGES_RETURNED);
         return;
+      // Handed over with the line live gives them on.
       case ACTION_GIVE_LETTER:
+      case ACTION_GIVE_WAND:
+      case ACTION_GIVE_SUROKS_LETTER:
+      case ACTION_RAT_TAKES_LETTER:
+      case ACTION_GIVE_RING:
+      case ACTION_RING_ZAFF_APPEARS:
+        if (WLB_NPC_IDS.has(npcId)) event.handled = true;
+        return;
       case ACTION_GIVE_LETTER_AGAIN:
         event.handled = true;
         giveItem(player, LETTER_TO_SUROK_ITEM_ID);
         return;
-      case ACTION_GIVE_WAND:
-        event.handled = true;
-        giveBriefingItems(player);
-        return;
       case ACTION_GIVE_DIARY:
         event.handled = true;
-        if (giveItem(player, DIARY_ITEM_ID)) return;
-        api.getItemOnGroundManager().registerLocation(
-          player,
-          new Item(DIARY_ITEM_ID, 1),
-          player.getLocation().clone()
-        );
+        giveDiary(player);
         return;
       case ACTION_GIVE_PICKAXE:
         event.handled = true;
-        giveItem(player, BRONZE_PICKAXE_ITEM_ID);
-        return;
-      case ACTION_DIG:
-        event.handled = true;
-        openTunnel(player);
+        if (giveItem(player, BRONZE_PICKAXE_ITEM_ID)) interaction.set(player, { ...contextOf(player), pickaxeGiven: true });
         return;
       case ACTION_TELEPORT_OUT:
         event.handled = true;
         player.moveTo(new Location(VARROCK_SOUTH_TILE.x, VARROCK_SOUTH_TILE.y, VARROCK_SOUTH_TILE.z));
         return;
-      case ACTION_GIVE_SUROKS_LETTER:
-        event.handled = true;
-        // Surok takes the infused wand and bowl before handing over his letter.
-        player.getInventory().deleteNumber(INFUSED_WAND_ITEM_ID, 1);
-        player.getInventory().deleteNumber(BOWL_ITEM_ID, 1);
-        player.getInventory().adds(SUROKS_LETTER_ITEM_ID, 1);
-        quest.setStage(player, STAGE_SUROK_LETTER);
-        return;
       case ACTION_GIVE_SUROKS_LETTER_AGAIN:
         event.handled = true;
-        giveItem(player, SUROKS_LETTER_ITEM_ID);
-        return;
-      case ACTION_RAT_TAKES_LETTER:
-        event.handled = true;
-        if (!held(player, SUROKS_LETTER_ITEM_ID)) return;
-        player.getInventory().deleteNumber(SUROKS_LETTER_ITEM_ID, 1);
-        quest.setStage(player, STAGE_RAT_KNOWS);
-        return;
-      case ACTION_GIVE_RING:
-        event.handled = true;
-        if (player.getInventory().getFreeSlots() < 2) {
-          player.sendMessage("You need two free inventory spaces.");
-          return;
-        }
-        player.getInventory().adds(BEACON_RING_ITEM_ID, 1);
-        player.getInventory().adds(INSTRUCTIONS_ITEM_ID, 1);
-        quest.setStage(player, STAGE_ZAFF_RING);
+        if (giveItem(player, SUROKS_LETTER_ITEM_ID)) player.setAttribute(READ_LETTER_ATTRIBUTE, 0);
         return;
       case ACTION_GIVE_RING_AGAIN:
         event.handled = true;
@@ -797,17 +911,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
         return;
       case ACTION_RING_FAIL_TELEPORT:
         event.handled = true;
-        endFight(player, true);
-        player.moveTo(new Location(ZAFF_SHOP_TILE.x, ZAFF_SHOP_TILE.y, ZAFF_SHOP_TILE.z));
-        return;
-      case ACTION_START_FIGHT:
-        event.handled = true;
-        startFight(player);
-        return;
-      case ACTION_KING_FREED:
-        event.handled = true;
-        endFight(player, false);
-        if (quest.getStage(player) < STAGE_KING_DEFEATED) quest.setStage(player, STAGE_KING_DEFEATED);
+        leaveFight(player, ZAFF_SHOP_TILE);
         return;
       case ACTION_COMPLETE:
         event.handled = true;
@@ -819,126 +923,505 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     }
   }
 
-  function giveBriefingItems(player) {
-    if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You need a free inventory space.");
-      return false;
-    }
-    player.getInventory().deleteNumber(LETTER_TO_SUROK_ITEM_ID, 1);
-    player.getInventory().adds(WAND_ITEM_ID, 1);
-    player.getInventory().adds(DIARY_ITEM_ID, 1);
-    if (quest.getStage(player) < STAGE_BRIEFED) quest.setStage(player, STAGE_BRIEFED);
-    return true;
+  // ==========================================================================
+  // The library fight (instanced, capture 105917 ticks 16976-17167)
+  // ==========================================================================
+
+  const sound = (player, id, delay = 0) => player.getPacketSender().sendSoundEffect?.(id, 1, delay, 255);
+  const animate = (mobile, id, delay = 0) => mobile?.performAnimation?.(new Animation(id, delay));
+  const gfx = (mobile, id, height = 0, delay = 0) => mobile?.performGraphic?.(Graphic.atHeight(id, height, delay));
+  const say = (mobile, text) => mobile?.forceChat?.(text);
+
+  function face(mobile, other) {
+    if (mobile && other) mobile.setPositionToFace(other.getLocation().clone());
   }
 
-  function handleFolderReplacement({ player, npcId, stepId }) {
-    if (npcId !== RAT_NPC_ID || stepId !== COND_FOLDER_NO_SPACE
-      || hasFolder(player) || hasBankedFolder(player)) return;
-    if (giveItem(player, EMPTY_FOLDER_ITEM_ID)) setPapers(player, 0);
+  /** A projectile between two of the scene's actors; heights as captured (the packet sends them x4). */
+  function projectile(scene, source, target, id, startCycle, endCycle, height) {
+    if (!source || !target || !Projectile) return;
+    new Projectile(source.getLocation(), target.getLocation(), target, id, startCycle, endCycle,
+      height / 4, height / 4, scene.area)
+      .withSource(source).withAngle(1).withProgress(128).sendProjectile();
   }
 
-  /** Branches the wiki exports without their own action step. */
-  function handleDialogueLine(event) {
-    const { player, npcId, text } = event;
-    if (SUROK_NPC_IDS.has(npcId)) {
-      // "Is it a BIG secret?" reaches the same hand-out line as "Go on, then!".
-      if (text === LINE_BRIEFING_DIARY) {
-        const stage = quest.getStage(player);
-        if (stage >= STAGE_FOLDER_RETURNED && stage < STAGE_BRIEFED) giveBriefingItems(player);
-        return;
-      }
-      if (text !== LINE_WAND_REPLACED && text !== LINE_WAND_SPARE) return;
-      if (held(player, WAND_ITEM_ID) || held(player, INFUSED_WAND_ITEM_ID)) return;
-      if (player.getInventory().getFreeSlots() < 1) return;
-      player.getInventory().adds(WAND_ITEM_ID, 1);
-      return;
-    }
-    // The accusatory answer to Rat takes the letter without a wiki action step.
-    if (npcId === RAT_NPC_ID && text === LINE_RAT_SEES_LETTER) {
-      const stage = quest.getStage(player);
-      if (stage < STAGE_SUROK_LETTER || stage >= STAGE_RAT_KNOWS) return;
-      if (!held(player, SUROKS_LETTER_ITEM_ID)) return;
-      player.getInventory().deleteNumber(SUROKS_LETTER_ITEM_ID, 1);
-      quest.setStage(player, STAGE_RAT_KNOWS);
-    }
+  /** An empty-continue message box while a scene plays. */
+  function holdMessage(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true),
+    ));
   }
 
-  /** Surok's Talk-to during the fight: the glazed-over hint, without King Roald's shouts. */
-  function handleNpcInteraction(event) {
-    const { player, npcId } = event;
-    if (!SUROK_NPC_IDS.has(npcId) || quest.getStage(player) !== STAGE_FIGHT) return;
-    const click = Number(event.clickType) | 0;
-    const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
-    if (option !== "talk-to") return;
-    event.handled = true;
-    interaction.set(player, { talkDuringFight: true });
-    startTranscript(api, player, npcId, PAGE, FIGHT_VARIANT, dropRandomStep);
+  function closeChat(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * A cutscene line: `next` runs when the player continues. A closed chatbox would stall the
+   * scene, so the line comes back until it has been continued.
+   */
+  function cutsceneLine(player, fight, speaker, text, expression, next) {
+    let done = false;
+    const show = () => {
+      const chain = new DialogueChainBuilder();
+      chain.add(speaker
+        ? new NpcDialogue(0, speaker.id, text, speaker.name, expression)
+        : new PlayerDialogue(0, text, expression));
+      chain.add(new ActionDialogue(1, { execute: () => {
+        if (done) return;
+        done = true;
+        closeChat(player);
+        next();
+      } }));
+      player.getDialogueManager().startDialogues(chain);
+    };
+    const watch = () => Scenes.later(fight.scene, 3, () => {
+      if (done || fights.get(player) !== fight) return;
+      if (!Scenes.chatOpen(player)) show();
+      watch();
+    });
+    show();
+    watch();
+  }
+
+  function startFight(player) {
+    if (fights.has(player) || quest.getStage(player) !== STAGE_FIGHT) return;
+    const fight = { scene: null, king: null, surok: null, zaff: null, phase: "intro", hinted: false, sealed: false };
+    fights.set(player, fight);
+    player.setAttribute(FAILED_ATTRIBUTE, 0);
+    holdMessage(player, "The room grows dark and you sense objects moving...");
+    player.getPacketSender().sendSong?.(SUROKS_THEME);
+    api.emitCustomEvent("music:unlock-track", { player, trackId: SUROKS_THEME });
+    Scenes.fade(player, true);
+    Scenes.controls(player, true);
+    Scenes.later(player, 3, () => openLibrary(player, fight));
+  }
+
+  function openLibrary(player, fight) {
+    if (fights.get(player) !== fight) return;
+    const scene = Scenes.open(player, LIBRARY_SCENE, LIBRARY_BOUNDS, {
+      canTeleport: () => null,
+      npcAggression: () => false,
+      musicTrack: SUROKS_THEME,
+      // The King only fights, and can only be fought, between the two cutscenes.
+      canAttack: (attacker, target) => ((attacker === fight.king || target === fight.king) && fight.phase !== "combat" ? false : null),
+    }, { instance: LIBRARY_INSTANCE, at: FIGHT_START, exit: LIBRARY_EXIT });
+    fight.scene = scene;
+    Scenes.controls(player, true);
+    for (const spec of FIGHT_LOCS) Scenes.loc(scene, spec);
+    const desk = scene.area?.getTemplateObject?.(Scenes.tileFor(scene, [MOVED_DESK.x, MOVED_DESK.y, 0]), 10);
+    if (desk) ObjectManager.deregister(desk, true);
+    Scenes.later(scene, 2, () => castMindControl(player, fight));
+  }
+
+  function castMindControl(player, fight) {
+    const { scene } = fight;
+    fight.king = Scenes.actor(scene, FIGHT_KING_NPC_ID, KING_START, [3210, 3495]);
+    fight.surok = Scenes.actor(scene, SUROK_PARENT_NPC_ID, SUROK_START, [3210, 3495]);
+    Scenes.camera(player, [3210, 3490, 450], [3209, 3497, 350]);
+    Scenes.fade(player, false);
+    const { king, surok } = fight;
+    Scenes.later(scene, 2, () => {
+      face(surok, king);
+      gfx(surok, 1009, 30);
+      animate(surok, 1084);
+      say(surok, "Annach Narh Hin Dei!");
+      projectile(scene, surok, king, 1010, 61, 100, 30);
+      sound(player, 3530);
+    });
+    Scenes.later(scene, 5, () => {
+      face(king, surok);
+      gfx(king, 1011, 30, 55);
+      say(king, "What's going on...?");
+      Scenes.camera(player, [3210, 3499, 450], [3210, 3488, 350], { rate: 12, rate2: 10 }, { rate: 20, rate2: 10 });
+      sound(player, 3528, 55);
+    });
+    Scenes.later(scene, 9, () => {
+      face(king, player);
+      animate(king, 860);
+      say(king, `I... must ...kill... ${nameOf(player)}!`);
+    });
+    Scenes.later(scene, 13, () => {
+      player.getPacketSender().sendCameraReset();
+      say(player, "Uh oh! King Roald looks evil!");
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new PlayerDialogue(0, "Uh oh! King Roald looks evil!", 571),
+      ));
+    });
+    Scenes.later(scene, 17, () => fightKing(player, fight));
+  }
+
+  function fightKing(player, fight) {
+    closeChat(player);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
+    fight.phase = "combat";
+    fight.king?.getCombat?.().attack(player);
+    shout(player, fight);
+  }
+
+  function shout(player, fight) {
+    Scenes.later(fight.scene, SHOUT_TICKS, () => {
+      if (fight.phase !== "combat") return;
+      const lines = kingShouts(player);
+      say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
+      shout(player, fight);
+    });
+  }
+
+  /** The transcript's overheads for the fight, less those about quests the player hasn't done. */
+  function kingShouts(player) {
+    const [{ options }] = require("../../../data/definitions/npc-dialogues.json")[PAGE].variants[FIGHT_VARIANT];
+    return options
+      .filter(({ condition }) => !condition || hasCompleted(player, KING_SHOUT_QUESTS.get(condition)))
+      .map(({ steps }) => steps[0].text);
+  }
+
+  /** Ring operated with the King on his last legs: Zaff cures him and seals Surok in. */
+  function cureKing(player, fight) {
+    const { scene, king, surok } = fight;
+    fight.phase = "cure";
+    king.getCombat().reset();
+    player.getCombat?.().reset();
+    const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
+    later(1, () => {
+      Scenes.controls(player, true, true);
+      Scenes.hideTabs(player);
+      fight.tabsHidden = true;
+      fight.zaff = Scenes.actor(scene, ZAFF_CUTSCENE_NPC_ID, ZAFF_START, null);
+      face(fight.zaff, king);
+      face(king, fight.zaff);
+      gfx(fight.zaff, 110, 124);
+      sound(player, 3537);
+    });
+    later(4, () => {
+      gfx(fight.zaff, 1006, 30);
+      animate(fight.zaff, 5633);
+      say(fight.zaff, "Sin danna nim borha!!");
+      projectile(scene, fight.zaff, king, 1007, 61, 100, 30);
+      sound(player, 3529);
+    });
+    later(7, () => {
+      gfx(king, 1008, 30);
+      animate(king, 6099, 20);
+      sound(player, 3528);
+    });
+    later(9, () => say(king, "Wh...!"));
+    later(11, () => {
+      gfx(king, 110, 124, 80);
+      gfx(fight.zaff, 108, 92);
+      animate(fight.zaff, 1819, 15);
+      projectile(scene, fight.zaff, king, 109, 61, 100, 124);
+      sound(player, 199);
+      sound(player, 3537, 80);
+    });
+    later(14, () => {
+      Scenes.removeActor(scene, king);
+      fight.king = null;
+      face(player, fight.zaff);
+      const zaff = { id: ZAFF_CUTSCENE_NPC_ID, name: "Zaff" };
+      const magis = { id: SUROK_PARENT_NPC_ID, name: "Surok Magis" };
+      cutsceneLine(player, fight, zaff,
+        "The king's mind has been restored to him and he has been teleported away to safety. Now, to deal with Surok!", 616, () => {
+          face(player, surok);
+          cutsceneLine(player, fight, magis, "No! All is lost! I must escape!", 614, () => {
+            face(player, fight.zaff);
+            cutsceneLine(player, fight, zaff, "You will not escape justice this time, Surok!", 614,
+              () => stopSurok(player, fight, zaff, magis));
+          });
+        });
+    });
+  }
+
+  function walkInScene(mobile, tile) {
+    mobile.getMovementQueue().setBlockMovement(false);
+    Scenes.walk(mobile, tile);
+  }
+
+  function stopSurok(player, fight, zaff, magis) {
+    const { scene, surok } = fight;
+    const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
+    later(1, () => {
+      walkInScene(player, [3208, 3494, 0]);
+      walkInScene(fight.zaff, [3210, 3494, 0]);
+    });
+    later(5, () => Scenes.camera(player, [3210, 3488, 450], [3208, 3494, 350], { rate: 10, rate2: 10 }));
+    later(7, () => {
+      player.getMovementQueue().reset().setBlockMovement(true);
+      face(player, surok);
+      face(surok, fight.zaff);
+    });
+    later(8, () => face(fight.zaff, surok));
+    later(9, () => {
+      player.sendMessage("Surok looks like he's trying to teleport away.");
+      gfx(surok, 108, 92);
+      animate(surok, 1084);
+      say(surok, "Mirra din namus!!");
+      sound(player, 3538);
+    });
+    later(11, () => {
+      face(surok, fight.zaff);
+      gfx(surok, 345, 124, 80);
+      gfx(fight.zaff, 108, 92);
+      animate(fight.zaff, 1819, 15);
+      say(fight.zaff, "Stop!!");
+      projectile(scene, fight.zaff, surok, 109, 51, 90, 124);
+      projectile(scene, fight.zaff, surok, 1299, 61, 80, 124);
+      sound(player, 202);
+      sound(player, 203, 80);
+    });
+    later(13, () => {
+      animate(surok, 6098);
+      say(surok, "Noooooooo!!");
+      sound(player, 3536);
+    });
+    later(17, () => {
+      face(player, fight.zaff);
+      cutsceneLine(player, fight, zaff,
+        "Your teleport spell has been corrupted, Surok! I have placed a magic block on this room. You will remain here, under guard, in the library from now on.", 616,
+        () => later(1, () => sealSurok(player, fight, zaff, magis)));
+    });
+  }
+
+  function sealSurok(player, fight, zaff, magis) {
+    fight.sealed = true;
+    setStageFrom(player, STAGE_ARREST, STAGE_SEALED);
+    player.sendMessage(BATTLESTAFF_MESSAGE);
+    cutsceneLine(player, fight, magis, "No! My plans have been ruined! I was so close to success!", 615, () => {
+      cutsceneLine(player, fight, zaff,
+        `Thank you for your help, ${nameOf(player)}. I will put the room back in order and then I must leave. Surok is defeated and will be no more trouble for us. We will guard him more closely from now on!`, 570,
+        () => Scenes.later(fight.scene, 1, () => leaveSealedLibrary(player, fight)));
+    });
+  }
+
+  function leaveSealedLibrary(player, fight) {
+    const { scene } = fight;
+    holdMessage(player, "The room grows dark again and you sense objects moving...");
+    gfx(fight.zaff, 108, 92);
+    animate(fight.zaff, 1819);
+    sound(player, 199);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 1, () => {
+      gfx(fight.zaff, 110, 124);
+      sound(player, 3537);
+    });
+    Scenes.later(scene, 2, () => {
+      leaveFight(player, LIBRARY_RETURN);
+      Scenes.later(player, 7, () => {
+        closeChat(player);
+        Scenes.closeFade(player);
+      });
+    });
+  }
+
+  /** Ring operated while the King can still fight: Zaff pulls both out (Wiki; not captured). */
+  function retreat(player, fight) {
+    fight.phase = "retreat";
+    fight.king?.getCombat?.().reset();
+    player.getCombat?.().reset();
+    player.setAttribute(FAILED_ATTRIBUTE, 1);
+    const at = Scenes.toSource(player);
+    fight.zaff = Scenes.actor(fight.scene, ZAFF_CUTSCENE_NPC_ID, [at.getX() - 1, at.getY(), 0], null);
+    face(fight.zaff, player);
+    gfx(fight.zaff, 110, 124);
+    sound(player, 3537);
+    // A blow already on its way would close the chatbox, so the words wait for it to land.
+    Scenes.later(fight.scene, 3, () => explainRetreat(player, fight));
+  }
+
+  /** Zaff's lines end by teleporting both out; they come back if the chatbox is closed first. */
+  function explainRetreat(player, fight) {
+    if (fights.get(player) !== fight) return;
+    if (!Scenes.chatOpen(player)) {
+      interaction.set(player, { ring: "too-soon" });
+      startTranscript(api, player, ZAFF_CUTSCENE_NPC_ID, PAGE, FIGHT_VARIANT,
+        (steps) => steps.filter((step) => step.id === COND_RING_TOO_SOON));
+    }
+    Scenes.later(fight.scene, 3, () => explainRetreat(player, fight));
+  }
+
+  /** Ends the fight's scene and puts the player on `tile`; an unfinished fight goes back to the arrest. */
+  function leaveFight(player, tile) {
+    if (fights.has(player)) Scenes.end(player, false);
+    player.moveTo(new Location(tile.x, tile.y, tile.z));
+  }
+
+  function handleSceneEnd(player, scene, logout) {
+    const fight = fights.get(player);
+    if (!fight || (fight.scene && fight.scene !== scene)) return;
+    fights.delete(player);
+    if (!fight.sealed && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+    if (logout) return;
+    if (fight.tabsHidden) Scenes.restoreTabs(player);
+    if (!fight.sealed) Scenes.closeFade(player);
+  }
+
+  function handleLogout({ player }) {
+    digging.delete(player);
+    if (!fights.has(player)) return;
+    Scenes.end(player, true);
+    // A logout during the fade has no scene yet.
+    if (fights.delete(player) && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+  }
+
+  function handlePlayerDeath({ player }) {
+    if (!fights.has(player)) return;
+    Scenes.end(player, false);
+    if (fights.delete(player) && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+  }
+
+  function fightOwnerOf(npc) {
+    for (const [player, fight] of fights) {
+      if (fight.king === npc) return { player, fight };
+    }
+    return null;
+  }
+
+  function hintSummon(player, fight) {
+    if (fight.hinted) return;
+    fight.hinted = true;
+    player.sendMessage(SUMMON_ZAFF_MESSAGE);
+  }
+
+  /** The King can't die; Zaff has to cure him. */
+  function handleNpcBeforeDeath(event) {
+    const owned = fightOwnerOf(event.npc);
+    if (!owned) return;
+    event.preventDeath = true;
+    event.npc.setHitpoints(1);
+    hintSummon(owned.player, owned.fight);
+  }
+
+  function handleNpcHitModify(event) {
+    const owned = fightOwnerOf(event.npc);
+    if (!owned) return;
+    const damage = event.hit?.getTotalDamage?.() ?? 0;
+    if (event.npc.getHitpoints() - damage < LOW_KING_HITPOINTS) hintSummon(owned.player, owned.fight);
   }
 
   // ==========================================================================
-  // Item interactions
+  // Items
   // ==========================================================================
 
-  function usePaperOnFolder(player, paperFirst) {
-    const folderPage = papersInFolder(player) === PAPERS_NEEDED - 1 ? "last" : "more";
-    if (folderPage === "last") {
-      player.getInventory().deleteNumber(PAPER_ITEM_ID, 1);
-      player.getInventory().deleteNumber(USED_FOLDER_ITEM_ID, 1);
-      player.getInventory().adds(FULL_FOLDER_ITEM_ID, 1);
-      setPapers(player, PAPERS_NEEDED);
-      player.sendMessage("You add the last page to Rat's folder. You should take this back to Rat as soon as possible.");
-      player.sendMessage("You have added all the pages to the folder that Rat gave to you. You should take this folder back to Rat.");
-      return;
-    }
-    player.getInventory().deleteNumber(PAPER_ITEM_ID, 1);
-    if (paperFirst) {
-      player.getInventory().deleteNumber(EMPTY_FOLDER_ITEM_ID, 1);
-      player.getInventory().adds(USED_FOLDER_ITEM_ID, 1);
-    }
+  function usePaperOnFolder(player) {
     const count = papersInFolder(player) + 1;
+    const inventory = player.getInventory();
+    inventory.deleteNumber(PAPER_ITEM_ID, 1);
+    const folder = held(player, EMPTY_FOLDER_ITEM_ID) ? EMPTY_FOLDER_ITEM_ID : USED_FOLDER_ITEM_ID;
+    const next = count >= PAPERS_NEEDED ? FULL_FOLDER_ITEM_ID : USED_FOLDER_ITEM_ID;
+    if (folder !== next) {
+      inventory.deleteNumber(folder, 1);
+      inventory.adds(next, 1);
+    }
     setPapers(player, count);
-    player.sendMessage("You add the page to the folder that Rat gave you.");
+    player.sendMessage("You add the page to the folder that Rat gave to you.");
+    if (count >= PAPERS_NEEDED) {
+      player.sendMessage("You add the last page to Rat's folder. You should take this back to Rat as soon as possible.");
+      return;
+    }
     const remaining = PAPERS_NEEDED - count;
     player.sendMessage(`You need to find ${remaining} more page${remaining === 1 ? "" : "s"}.`);
   }
 
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
-    const pair = new Set([usedItemId, usedWithItemId]);
-    if (!pair.has(PAPER_ITEM_ID)) return;
+    if (usedItemId !== PAPER_ITEM_ID && usedWithItemId !== PAPER_ITEM_ID) return;
     const folderId = usedItemId === PAPER_ITEM_ID ? usedWithItemId : usedItemId;
     if (folderId !== EMPTY_FOLDER_ITEM_ID && folderId !== USED_FOLDER_ITEM_ID) return;
     event.handled = true;
-    if (quest.isComplete(player)) return;
-    if (papersInFolder(player) >= PAPERS_NEEDED) return;
-    usePaperOnFolder(player, folderId === EMPTY_FOLDER_ITEM_ID);
+    if (quest.isComplete(player) || papersInFolder(player) >= PAPERS_NEEDED) return;
+    usePaperOnFolder(player);
+  }
+
+  /** Wand on the Chaos Altar (capture ticks 16236-16241). */
+  function infuseWand(player) {
+    if (quest.getStage(player) < STAGE_BRIEFED) return;
+    if (player.getInventory().getAmount(CHAOS_RUNE_ITEM_ID) < RUNES_NEEDED) {
+      interaction.set(player, { infusion: "fail" });
+      startTranscript(api, player, SUROK_NPC_ID, PAGE, INFUSE_VARIANT);
+      return;
+    }
+    player.getInventory().deleteNumber(CHAOS_RUNE_ITEM_ID, RUNES_NEEDED);
+    take(player, WAND_ITEM_ID);
+    player.getInventory().adds(INFUSED_WAND_ITEM_ID, 1);
+    setStageFrom(player, STAGE_BRIEFED, STAGE_INFUSED);
+    player.performAnimation?.(new Animation(6104));
+    player.performGraphic?.(Graphic.atHeight(1038, 0));
+    const at = player.getLocation();
+    player.getPacketSender().sendAreaSound?.(3524, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
+    Scenes.later(player, 3, () => {
+      interaction.set(player, { infusion: "ok" });
+      startTranscript(api, player, SUROK_NPC_ID, PAGE, INFUSE_VARIANT);
+    });
   }
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
+    if (itemId === BRONZE_PICKAXE_ITEM_ID && objectId === STATUE_PARENT_OBJECT_ID && !tunnelIsOpen(player)) {
+      event.handled = true;
+      excavate(player);
+      return;
+    }
     if (itemId !== WAND_ITEM_ID || objectId !== CHAOS_ALTAR_OBJECT_ID) return;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_BRIEFED) return;
-    const enough = player.getInventory().getAmount(CHAOS_RUNE_ITEM_ID) >= RUNES_NEEDED;
-    interaction.set(player, { infusion: enough ? "ok" : "fail" });
-    if (enough) {
-      player.getInventory().deleteNumber(CHAOS_RUNE_ITEM_ID, RUNES_NEEDED);
-      player.getInventory().deleteNumber(WAND_ITEM_ID, 1);
-      player.getInventory().adds(INFUSED_WAND_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_WAND_INFUSED) quest.setStage(player, STAGE_WAND_INFUSED);
-    }
-    startTranscript(api, player, SUROK_NPC_ID, PAGE, INFUSE_VARIANT);
+    infuseWand(player);
   }
 
-  function startRatVariant(player, variant, context, select) {
+  function ratItem(player, variant, context, select) {
     interaction.set(player, context);
     startTranscript(api, player, RAT_NPC_ID, PAGE, variant, select);
   }
 
+  const RAT_ITEMS = new Map([
+    [PAPER_ITEM_ID, [RAT_PAPERS_VARIANT, { item: "paper-on-rat" }]],
+    [EMPTY_FOLDER_ITEM_ID, [RAT_START_AGAIN_VARIANT, { item: "folder-on-rat" },
+      (steps) => steps.filter((step) => step.id === COND_FOLDER_ON_RAT)]],
+    [USED_FOLDER_ITEM_ID, [RAT_PAPERS_VARIANT, { item: "used-folder-on-rat" }]],
+    [INFUSED_WAND_ITEM_ID, [INFUSED_ON_RAT_VARIANT, { item: "infused-on-rat" }]],
+    [DIARY_ITEM_ID, [INFUSED_ON_RAT_VARIANT, { item: "diary-on-rat" }]],
+    [INSTRUCTIONS_ITEM_ID, [RAT_RING_VARIANT, { item: "instructions-on-rat" }]],
+    [BEACON_RING_ITEM_ID, [RAT_RING_VARIANT, { item: "ring-on-rat" }]],
+  ]);
+
+  function surokItem(event) {
+    const { player, itemId, npcId } = event;
+    if (itemId === WAND_ITEM_ID || itemId === DIARY_ITEM_ID) {
+      event.handled = true;
+      interaction.set(player, { item: itemId === WAND_ITEM_ID ? "wand-on-surok" : "diary-on-surok" });
+      startTranscript(api, player, npcId, PAGE, SUROK_ITEM_VARIANT);
+      return;
+    }
+    if (itemId === INSTRUCTIONS_ITEM_ID) {
+      event.handled = true;
+      interaction.set(player, { item: "instructions-on-surok" });
+      startTranscript(api, player, npcId, PAGE, ZAFF_INSTRUCTIONS_VARIANT);
+      return;
+    }
+    if (itemId !== BEACON_RING_ITEM_ID) return;
+    event.handled = true;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_SEALED) {
+      interaction.set(player, { ring: "after" });
+      startTranscript(api, player, ZAFF_NPC_ID, PAGE, RING_SPENT_VARIANT);
+    } else if (fights.has(player)) {
+      interaction.set(player, { ring: "on-surok-during-fight" });
+      startTranscript(api, player, npcId, PAGE, FIGHT_VARIANT, (steps) => steps.filter((step) => step.id === COND_RING_ON_SUROK_FIGHT));
+    } else {
+      interaction.set(player, { ring: "on-surok" });
+      startTranscript(api, player, ZAFF_NPC_ID, PAGE, ZAFF_RING_VARIANT);
+    }
+  }
+
   function handleItemOnNpc(event) {
     const { player, itemId, npcId } = event;
-    if (npcId === RAT_NPC_ID) return ratItemInteraction(event);
-    if (SUROK_NPC_IDS.has(npcId)) return surokItemInteraction(event);
+    if (npcId === RAT_NPC_ID) {
+      const route = RAT_ITEMS.get(itemId);
+      if (!route) return;
+      event.handled = true;
+      ratItem(player, ...route);
+      return;
+    }
+    if (SUROK_NPC_IDS.has(npcId)) return surokItem(event);
     if (KING_ROALD_NPC_IDS.has(npcId) && itemId === SUROKS_LETTER_ITEM_ID) {
       event.handled = true;
       interaction.set(player, {});
@@ -946,256 +1429,222 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     }
   }
 
-  function ratItemInteraction(event) {
-    const { player, itemId } = event;
-    if (itemId === PAPER_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, RAT_PAPERS_VARIANT, { item: "paper-on-rat" });
-      return;
-    }
-    if (itemId === EMPTY_FOLDER_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, RAT_START_AGAIN_VARIANT, { item: "folder-on-rat" }, (steps) =>
-        steps.filter((step) => step.id === COND_FOLDER_ON_RAT)
-      );
-      return;
-    }
-    if (itemId === USED_FOLDER_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, RAT_PAPERS_VARIANT, { item: "used-folder-on-rat" });
-      return;
-    }
-    if (itemId === INFUSED_WAND_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, INFUSED_ON_RAT_VARIANT, { item: "infused-on-rat" });
-      return;
-    }
-    if (itemId === DIARY_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, INFUSED_ON_RAT_VARIANT, { item: "diary-on-rat" });
-      return;
-    }
-    if (itemId === INSTRUCTIONS_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, RAT_RING_VARIANT, { item: "instructions-on-rat" });
-      return;
-    }
-    if (itemId === BEACON_RING_ITEM_ID) {
-      event.handled = true;
-      startRatVariant(player, RAT_RING_VARIANT, { item: "ring-on-rat" });
-    }
-  }
-
-  function surokItemInteraction(event) {
-    const { player, itemId } = event;
-    if (itemId === WAND_ITEM_ID) {
-      event.handled = true;
-      interaction.set(player, { item: "wand-on-surok" });
-      startTranscript(api, player, SUROK_NPC_ID, PAGE, SUROK_ITEM_VARIANT);
-      return;
-    }
-    if (itemId === DIARY_ITEM_ID) {
-      event.handled = true;
-      interaction.set(player, { item: "diary-on-surok" });
-      startTranscript(api, player, SUROK_NPC_ID, PAGE, SUROK_ITEM_VARIANT);
-      return;
-    }
-    if (itemId === INSTRUCTIONS_ITEM_ID) {
-      event.handled = true;
-      interaction.set(player, { item: "instructions-on-surok" });
-      startTranscript(api, player, ZAFF_NPC_ID, PAGE, ZAFF_INSTRUCTIONS_VARIANT);
-      return;
-    }
-    if (itemId !== BEACON_RING_ITEM_ID) return;
-    event.handled = true;
+  function operateRing(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_KING_DEFEATED) {
+    if (stage >= STAGE_SEALED) {
       interaction.set(player, { ring: "after" });
       startTranscript(api, player, ZAFF_NPC_ID, PAGE, RING_SPENT_VARIANT);
       return;
     }
-    if (stage >= STAGE_FIGHT) {
-      interaction.set(player, { ring: "on-surok-during-fight" });
-      startTranscript(api, player, ZAFF_NPC_ID, PAGE, FIGHT_VARIANT, dropRandomStep);
-      return;
-    }
-    interaction.set(player, { ring: "on-surok" });
-    startTranscript(api, player, ZAFF_NPC_ID, PAGE, ZAFF_RING_VARIANT);
-  }
-
-  // ==========================================================================
-  // Beacon ring
-  // ==========================================================================
-
-  function operateRing(event) {
-    const { player } = event;
-    event.handled = true;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_KING_DEFEATED) {
-      interaction.set(player, { ring: "after" });
-      startTranscript(api, player, ZAFF_NPC_ID, PAGE, RING_SPENT_VARIANT);
-      return;
-    }
-    if (stage >= STAGE_FIGHT) {
-      const king = fightKing.get(player);
-      const alive = king && king.getHitpoints() > 0;
-      interaction.set(player, { ring: alive && king.getHitpoints() < LOW_KING_HITPOINTS ? "success" : "too-soon" });
-      startTranscript(api, player, ZAFF_NPC_ID, PAGE, FIGHT_VARIANT, dropRandomStep);
+    const fight = fights.get(player);
+    if (fight) {
+      if (fight.phase !== "combat" || !fight.king) return;
+      if (fight.king.getHitpoints() < LOW_KING_HITPOINTS) cureKing(player, fight);
+      else retreat(player, fight);
       return;
     }
     const location = player.getLocation();
-    const dx = Math.abs(location.getX() - VARROCK_CENTRE.x);
-    const dy = Math.abs(location.getY() - VARROCK_CENTRE.y);
-    const zaffDx = Math.abs(location.getX() - ZAFF_SHOP_TILE.x);
-    const zaffDy = Math.abs(location.getY() - ZAFF_SHOP_TILE.y);
-    let ring;
-    if (location.getZ() !== 0 || Math.max(dx, dy) > RING_FAR_BLOCKS) ring = "nowhere";
-    else if (Math.max(zaffDx, zaffDy) <= RING_ZAFF_RANGE) ring = "near";
-    else ring = "far";
+    const distance = (tile) => Math.max(Math.abs(location.getX() - tile.x), Math.abs(location.getY() - tile.y));
+    let ring = "far";
+    if (location.getZ() !== 0 || distance(VARROCK_CENTRE) > RING_FAR_BLOCKS) ring = "nowhere";
+    else if (distance(ZAFF_SHOP_TILE) <= RING_ZAFF_RANGE) ring = "near";
     interaction.set(player, { ring });
     startTranscript(api, player, ZAFF_NPC_ID, PAGE, ZAFF_RING_VARIANT);
   }
 
+  function readBook(player, book) {
+    openBook(player, book.title, bookPagesFromSpreads(book.spreads));
+  }
+
+  function readSuroksLetter(player) {
+    player.setAttribute(READ_LETTER_ATTRIBUTE, 1);
+    openLongScroll(player, "", [
+      "To My Business Partner,", "", "All is well here, my friend.", "", "I will continue with my work. You do",
+      "not need to worry. They suspect", "nothing, the fools! In three days there", "will be a new King in Varrock!",
+      "", "Surok Magis",
+    ]);
+  }
+
+  function readInstructions(player) {
+    openLongScroll(player, "Instructions for Beacon Ring", [
+      "", "Use this ring when you are ready to summon me", "to your aid. It is a daunting task, yet you must",
+      "battle the king to allow me to remove the spell", "from him. When the king is almost dead, use this",
+      "ring and I will teleport to your aid. Be warned -", "Though I am skilled with magic, I am no fighter!",
+      "Should you summon me too early I will have to", "teleport us out of danger! When our mission is",
+      "completed, I will remove the summon ability from", "this ring, but you may keep it for protection.", "", "Zaff",
+    ]);
+  }
+
+  function readDocument(player, read) {
+    interaction.set(player, { read });
+    startTranscript(api, player, RAT_NPC_ID, PAGE, READING_VARIANT);
+  }
+
+  const READERS = new Map([
+    [DIARY_ITEM_ID, (player) => readBook(player, BOOKS.diary)],
+    [HISTORY_ITEM_ID, (player) => readBook(player, BOOKS.history)],
+    [SUROKS_LETTER_ITEM_ID, readSuroksLetter],
+    [INSTRUCTIONS_ITEM_ID, readInstructions],
+    [EMPTY_FOLDER_ITEM_ID, (player) => readDocument(player, "empty")],
+    [USED_FOLDER_ITEM_ID, (player) => readDocument(player, "paper")],
+    [FULL_FOLDER_ITEM_ID, (player) => readDocument(player, "paper")],
+    [PAPER_ITEM_ID, (player) => readDocument(player, "paper")],
+  ]);
+
   function handleItemAction(event) {
-    const { player, itemId, option } = event;
-    if (itemId === BEACON_RING_ITEM_ID && String(option).toLowerCase() === "operate") {
-      operateRing(event);
+    const { player, itemId } = event;
+    const option = String(event.option).toLowerCase();
+    if (itemId === BEACON_RING_ITEM_ID && option === "operate") {
+      event.handled = true;
+      operateRing(player);
       return;
     }
-    if (String(option).toLowerCase() !== "read") return;
-    if (itemId === EMPTY_FOLDER_ITEM_ID) {
-      event.handled = true;
-      interaction.set(player, { read: "empty" });
-      startTranscript(api, player, RAT_NPC_ID, PAGE, "collecting-the-pages-reading-the-documents");
-      return;
-    }
-    if (itemId === USED_FOLDER_ITEM_ID || itemId === FULL_FOLDER_ITEM_ID || itemId === PAPER_ITEM_ID) {
-      event.handled = true;
-      interaction.set(player, { read: "paper" });
-      startTranscript(api, player, RAT_NPC_ID, PAGE, "collecting-the-pages-reading-the-documents");
-      return;
-    }
-    if (itemId === DIARY_ITEM_ID) {
-      event.handled = true;
-      player.sendMessage(
-        "Beneath the arrogant caricature of this worthless deity lies the entrance to our most sacred work yet: the Tunnel of Chaos."
-      );
-    }
+    if (option !== "read" || !READERS.has(itemId)) return;
+    event.handled = true;
+    READERS.get(itemId)(player);
   }
 
   // ==========================================================================
-  // Object interactions
+  // NPC and loc interactions
   // ==========================================================================
 
-  function handleObjectInteraction(event) {
-    const { player, objectId } = event;
-    if ((event.definition?.id ?? objectId) === STATUE_OBJECT_ID) {
+  function handleNpcInteraction(event) {
+    const { player, npcId, npc } = event;
+    if (!WLB_NPC_IDS.has(npcId)) return;
+    const click = Number(event.clickType) | 0;
+    const option = String(event.definition?.getActions?.()?.[click - 1] ?? "");
+    if (option.toLowerCase() !== "talk-to") return;
+    if (SUROK_NPC_IDS.has(npcId) && fights.has(player)) {
       event.handled = true;
-      handleStatueExcavate(player);
+      interaction.set(player, { talkDuringFight: true });
+      startTranscript(api, player, npcId, PAGE, FIGHT_VARIANT, (steps) => steps.filter((step) => step.id === COND_TALK_SUROK_FIGHT), npc);
       return;
     }
-    if (objectId === TUNNEL_PORTAL_OBJECT_ID) {
+    const route = talkRoute(player, npcId, quest.getStage(player));
+    if (route) {
       event.handled = true;
-      handleTunnelPortal(player);
+      interaction.delete(player);
+      startTranscript(api, player, npcId, PAGE, route.variant, route.select, npc);
+      return;
     }
+    // The cache spells Anna Jones's and the second Surok's option "Talk-To", which the shared
+    // transcript player (keyed on "Talk-to") never answers.
+    if (option === "Talk-to") return;
+    const request = { player, npc, npcId, variant: selectVariant({ npcId, player }) ?? undefined, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    if (request.handled) event.handled = true;
   }
 
-  function handleStatueExcavate(player) {
-    if (tunnelIsOpen(player)) {
-      player.moveTo(new Location(TUNNEL_ENTRY_TILE.x, TUNNEL_ENTRY_TILE.y, TUNNEL_ENTRY_TILE.z));
-      return;
-    }
+  /** Digging out the tunnel under the statue (capture ticks 16068-16088). */
+  function excavate(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_BRIEFED || quest.isComplete(player)) {
+    if (stage < STAGE_BRIEFED) {
+      startTranscript(api, player, ANNA_NPC_ID, "Anna Jones", "before-what-lies-below-attempting-to-excavate-the-statue");
+      return;
+    }
+    if (!hasBronzePickaxe(player)) {
       startTranscript(api, player, ANNA_NPC_ID, PAGE, ANNA_STOP_VARIANT);
       return;
     }
-    if (!held(player, BRONZE_PICKAXE_ITEM_ID)) {
-      startTranscript(api, player, ANNA_NPC_ID, PAGE, ANNA_STOP_VARIANT);
-      return;
-    }
-    interaction.set(player, { excavate: true });
-    startTranscript(api, player, ANNA_NPC_ID, PAGE, ANNA_EXCAVATE_VARIANT);
+    if (digging.has(player) || tunnelIsOpen(player)) return;
+    digging.add(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    const at = STATUE_SOUND_TILE;
+    player.performAnimation(new Animation(625));
+    player.getPacketSender().sendAreaSound?.(3526, at.x, at.y, 0, 1, 0, 10);
+    Scenes.later(player, 9, () => {
+      player.performAnimation(new Animation(857));
+      player.forceChat?.("Hmmm...");
+    });
+    Scenes.later(player, 12, () => {
+      player.performAnimation(new Animation(6102));
+      sound(player, 3535);
+    });
+    Scenes.later(player, 17, () => openTunnel(player));
   }
 
-  function handleTunnelPortal(player) {
-    if (!hasChaosAccess(player)) {
+  function openTunnel(player) {
+    if (!digging.delete(player)) return;
+    player.getMovementQueue().setBlockMovement(false);
+    player.setAttribute(TUNNEL_ATTRIBUTE, 1);
+    sendTunnelBits(player);
+    player.sendMessage("The tunnel shudders as you carefully dig away enough of the crumbling rock to make an entrance big enough to climb through.");
+    startTranscript(api, player, ANNA_NPC_ID, "Anna Jones", "excavating-the-statue");
+  }
+
+  function enterTunnel(player) {
+    player.performAnimation(new Animation(6103, 20));
+    Scenes.later(player, 2, () => {
+      player.performAnimation(new Animation(65535));
+      player.moveTo(new Location(TUNNEL_ENTRY_TILE.x, TUNNEL_ENTRY_TILE.y, TUNNEL_ENTRY_TILE.z));
+    });
+  }
+
+  function useTunnelPortal(player) {
+    const passes = TUNNEL_PASSES.some((itemId) => held(player, itemId)
+      || player.getEquipment().contains?.(itemId));
+    if (!passes) {
       player.sendMessage("You need a chaos talisman or a chaos tiara to pass through this portal.");
       return;
     }
     player.moveTo(new Location(CHAOS_MAZE_TILE.x, CHAOS_MAZE_TILE.y, CHAOS_MAZE_TILE.z));
   }
 
+  function searchHistoryBookcase(player) {
+    if (quest.getStage(player) < STAGE_BRIEFED || held(player, HISTORY_ITEM_ID) || inBank(player, HISTORY_ITEM_ID)) {
+      player.sendMessage("You search the bookcase but find nothing of interest.");
+      return;
+    }
+    if (giveItem(player, HISTORY_ITEM_ID)) player.sendMessage("You find the history of the Dagon'hai.");
+  }
+
+  function leaveByDoor(player) {
+    player.sendMessage("As you touch the door, your hand tingles and room seems to grow dim. You can hear Surok muttering a spell behind you...");
+    leaveFight(player, VARROCK_SOUTH_TILE);
+  }
+
+  function handleObjectInteraction(event) {
+    const { player, objectId } = event;
+    const resolved = event.definition?.id ?? objectId;
+    if (resolved === STATUE_OBJECT_ID) {
+      event.handled = true;
+      excavate(player);
+    } else if (resolved === OPEN_STATUE_OBJECT_ID) {
+      event.handled = true;
+      enterTunnel(player);
+    } else if (objectId === TUNNEL_PORTAL_OBJECT_ID) {
+      event.handled = true;
+      useTunnelPortal(player);
+    } else if (objectId === HISTORY_BOOKCASE_OBJECT_ID) {
+      event.handled = true;
+      searchHistoryBookcase(player);
+    } else if (objectId === FIGHT_DOOR_OBJECT_ID && fights.has(player)) {
+      event.handled = true;
+      leaveByDoor(player);
+    }
+  }
+
   // ==========================================================================
-  // Outlaw drops and the King Roald fight
+  // Deaths, login, rewards and the journal
   // ==========================================================================
 
+  /** Each outlaw drops one page until the folder and inventory together have five. */
   function handleNpcDeath(event) {
     const { killer, npc, npcId } = event;
-    if (OUTLAW_NPC_IDS.has(npcId)) {
-      if (!isPlayer(killer) || !npc) return;
-      const stage = quest.getStage(killer);
-      if (stage < STAGE_STARTED || stage >= STAGE_FOLDER_RETURNED) return;
-      const heldPapers = killer.getInventory().getAmount(PAPER_ITEM_ID);
-      if (papersInFolder(killer) + heldPapers >= PAPERS_NEEDED) return;
-      const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
-      if (!location) return;
-      api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location);
-      return;
-    }
-    if (npcId !== FIGHT_KING_NPC_ID || !npc) return;
-    for (const [player, king] of fightKing) {
-      if (king !== npc) continue;
-      endFight(player, true);
-      return;
-    }
+    if (!OUTLAW_NPC_IDS.has(npcId) || !isPlayer(killer) || !npc) return;
+    if (quest.getStage(killer) !== STAGE_STARTED) return;
+    if (papersInFolder(killer) + killer.getInventory().getAmount(PAPER_ITEM_ID) >= PAPERS_NEEDED) return;
+    const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
+    if (!location) return;
+    api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location);
+    killer.sendMessage(RAT_PAPER_DROP_MESSAGE);
   }
 
-  function fightOwnerOf(npc) {
-    for (const [player, king] of fightKing) {
-      if (king === npc) return player;
-    }
-    return null;
-  }
-
-  function handleNpcBeforeDeath(event) {
-    const owner = fightOwnerOf(event.npc);
-    if (!owner || quest.getStage(owner) !== STAGE_FIGHT) return;
-    // The King must survive until Zaff cures him.
-    event.preventDeath = true;
-    event.npc.setHitpoints(KING_REVIVE_HITPOINTS);
-    if (!prompted.has(owner)) {
-      prompted.add(owner);
-      owner.sendMessage("Now would be a good time to summon Zaff!");
-    }
-  }
-
-  function handleNpcHitModify(event) {
-    const owner = fightOwnerOf(event.npc);
-    if (!owner || quest.getStage(owner) !== STAGE_FIGHT || prompted.has(owner)) return;
-    const damage = event.hit?.getTotalDamage?.() ?? 0;
-    if (event.npc.getHitpoints() - damage >= LOW_KING_HITPOINTS) return;
-    prompted.add(owner);
-    owner.sendMessage("Now would be a good time to summon Zaff!");
-  }
-
-  // ==========================================================================
-  // Login / world setup
-  // ==========================================================================
-
-  // Surok himself is the Varrock Palace Library's own spawn (npc-spawns.json, the multi-NPC parent
-  // 6186 that shows as 4159/4160); the quest spawning a second one at login made two of him.
   function handleLogin({ player }) {
+    migrateStages(player);
     player.getPacketSender().sendVarbit(VARBIT_FOLDER_CHECK, papersInFolder(player));
-    setSurokClothes(player, quest.getStage(player) >= STAGE_FIGHT && quest.getStage(player) < STAGE_COMPLETE);
-  }
-
-  function handleLogout({ player }) {
-    if (fightKing.has(player)) endFight(player, true);
-  }
-
-  function handlePlayerDeath({ player }) {
-    if (fightKing.has(player)) endFight(player, true);
+    sendTunnelBits(player);
+    sendSurokVis(player);
   }
 
   function grantRewards(player) {
@@ -1203,100 +1652,51 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     player.getSkillManager().addExperiences(Skill.DEFENCE, 2000);
   }
 
-  // ==========================================================================
-  // Journal
-  // ==========================================================================
+  const JOURNAL = [
+    [STAGE_SEALED, ["Zaff cured King Roald and sealed Surok in the library.", "",
+      "I should report back to <col=800000>Rat Burgiss</col> for my reward."]],
+    [STAGE_ARREST, ["Zaff gave me a <col=800000>beacon ring</col> and instructions.", "",
+      "I should arrest <col=800000>Surok Magis</col>. When <col=800000>King Roald</col> is nearly",
+      "defeated I must use the ring to summon Zaff."]],
+    [STAGE_SEE_ZAFF, ["Rat is the commander of the Varrock Palace Secret Guard.", "",
+      "I should visit <col=800000>Zaff</col> at his staff shop in Varrock."]],
+    [STAGE_SUROK_LETTER, ["Surok gave me a letter for Rat.", "",
+      "I should take it to <col=800000>Rat Burgiss</col>, south of Varrock."]],
+    [STAGE_BRIEFED, ["Surok gave me a wand and Sin'keth's diary.", "",
+      "I need to use the wand on the <col=800000>Chaos Altar</col> with 15",
+      "<col=800000>chaos runes</col>, then bring it and a <col=800000>bowl</col> to Surok."]],
+    [STAGE_LETTER_GIVEN, ["I should take Rat's letter to <col=800000>Surok Magis</col> in the",
+      "<col=800000>Varrock Palace Library</col>."]],
+    [STAGE_PAGES_RETURNED, ["I should speak to <col=800000>Rat Burgiss</col> again."]],
+  ];
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    const prefaced = stage > 0;
     if (stage >= STAGE_COMPLETE) {
       return [
         "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>",
-        "<str>I delivered his letter to Surok and infused the wand at the Chaos Altar.</str>",
-        "<str>With Zaff's help I freed King Roald and sealed Surok in the library.</str>",
+        "<str>I carried letters between him and Surok Magis.</str>",
+        "<str>With Zaff's help I cured King Roald and sealed Surok in the library.</str>",
         "",
         "<col=ff0000>QUEST COMPLETE!</col>",
       ];
     }
-    if (stage >= STAGE_KING_DEFEATED) {
-      return [
-        "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>",
-        "<str>Zaff and I saved King Roald and dealt with Surok.</str>",
-        "",
-        "I should report back to <col=800000>Rat Burgiss</col> for my reward.",
-      ];
-    }
-    if (stage >= STAGE_FIGHT) {
-      return [
-        "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>",
-        "The King is under Surok's mind control! When he is weak I must",
-        "operate <col=800000>Zaff's beacon ring</col> to summon him.",
-      ];
-    }
-    if (stage >= STAGE_ZAFF_RING) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "I have <col=800000>Zaff's instructions</col> and his <col=800000>beacon ring</col>.",
-        "I must weaken <col=800000>King Roald</col> in the palace library, then",
-        "operate the ring when he is near death.",
-      ];
-    }
-    if (stage >= STAGE_RAT_KNOWS) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "Rat revealed he leads the Varrock Palace Secret Guard.",
-        "",
-        "I should visit <col=800000>Zaff</col> at his staff shop in Varrock.",
-      ];
-    }
-    if (stage >= STAGE_SUROK_LETTER) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "<str>I infused the wand at the Chaos Altar.</str>",
-        "",
-        "Surok gave me a <col=800000>letter</col> for Rat Burgiss south of Varrock.",
-      ];
-    }
-    if (stage >= STAGE_WAND_INFUSED) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "Surok gave me a <col=800000>wand</col> and <col=800000>Sin'keth's diary</col>.",
-        "",
-        "I need to bring the <col=800000>infused wand</col> and an",
-        "<col=800000>empty bowl</col> back to Surok.",
-      ];
-    }
-    if (stage >= STAGE_BRIEFED) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "Surok gave me a <col=800000>wand</col> and <col=800000>Sin'keth's diary</col>.",
-        "",
-        "I need to use the wand on the <col=800000>Chaos Altar</col> with",
-        "15 <col=800000>chaos runes</col> in my inventory.",
-      ];
-    }
-    if (stage >= STAGE_FOLDER_RETURNED) {
-      return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>" : "",
-        "",
-        "I should take <col=800000>Rat's letter</col> to <col=800000>Surok Magis</col>",
-        "in the <col=800000>Varrock Palace Library</col>.",
-      ];
+    if (stage >= STAGE_PAGES_RETURNED) {
+      const lines = JOURNAL.find(([minimum]) => stage >= minimum)?.[1] ?? [];
+      return ["<str>Rat Burgiss asked me to recover his papers from the outlaws.</str>", "", ...lines];
     }
     if (stage >= STAGE_STARTED) {
-      const collected = papersInFolder(player);
       return [
-        prefaced ? "<str>Rat Burgiss asked me to recover his papers.</str>" : "",
+        "<col=800000>Rat Burgiss</col> asked me to recover his papers.",
         "",
         "I need to kill <col=800000>outlaws</col> in their camp north-west of",
         "Varrock and put the pages they drop into <col=800000>Rat's folder</col>.",
-        `I have collected ${collected}/${PAPERS_NEEDED} pages.`,
+        `I have collected ${papersInFolder(player)}/${PAPERS_NEEDED} pages.`,
       ];
     }
     return [
       "I can start this quest by talking to <col=800000>Rat Burgiss</col>,",
-      "stranded south of <col=800000>Varrock</col>.",
+      "south of <col=800000>Varrock</col>.",
       "",
       "I need level 35 Runecraft and to have completed <col=800000>Rune</col>",
       "<col=800000>Mysteries</col>.",
@@ -1308,37 +1708,39 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   // ==========================================================================
 
   quest = registerQuest(api, {
-    key: "what_lies_below",
+    key: QUEST_KEY,
     name: "What Lies Below",
     varpId: VARP_SUROK_MAIN,
     varbitId: VARBIT_SUROK_QUEST,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
-    // Script 4024 reads varbit 3523 for quest 159; script 4029 completes at the
-    // cache's DB threshold 150, so the final stage must go on the wire as 150.
-    varbitValue: (stage) => (stage >= STAGE_COMPLETE ? VARBIT_COMPLETE : stage),
+    completionJingleId: 152,
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 8000, label: "Runecraft" },
       { skillId: Skill.DEFENCE.getIndex(), amount: 2000, label: "Defence" },
     ],
+    // Zaff hands the ring out during the quest; the scroll only lists it.
+    rewardItemLabel: "A Beacon Ring",
     scrollItemId: BEACON_RING_ITEM_ID,
-    otherRewards: ["Access to the Chaos Altar shortcut", "5 Battlestaves in Zaff's store"],
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantRewards,
   });
 
-  api.persistAttribute(PAPERS_ATTRIBUTE);
-  api.persistAttribute(TUNNEL_ATTRIBUTE);
+  api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
+  api.persistAttribute(PAPERS_ATTRIBUTE, 0);
+  api.persistAttribute(TUNNEL_ATTRIBUTE, 0);
+  api.persistAttribute(READ_LETTER_ATTRIBUTE, 0);
+  api.persistAttribute(FAILED_ATTRIBUTE, 0);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleNpcInteraction);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleStartChoice);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
-  api.onCustomEvent("npc-dialogue:condition", handleFolderReplacement);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);

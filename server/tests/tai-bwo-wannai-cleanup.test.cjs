@@ -193,8 +193,11 @@ test('a miss gives 1 XP and leaves the jungle', (t) => {
 test('cut to the ground: stage 5 ends the hack with the message, and the jungle grows back 149 ticks after its last change', (t) => {
   const p = villager(t);
   mockRandom(t, () => 0);
+  const emit = t.mock.method(Common.api, 'emitCustomEvent');
   click(p, DENSE, 'Hack');
   tick(9 * 3 + 7);
+  assert.deepEqual(emit.mock.calls.map((call) => call.arguments).filter(([name]) => name === 'tai-bwo-wannai-cleanup:jungle-cleared')
+    .map(([, { jungle }]) => jungle), ['dense'], 'the league deed');
   assert.equal(locAt(DENSE), loc('tai_bwo_jungle_vegetation_hard_5'));
   assert.equal(Jungle._sessions.has(p), false);
   tick(3);
@@ -1075,4 +1078,16 @@ test('claimed sticks are asked as minigame:points: an answer is what is handed o
   assert.deepEqual(asked, [{ player: p, minigame: 'tai-bwo-wannai-cleanup', points: sticks }]);
   assert.equal(p.getInventory().getAmount(obj('village_trade_sticks')), sticks * 2);
   assert.equal(Favour.points(p), 600 - sticks);
+});
+
+test("content's minigame:points raises favour earned in the village, not favour handed over by an event", (t) => {
+  const p = villager(t);
+  PluginManager.createApi('FavourBoostTest').onCustomEvent('minigame:points', (request) => {
+    if (request.player === p && request.minigame === 'tai-bwo-wannai-cleanup-favour') request.points *= 4;
+  });
+  const before = Favour.points(p);
+  Favour.earn(p, 10);
+  assert.equal(Favour.points(p) - before, 40);
+  PluginManager.emitCustomEvent('tai-bwo-wannai-cleanup:add-favour', { player: p, percentage: 1 });
+  assert.equal(Favour.points(p) - before, 50, "an event's 1% stays 1%");
 });

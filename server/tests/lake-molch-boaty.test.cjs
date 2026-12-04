@@ -13,7 +13,9 @@ const BOATY = 33614;
 const tasks = [];
 const hooks = {};
 const core = { ...PluginManager.getCoreApi(), TaskManager: { submit: (task) => tasks.push(task) } };
+const arrivals = [];
 Boaty.register({
+  emitCustomEvent: (name, { dock }) => arrivals.push(`${name} ${dock}`),
   core,
   onObjectInteraction: (name, actions) => { hooks[name] = actions; },
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
@@ -106,6 +108,7 @@ test("the trip: mesbox and fade out, the captured landing and fade in at 3, clos
   assert.ok(start.includes("sendSubInterface 10551297 174 1 948:0,255,0,0,50"), start.join("\n"));
   assert.ok(start.includes("lock"));
   assert.equal(player.getLocation().getX(), 1408);
+  assert.deepEqual(arrivals, [], "no arrival before the move");
 
   player.log.length = 0;
   runTicks(2);
@@ -118,6 +121,7 @@ test("the trip: mesbox and fade out, the captured landing and fade in at 3, clos
   runTicks(1);
   assert.ok(player.log.includes("sendInterfaceRemoval"));
   assert.ok(player.log.includes("closeSubInterface 10551297"));
+  assert.deepEqual(arrivals, ["lake-molch:travelled Molch Island"], "one arrival, for the league task");
 });
 
 test("Molch is the captured landing from Molch Island", () => {

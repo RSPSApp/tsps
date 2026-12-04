@@ -5,7 +5,8 @@ hair and shoe providers open, and wires Thessalia's "Makeover" option (Varrock c
 npc `thessalia` 534 shown as `thessalia_normal` 10477), plus the Haircut and Shave options and canonical
 Talk-to branches of the three hairdressers: the Falador Hairdresser (1305), Emma in the Varrock salon
 (`hairdresser_boutique` 12116) and Sonalo in Cam Torum (`cam_torum_shop_barber` 13042). `openMakeover(player, type)` is exported
-for other providers.
+for other providers; a provider in another plugin emits `makeover:open` `{ player, category }` with a `TYPES` key
+("HAIR", "FACIAL_HAIR", ...) and reads `handled` back.
 
 Sources:
 - rsprox captures (<https://rsprox.net/database>):
@@ -16,6 +17,7 @@ Sources:
     Sonalo's Haircut (type 0) and Shave (type 1): recording 1098, rev 237 (Leagues V);
   - the burger menu from the Makeover Mage, and the shoes/wristwear categories: recording 1552, rev 224;
   - Yrsa's shoes message: recording 102, rev 227;
+  - the POH oak shaving stand's Haircut and the shaving stands' and dressers' Preen menu: recording 2610, rev 229;
 - client scripts in the [pinned osrs-dumps](https://github.com/Joshua-F/osrs-dumps/tree/6e5033af6215963581a51b348f452320ff18f0f6/script):
   `makeover_init` (6776), `makeover_draw_items` (7072), `makeover_draw_item` (7073), `makeover_draw_colours` (7077),
   `makeover_create_dropdown` (7084), `makeover_draw_select_button` (7068); config `dump.enum` / `dump.dbrow` / `dump.dbtable`;
@@ -90,6 +92,11 @@ conditions use the same actual head-slot check as the interface; the two existin
 actions open the selected category after closing the dialogue. No generated dialogue is edited.
 Native Player/ClientConnection checks cover both routes, worn/removed helmets, preview cancellation
 and Confirm. These are offline checks, not a live browser playthrough.
+
+The player-owned house's oak shaving stand and dressers open type 0 through Haircut and through
+Preen's "Change hair", and type 1 through Shave and Preen's "Change facial hair" (rec 2610, the same
+open as the hairdressers'). Construction emits `makeover:open`; see docs/construction.md, "Bedroom
+mirrors".
 
 Yrsa type 6 still needs its own registration and the dialogue lines from its capture (rec 102).
 Thessalia's Talk-to branch ("I'd like to change my top please." etc., rec 3219) is still the transcript dialogue and

@@ -73,7 +73,7 @@ function harness(name) {
         isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
         isRegistered: () => !npc.removed, setPositionToFace: noop, faceTile: tile => { npc.facing = tile; return npc; }, forceChat: text => { npc.said = text; },
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
-        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addFirstStep: to => { npc.walkingTo = to; } }),
+        getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; }, addCheckpoint: to => { npc.walkingTo = to; }, addFirstStep: to => { npc.walkingTo = to; } }),
         exactMove: (to, options) => { npc.exact = options; location = to; },
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: noop,
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
@@ -148,13 +148,14 @@ function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
   let npcViewDistance = 15;
-  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28 - items.size, contains: id => (items.get(id) ?? 0) > 0,
+  const inv = { refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28 - items.size, contains: id => (items.get(id) ?? 0) > 0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount, `missing ${id}`); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
     // Scoped presentation must run its callback, just as the real PacketSender does.
     withChatboxOwner(_owner, present) { return present(); },
+    getChatboxGroupId: () => -1,
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6, 3, 2].some(child => [217, 231, 229, 193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
@@ -167,15 +168,15 @@ function player() {
     getNpcViewDistance: () => npcViewDistance,
     setNpcViewDistance: value => { npcViewDistance = value == null ? 15 : Math.max(1, Math.min(127, Math.trunc(value))); },
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [] }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => null, getItems: () => [], refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame', Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, requestWalk(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
-    setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; }, requestWalk(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => { p.forceMovement = movement; }, getForceMovement: () => p.forceMovement, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index, getInterfaceId: () => -1,
     setRunEnergy: value => { p.runEnergy = value; },
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: damage => { p.damage = damage; } }) }),
+    getCombat: () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: damage => { p.damage = damage; } }) }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), performGraphic: noop, sendMessage: text => p.messages.push(text),
   }; p.manager = new DialogueManager(p); return p;
@@ -315,14 +316,14 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
   finishTo(N.TEA_SELLER, 'Could I have a strong cup of tea?');
   assert.equal(p.items.get(I.STRONG_CUP_OF_TEA), 1);
   finishTo(N.MAGE_OF_ZAMORAK, 'Could you help me with that amulet now?');
-  assert.equal(stage(), 20);
+  assert.equal(stage(), 25, 'the teleport offer itself moves the stage');
   p.getLocalNpcs = () => h.npcs;
   const mage = h.api.spawnNpc({ id: N.MAGE_OF_ZAMORAK, x: p.getLocation().getX(), y: p.getLocation().getY(), z: 0, owner: p, ownerOnly: true });
   h.talk(p, N.MAGE_OF_ZAMORAK, mage);
   h.continueUntil(p, () => Boolean(p.prompt)); h.choose(p, 'Could you help me with that amulet now?');
   h.continueUntil(p, () => Boolean(p.prompt)); h.choose(p, 'Yes.');
-  h.tick(2); // Mage's captured teleport line is overhead and resumes on its two-tick continuation.
   h.finish(p);
+  h.tick(6); // the cast, the teleport animation and the arrival
   assert.equal(stage(), 25);
 
   h.talk(p, N.DARK_MAGE); h.continueUntil(p, () => Boolean(p.prompt)); h.choose(p, 'I need your help with an amulet.'); h.finish(p);
@@ -414,6 +415,7 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
     else p.manager.advance();
   }
   assert.ok(cutsceneLimit > 0, 'the cutscene dialogue continues after its captured overhead cadence');
+  h.tick(4); // the fade into the temple's exploring state
   assert.equal(stage(), 100);
   assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 3107 && row[2] === 9563), 'incantation camera');
   assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 2399 && row[2] === 5636), 'temple arrival camera');
@@ -467,7 +469,7 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
   p.items.set(I.BRONZE_PICKAXE, 1);
   weakCell();
   h.object(p, O.ESSENCE_PILE_ELEMENTAL_, at(2466, 5714), 1, ['Assemble']);
-  h.tick(6);
+  h.tick(10);
   assert.ok(h.npcs.some(npc => npc.id === 11414 && !npc.removed && npc.animations.includes(9380)), 'the guardian rises');
   h.finish(p);
   weakCell();
@@ -475,7 +477,7 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
   h.tick(6);
   assert.equal(tut(), 20, 'the second guardian needs the other pile');
   h.object(p, O.ESSENCE_PILE_CATALYTIC_, at(2459, 5714), 1, ['Assemble']);
-  h.tick(6);
+  h.tick(10);
   h.finish(p);
   assert.equal(tut(), 25);
   finishTo(N.APPRENTICE_TAMARA_3);
@@ -519,11 +521,11 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
   finishTo(N.APPRENTICE_TAMARA_3);
   assert.equal(p.items.get(I.PORTAL_TALISMAN_WATER_), 0, 'Tamara studies it');
   h.object(p, O.ESSENCE_PILE_ELEMENTAL_, at(2466, 5714), 1, ['Assemble']);
-  h.tick(6);
+  h.tick(10);
   h.finish(p);
   assert.equal(tut(), 60);
-  assert.equal(h.objects.some(object => object.getId?.() === 43821), false, 'the Water Altar has closed');
   finishTo(N.APPRENTICE_TAMARA_3);
+  assert.equal(h.objects.some(object => object.getId?.() === 43821), false, 'the Water Altar has closed');
   assert.equal(p.items.get(I.PORTAL_TALISMAN_WATER_), 1);
   mineRound();
   uncharged();
@@ -542,6 +544,7 @@ test('Temple of the Eye follows varbit stages 5..125 through dialogue, items, al
   assert.ok(h.objects.some(object => object.getId?.() === 43747), 'the medium barrier');
   h.finish(p);
   powerUp();
+  h.tick(4); // the fade to the temple
   assert.equal(stage(), 120, 'the third power-up moves the quest, as captured');
   assert.deepEqual(sourceAt(p), [2398, 5669]);
   assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 2386 && row[2] === 5663), 'final rift camera');
@@ -603,6 +606,8 @@ test('Temple of the Eye objectives reject out-of-order transcript actions', () =
   assert.equal(stage(), 10, 'the amulet must be carried to the Mage');
   p.items.set(I.EYE_AMULET, 1);
   act(N.MAGE_OF_ZAMORAK, 'FJLAsS');
+  assert.equal(stage(), 10, 'the spell alone does not move the stage');
+  h.line(p, N.MAGE_OF_ZAMORAK, "That's right. The tea seller just north east of here can give you one.").before();
   assert.equal(stage(), 15);
 
   act(N.MAGE_OF_ZAMORAK, '4t9kd_');
@@ -635,6 +640,8 @@ test('Temple of the Eye objectives reject out-of-order transcript actions', () =
   assert.equal(stage(), 30, 'the Dark Mage needs the amulet');
   p.items.set(I.EYE_AMULET, 1);
   act(N.DARK_MAGE, '5f9QJZ');
+  assert.equal(stage(), 30, 'the energies rise when the Mage asks for help, not at his spell');
+  h.line(p, N.DARK_MAGE, "Meaning I'll need you to help, you fool! You see that energy?").before();
   assert.equal(stage(), 35);
   act(N.DARK_MAGE, '9mZfyI');
   assert.equal(stage(), 35, 'no incantation before the puzzle is solved');
@@ -691,17 +698,19 @@ test('Temple of the Eye objectives reject out-of-order transcript actions', () =
   act(N.ARCHMAGE_SEDRIDOR, 'I_aoEy');
   assert.equal(stage(), 95);
   act(N.ARCHMAGE_SEDRIDOR, 'MKvLzs');
+  h.tick(4); // the fade
   assert.equal(stage(), 100);
   act(N.WIZARD_PERSTEN_4, 'Wc3Ys0');
   assert.equal(stage(), 100);
   h.quest.setStage(p, 105);
   act(N.WIZARD_PERSTEN_4, 'Wc3Ys0');
-  assert.equal(stage(), 110);
-  h.quest.setStage(p, 105);
+  assert.equal(stage(), 105, 'live keeps tote 105 through the vision');
+  h.tick(6);
   act(N.ARCHMAGE_SEDRIDOR, '2OgBfc');
   assert.equal(stage(), 105);
   h.quest.setStage(p, 110);
-  act(N.ARCHMAGE_SEDRIDOR, '2OgBfc');
+  act(N.ARCHMAGE_SEDRIDOR, '2OgBfc').wait(() => {});
+  h.tick(4); // the fade
   assert.equal(stage(), 115);
 
   p.attrs.set('temple-of-the-eye:tutorial', 60);
@@ -728,15 +737,15 @@ test('Temple quest-only items recover from their NPCs and are cleaned up when co
   h.quest.setStage(p, 10);
   p.attrs.set('quest.temple_of_the_eye.amulet-given', 1);
   assert.equal(p.items.get(I.EYE_AMULET) ?? 0, 0);
-  h.namedNpcs.get('Wizard Persten')['Talk-to']({ player: p, npcId: N.WIZARD_PERSTEN });
+  h.talk(p, N.WIZARD_PERSTEN); h.finish(p);
   assert.equal(p.items.get(I.EYE_AMULET), 1, 'Persten replaces a lost eye amulet');
   assert.equal(h.quest.getStage(p), 10, 'recovery does not skip the investigation');
 
   h.quest.setStage(p, 60);
   p.attrs.set('quest.temple_of_the_eye.incantation-given', 1);
   assert.equal(p.items.get(I.ABYSSAL_INCANTATION) ?? 0, 0);
-  h.namedNpcs.get('Archmage Sedridor')['Talk-to']({ player: p, npcId: N.ARCHMAGE_SEDRIDOR });
-  assert.equal(p.items.get(I.ABYSSAL_INCANTATION), 1, 'Sedridor replaces a lost incantation');
+  h.talk(p, N.WIZARD_PERSTEN); h.finish(p);
+  assert.equal(p.items.get(I.ABYSSAL_INCANTATION), 1, 'Persten replaces a lost incantation');
   assert.equal(h.quest.getStage(p), 60);
 
   h.quest.setStage(p, 50);
@@ -810,7 +819,7 @@ test('Temple named NPC, object and item handlers are registered and stage-gated'
   p.items.set(I.ABYSSAL_INCANTATION, 1);
   const read = h.itemAction(p, I.ABYSSAL_INCANTATION, 'Read');
   assert.equal(read.handled, true);
-  assert.ok(p.messages.some(message => /Zamorakian hand/.test(message)));
+  assert.ok(p.messages.includes("You don't understand the incantation. It needs the knowledge of a wizard."));
   const destroy = h.itemAction(p, I.EYE_AMULET, 'Destroy');
   assert.notEqual(destroy.handled, true, 'Destroy falls through to the default handler');
 });
@@ -849,17 +858,29 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
 
   h.talk(p, N.ATTALA); finish();
   assert.equal(stage(), 5);
+  // Rec 1693 ticks 1141-1144: the gate fades out, moves the player (stage 6) and fades back in.
   h.object(p, O.ENTRANCE_15, { x: 1435, y: 3129, z: 0 }, 1, ['Pass-through']);
+  assert.equal(stage(), 5, 'not through the gate until the fade is out');
+  h.tick(3);
   assert.equal(stage(), 6);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1439, 9509, 1]);
+  assert.ok(h.npcs.some(npc => npc.id === 12874 && !npc.removed), 'the plank carrier walks into the city ahead');
+  h.tick(1);
   h.talk(p, N.JESSAMINE_2); h.continueUntil(p, () => Boolean(p.prompt)); h.choose(p, 'Can I be of any help with the dig?'); finish();
   assert.equal(stage(), 7);
   h.object(p, O.ENTRANCE_15, { x: 1439, y: 9600, z: 1 }, 1, ['Pass-through']);
+  // Rec 1693 ticks 1213-1217: fade, minimap off, stage 8 with the move, fade in; no camera.
+  h.tick(2);
   assert.equal(stage(), 8);
-  h.tick(9);
+  h.tick(7);
   assert.ok(p.log.some(row => row[0] === 'mountSubInterface' && row[2] === 174), 'Neypotzli entrance fades');
-  assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1448 && row[2] === 9580 && row[3] === 1400), 'Neypotzli entrance camera');
-  assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Neypotzli camera resets');
+  assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1448 && row[2] === 9580), 'the forge camera is the blacksmith scene, not the entrance');
+  // A murals talk closed before Attala's "fool priest" line leaves her walk to the next talk.
+  const muralAttala = h.npcs.find(npc => npc.id === N.ATTALA && !npc.removed && npc.x > 6400); // the antechamber copy's
+  h.talk(p, N.ATTALA); p.manager.reset();
+  assert.equal(muralAttala.walkingTo, undefined, 'no walk before her line');
   h.talk(p, N.ATTALA); finish();
+  assert.ok(muralAttala.walkingTo, 'she walks over to Zuma on the replayed line');
   h.talk(p, N.ZUMA_2); finish();
   h.talk(p, N.JESSAMINE); finish();
   assert.equal(stage(), 10);
@@ -897,23 +918,34 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   // Rec 1693: Locate finds Eyatlalli from 1484,9694 (the target's 3x3 is around 1485,9694).
   p.moveTo(new core.Location(1484, 9694, 0));
   h.itemAction(p, I.INFUSED_WATER_TALISMAN, 'Locate');
+  const found = h.npcs.find(npc => npc.id === 12866 && !npc.removed);
+  assert.ok(found, 'Eyatlalli appears as the pmoon_quest multinpc, which has her animations');
+  assert.deepEqual([found.getLocation().getX(), found.getLocation().getY()], [1483, 9692]);
+  assert.deepEqual(found.animations, [10996]);
+  h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1482, 9691], 'thrown back');
   h.finish(p);
   assert.equal(stage(), 19);
+  assert.deepEqual(found.animations, [10996, 10998]);
+  h.tick(2);
+  assert.equal(found.removed, true, 'gone two ticks after she leaves');
+  assert.ok(h.npcs.some(npc => npc.id === 12867 && !npc.removed), 'the antechamber Eyatlalli is the 12867 multinpc');
+  assert.ok(!h.npcs.some(npc => npc.id === N.EYATLALLI), 'never the animation-less 12869');
+  assert.equal(CacheDefinitions.resolveNpc(12867, vars(19)), undefined, 'she does not show before Jessamine asks');
+  assert.equal(CacheDefinitions.resolveNpc(12867, vars(20)).id, N.EYATLALLI);
   h.talk(p, N.JESSAMINE); finish();
   assert.equal(stage(), 23);
   assert.ok(p.log.some(row => row[0] === 'sendCameraShake' && row[1] === 0 && row[2] === 8), 'Eyatlalli earthquake shake');
 
   // The crates, saplings and river spots are the MoonsOfPeril plugin's from the camps on (its own
   // tests: perilous-moons-camp-instance, moons-of-peril-river); the quest's harness holds what they give.
-  for (const [x, y, id, option] of [[1511, 9695, O.SUPPLY_CRATES, 'Take-from'], [1517, 9690, O.GRUBBY_SAPLING, 'Collect-from'], [1521, 9689, 62193, 'Fish']]) {
+  // The lizard traps are the Hunter plugin's too (tests/moss-lizard-traps.test.cjs).
+  for (const [x, y, id, option] of [[1511, 9695, O.SUPPLY_CRATES, 'Take-from'], [1517, 9690, O.GRUBBY_SAPLING, 'Collect-from'], [1521, 9689, 62193, 'Fish'],
+    [1377, 9682, O.ROCK_167, 'Trap'], [1380, 9684, O.BUSH_63, 'Rustle']]) {
     assert.ok(!h.object(p, id, { x, y, z: 0 }, 1, [option]).handled, `${option} at ${x},${y} is left to the plugin`);
   }
-  p.items.set(I.ROPE, 1);
   p.items.set(I.RAW_BREAM, 1);
   h.itemOnItem(p, I.KNIFE, I.RAW_BREAM);
-  h.object(p, O.ROCK_167, { x: 1377, y: 9682, z: 0 }, 1, ['Trap']);
-  h.object(p, O.ROCK_167, { x: 1379, y: 9682, z: 0 }, 1, ['Trap']);
-  h.object(p, O.BUSH_63, { x: 1380, y: 9684, z: 0 }, 1, ['Rustle']);
   p.items.set(I.RAW_MOSS_LIZARD, 1);
   h.itemOnItem(p, I.KNIFE, I.RAW_MOSS_LIZARD);
   p.items.set(I.MOONLIGHT_GRUB_PASTE, 1);
@@ -921,7 +953,11 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.equal(p.items.get(I.MOSS_LIZARD_TAIL), 1);
 
   h.talk(p, N.EYATLALLI); finish();
-  assert.equal(stage(), 27);
+  // Rec 1693 ticks 2237-2256: each placement 24-26, the ritual 27, the glyph line 28.
+  assert.equal(stage(), 28);
+  assert.equal(p.items.get(I.BREAM_SCALES), 0);
+  assert.equal(p.items.get(I.MOSS_LIZARD_TAIL), 0);
+  assert.equal(p.items.get(I.MOONLIGHT_GRUB_PASTE), 0);
   assert.ok(p.log.some(row => row[0] === 'sendCameraShake' && row[1] === 0 && row[2] === 8), 'ritual earthquake shake');
   RegionManager.init();
   RegionManager.loadMapFiles(1509, 9673);
@@ -933,41 +969,62 @@ test('Perilous Moons completes naturally from Attala to the Moons on the real st
   assert.ok(eclipseStatue, 'real cache Eclipse statue loc 51374');
   assert.ok(eclipseStatue.getDefinition().getInteractions().includes('Use'));
   h.object(p, O.ENTRANCE_15, { x: 1509, y: 9673, z: 0 }, 1, ['Pass-through']);
+  h.tick(2);
   assert.equal(stage(), 28);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1461, 9632, 0]);
   assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632), 'the 51375 tunnel must not lock the Eclipse cutscene early');
-  p.attrs.set('perilous-moons:eclipse-cutscene', true);
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1461, y: 9632, z: 0 });
-  assert.ok(!p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632), 'the 1461,9632 foyer landing is outside the Eclipse arena zone');
-  assert.equal(p.blocked, false, 'foyer landing keeps controls free even with legacy seen=true');
-  p.moveTo(new Location(1478, 9632, 0));
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
   const arenaCameras = () => p.log.filter(row => row[0] === 'sendCameraMoveTo' && row[1] === 1478 && row[2] === 9632 && row[3] === 875).length;
-  assert.equal(arenaCameras(), 1, 'Eclipse scene camera starts for unfinished stage28 even with legacy seen=true');
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
-  assert.equal(arenaCameras(), 1, 'duplicate active arena entry does not start a second scene');
-  h.line(p, N.ZUMA_2, "I can't believe it... An emissary of my god, standing before me...");
+  const enter = () => {
+    const request = { player: p, moon: 'eclipse', handled: false, proceed: () => { request.proceeded = true; } };
+    h.emit('moons-of-peril:before-enter', request);
+    return request;
+  };
+  const intro = enter();
+  assert.equal(intro.handled, true, 'the first way in plays the meeting instead of starting the fight');
+  assert.equal(p.blocked, true);
+  assert.equal(enter().handled, true, 'a second click on the statue does not start a second meeting');
+  h.tick(2);
+  assert.ok(p.getPrivateArea(), "the meeting is in the player's own copy");
+  const moon = h.npcs.find(npc => npc.id === 13019 && !npc.removed);
+  const zuma = h.npcs.find(npc => npc.id === 12859 && !npc.removed);
+  assert.ok(moon && zuma, 'the Moon and Zuma');
+  h.tick(15);
+  assert.equal(arenaCameras(), 1);
   assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1475 && row[2] === 9632 && row[3] === 875), 'Eclipse camera cycle 1');
-  h.line(p, N.ZUMA_2, 'Zuma, no! Step back!');
-  h.line(p, N.ZUMA_2, 'Get out of here!'); h.tick(8);
-  assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Eclipse camera resets');
+  h.finish(p);
+  assert.ok(moon.animations.includes(11022), 'the Moon strikes');
+  assert.ok(zuma.animations.includes(9799) && zuma.exact, 'Zuma is thrown');
   assert.equal(stage(), 29);
-  assert.equal(p.attrs.get('perilous-moons:eclipse-cutscene'), true, 'seen marks only when the final callback completes');
+  assert.equal(p.attrs.get('perilous-moons:eclipse-cutscene'), true, 'seen marks only when the meeting completes');
+  assert.ok(!intro.proceeded, 'still fading out');
+  h.tick(2);
+  assert.equal(intro.proceeded, true, 'then into the arena');
+  assert.equal(moon.removed && zuma.removed, true);
   assert.equal(p.blocked, false, 'controls free after the completed intro');
-  const completedCameras = arenaCameras();
-  for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p, x: 1478, y: 9632, z: 0 });
-  assert.equal(arenaCameras(), completedCameras, 'completed stage29 never repeats the intro');
+  assert.ok(p.log.some(row => row[0] === 'sendCameraReset'), 'Eclipse camera resets');
+  assert.equal(enter().handled, false, 'completed stage29 never repeats the intro');
   h.finish(p);
   h.object(p, O.ENTRANCE_17, { x: 1404, y: 9703, z: 0 }, 1, ['Pass-through']);
+  h.tick(2);
   for (const moon of ['blood', 'blue', 'eclipse']) h.emit('moons-of-peril:killed', { player: p, moon });
-  assert.equal(stage(), 30);
+  // Rec 1693 ticks 2814-3350: chat lines two ticks after each landing; the stage stays 29.
+  assert.equal(stage(), 29);
+  h.tick(2);
+  const said = p.log.filter(row => row[0] === 'sendTypedMessage');
+  assert.ok(said.some(row => row[1] === core.ChatType.SPAM && row[2] === "Eyatlalli's voice echoes through the surrounding earth."));
+  assert.ok(said.some(row => row[1] === core.ChatType.NPC_SAY && row[2] === 'Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.'));
+  assert.ok(!p.manager.getCurrent(), 'no conversation for a Moon');
+  assert.ok(h.quest.buildJournal(p, h.quest).join(' ').includes('speak to Jessamine and Zuma'), 'the journal moves on at 29 once all three are down');
 
   h.talk(p, N.JESSAMINE); finish();
+  assert.equal(stage(), 30, "Jessamine's finishing talk is the 30 boundary (rec 1693 tick 3483)");
   h.talk(p, N.EYATLALLI); finish();
   assert.equal(h.quest.isComplete(p), false, 'Zuma is still needed');
   h.talk(p, N.ZUMA_2); finish();
   assert.equal(stage(), 31, 'the Zuma finishing line is the 31 boundary');
   h.talk(p, N.EYATLALLI); finish();
+  assert.equal(h.quest.isComplete(p), false, 'the screen fades first (rec 1693 ticks 3505-3511)');
+  h.tick(6);
   assert.equal(stage(), 36);
   assert.equal(p.varbits.get(9819), 36);
   assert.equal(h.quest.isComplete(p), true);
@@ -1050,7 +1107,7 @@ test('Temple of the Eye: repeated Assemble clicks raise one guardian from one ce
     pile(h, p);
     h.tick(4);
     pile(h, p);
-    h.tick(1);
+    h.tick(5);
     assert.equal(p.attrs.get('temple-of-the-eye:tutorial'), 20);
     h.finish(p);
     h.object(p, O.WEAK_CELLS, at(2466, 5710), 1, ['Take', 'Take-chisel']);
@@ -1060,7 +1117,7 @@ test('Temple of the Eye: repeated Assemble clicks raise one guardian from one ce
     assert.equal(risen(), 1);
     assert.equal(p.attrs.get('temple-of-the-eye:tutorial'), 20);
     pile(h, p, O.ESSENCE_PILE_CATALYTIC_, 2459);
-    h.tick(6);
+    h.tick(10);
     assert.equal(risen(), 2, 'the other pile still works');
     assert.equal(p.attrs.get('temple-of-the-eye:tutorial'), 25);
   }
@@ -1136,11 +1193,13 @@ test('Perilous Moons entrance scene tasks are cancelled on logout without losing
   const h = harness('PerilousMoons'), p = player();
   h.quest.setStage(p, 7);
   h.object(p, O.ENTRANCE_15, { x: 1439, y: 9600, z: 1 }, 1, ['Pass-through']);
-  assert.equal(h.quest.getStage(p), 8);
   assert.ok(p.log.some(row => row[0] === 'mountSubInterface' && row[2] === 174), 'fade starts');
+  h.tick(2);
+  assert.equal(h.quest.getStage(p), 8);
   for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
+  const fades = p.log.filter(row => row[0] === 'mountSubInterface' && row[2] === 174).length;
   h.tick(10);
-  assert.equal(p.log.filter(row => row[0] === 'sendCameraMoveTo' && row[1] === 1448).length, 0, 'cancelled entrance camera');
+  assert.equal(p.log.filter(row => row[0] === 'mountSubInterface' && row[2] === 174).length, fades, 'cancelled entrance fade-in');
   for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: p });
   assert.equal(h.quest.getStage(p), 8);
 });
@@ -1149,7 +1208,8 @@ test('Temple of the Eye rift shake tasks stop on logout', () => {
   const h = harness('TempleOfTheEye'), p = player();
   h.quest.setStage(p, 110);
   p.attrs.set('temple-of-the-eye:stage-schema', 2);
-  h.action(p, N.ARCHMAGE_SEDRIDOR, 'dUuNRU');
+  h.action(p, N.ARCHMAGE_SEDRIDOR, 'dUuNRU').wait(() => {});
+  h.tick(3); // Persten's spell, then the rumble
   const shakes = p.log.filter(row => row[0] === 'sendCameraShake').length;
   assert.ok(shakes > 0);
   for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
@@ -1166,7 +1226,7 @@ test('Temple of the Eye migrates an old 1-26 save once and re-syncs visible varb
   assert.equal(h.quest.getStage(legacy), 115);
   assert.equal(legacy.attrs.get('temple-of-the-eye:tutorial'), 70);
   assert.equal(legacy.varbits.get(13738), 115);
-  assert.equal(legacy.varbits.get(13759), 70);
+  assert.equal(legacy.varbits.get(13759), 105, "live's tutorial step for the medium cell");
   assert.equal(legacy.attrs.get('temple-of-the-eye:stage-schema'), 2);
 
   const done = player();
@@ -1215,7 +1275,7 @@ test('Temple tower apprentices spawn on the captured first-floor tiles reachable
       setPathX() { return this; }, setPathY() { return this; }, syncDestinationFlagToRoute() { return this; },
       addCheckpoint(tile) { checkpoints.push(tile); return this; } };
     const entity = { getMovementQueue: () => queue, getLocation: () => new Location(3113, 3163, 1), getSize: () => 1,
-      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity' }) };
+      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', getAttribute: () => undefined }) };
     return PathFinder.calculateRoute(entity, 1, dx, dy, 0, 0, 0, 0, false);
   };
   assert.equal(RegionManager.blocked(new Location(3113, 3163, 1), null), false);
@@ -1248,7 +1308,7 @@ test('Wizards Tower basement ladder 2148 reaches the 2147 ground-floor ladder th
       setPathX() { return this; }, setPathY() { return this; }, syncDestinationFlagToRoute() { return this; },
       addCheckpoint(tile) { checkpoints.push(tile); return this; } };
     const entity = { getMovementQueue: () => queue, getLocation: () => new Location(sx, sy, 0), getSize: () => 1,
-      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity' }) };
+      getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => ({ getUsername: () => 'parity', getDisplayName: () => 'parity', getAttribute: () => undefined }) };
     const steps = PathFinder.calculateRoute(entity, 1, dx, dy, 0, 0, 0, 0, false);
     return { steps, last: checkpoints.at(-1) };
   };
@@ -1365,7 +1425,10 @@ test('Perilous Moons migrates legacy completed 31 without replaying rewards, but
   fresh.attrs.set('perilous-moons:trio-talked', 6);
   for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: fresh });
   assert.equal(h.quest.getStage(fresh), 31, 'a native finishing-line save stays incomplete');
-  h.emit('npc-dialogue:line', { player: fresh, npcId: N.EYATLALLI, text: 'For now though, thank you for your help, iknil.' });
+  const last = { player: fresh, npcId: N.EYATLALLI, text: 'For now though, thank you for your help, iknil.' };
+  h.emit('npc-dialogue:line', last);
+  last.after();
+  h.tick(6);
   assert.equal(h.quest.getStage(fresh), 36);
   assert.equal(fresh.attrs.get('quest.points'), 2);
   assert.equal(fresh.xp.filter(([skill]) => skill === core.Skill.SLAYER.getIndex()).reduce((sum, [, amount]) => sum + amount, 0), 40000);
@@ -1467,20 +1530,27 @@ test('Perilous Moons tunnel gates use the expected destinations and leave the no
   const h = harness('PerilousMoons'), p = player();
   h.quest.setStage(p, 18);
   const tunnelMessage = 'You follow a long and winding tunnel before emerging on the other side.';
+  // Rec 1693: a 15-cycle fade, then a tick on the spam-type message and the move.
+  const told = () => p.log.filter(row => row[0] === 'sendTypedMessage' && row[1] === core.ChatType.SPAM && row[2] === tunnelMessage).length;
   h.object(p, O.ENTRANCE_17, { x: 1527, y: 9670, z: 0 }, 1, ['Pass-through']);
+  assert.equal(told(), 0);
+  h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1513, 9596, 0]);
-  assert.ok(p.messages.includes(tunnelMessage));
+  assert.equal(told(), 1);
   h.tick(5);
   h.object(p, O.ENTRANCE_17, { x: 1512, y: 9560, z: 0 }, 1, ['Pass-through']);
+  h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1355, 9538, 0]);
-  const messageCount = p.messages.filter(message => message === tunnelMessage).length;
+  const messageCount = told();
   h.tick(5);
   h.object(p, O.ENTRANCE_15, { x: 1356, y: 9536, z: 0 }, 1, ['Pass-through']);
+  h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1512, 9563, 0]);
-  assert.equal(p.messages.filter(message => message === tunnelMessage).length, messageCount + 1);
+  assert.equal(told(), messageCount + 1);
   h.tick(5);
   p.moveTo(new core.Location(1510, 9582, 0));
   h.object(p, O.ENTRANCE_17, { x: 1493, y: 9579, z: 0 }, 1, ['Pass-through']);
+  h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1510, 9582], 'walk-through gate is not a tunnel');
 });
 
@@ -1572,4 +1642,78 @@ test('Perilous Moons river fishing at each Neypotzli spot belongs to the Moons p
     early.quest.setStage(q, 9);
     assert.ok(early.object(q, 62193, { x, y, z: 0 }, 1, ['Fish']).handled, 'before the camps the guard answers');
   }
+});
+
+test('Perilous Moons rec 1693 scenes: the gate messenger, Zuma leaving, the builders, the murals and the forge', () => {
+  const h = harness('PerilousMoons'), p = player();
+  p.level = 99;
+  h.events['quest:is-complete'] ??= [];
+  h.events['quest:is-complete'].push(request => { if (request.key === 'twilights_promise') request.complete = true; });
+  const heads = () => p.log.filter(row => row[0] === 'sendNpcHeadOnInterface').map(row => row[1]);
+  for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: p });
+  const zuma = h.npcs.find(npc => npc.id === 13363 && !npc.removed);
+  assert.deepEqual([zuma.x, zuma.y], [1436, 3123], 'rec 1693 tick 932: Zuma by Attala');
+
+  // Ticks 948-961: the guard walks up from the gate, speaks with the gate guards' head, and goes back.
+  h.talk(p, N.ATTALA); h.continueUntil(p, () => Boolean(p.prompt));
+  const guard = h.npcs.find(npc => npc.id === 12880);
+  assert.ok(guard, 'the messenger guard');
+  assert.deepEqual([guard.x, guard.y], [1435, 3128]);
+  assert.ok(heads().includes(13054), 'Guard lines show 13054');
+  h.choose(p, 'Yes.'); h.finish(p);
+  h.tick(4);
+  assert.equal(guard.removed, true, 'back through the gate');
+
+  // Ticks 1131-1137: the fade, stage 5 with the pair gone, the fade in, then the builders (12872's head).
+  h.quest.setStage(p, 4);
+  for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: p });
+  h.talk(p, N.ATTALA); h.finish(p);
+  assert.equal(h.quest.getStage(p), 5);
+  assert.ok(p.log.some(row => row[0] === 'mountSubInterface' && row[2] === 174), 'the screen fades');
+  assert.ok(heads().includes(12872) && heads().includes(12873), 'Builder 1 and Builder 2 heads');
+  assert.ok(h.npcs.some(npc => npc.id === 13364 && !npc.removed) && h.npcs.some(npc => npc.id === 13368 && !npc.removed), 'Zuma and Attala by Jessamine in the city');
+  const talkBuilders = id => (h.namedNpcs.get('Builder') ?? {})['Talk-to']({ player: p, npcId: id, npc: null });
+  assert.equal(talkBuilders(12876), true); h.finish(p);
+  assert.equal(talkBuilders(12876), true); h.finish(p);
+  assert.equal(talkBuilders(12877), false, 'the Neypotzli pair keep their own page before the expedition');
+
+  // Ticks 1247 and 1265: pmoon_murals_inspected counts 1 then 2.
+  h.quest.setStage(p, 8);
+  const muralsAttala = h.line(p, N.ATTALA, 'Now where is that fool priest?');
+  assert.notEqual(p.varbits.get(9823), 1, 'nothing shows while the conversation is built');
+  muralsAttala.before();
+  assert.equal(p.varbits.get(9823), 1);
+  h.line(p, N.ZUMA_2, "Alright, calm down, both of you. Let's go see what the actual archaeologist has to say.").before();
+  assert.equal(p.varbits.get(9823), 2);
+
+  // Neypotzli's Zuma (13365) shows as 12860, which the dialogue index lacks: his Talk-to plays the quest's variant.
+  h.quest.setStage(p, 8);
+  const talkZuma = (h.namedNpcs.get('Zuma') ?? {})['Talk-to'];
+  assert.equal(talkZuma({ player: p, npcId: N.ZUMA_2, npc: null }), true);
+  assert.equal(p.text, 'Incredible...', "the murals talk, not his own page's");
+  h.finish(p);
+  assert.equal(talkZuma({ player: p, npcId: 13347, npc: null }), false, 'the indexed Zuma keeps the ordinary path');
+
+  // Ticks 1764-1804: the forge's copy, the scene's blacksmith, the camera over the forge, then back.
+  h.quest.setStage(p, 16);
+  p.items.set(I.ENCHANTED_WATER_TALISMAN, 1); p.items.set(I.ENCHANTED_EARTH_TALISMAN, 1);
+  p.moveTo(new core.Location(1448, 9584, 1));
+  const resumed = [];
+  const smith = h.action(p, N.BLACKSMITH_2, 'rtHNE4');
+  assert.equal(typeof smith.wait, 'function', 'the conversation waits for the scene');
+  smith.wait(() => resumed.push(true));
+  h.tick(2);
+  assert.ok(p.getPrivateArea(), "the forge is the player's own copy");
+  const scene = h.npcs.find(npc => npc.id === 12882 && !npc.removed);
+  assert.ok(scene, "the scene's blacksmith");
+  h.tick(1);
+  assert.ok(p.log.some(row => row[0] === 'sendCameraMoveTo' && row[1] === 1448 && row[2] === 9580 && row[3] === 1400), 'the camera over the forge');
+  h.tick(30);
+  assert.ok(scene.animations.includes(899) && scene.animations.includes(8894), 'the forge, then the anvil');
+  h.tick(4);
+  assert.ok(!p.getPrivateArea(), 'back in the real forge');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1448, 9582, 1]);
+  assert.equal(resumed.length, 0);
+  h.tick(3);
+  assert.equal(resumed.length, 1, 'the talk carries on two ticks after the fade in');
 });

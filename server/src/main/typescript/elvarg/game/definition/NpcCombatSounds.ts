@@ -26,9 +26,10 @@ const FILE = "data/definitions/npc-combat-sounds.json";
 export class NpcCombatSounds {
     private static data: Record<string, NpcSounds> | null = null;
 
-    /** The player hits `npc`: they hear its hit sound. */
+    /** The player hits `npc`: they hear its hit sound, the definition's own (npc-combat-defs.json `sounds.hit`) before the captured one. */
     public static hit(npc: NPC, attacker: Player): void {
-        NpcCombatSounds.play(attacker, NpcCombatSounds.pick(npc, "hit"));
+        const own = npc.getCurrentDefinition().getHitSound();
+        NpcCombatSounds.play(attacker, own > 0 ? [own, 0] : NpcCombatSounds.pick(npc, "hit"));
     }
 
     /** `npc` starts an attack: the player it targets hears the attack sound. */

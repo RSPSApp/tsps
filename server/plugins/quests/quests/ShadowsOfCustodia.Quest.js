@@ -1,279 +1,262 @@
 /**
- * Shadows of Custodia (members).
+ * Shadows of Custodia (members). The words come from the "Shadows of Custodia" transcript page; the
+ * order, varbits, timings and scenes from rsprox captures 3127, 4190 (Leagues) and 106074.
  *
- * The words come from the "Shadows of Custodia" transcript page. Progress lives
- * in varbit 16632 ("soc", varp 4734 "soc_main", bits 0-5). Evidence: the cache
- * varbit dump (lookup-gameval.ts varbit soc -> 16632 varp=4734 bits=0-5), cs2 4024
- * whose quest case reads get_varbit 16632, and the quest-list script 7856 which
- * treats varbit 16632 >= 24 as complete ("<col=ff00>Shadows of Custodia").
- * The stub's varpId 7916 was a placeholder. The client's Auburndale quest locs
- * are base "null" multi-locs that transform off this same varbit, which pins the
- * stage checkpoints further:
- *   56417 (Plank)      -> 56418 "Plank" (Inspect) at stages 6-9
- *   56422/56423 (Puddle) -> 56420 "Puddle" (Inspect) around the trail
- *   56424 (Bed)        -> 56426 "Bed" (Inspect) at stage 5
- *   56429 (Window)     -> 56430 "Window" (Inspect) at stage 5
- *   56432 (Wall) transforms off varbit 16659 ("soc_wall_state"): 1 Inspect,
- *   2 Reinforce, 3 reinforced.
+ * Stage varbit 16632 "soc" (varp 4734): 0 not started, 2 notice board read, 4 Ictus heard, 5 the
+ * parents allow a search, 6 wall inspected, 8 puddle inspected, 9 fabric off the plank, 10 fabric
+ * shown, 12 in the Stalker Den, 14 boys home, 15 the parents' two tasks, 16 both done, 18 boys
+ * spoken to, 20 strange creatures dead, 22 Antos home, 24 complete.
  *
- * Stages (live checkpoints, matching the RuneLite Quest Helper ShadowsOfCustodia
- * step map and the loc transforms): 0 not started, 2 read the notice board,
- * 4 asked around (Ictus gates this), 5 parents let you search their house (wall inspectable),
- * 6 scratched wall inspected (puddles appear), 8 puddle inspected (plank reachable),
- * 9 wet fabric scrap fished off the plank, 10 scrap shown to the parents,
- * 12 inside the Stalker Den, 14 the boys are back in Auburnvale,
- * 15 reinforcing the wall / Captain Ariadna's willow longbows,
- * 16 both tasks done (the boys are awake), 18 the boys told you about Antos,
- * 20 the strange creatures are dead, 22 Antos brought home, 24 complete.
+ * The cache transforms the plank, puddles, bed, window, the boys upstairs (14217/14220) and the town
+ * Antos (14210) off 16632, and the wall off 16659: npc-spawns.json spawns those base ids.
  *
- * One-shot flags mirror the quest's own varbits in the same varp: 16633 barkeep,
- * 16634 shopkeep, 16635 citizen, 16639 sillyman (Ictus), 16640 wallrepair,
- * 16641 bowsmade (0 none, 1 agreed, 2 handed in), 16644 parents, 16649 plankfound,
- * 16652 preboys chat, 16653 stalkers encountered, 16654 guard captain, 16659 wall
- * state. The fabric-destroyed / creatures-slain / met / spoken flags are private.
+ * The Stalker Den is an instance copy while the quest needs it (once for the boys, once for Antos)
+ * and the real dungeon after completion.
  *
- * Source: OSRS Wiki "Shadows of Custodia", quick guide, journal and transcript;
- * stage and varbit checkpoints cross-checked against the cache (transforms, cs2
- * 7856) and the RuneLite Quest Helper ShadowsOfCustodia (pajlada, BSD-2).
+ * The strange creatures' bleed (a custodian stalker mechanic) is not played.
  *
- * Rewards per the OSRS Wiki: 2 Quest points, 10,000 Slayer, 4,000 Hunter,
- * 3,000 Fishing and 3,000 Construction experience, and access to the Stalker Den.
- *
- * Gaps: the shared Ladders plugin owns the house ladder, so
- * "helping-around-town-attempting-to-climb-the-ladder" plays by walking the player
- * back down when they reach the upstairs zone during stages 14-15. The parents'
- * "talking-to-them-again-before-talking-to-ictus" and the bartender's repeat branch
- * both end in a wiki "above" jump this server's resolver cannot target on this
- * page (all variants share the "parents" family), so the first conversations
- * replay instead. The wet fabric scrap has no cache actions, so its Inspect
- * flavour variant cannot be triggered;
- * choosing Destroy plays the destroy variant from the drop policy (replacing the
- * shared DestroyItem confirmation) and destroys the scrap. The fishing rod world
- * spawn is registered per-player at the wiki's spawn tile because it is missing
- * from ground-items.json; the hammer spawn is not simulated (the general store
- * sells hammers). Multi-speaker cutscenes (Ariadna's lines inside Antos's rescue
- * conversation) share the speaking NPC's chathead, as startTranscript has no
- * speaker index. The den's injured boy and cave Antos are owner-only spawns; the
- * town Antos from npc-spawns.json keeps the generic line. Den entry and the
- * boys/Antos return moves use the captured fade beats; den entry adds the captured
- * rockslide locs through a private QuestScene. The quest completes at
- * the end of the rescue conversation (its final Ariadna line), which is where the
- * transcript puts her scene, rather than after a separate talk with her.
+ * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
+ * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
  */
 module.exports = function registerShadowsOfCustodiaQuest(api) {
-  const { Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Shadows of Custodia";
   const START_HOOK = "quest:shadows-of-custodia:start";
 
-  // Varp 4734 "soc_main"; stage in varbit 16632 "soc" (bits 0-5).
-  const VARP_SHADOWS_OF_CUSTODIA = 4734;
-  const STAGE_VARBIT = 16632;
+  const VARP_SHADOWS_OF_CUSTODIA = 4734; // soc_main
+  const VARBIT = {
+    STAGE: 16632,
+    BARKEEP: 16633,
+    SHOPKEEP: 16634,
+    CITIZEN: 16635,
+    SILLYMAN: 16639,
+    WALL_REPAIR: 16640,
+    BOWS_MADE: 16641, // 1 asked for four longbows, 2 handed in
+    PLANK_FOUND: 16649,
+    POSTBOW_CHAT: 16650,
+    PREWALL_CHAT: 16651,
+    PREBOYS_CHAT: 16652, // the parents say the boys can be spoken to
+    STALKERS: 16653,
+    GUARD_CAPTAIN: 16654, // first spoken to Captain Ariadna
+    WALL_STATE: 16659, // 1 Inspect, 2 Reinforce, 3 reinforced
+  };
 
-  // The quest's own progress varbits in the same varp (lookup-gameval.ts varbit soc).
-  const BARKEEP_VARBIT = 16633;
-  const SHOPKEEP_VARBIT = 16634;
-  const CITIZEN_VARBIT = 16635;
-  const SILLYMAN_VARBIT = 16639;
-  const WALLREPAIR_VARBIT = 16640;
-  const BOWSMADE_VARBIT = 16641;
-  const PARENTS_VARBIT = 16644;
-  const PLANK_FOUND_VARBIT = 16649;
-  const PREBOYS_CHAT_VARBIT = 16652;
-  const STALKERS_VARBIT = 16653;
-  const GUARD_CAPTAIN_VARBIT = 16654;
-  const WALL_STATE_VARBIT = 16659;
+  const STAGE = {
+    NOT_STARTED: 0,
+    STARTED: 2,
+    ASKED_AROUND: 4,
+    HOUSE_SEARCH: 5,
+    WALL_INSPECTED: 6,
+    PUDDLE_INSPECTED: 8,
+    FABRIC_FOUND: 9,
+    MOUNTAINS: 10,
+    DEN: 12,
+    BOYS_RETURNED: 14,
+    TASKS: 15,
+    TASKS_DONE: 16,
+    BOYS_TALKED: 18,
+    CREATURES: 20,
+    ANTOS_RETURNED: 22,
+    COMPLETE: 24,
+  };
 
-  const STAGE_NOT_STARTED = 0;
-  const STAGE_STARTED = 2;
-  const STAGE_ASKED_AROUND = 4;
-  const STAGE_HOUSE_SEARCH = 5;
-  const STAGE_WALL_INSPECTED = 6;
-  const STAGE_PUDDLE_INSPECTED = 8;
-  const STAGE_FABRIC_FOUND = 9;
-  const STAGE_MOUNTAINS = 10;
-  const STAGE_DEN = 12;
-  const STAGE_BOYS_RETURNED = 14;
-  const STAGE_TASKS = 15;
-  const STAGE_TASKS_DONE = 16;
-  const STAGE_BOYS_TALKED = 18;
-  const STAGE_CREATURES = 20;
-  const STAGE_ANTOS_RETURNED = 22;
-  const STAGE_COMPLETE = 24;
-
-  // Private progress bits (persisted), plus the varbits that mirror them.
+  // Persisted progress bits. Bit positions are saved; never renumber them.
   const FLAGS_ATTRIBUTE = "quest.shadows_of_custodia.flags";
   const BOWS_ATTRIBUTE = "quest.shadows_of_custodia.bows";
-
-  const BARKEEP_BIT = 1 << 0;
-  const SHOPKEEP_BIT = 1 << 1;
-  const CITIZEN_BIT = 1 << 2;
-  const SILLYMAN_BIT = 1 << 3;
-  const WALL_REPAIR_BIT = 1 << 4;
-  const PARENTS_BIT = 1 << 5;
-  const PLANK_FOUND_BIT = 1 << 6;
-  const FABRIC_DESTROYED_BIT = 1 << 7;
-  const STALKERS_BIT = 1 << 8;
-  const GUARD_CAPTAIN_BIT = 1 << 9;
-  const PREBOYS_CHAT_BIT = 1 << 10;
-  const CREATURES_SLAIN_BIT = 1 << 11;
-  const ARIADNA_MET_BIT = 1 << 12;
-
-  const FLAG_VARBITS = new Map([
-    [BARKEEP_BIT, BARKEEP_VARBIT],
-    [SHOPKEEP_BIT, SHOPKEEP_VARBIT],
-    [CITIZEN_BIT, CITIZEN_VARBIT],
-    [SILLYMAN_BIT, SILLYMAN_VARBIT],
-    [WALL_REPAIR_BIT, WALLREPAIR_VARBIT],
-    [PARENTS_BIT, PARENTS_VARBIT],
-    [PLANK_FOUND_BIT, PLANK_FOUND_VARBIT],
-    [STALKERS_BIT, STALKERS_VARBIT],
-    [GUARD_CAPTAIN_BIT, GUARD_CAPTAIN_VARBIT],
-    [PREBOYS_CHAT_BIT, PREBOYS_CHAT_VARBIT],
-  ]);
+  const EXIT_ATTRIBUTE = "shadows-of-custodia:den-exit";
+  const FLAG = {
+    BARKEEP: 1 << 0,
+    SHOPKEEP: 1 << 1,
+    CITIZEN: 1 << 2,
+    SILLYMAN: 1 << 3,
+    WALL_REPAIR: 1 << 4,
+    PARENTS: 1 << 5,
+    PLANK_FOUND: 1 << 6,
+    FABRIC_DESTROYED: 1 << 7,
+    STALKERS: 1 << 8,
+    LEGACY_GUARD_CAPTAIN: 1 << 9, // older saves: longbows asked for
+    PREBOYS_CHAT: 1 << 10,
+    CREATURES_SLAIN: 1 << 11,
+    ARIADNA_MET: 1 << 12,
+    POSTBOW_CHAT: 1 << 13,
+    PREWALL_CHAT: 1 << 14,
+    PARENTS_REFUSED: 1 << 15,
+  };
+  const FLAG_VARBITS = [
+    [FLAG.BARKEEP, VARBIT.BARKEEP],
+    [FLAG.SHOPKEEP, VARBIT.SHOPKEEP],
+    [FLAG.CITIZEN, VARBIT.CITIZEN],
+    [FLAG.SILLYMAN, VARBIT.SILLYMAN],
+    [FLAG.WALL_REPAIR, VARBIT.WALL_REPAIR],
+    [FLAG.PLANK_FOUND, VARBIT.PLANK_FOUND],
+    [FLAG.POSTBOW_CHAT, VARBIT.POSTBOW_CHAT],
+    [FLAG.PREWALL_CHAT, VARBIT.PREWALL_CHAT],
+    [FLAG.PREBOYS_CHAT, VARBIT.PREBOYS_CHAT],
+    [FLAG.STALKERS, VARBIT.STALKERS],
+    [FLAG.ARIADNA_MET, VARBIT.GUARD_CAPTAIN],
+  ];
 
   const MARCUS_NPC_ID = NpcIdentifiers.MARCUS; // 14208
-  const ANTOS_NPC_ID = NpcIdentifiers.ANTOS; // 14209, the cave Antos
+  const DEN_ANTOS_NPC_ID = NpcIdentifiers.ANTOS; // 14209
   const ICTUS_NPC_ID = NpcIdentifiers.ICTUS; // 14212
   const AEMILIA_NPC_ID = NpcIdentifiers.AEMILIA; // 14213
   const FRANCIS_NPC_ID = NpcIdentifiers.FRANCIS_2; // 14214
-  const INJURED_BOY_NPC_ID = NpcIdentifiers.INJURED_BOY; // 14215, the den spawn
+  const INJURED_BOY_NPC_ID = NpcIdentifiers.INJURED_BOY; // 14215, soc_injured_person
   const SHAS_NPC_ID = NpcIdentifiers.SHAS; // 14216
   const ARIADNA_NPC_ID = NpcIdentifiers.CAPTAIN_ARIADNA; // 14218
   const ETZ_NPC_ID = NpcIdentifiers.ETZ; // 14219
+  const CARRIED_ETZ_NPC_ID = NpcIdentifiers.INJURED_BOY_2; // 14221, soc_etz_cave
   const SHOPKEEPER_NPC_ID = NpcIdentifiers.SHOPKEEPER_8; // 14656
   const BARTENDER_NPC_ID = NpcIdentifiers.BARTENDER_18; // 14660
   const STRANGE_CREATURE_NPC_ID = NpcIdentifiers.STRANGE_CREATURE_7; // 14706
 
   const PARENT_NPC_IDS = new Set([AEMILIA_NPC_ID, FRANCIS_NPC_ID]);
-  const BOY_NPC_IDS = new Set([
-    SHAS_NPC_ID,
-    ETZ_NPC_ID,
-    INJURED_BOY_NPC_ID,
-    NpcIdentifiers.INJURED_BOY_2,
-    14217, // soc_injured_person_intown
-    14220, // soc_etz_multi
-  ]);
+  const BOY_NPC_IDS = new Set([INJURED_BOY_NPC_ID, SHAS_NPC_ID, ETZ_NPC_ID]);
 
-  const NOTICE_BOARD_OBJECT_ID = ObjectIdentifiers.NOTICE_BOARD_7; // 56416 at (1396,3356)
-  const CAVE_ENTER_OBJECT_ID = ObjectIdentifiers.CAVE_118; // 56439 at (1295,3373)
-  const CAVE_EXIT_OBJECT_ID = ObjectIdentifiers.CAVE_119; // 56440 at (1295,9768)
-  // Base "null" multi-locs (no generated identifier): the client clicks the
-  // varbit-selected transform, the server resolves back to these.
-  const PLANK_OBJECT_ID = 56417; // -> 56418 "Plank" Inspect at stages 6-9
-  const PUDDLE_OBJECT_IDS = new Set([56422, 56423]); // -> 56420 "Puddle" Inspect
-  // Varbit 16659 transforms the hidden base 56432 through 56434/56433/56435/56436;
-  // the visible state (not the base) is what the client clicks.
+  const NOTICE_BOARD_OBJECT_ID = ObjectIdentifiers.NOTICE_BOARD_7; // 56416
+  const HOUSE_LADDER_OBJECT_ID = 56427; // soc_ladder
+  const CAVE_ENTER_OBJECT_ID = ObjectIdentifiers.CAVE_118; // 56439
+  const CAVE_EXIT_OBJECT_ID = ObjectIdentifiers.CAVE_119; // 56440
+  // Unnamed cache multilocs: the server is told the base id of what the client shows.
+  const PLANK_OBJECT_ID = 56417;
+  const PUDDLE_OBJECT_IDS = new Set([56422, 56423]);
   const WALL_OBJECT_IDS = new Set([56432, 56433, 56434, 56435, 56436]);
 
   const WET_FABRIC_SCRAP_ITEM_ID = ItemIdentifiers.WET_FABRIC_SCRAP; // 30936
-  const MAPLE_LOGS_ITEM_ID = ItemIdentifiers.MAPLE_LOGS; // 1517
-  const WILLOW_LONGBOW_ITEM_ID = ItemIdentifiers.WILLOW_LONGBOW; // 847
-  const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
-  const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
+  const SCRIBBLED_NOTE_ITEM_ID = 21664; // the notice board box's two pictures
+  const MAPLE_LOGS_ITEM_ID = ItemIdentifiers.MAPLE_LOGS;
+  const WILLOW_LONGBOW_ITEM_ID = ItemIdentifiers.WILLOW_LONGBOW;
+  const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER;
+  const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD;
   const FISHING_ROD_ITEM_IDS = new Set([
     FISHING_ROD_ITEM_ID,
-    ItemIdentifiers.FLY_FISHING_ROD, // 309
-    ItemIdentifiers.OILY_FISHING_ROD, // 1585
+    ItemIdentifiers.FLY_FISHING_ROD,
+    ItemIdentifiers.OILY_FISHING_ROD,
+    ItemIdentifiers.BARBARIAN_ROD,
+    ItemIdentifiers.PEARL_FISHING_ROD,
+    ItemIdentifiers.PEARL_FLY_FISHING_ROD,
+    ItemIdentifiers.PEARL_BARBARIAN_ROD,
+    ItemIdentifiers.OILY_PEARL_FISHING_ROD,
   ]);
   const WALL_LOG_COST = 4;
-  const LONG_BOW_COST = 4;
+  const LONGBOW_COST = 4;
 
-  const DEN_LANDING = { x: 1296, y: 9767, z: 0 };
-  const CAVE_MOUTH = { x: 1295, y: 3376, z: 0 };
-  const INJURED_BOY_TILE = { x: 1298, y: 9757, z: 0 };
-  const ANTOS_TILE = { x: 1337, y: 9753, z: 0 };
-  const CREATURE_TILES = [
-    { x: 1331, y: 9757 },
-    { x: 1328, y: 9753 },
-    { x: 1331, y: 9749 },
-  ];
-  const AUBURNVALE_LANDING = { x: 1381, y: 3359, z: 0 };
-  const ARIADNA_LANDING = { x: 1369, y: 3344, z: 0 };
-  const LADDER_LANDING = { x: 1380, y: 3357, z: 0 };
-  // Wiki spawn point for the quest fishing rod (Fishing rod item spawns).
+  // Captured on the plank, the wall and the cave mouth.
+  const ANIM_CAST = 622;
+  const ANIM_HAMMER = 3676;
+  const ANIM_CRAWL = 11580;
+  const SOUND_HOOKED = 2603;
+  const SOUND_HAMMER = 938;
+  const SOUND_CLIMBING = 2454;
+  const SOUND_DESTROY = 2381;
+  const CAST_TICKS = 5;
+  const HAMMER_TICKS = 3;
+  /** A "You take ... back to Auburnvale." box gains its continue as the screen fades back in. */
+  const RETURN_BOX_TICKS = 4;
+
+  const MUSIC_CUSTODIA_MOUNTAINS = 826; // the first den visit
+  const MUSIC_STALKERS = 819; // the second
+
+  const DEN_BOUNDS = [[1248, 1343, 9728, 9815, 0]];
+  const DEN_INSTANCE = { sourceChunk: [156, 1216], size: [12, 11] };
+  const DEN_LANDING = [1296, 9767, 0];
+  const CAVE_MOUTH = [1295, 3376, 0];
+  const BOYS_LANDING = [1381, 3359, 0];
+  const ARIADNA_LANDING = [1369, 3344, 0];
   const ROD_SPAWN_TILE = { x: 1331, y: 3330, z: 0 };
 
-  // The Stalker Den is map regions 5272/5273/5016 (x 1216-1343, y 9728-9855).
-  const DEN_ZONE = { minX: 1216, maxX: 1343, minY: 9728, maxY: 9855, levels: [0] };
-  const UPSTAIRS_ZONE = { minX: 1378, maxX: 1383, minY: 3357, maxY: 3360, levels: [1] };
+  /** [id, x, y, rotation]: the rockfalls each visit adds. */
+  const SOUTH_ROCKS = [
+    [57645, 1286, 9744, 3], [57645, 1289, 9744, 0], [57642, 1288, 9745, 3],
+    [11426, 1287, 9743, 1], [11426, 1285, 9742, 0], [57643, 1287, 9742, 2],
+  ];
+  const BOYS_VISIT_ROCKS = [
+    ...SOUTH_ROCKS,
+    [11426, 1299, 9744, 0], [11426, 1301, 9745, 3], [57643, 1299, 9746, 1], [57642, 1301, 9744, 1],
+  ];
+  const ANTOS_VISIT_ROCKS = [
+    ...SOUTH_ROCKS,
+    [11426, 1311, 9763, 0], [11426, 1310, 9765, 3], [57642, 1312, 9765, 0],
+  ];
+  /** [id, tile, faced tile] */
+  const BOYS_IN_DEN = [
+    [CARRIED_ETZ_NPC_ID, [1294, 9760, 0], [1296, 9760]],
+    [INJURED_BOY_NPC_ID, [1298, 9757, 0], [1297, 9757]],
+  ];
+  const ANTOS_IN_DEN = [DEN_ANTOS_NPC_ID, [1337, 9753, 0], [1336, 9753]];
+  const CREATURES = [
+    [[1331, 9757, 0], [1332, 9756]],
+    [[1328, 9753, 0], [1329, 9753]],
+    [[1331, 9749, 0], [1332, 9750]],
+  ];
 
   const SLAYER_REQUIREMENT = 54;
   const FISHING_REQUIREMENT = 45;
   const CONSTRUCTION_REQUIREMENT = 41;
   const HUNTER_REQUIREMENT = 36;
 
-  /** Owner-only den spawns keyed by role, and the creature fight bookkeeping. */
-  const denNpcs = new WeakMap(); // player -> { boy, antos }
-  const creatureSpawns = new WeakMap(); // player -> Set<npc>
-  const creatureOwners = new WeakMap(); // npc -> player
+  /** player -> { npcs: Set } for the ambush; npc -> player. */
+  const ambushes = new WeakMap();
+  const creatureOwners = new WeakMap();
+  /** Players mid-crawl into the den. */
+  const entering = new WeakSet();
 
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, {
+    recoveryAttribute: EXIT_ATTRIBUTE,
+    onEnd: (player) => clearAmbush(player),
+  });
   let quest;
 
-  const held = (player, itemId, amount = 1) =>
-    player.getInventory().getAmount(itemId) >= amount;
-
-  function isQuestPage(pages) {
-    return Array.isArray(pages) && pages.some((page) => page?.page === PAGE);
-  }
-
-  function flags(player) {
-    return Number(player.getAttribute(FLAGS_ATTRIBUTE)) || 0;
-  }
-
-  function hasFlag(player, bit) {
-    return (flags(player) & bit) !== 0;
-  }
+  const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  const holdsRod = (player) => [...FISHING_ROD_ITEM_IDS].some((id) => held(player, id));
+  const flags = (player) => Number(player.getAttribute(FLAGS_ATTRIBUTE)) || 0;
+  const hasFlag = (player, bit) => (flags(player) & bit) !== 0;
+  const bowsMade = (player) => Number(player.getAttribute(BOWS_ATTRIBUTE)) || 0;
+  const stageOf = (player) => quest.getStage(player);
+  const isQuestEvent = (event) => (!event.playing || event.playing.page === PAGE)
+    && (!Array.isArray(event.pages) || event.pages.some((page) => page?.page === PAGE));
 
   function setFlag(player, bit) {
     if (hasFlag(player, bit)) return;
     player.setAttribute(FLAGS_ATTRIBUTE, flags(player) | bit);
-    const varbit = FLAG_VARBITS.get(bit);
-    if (varbit !== undefined) player.getPacketSender().sendVarbit(varbit, 1);
-  }
-
-  function bowsMade(player) {
-    return Number(player.getAttribute(BOWS_ATTRIBUTE)) || 0;
+    syncProgressVarbits(player);
   }
 
   function setBowsMade(player, value) {
-    if (bowsMade(player) === value) return;
+    if (bowsMade(player) >= value) return;
     player.setAttribute(BOWS_ATTRIBUTE, value);
-    player.getPacketSender().sendVarbit(BOWSMADE_VARBIT, value);
+    syncProgressVarbits(player);
   }
 
-  function hasFourLongbows(player) {
-    return held(player, WILLOW_LONGBOW_ITEM_ID, LONG_BOW_COST);
-  }
-
-  /** Captured: once wall and guard bow tasks are both done, the boys are awake. */
-  function syncTasksDone(player) {
-    if (hasFlag(player, WALL_REPAIR_BIT) && hasFlag(player, GUARD_CAPTAIN_BIT) &&
-        quest.getStage(player) < STAGE_TASKS_DONE) {
-      quest.setStage(player, STAGE_TASKS_DONE);
-    }
+  /** Raises the stage; never lowers it. */
+  function advance(player, stage) {
+    if (stageOf(player) < stage) quest.setStage(player, stage);
+    syncProgressVarbits(player);
   }
 
   function wallState(player) {
-    if (hasFlag(player, WALL_REPAIR_BIT)) return 3;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_TASKS) return 2;
-    if (stage >= STAGE_FABRIC_FOUND) return 0;
-    if (stage >= STAGE_HOUSE_SEARCH) return 1;
-    return 0;
+    if (hasFlag(player, FLAG.WALL_REPAIR)) return 3;
+    const stage = stageOf(player);
+    if (stage >= STAGE.TASKS) return 2;
+    return stage >= STAGE.HOUSE_SEARCH && stage < STAGE.FABRIC_FOUND ? 1 : 0;
   }
 
   function syncProgressVarbits(player) {
     const sender = player.getPacketSender();
     const bits = flags(player);
-    for (const [bit, varbit] of FLAG_VARBITS) {
-      sender.sendVarbit(varbit, (bits & bit) !== 0 ? 1 : 0);
+    for (const [bit, varbit] of FLAG_VARBITS) sender.sendVarbit(varbit, (bits & bit) !== 0 ? 1 : 0);
+    sender.sendVarbit(VARBIT.BOWS_MADE, bowsMade(player));
+    sender.sendVarbit(VARBIT.WALL_STATE, wallState(player));
+  }
+
+  /** Both of the parents' tasks: the wall reinforced and Ariadna's bows talked over. */
+  function syncTasksDone(player) {
+    if (stageOf(player) >= STAGE.TASKS && hasFlag(player, FLAG.WALL_REPAIR) && hasFlag(player, FLAG.POSTBOW_CHAT)) {
+      advance(player, STAGE.TASKS_DONE);
     }
-    sender.sendVarbit(BOWSMADE_VARBIT, bowsMade(player));
-    sender.sendVarbit(WALL_STATE_VARBIT, wallState(player));
   }
 
   function meetsRequirements(player) {
@@ -290,7 +273,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   // ==========================================================================
-  // Variant selection
+  // Which conversation plays
   // ==========================================================================
 
   function selectVariant({ npcId, player }) {
@@ -305,686 +288,623 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   function selectMarcus(player) {
-    const stage = quest.getStage(player);
-    if (stage === STAGE_NOT_STARTED) return null; // the pub's flat standard dialogue
+    const stage = stageOf(player);
+    if (stage === STAGE.NOT_STARTED) return null;
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-marcus";
-    if (stage >= STAGE_TASKS) return "helping-around-town-talking-to-marcus";
-    return hasFlag(player, CITIZEN_BIT)
+    if (stage >= STAGE.BOYS_RETURNED) return "helping-around-town-talking-to-marcus";
+    return hasFlag(player, FLAG.CITIZEN)
       ? "parents-anguish-talking-to-marcus-talking-to-marcus-again"
       : "parents-anguish-talking-to-marcus";
   }
 
   function selectIctus(player) {
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-ictus";
-    // The dump has no pre-quest Ictus page, so the first quest chat plays for it too.
-    return hasFlag(player, SILLYMAN_BIT)
+    // The dump has no pre-quest Ictus page, so the first quest chat plays then too.
+    return hasFlag(player, FLAG.SILLYMAN)
       ? "parents-anguish-talking-to-ictus-talking-to-ictus-again"
       : "parents-anguish-talking-to-ictus";
   }
 
+  /** While the town is being asked around; both quest pages keep the shop option. */
+  function askingAround(player) {
+    const stage = stageOf(player);
+    return stage >= STAGE.STARTED && stage < STAGE.BOYS_RETURNED;
+  }
+
+  /** A page variant's steps, to tell which dump of the page is installed. */
+  const dumped = (variant) => loadTranscripts(api)?.[PAGE]?.variants?.[variant] ?? [];
+
+  /** An "above" or "below" the dump could not resolve: a jump with nothing to play. */
+  const hasLostJump = (steps) => (steps ?? []).some((step) => (step.type === "jump" && !step.steps)
+    || hasLostJump(step.steps) || (step.options ?? []).some((option) => hasLostJump(option.steps)));
+
   function selectBartender(player) {
-    if (quest.getStage(player) === STAGE_NOT_STARTED) return null;
-    // After the missing-people chat the pub's own page (and its shop) returns;
-    // the dump's repeat branch jumps "above" in a way this server cannot target.
-    if (hasFlag(player, BARKEEP_BIT)) return null;
-    return "parents-anguish-talking-to-the-bartender";
+    const variant = "parents-anguish-talking-to-the-bartender";
+    if (!askingAround(player)) return null;
+    // A dump without the repeat's "above" menu jumps to the greeting, which then opens the
+    // shop; once heard, such a dump goes back to the pub's own page.
+    return hasFlag(player, FLAG.BARKEEP) && hasLostJump(dumped(variant)) ? null : variant;
   }
 
   function selectShopkeeper(player) {
-    if (quest.getStage(player) === STAGE_NOT_STARTED) return null;
-    // Back to the general store's own page so its shop option keeps working.
-    if (hasFlag(player, SHOPKEEP_BIT)) return null;
-    return "parents-anguish-talking-to-the-shopkeeper";
+    return askingAround(player) ? "parents-anguish-talking-to-the-shopkeeper" : null;
   }
 
   function selectParents(player) {
-    const stage = quest.getStage(player);
-    if (stage === STAGE_NOT_STARTED) return null; // "before-starting-shadows-of-custodia"
+    const stage = stageOf(player);
+    if (stage === STAGE.NOT_STARTED) return null;
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-aemilia-or-francis";
-    if (stage >= STAGE_BOYS_TALKED) return "rescuing-antos-talking-to-aemilia-or-francis";
-    if (stage >= STAGE_BOYS_RETURNED) return "helping-around-town-talking-to-aemilia-or-francis";
-    if (stage >= STAGE_MOUNTAINS) return "parents-anguish-talking-to-aemilia-or-francis-again";
-    if (stage >= STAGE_FABRIC_FOUND) {
-      return "parents-anguish-talking-to-aemilia-or-francis-after-finding-the-fabric";
+    if (stage >= STAGE.BOYS_TALKED || (stage >= STAGE.TASKS_DONE && hasFlag(player, FLAG.PREBOYS_CHAT))) {
+      return "rescuing-antos-talking-to-aemilia-or-francis";
     }
-    if (stage >= STAGE_WALL_INSPECTED) {
+    if (stage >= STAGE.TASKS) return "helping-around-town-talking-to-aemilia-or-francis";
+    if (stage >= STAGE.BOYS_RETURNED) return "parents-anguish-talking-to-etz";
+    if (stage >= STAGE.MOUNTAINS) return "parents-anguish-talking-to-aemilia-or-francis-again";
+    if (stage >= STAGE.FABRIC_FOUND) return "parents-anguish-talking-to-aemilia-or-francis-after-finding-the-fabric";
+    if (stage >= STAGE.WALL_INSPECTED) {
       return "parents-anguish-talking-to-aemilia-or-francis-talking-to-them-again-after-finding-the-scratches-puddles";
     }
-    if (hasFlag(player, PARENTS_BIT)) {
+    if (hasFlag(player, FLAG.PARENTS)) {
       return "parents-anguish-talking-to-aemilia-or-francis-talking-to-them-again-after-talking-to-ictus";
     }
-    // Until they trust the player the first conversation replays; it carries the
-    // Ictus conditions itself, so a refused player just talks again to get in.
+    if (hasFlag(player, FLAG.PARENTS_REFUSED) && !hasFlag(player, FLAG.SILLYMAN)) {
+      return "parents-anguish-talking-to-aemilia-or-francis-talking-to-them-again-before-talking-to-ictus";
+    }
     return "parents-anguish-talking-to-aemilia-or-francis";
   }
 
   function selectAriadna(player) {
-    const stage = quest.getStage(player);
-    if (stage === STAGE_NOT_STARTED) return null; // her flat standard dialogue
+    const stage = stageOf(player);
+    if (stage === STAGE.NOT_STARTED) return null;
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-captain-ariadna";
-    if (stage >= STAGE_BOYS_TALKED) return "rescuing-antos-talking-to-captain-ariadna";
-    if (stage >= STAGE_BOYS_RETURNED) {
-      // Handing the bows in overrides the "still fetching them" reminder.
-      if (bowsMade(player) >= 2) {
+    if (stage >= STAGE.ANTOS_RETURNED) return "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures";
+    if (stage >= STAGE.TASKS_DONE) return "rescuing-antos-talking-to-captain-ariadna";
+    if (stage >= STAGE.BOYS_RETURNED) {
+      if (bowsMade(player) === 0) return "helping-around-town-talking-to-captain-ariadna";
+      if (bowsMade(player) >= 2 || held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST)) {
         return "helping-around-town-talking-to-captain-ariadna-talking-to-her-again";
       }
-      if (hasFourLongbows(player)) {
-        return "helping-around-town-talking-to-captain-ariadna-talking-to-her-again";
-      }
-      if (bowsMade(player) >= 1) {
-        return "helping-around-town-talking-to-captain-ariadna-without-all-four-longbows";
-      }
-      return "helping-around-town-talking-to-captain-ariadna";
+      return "helping-around-town-talking-to-captain-ariadna-without-all-four-longbows";
     }
-    if (stage >= STAGE_PUDDLE_INSPECTED) {
+    if (stage >= STAGE.PUDDLE_INSPECTED) {
       return "parents-anguish-talking-to-aemilia-or-francis-talking-to-ariadna-again-after-inspecting-puddles";
     }
-    return hasFlag(player, ARIADNA_MET_BIT)
+    return hasFlag(player, FLAG.ARIADNA_MET)
       ? "parents-anguish-talking-to-captain-ariadna-talking-to-ariadna-again"
       : "parents-anguish-talking-to-captain-ariadna";
   }
 
   function selectBoys(player) {
-    const stage = quest.getStage(player);
+    const stage = stageOf(player);
     if (quest.isComplete(player)) return "post-quest-dialogue-talking-to-shas-or-etz";
-    if (stage >= STAGE_BOYS_TALKED) {
-      return "rescuing-antos-talking-to-etz-or-shas-talking-to-them-again";
-    }
-    if (stage >= STAGE_TASKS_DONE) return "rescuing-antos-talking-to-etz-or-shas";
-    if (stage >= STAGE_MOUNTAINS && stage < STAGE_BOYS_RETURNED) return "parents-anguish-talking-to-etz";
-    // Stages 14-15 and before: either the boys are resting or the ladder is in
-    // the way, so the "come back later" line is the closest the dump has.
+    if (stage >= STAGE.BOYS_TALKED) return "rescuing-antos-talking-to-etz-or-shas-talking-to-them-again";
+    if (stage >= STAGE.TASKS_DONE && hasFlag(player, FLAG.PREBOYS_CHAT)) return "rescuing-antos-talking-to-etz-or-shas";
+    if (stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED) return "parents-anguish-talking-to-etz";
     return "helping-around-town-attempting-to-climb-the-ladder";
   }
 
+  /** The steps of a variant from the first one `matches` on, to resume an interrupted conversation. */
+  const from = (matches) => (steps) => steps.slice(Math.max(0, steps.findIndex(matches)));
+  const lineStarting = (start) => (step) => String(step.text ?? step.player ?? "").startsWith(start);
+
+  /** Conversations that carry on from the middle of a page after being interrupted. */
+  function resumption(player, npcId) {
+    const stage = stageOf(player);
+    if (quest.isComplete(player)) return null;
+    if (PARENT_NPC_IDS.has(npcId) && stage === STAGE.BOYS_RETURNED) {
+      return ["parents-anguish-talking-to-etz", from(lineStarting("I can't believe you found them"))];
+    }
+    if (npcId !== ARIADNA_NPC_ID) return null;
+    if (stage === STAGE.ANTOS_RETURNED) {
+      return ["rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", from(lineStarting("You found Antos"))];
+    }
+    if (stage === STAGE.TASKS && bowsMade(player) >= 2) {
+      const heard = hasFlag(player, FLAG.POSTBOW_CHAT);
+      return [
+        "helping-around-town-talking-to-captain-ariadna-talking-to-her-again",
+        from(lineStarting(heard ? "So you've got the bows" : "Thank you, traveller")),
+      ];
+    }
+    return null;
+  }
+
+  function handleResumedTalk(event) {
+    const { player, npc, npcId } = event;
+    const found = resumption(player, npcId);
+    if (!found) return false;
+    startTranscript(api, player, npcId, PAGE, found[0], found[1], npc);
+    return true;
+  }
+
+  const longbowCaseUnderReinforced = () =>
+    JSON.stringify(dumped("helping-around-town-talking-to-aemilia-or-francis")).includes('"1588Np"');
+
   // ==========================================================================
-  // Prose conditions
+  // The Wiki's prose conditions
   // ==========================================================================
 
   function answerCondition(event) {
-    if (!isQuestPage(event.pages)) return null;
+    if (!isQuestEvent(event)) return null;
     const { player, stepId } = event;
+    const stage = stageOf(player);
+    const wall = hasFlag(player, FLAG.WALL_REPAIR);
+    const bows = bowsMade(player);
+    const tasksDone = wall && hasFlag(player, FLAG.POSTBOW_CHAT);
     switch (stepId) {
-      case "Mh6NHP": // notice board: not started
-        return quest.getStage(player) === STAGE_NOT_STARTED;
-      case "XMeGOU": // notice board: started
-        return quest.getStage(player) !== STAGE_NOT_STARTED;
-      case "d2x19D": // bartender: first conversation
-        return !hasFlag(player, BARKEEP_BIT);
-      case "dnZSt6": // bartender: repeat
-        return hasFlag(player, BARKEEP_BIT);
-      case "sE-Xte": // shopkeeper: first conversation
-        return !hasFlag(player, SHOPKEEP_BIT);
-      case "SzvahS": // shopkeeper: repeat
-        return hasFlag(player, SHOPKEEP_BIT);
-      case "crIEJs": // parents: not talked to Ictus
-        return !hasFlag(player, SILLYMAN_BIT);
-      case "dfjxEe": // parents: talked to Ictus
-        return hasFlag(player, SILLYMAN_BIT);
-      case "VUkRy-": // parents: nothing found yet
-        return !hasFlag(player, PLANK_FOUND_BIT);
-      case "JAMzez": // parents: found the scrap and still have it
-        return hasFlag(player, PLANK_FOUND_BIT) && held(player, WET_FABRIC_SCRAP_ITEM_ID);
-      case "3Zcn7L": // parents: found and destroyed the scrap
-        // The only ways to lose the scrap are this plugin's destroy route, so a
-        // found-but-missing scrap is treated as destroyed rather than a dead end.
-        return hasFlag(player, FABRIC_DESTROYED_BIT) ||
-          (hasFlag(player, PLANK_FOUND_BIT) && !held(player, WET_FABRIC_SCRAP_ITEM_ID));
-      case "SVrFyl": // parents: wall reinforced, captain not yet told
-        return hasFlag(player, WALL_REPAIR_BIT) && !hasFlag(player, GUARD_CAPTAIN_BIT);
-      case "nKSjoK": // parents: captain not talked to
-      case "Qf3QS8":
-      case "tt_IHB":
-        return !hasFlag(player, GUARD_CAPTAIN_BIT);
-      case "YHJ4xt": // parents: wall not reinforced, captain not told
-        return !hasFlag(player, WALL_REPAIR_BIT) && !hasFlag(player, GUARD_CAPTAIN_BIT);
-      case "1fB80N": // parents: wall not reinforced, captain told
-        return !hasFlag(player, WALL_REPAIR_BIT) && hasFlag(player, GUARD_CAPTAIN_BIT);
-      case "WTjypu": // parents: agreed to get longbows
-      case "xSlkKw":
-        return bowsMade(player) >= 1;
-      case "ozNjKq": // parents: all tasks finished
-        return hasFlag(player, WALL_REPAIR_BIT) && hasFlag(player, GUARD_CAPTAIN_BIT);
-      case "7Ufx1r": // Ariadna: not enough longbows
-        return !hasFourLongbows(player);
-      case "RfYDW_": // Ariadna: enough longbows
-        return hasFourLongbows(player);
-      case "JwwoQ8": // parents: boys not talked to yet
-      case "jnCLDv": // Ariadna: boys not talked to yet
-        return !hasFlag(player, PREBOYS_CHAT_BIT);
-      case "TvxADb": // parents: boys talked to
-      case "B3lvui": // Ariadna: boys talked to
-        return hasFlag(player, PREBOYS_CHAT_BIT);
-      default:
-        return null;
+      case "Mh6NHP": return stage === STAGE.NOT_STARTED; // notice board
+      case "XMeGOU": return stage !== STAGE.NOT_STARTED;
+      case "d2x19D": return !hasFlag(player, FLAG.BARKEEP); // bartender: first / repeat
+      case "dnZSt6": return hasFlag(player, FLAG.BARKEEP);
+      case "sE-Xte": return !hasFlag(player, FLAG.SHOPKEEP); // shopkeeper: first / repeat
+      case "SzvahS": return hasFlag(player, FLAG.SHOPKEEP);
+      case "crIEJs": return !hasFlag(player, FLAG.SILLYMAN); // parents: talked to Ictus
+      case "dfjxEe": return hasFlag(player, FLAG.SILLYMAN);
+      case "VUkRy-": return stage < STAGE.FABRIC_FOUND; // parents: the fabric
+      case "JAMzez": return stage >= STAGE.FABRIC_FOUND && held(player, WET_FABRIC_SCRAP_ITEM_ID);
+      case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !held(player, WET_FABRIC_SCRAP_ITEM_ID);
+      // "You're back. How's it going?". The longbow case for a reinforced wall is 1588Np under
+      // SVrFyl; older dumps nest it (WTjypu) under "not reinforced", which then answers for it.
+      case "SVrFyl": return wall && !tasksDone && (bows === 0 || longbowCaseUnderReinforced());
+      case "YHJ4xt": return (!wall && bows === 0) || (wall && bows > 0 && !tasksDone && !longbowCaseUnderReinforced());
+      case "nKSjoK":
+      case "Qf3QS8": return bows === 0;
+      case "1588Np":
+      case "WTjypu": return bows > 0;
+      case "1fB80N": return false; // repeats "not reinforced"; its longbow case is missing from the Wiki
+      case "ozNjKq": return tasksDone;
+      case "Y078tl": // the hand-in's two endings
+      case "SWQQtS": return wall;
+      case "ERHFag":
+      case "9HAS8Q": return !wall;
+      case "7Ufx1r": return !held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST); // Ariadna
+      case "RfYDW_": return held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST);
+      case "JwwoQ8": // "Have you spoken to the boys yet?"
+      case "jnCLDv": return stage < STAGE.BOYS_TALKED;
+      case "TvxADb":
+      case "B3lvui": return stage >= STAGE.BOYS_TALKED;
+      default: return null;
     }
   }
 
-  /** Side effects of the chosen condition branch. */
-  function handleConditionChosen(event) {
-    const { player, stepId } = event;
-    if (!player || !stepId) return;
-    switch (stepId) {
-      case "dfjxEe": // the parents trust the player and allow the search
-        setFlag(player, PARENTS_BIT);
-        if (quest.getStage(player) < STAGE_HOUSE_SEARCH) {
-          quest.setStage(player, STAGE_HOUSE_SEARCH);
-        }
-        syncProgressVarbits(player);
-        return;
-      case "JAMzez": // the scrap was recognised; head for the mountains
-      case "3Zcn7L":
-        if (quest.getStage(player) < STAGE_MOUNTAINS) quest.setStage(player, STAGE_MOUNTAINS);
-        return;
-      case "SVrFyl": // the wall-task chat opens the helping phase
-      case "YHJ4xt":
-      case "1fB80N":
-        if (quest.getStage(player) < STAGE_TASKS) {
-          quest.setStage(player, STAGE_TASKS);
-          syncProgressVarbits(player);
-        }
-        return;
-      case "ozNjKq": // wall reinforced and captain told: the boys are awake
-        if (quest.getStage(player) < STAGE_TASKS_DONE) {
-          quest.setStage(player, STAGE_TASKS_DONE);
-        }
-        return;
-      case "7Ufx1r": // the captain asked for four willow longbows
-      case "RfYDW_":
-        setFlag(player, GUARD_CAPTAIN_BIT);
-        if (bowsMade(player) < 1) setBowsMade(player, 1);
-        return;
-      default:
-        return;
-    }
-  }
+  // ==========================================================================
+  // Progress carried by spoken lines
+  // ==========================================================================
 
-  /** Scene directions and item hand-ins carried by message/action steps. */
-  function handleAction(event) {
-    const { player, stepId } = event;
-    if (!player || !stepId) return;
-    switch (stepId) {
-      case "ceSMzY": // hooked a bit of fabric off the plank
-        event.handled = true;
-        if (event.text) player.sendMessage(String(event.text));
-        if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
-          player.getInventory().adds(WET_FABRIC_SCRAP_ITEM_ID, 1);
-        }
-        setFlag(player, PLANK_FOUND_BIT);
-        if (quest.getStage(player) < STAGE_FABRIC_FOUND) {
-          quest.setStage(player, STAGE_FABRIC_FOUND);
-        }
-        return;
-      case "Z1OThu": // the destroy narrative ends; the scrap is gone
-        event.handled = true;
-        event.end = true;
-        if (held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
-          player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
-        }
-        setFlag(player, FABRIC_DESTROYED_BIT);
-        return;
-      case "I09FpK": // carried the boys back to Auburnvale
-        event.handled = true;
-        if (event.text) player.sendMessage(String(event.text));
-        removeDenNpc(player, "boy");
-        Scenes.fade(player, true);
-        Scenes.later(player, 2, () => {
-          player.moveTo(new Location(AUBURNVALE_LANDING.x, AUBURNVALE_LANDING.y, AUBURNVALE_LANDING.z));
-          if (quest.getStage(player) < STAGE_BOYS_RETURNED) quest.setStage(player, STAGE_BOYS_RETURNED);
-          syncProgressVarbits(player);
-          Scenes.fade(player, false);
-          Scenes.later(player, 2, () => Scenes.closeFade(player));
-        });
-        return;
-      case "atm-AZ": // handed the four longbows to Ariadna
-      case "c3igWy":
-        event.handled = true;
-        // The hand-in action is the durable source of the guard-captain flag.
-        // The transcript condition is not a reliable completion hook in the
-        // shipped dialogue runner, so keep this idempotent and recover old
-        // saves that already show bowsMade=2 but lost the flag.
-        if (quest.getStage(player) < STAGE_TASKS) return;
-        if (bowsMade(player) < 2 && hasFourLongbows(player)) {
-          if (event.text) player.sendMessage(String(event.text));
-          player.getInventory().deleteNumber(WILLOW_LONGBOW_ITEM_ID, LONG_BOW_COST);
-          setBowsMade(player, 2);
-        }
-        if (bowsMade(player) >= 2) {
-          setFlag(player, GUARD_CAPTAIN_BIT);
-          syncProgressVarbits(player);
-          syncTasksDone(player);
-        }
-        return;
-      case "d0esGd": // carried Antos back to Auburnvale
-        event.handled = true;
-        if (event.text) player.sendMessage(String(event.text));
-        removeDenNpc(player, "antos");
-        // The Ariadna continuation in this same transcript completes on stage 22;
-        // write it before the fade so the final captured line can complete once.
-        if (quest.getStage(player) < STAGE_ANTOS_RETURNED) quest.setStage(player, STAGE_ANTOS_RETURNED);
-        Scenes.fade(player, true);
-        Scenes.later(player, 2, () => {
-          player.moveTo(new Location(ARIADNA_LANDING.x, ARIADNA_LANDING.y, ARIADNA_LANDING.z));
-          Scenes.fade(player, false);
-          Scenes.later(player, 2, () => Scenes.closeFade(player));
-        });
-        return;
-      default:
-        return;
-    }
-  }
+  /**
+   * [line start, who it is talked with, what happens]. "before" runs as the line shows, "after"
+   * once the player continues past it. A handler may also set the line's pause.
+   */
+  const LINES = [
+    ["Hmm... Thanks for the help", [MARCUS_NPC_ID], "before", (p) => stageOf(p) >= STAGE.STARTED && setFlag(p, FLAG.CITIZEN)],
+    ["Some local parents I think", [BARTENDER_NPC_ID], "before", (p) => setFlag(p, FLAG.BARKEEP)],
+    ["Thank you, traveller", [SHOPKEEPER_NPC_ID], "before", (p) => setFlag(p, FLAG.SHOPKEEP)],
+    ["Okay... I think I'll leave you to it", [ICTUS_NPC_ID], "before", (p) => {
+      if (stageOf(p) < STAGE.STARTED) return;
+      setFlag(p, FLAG.SILLYMAN);
+      advance(p, STAGE.ASKED_AROUND);
+    }],
+    ["I see. Thanks for the information", [ARIADNA_NPC_ID], "before", (p) => stageOf(p) >= STAGE.STARTED && setFlag(p, FLAG.ARIADNA_MET)],
+    ["Exactly! Now, go", [...PARENT_NPC_IDS], "before", (p) => setFlag(p, FLAG.PARENTS_REFUSED)],
+    ["Thank you.", [...PARENT_NPC_IDS], "before", (p) => {
+      if (stageOf(p) !== STAGE.ASKED_AROUND) return;
+      setFlag(p, FLAG.PARENTS);
+      advance(p, STAGE.HOUSE_SEARCH);
+    }],
+    ["If you're willing to, it would mean", [...PARENT_NPC_IDS], "before", (p) => {
+      if (stageOf(p) === STAGE.FABRIC_FOUND) advance(p, STAGE.MOUNTAINS);
+    }],
+    ["I'm sure it won't be too much to sort", [...PARENT_NPC_IDS, INJURED_BOY_NPC_ID, SHAS_NPC_ID, ETZ_NPC_ID], "before", (p) => {
+      if (stageOf(p) === STAGE.BOYS_RETURNED) advance(p, STAGE.TASKS);
+    }],
+    ["Yes, but do be patient with them", [...PARENT_NPC_IDS], "before", (p) => setFlag(p, FLAG.PREBOYS_CHAT)],
+    ["Four would keep us comfortable", [ARIADNA_NPC_ID], "before", (p) => {
+      if (stageOf(p) === STAGE.TASKS) setBowsMade(p, 1);
+    }],
+    ["Right... Not quite the solution", [ARIADNA_NPC_ID], "before", (p) => {
+      if (stageOf(p) !== STAGE.TASKS) return;
+      setFlag(p, FLAG.POSTBOW_CHAT);
+      syncTasksDone(p);
+    }],
+    ["This isn't good. I need to get back there", [INJURED_BOY_NPC_ID, SHAS_NPC_ID, ETZ_NPC_ID], "before", (p) => {
+      if (stageOf(p) === STAGE.TASKS_DONE) advance(p, STAGE.BOYS_TALKED);
+    }],
+    ["Behind... you...", [DEN_ANTOS_NPC_ID], "after", (p) => startAmbush(p)],
+    ["Thank you. All the best, traveller", [DEN_ANTOS_NPC_ID, ARIADNA_NPC_ID], "after", (p) => {
+      if (stageOf(p) === STAGE.ANTOS_RETURNED) quest.complete(p);
+    }],
+  ];
 
-  /** First-line flags and the rescue conversation's cutscene beats. */
   function handleDialogueLine(event) {
     const { player, npcId } = event;
+    if (!player || !isQuestEvent(event)) return;
     const text = String(event.text ?? "");
-    const started = quest.getStage(player) >= STAGE_STARTED;
-    if (started && npcId === ICTUS_NPC_ID && !hasFlag(player, SILLYMAN_BIT)) {
-      setFlag(player, SILLYMAN_BIT);
-      // Captured: Ictus completes the "ask around" step; the shopkeeper is optional.
-      if (quest.getStage(player) < STAGE_ASKED_AROUND) quest.setStage(player, STAGE_ASKED_AROUND);
-      return;
-    }
-    if (started && npcId === MARCUS_NPC_ID && !hasFlag(player, CITIZEN_BIT)) {
-      setFlag(player, CITIZEN_BIT);
-      return;
-    }
-    if (started && npcId === BARTENDER_NPC_ID && !hasFlag(player, BARKEEP_BIT)) {
-      setFlag(player, BARKEEP_BIT);
-      return;
-    }
-    if (started && npcId === SHOPKEEPER_NPC_ID && !hasFlag(player, SHOPKEEP_BIT)) {
-      setFlag(player, SHOPKEEP_BIT);
-      return;
-    }
-    if (started && npcId === ARIADNA_NPC_ID && !hasFlag(player, ARIADNA_MET_BIT)) {
-      setFlag(player, ARIADNA_MET_BIT);
-      return;
-    }
-    if (
-      BOY_NPC_IDS.has(npcId) &&
-      quest.getStage(player) === STAGE_TASKS_DONE &&
-      !hasFlag(player, PREBOYS_CHAT_BIT)
-    ) {
-      setFlag(player, PREBOYS_CHAT_BIT);
-      quest.setStage(player, STAGE_BOYS_TALKED);
-      return;
-    }
-    if (
-      npcId === ANTOS_NPC_ID &&
-      quest.getStage(player) >= STAGE_BOYS_TALKED &&
-      quest.getStage(player) < STAGE_COMPLETE &&
-      !hasFlag(player, STALKERS_BIT)
-    ) {
-      if (/behind\.\.\. you/i.test(text)) {
-        setFlag(player, STALKERS_BIT);
-        spawnCreatures(player);
+    // The wall's two lines are the player's own, whoever the page is played with.
+    if (text.startsWith("Now then... How do we reinforce you")) {
+      const reinforcing = text.endsWith("trick!");
+      event.before = () => setFlag(player, FLAG.PREWALL_CHAT);
+      if (reinforcing) {
+        event.after = () => {
+          player.performAnimation(new Animation(ANIM_HAMMER));
+          player.getPacketSender().sendSound(SOUND_HAMMER, 1, 0);
+        };
+        event.pauseTicks = HAMMER_TICKS;
       }
       return;
     }
-    if (
-      npcId === ANTOS_NPC_ID &&
-      quest.getStage(player) === STAGE_ANTOS_RETURNED &&
-      /all the best, traveller/i.test(text) &&
-      !quest.isComplete(player)
-    ) {
-      quest.complete(player);
+    if (text === "There we go!") {
+      event.before = () => finishWall(player);
+      return;
+    }
+    // An older dump's "below" jump after this line finds nothing, which ended the hand-in here.
+    if (text === "So you've got the bows. What now?" && hasLostJump(dumped("helping-around-town-talking-to-captain-ariadna"))) {
+      event.after = () => startTranscript(api, player, ARIADNA_NPC_ID, PAGE,
+        "helping-around-town-talking-to-captain-ariadna-talking-to-her-again", from(lineStarting("Well, not a lot really")), event.npc);
+      return;
+    }
+    for (const [start, npcIds, when, run] of LINES) {
+      if (!npcIds.includes(npcId) || !text.startsWith(start)) continue;
+      event[when] = () => run(player);
+      return;
     }
   }
 
-  function handleStartHook({ player, hook }) {
+  function handleStartHook(event) {
+    const { player, hook } = event;
     if (hook !== START_HOOK) return;
-    if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
+    if (stageOf(player) !== STAGE.NOT_STARTED) return;
     if (!meetsRequirements(player)) {
       player.sendMessage("You do not meet all of the requirements to start Shadows of Custodia.");
+      event.end = true;
       return;
     }
-    quest.setStage(player, STAGE_STARTED);
+    advance(player, STAGE.STARTED);
     player.sendMessage(questStartMessage(player, "Shadows of Custodia"));
   }
 
   // ==========================================================================
-  // Object interactions
+  // Boxes, hand-ins and the two walks home
+  // ==========================================================================
+
+  function handleAction(event) {
+    const { player, stepId } = event;
+    if (!player || !stepId || !isQuestEvent(event)) return;
+    switch (stepId) {
+      case "MxRzlX": // the notice board
+        event.box = { items: [SCRIBBLED_NOTE_ITEM_ID, SCRIBBLED_NOTE_ITEM_ID] };
+        return;
+      case "dgJPR9": // the plank is out of reach
+        event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID] };
+        return;
+      case "WaLc74": // "You might be able to reach it with your fishing rod..."
+        setFlag(player, FLAG.PLANK_FOUND);
+        event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID], pauseTicks: CAST_TICKS };
+        event.after = () => {
+          player.sendMessage("You cast out your line...");
+          player.performAnimation(new Animation(ANIM_CAST));
+        };
+        return;
+      case "PBhBEM": // sent as the cast began
+        event.handled = true;
+        return;
+      case "ceSMzY":
+        hookFabric(player, event);
+        return;
+      case "aSvlad": // "You show them the scrap of fabric you found."
+        if (held(player, WET_FABRIC_SCRAP_ITEM_ID)) player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID] };
+        return;
+      case "Z1OThu": // "Regular destroy options are displayed."
+        event.handled = true;
+        // A tick later: the ending conversation closes the chatbox the prompt opens in.
+        Scenes.later(player, 1, () => confirmDestroy(player));
+        return;
+      case "I09FpK": // "You take the two boys back to Auburnvale."
+        event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
+        carryHome(player, BOYS_LANDING, STAGE.BOYS_RETURNED);
+        return;
+      case "d0esGd": // "You take Antos back to Auburnvale."
+        event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
+        carryHome(player, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
+        return;
+      case "atm-AZ":
+      case "c3igWy": // "You give Captain Ariadna four willow longbows."
+        handInLongbows(player, event);
+        return;
+      default:
+        return;
+    }
+  }
+
+  function hookFabric(player, event) {
+    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
+      if (player.getInventory().getFreeSlots() < 1) {
+        player.sendMessage("You need more inventory space.");
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      player.getInventory().adds(WET_FABRIC_SCRAP_ITEM_ID, 1);
+    }
+    advance(player, STAGE.FABRIC_FOUND);
+    player.getPacketSender().sendSound(SOUND_HOOKED, 1, 0);
+    event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID] };
+  }
+
+  function handInLongbows(player, event) {
+    if (bowsMade(player) < 2) {
+      if (stageOf(player) !== STAGE.TASKS || !held(player, WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST)) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      player.getInventory().deleteNumber(WILLOW_LONGBOW_ITEM_ID, LONGBOW_COST);
+      setBowsMade(player, 2);
+    }
+    event.box = { items: [WILLOW_LONGBOW_ITEM_ID, WILLOW_LONGBOW_ITEM_ID] };
+  }
+
+  /** The fade home: moved two ticks after the black screen, as the box gains its continue. */
+  function carryHome(player, landing, stage) {
+    Scenes.controls(player, true);
+    Scenes.fade(player, true);
+    Scenes.later(player, 3, () => {
+      Scenes.end(player, false);
+      player.moveTo(new Location(...landing));
+      advance(player, stage);
+      Scenes.controls(player, true);
+      Scenes.later(player, 1, () => {
+        Scenes.fade(player, false);
+        Scenes.controls(player, false);
+        Scenes.later(player, 2, () => Scenes.closeFade(player));
+      });
+    });
+  }
+
+  // ==========================================================================
+  // Locs
   // ==========================================================================
 
   function interactionAction(event) {
-    const { clickType, definition } = event;
-    return String(definition?.getInteractions?.()?.[clickType - 1] ?? "");
+    return String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "");
+  }
+
+  /** A page of the player's own lines, played as the quest's. */
+  function say(player, variant) {
+    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, variant);
   }
 
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     const action = interactionAction(event);
-    const stage = quest.getStage(player);
+    const stage = stageOf(player);
+    const take = () => { event.handled = true; };
 
-    if (objectId === NOTICE_BOARD_OBJECT_ID) {
-      if (action !== "Check") return;
-      event.handled = true;
-      startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-reading-the-noticeboard");
-      return;
-    }
-    if (objectId === PLANK_OBJECT_ID) {
-      if (action !== "Inspect") return;
-      event.handled = true;
-      startTranscript(
-        api,
-        player,
-        AEMILIA_NPC_ID,
-        PAGE,
-        stage >= STAGE_FABRIC_FOUND
-          ? "parents-anguish-finding-the-fabric-reinspecting-the-plank"
-          : "parents-anguish-finding-the-fabric-inspecting-the-plank"
-      );
-      return;
-    }
-    if (PUDDLE_OBJECT_IDS.has(objectId)) {
-      if (action !== "Inspect") return;
-      event.handled = true;
-      startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-inspecting-a-puddle");
-      if (stage < STAGE_PUDDLE_INSPECTED) quest.setStage(player, STAGE_PUDDLE_INSPECTED);
-      return;
-    }
-    if (WALL_OBJECT_IDS.has(objectId)) {
-      if (action === "Inspect") {
-        event.handled = true;
-        startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-inspecting-the-wall");
-        if (stage < STAGE_WALL_INSPECTED) quest.setStage(player, STAGE_WALL_INSPECTED);
-        return;
-      }
-      if (action === "Reinforce") {
-        event.handled = true;
-        // Quest Helper only exposes Reinforce once the boys are home (stage 15).
-        if (stage < STAGE_TASKS) {
-          startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-inspecting-the-wall");
-          if (stage < STAGE_WALL_INSPECTED) quest.setStage(player, STAGE_WALL_INSPECTED);
-          return;
-        }
-        reinforceWall(player);
-        return;
-      }
-      return;
-    }
-    if (objectId === CAVE_ENTER_OBJECT_ID) {
-      if (action !== "Enter") return;
-      event.handled = true;
-      enterDen(player, stage);
-      return;
-    }
-    if (objectId === CAVE_EXIT_OBJECT_ID) {
-      if (action !== "Exit") return;
-      event.handled = true;
-      player.moveTo(new Location(CAVE_MOUTH.x, CAVE_MOUTH.y, CAVE_MOUTH.z));
-      return;
+    if (objectId === NOTICE_BOARD_OBJECT_ID && action === "Check") {
+      take();
+      say(player, "parents-anguish-reading-the-noticeboard");
+    } else if (objectId === PLANK_OBJECT_ID && action === "Inspect") {
+      take();
+      if (stage >= STAGE.FABRIC_FOUND) say(player, "parents-anguish-finding-the-fabric-reinspecting-the-plank");
+      else if (holdsRod(player)) castAtPlank(player);
+      else say(player, "parents-anguish-finding-the-fabric-inspecting-the-plank");
+    } else if (PUDDLE_OBJECT_IDS.has(objectId) && action === "Inspect") {
+      take();
+      say(player, "parents-anguish-finding-the-fabric-inspecting-a-puddle");
+      if (stage >= STAGE.WALL_INSPECTED) advance(player, STAGE.PUDDLE_INSPECTED);
+    } else if (WALL_OBJECT_IDS.has(objectId) && action === "Inspect") {
+      take();
+      say(player, "parents-anguish-finding-the-fabric-inspecting-the-wall");
+      if (stage >= STAGE.HOUSE_SEARCH) advance(player, STAGE.WALL_INSPECTED);
+    } else if (WALL_OBJECT_IDS.has(objectId) && action === "Reinforce") {
+      take();
+      reinforceWall(player);
+    } else if (objectId === CAVE_ENTER_OBJECT_ID && action === "Enter") {
+      take();
+      enterDen(player);
+    } else if (objectId === CAVE_EXIT_OBJECT_ID && action === "Exit") {
+      take();
+      Scenes.end(player, false);
+      player.moveTo(new Location(...CAVE_MOUTH));
     }
   }
 
-  function reinforceWall(player) {
-    const hasLogs = held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
-    const hasHammer = held(player, HAMMER_ITEM_ID, 1);
-    if (!hasLogs || !hasHammer) {
-      startTranscript(
-        api,
-        player,
-        AEMILIA_NPC_ID,
-        PAGE,
-        hasLogs
-          ? "helping-around-town-reinforcing-the-wall-without-a-hammer-even-with-logs"
-          : "helping-around-town-reinforcing-the-wall-without-enough-logs"
-      );
+  function castAtPlank(player) {
+    if (!held(player, WET_FABRIC_SCRAP_ITEM_ID) && player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage("You need more inventory space.");
       return;
     }
-    player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
-    setFlag(player, WALL_REPAIR_BIT);
-    syncProgressVarbits(player);
-    syncTasksDone(player);
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "helping-around-town-reinforcing-the-wall");
+    say(player, "parents-anguish-finding-the-fabric-using-a-fishing-rod-on-the-plank");
   }
 
-  /** Fishing rod onto the plank hooks the wet fabric scrap. */
+  /** A fishing rod used on the plank does what Inspect does with one carried. */
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
     if (objectId !== PLANK_OBJECT_ID || !FISHING_ROD_ITEM_IDS.has(itemId)) return;
     event.handled = true;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_WALL_INSPECTED) return;
-    if (stage >= STAGE_FABRIC_FOUND) {
-      startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-reinspecting-the-plank");
-      return;
-    }
-    if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You need more inventory space.");
-      return;
-    }
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-using-a-fishing-rod-on-the-plank");
+    const stage = stageOf(player);
+    if (stage < STAGE.WALL_INSPECTED) return;
+    if (stage >= STAGE.FABRIC_FOUND) say(player, "parents-anguish-finding-the-fabric-reinspecting-the-plank");
+    else castAtPlank(player);
   }
 
-  /**
-   * The scrap's Destroy option routes through the shared drop policy. Playing the
-   * destroy variant replaces the DestroyItem confirmation (it runs first); the
-   * scrape is removed by the variant's own action step instead.
-   */
-  function handleItemDropPolicy(event) {
-    const { player, itemId } = event;
-    if (itemId !== WET_FABRIC_SCRAP_ITEM_ID) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_FABRIC_FOUND || stage >= STAGE_COMPLETE) return;
-    if (hasFlag(player, FABRIC_DESTROYED_BIT)) return;
-    if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) return;
-    event.handled = true;
-    event.dropToGround = false;
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap");
+  function reinforceWall(player) {
+    if (stageOf(player) < STAGE.TASKS || hasFlag(player, FLAG.WALL_REPAIR)) return;
+    const logs = held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
+    if (logs && held(player, HAMMER_ITEM_ID)) say(player, "helping-around-town-reinforcing-the-wall");
+    else if (logs) say(player, "helping-around-town-reinforcing-the-wall-without-a-hammer-even-with-logs");
+    else say(player, "helping-around-town-reinforcing-the-wall-without-enough-logs");
+  }
+
+  function finishWall(player) {
+    if (stageOf(player) < STAGE.TASKS || hasFlag(player, FLAG.WALL_REPAIR)) return;
+    if (!held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST) || !held(player, HAMMER_ITEM_ID)) return;
+    player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
+    setFlag(player, FLAG.WALL_REPAIR);
+    syncTasksDone(player);
+  }
+
+  /** The parents stop the player at the ladder until the boys are fit to be spoken to. */
+  function claimHouseLadder(request) {
+    if (request.objectId !== HOUSE_LADDER_OBJECT_ID) return;
+    const { player } = request;
+    const stage = stageOf(player);
+    if (stage === STAGE.BOYS_RETURNED || stage === STAGE.TASKS) {
+      request.handled = true;
+      say(player, "helping-around-town-attempting-to-climb-the-ladder");
+    } else if (stage === STAGE.TASKS_DONE && !hasFlag(player, FLAG.PREBOYS_CHAT)) {
+      request.handled = true;
+      say(player, "helping-around-town-talking-to-aemilia-or-francis");
+    }
   }
 
   // ==========================================================================
-  // Antos, the strange creatures and the den spawns
+  // The wet fabric scrap
   // ==========================================================================
 
-  function handleAntosTalk(event) {
-    const { player, npcId } = event;
-    if (npcId !== ANTOS_NPC_ID) return false;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_BOYS_TALKED || quest.isComplete(player)) return false;
-    if (hasFlag(player, CREATURES_SLAIN_BIT)) {
-      startTranscript(api, player, ANTOS_NPC_ID, PAGE, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures");
-      return true;
-    }
-    startTranscript(api, player, ANTOS_NPC_ID, PAGE, "rescuing-antos-talking-to-antos");
+  function inspectScrap({ player }) {
+    say(player, "parents-anguish-finding-the-fabric-inspecting-the-wet-fabric-scrap");
     return true;
   }
 
-  function spawnCreatures(player) {
-    if (creatureSpawns.has(player)) return;
-    const list = new Set();
-    creatureSpawns.set(player, list);
-    for (const tile of CREATURE_TILES) {
-      const npc = api.spawnNpc({
-        id: STRANGE_CREATURE_NPC_ID,
-        x: tile.x,
-        y: tile.y,
-        z: 0,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) {
-        attachToDenScene(player, npc);
-        list.add(npc);
-        creatureOwners.set(npc, player);
-      }
-    }
+  function destroyScrap({ player }) {
+    say(player, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap");
+    return true;
   }
 
-  function handleNpcDeath(event) {
-    const owner = creatureOwners.get(event.npc);
-    if (!owner) return;
-    creatureOwners.delete(event.npc);
-    const list = creatureSpawns.get(owner);
-    if (list) list.delete(event.npc);
-    if (!list || list.size > 0) return;
-    creatureSpawns.delete(owner);
-    setFlag(owner, CREATURES_SLAIN_BIT);
-    if (quest.getStage(owner) < STAGE_CREATURES) quest.setStage(owner, STAGE_CREATURES);
+  function confirmDestroy(player) {
+    const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === WET_FABRIC_SCRAP_ITEM_ID);
+    if (slot < 0) return;
+    api.emitCustomEvent("destroy-item:confirm", {
+      player,
+      item: player.getInventory().getItems()[slot],
+      slot,
+      question: "Are you sure you want to destroy this item?",
+      note: "You will not be able to reobtain it.",
+      confirm: () => {
+        player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        player.getPacketSender().sendSound(SOUND_DESTROY, 100, 0);
+        setFlag(player, FLAG.FABRIC_DESTROYED);
+      },
+    });
   }
 
-  /** Owner-only den actors must join the private scene area or they are hidden. */
-  function attachToDenScene(player, npc) {
-    const scene = Scenes.get(player);
-    if (npc && scene?.area) scene.area.add(npc);
-    return npc;
-  }
+  // ==========================================================================
+  // The Stalker Den
+  // ==========================================================================
 
-  /** Wait for the private area's queued NPC removal, then spawn world den actors once. */
-  function resyncDenAfterScene(player, attempts = 6) {
-    if (!player?.isRegistered?.()) return;
-    const tracked = denNpcs.get(player);
-    const pending = tracked && [tracked.boy, tracked.antos].some(npc => npc?.isRegistered?.());
-    if (pending && attempts > 0) {
-      Scenes.later(player, 1, () => resyncDenAfterScene(player, attempts - 1));
+  function enterDen(player) {
+    const stage = stageOf(player);
+    const boysVisit = stage >= STAGE.MOUNTAINS && stage < STAGE.BOYS_RETURNED;
+    const antosVisit = stage >= STAGE.BOYS_TALKED && stage < STAGE.ANTOS_RETURNED;
+    if (!boysVisit && !antosVisit && !quest.isComplete(player)) {
+      player.sendMessage("You need to complete Shadows of Custodia to enter the Stalker Den.");
       return;
     }
-    denNpcs.delete(player);
-    syncDenNpcs(player);
-  }
-
-  function syncDenNpcs(player) {
-    const stage = quest.getStage(player);
-    const tracked = denNpcs.get(player) ?? { boy: null, antos: null };
-    denNpcs.set(player, tracked);
-
-    const wantBoy = stage >= STAGE_MOUNTAINS && stage < STAGE_BOYS_RETURNED;
-    if (wantBoy && (!tracked.boy || tracked.boy.isRegistered?.() === false)) {
-      tracked.boy = attachToDenScene(player, api.spawnNpc({
-        id: INJURED_BOY_NPC_ID,
-        x: INJURED_BOY_TILE.x,
-        y: INJURED_BOY_TILE.y,
-        z: INJURED_BOY_TILE.z,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      }));
-    } else if (!wantBoy && tracked.boy) {
-      api.removeNpc(tracked.boy);
-      tracked.boy = null;
-    }
-
-    const wantAntos = stage >= STAGE_BOYS_TALKED && !quest.isComplete(player);
-    if (wantAntos && (!tracked.antos || tracked.antos.isRegistered?.() === false)) {
-      tracked.antos = attachToDenScene(player, api.spawnNpc({
-        id: ANTOS_NPC_ID,
-        x: ANTOS_TILE.x,
-        y: ANTOS_TILE.y,
-        z: ANTOS_TILE.z,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      }));
-    } else if (!wantAntos && tracked.antos) {
-      api.removeNpc(tracked.antos);
-      tracked.antos = null;
-    }
-
-    // A relog mid-fight leaves no creatures in the world; bring them back.
-    if (
-      stage >= STAGE_BOYS_TALKED &&
-      !quest.isComplete(player) &&
-      hasFlag(player, STALKERS_BIT) &&
-      !hasFlag(player, CREATURES_SLAIN_BIT) &&
-      !creatureSpawns.has(player)
-    ) {
-      spawnCreatures(player);
-    }
-  }
-
-  function removeDenNpc(player, key) {
-    const tracked = denNpcs.get(player);
-    if (!tracked || !tracked[key]) return;
-    api.removeNpc(tracked[key]);
-    tracked[key] = null;
-  }
-
-  function clearPlayerSpawns(player) {
-    removeDenNpc(player, "boy");
-    removeDenNpc(player, "antos");
-    denNpcs.delete(player);
-    const creatures = creatureSpawns.get(player);
-    if (creatures) {
-      for (const npc of creatures) {
-        creatureOwners.delete(npc);
-        api.removeNpc(npc);
-      }
-      creatureSpawns.delete(player);
-    }
-  }
-
-  // ==========================================================================
-  // Zones, login and the rod spawn
-  // ==========================================================================
-
-  function enterDen(player, stage) {
-    Scenes.controls(player, true, true);
-    Scenes.fade(player, true);
-    Scenes.later(player, 2, () => {
-      if (!Scenes.get(player)) {
-        const scene = Scenes.open(player, "custodia-den", [[1216, 1343, 9728, 9855, 0]]);
-        for (const [id, x, y, face] of [
-          [57645, 1286, 9744, 3], [57645, 1289, 9744, 0], [57642, 1288, 9745, 3],
-          [11426, 1299, 9744, 0], [11426, 1301, 9745, 3], [57643, 1299, 9746, 1],
-          [57642, 1301, 9744, 1], [11426, 1287, 9743, 1], [11426, 1285, 9742, 0],
-          [57643, 1287, 9742, 2],
-        ]) Scenes.loc(scene, { id, x, y, z: 0, face });
-      }
-      player.moveTo(new Location(DEN_LANDING.x, DEN_LANDING.y, DEN_LANDING.z));
-      if (stage >= STAGE_MOUNTAINS && stage < STAGE_DEN) quest.setStage(player, STAGE_DEN);
-      Scenes.fade(player, false);
+    if (entering.has(player)) return;
+    entering.add(player);
+    // Live starts the crawl a tick after the player arrives at the cave mouth.
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 1, () => {
+      player.performAnimation(new Animation(ANIM_CRAWL));
+      player.getPacketSender().sendSound(SOUND_CLIMBING, 3, 4);
+      Scenes.fade(player, true);
+      Scenes.later(player, 1, () => Scenes.controls(player, true));
       Scenes.later(player, 2, () => {
-        Scenes.closeFade(player);
-        // The captured den transition ends with the fade-in. Keeping this private
-        // scene alive blocked the normal path and hid owner-only den NPCs.
-        Scenes.end(player, false);
-        Scenes.later(player, 1, () => resyncDenAfterScene(player));
+        player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        if (boysVisit || antosVisit) openDen(player, antosVisit);
+        else player.moveTo(new Location(...DEN_LANDING));
+        if (boysVisit) advance(player, STAGE.DEN);
+        Scenes.later(player, boysVisit || antosVisit ? 2 : 1, () => {
+          entering.delete(player);
+          Scenes.fade(player, false);
+          Scenes.controls(player, false);
+          Scenes.later(player, 2, () => Scenes.closeFade(player));
+        });
       });
     });
   }
 
-  function handleDenZoneEnter({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_MOUNTAINS && stage < STAGE_DEN) quest.setStage(player, STAGE_DEN);
-    syncDenNpcs(player);
+  function openDen(player, antosVisit) {
+    const scene = Scenes.open(player, "custodia-den", DEN_BOUNDS, {
+      multi: true,
+      musicTrack: antosVisit ? MUSIC_STALKERS : MUSIC_CUSTODIA_MOUNTAINS,
+      canTeleport: () => null,
+      npcAggression: () => null,
+    }, { instance: DEN_INSTANCE, at: DEN_LANDING, exit: CAVE_MOUTH });
+    for (const [id, x, y, rotation] of antosVisit ? ANTOS_VISIT_ROCKS : BOYS_VISIT_ROCKS) {
+      Scenes.loc(scene, { id, x, y, z: 0, face: rotation });
+    }
+    for (const [id, tile, faced] of antosVisit ? [ANTOS_IN_DEN] : BOYS_IN_DEN) Scenes.actor(scene, id, tile, faced);
+    Scenes.controls(player, true);
   }
 
-  function handleUpstairsZoneEnter({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
-    const stage = quest.getStage(player);
-    if (stage !== STAGE_BOYS_RETURNED && stage !== STAGE_TASKS) return;
-    player.moveTo(new Location(LADDER_LANDING.x, LADDER_LANDING.y, LADDER_LANDING.z));
-    startTranscript(api, player, AEMILIA_NPC_ID, PAGE, "helping-around-town-attempting-to-climb-the-ladder");
+  function handleAntosTalk(event) {
+    const { player, npc, npcId } = event;
+    if (npcId !== DEN_ANTOS_NPC_ID) return false;
+    const stage = stageOf(player);
+    if (stage < STAGE.BOYS_TALKED || stage >= STAGE.ANTOS_RETURNED) return false;
+    if (hasFlag(player, FLAG.CREATURES_SLAIN)) {
+      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos-after-killing-the-strange-creatures", undefined, npc);
+    } else if (!ambushes.has(player)) {
+      startTranscript(api, player, npcId, PAGE, "rescuing-antos-talking-to-antos", undefined, npc);
+    }
+    return true;
   }
 
-  function ensureRodSpawn(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_MOUNTAINS) return;
-    const manager = api.getItemOnGroundManager?.();
-    if (!manager?.registerLocation || !manager?.getGroundItem) return;
-    const position = new Location(ROD_SPAWN_TILE.x, ROD_SPAWN_TILE.y, ROD_SPAWN_TILE.z);
-    if (manager.getGroundItem(player.getUsername(), FISHING_ROD_ITEM_ID, position, null)) return;
-    manager.registerLocation(player, new Item(FISHING_ROD_ITEM_ID, 1), position);
+  function startAmbush(player) {
+    const scene = Scenes.get(player);
+    if (!scene || ambushes.has(player) || hasFlag(player, FLAG.CREATURES_SLAIN)) return;
+    setFlag(player, FLAG.STALKERS);
+    const npcs = new Set();
+    ambushes.set(player, { npcs });
+    for (const [tile, faced] of CREATURES) {
+      const npc = Scenes.actor(scene, STRANGE_CREATURE_NPC_ID, tile, faced);
+      if (!npc) continue;
+      npcs.add(npc);
+      creatureOwners.set(npc, player);
+      npc.getCombat?.().attack(player);
+    }
+  }
+
+  function clearAmbush(player) {
+    const ambush = ambushes.get(player);
+    if (!ambush) return;
+    for (const npc of ambush.npcs) creatureOwners.delete(npc);
+    ambushes.delete(player);
+  }
+
+  function handleNpcDeath(event) {
+    const player = creatureOwners.get(event.npc);
+    if (!player) return;
+    creatureOwners.delete(event.npc);
+    const ambush = ambushes.get(player);
+    if (!ambush) return;
+    ambush.npcs.delete(event.npc);
+    if (ambush.npcs.size > 0) return;
+    ambushes.delete(player);
+    Scenes.later(player, 2, () => {
+      setFlag(player, FLAG.CREATURES_SLAIN);
+      if (stageOf(player) === STAGE.BOYS_TALKED) advance(player, STAGE.CREATURES);
+    });
+  }
+
+  // ==========================================================================
+  // Login, journal and rewards
+  // ==========================================================================
+
+  /** Saves from before the longbow talk had its own bit. */
+  function migrateFlags(player) {
+    if (bowsMade(player) >= 2 && hasFlag(player, FLAG.LEGACY_GUARD_CAPTAIN)) {
+      player.setAttribute(FLAGS_ATTRIBUTE, flags(player) | FLAG.POSTBOW_CHAT);
+    }
   }
 
   function handleLogin({ player }) {
     if (!player || player.isPlayerBot?.() === true) return;
+    migrateFlags(player);
     syncProgressVarbits(player);
-    ensureRodSpawn(player);
-    const location = player.getLocation();
-    if (
-      location.getZ() === 0 &&
-      location.getX() >= DEN_ZONE.minX &&
-      location.getX() <= DEN_ZONE.maxX &&
-      location.getY() >= DEN_ZONE.minY &&
-      location.getY() <= DEN_ZONE.maxY
-    ) {
-      syncDenNpcs(player);
-    }
+    syncTasksDone(player);
     refreshQuestList(player);
   }
 
@@ -995,12 +915,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     Scenes.end(player, true);
-    clearPlayerSpawns(player);
   }
-
-  // ==========================================================================
-  // Journal and rewards
-  // ==========================================================================
 
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
@@ -1012,83 +927,46 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       "<str>I reinforced the wall of their house, armed the guard with longbows and</str>",
       "<str>rescued Antos from the strange creatures in the Stalker Den.</str>",
     ];
-    if (stage >= STAGE_COMPLETE) {
-      return [...history, "", "<col=ff0000>QUEST COMPLETE!</col>"];
+    const upTo = (count, ...lines) => [...history.slice(0, count), "", ...lines];
+    if (stage >= STAGE.COMPLETE) return upTo(6, "<col=ff0000>QUEST COMPLETE!</col>");
+    if (stage >= STAGE.ANTOS_RETURNED) return upTo(6, "I should speak to <col=800000>Captain Ariadna</col>.");
+    if (stage >= STAGE.CREATURES) return upTo(5, "I should speak to <col=800000>Antos</col> again now the creatures are dead.");
+    if (stage >= STAGE.BOYS_TALKED) {
+      return upTo(5, "The boys told me that <col=800000>Antos</col> is still in the cave.", "I should go back and rescue him.");
     }
-    if (stage >= STAGE_ANTOS_RETURNED) {
-      return [...history, "", "I brought Antos back to Auburnvale."];
+    if (stage >= STAGE.TASKS_DONE) {
+      return upTo(4, "Both tasks are done. <col=800000>Etz</col> and <col=800000>Shas</col> are upstairs", "in their parents' house.");
     }
-    if (stage >= STAGE_CREATURES) {
-      return [...history, "", "I should speak to <col=800000>Antos</col> again now the creatures are dead."];
+    if (stage >= STAGE.TASKS) {
+      let bows = "I should speak to <col=800000>Captain Ariadna</col> by the town gates.";
+      if (bowsMade(player) >= 2) bows = "<str>I gave Captain Ariadna the four willow longbows.</str>";
+      else if (bowsMade(player) === 1) bows = "I should bring Captain Ariadna four willow longbows.";
+      return upTo(4, hasFlag(player, FLAG.WALL_REPAIR)
+        ? "<str>I have reinforced the scratched wall of the boys' house.</str>"
+        : "I need to reinforce the scratched wall with four maple logs and a hammer.", bows);
     }
-    if (stage >= STAGE_BOYS_TALKED) {
-      return [
-        ...history,
-        "",
-        "The boys told me that <col=800000>Antos</col> is still in the cave.",
-        "I should rescue him from the strange creatures.",
-      ];
+    if (stage >= STAGE.BOYS_RETURNED) return upTo(4, "I should speak to the boys' parents.");
+    if (stage >= STAGE.DEN) return upTo(2, "I found the boys in a cave in the Custodia Pass.");
+    if (stage >= STAGE.MOUNTAINS) return upTo(2, "The puddle trail leads towards the mountains in the Custodia Pass.");
+    if (stage >= STAGE.FABRIC_FOUND) {
+      return upTo(2, "I should tell <col=800000>Aemilia</col> and <col=800000>Francis</col> about the fabric I found.");
     }
-    if (stage >= STAGE_TASKS_DONE) {
-      return [
-        ...history,
-        "",
-        "Both tasks are done, so Etz and Shas should be well enough to talk.",
-        "They are upstairs in their parents' house.",
-      ];
+    if (stage >= STAGE.PUDDLE_INSPECTED) return upTo(2, "I should follow the puddles from the missing boys' house.");
+    if (stage >= STAGE.WALL_INSPECTED) return upTo(2, "The scratches on the wall lead away in a trail of strange puddles.");
+    if (stage >= STAGE.HOUSE_SEARCH) return upTo(2, "Their parents let me search the house; I should look at the wall outside.");
+    if (stage >= STAGE.ASKED_AROUND) {
+      return upTo(2, "I should speak to <col=800000>Aemilia</col> and <col=800000>Francis</col>, the missing boys' parents.");
     }
-    if (stage >= STAGE_TASKS) {
-      const lines = [...history, ""];
-      lines.push(
-        hasFlag(player, WALL_REPAIR_BIT)
-          ? "<str>I have reinforced the scratched wall of the boys' house.</str>"
-          : "I need to reinforce the scratched wall with four maple logs and a hammer."
-      );
-      if (bowsMade(player) >= 2) {
-        lines.push("<str>I gave Captain Ariadna the four willow longbows.</str>");
-      } else if (bowsMade(player) >= 1) {
-        lines.push("I should bring Captain Ariadna four willow longbows.");
-      } else {
-        lines.push("I should speak to <col=800000>Captain Ariadna</col> by the town gates.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_BOYS_RETURNED) {
-      return [
-        ...history,
-        "",
-        "The boys need rest before I can ask them what happened.",
-        "Their parents asked me to reinforce the wall and tell Captain Ariadna.",
-      ];
-    }
-    if (stage >= STAGE_DEN) {
-      return [...history, "", "I found the boys in a cave in the Custodia Pass."];
-    }
-    if (stage >= STAGE_MOUNTAINS) {
-      return [...history, "", "The puddle trail leads towards the mountains in the Custodia Pass."];
-    }
-    if (stage >= STAGE_FABRIC_FOUND) {
-      return [...history, "", "I should show the wet fabric scrap to <col=800000>Aemilia</col> and <col=800000>Francis</col>."];
-    }
-    if (stage >= STAGE_PUDDLE_INSPECTED) {
-      return [...history, "", "I followed the puddles to the river; something is caught on a plank."];
-    }
-    if (stage >= STAGE_WALL_INSPECTED) {
-      return [...history, "", "The scratches on the wall lead away in a trail of strange puddles."];
-    }
-    if (stage >= STAGE_HOUSE_SEARCH) {
-      return [...history, "", "Their parents let me search the house; I should look at the wall outside."];
-    }
-    if (stage >= STAGE_ASKED_AROUND) {
-      return [...history, "", "I should speak to <col=800000>Aemilia</col> and <col=800000>Francis</col>, the missing boys' parents."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [...history, "", "I should ask the townsfolk what they know about the disappearances."];
-    }
+    if (stage >= STAGE.STARTED) return upTo(2, "I should ask the townsfolk what they know about the disappearances.");
     return [
       "I can start this quest by reading the <col=800000>Notice Board</col>",
       "in the Auburn Pub in Auburnvale.",
     ];
+  }
+
+  /** The Wiki's rod spawn, which the ground spawn import leaves to this plugin. */
+  function rodSpawn() {
+    return [{ id: FISHING_ROD_ITEM_ID, location: { ...ROD_SPAWN_TILE }, amt: 1, respawn: 100 }];
   }
 
   function grantReward(player) {
@@ -1103,16 +981,16 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   // Registration
   // ==========================================================================
 
-  api.persistAttribute(FLAGS_ATTRIBUTE);
-  api.persistAttribute(BOWS_ATTRIBUTE);
+  api.persistAttribute(FLAGS_ATTRIBUTE, 0);
+  api.persistAttribute(BOWS_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "shadows_of_custodia",
     name: "Shadows of Custodia",
     varpId: VARP_SHADOWS_OF_CUSTODIA,
-    varbitId: STAGE_VARBIT,
-    startedValue: STAGE_STARTED,
-    completionValue: STAGE_COMPLETE,
+    varbitId: VARBIT.STAGE,
+    startedValue: STAGE.STARTED,
+    completionValue: STAGE.COMPLETE,
     questPoints: 2,
     completionJingleId: 153,
     scrollItemId: ItemIdentifiers.ANTLER_GUARD, // 31081, the completed-scroll icon (capture 4190)
@@ -1128,19 +1006,22 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     onReward: grantReward,
   });
 
+  api.registerDefinitionSource("ground_items", { name: "shadows-of-custodia", load: rodSpawn });
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onNpcInteraction("Aemilia", { "Talk-to": handleResumedTalk });
+  api.onNpcInteraction("Francis", { "Talk-to": handleResumedTalk });
+  api.onNpcInteraction("Captain Ariadna", { "Talk-to": handleResumedTalk });
   api.onNpcInteraction("Antos", { "Talk-to": handleAntosTalk });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject);
-  api.onItemDropPolicy(handleItemDropPolicy);
+  api.onItemAction("Wet fabric scrap", { Inspect: inspectScrap, Destroy: destroyScrap });
+  api.onCustomEvent("ladders:climb", claimHouseLadder);
   api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(DEN_ZONE, handleDenZoneEnter);
-  api.onZoneEnter(UPSTAIRS_ZONE, handleUpstairsZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogout(handleLogout);

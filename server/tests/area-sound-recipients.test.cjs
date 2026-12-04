@@ -117,3 +117,109 @@ for (const [name, weaponId, soundId] of [
     for (const a of actors) assert.deepEqual(sounds(a), [expected], 'explicit source-less global policy is unchanged');
   });
 }
+
+// #3241: who hears a player's swing, shot or cast. Live, on an npc, is the attacker's private synth and
+// nothing for anyone else; on a player it is one area sound (range 10) at the attacker's tile, for the
+// attacker too. Real Players, MeleeCombatMethod, RangedCombatMethod and MagicCombatMethod.
+const { MeleeCombatMethod } = require('../dist/game/content/combat/method/impl/MeleeCombatMethod');
+const { RangedCombatMethod } = require('../dist/game/content/combat/method/impl/RangedCombatMethod');
+const { MagicCombatMethod } = require('../dist/game/content/combat/method/impl/MagicCombatMethod');
+const { WeaponInterfaces } = require('../dist/game/content/combat/WeaponInterfaces');
+const { RangedWeapon, Ammunition } = require('../dist/game/content/combat/ranged/RangedData');
+const core = PluginManager.getCoreApi();
+
+let swingIndex = 1500;
+function swingActors(t) {
+  const SOUND_OPCODES = [encodeSound(1)[0], encodeSound(1, { x: 1, y: 1, level: 0, radius: 1 })[0]];
+  const actors = [3200, 3201, 3205, 3230].map((x) => {
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const session = new PlayerSession(channel), p = new Player(session), frames = [];
+    p.setIndex(swingIndex++); p.setUsername('swing' + p.getIndex()); p.setLocation(new Location(x, 3200, 0)); p.setRegistered(true);
+    session.sendClientPacket = (frame) => { frames.push(frame); return true; };
+    t.after(() => { p.setRegistered(false); TaskManager.cancelTasks(p); });
+    t.mock.method(p, 'sendMessage', () => {});
+    return { p, sounds: () => frames.filter((frame) => SOUND_OPCODES.includes(frame[0])), clear: () => { frames.length = 0; } };
+  });
+  t.mock.method(World, 'getPlayers', () => actors.map((a) => a.p));
+  const [attacker, target, bystander, far] = actors;
+  return { actors, attacker, target, bystander, far, clear: () => actors.forEach((a) => a.clear()) };
+}
+
+const synth = (id) => encodeSound(id, { loops: 1, delay: 0 });
+const atAttacker = (id) => encodeSound(id, { x: 3200, y: 3200, level: 0, loops: 1, delay: 0, radius: 10, attenuation: 0 });
+
+function assertPrivate({ attacker, target, bystander, far }, id, message) {
+  assert.deepEqual(attacker.sounds(), [synth(id)], `${message}: the attacker's own synth`);
+  for (const a of [target, bystander, far]) assert.deepEqual(a.sounds(), [], `${message}: nobody else`);
+}
+
+function assertArea({ attacker, target, bystander, far }, id, message) {
+  for (const a of [attacker, target, bystander]) assert.deepEqual(a.sounds(), [atAttacker(id)], `${message}: one area sound, no synth`);
+  assert.deepEqual(far.sounds(), [], `${message}: out of range`);
+}
+
+function wield(player, weaponInterface, weaponId) {
+  player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(weaponId, 1));
+  player.setWeapon(weaponInterface);
+}
+
+test('a melee swing is heard by the attacker alone on an npc, and by everyone nearby on a player', (t) => {
+  const fight = swingActors(t), { attacker, target } = fight;
+  const npc = new core.NPC(core.NpcIdentifiers.MAN, new Location(3201, 3200));
+  wield(attacker.p, WeaponInterfaces.WHIP, ItemIdentifiers.ABYSSAL_WHIP);
+  const method = new MeleeCombatMethod();
+  fight.clear();
+  method.start(attacker.p, npc);
+  assertPrivate(fight, 2720, 'whip on an npc');
+  fight.clear();
+  method.start(attacker.p, target.p);
+  assertArea(fight, 2720, 'whip on a player');
+  fight.clear();
+  attacker.p.setSpecialActivated(true);
+  method.start(attacker.p, target.p);
+  assertPrivate(fight, 2720, 'a special keeps its own delivery');
+});
+
+test('a bow shot on a player is heard nearby, while a dark bow stays the archer\'s own', (t) => {
+  const fight = swingActors(t), { attacker, target } = fight;
+  const method = new RangedCombatMethod();
+  const shoot = (weaponInterface, weaponId, rangedWeapon) => {
+    wield(attacker.p, weaponInterface, weaponId);
+    attacker.p.getCombat().setRangedWeapon(rangedWeapon);
+    attacker.p.getCombat().setAmmunition(Ammunition.BRONZE_ARROW);
+    fight.clear();
+    method.start(attacker.p, target.p);
+  };
+  shoot(WeaponInterfaces.SHORTBOW, ItemIdentifiers.SHORTBOW, RangedWeapon.SHORTBOW);
+  assertArea(fight, Sound.SHOOT_ARROW.getId(), 'shortbow on a player');
+  shoot(WeaponInterfaces.DARK_BOW, ItemIdentifiers.DARK_BOW, RangedWeapon.DARK_BOW);
+  assertPrivate(fight, Sound.DARK_BOW_FIRE.getId(), 'dark bow with one arrow on a player');
+  attacker.p.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(ItemIdentifiers.BRONZE_ARROW, 50));
+  shoot(WeaponInterfaces.DARK_BOW, ItemIdentifiers.DARK_BOW, RangedWeapon.DARK_BOW);
+  assertPrivate(fight, Sound.SHOOT_BOW_QUIET.getId(), 'dark bow with two arrows on a player');
+});
+
+test('an ancient cast uses its element\'s sound, private on an npc and an area sound on a player', (t) => {
+  for (const [element, soundId] of [['ICE', 171], ['BLOOD', 106], ['SMOKE', 183], ['SHADOW', 178]]) {
+    for (const tier of ['RUSH', 'BURST', 'BLITZ', 'BARRAGE']) {
+      const spell = core.CombatSpells[`${element}_${tier}`];
+      assert.equal(MagicCombatMethod.castSoundFor(spell).getId(), soundId, `${element}_${tier}`);
+    }
+  }
+  const fight = swingActors(t), { attacker, target, bystander, far } = fight;
+  const npc = new core.NPC(core.NpcIdentifiers.MAN, new Location(3201, 3200));
+  const method = new MagicCombatMethod();
+  const cast = (caster, victim) => {
+    t.mock.method(caster.getCombat(), 'getSelectedSpell', () => core.CombatSpells.ICE_BLITZ);
+    fight.clear();
+    method.start(caster, victim);
+  };
+  cast(attacker.p, npc);
+  assertPrivate(fight, 171, 'Ice Blitz on an npc');
+  cast(attacker.p, target.p);
+  assertArea(fight, 171, 'Ice Blitz on a player');
+  const wizard = new core.NPC(core.NpcIdentifiers.MAN, new Location(3200, 3200));
+  cast(wizard, target.p);
+  for (const a of [attacker, target, bystander]) assert.deepEqual(a.sounds(), [atAttacker(171)], 'an npc\'s cast is an area sound');
+  assert.deepEqual(far.sounds(), []);
+});

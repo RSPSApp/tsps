@@ -2,7 +2,9 @@ import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
 import { hintArrow } from "../../../game/HintArrow";
 import { projectDeckToWorld } from "../worldEntityMotion";
-import { updateSkyColor } from "../environment";
+import { environmentAt, environmentViewPlane, updateSkyColor } from "../environment";
+import { resolveHdSkyArea } from "../../../game/plugins/hd/HdSkyAreas";
+import { shouldReplaceHdScriptedSky } from "../../../game/plugins/hd/HdSky";
 import { syncCameraViewportUnitScale } from "../quality";
 import { getCameraViewportRect } from "../viewportRect";
 import { resolveSceneFramebuffer } from "../init/framebuffers";
@@ -38,6 +40,7 @@ import {
 import { flushPackets } from "../../../network/packet";
 import { createTextureArray } from "../../../picogl/PicoTexture";
 import { drawShaderFx, drawShaderFxToTarget, prepareShaderFx } from "../shaderFx";
+import { prepareHdColorGrade } from "../hdColorGrade";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
 import { CollisionFlag } from "../../../common/CollisionFlag";
 import {
@@ -167,7 +170,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../../DrawRange";
 import { InteractType } from "../../InteractType";
 import { profiler } from "../../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../../PlayerChatheadFactory";
-import { fogSettings, resolveFogRange } from "../../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveMapLoadingPadding } from "../../RenderDistancePolicy";
 import { WebGLMapSquare } from "../../WebGLMapSquare";
 import { WorldEntityAnimator } from "../../WorldEntityAnimator";
 import { SceneBuffer } from "../../buffer/SceneBuffer";
@@ -634,6 +637,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         // Server scene rebases at local tile 16/88. Load enough static scenery
         // beyond those edges for the requested view, without changing simulation.
         const sceneryPadding = MapManager.getSceneryPadding(renderDistance);
+        host.syncHdMapStreamingPolicy();
         if (scenePreview || ClientState.scenePositionReady) host.mapManager.update(
             host.playerPosUni[0],
             host.playerPosUni[1],
@@ -642,20 +646,30 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             Math.max(host.osrsClient.mapRadius, Math.ceil((renderDistance + 32) / 64)),
             streamAroundPlayer ? -1 : ClientState.baseX | 0,
             streamAroundPlayer ? -1 : ClientState.baseY | 0,
-            Math.max(host.osrsClient.expandedMapLoading | 0, sceneryPadding),
+            resolveMapLoadingPadding(host.osrsClient, sceneryPadding),
             renderDistance,
+            host.osrsClient.editorRenderDistance === undefined
+                ? host.osrsClient.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
         );
         syncSceneryDetail(host);
         host.syncStreamGenerationFromMapManager();
         profiler.endPhase();
 
-        // Keep fog tied to configured render distance.
-        // Edge-based fog clamping causes over-aggressive fog collapse near stream boundaries.
-        const { fogEnd, fogDepth } = resolveFogRange({
+        // Stream boundaries may move while maps load. Keep the fog range stable.
+        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const [playerX, playerZ] = host.playerPosUni;
+        const scriptedSky = host.skyboxModel >= 0 && !!hd && !shouldReplaceHdScriptedSky(hd,
+            resolveHdSkyArea(host, playerX, playerZ, environmentViewPlane(host), hd));
+        const fogOptions = {
             renderDistance,
-            ...fogSettings(host),
+            ...fogSettings(host, environmentAt(host, playerX, playerZ).fogDepth, scriptedSky),
             hd: host.osrsClient.clientPlugins.hdEnabled(),
-        });
+        };
+        const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
+        host.frameFogEnd = fogEnd;
+        host.frameFogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
+        const fogBaseHeight = host.frameFogHeight > 0
+            ? host.sampleHeightAtExactPlane(playerX, playerZ, host.getPlayerBasePlane()) : 0;
 
         // Update scene uniform buffer
         profiler.startPhase("sceneUbo");
@@ -675,12 +689,15 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(10, host.brightness as any)
             .set(11, (host.osrsClient.clientPlugins.gpuSettings()?.colorBanding ?? host.colorBanding) as any)
             .set(12, host.osrsClient.isNewTextureAnim as any)
+            .set(13, host.frameFogHeight as any)
+            .set(14, fogBaseHeight as any)
             .update();
         profiler.endPhase();
 
         // CPU-side interactions with latest camera
         profiler.startPhase("interact");
         host.osrsClient.clientPlugins.updateInteractionPointer(camera);
+        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         const leftClickedNow = inputManager.leftClickX !== -1 && inputManager.leftClickY !== -1;
         const pickedNow = inputManager.pickX !== -1 && inputManager.pickY !== -1;
         const cycleChanged = (clientCycle | 0) !== (host.lastInteractionClientCycle | 0);
@@ -718,7 +735,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const playerDataTexture = npcDataTexture;
 
         profiler.startPhase("roof");
-        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         // The camera transform positions the scene within the full-window GL viewport;
         // scissoring also clips geometry that projects beyond the gameframe viewport.
         host.app.enable(PicoGL.SCISSOR_TEST).scissor(
@@ -752,7 +768,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         if (!holdScene) {
             let passStartIndices = host._frameIndices;
             let passStartBatches = host._frameBatches;
-            host.drawSkybox(camera);
+            if (!host.osrsClient.clientPlugins.drawSceneBackground(host)) host.drawSkybox(camera);
             host.app.disable(PicoGL.BLEND);
             profiler.startPhase("opaque");
             passStartIndices = host._frameIndices;
@@ -1448,27 +1464,29 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.app.disable(PicoGL.BLEND);
 
         profiler.startPhase("present");
-        // The Shader Effects plugin: with FXAA on, the effects draw into their own target first
-        // and FXAA reads that; otherwise they draw straight to the screen in place of the copy.
+        // Shader Effects normally draws straight to screen. FXAA or HD grading needs its result as a texture.
+        const graphics = host.osrsClient.clientPlugins;
+        const hdAa = graphics.hdSettings?.()?.antiAliasingMode;
         const fxaaOn = !!host.frameFxaaDrawCall
-            && (host.osrsClient.clientPlugins.gpuSettings()?.fxaa ?? host.fxaaEnabled);
+            && (graphics.gpuSettings()?.fxaa ?? (hdAa === undefined ? host.fxaaEnabled : hdAa === "FXAA"));
+        const composite = fxaaOn ? host.frameFxaaDrawCall! : host.frameDrawCall;
+        const gradeOn = prepareHdColorGrade(host, composite, effectiveSceneViewport, time);
         const shaderFxOn = prepareShaderFx(host);
         let frameTexture = host.textureFramebuffer.colorAttachments[0];
-        if (shaderFxOn && fxaaOn) frameTexture = drawShaderFxToTarget(host, frameTexture);
+        if (shaderFxOn && (fxaaOn || gradeOn)) frameTexture = drawShaderFxToTarget(host, frameTexture);
 
         host.app.clearMask(PicoGL.COLOR_BUFFER_BIT | PicoGL.DEPTH_BUFFER_BIT);
         host.app.clearColor(host.skyColor[0], host.skyColor[1], host.skyColor[2], host.skyColor[3]);
         host.app.defaultDrawFramebuffer().clear();
 
         if (fxaaOn) {
-            host.frameFxaaDrawCall!.uniform("u_resolution", host.resolutionUni);
-            host.frameFxaaDrawCall!.texture("u_frame", frameTexture);
-            host.frameFxaaDrawCall!.draw();
-        } else if (shaderFxOn) {
+            composite.uniform("u_resolution", host.resolutionUni);
+        }
+        if (shaderFxOn && !fxaaOn && !gradeOn) {
             drawShaderFx(host, frameTexture);
         } else {
-            host.frameDrawCall.texture("u_frame", frameTexture);
-            host.frameDrawCall.draw();
+            composite.texture("u_frame", frameTexture);
+            composite.draw();
         }
         profiler.endPhase();
 

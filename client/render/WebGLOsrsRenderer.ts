@@ -172,6 +172,7 @@ import { resolveFogRange } from "./RenderDistancePolicy";
 import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
+import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
 import { WorldEntityAnimator } from "./WorldEntityAnimator";
 import { SceneBuffer } from "./buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "./buffer/SceneBuffer";
@@ -201,6 +202,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
+import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
 import { RENDER_CONSTANTS, TextureFilterMode, HD_SKY_COLOR_VEC4, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
     BrowserQualityProfile,
@@ -230,6 +232,8 @@ export type {
 
 export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public definitionContentEpoch = 0;
+    private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     type: OsrsRendererType = WEBGL;
 
     dataLoader = new SdMapDataLoader();
@@ -387,6 +391,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     hoverLineProgram?: Program;
 
     public roofPlaneLimit?: number;
+    readonly roofCutaway = new RoofCutaway<WebGLMapSquare>();
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
@@ -516,6 +521,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     shaderFxColorTarget?: Texture;
     shaderFxWidth = 0;
     shaderFxHeight = 0;
+    frameFogEnd = -1;
+    frameFogHeight = 0;
     // UI overlays
     public overlayManager?: OverlayManager;
     public gfxManager?: GfxManager;
@@ -531,7 +538,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
 
-    /** Draws the cam_skybox model, if any, into the freshly cleared scene framebuffer. */
+    /** Draws the server-scripted skybox before the world. */
     public drawSkybox(camera: { viewProjMatrix: unknown; getPosX(): number; getPosY(): number; getPosZ(): number }): void {
         if (this.skyboxModel < 0) return;
         this.skyboxRenderer ??= new SkyboxRenderer(this.app, () => ({
@@ -540,6 +547,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         }));
         this.skyboxRenderer.setModel(this.skyboxModel);
         this.skyboxRenderer.draw(camera.viewProjMatrix as Float32Array, camera.getPosX(), camera.getPosY(), camera.getPosZ());
+    }
+    public disposeSkyboxes(): void {
+        this.skyboxRenderer?.dispose();
+        this.skyboxRenderer = undefined;
     }
     public tileTextOverlay?: TileTextOverlay;
     public tileMarkerOverlay?: TileMarkerOverlay;
@@ -621,6 +632,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     cullBackFace: boolean = true;
 
     msaaEnabled: boolean = false;
+    /** Exact sample count the Performance preset asks for when the GPU plugin is off. */
+    performanceMsaaSamples: number = 0;
     /** MSAA samples the scene framebuffer was last built for, before the GPU's cap. */
     msaaSamplesRequested: number = 0;
     fxaaEnabled: boolean = false;
@@ -839,6 +852,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     constructor(public osrsClient: OsrsClient) {
         super(osrsClient);
+        this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         // PERF: Initialize bound toCssEvent function once
         this.boundToCssEvent = (gx?: number, gy?: number) =>
             this.toCssEvent(gx, gy, this.currentFrameCount);
@@ -1334,7 +1349,17 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     }
 
     async init(): Promise<void> {
+        this.applyPerformancePolicy(getPerformancePolicy());
         return render.init(this);
+    }
+
+    /** Live part of the Performance preset; worker/cache changes are startup-only. */
+    public applyPerformancePolicy(policy: PerformancePolicy): void {
+        this.msaaEnabled = policy.sceneMsaaSamples > 0;
+        this.performanceMsaaSamples = policy.sceneMsaaSamples;
+        if (policy.fpsLimit !== null) this.fpsLimit = policy.fpsLimit;
+        this.autoFogDepthFactor = policy.autoFogDepthFactor;
+        this.colorBanding = policy.colorBanding;
     }
 
     public clearDynamicNpcAnimRuntimeState(): void {
@@ -1433,8 +1458,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.uploadDynamicNpcGeometry(this, geometry, transparent);
     }
 
-    public resolveUnbatchedNpcGeometry(ecsId: number): DynamicNpcFrameGeometry | undefined {
-        return render.resolveUnbatchedNpcGeometry(this, ecsId);
+    public resolveUnbatchedNpcGeometry(ecsId: number, map?: WebGLMapSquare): DynamicNpcFrameGeometry | undefined {
+        return render.resolveUnbatchedNpcGeometry(this, ecsId, map);
     }
 
     /** Animation smoothing draws this NPC via the unbatched path, not the map's baked frames. */
@@ -1466,15 +1491,19 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.clearDynamicNpcAnimRuntimeState();
     }
 
-    override invalidateDefinitionCaches(): void {
+    private cancelMapGeometryLoads(): void {
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
-        // Builds already in flight used the old definitions: none of them may be drawn.
+        // A build started under the previous geometry settings must not reach the new grid.
         this.instanceAppliedBuild = ++this.instanceBuildSeq;
         if (this.instanceLocRebuildTimer !== null) clearTimeout(this.instanceLocRebuildTimer);
         this.instanceLocRebuildTimer = null;
         if (this.pendingInstanceScene) WebGLMapSquare.cancelPreparedLoad(this.pendingInstanceScene);
         this.pendingInstanceScene = null;
+    }
+
+    override invalidateDefinitionCaches(): void {
+        this.cancelMapGeometryLoads();
         super.invalidateDefinitionCaches();
         this.chatheadFactory?.clear();
         this.widgetsOverlay?.invalidateDefinitionCaches();
@@ -1829,6 +1858,15 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     }
 
     override render(time: number, deltaTime: number, resized: boolean): void {
+        const hd = this.osrsClient.clientPlugins.hdEnabled();
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hd !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
+            this.hdMapMaterials = hd;
+            this.roofCutawayGeometry = roofCutawayGeometry;
+            this.cancelMapGeometryLoads();
+            this.clearMaps();
+            if (this.instanceActive) this.scheduleInstanceLocRebuild();
+        }
         return render.render(this, time, deltaTime, resized);
     }
 
@@ -2426,9 +2464,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         roofPlaneLimit: number,
         map?: WebGLMapSquare,
         lod: boolean = false,
+        alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset, roofMask);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

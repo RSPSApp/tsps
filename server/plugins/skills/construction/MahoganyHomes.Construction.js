@@ -22,7 +22,8 @@ const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 // Speaking to the client when the work is done gives the tier's experience and Carpenter points
 // and a cup of tea (run energy to 100%). The captured experience per plank, per repair and per
 // contract is used, with the Carpenter's outfit's bonus. Layouts.Construction holds the
-// Wiki's tier-specific per-client work orders. Amy's Rewards opens the reward shop (673).
+// Wiki's tier-specific per-client work orders. Amy's Rewards, and "Could I see the reward shop?" in
+// her later conversation, open the reward shop (673).
 // The homes, from the cache: each con_contract_<home>_hotspot<n> multiloc, the display varbit it
 // reads (con_contract_hotspot_<n>_display), and its piece of furniture, named by its empty-space
 // form (or its broken form for the pieces that are only ever repaired). ./data has the clients
@@ -74,6 +75,7 @@ const DISCUSSED_VARBIT = Ids.varbit("con_contract_discussed");
 const CHATBOX_TRANSPARENCY = Ids.varbit("chatbox_transparency");
 const HOTSPOT_VARBITS = Array.from({ length: 8 }, (_, index) => Ids.varbit(`con_contract_hotspot_${index + 1}_display`));
 const AMY = ["con_contractor", "con_contractor_1op", "con_contractor_3op"].map(Ids.npc); // and the forms it shows
+const CONSTRUCTION_CAPES = [Items.CONSTRUCT_CAPE, Items.CONSTRUCT_CAPE_T_];
 const CONTRACT_ATTRIBUTE = "construction:contract";
 const LAST_TIER_ATTRIBUTE = "construction:contract-last-tier";
 const POINTS_ATTRIBUTE = "construction:carpenter-points";
@@ -217,18 +219,64 @@ function askForContract(player, npcId) {
   ]);
 }
 
+/** Wiki (Transcript:Amy, "Subsequent dialogue"): her Talk-to once she has taken the player on. The chatheads are ours. */
+function amyMenu(player, npcId) {
+  chat(player, npcId, [
+    { npc: "Hey I'm Amy, how may I help you?", anim: HAPPY1 },
+    { open: () => api.sendMultiChatboxPrompt(player, "Select an option",
+      ...(contractOf(player)
+        ? ["What's my current contract?", () => remind(player, npcId)]
+        : ["I'd like a construction contract.", () => askForContract(player, npcId)]),
+      "Could I see the reward shop?", () => rewards({ player }),
+      "How is the company doing?", () => companyTalk(player, npcId),
+      ...(wearsConstructionCape(player) ? ["Why don't you have a construction cape?", () => capeTalk(player, npcId)] : []),
+      "Nothing, never mind.", () => chat(player, npcId, [{ player: "Nothing, never mind." }])) },
+  ]);
+}
+
+function wearsConstructionCape(player) {
+  return player.getEquipment().getItems().some(item => CONSTRUCTION_CAPES.includes(item?.getId?.()));
+}
+
+function companyTalk(player, npcId) {
+  chat(player, npcId, [
+    { player: "How is the company doing?", anim: QUIZ },
+    { npc: "Pretty good, we've only opened up recently and already have 12 clients!" },
+    { npc: "These clients are quite indecisive about what they want their houses to look like though, I'm not complaining." },
+    ...((player.getAttribute(COMPLETED_ATTRIBUTE) ?? 0) > 0 ? [
+      { player: "Yeah I've noticed that they seem to keep breaking hatstands all the time too, I'm not sure how easy it is to break a hatstand..." },
+      { npc: "Very bizarre." },
+    ] : []),
+    { player: "I'm glad you're doing well!" },
+    { npc: "Thanks." },
+  ]);
+}
+
+function capeTalk(player, npcId) {
+  chat(player, npcId, [
+    { player: "Why don't you have a construction cape if you're a master builder?", anim: QUIZ },
+    { npc: "Well why do you have one?", anim: QUIZ },
+    { player: "The teleports on it are really handy." },
+    { npc: "Why would a cape for construction use magic? That seems a bit illogical doesn't it?", anim: QUIZ },
+    { npc: "We are people of hard work, not ones that rely on wizardry!" },
+    { player: "I suppose you're right." },
+  ]);
+}
+
 function talkToContractor(event) {
   const player = event.player;
   const npcId = event.npcId;
+  const amy = AMY.includes(event.npc.getId()) || AMY.includes(npcId);
   if (!player.getAttribute(DISCUSSED_ATTRIBUTE)) {
-    if (!AMY.includes(event.npc.getId()) && !AMY.includes(npcId)) {
+    if (!amy) {
       // Ours: not captured. Marlo's own first Talk-to is Daddy's Home's welcome (DaddysHome.Quest.js);
       // its "Tell me about working for Mahogany Homes." answer is not captured either.
       return say(player, npcId, ["You'll want to speak to Amy in Falador first. She runs Mahogany Homes."]), true;
     }
     return introduction(player, npcId), true;
   }
-  // Ours: a later Talk-to is not captured; it offers the contracts.
+  if (amy) return amyMenu(player, npcId), true;
+  // Ours: the others' later Talk-to is not captured; it offers the contracts.
   chooseTier(player, npcId);
   return true;
 }
@@ -482,6 +530,8 @@ function reward(player, contract) {
   // spent in the shop are not captured between two completions).
   player.sendMessage(`You have completed <col=ef1020>${completed.toLocaleString("en-US")}</col> contract${completed === 1 ? "" : "s"} with a total of <col=ef1020>${points.toLocaleString("en-US")}</col> points.`);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, tier.contractXp));
+  // `mahogany-homes:completed` { player, tier, completed }: a contract handed in (its tier's name, the total so far).
+  api.emitCustomEvent("mahogany-homes:completed", { player, tier: tier.name, completed });
 }
 
 function drinkTea(player) {

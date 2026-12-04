@@ -57,8 +57,10 @@ function setup({ blocked = () => false } = {}) {
     }
   };
   const tickTo = (n) => { for (let i = 0; i < n; i++) runTasks(); };
+  // Damien attacks every five ticks; every sixth of those turns is a cast.
+  const turns = (n) => { for (let i = 0; i < n; i++) { fires.attackTurn(player); tickTo(5); } };
   return {
-    api, tasks, objects, sounds, messages, animations, player, npc, fires, tickTo,
+    api, tasks, objects, sounds, messages, animations, player, npc, fires, tickTo, turns,
     despawn: () => { registered = false; },
     fireObjects: () => objects.filter((object) => object.getId() === FIRE_OBJECT_ID),
   };
@@ -73,16 +75,16 @@ function hit(fires, attacker, target, amount) {
 test('every available fire count uses exact remaining fifths at damage boundaries', () => {
   const s = setup();
   s.fires.start(s.player, s.npc);
-  for (let count = 0; count <= 34; count++) {
+  for (let count = 0; count <= 40; count++) {
     assert.equal(s.fireObjects().length, count);
     for (const amount of [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 19, 20, 21, 255]) {
       const expected = count >= 5 ? 0 : Math.floor(amount * (5 - count) / 5);
       assert.equal(hit(s.fires, s.player, s.npc, amount), expected, `${count} fires, ${amount} damage`);
     }
-    if (count < 34) s.tickTo(30);
+    if (count < 40) s.turns(6);
   }
-  s.tickTo(60);
-  assert.equal(s.fireObjects().length, 34, 'room capacity stays unchanged');
+  s.turns(12);
+  assert.equal(s.fireObjects().length, 40, 'room capacity stays unchanged');
   s.fires.stop(s.player);
 });
 
@@ -113,7 +115,8 @@ test('real PendingHit with actual fires keeps exact damage and owner-only stamp 
       core.World.getPlayers().remove(a); core.World.unregisterPlayerPosition(a); }
     core.TaskManager.cancelTasks(npc); core.World.getNpcs().remove(npc); step(4);
   });
-  fires.start(p, npc); step(90);
+  fires.start(p, npc);
+  for (let turn = 0; turn < 18; turn++) { fires.attackTurn(p); step(5); }
   assert.equal(fires.firesFor(p).length, 3);
   assert.deepEqual([rolled(p, npc, 5), rolled(p, npc, 10)], [2, 4]);
   assert.equal(rolled(other, npc, 10), 10, 'foreign attacker has no reduction');
@@ -131,12 +134,15 @@ test('real PendingHit with actual fires keeps exact damage and owner-only stamp 
   assert.equal(core.World.getObjects().some(o => o.getOwner() === p && o.getId() === FIRE_OBJECT_ID), false);
 });
 
-test('Damien casts on tick 28 and the fire appears two ticks later, owner-only, with its sound', () => {
+test('Damien casts on his sixth attack turn and the fire appears two ticks later, owner-only, with its sound', () => {
   const s = setup();
   s.fires.start(s.player, s.npc);
-  s.tickTo(27);
+  for (let turn = 1; turn < 6; turn++) {
+    assert.equal(s.fires.attackTurn(s.player), false, `turn ${turn} is an attack`);
+    s.tickTo(5);
+  }
   assert.equal(s.animations.length, 0);
-  s.tickTo(1);
+  assert.equal(s.fires.attackTurn(s.player), true, 'the turn goes on the fire');
   assert.deepEqual(s.animations, [['npc', 728]]);
   assert.ok(s.npc.faced, 'Damien faces the fire tile');
   s.tickTo(1);
@@ -148,17 +154,17 @@ test('Damien casts on tick 28 and the fire appears two ticks later, owner-only, 
   assert.equal(fire.getType(), 10);
   assert.equal(fire.getOwner(), s.player);
   assert.deepEqual(s.sounds.at(-1), [2596, ...s.npc.faced]);
-  // Next cast 30 ticks after the first.
-  s.tickTo(27);
+  // Next cast six turns (30 ticks) after the first.
+  s.turns(5);
   assert.equal(s.animations.length, 1);
-  s.tickTo(1);
+  assert.equal(s.fires.attackTurn(s.player), true);
   assert.equal(s.animations.length, 2);
 });
 
 test('fires never land on Damien, the player, a blocked tile or another fire', () => {
   const s = setup({ blocked: (location) => location.getX() !== 3719 && location.getX() !== 3718 });
   s.fires.start(s.player, s.npc);
-  s.tickTo(30 + 30 * 20);
+  s.turns(6 * 21);
   const tiles = s.fireObjects().map((object) => `${object.getLocation().getX()},${object.getLocation().getY()}`);
   assert.equal(new Set(tiles).size, tiles.length);
   for (const tile of tiles) {
@@ -174,12 +180,12 @@ test('a burning fire cuts the player\'s damage on Damien and warns once per fire
   const s = setup();
   s.fires.start(s.player, s.npc);
   assert.equal(hit(s.fires, s.player, s.npc, 20), 20);
-  s.tickTo(30);
+  s.turns(6);
   assert.equal(s.fireObjects().length, 1);
   assert.equal(hit(s.fires, s.player, s.npc, 20), 16);
   assert.equal(hit(s.fires, s.player, s.npc, 20), 16);
   assert.deepEqual(s.messages, [MESSAGE]);
-  s.tickTo(30);
+  s.turns(6);
   assert.equal(s.fireObjects().length, 2);
   assert.equal(hit(s.fires, s.player, s.npc, 20), 12);
   assert.deepEqual(s.messages, [MESSAGE, MESSAGE]);
@@ -192,7 +198,7 @@ test('a burning fire cuts the player\'s damage on Damien and warns once per fire
 test('Stamp-out plays human_stamp, and a tick later the fire goes out with sound 1446', () => {
   const s = setup();
   s.fires.start(s.player, s.npc);
-  s.tickTo(30);
+  s.turns(6);
   const [fire] = s.fireObjects();
   const at = fire.getLocation();
   const event = { player: s.player, objectId: FIRE_OBJECT_ID, location: at, object: fire };
@@ -213,7 +219,7 @@ test('Stamp-out plays human_stamp, and a tick later the fire goes out with sound
 test('the fires go out when the fight stops or Damien is gone', () => {
   const s = setup();
   s.fires.start(s.player, s.npc);
-  s.tickTo(60);
+  s.turns(12);
   assert.equal(s.fireObjects().length, 2);
   s.fires.stop(s.player);
   assert.equal(s.fireObjects().length, 0);
@@ -221,7 +227,7 @@ test('the fires go out when the fight stops or Damien is gone', () => {
 
   const d = setup();
   d.fires.start(d.player, d.npc);
-  d.tickTo(30);
+  d.turns(6);
   assert.equal(d.fireObjects().length, 1);
   d.despawn();
   d.tickTo(1);
@@ -229,23 +235,23 @@ test('the fires go out when the fight stops or Damien is gone', () => {
   assert.equal(d.fires.tick(d.player), false);
 });
 
-test('leaving the fight puts the fires out and the casts start over on return', () => {
+test('leaving the fight puts the fires out and the count of turns starts over on return', () => {
   const s = setup();
   let away = false;
   s.player.getLocation = () => (away ? new core.Location(3222, 3218, 0) : new core.Location(3719, 3358, 1));
   s.fires.start(s.player, s.npc);
-  s.tickTo(30);
+  s.turns(6);
   assert.equal(s.fireObjects().length, 1);
   away = true;
   s.tickTo(1);
   assert.equal(s.fireObjects().length, 0);
-  s.tickTo(100);
+  s.turns(20);
   assert.equal(s.animations.length, 1, 'no casts while the player is away');
   away = false;
-  s.fires.start(s.player, s.npc); // the stage respawn sees the same Damien: no restart
-  s.tickTo(27);
+  s.fires.start(s.player, s.npc); // the same Damien: no restart
+  s.turns(5);
   assert.equal(s.animations.length, 1);
-  s.tickTo(1);
+  s.turns(1);
   assert.equal(s.animations.length, 2);
 });
 
@@ -256,7 +262,8 @@ test('the fight task survives TaskManager.cancelTasks(player) and a restart revi
   assert.notEqual(task.key, s.player, 'not keyed to the player');
   task.stop(); // as if cancelled anyway
   s.tickTo(1);
-  s.fires.start(s.player, s.npc); // the stage respawn with the same Damien restarts it
-  s.tickTo(28);
+  s.fires.start(s.player, s.npc); // the same Damien restarts it
+  s.turns(6);
   assert.equal(s.animations.length, 1);
+  assert.equal(s.fireObjects().length, 1);
 });

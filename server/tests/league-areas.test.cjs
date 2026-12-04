@@ -225,6 +225,45 @@ test("both supported area leagues initialize defaults and restore saved unlocks 
   }
 });
 
+test("a league character born in Varlamore starts with varlamore_visited; other leagues and main characters do not", () => {
+  const visited = core.CacheDefinitions.getVarbitId("varlamore_visited");
+  assert.ok(visited != null, "the cache has the varlamore_visited varbit");
+  const previousLeague = worldLeague;
+  try {
+    worldLeague = 6;
+    const born = character("varlamore-born");
+    assert.equal(born.getAttribute("league:varlamore-visited"), 1);
+    assert.equal(born.sent.varbits.get(visited), 1);
+
+    const restored = character("varlamore-born", "league", { restore: PlayerSave.fromPlayer(born) });
+    assert.equal(restored.getAttribute("league:varlamore-visited"), 1);
+    assert.equal(restored.sent.varbits.get(visited), 1, "the varbit is sent again at login");
+
+    // A character made before this rule: no saved flag, backfilled at its next login.
+    const previous = character("varlamore-previous", "league", { login: false });
+    previous.setAttribute("league:type", 6);
+    hooks.onPlayerLogin({ player: previous, username: "varlamore-previous", isNewAccount: false, profile: "league" });
+    assert.equal(previous.getAttribute("league:varlamore-visited"), 1, "backfilled at the next login");
+    assert.equal(previous.sent.varbits.get(visited), 1);
+
+    worldLeague = 4;
+    const reloaded = character("reloaded-born");
+    assert.equal(reloaded.getAttribute("league:varlamore-visited"), undefined);
+    assert.ok(!reloaded.sent.varbits.has(visited), "Trailblazer Reloaded has no Varlamore (Wiki)");
+
+    worldLeague = 5;
+    const echoes = character("echoes-born");
+    assert.equal(echoes.getAttribute("league:varlamore-visited"), undefined);
+    assert.ok(!echoes.sent.varbits.has(visited));
+
+    worldLeague = 6;
+    const main = character("main-in-varlamore-world", "main");
+    assert.ok(!main.sent.varbits.has(visited), "a main character is never asked");
+  } finally {
+    worldLeague = previousLeague;
+  }
+});
+
 test("the map squares follow the Wiki's areas; instances and the places open to everyone belong to none", () => {
   const landmarks = [
     ["Lumbridge Castle", 3222, 3218, MISTHALIN], ["Varrock", 3212, 3428, MISTHALIN], ["Edgeville", 3093, 3493, MISTHALIN],
@@ -258,12 +297,31 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
       ["the Dagannoth Kings' lair", 2926, 4375, FREMENNIK], ["Waterbirth Island Dungeon's lower levels", 1830, 4380, FREMENNIK],
       ["the Ancient Cavern", 1760, 5340, KANDARIN], ["the Ancient Cavern's west end", 1620, 5320, KANDARIN],
       ["Fossil Island's Wyvern Cave", 3610, 10270, MISTHALIN],
+      // Taverley Dungeon's north-west and its upper level's west end lie under Kandarin's surface squares 44,53 and 43,53, but they are Asgarnia's.
+      ["the way into Cerberus's Lair in Taverley Dungeon", 2873, 9847, ASGARNIA], ["Taverley Dungeon's hellhounds", 2860, 9840, ASGARNIA],
+      ["Taverley Dungeon's black dragons", 2829, 9826, ASGARNIA], ["Taverley Dungeon's black demons", 2840, 9795, ASGARNIA],
+      ["Taverley Dungeon's upper-level black dragons", 2785, 9823, ASGARNIA],
     ]) assert.equal(areaAt(x, y, { league }), expected, `league ${league}: ${name} (${x}, ${y})`);
   }
   assert.equal(areaAt(1565, 5075), MISTHALIN, "the Lithkren Vault, Fossil Island's (Trailblazer Reloaded)");
   assert.equal(areaAt(1565, 5075, { league: 6 }), MISTHALIN, "and Demonic Pacts");
   assert.equal(areaAt(1565, 5075, { league: 5 }), FREMENNIK, "Raging Echoes: its metal dragons need the Fremennik Province");
   assert.equal(areaAt(3000, 3000, { league: 99 }), null, "no league, no areas");
+});
+
+test("Bank Heist's destinations all belong to an area but Zanaris, those off the surface map too (#7198)", () => {
+  const { destinations } = require("../plugins/modes/data/league-bank-heist.json");
+  const expected = {
+    "Blast Furnace": FREMENNIK, "Gauntlet": TIRANNWN, "Giants' Foundry": DESERT, "Guardians of the Rift": DESERT,
+    "Hallowed Sepulchre": MORYTANIA, "Motherload Mine": ASGARNIA, "Ourania": KANDARIN, "Rogues den": ASGARNIA,
+    "Sophanem": DESERT, "Tarn's Lair": MORYTANIA,
+  };
+  const areaOf = ({ name, x, y }) => [name, areaAt(x, y, { league: 6 })];
+  assert.deepEqual(Object.fromEntries(destinations.filter(({ name }) => name in expected).map(areaOf)), expected);
+  // Zanaris is General (Wiki): open to everyone.
+  assert.deepEqual(destinations.map(areaOf).filter(([, area]) => area === null).map(([name]) => name), ["Zanaris"]);
+  for (const name of ["Rogues den", "Gauntlet"]) assert.equal(destinations.find((bank) => bank.name === name).z, 1, name);
+  assert.equal(areaAt(3615, 9470, { league: 6 }), DESERT, "the Wizards' Tower portal's landing in the Temple of the Eye");
 });
 
 test("the Citharede Abbey's square (53,49) is the desert; the Abandoned Mine in the square below stays Morytania", () => {
@@ -365,10 +423,11 @@ test("a locked area refuses a walk, a teleport and a respawn; open ground and a 
 
 test("View Areas opens the interface as captured; an area's details show its state", () => {
   const league = character("viewer");
+  const sentAtLogin = league.sent.content.length;
   assert.equal(openAreas(league), true);
   assert.deepEqual(league.sent.subs.at(-1), ["main", AREAS], "opened as the main modal");
   assert.deepEqual(league.sent.flags.at(-1), [uid(AREAS, 7), 10, 18, 2], "if_setevents on league_menu_frame as captured");
-  assert.equal(league.sent.content.length, 2, "the league's content is sent again before the interface opens");
+  assert.equal(league.sent.content.length, sentAtLogin + 1, "the league's content is sent again before the interface opens");
 
   assert.equal(viewArea(league, MISTHALIN), true);
   assert.equal(league.sent.varbits.get(LAST_VIEWED), MISTHALIN);
@@ -727,6 +786,46 @@ test("Demonic Pacts: Varlamore to start, Misthalin shut but Zanaris and the Abys
   core.TaskManager.process();
   assert.ok(!pacts.getLocation().equals(from), "landed at +23");
   pacts.setRegistered(false);
+});
+
+test("League Yama selects the exported introduction and rank greetings only at his League actor", () => {
+  const player = character("yamadialogue", "league", { login: false });
+  player.setAttribute("league:type", 6);
+  const npcId = core.NpcIdentifiers.YAMA_4;
+  const event = { player, npcId };
+  const variants = require("../data/definitions/npc-dialogues.json").Yama.variants;
+  let rank = 0;
+  custom["league:rank"] ??= [];
+  const setRank = query => { if (query.player === player) query.rank = rank; };
+  custom["league:rank"].push(setRank);
+  try {
+    const intro = hooks.onNpcDialogueVariant(event);
+    assert.equal(intro.page, "Yama");
+    assert.match(intro.variant, /initial-dialogue$/);
+    assert.ok(variants[intro.variant]);
+    assert.equal(hooks.onNpcDialogueVariant({ ...event, npcId: core.NpcIdentifiers.YAMA }), null);
+    assert.equal(hooks.onNpcDialogueVariant({ ...event, npcId: core.NpcIdentifiers.YAMA_2 }), null);
+    assert.equal(hooks.onNpcDialogueCondition({ ...event, playing: intro, text: "Unknown condition - seen when unranked" }), true);
+    for (const option of ["Why am I here?", "Goodbye."]) {
+      for (const handler of custom["npc-dialogue:choice"]) handler({ ...event, playing: intro, option });
+      if (option !== "Goodbye.") assert.deepEqual(hooks.onNpcDialogueVariant(event), intro);
+    }
+    const lower = hooks.onNpcDialogueVariant(event);
+    assert.match(lower.variant, /iron-or-lower-rank$/);
+    rank = 2;
+    assert.deepEqual(hooks.onNpcDialogueVariant(event), lower);
+    rank = 3;
+    const higher = hooks.onNpcDialogueVariant(event);
+    assert.match(higher.variant, /steel-or-higher-rank$/);
+    assert.ok(variants[lower.variant] && variants[higher.variant]);
+    player.setAttribute("league:type", 5);
+    assert.equal(hooks.onNpcDialogueVariant(event), null);
+    player.setProfile("main");
+    player.setAttribute("league:type", 6);
+    assert.equal(hooks.onNpcDialogueVariant(event), null);
+  } finally {
+    custom["league:rank"].pop();
+  }
 });
 
 test("Yama's Lair's Glowing portal leads to Civitas through the recorded fade", () => {
@@ -1536,4 +1635,14 @@ test("the Echo boss tab's Locate (512:82) opens the world map on the viewed area
   const stranger = character("echostranger", "league");
   assert.equal(hooks[`button:${ECHO_BUTTON}`]({ player: stranger }), false);
   assert.equal(stranger.sent.mapToggles, 0);
+});
+
+test("a new character's world map does not shade its starting area", (t) => {
+  const before = worldLeague;
+  worldLeague = 6;
+  t.after(() => { worldLeague = before; });
+  const p = character("new-pacts-map");
+  const rects = p.sent.content.at(-1).find((entry) => entry.key === "leagueLockedAreas").rows;
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  assert.deepEqual(rects, Regions.lockedRects(6, p), "the last payload is the one with the defaults granted");
 });

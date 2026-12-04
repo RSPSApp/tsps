@@ -60,6 +60,8 @@ function complete(player, id, type = Common.leagueOf(player)) {
   if (!task) return false;
   const completed = Common.completedIds(player);
   if (completed.includes(task.id)) return false;
+  const external = Common.catalog(type).external;
+  if (external) return external.complete(player, task);
   sendBits(player, bitsOf(type, [...completed, task.id]));
   const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);

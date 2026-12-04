@@ -50,6 +50,13 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.FIREMAKING_CAPE_T_] })), true);
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.FIREMAKING_HOOD] })), false);
 
+  // Both Bruma torch forms are inextinguishable lights, carried or equipped.
+  for (const id of [I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_]) {
+    assert.ok(Number.isInteger(id));
+    assert.equal(hasLightSource(fakePlayer({ inventory: [id] })), true);
+    assert.equal(hasLightSource(fakePlayer({ equipment: [id] })), true);
+  }
+
   // Worn lamps only work while equipped.
   assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), false);
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.MINING_HELMET] })), true);
@@ -217,4 +224,57 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   assert.equal(moleHole.canAttack(player, target), null);
   for (let tick = 0; tick < 40; tick++) moleHole.process(player);
   assert.equal(messages.length, 1);
+});
+
+test("Mos Le'Harmless Cave requires light unless its own eternal fire is built", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [], dropHooks = [];
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), log() {}, emitCustomEvent() {} });
+  const cave = areas.find(area => area.getName() === "Mos Le'Harmless Cave");
+  assert.ok(cave, "the Cave Horrors dungeon is registered as dark");
+  const tiles = [[3712,9344],[3775,9407],[3712,9408],[3839,9471]];
+  for (const [x,y] of tiles) assert.equal(Darkness.darkAreaAt(new core.Location(x,y,0))?.name,cave.getName());
+  for (const [x,y,z] of [[3800,9370,0],[3711,9408,0],[3840,9471,0],[3712,9472,0],[3712,9408,1],[3712,9408,2],[3749,2973,0]]) {
+    assert.equal(Darkness.darkAreaAt(new core.Location(x,y,z)),null,`${x},${y},${z} is outside this cave`);
+  }
+  const fire = core.CacheDefinitions.getVarbitId("my2arm_fire_horrors");
+  const moleFire = core.CacheDefinitions.getVarbitId("my2arm_fire_mole");
+  assert.ok(Number.isInteger(fire));
+  const attributes = new Map(), messages = [], damage = [], inventory = [], equipment = [], bits = new Map([[moleFire,1]]);
+  const location = new core.Location(3740,9400,0);
+  const player = { isPlayer:()=>true,getAsPlayer:()=>player,getLocation:()=>location,
+    getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
+    getInventory:()=>({getItems:()=>inventory}),getEquipment:()=>({getItems:()=>equipment}),
+    getPacketSender:()=>({getVarbit:id=>bits.get(id)??0}),sendMessage:m=>messages.push(m),
+    getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})}) };
+  assert.equal(cave.canAttack(player),false,"another cave's fire does not light this cave");
+  for(let i=0;i<29;i++) cave.process(player);
+  assert.deepEqual(messages,["You hear tiny insects skittering over the ground..."]);
+  assert.equal(damage.length,0);
+  cave.process(player);
+  assert.equal(messages.at(-1),"Tiny biting insects swarm all over you!");
+  assert.equal(damage.length,1);
+  const candle = new core.Item(core.ItemIdentifiers.LIT_CANDLE);
+  inventory.push(candle);
+  cave.process(player);
+  assert.equal(attributes.get("darkness:no-light-ticks"),undefined);
+  assert.equal(cave.canAttack(player),null,"a carried light restores combat");
+  const drop = {player,item:candle,itemId:candle.getId()};
+  for(const fn of dropHooks) fn(drop);
+  assert.equal(drop.handled,true,"cannot drop the last light in this cave");
+  inventory.length=0;
+  equipment.push(new core.Item(core.ItemIdentifiers.KANDARIN_HEADGEAR_1));
+  assert.equal(cave.canAttack(player),null,"an equipped light works");
+  equipment.length=0;
+  bits.set(fire,1);
+  for(let i=0;i<40;i++) cave.process(player);
+  assert.equal(cave.canAttack(player),null,"its eternal fire removes the light requirement");
+  assert.equal(damage.length,1,"the fire prevents further darkness damage");
+  bits.set(fire,0);
+  cave.process(player);
+  cave.postLeave(player);
+  assert.equal(attributes.get("darkness:no-light-ticks"),undefined,"leaving clears the timer");
 });

@@ -36,9 +36,18 @@
  * Ours: a "Box" loc, or a haystack's empty search, keeps "You search the <name>, but find nothing
  * of interest." (no capture of either).
  *
+ * Chicken coops (loc name "Coop": chicken_coop_empty, chicken_coop_bare, chicken_coop_bare2), rsprox
+ * 232/03179 ticks 15055-15186: every search finds an egg, with "You search the coop and find an egg.",
+ * human_pickuptable and synth 2581 on one tick, after live's arrive delay (ArriveDelay.js), with no
+ * wait between searches from beside the coop; with a full inventory only "You search the coop and
+ * find an egg but you don't have room to take it.". The Wiki (Coop) agrees that a search always
+ * gives an egg (docs/free-item-scenery.md).
+ *
  * Books and sacks are fallbacks, so a quest's, area's or minigame's own bookcase still answers
  * first. Loaded after Quests so a quest's own crate or box search claims its objects first.
  */
+const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
+
 const NEEDLE_CHANCE = 0.1;
 const PRICK_CHANCE = 0.02;
 
@@ -56,6 +65,8 @@ const BOOKS_NOTHING = [
 const BOOKS_DELAY = 1;
 /** "Shelf" is also a kitchen or shop shelf: only these two hold books. */
 const BOOK_SHELVES = ["fai_varrock_shelf_books", "fai_varrock_shelves_books"];
+const COOP_EGG = "You search the coop and find an egg.";
+const COOP_FULL = "You search the coop and find an egg but you don't have room to take it.";
 const SACKS_NOTHING = "There's nothing interesting in these sacks.";
 const CRATE_SEARCH = require("./data/crate-search.json");
 
@@ -153,6 +164,21 @@ function takeProduce(player, crate, tile) {
   core.Sounds.sendSound(player, core.Sound.PICK_UP_ITEM);
 }
 
+function searchCoop({ player }) {
+  if (isDelayed(core, player)) return;
+  if (player.getInventory().getFreeSlots() < 1) return void player.sendMessage(COOP_FULL);
+  afterArrival(core, player, () => findEgg(player));
+}
+
+function findEgg(player) {
+  const inventory = player.getInventory();
+  if (inventory.getFreeSlots() < 1) return;
+  inventory.adds(core.ItemIdentifiers.EGG, 1);
+  player.sendMessage(COOP_EGG);
+  player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_pickuptable")));
+  core.Sounds.sendSound(player, core.Sound.PICK);
+}
+
 function searchHay(event) {
   const { player } = event;
   const roll = Math.random();
@@ -215,12 +241,13 @@ function searchSacks({ objectId, player }) {
 
 module.exports = {
   name: "ScenerySearch",
-  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, Wydin's potato and cabbage crates in Port Sarim, which give one at a time, and the Icyene Graveyard's mud mound, dug with a spade.",
+  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, Wydin's potato and cabbage crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade.",
   dependsOn: ["Quests"],
   register(api) {
     core = api.core;
     pluginApi = api;
     ProduceSearch = produceSearchClass(core.Task);
+    ignoreInputWhenDue(api);
     api.onObjectInteraction("Haystack", { Search: searchHay });
     api.onObjectInteraction("Hay bale", { Search: searchHay });
     api.onObjectInteraction("Hay bales", { Search: searchHay });
@@ -229,6 +256,7 @@ module.exports = {
     api.onObjectInteraction("Box", { Search: searchedNothing });
     api.onObjectInteraction("Boxes", { Search: searchedEmpty });
     api.onObjectInteraction("Mud mound", { Search: searchMudMound });
+    api.onObjectInteraction("Coop", { Search: searchCoop });
     const fallback = { fallback: true };
     api.onObjectInteraction("Bookcase", { Search: searchBooks }, fallback);
     api.onObjectInteraction("Old Bookshelf", { Search: searchBooks }, fallback);

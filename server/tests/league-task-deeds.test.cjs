@@ -3831,6 +3831,12 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+  assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
+});
+
 test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {
   const f = pactsCharacter(t);
   require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Duke Sucellus Sleeper");
@@ -4395,6 +4401,15 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
 });
 
+test("the League-only TzHaar-Ket-Rak challenge counts in leagues IV, V and VI", (t) => {
+  for (const [type, id] of [[4, "complete-tzhaar-ket-raks-special-challenge"], [5, "complete-tzhaar-ket-rak-s-special-challenge"]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player: f.player, number: 8 });
+    assert.ok(done(f, id), `league ${type}`);
+  }
+});
+
 test("Galvek's Pool of Dreams rematch keeps all items through a real player death", (t) => {
   const f = pactsCharacter(t, [2466, 2845, 0], [1, 2, 4, 7]);
   const quest = require("../plugins/quests/QuestRuntime").questNamed("Dragon Slayer II");
@@ -4508,5 +4523,20 @@ test("Leagues II: pickpocketing a Guard completes the Varrock one only in Mistha
   f.player.needsPlacement = false;
   PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "guard" });
   assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-2).join(" | "));
+});
+
+test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.DEFENCE, core.Skill.RANGED]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Gilded d'hide body", "Gilded d'hide chaps"]);
+  assert.ok(!done(f, "equip-a-full-gilded-set"), "no vambraces yet");
+  await wearAll(f, ["Gilded d'hide vambraces"]);
+  assert.ok(done(f, "equip-a-full-gilded-set"), f.messages.join(" | "));
+  await wearAll(f, ["Blue wizard hat (t)", "Black wizard robe (t)", "Blue skirt (t)"]);
+  assert.ok(!done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), "two colours are no one set");
+  await wearAll(f, ["Blue wizard robe (t)"]);
+  assert.ok(done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), f.messages.join(" | "));
 });
 

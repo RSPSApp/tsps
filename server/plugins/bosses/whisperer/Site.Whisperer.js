@@ -74,8 +74,12 @@ class Session {
     if (!npc)
       return;
     npc.setNpcTransformationId(Common.data.npcs.boss);
-    npc.setMaxHitpoints(900);
-    npc.setHitpoints(900);
+    const awakened = this.awakened ? Common.data.awakened : null;
+    const hitpoints = awakened?.hitpoints ?? 900;
+    npc.setCombatOverride(awakened ? { stats: awakened.stats } : null);
+    npc.setStatDrainImmune(!!awakened);
+    npc.setMaxHitpoints(hitpoints);
+    npc.setHitpoints(hitpoints);
     this.fight = new Fight(this, npc);
     const known = { player: this.player, monster: Common.MONSTER, total: 0 };
     Common.api.emitCustomEvent('combat-achievements:count', known);
@@ -85,7 +89,7 @@ class Session {
     this.player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);
     this.fight.wake();
     Common.fragment(this.fight, false);
-    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.boss, current: 900, maximum: 900 });
+    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.boss, current: hitpoints, maximum: hitpoints });
   }
   begin() {
     if (this.ended || this.starting || this.fight?.alive())
@@ -97,6 +101,8 @@ class Session {
     this.player.getPacketSender().sendSong(Common.data.song);
   }
   respawn() {
+    // An orb buys one awakened kill.
+    this.awakened = false;
     respawn(this);
   }
   end() {
@@ -145,21 +151,50 @@ function disturb({ player, npc }) {
     Common.objectBox(player, Common.data.items.fragment, Common.data.messages.noFragment);
     return true;
   }
+  // Walking leaves the prompt open, so the answer checks the player has not moved from where they were asked.
+  const asked = player.getLocation().clone();
+  const atFigure = () => player.getLocation().equals(asked);
   const existing = sessionOf(player);
   if (existing) {
     if (existing.figure === npc)
-      existing.begin();
+      offerAwakening(player, awakened => {
+        if (sessionOf(player) !== existing || existing.ended || existing.fight?.alive() || !atFigure())
+          return false;
+        existing.awakened = awakened;
+        existing.begin();
+        return true;
+      });
     return true;
   }
   const p = npc.getLocation();
   if (!Common.inBounds(Common.data.site.arena, p))
     return false;
-  const session = new Session(player);
-  sessions.set(player, session);
-  session.area.enter(player);
-  player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
-  session.begin();
+  offerAwakening(player, awakened => {
+    if (sessionOf(player) || !atFigure())
+      return false;
+    const session = new Session(player);
+    session.awakened = awakened;
+    sessions.set(player, session);
+    session.area.enter(player);
+    player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+    session.begin();
+    return true;
+  });
   return true;
+}
+/** Wiki (Awakener's orb): asked on disturbing the Odd Figure. Wording as Vardorvis's. */
+function offerAwakening(player, begin) {
+  const orb = Common.data.items.awakenerOrb;
+  if (!player.getInventory().contains(orb))
+    return begin(false);
+  Common.api.sendMultiChatboxPrompt(player, "Consume the awakener's orb to awaken the Whisperer?", 'Yes.', () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (player.getInventory().contains(orb) && begin(true))
+      player.getInventory().delete(orb, 1);
+  }, 'No.', () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    begin(false);
+  });
 }
 function leave({ player }) {
   const session = sessionOf(player);
@@ -222,6 +257,8 @@ function respawn(session) {
   Common.api.emitCustomEvent('boss-hud:hide', { player: session.player, fade: false, afterTicks: 0 });
 }
 function recover({ player }) {
+  const awakenedKills = Number(player.getAttribute(Common.AWAKENED_KILLS_ATTRIBUTE)) || 0;
+  if (awakenedKills > 0) player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, awakenedKills);
   if (player.getAttribute(Common.INSIDE_ATTRIBUTE) && !sessionOf(player)) {
     player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     player.moveTo(Common.location(Common.data.site.outside));
@@ -265,6 +302,7 @@ function attach(api) {
   Records.attach(api);
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
+  api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.onCanSpawnNpc(suppressSpawn);
   api.onServerStartup(startup);

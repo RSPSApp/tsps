@@ -5,14 +5,53 @@ import { EventBus } from "../runelite/client/eventbus/EventBus";
 import { PluginManager } from "../runelite/client/plugins/PluginManager";
 import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { AntiAliasingMode, GpuConfig } from "../game/plugins/gpu/GpuConfig";
-import { GpuPlugin, resolveGpuSettings } from "../game/plugins/gpu/GpuPlugin";
+import { getPerformancePolicy } from "../game/performance/PerformancePolicy";
+import { freshGpuDefaults, GpuPlugin, resolveGpuSettings } from "../game/plugins/gpu/GpuPlugin";
 import { createScenePipeline, WEBGPU_MSAA_SAMPLES, withSampleCount } from "../render/webgpu/multisample";
 
 const settings = (antiAliasingMode: string, extra: Partial<Parameters<typeof resolveGpuSettings>[0]> = {}) =>
     resolveGpuSettings({ antiAliasingMode, drawDistance: 25, fpsLimit: 240, colorBanding: 0, autoFog: true, fogStart: 85, manualFogStart: 24, ...extra });
 
-assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_4, "desktop AA default is preserved");
+// RuneLite's GPU defaults on an ordinary desktop: MSAA x2, 50 tiles, fog depth 0. What the panel
+// shows for an untouched setting is what an untouched profile renders with.
+assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_2);
+assert.equal(GpuConfig.items.drawDistance.default, 50);
+assert.equal(GpuConfig.items.fogDepth.default, 0);
 assert.equal(GpuConfig.items.fpsLimit.default, 240, "desktop FPS default is preserved");
+{
+    const high = { preset: "high", sceneMsaaSamples: 4, autoFogDepthFactor: 0.85 };
+    assert.deepEqual(freshGpuDefaults(high, 25), {
+        antiAliasingMode: GpuConfig.items.antiAliasingMode.default,
+        drawDistance: GpuConfig.items.drawDistance.default,
+        fogDepth: GpuConfig.items.fogDepth.default,
+    });
+    assert.equal(freshGpuDefaults(high, 80).drawDistance, 80, "a distance chosen elsewhere in the client is kept");
+    // Weaker presets keep their own: no anti-aliasing, the client's distance, the preset's fog.
+    for (const preset of ["medium", "low", "auto-mobile"]) {
+        assert.deepEqual(freshGpuDefaults({ preset, sceneMsaaSamples: 0, autoFogDepthFactor: 0.7 }, 25), {
+            antiAliasingMode: AntiAliasingMode.DISABLED,
+            drawDistance: 25,
+            fogDepth: undefined,
+        }, preset);
+    }
+    assert.match(String(GpuConfig.items.antiAliasingMode.warning), /WebGPU renderer draws every MSAA level as x4/);
+}
+
+// Fog depth is RuneLite's: tiles in from the edge of the view. The shaders take a start, in tiles
+// out from the player, and fade to the draw distance; a start at the draw distance is no fog.
+{
+    const fog = (fogDepth: number, drawDistance = 50) => {
+        const s = settings(AntiAliasingMode.DISABLED, { fogDepth, drawDistance });
+        return [s.autoFogDepth, s.fogDepth];
+    };
+    assert.deepEqual(fog(0), [false, 50], "0: no fog");
+    assert.deepEqual(fog(10), [false, 40], "the last 10 tiles fade");
+    assert.deepEqual(fog(100), [false, 0], "deeper than the view: fog from the player");
+    assert.deepEqual(fog(500, 160), [false, 60], "clamped to 100");
+    for (const key of ["autoFog", "fogStart", "manualFogStart"]) {
+        assert.equal(GpuConfig.items[key].hidden, true, `${key} is the older fog setting, no longer shown`);
+    }
+}
 
 // Each anti-aliasing mode maps to MSAA samples or FXAA, never both.
 assert.deepEqual(
@@ -118,4 +157,44 @@ test("a picked sky colour reaches the active renderer, and an unpicked one leave
     const beforeReset = clears;
     config.setDefaultConfiguration(GpuConfig, true);
     assert.equal(clears, beforeReset + 1, "Reset releases the picked sky back to the area environment");
+});
+
+// A fresh profile with the plugin on renders with the defaults; a fog choice saved under the
+// older settings still applies until Fog depth is set.
+test("fresh and migrated profiles", async () => {
+    const make = async (stored: Record<string, string> = {}) => {
+        const values = new Map(Object.entries(stored));
+        const storage = {
+            getItem: (key: string) => values.get(key) ?? null,
+            setItem: (key: string, value: string) => void values.set(key, value),
+            removeItem: (key: string) => void values.delete(key),
+            key: (index: number) => [...values.keys()][index] ?? null,
+            get length() {
+                return values.size;
+            },
+        };
+        const events = new EventBus();
+        const configManager = new ConfigManager(events, storage);
+        const manager = new PluginManager(events, configManager);
+        manager.getInjector().provide(CLIENT_TOKEN, { renderDistance: 25, getScreenBrightness: () => 40, renderer: undefined });
+        manager.loadCorePlugins([GpuPlugin]);
+        await manager.setPluginEnabled(GpuPlugin, true);
+        return { plugin: manager.getPlugin(GpuPlugin)!, configManager };
+    };
+    if (getPerformancePolicy().preset !== "high") return; // the test machine's own tier decides
+    const fresh = await make();
+    const settings = fresh.plugin.gpuSettings()!;
+    assert.deepEqual(
+        [settings.msaaSamples, settings.fxaa, settings.drawDistance, settings.autoFogDepth, settings.fogDepth],
+        [2, false, 50, false, 50],
+    );
+    fresh.configManager.setConfigValue(GpuConfig, "fogDepth", 20);
+    assert.equal(fresh.plugin.gpuSettings()!.fogDepth, 30);
+
+    // Saved under the older settings: fog from 60% of the view, as before.
+    const older = await make({ "rl.config.gpu.fogStart": "60" });
+    const kept = older.plugin.gpuSettings()!;
+    assert.deepEqual([kept.autoFogDepth, kept.autoFogDepthFactor], [true, 0.6]);
+    older.configManager.setConfigValue(GpuConfig, "fogDepth", 0);
+    assert.deepEqual([older.plugin.gpuSettings()!.autoFogDepth, older.plugin.gpuSettings()!.fogDepth], [false, 50]);
 });

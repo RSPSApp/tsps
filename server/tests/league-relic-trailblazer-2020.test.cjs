@@ -25,6 +25,7 @@ const realRandom = Math.random;
 let realCycle;
 let cycle = 1000;
 let pluginApi;
+let inMultiWay = false;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -51,7 +52,7 @@ before(async () => {
     getPluginConfig: (key, fallback) => (key === "league:type" ? 4 : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
-    getAreaManager: () => ({ inMulti: () => false }),
+    getAreaManager: () => ({ inMulti: () => inMultiWay }),
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     registerRestingLevelModifier: (modifier) => require("../dist/game/content/skill/SkillManager").SkillManager.registerRestingLevelModifier(modifier),
     registerMagicAttackAccuracyModifier: modifier("magicAccuracy"),
@@ -320,6 +321,8 @@ test("Tier 6: all three give +10% accuracy and damage; Draining Strikes restores
   const hit = { getCombatType: () => MELEE, isAccurate: () => true, getTotalDamage: () => 30, getCombatMethod: () => core.CombatFactory.MELEE_COMBAT };
   const resolved = (attacker) => {
     attacker.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 50, false);
+    core.World.getProcessCycle = () => ++cycle; // a launch of its own
+    hooks.onCombatHitDamage({ attacker, target: draining.main, combatType: MELEE, hit, damage: new core.HitDamage(30, core.HitMask.RED), accurate: true });
     hooks.onCombatHitResolved({ attacker, target: draining.main, hit });
     return attacker.getHitpoints();
   };
@@ -327,4 +330,80 @@ test("Tier 6: all three give +10% accuracy and damage; Draining Strikes restores
   assert.equal(resolved(specialist.relic), 50, "Weapon Specialist heals nothing");
   Math.random = () => 0.7;
   assert.equal(resolved(hurt), 50, "a 70 misses the 50%");
+});
+
+test("Tier 6: Draining Strikes and Exploding Attacks skip special attacks (read at launch) and multi-target attacks; Exploding fires off the primary target only", (t) => {
+  const { MELEE } = core.CombatType;
+  const who = cases({ 5: 1 });
+  const attacker = who.relic;
+  attacker.getSkillManager().setMaxLevels(Skill.HITPOINTS, 99, false);
+  const mkHit = () => ({ getCombatType: () => MELEE, isAccurate: () => true, getTotalDamage: () => 30, getCombatMethod: () => core.CombatFactory.MELEE_COMBAT });
+  const launch = (hit, target, special) => {
+    core.World.getProcessCycle = () => cycle;
+    attacker.setSpecialActivated?.(special);
+    hooks.onCombatHitDamage({ attacker, target, combatType: MELEE, hit, damage: new core.HitDamage(30, core.HitMask.RED), accurate: true });
+    attacker.setSpecialActivated?.(false); // Combat lowers the bar at the end of the swing, before the hit lands
+  };
+  const hp = () => attacker.getHitpoints();
+  const settle = (hit, target) => {
+    attacker.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 50, false);
+    hooks.onCombatHitResolved({ attacker, target, hit });
+    return hp();
+  };
+  Math.random = () => 0.2;
+
+  cycle++;
+  const special = mkHit();
+  launch(special, who.main, true);
+  assert.equal(settle(special, who.main), 50, "a special attack restores nothing, though the bar is down when it lands");
+  cycle++;
+  const normal = mkHit();
+  attacker.setSpecialActivated?.(true); // the bar armed after the hit was launched
+  launch(normal, who.main, false);
+  attacker.setSpecialActivated?.(true);
+  assert.equal(settle(normal, who.main), 53, "a normal hit in flight when the bar is armed still restores");
+  attacker.setSpecialActivated?.(false);
+  cycle++;
+  const first = mkHit();
+  const second = mkHit();
+  launch(first, who.main, false);
+  launch(second, who.without, false);
+  assert.equal(settle(first, who.main), 50, "a burst's hits on several targets restore nothing");
+  cycle++;
+  const scythe = [mkHit(), mkHit(), mkHit()];
+  for (const hit of scythe) launch(hit, who.main, false);
+  assert.equal(settle(scythe[0], who.main), 53, "a scythe's three hits on one target are single-target");
+
+  // Exploding Attacks: five copies around the primary target in multi, none in single-way, special or multi-target.
+  const exploding = cases({ 5: 2 });
+  const boom = exploding.relic;
+  const primary = core.NPC.create(core.CacheDefinitions.getNpcId("Cow") ?? 2790, new Location(3200, 3201, 0));
+  const around = [];
+  for (let i = 0; i < 7; i++) around.push(core.NPC.create(core.CacheDefinitions.getNpcId("Cow") ?? 2790, new Location(3200 + (i < 6 ? (i % 3) - 1 : 5), 3202 + (i < 3 ? 0 : 1), 0)));
+  boom.getLocalNpcs = () => around;
+  t.mock.method(core.CombatFactory, "canAttackSecondaryTarget", (a, p, candidate, radius) => candidate.getLocation().getDistance(p.getLocation()) <= radius);
+  let queued = 0;
+  for (const npc of around) {
+    const queue = npc.getCombat().getHitQueue();
+    const add = queue.addPendingHit.bind(queue);
+    queue.addPendingHit = (hit, cycleNow) => { queued++; return add(hit, cycleNow); };
+  }
+  const attack = (targets, special) => {
+    cycle++;
+    queued = 0;
+    const hits = targets.map(() => mkHit());
+    core.World.getProcessCycle = () => cycle;
+    boom.setSpecialActivated?.(special);
+    targets.forEach((target, index) => hooks.onCombatHitDamage({ attacker: boom, target, combatType: MELEE, hit: hits[index], damage: new core.HitDamage(30, core.HitMask.RED), accurate: true }));
+    boom.setSpecialActivated?.(false);
+    targets.forEach((target, index) => hooks.onCombatHitResolved({ attacker: boom, target, hit: hits[index] }));
+    return queued;
+  };
+  inMultiWay = true;
+  assert.equal(attack([primary], false), 3, "a copy on each of the three cows within one tile of the primary (the others are two away)");
+  assert.equal(attack([primary], true), 0, "no explosion from a special attack");
+  assert.equal(attack([primary, around[0], around[1]], false), 0, "none from a burst's splash hits");
+  inMultiWay = false;
+  assert.equal(attack([primary], false), 0, "none in single-way");
+  core.World.getProcessCycle = () => cycle;
 });

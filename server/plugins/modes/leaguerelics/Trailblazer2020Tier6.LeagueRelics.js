@@ -7,10 +7,11 @@
  *   for the same damage (ours: the extra targets are those one tile around the primary one, as
  *   Superior Sorcerer's splash; the Wiki gives no reach).
  * - Weapon Specialist: special attack energy regenerates 30% a cycle and no special costs more than 20%.
- * Ours: "single-target" is read from the hit's own type (a scythe's or chinchompa's multi hits are not
- * told apart), so Draining Strikes also restores on those.
+ * "Special" and "single-target" are read from the hit's launch (Launch.LeagueRelics, as Soul Stealer does): a
+ * scythe's hits on one target count, burst spells' and chinchompas' splash do not.
  */
 const Common = require("./Common.LeagueRelics");
+const Launch = require("./Launch.LeagueRelics");
 
 let api;
 let core;
@@ -24,8 +25,10 @@ const exploded = new WeakSet();
 const any = (player) => [draining, exploding, specialist].some((effect) => Common.effectActive(player, effect));
 const accuracy = (entity, roll) => (any(entity) ? roll * draining.accuracyMultiplier : roll);
 
-function damageUp({ attacker, damage, accurate }) {
-  if (Common.isBuildingDerivedHit() || !accurate || !any(attacker)) return;
+function damageUp({ attacker, target, hit, damage, accurate }) {
+  if (Common.isBuildingDerivedHit() || !any(attacker)) return;
+  Launch.record(core, attacker, target, hit);
+  if (!accurate) return;
   damage.setDamage(Math.floor(damage.getDamage() * draining.damageMultiplier));
 }
 
@@ -37,7 +40,8 @@ function restore(player, amount) {
 }
 
 function resolved({ attacker, target, hit }) {
-  if (exploded.has(hit) || !hit.isAccurate() || hit.getTotalDamage() <= 0 || attacker.isSpecialActivated?.()) return;
+  // Neither relic works for special attacks or multi-target attacks (Wiki); Exploding Attacks fires off the primary target only.
+  if (exploded.has(hit) || !hit.isAccurate() || hit.getTotalDamage() <= 0 || !Launch.plain(hit)) return;
   if (Common.effectActive(attacker, draining) && Math.random() < draining.restoreChance) {
     restore(attacker, Math.ceil(hit.getTotalDamage() * draining.restoreFraction));
   }

@@ -57,7 +57,6 @@ import {
     OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT,
     OSRS_INTERFACE_SCALING_MIN_MOBILE_PERCENT,
 } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";

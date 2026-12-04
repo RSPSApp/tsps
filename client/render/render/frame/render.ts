@@ -63,7 +63,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -230,7 +229,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.healthBarOverlay.scale =
                         overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
                 }
-                if (host.clickCrossOverlay) host.clickCrossOverlay.scale = overlayScale;
                 if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
                 (host.canvas as any).__uiRenderScale = overlayScale;
                 host._overlaysScaleInitialized = true;
@@ -258,7 +256,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.healthBarOverlay.scale =
                         overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
                 }
-                if (host.clickCrossOverlay) host.clickCrossOverlay.scale = overlayScale;
                 if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
                 (host.canvas as any).__uiRenderScale = overlayScale;
             }

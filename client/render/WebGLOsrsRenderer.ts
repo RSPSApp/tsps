@@ -56,7 +56,6 @@ import { Model } from "../rs/model/Model";
 import { ModelData } from "../rs/model/ModelData";
 import { Scene } from "../rs/scene/Scene";
 import { getUiScale } from "../ui/UiScale";
-import { ClickCrossOverlay } from "../ui/devoverlay/ClickCrossOverlay";
 import { SkyboxRenderer } from "./SkyboxRenderer";
 import { GroundItemOverlay } from "../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../ui/devoverlay/HealthBarOverlay";
@@ -535,7 +534,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     };
     public hitsplatOverlay?: HitsplatOverlay;
     public healthBarOverlay?: HealthBarOverlay;
-    public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
 
     /** Draws the server-scripted skybox before the world. */

@@ -5,6 +5,7 @@
  *
  * The mist level is the average ground height over a wide area around the player, eased slowly,
  * not the ground under the player: running down into a valley must not lower the mist with you.
+ * Its strength follows the resolved area's authored ground-fog opacity.
  */
 const MIST_STRENGTH = 0.8;
 /** Drift of the noise field per second (noise units: one unit is about 14 tiles). */
@@ -43,7 +44,7 @@ export class HdMist {
 
     /** u_hdMist: mist level (tiles, Y down), strength, wind x, wind z. */
     uniform(x: number, z: number, groundAt: (x: number, z: number) => number, now: number,
-        enabled = true, revision?: number): [number, number, number, number] {
+        groundFogOpacity: number, revision?: number): [number, number, number, number] {
         // Callers without a terrain revision retain the uncached sampling contract.
         if (revision === undefined || revision !== this.revision || this.groundAt !== groundAt ||
             x !== this.targetX || z !== this.targetZ) {
@@ -61,6 +62,6 @@ export class HdMist {
                 ? target : this.level + (target - this.level) * (1 - Math.exp(-dt * LEVEL_EASE));
         }
         this.updatedAt = now;
-        return [this.level ?? 0, this.level === undefined || !enabled ? 0 : MIST_STRENGTH, MIST_WIND[0], MIST_WIND[1]];
+        return [this.level ?? 0, this.level === undefined ? 0 : MIST_STRENGTH * groundFogOpacity, MIST_WIND[0], MIST_WIND[1]];
     }
 }

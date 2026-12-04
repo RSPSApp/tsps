@@ -236,8 +236,9 @@ export class HdPlugin extends Plugin {
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, resolveHdFogDensity(fogOptions)]);
         set("u_hdFogBounds", hdFogBounds(renderer.mapManager.getGridTileBounds?.()));
         const surfaceFog = this.options.surfaceFog && fogOptions.sceneryFog?.mode !== "off";
-        const [groundFogStart, groundFogEnd, groundFogOpacity] = state.surfaceEnvironment.groundFog;
-        set("u_hdGroundFog", [groundFogStart, groundFogEnd, surfaceFog ? groundFogOpacity : 0]);
+        const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = state.surfaceEnvironment.groundFog;
+        const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
+        set("u_hdGroundFog", [groundFogStart, groundFogEnd, groundFogOpacity]);
         set("u_hdGrading", [1, 1, 0.6, 0]);
         set("u_hdSpecular", 1);
         set("u_hdFastShadows", this.options.shadowMode === "FAST");
@@ -284,7 +285,7 @@ export class HdPlugin extends Plugin {
             }
             state.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources };
         }
-        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, surfaceFog, revision));
+        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, groundFogOpacity, revision));
         set("u_hdLightGridInfo", state.lightGrid?.data.info ?? NO_LIGHT_GRID);
         set("u_hdLightCount", Math.min(state.lightCount, HD_FALLBACK_LIGHTS));
         set("u_hdLightPositions[0]", state.lightPositions.subarray(0, HD_FALLBACK_LIGHTS * 4));

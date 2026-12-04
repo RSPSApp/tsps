@@ -1,9 +1,10 @@
 import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
+import type { HdGroundBlend } from "../../game/plugins/hd/HdGroundBlend";
 import type { Scene } from "../../rs/scene/Scene";
 import type { SceneBuffer } from "../buffer/SceneBuffer";
 
 /** RLHD SceneUploader.processGapTile (828a758, BSD-2-Clause). Only emits color/shadow geometry. */
-export function addHdTerrainGapTile(buffer: SceneBuffer, scene: Scene, x: number, z: number, offset: number): void {
+export function addHdTerrainGapTile(buffer: SceneBuffer, scene: Scene, x: number, z: number, offset: number, blend?: HdGroundBlend): void {
     if (x <= 0 || z <= 0 || x >= scene.sizeX - 1 || z >= scene.sizeY - 1) return;
 
     let tile = scene.tiles[0][x][z];
@@ -23,7 +24,9 @@ export function addHdTerrainGapTile(buffer: SceneBuffer, scene: Scene, x: number
     if (model && !model.isFloorHole && model.shape > 1) {
         for (const face of model.hiddenFaces) {
             if (face.waterFillsGap) continue;
-            for (const point of face.vertices) buffer.indices.push(vertex(point.x, point.y, point.z));
+            const shore = blend?.shorelineFace(face);
+            if (shore && tile) buffer.addTerrainFace(tile, shore.vertices, shore.recipe, offset, offset, blend, 0);
+            else for (const point of face.vertices) buffer.indices.push(vertex(point.x, point.y, point.z));
         }
         return;
     }

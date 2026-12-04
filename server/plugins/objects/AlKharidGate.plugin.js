@@ -263,6 +263,8 @@ function crossGate(player, gate, { fromClick = false } = {}) {
   const destinationX = from.getX() < gate.x ? gate.x : gate.x - 1;
   openGate(gate);
   closeGateLater(gate);
+  // `al-kharid-gate:crossed` { player }: the gate opened for the player (the league's "Go through the Al Kharid gate").
+  core.PluginManager.emitCustomEvent("al-kharid-gate:crossed", { player });
   // A click steps through on the tick the gate opens, as live does. A crossing
   // started from a dialogue packet waits a tick: stepping on submit there shows
   // on the client as a two-tile jump.

@@ -4556,6 +4556,23 @@ for (const type of [4, 5]) test(`pan an uncut jade from the Digsite tray, pickpo
   assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-3).join(" | "));
 });
 
+for (const type of [2, 4, 5]) test(`waka canoe, bullseye lantern lit, 4 runes from 1 essence (league type ${type}; the recordings rsprox 1723 t9318, 95 t1895, 1757 t18632 are Raging Echoes', rev 227)`, (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", type);
+  PM.emitCustomEvent("canoes:shaped", { player: f.player, shape: "dugout" });
+  assert.ok(!done(f, "build-a-waka-canoe"));
+  PM.emitCustomEvent("canoes:shaped", { player: f.player, shape: "waka" });
+  assert.ok(done(f, "build-a-waka-canoe"));
+  PM.emitCustomEvent("oil-lights:lit", { player: f.player, itemId: 4539 }); // OIL_LANTERN_3, a lit oil lantern: another name
+  assert.ok(!done(f, "light-a-bullseye-lantern"));
+  PM.emitCustomEvent("oil-lights:lit", { player: f.player, itemId: 4550 });
+  assert.ok(done(f, "light-a-bullseye-lantern"));
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 10, runeId: 556, amountPerEssence: 3, runeAmount: 30 });
+  assert.ok(!done(f, "craft-4-runes-with-1-essence"));
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 10, runeId: 556, amountPerEssence: 4, runeAmount: 40 });
+  assert.ok(done(f, "craft-4-runes-with-1-essence"));
+});
+
 test("Trailblazer Reloaded: Resurrect Crops completes its task only when the crop is restored (through the real spell)", (t) => {
   const Data = require("../plugins/skills/farming/Data.Farming");
   const Model = require("../plugins/skills/farming/Model.Farming");

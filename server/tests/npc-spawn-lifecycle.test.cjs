@@ -131,7 +131,7 @@ test("a wanderer picks a new destination on a roll under 1/8, and not above it",
   };
   assert.equal(rolls(0.13, 100), 0, "0.13 is no wander");
   assert.equal(rolls(0.99, 100), 0, "nor is a high roll");
-  assert.equal(rolls(0.12, 10), 10, "0.12 is one, every tick it comes up: also mid-walk");
+  assert.equal(rolls(0.12, 10), 10, "0.12 is one, every tick it comes up");
 });
 
 test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {

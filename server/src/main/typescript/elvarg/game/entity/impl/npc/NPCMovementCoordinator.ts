@@ -50,8 +50,8 @@ export class NPCMovementCoordinator {
                     queue.reset();
                 }
                 // 1/8 per server tick, re-rolled mid-walk (docs/npc-spawns.md, "Wander rate"): in rev 242
-                // rsprox captures an idle wanderer starts a walk on 10-13% of ticks, the rest of 1/8
-                // being rolls for a blocked tile or its own.
+                // rsprox captures an idle wanderer starts a walk on 10-13% of ticks, consistent with 1/8
+                // less the rolls for a blocked tile or its own.
                 // Only in active regions, so NPCs nobody can see finish their walk and go back to sleep.
                 if (World.isLocationActive(this.npc.getLocation()) && Math.random() < NPCMovementCoordinator.WANDER_CHANCE) {
                     this.wander();

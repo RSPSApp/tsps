@@ -17,6 +17,9 @@
  * - The Infinite Challenge (7; data `infinite`, rsprox 227/00227 and others) opens once the Sixth
  *   is completed: the Sixth's six Jads, each one killed replaced on its own tile 11 ticks after
  *   it falls, until the player dies (or leaves), which ends it as a failure does.
+ * - The League-only Challenge (8; Wiki, rsprox 237/1001311): the Jads come with a wave of Inferno
+ *   creatures and each of the first five to die brings another (data `special.waves`); the fifth
+ *   death heals the last Jad fully and doubles its attack rate.
  */
 const Common = require("./Common.TzHaarKetRak");
 
@@ -42,6 +45,14 @@ function besideJad(from, jad) {
   return [x, dy < 0 ? at.getY() - 1 : at.getY() + size];
 }
 
+/** The League-only Jad's combat numbers over the ordinary ones. */
+function unbound(npc, attackSpeed) {
+  const { stats, maxHit } = Common.data.special;
+  return { stats: [...stats, ...npc.getDefinition().getStats().slice(stats.length)], maxHit, attackSpeed };
+}
+
+const WAVE_HOLD_TICKS = 20;
+
 class Challenge {
   constructor(player, number) {
     this.player = player;
@@ -63,6 +74,9 @@ class Challenge {
     this.infinite = number === Common.INFINITE;
     /** The Infinite Challenge's Jads to come: { at: cycle, index: tile in the layout }. */
     this.respawns = [];
+    this.waves = [];
+    /** Wave creatures standing still until their time: { at: cycle, npc }. */
+    this.holding = [];
   }
 
   /** The challenge's tiles: the Infinite Challenge uses the Sixth's. */
@@ -74,6 +88,21 @@ class Challenge {
     this.startTick = Common.cycle();
     const layout = this.layout();
     for (let index = 0; index < layout.length; index++) this.spawnJad(index, layout[index][3]);
+    if (this.number === Common.SPECIAL && this.jads.length) this.spawnWave(0);
+  }
+
+  /** Fixed corner spawns from rsprox237/1161; these are not the Jad's healer tiles. */
+  spawnWave(number) {
+    const { api, data, ids } = Common;
+    for (const [name, x, y, face] of data.special.waves[number] ?? []) {
+      const npc = api.spawnNpc({ id: ids.npcs[name], x, y, z: 0, face, owner: this.player, wanderRadius: 0 });
+      if (!npc) continue;
+      npc.__skipDefaultRespawn = true;
+      this.spawned.push(npc);
+      this.area.add(npc);
+      // rsprox 237/1001311: a wave stands about 20 ticks before it first attacks or walks.
+      this.holding.push({ npc, at: Common.cycle() + WAVE_HOLD_TICKS });
+    }
   }
 
   spawnJad(index, attackDelay) {
@@ -83,6 +112,13 @@ class Challenge {
     if (!npc) return;
     npc.__skipDefaultRespawn = true;
     npc.__tkrChallenge = this;
+    if (this.number === Common.SPECIAL) {
+      const { hitpoints, name, combatLevel } = Common.data.special;
+      npc.setTypeCustomisation({ name, combatLevel });
+      npc.setCombatOverride(unbound(npc));
+      npc.setMaxHitpoints(hitpoints);
+      npc.setHitpoints(hitpoints);
+    }
     this.spawned.push(npc);
     this.area.add(npc);
     npc.getCombat().setAttackDelay(attackDelay);
@@ -133,7 +169,7 @@ class Challenge {
     const { core, data } = Common;
     const { npc: jad } = entry;
     entry.healers = entry.healers.filter((healer) => healer.getHitpoints() > 0 && healer.isRegistered());
-    const max = jad.getDefinition().getHitpoints();
+    const max = jad.getMaxHitpoints?.() ?? jad.getDefinition().getHitpoints();
     if (!entry.called && jad.getHitpoints() <= max / 2) {
       entry.called = true;
       this.spawnHealers(entry);
@@ -171,6 +207,7 @@ class Challenge {
         entry.healers.forEach((healer) => removeNpc(healer));
         this.jads = this.jads.filter((other) => other !== entry);
         this.kills++;
+        if (this.number === Common.SPECIAL) this.unboundDeath();
         if (this.infinite) this.respawns.push({ at: Common.cycle() + Common.data.infinite.respawnTicks, index: entry.index });
         continue;
       }
@@ -180,6 +217,12 @@ class Challenge {
       entry.npc.getCombat().getLastAttack().reset();
       this.tendHealers(entry);
     }
+    const engage = this.holding.filter((held) => Common.cycle() >= held.at);
+    this.holding = this.holding.filter((held) => Common.cycle() < held.at);
+    for (const { npc } of engage) if (npc.isRegistered() && npc.getHitpoints() > 0) npc.getCombat().attack(player);
+    const dueWaves = this.waves.filter((wave) => Common.cycle() >= wave.at);
+    this.waves = this.waves.filter((wave) => Common.cycle() < wave.at);
+    for (const wave of dueWaves) this.spawnWave(wave.number);
     if (this.infinite) {
       const now = Common.cycle();
       const due = this.respawns.filter((respawn) => now >= respawn.at);
@@ -194,6 +237,16 @@ class Challenge {
     // A player going down to a last hit in flight is left to the death path, which counts the win.
     if (dying(player)) return;
     if (this.endAt !== -1 && Common.cycle() >= this.endAt) complete(player);
+  }
+
+  unboundDeath() {
+    if (this.kills <= 5) this.waves.push({ number: this.kills, at: Common.cycle() + Common.data.special.waveDelayTicks });
+    // A survivor dying on the same tick is not revived.
+    const alive = this.jads.filter(({ npc }) => npc.getHitpoints() > 0 && npc.isRegistered());
+    if (this.kills !== 5 || alive.length !== 1) return;
+    const [{ npc }] = alive;
+    npc.setHitpoints(Common.data.special.hitpoints);
+    npc.setCombatOverride(unbound(npc, Common.data.special.lastAttackSpeed));
   }
 
   /** Ticks from the Jads' arrival to the last one's death (or to now). */
@@ -219,6 +272,7 @@ class Challenge {
 
   /** Every Jad and healer it spawned, its hits still in flight cancelled with it. */
   destroy() {
+    this.waves = [];
     this.over = true;
     const { TaskManager } = Common.core;
     for (const npc of this.spawned) TaskManager.cancelTasks(npc);
@@ -287,6 +341,11 @@ function defineArea() {
       super.postLeave(mobile, logout);
     }
 
+    /** A wave stands still until its hold ends: engine aggression must not pull it in early. */
+    npcAggression(player, npc) {
+      return this.challenge.holding.some((held) => held.npc === npc) ? false : null;
+    }
+
     canTeleport() {
       return null;
     }
@@ -337,7 +396,8 @@ function fail(player, { logout = false, died = false } = {}) {
 
 /** Why the player can't take on challenge n (the Infinite Challenge, 7, needs the Sixth), or null. */
 function refusal(player, number) {
-  if (number > 1 && Common.completions(player, number - 1) === 0) return "needPrevious";
+  const previous = number === Common.SPECIAL ? Common.SIX : number - 1;
+  if (number > 1 && Common.completions(player, previous) === 0) return "needPrevious";
   if (number >= Common.data.infernoChallenge && !Common.defeatedZuk(player)) return "needZuk";
   return null;
 }

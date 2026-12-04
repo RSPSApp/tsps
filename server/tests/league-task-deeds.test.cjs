@@ -4700,6 +4700,25 @@ for (const type of [2, 5]) test(`Leagues ${type === 2 ? "II" : "V (Raging Echoes
   assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-2).join(" | "));
 });
 
+test("Leagues II: a real pickpocket of a Varrock guard (NPC 11917) completes the task, so Pickpocketing's thieving:success carries the npcId", async (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1]);
+  f.player.setAttribute("league:type", 2);
+  f.player.moveTo(new core.Location(3213, 3424, 0));
+  f.player.needsPlacement = false;
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.THIEVING, 99);
+  skills.setCurrentLevel(core.Skill.THIEVING, 99);
+  core.RegionManager.loadMapFiles(3213, 3424);
+  const guard = core.NPC.create(11917, new core.Location(3214, 3424, 0));
+  core.World.getNpcs().add(guard);
+  t.after(() => core.World.getNpcs().remove(guard));
+  const option = guard.getCurrentDefinition(f.player).getActions().findIndex((action) => action?.toLowerCase() === "pickpocket") + 1;
+  const rolls = [0];
+  t.mock.method(Math, "random", () => (new Error().stack.includes("Pickpocket.Thieving") ? rolls.shift() ?? 0.5 : 0.5));
+  await send(f, { type: "npc_option", index: guard.getIndex(), clickType: option }, 6);
+  assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-3).join(" | "));
+});
+
 test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 4);

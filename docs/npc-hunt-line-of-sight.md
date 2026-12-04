@@ -35,5 +35,5 @@ with the player as their target, unable to cast through it.
 - The sight line starts at a large NPC's south-west tile only, as the hunt range does, while combat
   uses its whole footprint. A large NPC whose south-west tile is hidden does not start on a player
   another of its tiles could see, until one of them moves.
-- God Wars followers there are forced aggressive when the player
-  wears no god item, so they still take a player through a chamber wall.
+- God Wars followers are forced aggressive when the player wears no god item, so they still
+  take that player through a chamber wall.

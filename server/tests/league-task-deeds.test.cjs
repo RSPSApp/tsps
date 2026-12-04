@@ -4523,9 +4523,9 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
-test("Trailblazer Reloaded: pan an uncut jade from the Digsite tray (rsprox 70 tick 1310), pickpocket a H.A.M. member (rsprox 1723 tick 8665) or a Hero", (t) => {
+for (const type of [4, 5]) test(`pan an uncut jade from the Digsite tray, pickpocket a H.A.M. member or a Hero (league type ${type}; rsprox 70 t1310 is the tray Search and 1723 t8665 the H.A.M. pickpocket, both Raging Echoes recordings)`, (t) => {
   const f = pactsCharacter(t);
-  f.player.setAttribute("league:type", 4);
+  f.player.setAttribute("league:type", type);
   f.player.getInventory().setItem(0, new core.Item(679, 1)); // a full panning tray
   const search = () => PM.emitItemAction({ player: f.player, item: f.player.getInventory().forSlot(0), itemId: 679, slot: 0, clickType: 2, handled: false });
   t.mock.method(Math, "random", () => 12 / 40 + 0.01); // an opal (bound 14); the jade is 14-16

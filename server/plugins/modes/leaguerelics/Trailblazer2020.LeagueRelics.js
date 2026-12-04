@@ -3,6 +3,8 @@
  * one per style: the style's weapons attack at half their speed rounded UP (the Wiki's wording; the
  * later leagues' relics round down above 4), with the style's accuracy and ammunition/rune saving.
  *
+ * Skilling Prodigy (tier 1): see SkillingProdigy.LeagueRelics.
+ *
  * Accuracy is the Wiki's by target (the hit's victim, else the combat target): Quick Shot x2 against
  * NPCs and x1.5 against players, Double Cast x2.25 and x1.5; Double Cast's binding and ice spells
  * always land on a creature at +60 Magic attack bonus (+20 in Void mage). Quick Shot keeps no

@@ -53,6 +53,7 @@ before(async () => {
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
+    registerRestingLevelModifier: (modifier) => require("../dist/game/content/skill/SkillManager").SkillManager.registerRestingLevelModifier(modifier),
     registerMagicAttackAccuracyModifier: modifier("magicAccuracy"),
     registerMagicDamageBonusModifier: modifier("magicDamageBonus"),
     registerMeleeAttackAccuracyModifier: modifier("meleeAccuracy"),
@@ -245,5 +246,25 @@ test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as com
     assert.deepEqual(emit("npc-drops:tertiary-chance", { player, rules: [] }).rules, [], player.getUsername());
     assert.equal(emit("treasure-trails:vessel-chance", { player, multiplier: 1 }).multiplier, 1);
   }
+});
+
+test("Skilling Prodigy: a visible +12 on every non-combat skill (Slayer, Woodcutting, Agility too), combat skills not; no stacking with a stew; a relog adds nothing twice", () => {
+  const who = cases({ 0: 3 });
+  const skills = (player) => player.getSkillManager();
+  const current = (player, skill) => skills(player).getCurrentLevel(skill);
+  emit("league:relic-unlocked", { player: who.relic, league: 2, tier: 0, slot: 3, relic: "skilling-prodigy" });
+  for (const skill of [Skill.WOODCUTTING, Skill.AGILITY, Skill.SLAYER, Skill.CONSTRUCTION, Skill.COOKING]) {
+    assert.equal(current(who.relic, skill), skills(who.relic).getMaxLevel(skill) + 12, `${skill.getName()} at base + 12`);
+    assert.equal(skills(who.relic).getRestingLevel(skill), skills(who.relic).getMaxLevel(skill) + 12, "decay and restoration settle there");
+  }
+  for (const skill of [Skill.ATTACK, Skill.PRAYER, Skill.MAGIC, Skill.HITPOINTS]) assert.equal(current(who.relic, skill), skills(who.relic).getMaxLevel(skill), `${skill.getName()} is unboosted`);
+  emit("league:login", { player: who.relic, league: 2 });
+  assert.equal(current(who.relic, Skill.COOKING), skills(who.relic).getMaxLevel(Skill.COOKING) + 12, "a relog adds nothing twice");
+  // Wiki: a +5 spicy stew will not stack with the +12 boost: the level stays base + 12.
+  skills(who.relic).setMaxLevel(Skill.COOKING, 50);
+  skills(who.relic).setCurrentLevel(Skill.COOKING, 62);
+  skills(who.relic).setCurrentLevel(Skill.COOKING, Math.min(62 + 5, skills(who.relic).getRestingLevel(Skill.COOKING)));
+  assert.equal(current(who.relic, Skill.COOKING), 62);
+  for (const player of others(who)) assert.equal(current(player, Skill.COOKING), skills(player).getMaxLevel(Skill.COOKING), player.getUsername());
 });
 

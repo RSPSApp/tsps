@@ -19,6 +19,7 @@ import {
 
 import {
     getClientCycle,
+    getClientCycleFloat,
     getCurrentTick,
     getServerTickPhaseNow,
     isServerConnected,
@@ -28,6 +29,7 @@ import {
     subscribeTick,
 } from "../../network/ServerConnection";
 import { sendLogin } from "../../network/ServerConnection";
+import { easeFollowFocal } from "../FollowFocal";
 import { flushPackets } from "../../network/packet";
 import { createTextureArray } from "../../picogl/PicoTexture";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
@@ -231,45 +233,9 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         markMapDataLoaded(host, playerHeightSample.valid);
         if (!host.osrsClient.followPlayerCamera) return;
 
-        // OSRS follow camera uses a smoothed focal point (oculusOrbFocalPointX/Y) that eases toward the player.
-        // Important: update is tick-based (integer math), not frame-delta based; otherwise the camera/focal timebase
-        // diverges from the tick interpolation timebase and introduces visible jitter at high refresh rates.
-        const clientCycle = getClientCycle() | 0;
-        const targetSubX = px;
-        const targetSubZ = py;
-
-        let smoothingCycles = 0;
-        if (!host.followCamFocalInitialized || host.followCamFocalLastClientCycle < 0) {
-            host.followCamFocalXSub = targetSubX;
-            host.followCamFocalZSub = targetSubZ;
-            host.followCamFocalLastClientCycle = clientCycle;
-            host.followCamFocalInitialized = true;
-        } else {
-            const cyclesElapsed = (clientCycle - host.followCamFocalLastClientCycle) | 0;
-            // If we fell behind a lot (tab background / stall), just resync.
-            if (cyclesElapsed < 0 || cyclesElapsed > 32) {
-                host.followCamFocalXSub = targetSubX;
-                host.followCamFocalZSub = targetSubZ;
-                host.followCamFocalLastClientCycle = clientCycle;
-                smoothingCycles = 1;
-            } else if (cyclesElapsed > 0) {
-                smoothingCycles = cyclesElapsed;
-                for (let i = 0; i < cyclesElapsed; i++) {
-                    const dxFocal = targetSubX - host.followCamFocalXSub;
-                    const dzFocal = targetSubZ - host.followCamFocalZSub;
-                    // OSRS: snap focal if >500 sub-units away.
-                    if (dxFocal < -500 || dxFocal > 500 || dzFocal < -500 || dzFocal > 500) {
-                        host.followCamFocalXSub = targetSubX;
-                        host.followCamFocalZSub = targetSubZ;
-                    } else {
-                        // OSRS: focal += (target - focal) / 16 (integer division).
-                        if (dxFocal !== 0) host.followCamFocalXSub += (dxFocal / 16) | 0;
-                        if (dzFocal !== 0) host.followCamFocalZSub += (dzFocal / 16) | 0;
-                    }
-                }
-                host.followCamFocalLastClientCycle = clientCycle;
-            }
-        }
+        // The focal point eases toward the player every frame, as natively. What still eases
+        // per client cycle (the pitch pressure below) gets the whole cycles that passed.
+        const smoothingCycles = easeFollowFocal(host, px, py, getClientCycleFloat());
 
         const focalSubX = host.followCamFocalXSub;
         const focalSubZ = host.followCamFocalZSub;

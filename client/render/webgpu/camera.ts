@@ -1,7 +1,8 @@
 import { mat4, vec3 } from "gl-matrix";
 
 import { clamp } from "../../common/utils/MathUtil";
-import { getClientCycle } from "../../network/ServerConnection";
+import { getClientCycleFloat } from "../../network/ServerConnection";
+import { easeFollowFocal } from "../FollowFocal";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
 import { ProjectionType } from "../../game/Camera";
 import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
@@ -117,40 +118,7 @@ export function updateFollowCamera(
     // Scripted camera moves (and free cameras) turn following off, as in WebGL's frame loop.
     if (!osrsClient.followPlayerCamera) return;
 
-    const clientCycle = getClientCycle() | 0;
-    const targetSubX = px;
-    const targetSubZ = py;
-
-    if (!renderer.followCamFocalInitialized || renderer.followCamFocalLastClientCycle < 0) {
-        renderer.followCamFocalXSub = targetSubX;
-        renderer.followCamFocalZSub = targetSubZ;
-        renderer.followCamFocalLastClientCycle = clientCycle;
-        renderer.followCamFocalInitialized = true;
-    } else {
-        const cyclesElapsed = (clientCycle - renderer.followCamFocalLastClientCycle) | 0;
-        if (cyclesElapsed < 0 || cyclesElapsed > 32) {
-            renderer.followCamFocalXSub = targetSubX;
-            renderer.followCamFocalZSub = targetSubZ;
-            renderer.followCamFocalLastClientCycle = clientCycle;
-        } else if (cyclesElapsed > 0) {
-            for (let i = 0; i < cyclesElapsed; i++) {
-                const dxFocal = targetSubX - renderer.followCamFocalXSub;
-                const dzFocal = targetSubZ - renderer.followCamFocalZSub;
-                if (dxFocal < -500 || dxFocal > 500 || dzFocal < -500 || dzFocal > 500) {
-                    renderer.followCamFocalXSub = targetSubX;
-                    renderer.followCamFocalZSub = targetSubZ;
-                } else {
-                    if (dxFocal !== 0) {
-                        renderer.followCamFocalXSub += (dxFocal / 16) | 0;
-                    }
-                    if (dzFocal !== 0) {
-                        renderer.followCamFocalZSub += (dzFocal / 16) | 0;
-                    }
-                }
-            }
-            renderer.followCamFocalLastClientCycle = clientCycle;
-        }
-    }
+    easeFollowFocal(renderer, px, py, getClientCycleFloat());
 
     const targetX = renderer.followCamFocalXSub / 128;
     const targetZ = renderer.followCamFocalZSub / 128;

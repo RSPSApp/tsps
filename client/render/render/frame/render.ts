@@ -170,7 +170,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../../DrawRange";
 import { InteractType } from "../../InteractType";
 import { profiler } from "../../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../../PlayerChatheadFactory";
-import { fogSettings, resolveFogRange, resolveMapLoadingPadding } from "../../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveMapLoadingPadding, smoothBandingEnabled } from "../../RenderDistancePolicy";
 import { WebGLMapSquare } from "../../WebGLMapSquare";
 import { WorldEntityAnimator } from "../../WorldEntityAnimator";
 import { SceneBuffer } from "../../buffer/SceneBuffer";
@@ -691,6 +691,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(12, host.osrsClient.isNewTextureAnim as any)
             .set(13, host.frameFogHeight as any)
             .set(14, fogBaseHeight as any)
+            // Smooth terrain gives a tile's corners different hues, which only the RGB path can blend.
+            .set(15, (host.smoothTerrain || smoothBandingEnabled(host.osrsClient.clientPlugins) ? 1 : 0) as any)
             .update();
         profiler.endPhase();
 

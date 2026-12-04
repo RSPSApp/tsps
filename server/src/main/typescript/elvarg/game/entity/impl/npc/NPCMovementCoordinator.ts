@@ -5,6 +5,8 @@ import { World } from "../../../World";
 
 export class NPCMovementCoordinator {
     private static readonly RETREAT_REPATH_COOLDOWN_TICKS = 1;
+    /** Chance per server tick that a wanderer picks a new destination. */
+    public static readonly WANDER_CHANCE = 1 / 8;
     private npc: NPC;
     private coordinateState: CoordinateState;
     private radius: number;
@@ -47,10 +49,11 @@ export class NPCMovementCoordinator {
                 if (queue.isStepBlocked()) {
                     queue.reset();
                 }
-                // Ref: https://osrs-docs.com/docs/mechanics/random-walk/ - HD clients roll 10/1000 per
-                // client tick (30 per server tick), ~26% per server tick, and NPCs re-roll mid-walk.
+                // 1/8 per server tick, re-rolled mid-walk (docs/npc-spawns.md, "Wander rate"): in rev 242
+                // rsprox captures an idle wanderer starts a walk on 10-13% of ticks, consistent with 1/8
+                // less the rolls for a blocked tile or its own.
                 // Only in active regions, so NPCs nobody can see finish their walk and go back to sleep.
-                if (World.isLocationActive(this.npc.getLocation()) && Math.random() < 0.26) {
+                if (World.isLocationActive(this.npc.getLocation()) && Math.random() < NPCMovementCoordinator.WANDER_CHANCE) {
                     this.wander();
                 }
                 break;

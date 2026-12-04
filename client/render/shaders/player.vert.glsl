@@ -52,6 +52,9 @@ vec3 skinNormal(vec3 n) {
 uniform bool u_usePlayerSlotAttribute;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 flat out uint v_texId;
 flat out float v_alphaCutOff;
@@ -179,6 +182,7 @@ void main() {
     vec4 depthLayerClipPos = u_projectionMatrix * depthLayerPos;
     gl_Position = u_projectionMatrix * viewPos;
     gl_Position.z = depthLayerClipPos.z * gl_Position.w / depthLayerClipPos.w;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(playerInfo.plane);
     v_priority = vertex.priority;
 }

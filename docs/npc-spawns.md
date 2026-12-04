@@ -67,6 +67,8 @@ yarn sync:npc-spawns --box 2520,2170,2660,2310 --box 2560,8560,2640,8660 --tag W
 
 The Wiki map's `r` only sizes its marker, so it isn't used: Mortimer's map has `r=4`, and he wanders one tile (rsprox captures).
 
+**Wander rate:** each server tick a wanderer that is home, out of combat and not interacting has a 1 in 8 chance to pick a new destination within its radius of the spawn, also while it is still walking to the last one (`NPCMovementCoordinator.WANDER_CHANCE`). In the rev 242 rsprox captures (604 recordings, about 13 million NPC ticks away from combat and other NPC updates) an idle wanderer starts walking on 10-13% of ticks: Man (`man`, `man2`, `man3`) on 10.2-10.4%, walking 26-27% of the time, and wanderers on open ground (jungle and polar birds, squirrels, rats) walking 40-54% of the time. A simulated 1 in 8 on open ground with radius 5 gives 12.4% and 42.5%, and the highest recorded start rates are 12-13%, so the captures bound the roll at about 1 in 8; the exact 1 in 8 is 2004Scape's (`Npc.ts`, `wanderMode`). The lower recorded rates are consistent with rolls for a blocked tile or the NPC's own. This departs from the osrs-docs random-walk page, which derives 300 or 260 per 1,000 per server tick from client-side code (10/1,000 per client tick): the earlier 26%, which gives 25.7% and 67%.
+
 ### Repairing mismatched identities
 
 Add-only matching uses the authored NPC name, so it cannot notice an imported row

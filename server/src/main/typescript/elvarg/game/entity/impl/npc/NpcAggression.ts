@@ -8,6 +8,7 @@ import { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 import { NPC } from "./NPC";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { World } from "../../../World";
+import { RegionManager } from "../../../collision/RegionManager";
 
 /** Wiki (PJ timer): a monster attacking the player holds them for 8 ticks in single-way combat. */
 const SINGLE_WAY_HOLD_TICKS = 8;
@@ -132,12 +133,21 @@ export class NpcAggression {
             }
 
             // The Wiki's hunt range starts at the NPC's current south-west tile, not its spawn
-            // (Aggressiveness#Hunt range). A ranged or magic NPC can at least see as far as it
-            // can cast; the definition's huntRange is the floor (default 3, KQ 9).
+            // (Aggressiveness#Hunt range). An NPC with its own huntRange uses exactly that; one
+            // without still hunts as far as it can attack (NpcDefinition.getHuntRangeFor).
             const huntDistance = npc.getLocation().getDistance(player.getLocation());
-            const huntRange = Math.max(npcDefinition.getHuntRange(), attackDistance);
+            const huntRange = npcDefinition.getHuntRangeFor(attackDistance);
 
             if (huntDistance <= huntRange) {
+                // The hunt only finds a player the NPC can see: scenery that stops a projectile (a wall, not a
+                // fence) hides them (Wiki Line of sight: required for combat). The sight line runs between the
+                // player and the hunt's origin, the NPC's south-west tile. Without it NPCs took a player on the
+                // other side of a wall and stood against it, never able to attack. An area rule that forces
+                // aggression overrides it, as it does the aggression range.
+                if (rule !== true && !RegionManager.canProjectileAttackBounds(
+                    player.getLocation(), npc.getLocation(), 1, 1, 1, 1, npc.getPrivateArea())) {
+                    continue;
+                }
                 if (CombatFactory.canAttack(npc, method, player) == CanAttackResponse.CAN_ATTACK) {
                     // In multi-combat every hunter in range engages on the same tick, as live
                     // OSRS does. In single-combat only the first one takes the player this

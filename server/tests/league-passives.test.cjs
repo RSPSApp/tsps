@@ -113,6 +113,24 @@ test("run energy: never drained from tier 1 of either league, drained for a main
   assert.equal(drain({ isPlayer: () => false }), 1, "not a player");
 });
 
+test("Trailblazer 2020: no run-energy drain from tier 1, boosted drops 2x at tier 3 and 3x at tier 5 on its own Notable drops sources", () => {
+  const drain = (player) => modifiers.runEnergyDrain(player, 1);
+  assert.equal(drain(character("tl0", "league", 0, 2)), 1, "before the first relic");
+  assert.equal(drain(character("tl1", "league", 1, 2)), 0, "tier 1");
+  const rule = (player, source) => {
+    const request = { player, npc: null, npcId: null, source, rules: [] };
+    ask("npc-drops:chance", request);
+    return request.rules[0] ?? null;
+  };
+  assert.equal(rule(character("tl2", "league", 2, 2), "Obor"), null, "not before tier 3");
+  const obor = rule(character("tl3", "league", 3, 2), "Obor");
+  assert.equal(obor.multiplier, 2);
+  assert.ok(obor.pattern.test("Hill giant club"));
+  assert.equal(rule(character("tl5", "league", 5, 2), "Obor").multiplier, 3);
+  assert.equal(rule(character("tl5b", "league", 5, 2), "Vorkath").multiplier, 3, "the Fremennik page lists Vorkath");
+  assert.equal(rule(character("tl5c", "league", 5, 2), "Alchemical Hydra"), null, "no 2020 page lists it");
+});
+
 test("combat XP: Raging Echoes tier 3 doubles the combat skills on top of the league rate; nobody else", () => {
   const gain = (player, skill) => {
     const event = { player, skill, experience: 10, allow: null, multiplier: 1 };

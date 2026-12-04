@@ -863,6 +863,7 @@ class PestControlMatch {
     const state = this.players.get(player);
     if (!state || damage <= 0 || target.getPrivateArea?.() !== this.area) return;
     state.damage += damage;
+    if (!state.rewardEligible) return;
     const priority = this.portalByNpc.has(target) || SPINNER_IDS.has(target.getId?.());
     state.activity = clampActivity(state.activity + damage * (priority ? 2 : 1));
   }
@@ -971,7 +972,7 @@ class PestControlMatch {
       this.replaceStructure(state);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 5);
       const activity = this.players.get(player);
-      if (activity) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
+      if (activity?.rewardEligible) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
       return true;
     }
     return false;

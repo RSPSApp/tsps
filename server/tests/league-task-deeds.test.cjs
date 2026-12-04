@@ -4973,5 +4973,19 @@ for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the p
   check(3213, 3424, "MAGIC");
   assert.ok(!done(f, "check-a-grown-magic-tree-in-lumbridge"), "a magic tree away from Lumbridge");
   check(3193, 3233, "MAGIC");
-  assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
+  assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));});
+
+test("a Gorak kill drops Big bones, and its gem table roll completes the task in league VI", (t) => {
+  const { addDrops } = require("../plugins/npcs/Goraks.plugin.js")._test;
+  const f = pactsCharacter(t);
+  const other = [];
+  addDrops({ player: f.player, npcId: 1, drops: other });
+  assert.deepEqual(other, [], "another NPC");
+  t.mock.method(Math, "random", () => 0.6); // past the table's 63/128 nothing, into the sapphire
+  for (const npcId of [1834, 3141]) {
+    const drops = [];
+    addDrops({ player: f.player, npcId, drops });
+    assert.deepEqual(drops.map((d) => d.itemId), [532, 1623], "Big bones and an uncut sapphire");
+  }
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
 });

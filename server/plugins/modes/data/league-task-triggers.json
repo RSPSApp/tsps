@@ -1259,6 +1259,7 @@
     "smelt-a-mithril-bar-in-a-volcanic-fissure": {"kind": "produce", "items": ["Mithril bar"], "near": {"objects": ["Volcanic Furnace"], "distance": 2}, "count": 1},
     "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
     "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1},
-    "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"}
+    "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"},
+    "get-a-gem-from-a-gorak": {"kind": "deed", "event": "gorak:gem-dropped", "count": 1}
   }
 }

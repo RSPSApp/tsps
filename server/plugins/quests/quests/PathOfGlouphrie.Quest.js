@@ -824,6 +824,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       setBit(player, BIT_LONGRAMBLE_TRADED);
       if (quest.getStage(player) < STAGE_LONGRAMBLE_TRADED) quest.setStage(player, STAGE_LONGRAMBLE_TRADED);
       sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, 1);
+      api.emitCustomEvent("npc-errand:done", { player, errand: "longramble-fed" });
       return;
     }
     if (stepId === CAKE_RECEIVE_STEP_ID) {

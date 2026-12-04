@@ -43,6 +43,17 @@ for (const x of [0, 28, 70]) {
 }
 assert.equal(edgeDraws, 3, "non-HD terrain inside player visibility must survive every camera orbit");
 
+const hiddenRoof = newDrawRange(0, 6);
+hiddenRoof.roofTile = [0, 0];
+const visibleRoof = newDrawRange(24, 6);
+visibleRoof.roofTile = [1, 0];
+edgeHost.draw = (_call: unknown, _ranges: unknown[], indices: number[]) => {
+    assert.deepEqual(indices, [1], "the native WebGL plane filter skips only the hidden roof range");
+};
+drawWithRoofPlaneFilter(edgeHost, {}, [hiddenRoof, visibleRoof], Uint8Array.of(1, 1), 3,
+    edgeMap, false, false, undefined, { span: 2, planes: Uint8Array.of(1, 0, 0, 0) });
+
+
 const foggedMap = { id: -256, mapX: -1, mapY: 0,
     getRenderBaseTileX: () => -64, getRenderBaseTileY: () => 0 };
 const workload = [];

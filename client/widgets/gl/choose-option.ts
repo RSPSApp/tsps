@@ -164,6 +164,32 @@ const MENU_OPTION_PRIORITY_BASE = 1000;
 const FONT_TITLE = FONT_BOLD_12;
 const FONT_OPT = FONT_BOLD_12;
 
+type MenuIcon = { canvas: HTMLCanvasElement; width: number; height: number };
+/**
+ * Where `<img=N>` icons in menu text come from (rank and game mode icons before a player's
+ * name). The draw pass sets it; the native font measures and draws them as part of the text.
+ */
+let menuIconSource: ((imgId: number) => MenuIcon | undefined) | undefined;
+/** The texture cache the source was last taken from (a new renderer brings a new one). */
+let menuIconTextures: unknown;
+
+/** Sets the source of the icons `<img=N>` names in menu text. */
+export function setMenuIconSource(source: ((imgId: number) => MenuIcon | undefined) | undefined): void {
+    menuIconSource = source;
+}
+
+const resolveMenuIcon = (imgId: number): MenuIcon | undefined => menuIconSource?.(imgId);
+
+/** The width the `<img=N>` icons in `s` add to its text. */
+export function menuIconsWidth(s: string): number {
+    if (!s || !menuIconSource || s.indexOf("<img=") === -1) return 0;
+    let width = 0;
+    for (const match of s.matchAll(/<img=(\d+)>/gi)) {
+        width += Math.max(0, (menuIconSource(Number(match[1]))?.width ?? 0) | 0);
+    }
+    return width;
+}
+
 function stripTagsForMeasure(s: string): string {
     if (!s) return "";
     // <gt>/<lt> are glyph escapes, not formatting tags - they contribute width.
@@ -174,6 +200,11 @@ function stripTagsForMeasure(s: string): string {
 }
 
 function measureMenuText(fontLoader: FontLoader, s: string, fontId: number): number {
+    // Icons are added outside the cache: they may load after the text was first measured.
+    return measureMenuGlyphs(fontLoader, s, fontId) + menuIconsWidth(s);
+}
+
+function measureMenuGlyphs(fontLoader: FontLoader, s: string, fontId: number): number {
     const cacheKey = `${fontId}:${s}`;
     const cached = _measureCache.get(cacheKey);
     if (cached !== undefined) return cached;
@@ -544,6 +575,14 @@ export function drawChooseOptionMenu(
     const canvas = glr.canvas as HTMLCanvasElement & { __ui?: any; __clicks?: any };
     const ui = (canvas.__ui = canvas.__ui || {});
     const clicks = canvas.__clicks;
+    const textures = (glr.canvas as any).__textureCache;
+    if (textures?.getSpriteCanvas && menuIconTextures !== textures) {
+        menuIconTextures = textures;
+        setMenuIconSource((imgId) => {
+            const icon = textures.getSpriteCanvas("mod_icons", imgId | 0);
+            return icon ? { canvas: icon, width: icon.width, height: icon.height } : undefined;
+        });
+    }
     const menu = ui.menu as
         | {
               open?: boolean;
@@ -1073,7 +1112,7 @@ function drawMenuLevel(
             0,
             false,
             1,
-            undefined,
+            resolveMenuIcon,
             s,
             s,
         );
@@ -1139,7 +1178,7 @@ function drawMenuLevel(
             0,
             true,
             1,
-            undefined,
+            resolveMenuIcon,
             s,
             s,
         );

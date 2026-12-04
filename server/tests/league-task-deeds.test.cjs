@@ -751,8 +751,10 @@ test("take: a ground item picked up or telegrabbed where the task says (White be
   assert.ok(done(slepe, "telegrab-a-bloody-bracer"));
 });
 
-test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar)", async (t) => {
+for (const type of [null, 2]) {
+test(`pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar${type ? `, league type ${type}` : ""})`, async (t) => {
   const f = pactsCharacter(t);
+  if (type) f.player.setAttribute("league:type", type); // 2020's text says "Diamond"; the pocket gives an Uncut diamond
   const skills = f.player.getSkillManager();
   skills.setMaxLevel(core.Skill.THIEVING, 99);
   skills.setCurrentLevel(core.Skill.THIEVING, 99);
@@ -770,6 +772,7 @@ test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a
   assert.equal(f.player.getInventory().getAmount(item("Uncut diamond")), 1, `the real Thieving picks it: ${f.messages}`);
   assert.ok(done(f, "pickpocket-a-diamond-from-a-tzhaar"));
 });
+}
 
 test("pickpocket-loot counts the loot as given: the wealthy citizen's 40th dry pick is the house key (Steal a House Key)", async (t) => {
   const f = pactsCharacter(t);
@@ -4518,6 +4521,19 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
+});
+
+test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const list = { player: f.player, league: null };
+  PM.emitCustomEvent("league:profile", list);
+  assert.equal(list.league, 2);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[2].tasks;
+  assert.equal(tasks.length, 963);
+  assert.ok(tasks.filter((task) => task.trigger).length > 600, "most tasks get a derived trigger");
+  PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.WOODCUTTING, oldLevel: 1, newLevel: 2 });
+  assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
 });
 
 test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {

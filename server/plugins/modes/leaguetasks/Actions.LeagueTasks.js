@@ -574,7 +574,7 @@ function checkedHealth({ player, type, crop }) {
  * told apart so a deed is not credited from the wrong one: "logged" (any `collection-log:obtain`:
  * NPC drops, minigame and content rewards, shops), "drop" (an actually awarded `npc-drops:roll`:
  * Zalcano, the Revenants), "mining" (`mining:gem`: a rock's gem pre-roll), "geode"
- * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot),
+ * (`treasure-trails:clue-item`: a clue geode), "fishing" (`fishing:junk`: a casket, an old boot), "drift-net" (`drift-net:caught`: a collected catch),
  * "impling" / "crystal-impling" (`hunter:impling-loot`), "random-event" (`random-events:reward`),
  * "nuggets" (`motherlode:nuggets`), "nest" (`woodcutting:nest-search`), "rogues-chest"
  * (`rogues-chest:loot`) and "cache-open" (`phantom-muspah:frozen-cache`). A task naming no source
@@ -1058,6 +1058,7 @@ module.exports = function attach(api) {
   // A gem rock's own find is a plain mining:success, so its gem counts here too ("Obtain a Gem While Mining").
   api.onCustomEvent("mining:success", (event) => obtained("mining", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("mining:geode", (event) => obtained("geode", { player: event.player, itemId: event.itemId, amount: 1 }));
+  api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
   api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));

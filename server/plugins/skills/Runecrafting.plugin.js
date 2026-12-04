@@ -691,11 +691,13 @@ function handleTalismanLocate(event) {
   }
 
   const direction = locateDirection(player, talisman.ruinX, talisman.ruinY);
+  // Live words: "The talisman pulls towards the south-west." (rsprox 83, tick 269, which also awards Leagues' locate task).
   player.sendMessage(
     direction
-      ? `The talisman pulls to the ${direction}.`
+      ? `The talisman pulls towards the ${direction.toLowerCase()}.`
       : "The talisman is having trouble pin-pointing the location."
   );
+  if (direction) pluginApi.emitCustomEvent("runecrafting:located", { player, itemId: event.itemId });
   return true;
 }
 

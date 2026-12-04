@@ -1,5 +1,6 @@
 import { ConfigGroup, ConfigItem, ConfigSection } from "./ConfigItem";
 import { FontType } from "./FontType";
+import { dockedMinWidth, dockedPanelFits } from "../ui/SidebarLayout";
 
 export const SidebarMode = { Docked: "docked", Overlay: "overlay" } as const;
 export type SidebarModeValue = (typeof SidebarMode)[keyof typeof SidebarMode];
@@ -24,6 +25,22 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
         enum: SidebarMode,
         default: SidebarMode.Docked,
         position: 0,
+        // A window too narrow for the game beside a panel overlays whatever is chosen here.
+        warning: (configManager): string | undefined => {
+            if (typeof window === "undefined") return undefined;
+            const largeIcons = configManager.getConfig(RuneLiteConfig).largeSidebarIcons();
+            return dockedPanelFits(window.innerWidth, largeIcons)
+                ? undefined
+                : `This window is narrower than ${Math.ceil(dockedMinWidth(largeIcons))} px, so panels open over the game.`;
+        },
+    }),
+    largeSidebarIcons: ConfigItem<boolean>({
+        keyName: "largeSidebarIcons",
+        name: "Large sidebar icons",
+        description:
+            "Draws the sidebar's icon strip half as big again, for high-resolution screens. Off keeps RuneLite's proportions.",
+        default: false,
+        position: 0.5,
     }),
     /** The plugin hub's starred plugins, by name, comma-separated (RuneLite's `pinnedPlugins`). */
     pinnedPlugins: ConfigItem<string>({

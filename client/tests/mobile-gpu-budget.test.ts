@@ -89,8 +89,8 @@ async function main(): Promise<void> {
     refreshPerformancePolicy();
     assert.equal(getPerformancePolicy().fpsLimit, 30);
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0);
-    assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_4,
-        "the GPU config's desktop default is unchanged");
+    assert.equal(GpuConfig.items.antiAliasingMode.default, AntiAliasingMode.MSAA_2,
+        "the GPU config's desktop default (RuneLite's x2) is unchanged by the preset");
     assert.equal(getPerformancePolicy().sceneMsaaSamples, 0,
         "Low uses the preset default until the GPU plugin's AA is changed");
 

@@ -25,6 +25,7 @@ const FOLLOW_TICKS = 100;
  */
 const FEED_SEQ = "human_pickupfloor";
 const FED_EVENT = "stray-dogs:fed";
+const PETTED_EVENT = "stray-dogs:petted";
 const VARLAMORE = { ears: "The dog doesn't approve of your ears.", petSeq: "human_pickupfloor", woofTicks: 2 };
 const DOGS = {
   "Stray dog": { ears: "He doesn't approve of your ears.", diary: true },
@@ -102,11 +103,14 @@ function later(core, npc, ticks, action) {
   })());
 }
 
-function pet(core, { player, npc, definition }) {
+function pet(api, { player, npc, definition }) {
+  const { core } = api;
   const dog = publicDog(definition);
   if (!dog) return false;
   if (catEars(core, player, npc, dog)) return;
   player.forceChat("Who's a good doggy!");
+  // "stray-dogs:petted" { player, npc }: a pet that happened (the cat-ears refusal above returns first), for the league tasks.
+  api.emitCustomEvent(PETTED_EVENT, { player, npc });
   if (dog.petSeq) player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(dog.petSeq)));
   if (dog.woofTicks) later(core, npc, dog.woofTicks, () => { if (npc.isRegistered() && player.isRegistered()) woof(player, npc); });
   else woof(player, npc);
@@ -160,15 +164,15 @@ function feed(api, event) {
   });
 }
 
-function dogActions(core) {
-  return { Pet: pet.bind(null, core), "Shoo-away": shoo.bind(null, core) };
+function dogActions(api) {
+  return { Pet: pet.bind(null, api), "Shoo-away": shoo.bind(null, api.core) };
 }
 
 module.exports = {
   name: "StrayDogs",
   description: "Petting, shooing and feeding for stray dogs and Varlamore's Molossus, Xolo, Chiribaya and Techichi, with Wiki transcripts and captured animations.",
   register(api) {
-    const actions = dogActions(api.core);
+    const actions = dogActions(api);
     for (const name of Object.keys(DOGS)) api.onNpcInteraction(name, actions);
     api.onItemOnNpc(feed.bind(null, api));
   },

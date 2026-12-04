@@ -4473,6 +4473,11 @@ test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), r
   f.player.moveTo(new core.Location(3210, 3420, 0));
   f.player.needsPlacement = false;
   const dog = npcBeside(t, f, "Stray dog", "pet");
+  // Cat ears: the dog barks and backs away (Wiki), so no pet happens and the task is not awarded.
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.CAT_EARS, 1));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(!done(f, "pet-a-stray-dog-in-varrock"), `refused with cat ears: ${f.messages}`);
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
   await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
   assert.ok(done(f, "pet-a-stray-dog-in-varrock"), `petted: ${f.messages}`);
   const bones = item("Shaikahan bones");
@@ -4488,7 +4493,40 @@ test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), r
   t.mock.method(Math, "random", () => 0);
   PM.emitObjectInteraction({ player: f.player, objectId: 733, option: "Slash", clickType: 1, location: web.getLocation(), x: 3211, y: 3420, z: 0,
     object: web, definition: core.ObjectDefinition.forId(733), handled: false });
+  assert.ok(!done(f, "slash-a-web-in-varrock-sewers"), "live awards it when the web turns slashed, 2 ticks on (rsprox 1704 t659 -> t661)");
+  await ticks(f, 3);
   assert.ok(done(f, "slash-a-web-in-varrock-sewers"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 800 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("blast-mine:ore-collected", { itemId: 452, amount: 1 });
+  assert.ok(!done(f, "obtain-adamantite-ore-at-the-blast-mine"), "runite is the other task");
+  emit("blast-mine:ore-collected", { itemId: 449, amount: 1 });
+  assert.ok(done(f, "obtain-adamantite-ore-at-the-blast-mine"));
+  const triggers = require("../plugins/modes/data/league-task-triggers.json")[4];
+  assert.deepEqual(triggers["kill-8-penguins-within-5-seconds"].window, { count: 8, ticks: 8 });
+  assert.deepEqual(triggers["kill-three-chickens-in-6-seconds"].window, { count: 3, ticks: 10 });
+});
+
+test("Trailblazer Reloaded: Inferior Demonbane kills a demon, but an Imp does not count (Wiki)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const spell = core.CombatSpells.INFERIOR_DEMONBANE;
+  killWith(f, "Imp", { spell });
+  assert.ok(!done(f, "inferior-demonbane-demon-kill"), "imps are excluded");
+  killWith(f, "Lesser demon", { spell });
+  assert.ok(done(f, "inferior-demonbane-demon-kill"), f.messages.join(" | "));
 });
 
 test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {

@@ -76,10 +76,11 @@ function tick(count = 1) {
 
 test('the anchor rope and drowning return to the small island, not the water tile', () => {
   const DATA = require('../plugins/areas/data/fossil-island-underwater.json');
-  // 3769,3898 is the water overlay (520) beside the islet; 3765,3898 is the dry tile the
-  // teeth-grip zip line also lands on. Both the rope and drowning use this point.
-  assert.deepEqual(DATA.surface, [3765, 3898, 0]);
-  assert.equal(RegionManager.blocked(new Location(3765, 3898, 0), null), false);
+  // Rec 3299 (rev 234, the islet layout this cache has) climbs to 3764,3899. 3769,3898 was
+  // the rev 227–231 landing under the old layout and is water here. Both the rope and
+  // drowning use this point.
+  assert.deepEqual(DATA.surface, [3764, 3899, 0]);
+  assert.equal(RegionManager.blocked(new Location(3764, 3899, 0), null), false);
 });
 
 test('an obstacle: from either side, the cave-wall swim to the far side (231/00714)', (t) => {

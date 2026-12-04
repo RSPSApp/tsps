@@ -811,6 +811,10 @@ const PLACE_DEFS: PlaceDef[] = [
   // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
   { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
   { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
+  // "Pray at the Southern / Western Chaos Temple": the Wiki's Chaos Temple (Wilderness) (level 12; its page pins 3240,3608, so a
+  // box of ours round it) and Chaos Temple (church) (level 38, west of the Lava Maze; its outline).
+  { key: "southern-chaos-temple", names: ["Southern Chaos Temple"], page: "Chaos_Temple_(Wilderness)", server: { rects: [[3232, 3600, 3248, 3616]], from: "eight tiles round the page's pin" } },
+  { key: "western-chaos-temple", names: ["Western Chaos Temple"], page: "Chaos_Temple_(church)", wikiPolygon: true },
   // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
   // round the page's own pin (it has no polygon).
   // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is

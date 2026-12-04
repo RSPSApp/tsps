@@ -565,6 +565,8 @@
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"},
+    "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"},
     "catch-a-lucky-impling-bare-handed": {"kind": "deed", "event": "hunter:impling-caught", "where": {"key": "LUCKY", "barehanded": true}, "count": 1},
     "obtain-a-pufferfish-from-drift-net-fishing": {"kind": "obtain", "items": ["Pufferfish"], "source": "drift-net", "count": 1},
     "pray-at-the-southern-chaos-temple": {"kind": "deed", "event": "altars:prayed-at", "place": "southern-chaos-temple", "count": 1},
@@ -895,6 +897,8 @@
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "defeat-awakened-whisperer": {"kind": "ca-complete", "task": "Whispered"},
+    "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"},
     "catch-a-lucky-impling-bare-handed": {"kind": "deed", "event": "hunter:impling-caught", "where": {"key": "LUCKY", "barehanded": true}, "count": 1},
     "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
     "buy-something-from-trader-crewmembers": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Trader Stan's Trading Post"}, "count": 1},
@@ -1241,6 +1245,7 @@
     "feed-a-ghast-some-sweets": {"kind": "deed", "event": "novelty:used", "where": {"use": "ghast-fed"}, "count": 1},
     "smelt-a-mithril-bar-in-a-volcanic-fissure": {"kind": "produce", "items": ["Mithril bar"], "near": {"objects": ["Volcanic Furnace"], "distance": 2}, "count": 1},
     "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
-    "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1}
+    "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1},
+    "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"}
   }
 }

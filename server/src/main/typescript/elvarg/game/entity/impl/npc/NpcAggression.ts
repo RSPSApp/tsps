@@ -8,6 +8,7 @@ import { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 import { NPC } from "./NPC";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { World } from "../../../World";
+import { RegionManager } from "../../../collision/RegionManager";
 
 /** Wiki (PJ timer): a monster attacking the player holds them for 8 ticks in single-way combat. */
 const SINGLE_WAY_HOLD_TICKS = 8;
@@ -138,6 +139,15 @@ export class NpcAggression {
             const huntRange = Math.max(npcDefinition.getHuntRange(), attackDistance);
 
             if (huntDistance <= huntRange) {
+                // The hunt only finds a player the NPC can see: scenery that stops a projectile (a wall, not a
+                // fence) hides them (Wiki Line of sight: required for combat). The sight line runs between the
+                // player and the hunt's origin, the NPC's south-west tile. Without it NPCs took a player on the
+                // other side of a wall and stood against it, never able to attack. An area rule that forces
+                // aggression overrides it, as it does the aggression range.
+                if (rule !== true && !RegionManager.canProjectileAttackBounds(
+                    player.getLocation(), npc.getLocation(), 1, 1, 1, 1, npc.getPrivateArea())) {
+                    continue;
+                }
                 if (CombatFactory.canAttack(npc, method, player) == CanAttackResponse.CAN_ATTACK) {
                     // In multi-combat every hunter in range engages on the same tick, as live
                     // OSRS does. In single-combat only the first one takes the player this

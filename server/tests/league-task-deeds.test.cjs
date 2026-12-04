@@ -3831,6 +3831,12 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("ca-complete: Leviathan Sleeper is Defeat Awakened Leviathan", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Leviathan Sleeper");
+  assert.ok(done(f, "defeat-awakened-leviathan"), `${f.messages.slice(-3)}`);
+});
+
 test("stealing valuables can turn up the Wiki's extra items; a statuette completes the task in leagues V and VI", (t) => {
   const { extraValuable } = require("../plugins/skills/thieving/HouseRobbery.Thieving")._test;
   for (const type of [5, 6]) {

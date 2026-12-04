@@ -142,6 +142,8 @@ test("a pick-lock plays the captured timeline, loots once for 200 XP and refills
   assert.equal(log.spam.at(-1), "You find treasure inside!");
   assert.deepEqual(log.animations, [ids.seq]);
   assert.equal(player.getInventory().getAmount(obj("oil_lantern_unlit")), 1);
+  // Leagues IV's "Steal a Diamond from a chest in Dorgesh-Kaan" hears what the chest gave.
+  assert.deepEqual(events.filter(([name]) => name === "thieving:dorgesh-chest-looted").map(([, event]) => [event.itemId, event.amount]), [[obj("oil_lantern_unlit"), 1]]);
   assert.equal(xp(player), 200);
   assert.deepEqual(diaryTasks(), []); // the elite task is the rich chest's
   assert.deepEqual(objects, [["remove", ids.chest], ["add", ids.open]]);

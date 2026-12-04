@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 54 · untested: 69
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 68
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -30,7 +30,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Biohazard](biohazard/README.md) | 🔄 in progress |  | agent |  | 2 |
 | [Black Knights' Fortress](black-knights-fortress/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 9 |
 | [Bone Voyage](bone-voyage/README.md) | ✅ passed |  | agent |  |  |
-| [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 3 |
+| [Cabin Fever](cabin-fever/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 4 |
 | [Children of the Sun](children-of-the-sun/README.md) | 🔁 needs recheck | 2026-10-30 | agent | grok-4.7 | 6 |
 | [Client of Kourend](client-of-kourend/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
 | [Clock Tower](clock-tower/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-opus-5-5 | 1 |
@@ -74,7 +74,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Fight Arena](fight-arena/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | [Fishing Contest](fishing-contest/README.md) | ✅ passed |  | agent |  |  |
 | Forgettable Tale... | untested |  |  |  |  |
-| [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔄 in progress |  | agent | claude-opus-5-5 |  |
+| [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
 | [Getting Ahead](getting-ahead/README.md) | ⚠️ passed with issues | 2026-10-23 | agent |  | 3 |
 | [Ghosts Ahoy](ghosts-ahoy/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 |  |
@@ -118,7 +118,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Olaf's Quest](olafs-quest/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | One Small Favour | untested |  |  |  |  |
 | [Pandemonium](pandemonium/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 | 5 |
-| Perilous Moons | untested |  |  |  |  |
+| [Perilous Moons](perilous-moons/README.md) | 🔄 in progress | 2026-12-03 | agent | claude-sonnet-5-5 | 2 |
 | [Pirate's Treasure](pirates-treasure/README.md) | ✅ passed | 2026-10-25 | community |  |  |
 | [Plague City](plague-city/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 1 |
 | [Priest in Peril](priest-in-peril/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |

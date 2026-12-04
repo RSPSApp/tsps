@@ -16,8 +16,10 @@ export function processWidgetDragInput(
     if (widgetInteraction.clickedWidget && isHolding && widgetInteraction.isWidgetDraggable(widgetInteraction.clickedWidget)) {
         // OSRS counts drag dead time in 20ms client cycles, not render frames; counting
         // frames made the dead time ~40ms at 144Hz and turned fast clicks into drags.
+        // The native timer ticks before it is tested, in the cycle of the press too, so that
+        // cycle already counts as one.
         widgetInteraction.widgetDragDuration =
-            ((deps.getTransmitCycles().cycleCntr | 0) - widgetInteraction.dragClickCycle) | 0;
+            ((deps.getTransmitCycles().cycleCntr | 0) - widgetInteraction.dragClickCycle + 1) | 0;
 
         // Check for drag initiation if not yet dragging
         if (!widgetInteraction.isDraggingWidget) {

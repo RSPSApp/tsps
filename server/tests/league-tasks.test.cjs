@@ -647,6 +647,8 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
   assert.deepEqual(overlay["4"]["catch-a-lucky-impling-bare-handed"].where, { key: "LUCKY", barehanded: true });
+  assert.deepEqual(overlay["4"]["pickpocket-a-bullseye-lantern-from-a-cave-goblin"], { kind: "pickpocket-loot", npcs: ["Cave goblin"], items: ["Bullseye lantern"], count: 1 }, "rsprox rec 95 t1846");
+  assert.deepEqual(overlay["4"]["obtain-fossilised-dung"], { kind: "obtain", items: ["Fossilised dung"], count: 1 }, "ToA's consolation reward");
   assert.deepEqual(overlay["4"]["check-a-grown-magic-tree-in-lumbridge"], { kind: "check-health", crops: ["MAGIC"], place: "lumbridge-tree-patch", count: 1 }, "rsprox rec 1844 t6077");
   assert.deepEqual(overlay["4"]["win-a-game-of-soul-wars"], { kind: "deed", event: "soul-wars:won", count: 1 });
   assert.deepEqual(overlay["4"]["locate-a-runecrafting-altar-with-a-talisman"], { kind: "deed", event: "runecrafting:located", count: 1 });

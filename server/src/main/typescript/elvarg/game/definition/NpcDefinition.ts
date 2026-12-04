@@ -99,7 +99,7 @@ export class NpcDefinition {
     private combatFollowDistance: number = 7;
     /** Where an aggressive NPC searches for a target, from its current south-west tile. */
     private huntRange: number = 3;
-    /** How far this NPC's ranged or magic attack reaches (npc-combat-defs.json `attackRange`); 0 when not set. */
+    /** How far this NPC's ranged or magic attack reaches (npc-combat-defs.json `attackRange`); 0 until `setAttackRange` sets one. */
     private attackRange: number = 0;
     /** Set once `setHuntRange` gave this NPC its own range (npc-combat-defs.json `huntRange`). */
     private huntRangeSet: boolean = false;

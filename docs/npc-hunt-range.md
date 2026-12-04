@@ -90,6 +90,11 @@ Here a ranged NPC reaches 6 tiles and a magic one 10, unless `npc-combat-defs.js
 Their hunt range and attack range are both 8. With a hunt range beyond the attack range a thrower
 would hold a player it cannot hit, as Trollheim keeps it on its tile while it has a target.
 
+Recorded difference: on the path up from the west the throwers stay quiet until the player is at
+about x 2882, although the player is already 5-8 tiles from the nearest one (1633 ticks 190-192;
+1461 ticks 148-151; 1463 ticks 3640-3643). Here they throw as soon as the player is within 8
+tiles, from every direction. The recordings do not show what holds them back there.
+
 ## Left on the fallback
 
 - **Spinolyps** (5947, 5961, 5963): 681 of 1,237 engagements are at 10 tiles and 19 are at 15-17,

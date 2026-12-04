@@ -751,8 +751,10 @@ test("take: a ground item picked up or telegrabbed where the task says (White be
   assert.ok(done(slepe, "telegrab-a-bloody-bracer"));
 });
 
-test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar)", async (t) => {
+for (const type of [null, 2]) {
+test(`pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar${type ? `, league type ${type}` : ""})`, async (t) => {
   const f = pactsCharacter(t);
+  if (type) f.player.setAttribute("league:type", type); // 2020's text says "Diamond"; the pocket gives an Uncut diamond
   const skills = f.player.getSkillManager();
   skills.setMaxLevel(core.Skill.THIEVING, 99);
   skills.setCurrentLevel(core.Skill.THIEVING, 99);
@@ -770,6 +772,7 @@ test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a
   assert.equal(f.player.getInventory().getAmount(item("Uncut diamond")), 1, `the real Thieving picks it: ${f.messages}`);
   assert.ok(done(f, "pickpocket-a-diamond-from-a-tzhaar"));
 });
+}
 
 test("pickpocket-loot counts the loot as given: the wealthy citizen's 40th dry pick is the house key (Steal a House Key)", async (t) => {
   const f = pactsCharacter(t);
@@ -4050,6 +4053,20 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
   assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
 });
 
+test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II only (Wiki: Leagues II accepts either)", (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [type, swampCounts] of [[2, true], [6, false]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const inventory = f.player.getInventory();
+    inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+    for (let i = 0; i < 10; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+    PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TOXIC_TRIDENT), itemId: I.UNCHARGED_TOXIC_TRIDENT, npcId: 7412, slot: 0, handled: false });
+    assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1, `Lieve enhances the swamp trident (type ${type})`);
+    assert.equal(done(f, "enhance-a-trident-of-the-seas"), swampCounts, `type ${type}: ${f.messages.slice(-2)}`);
+  }
+});
+
 test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
   const f = pactsCharacter(t);
   const I = core.ItemIdentifiers;
@@ -4155,15 +4172,69 @@ test("Kaleb refuses before the purchase message when coins or ticket space are m
   assert.equal(f.player.getInventory().getAmount(619), 0);
 });
 
-test("Saradomin's light is spent once, after confirming", (t) => {
+test("Saradomin's light plays its effect, matches the item boxes, and restores its varbit on relog", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const f = pactsCharacter(t);
-  f.player.getInventory().adds(13256, 1);
-  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
-  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  const light = core.ItemIdentifiers.SARADOMINS_LIGHT;
+  const varbit = 4733; // GODWARS_SARADOMIN_LIGHT
+  const sender = f.player.getPacketSender();
+  const sentScripts = [];
+  const sentSounds = [];
+  const sendClientScript = sender.sendClientScript.bind(sender);
+  const sendSound = sender.sendSound.bind(sender);
+  sender.sendClientScript = (id, ...args) => {
+    if (id === 1068) sentScripts.push([id, ...args]);
+    return sendClientScript(id, ...args);
+  };
+  sender.sendSound = (...args) => {
+    if (args[0] === 1306) sentSounds.push(args);
+    return sendSound(...args);
+  };
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and enlighten your vision. If you submit, it will help you see through the darkness of Zamorak's evil.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "asked first");
+  assert.equal(sender.getVarbit(varbit), 0);
   assert.ok(!done(f, "consume-a-saradomin-s-light"));
-  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
-  assert.equal(f.player.getInventory().getAmount(13256), 0);
+
+  manager.advance();
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player), {
+    title: "Submit to the light of Saradomin?",
+    options: ["Yes, let the light in.", "No, cancel."],
+  });
+  assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({
+    player: f.player,
+    buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+    groupId: 219,
+    slot: 1,
+    action: 1,
+  }), true);
+
+  assert.equal(f.player.getInventory().getAmount(light), 0);
+  assert.equal(sender.getVarbit(varbit), 1);
+  assert.deepEqual(sentScripts, [[1068]]);
+  assert.deepEqual(sentSounds, [[1306, 1, 0]]);
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You submit to the light of Saradomin. Zamorak's darkness will henceforth have no effect on you.");
   assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You have already been enlightened by the light of Saradomin. Perhaps you could give it to someone else.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "an already-consumed light stays in the inventory");
+
+  const saved = PlayerSave.fromPlayer(f.player);
+  const fresh = pactsCharacter(t);
+  assert.equal(fresh.player.getPacketSender().getVarbit(varbit), 0, "fresh characters start without the light");
+  const relogged = pactsCharacter(t);
+  saved.applyToPlayer(relogged.player);
+  PM.emitPlayerLogin({ player: relogged.player, username: relogged.player.getUsername(), isNewAccount: false, profile: "league" });
+  assert.equal(relogged.player.getAttribute("saradomins-light:consumed"), true);
+  assert.equal(relogged.player.getPacketSender().getVarbit(varbit), 1, "the saved light is restored on login");
 });
 
 test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
@@ -4464,6 +4535,207 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
+});
+
+test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks", (t) => {
+  const triggers = require("../plugins/modes/data/league-task-triggers.json");
+  const shared = ["become-a-mushroom", "give-thurgo-a-redberry-pie", "deposit-an-item-using-peer-the-seer", "order-a-drink-at-the-old-nite", "enter-the-fishing-guild", "sell-20-iron-sheets", "feed-a-ghast-some-sweets", "ring-all-of-the-prifddinas-bells", "complete-the-penguin-agility-course", "headbang-with-ket-sal-k-uk", "smelt-a-mithril-bar-in-a-volcanic-fissure", "destroy-the-one-ring-to-rule-them-all", "feed-longramble", "obtain-every-hallowed-tool", "find-every-memoriam-crystal", "enter-the-farming-guild-s-high-tier", "add-a-jar-to-a-display-case", "travel-between-your-spirit-trees", "defeat-awakened-duke-sucellus", "defeat-vorkath-15-times-without-leaving", "enhance-a-trident-of-the-seas", "complete-the-hallowed-sepulchre-in-6-30"];
+  const leagues = require("../plugins/modes/data/league-tasks.json").leagues;
+  const theirs = (id) => [6, 5].map((n) => triggers[n][id] ?? leagues[n].tasks.find((task) => task.id === id)?.trigger).find(Boolean);
+  for (const id of shared) assert.deepEqual(triggers[4][id], theirs(id), id);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("fishing-guild:entered", { player: f.player });
+  PM.emitCustomEvent("penguin-agility:lap", { player: f.player });
+  // Trailblazer Reloaded names the Draynor Manor cabbage (1967), not any cabbage (the Pacts row is any Cabbage).
+  assert.deepEqual(triggers[4]["eat-a-magic-cabbage"], { kind: "deed", event: "food:eaten", where: { itemId: 1967 }, count: 1 });
+  PM.emitCustomEvent("food:eaten", { player: f.player, itemId: 1965 });
+  assert.ok(!done(f, "eat-a-magic-cabbage"), "an ordinary cabbage is not the magic one");
+  PM.emitCustomEvent("food:eaten", { player: f.player, itemId: 1967 });
+  assert.ok(done(f, "eat-a-magic-cabbage"), f.messages.join(" | "));
+  assert.ok(done(f, "enter-the-fishing-guild") && done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+});
+
+test("Trailblazer Reloaded: through the Al Kharid gate and into Puro-Puro from a Gielinor crop circle (not Zanaris; rsprox 67 tick 78, 1000175 tick 1086)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  // The gate's own emit is driven in wooden-gate.test.cjs; here the event maps to the task.
+  PM.emitCustomEvent("al-kharid-gate:crossed", { player: f.player });
+  assert.ok(done(f, "go-through-the-al-kharid-gate"));
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"));
+  // Entering from Zanaris (the only circle here) is not "from Gielinor", whatever the place says.
+  f.player.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 9, 21]);
+  f.player.moveTo(new core.Location(2590, 4320, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: false });
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"), "Zanaris's circle does not count");
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: true });
+  assert.ok(done(f, "enter-puro-puro-from-gielinor"), f.messages.slice(-2).join(" | "));
+});
+
+for (const type of [2, 4, 5]) test(`enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313, league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3140, 3430, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  f.player.moveTo(new core.Location(3140, 3430, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(!done(f, "enter-the-cooks-guild"), "outside its door");
+  f.player.moveTo(new core.Location(3142, 3450, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(done(f, "enter-the-cooks-guild"), "inside its walls");
+});
+
+test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const list = { player: f.player, league: null };
+  PM.emitCustomEvent("league:profile", list);
+  assert.equal(list.league, 2);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[2].tasks;
+  assert.equal(tasks.length, 963);
+  assert.ok(tasks.filter((task) => task.trigger).length > 600, "most tasks get a derived trigger");
+  PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.WOODCUTTING, oldLevel: 1, newLevel: 2 });
+  assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
+});
+
+test("Leagues II overlay: a task the Wiki words like a later league's takes its trigger (Cast Home Teleport, Bury Some Bones)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const { leagues } = require("../plugins/modes/data/league-tasks.json");
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.ok(Object.keys(overlay).length > 150);
+  const ids = new Set(leagues[2].tasks.map((task) => task.id));
+  for (const id of Object.keys(overlay)) assert.ok(ids.has(id), id);
+  assert.deepEqual(overlay["cast-home-teleport"], { kind: "deed", event: "magic:home-teleport-landed", count: 1 });
+});
+
+test("Leagues II overlay, second batch: differently worded twins take the later leagues' trigger (a Falador lap, Zenyte jewellery)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.deepEqual(overlay["complete-the-falador-agility-course"], { kind: "agility-laps", courses: ["falador"], count: 1 });
+  assert.equal(overlay["equip-all-zenyte-jewelry"].kind, "equip-each");
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 1, runeId: 556, amountPerEssence: 1, runeAmount: 1 });
+  assert.ok(done(f, "craft-any-rune"), f.messages.slice(-2).join(" | "));
+});
+
+test("Leagues II has its own area map: Varrock is Misthalin (area 1) and an area-bound trigger completes there", (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1]);
+  f.player.setAttribute("league:type", 2);
+  const query = { x: 3213, y: 3424, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", query);
+  assert.equal(query.area, 1);
+  const kourend = { x: 1640, y: 3670, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", kourend);
+  assert.equal(kourend.area, 20, "Kourend's squares are owned, but the league offers no way to unlock it");
+  assert.ok(!require("../plugins/modes/data/league-areas.json").leagues[2].areas.includes(20));
+  f.player.setAttribute("league:areas", [1, 2]);
+  const steal = () => PM.emitCustomEvent("thieving:success", { player: f.player, method: "stall", stall: "Tea stall", itemId: item("Cup of tea"), objectId: 635 });
+  f.player.moveTo(new core.Location(2965, 3380, 0));
+  steal();
+  assert.ok(!done(f, "steal-from-the-varrock-tea-stall"), "a tea stall in Falador is not Varrock's");
+  f.player.moveTo(new core.Location(3270, 3410, 0));
+  steal();
+  assert.ok(done(f, "steal-from-the-varrock-tea-stall"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3210, 3420, 0));
+  f.player.needsPlacement = false;
+  const dog = npcBeside(t, f, "Stray dog", "pet");
+  // Cat ears: the dog barks and backs away (Wiki), so no pet happens and the task is not awarded.
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.CAT_EARS, 1));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(!done(f, "pet-a-stray-dog-in-varrock"), `refused with cat ears: ${f.messages}`);
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(done(f, "pet-a-stray-dog-in-varrock"), `petted: ${f.messages}`);
+  const bones = item("Shaikahan bones");
+  f.player.getInventory().setItem(0, new core.Item(bones, 1));
+  assert.ok(!done(f, "try-and-feed-a-stray-dog-something-exotic"));
+  await send(f, { type: "item_on_npc", targetIndex: dog.npc.getIndex(), itemId: bones, slot: 0, widgetId: 149 << 16 }, 6);
+  assert.ok(done(f, "try-and-feed-a-stray-dog-something-exotic"), f.messages.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(bones), 1, "the bones are kept");
+  const web = new core.GameObject(733, new core.Location(3211, 3420, 0), 10, 0, null);
+  core.ObjectManager.register(web, true);
+  t.after(() => { try { core.ObjectManager.deregister(web, true); } catch { /* slashed */ } });
+  f.player.getInventory().add(new core.Item(item("Knife"), 1), true);
+  t.mock.method(Math, "random", () => 0);
+  PM.emitObjectInteraction({ player: f.player, objectId: 733, option: "Slash", clickType: 1, location: web.getLocation(), x: 3211, y: 3420, z: 0,
+    object: web, definition: core.ObjectDefinition.forId(733), handled: false });
+  assert.ok(!done(f, "slash-a-web-in-varrock-sewers"), "live awards it when the web turns slashed, 2 ticks on (rsprox 1704 t659 -> t661)");
+  await ticks(f, 3);
+  assert.ok(done(f, "slash-a-web-in-varrock-sewers"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 800 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("blast-mine:ore-collected", { itemId: 452, amount: 1 });
+  assert.ok(!done(f, "obtain-adamantite-ore-at-the-blast-mine"), "runite is the other task");
+  emit("blast-mine:ore-collected", { itemId: 449, amount: 1 });
+  assert.ok(done(f, "obtain-adamantite-ore-at-the-blast-mine"));
+  const triggers = require("../plugins/modes/data/league-task-triggers.json")[4];
+  assert.deepEqual(triggers["kill-8-penguins-within-5-seconds"].window, { count: 8, ticks: 8 });
+  assert.deepEqual(triggers["kill-three-chickens-in-6-seconds"].window, { count: 3, ticks: 10 });
+});
+
+test("Trailblazer Reloaded: Inferior Demonbane kills a demon, but an Imp does not count (Wiki)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const spell = core.CombatSpells.INFERIOR_DEMONBANE;
+  killWith(f, "Imp", { spell });
+  assert.ok(!done(f, "inferior-demonbane-demon-kill"), "imps are excluded");
+  killWith(f, "Lesser demon", { spell });
+  assert.ok(done(f, "inferior-demonbane-demon-kill"), f.messages.join(" | "));
+});
+
+for (const type of [2, 5]) test(`Leagues ${type === 2 ? "II" : "V (Raging Echoes)"}: only a Varrock guard completes the Varrock task, in Misthalin (rsprox 95 tick 1219, Leagues V)`, (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1, 3]);
+  f.player.setAttribute("league:type", type);
+  const pick = (npcId) => PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "Guard", npcId });
+  f.player.moveTo(new core.Location(2965, 3380, 0)); // Falador: Asgarnia
+  f.player.needsPlacement = false;
+  pick(11915);
+  assert.ok(!done(f, "pickpocket-a-varrock-guard"), "not in Falador");
+  f.player.moveTo(new core.Location(3093, 3516, 0)); // Edgeville: Misthalin, but its Guard is NPC 3254
+  f.player.needsPlacement = false;
+  pick(3254);
+  assert.ok(!done(f, "pickpocket-a-varrock-guard"), "an Edgeville guard is not a Varrock one");
+  f.player.moveTo(new core.Location(3213, 3424, 0));
+  f.player.needsPlacement = false;
+  pick(11915);
+  assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-2).join(" | "));
+});
+
+test("Leagues II: a real pickpocket of a Varrock guard (NPC 11917) completes the task, so Pickpocketing's thieving:success carries the npcId", async (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1]);
+  f.player.setAttribute("league:type", 2);
+  f.player.moveTo(new core.Location(3213, 3424, 0));
+  f.player.needsPlacement = false;
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.THIEVING, 99);
+  skills.setCurrentLevel(core.Skill.THIEVING, 99);
+  core.RegionManager.loadMapFiles(3213, 3424);
+  const guard = core.NPC.create(11917, new core.Location(3214, 3424, 0));
+  core.World.getNpcs().add(guard);
+  t.after(() => core.World.getNpcs().remove(guard));
+  const option = guard.getCurrentDefinition(f.player).getActions().findIndex((action) => action?.toLowerCase() === "pickpocket") + 1;
+  const rolls = [0];
+  t.mock.method(Math, "random", () => (new Error().stack.includes("Pickpocket.Thieving") ? rolls.shift() ?? 0.5 : 0.5));
+  await send(f, { type: "npc_option", index: guard.getIndex(), clickType: option }, 6);
+  assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-3).join(" | "));
 });
 
 test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {

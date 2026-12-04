@@ -74,17 +74,44 @@ test('an autochat line reaches listeners as type 90, or 91 from a player with a 
     const hides = listener('Carol', 9, [], (from, autoChat) => !autoChat);
     speaker.player.getLocalPlayers = () => [hears.player, hides.player];
     ChatPacketListener.handleText(speaker.player, 'buying gf', true);
-    assert.deepEqual(speaker.frames, [['overhead', 'buying gf'], [ChatType.AUTOTYPER, 'Bob', 'buying gf']]);
-    assert.deepEqual(hears.frames, [[ChatType.AUTOTYPER, 'Bob', 'buying gf']]);
+    assert.deepEqual(speaker.frames, [['overhead', 'Buying gf'], [ChatType.AUTOTYPER, 'Bob', 'Buying gf']]);
+    assert.deepEqual(hears.frames, [[ChatType.AUTOTYPER, 'Bob', 'Buying gf']]);
     assert.deepEqual(hides.frames, [], 'her filter was asked with the autochat flag');
 
     const mod = listener('Mod Ash', 1, [2]);
     ChatPacketListener.handleText(mod.player, 'hello', true);
-    assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'hello']);
+    assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'Hello']);
 
     const plain = listener('Dave', 2, []);
     ChatPacketListener.handleText(plain.player, 'hello');
-    assert.deepEqual(plain.frames[1], [2, 'Dave', 'hello'], 'ordinary public chat is still type 2');
+    assert.deepEqual(plain.frames[1], [2, 'Dave', 'Hello'], 'ordinary public chat is still type 2');
+  } finally {
+    World.getNearbyPlayersForUpdate = nearby;
+  }
+});
+
+// The OSRS client sentence-cases public chat when it decodes it; here the overhead line and the
+// chatbox line are both made from the typed text, so both carry the cased text.
+test('public chat is sentence-cased overhead and in the chatbox', () => {
+  const { Misc } = require('../dist/util/Misc');
+  assert.equal(Misc.sentenceCase('hello'), 'Hello');
+  assert.equal(Misc.sentenceCase('hello there. how are you? fine! ok'), 'Hello there. How are you? Fine! Ok');
+  assert.equal(Misc.sentenceCase('HELLO THERE'), 'Hello There', 'a capital after a space is kept, the rest of the word is not');
+  assert.equal(Misc.sentenceCase('selling rune 2H for 30K'), 'Selling rune 2H for 30K');
+  assert.equal(Misc.sentenceCase('wait...what'), 'Wait...What');
+  assert.equal(Misc.sentenceCase('  hi'), '  Hi');
+  assert.equal(Misc.sentenceCase('123 go'), '123 go');
+  assert.equal(Misc.sentenceCase(''), '');
+
+  const nearby = World.getNearbyPlayersForUpdate;
+  World.getNearbyPlayersForUpdate = () => [];
+  try {
+    const speaker = listener('Bob', 7, []);
+    const hears = listener('Alice', 8, []);
+    speaker.player.getLocalPlayers = () => [hears.player];
+    ChatPacketListener.handleText(speaker.player, 'hello there. how are you');
+    assert.deepEqual(speaker.frames, [['overhead', 'Hello there. How are you'], [2, 'Bob', 'Hello there. How are you']]);
+    assert.deepEqual(hears.frames, [[2, 'Bob', 'Hello there. How are you']]);
   } finally {
     World.getNearbyPlayersForUpdate = nearby;
   }

@@ -224,7 +224,7 @@ export abstract class Renderer {
 
             this.stats.update(time);
 
-            this.render(time, deltaTime, resized);
+            this.renderFrame(time, deltaTime, resized);
 
             this.onFrameEnd();
         } finally {
@@ -233,6 +233,19 @@ export abstract class Renderer {
             }
         }
     };
+
+    private renderFrame(time: DOMHighResTimeStamp, deltaTime: DOMHighResTimeStamp, resized: boolean): void {
+        this.onRenderStart();
+        try {
+            this.render(time, deltaTime, resized);
+        } finally {
+            this.onRenderEnd();
+        }
+    }
+
+    /** Around every `render`, also one that throws. */
+    protected onRenderStart(): void {}
+    protected onRenderEnd(): void {}
 
     abstract render(
         time: DOMHighResTimeStamp,
@@ -259,7 +272,7 @@ export abstract class Renderer {
         // Bypass FPS limiter - render immediately
         const deltaTime = this.stats.getDeltaTime(time);
         this.stats.update(time);
-        this.render(time, deltaTime, resized);
+        this.renderFrame(time, deltaTime, resized);
         this.onFrameEnd();
     }
 

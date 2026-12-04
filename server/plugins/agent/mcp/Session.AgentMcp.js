@@ -18,7 +18,12 @@ module.exports = function registerSessionTools(ctx) {
       await sleepTicks(1);
       core.PluginManager.emitCustomEvent("agent-mcp:normal-player", { player: p });
       // "account:skip-onboarding" { player }: the first-login screens step aside (MakeOverMage, Tutorial Island, Ironman).
-      if (onboarding === "skip") core.PluginManager.emitCustomEvent("account:skip-onboarding", { player: p });
+      if (onboarding === "skip") {
+        const before = p.getLocation().clone();
+        core.PluginManager.emitCustomEvent("account:skip-onboarding", { player: p });
+        // Taken off Tutorial Island: the move is placed on the next tick, and a walk sent before it is dropped.
+        if (!p.getLocation().equals(before)) await sleepTicks(1);
+      }
       return { username: p.getUsername(), ...status(find(p.getUsername())) };
     }
   );

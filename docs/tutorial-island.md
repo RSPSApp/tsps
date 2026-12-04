@@ -7,7 +7,7 @@
 
 The plugin is on in the shipped `world.json`, as in OSRS: every new account starts on the island. A world turns it off with `"plugins": { "TutorialIsland": false }` in its `world.local.json`; its new accounts then start at the world's `spawn`.
 
-**Test accounts (ours):** the agent MCP's `login` (unless `onboarding: "show"`) and `load_spawn` send `account:skip-onboarding`. An account that hasn't got past the Gielinor Guide's first talk then ends the tutorial at the world's spawn, without the starter kit or the welcome box. Further on, it keeps its progress.
+**Test accounts (ours):** the agent MCP's `login` (unless `onboarding: "show"`) and `load_spawn` send `account:skip-onboarding`. An account that hasn't got past the Gielinor Guide's first talk is then taken to the world's spawn with no tutorial progress, as on a world without the island: no starter kit, no welcome box, and Learning the Ropes not completed. Further on, it keeps its progress.
 
 ## Progress
 

@@ -599,8 +599,11 @@ test("the shipped world.json runs Tutorial Island and spawns in Lumbridge", () =
 });
 
 test("a test account's onboarding skip ends an unstarted tutorial at the world's spawn, with nothing", () => {
-  const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  const { STEP } = T;
   const spawn = core.GameConstants.DEFAULT_LOCATION;
+  const completed = [];
+  T.api.onCustomEvent("tutorial:completed", ({ player: who }) => completed.push(who));
   const items = (player) => player.getInventory().getItems().filter((item) => item && item.getId() > 0).length;
 
   // A new account, as the login leaves it: on the island at the past-experience screen.
@@ -609,8 +612,12 @@ test("a test account's onboarding skip ends an unstarted tutorial at the world's
   assert.equal(progress(player), STEP.PAST_EXPERIENCE);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3094, 3104], "the login starts on the island");
   PluginManager.emitCustomEvent("account:skip-onboarding", { player });
-  assert.equal(progress(player), STEP.COMPLETED);
-  assert.equal(sent.varps.get(PROGRESS_VARP), STEP.COMPLETED, "the tutorial varp ends at 1000");
+  assert.equal(T.isActive(player), false, "not doing the island");
+  assert.equal(progress(player) ?? null, null, "no progress, as on a world without the island");
+  assert.equal(sent.varps.get(PROGRESS_VARP), 0, "the client's tutorial varp is back to unstarted");
+  assert.equal(Number(player.getAttribute("quest.points")) || 0, 0, "Learning the Ropes is not completed: no quest point");
+  assert.ok(!sent.messages.some((line) => /completed a quest/i.test(String(line))), "nor announced");
+  assert.equal(completed.includes(player), true, "tutorial:completed is heard (the spellbook filter, a Hardcore world's arrival)");
   assert.ok(player.getLocation().equals(spawn), `at the world's spawn: ${player.getLocation()}`);
   assert.equal(items(player), 0, "no starter kit");
   assert.equal(player.getDialogueManager().isActive(), false, "no welcome box");
@@ -621,7 +628,7 @@ test("a test account's onboarding skip ends an unstarted tutorial at the world's
   // The Gielinor Guide's first talk not had yet: still unstarted.
   const { player: answered } = tutorialPlayer(STEP.GIELINOR_TALK, 3094, 3104);
   PluginManager.emitCustomEvent("account:skip-onboarding", { player: answered });
-  assert.equal(progress(answered), STEP.COMPLETED);
+  assert.equal(T.isActive(answered), false);
   assert.ok(answered.getLocation().equals(spawn));
 
   // Past it, the account is doing the island: a later test login leaves it where it is.

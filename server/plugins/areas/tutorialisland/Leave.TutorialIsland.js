@@ -16,6 +16,8 @@ const { STEP } = T;
 const TUTORIAL_SPAWN = Object.freeze({ x: 3094, y: 3104, z: 0 });
 /** The Home Teleport lands here (Lumbridge); worlds that start elsewhere move the player on. */
 const LUMBRIDGE = Object.freeze({ x: 3222, y: 3218 });
+/** The progress of an account that never did the island (below the first step). */
+const NOT_STARTED = 0;
 
 let core, Items, pluginApi;
 
@@ -170,15 +172,20 @@ function onLeave(request) {
 
 /**
  * "account:skip-onboarding": a test account (the agent MCP's login) that hasn't started the island
- * skips it, and stands at the world's spawn with nothing, as a new account does on a world
- * without the tutorial (ours). One that has talked to the Gielinor Guide keeps its progress.
+ * never does it, and stands at the world's spawn as a new account does on a world without the
+ * tutorial (ours): no starter kit, no welcome box, and Learning the Ropes not completed (no scroll
+ * to close, no quest point). One that has talked to the Gielinor Guide keeps its progress.
  */
 function skipOnboarding({ player }) {
   if (!player || !T.isActive(player) || T.progress(player) > STEP.GIELINOR_TALK) return;
   if (player.getInterfaceId?.() === T.data.interfaces.experience) player.getPacketSender().sendInterfaceRemoval();
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
   player.moveTo(core.GameConstants.DEFAULT_LOCATION.clone());
-  T.setProgress(player, STEP.COMPLETED);
+  // Back to no progress: the step listeners take the island's interface down and put the tutorial
+  // varp and the quest back to unstarted, and other plugins undo what they set up for the island.
+  T.setProgress(player, NOT_STARTED);
+  player.setAttribute(T.PROGRESS_ATTRIBUTE, null);
+  pluginApi.emitCustomEvent("tutorial:completed", { player });
 }
 
 // The first Talk-to with the Gielinor Guide offers to skip the island.

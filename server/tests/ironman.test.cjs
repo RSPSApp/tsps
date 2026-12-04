@@ -13,6 +13,24 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { DuelState } = require("../dist/game/content/Duelling");
 const DuelArena = require("../plugins/minigames/DuelArena.plugin");
 
+/**
+ * Loads the plugins (once per process) as a world with Tutorial Island off: the shipped world.json
+ * runs the island, where the Ironman tutor asks for the mode, and these tests are of the mainland choice.
+ */
+function loadPluginsWithoutTutorialIsland() {
+  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
+  const read = WorldDefinition.readWorldConfig;
+  WorldDefinition.readWorldConfig = (...args) => {
+    const world = read(...args) ?? {};
+    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
+  };
+  try {
+    PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  } finally {
+    WorldDefinition.readWorldConfig = read;
+  }
+}
+
 let core;
 let harnessApi;
 const hooks = {};
@@ -464,19 +482,7 @@ test("Ironmen use GE only for single-bond buys, with safe collection", async t =
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   const PM = PluginManager;
-  // Loaded once for this file. The shipped world.json runs Tutorial Island, where the Ironman tutor
-  // asks for the mode; the tests below are of a world that turns it off.
-  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
-  const read = WorldDefinition.readWorldConfig;
-  WorldDefinition.readWorldConfig = (...args) => {
-    const world = read(...args) ?? {};
-    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
-  };
-  try {
-    PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  } finally {
-    WorldDefinition.readWorldConfig = read;
-  }
+  loadPluginsWithoutTutorialIsland();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
   PM.emitServerStartup({});
@@ -780,7 +786,7 @@ test("a Group Ironman can loot a group mate they kill in the Wilderness", () => 
 test('new mainland characters choose an account type on a world with Tutorial Island off',async t=>{
   process.env.DISABLE_PLAYER_BOTS='1';
   const PM=PluginManager,{PlayerSession}=require('../dist/net/PlayerSession'),{ClientConnection}=require('../dist/net/NetworkBuilder');
-  PM.loadFromDirectory(path.resolve(__dirname,'../plugins'));core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});
+  loadPluginsWithoutTutorialIsland();core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});
   t.after(()=>PM.emitServerShutdown({}));
   const pending='ironman:initial-setup-pending';let index=1700;
   const flush=()=>new Promise(resolve=>setImmediate(resolve));

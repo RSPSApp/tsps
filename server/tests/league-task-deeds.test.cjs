@@ -4456,3 +4456,15 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313)", (t) => {
+  const f = pactsCharacter(t, [3140, 3430, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3140, 3430, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(!done(f, "enter-the-cooks-guild"), "outside its door");
+  f.player.moveTo(new core.Location(3142, 3450, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(done(f, "enter-the-cooks-guild"), "inside its walls");
+});
+

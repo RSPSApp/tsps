@@ -218,7 +218,8 @@
     "pickpocket-a-hero": {"kind": "pickpocket", "npcs": ["Hero"], "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16}
+    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
+    "visit-death-s-domain": {"kind": "deed", "event": "deaths-office:entered", "count": 1}
   },
   "4": {
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},
@@ -527,7 +528,9 @@
     "the-frozen-door": {"kind": "quest", "name": "The Frozen Door"},
     "defeat-the-theatre-of-blood-hardmode": {"kind": "tob", "modes": ["hard"], "count": 1},
     "defeat-the-theatre-of-blood-hardmode-50-times": {"kind": "tob", "modes": ["hard"], "count": 50},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16}
+    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
+    "buy-something-from-trader-crewmembers": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Trader Stan's Trading Post"}, "count": 1},
+    "visit-death-s-domain": {"kind": "deed", "event": "deaths-office:entered", "count": 1}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},
@@ -835,7 +838,9 @@
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
-    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16}
+    "fill-every-beginner-clue-collection-log-slot": {"kind": "collection-log", "category": "Beginner Treasure Trails", "count": 16},
+    "buy-something-from-trader-crewmembers": {"kind": "deed", "event": "shop:purchase", "where": {"shopName": "Trader Stan's Trading Post"}, "count": 1},
+    "visit-death-s-domain": {"kind": "deed", "event": "deaths-office:entered", "count": 1}
   },
   "6": {
     "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},

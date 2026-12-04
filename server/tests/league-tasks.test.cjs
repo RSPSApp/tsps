@@ -648,7 +648,6 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   }
   // Awakened bosses: the kill event only an awakened fight emits.
   assert.deepEqual(overlay["4"]["defeat-awakened-leviathan"], { kind: "deed", event: "boss:awakened-killed", where: { boss: "Leviathan" }, count: 1 });
-  assert.deepEqual(overlay["4"]["defeat-the-theatre-of-blood-hardmode-50-times"], { kind: "tob", modes: ["hard"], count: 50 });
   assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
   for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });

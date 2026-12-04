@@ -95,11 +95,12 @@ function lastJadDown(player, challenge) {
   if (best) {
     times[number] = ticks;
     player.setAttribute(Common.BEST_TIMES_ATTRIBUTE, times);
-    api.emitCustomEvent("boss:personal-best", { player, boss: `TzHaar-Ket-Rak's ${data.ordinals[number - 1]} Challenge`, ticks });
+    api.emitCustomEvent("boss:personal-best", { player, boss: `TzHaar-Ket-Rak's ${Common.ordinal(number)} Challenge`, ticks });
   }
   Scoreboard.completed(number, ticks);
   sendCounts(player);
-  const ordinal = data.ordinals[number - 1];
+  const special = number === Common.SPECIAL;
+  const ordinal = special ? data.special.countName : data.ordinals[number - 1];
   const time = Common.formatTicks(ticks);
   player.sendMessage(Common.message("completionCount", { ordinal, count }));
   player.sendMessage(best ? Common.message("durationBest", { time })
@@ -112,18 +113,20 @@ function lastJadDown(player, challenge) {
   }
   const variant = number !== Common.SIX ? Dialogue.VARIANT.completed
     : firstSixth ? Dialogue.VARIANT.sixthFirst : Dialogue.VARIANT.sixthAgain;
-  challenge.result = { tokkul: tokkulFor(player, data.rewards[number - 1]), unlocked, variant };
+  challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant };
+  // ponytail: no league ornament kit with the TokKul; give it when league cosmetics exist.
+  if (special) Object.assign(challenge.result, { variant: Dialogue.VARIANT.completed, npcLine: data.special.line });
   // After the challenge's own lines, and once the reward is safe.
   for (const task of tasks) api.emitCustomEvent("combat-achievements:complete", { player, task });
 }
 
 /** Back outside after a completion: the TokKul, and his line the tick after. */
 function completed(player, challenge, { logout = false } = {}) {
-  const { tokkul, unlocked, variant } = challenge.result;
+  const { tokkul, unlocked, variant, npcLine } = challenge.result;
   give(player, Common.ids.objs.tokkul, tokkul);
   if (logout) return;
   Common.later(1, () => {
-    if (player.isRegistered?.() !== false) Dialogue.say(player, variant, { challenge: challenge.number, tokkul, unlocked });
+    if (player.isRegistered?.() !== false) Dialogue.say(player, variant, { challenge: challenge.number, tokkul, unlocked, npcLine });
   });
 }
 
@@ -197,6 +200,7 @@ function onLogin({ player }) {
 
 function attach(api) {
   for (let challenge = 1; challenge <= Common.SIX; challenge++) api.persistAttribute(Common.completionsAttribute(challenge), 0);
+  api.persistAttribute(Common.completionsAttribute(Common.SPECIAL), 0);
   api.persistAttribute(Common.PET_UNLOCK_ATTRIBUTE, false);
   api.persistAttribute(Common.BEST_TIMES_ATTRIBUTE, {});
   api.persistAttribute(Common.LAST_COMPLETED_ATTRIBUTE, 0);

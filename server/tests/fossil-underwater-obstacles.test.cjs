@@ -74,6 +74,15 @@ function tick(count = 1) {
   for (let i = 0; i < count; i++) TaskManager.process();
 }
 
+test('the anchor rope and drowning return to the small island, not the water tile', () => {
+  const DATA = require('../plugins/areas/data/fossil-island-underwater.json');
+  // Rec 3299 (rev 234, the islet layout this cache has) climbs to 3764,3899. 3769,3898 was
+  // the rev 227–231 landing under the old layout and is water here. Both the rope and
+  // drowning use this point.
+  assert.deepEqual(DATA.surface, [3764, 3899, 0]);
+  assert.equal(RegionManager.blocked(new Location(3764, 3899, 0), null), false);
+});
+
 test('an obstacle: from either side, the cave-wall swim to the far side (231/00714)', (t) => {
   const p = realPlayer(t, 3759, 10260);
   // The click runs the tick after arriving (when the recording faces it); the swim is the tick after.

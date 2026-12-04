@@ -3,7 +3,6 @@
  * renderer culls all geometry above the limit (draw-range filter + vertex
  * shader plane cull).
  */
-import { getMapIndexFromTile } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
 import type { MapManager, MapSquare } from "../MapManager";
 import {
@@ -17,6 +16,24 @@ import { clampPlane } from "../utils/PlaneUtil";
 export interface TilePoint {
     x: number;
     y: number;
+}
+
+export interface RoofTile extends TilePoint {
+    plane: number;
+}
+
+/** Plane bitsets for the native geometry in a world tile column. */
+export interface RoofColumnGeometry {
+    surfacePlanes: number;
+    attachmentPlanes: number;
+}
+
+export interface RoofCutawayContext {
+    playerTile?: RoofTile;
+    playerPlane: number;
+    hoverTile(): RoofTile | undefined;
+    tileFlags(x: number, y: number, plane: number): number;
+    columnGeometryAt(x: number, y: number): RoofColumnGeometry;
 }
 
 /** Camera pitch (RS units, 128-383) below which the camera/line-of-sight roof checks apply. */
@@ -148,7 +165,7 @@ function isTileUnderRoof<T extends MapSquare>(
  * scene build time, so a bridge-promoted player plane is walked back down to
  * the surface tile's level.
  */
-function resolveRoofReferencePlane<T extends MapSquare>(
+export function resolveRoofReferencePlane<T extends MapSquare>(
     mapManager: MapManager<T>,
     rawPlane: number,
     tile: TilePoint | undefined,
@@ -158,16 +175,15 @@ function resolveRoofReferencePlane<T extends MapSquare>(
         return plane;
     }
 
-    const map = mapManager.getMap(getMapIndexFromTile(tile.x), getMapIndexFromTile(tile.y)) as
+    const map = mapManager.getMapForWorldTile(tile.x, tile.y) as
         | (T & TileFlagMapSquare)
         | undefined;
     if (!map) {
         return plane;
     }
 
-    const mask = Scene.MAP_SQUARE_SIZE - 1;
-    const localTileX = tile.x & mask;
-    const localTileY = tile.y & mask;
+    const localTileX = tile.x - (map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE);
+    const localTileY = tile.y - (map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE);
 
     while (plane > 0 && isBridgeSurfaceLocal(map, plane - 1, localTileX, localTileY)) {
         plane--;

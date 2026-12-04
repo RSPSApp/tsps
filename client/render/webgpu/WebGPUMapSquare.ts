@@ -1,3 +1,4 @@
+import { roofRangeVisible, type RoofCutaway } from "../RoofCutaway";
 import { VertexBuffer } from "../buffer/VertexBuffer";
 import { prepareMapTriangleCorners } from "../buffer/MapTriangleCorners";
 import { objSurfaceHeightAt } from "../../rs/scene/ObjSurfaceHeights";
@@ -110,6 +111,7 @@ export interface SceneryDrawContext {
     camera: Frustum;
     shadow?: Frustum;
     fillTerrainGaps?: boolean;
+    roofCutaway?: RoofCutaway<WebGPUMapSquare>;
 }
 
 type PendingGeometry = {
@@ -412,6 +414,7 @@ export class WebGPUMapSquare implements MapSquare {
     /** Loc CSR arrays for interaction queries (SceneRaycaster, hover highlights). */
     collisionMaps: CollisionMap[] = [];
     tilePresenceByLevel?: Uint8Array[];
+    roofLocPlanes?: Uint8Array;
     tileLocOffsetsByLevel?: Uint32Array[];
     tileLocIdsByLevel?: Int32Array[];
     tileLocTypeRotByLevel?: Uint8Array[];
@@ -537,6 +540,7 @@ export class WebGPUMapSquare implements MapSquare {
         for (const unused of prepared?.values() ?? []) unused.destroy();
         square.collisionMaps = (mapData.collisionDatas ?? []).map(CollisionMap.fromData);
         square.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        square.roofLocPlanes = mapData.roofLocPlanes;
         square.tileRenderFlags = mapData.tileRenderFlags;
         square.objSurfaceHeights = mapData.objSurfaceHeights;
         square.tileOverlays = mapData.tileOverlays;
@@ -746,6 +750,7 @@ export class WebGPUMapSquare implements MapSquare {
         prepareMapTriangleCorners(mapData);
         if (mapData.collisionDatas) this.collisionMaps = mapData.collisionDatas.map(CollisionMap.fromData);
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         this.tileLocOffsetsByLevel = mapData.tileLocOffsetsByLevel;
         this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
         this.tileLocTypeRotByLevel = mapData.tileLocTypeRotByLevel;
@@ -1062,6 +1067,7 @@ export class WebGPUMapSquare implements MapSquare {
         const hdBlendReady = (slot: number) => resources.extensionActive && resources.extension?.authoredAlphaReady?.(slot) === true;
         const hdEnabled = () => resources.extensionActive && !!resources.extension?.authoredAlphaReady;
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
+        const roofMask = visibility.roofCutaway?.getMask(this);
         for (const alpha of punch ? [false, true] : [false]) {
             const batch = alpha ? group.alpha : group.opaque;
             if (!batch) continue;
@@ -1069,7 +1075,7 @@ export class WebGPUMapSquare implements MapSquare {
                 const range = batch.ranges[i];
                 return !!range && range[1] > 0 && range[2] > 0 &&
                     hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
-                    !(roofPlaneLimit < 3 && batch.planes && i < batch.planes.length && batch.planes[i] > roofPlaneLimit) &&
+                    roofRangeVisible(range, batch.planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     sceneryRangeVisible(range, baseX, baseZ, visibility.tileX, visibility.tileZ, visibility.distance,
                         visibility.lodDistance, false, visibility.camera, visibility.shadow);
             });
@@ -1115,8 +1121,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (depth && !resources.depthTextureBindGroup) return;
         const worldTextures = depth ? resources.depthTextureBindGroup! : resources.mapWorldTextureBindGroup;
 
-        const cullPlanes = roofPlaneLimit < 3;
-        const cullLimit = roofPlaneLimit | 0;
+        const roofMask = visibility.roofCutaway?.getMask(this);
 
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
         for (const batch of batches) {
@@ -1134,7 +1139,7 @@ export class WebGPUMapSquare implements MapSquare {
                 return !!range && range[1] > 0 && range[2] > 0 &&
                     hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
                     (!range.hdTerrainGap || visibility.fillTerrainGaps === true && !this.worldEntity) &&
-                    !(cullPlanes && planes && i < planes.length && planes[i] > cullLimit) &&
+                    roofRangeVisible(range, planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     (this.worldEntity || sceneryRangeVisible(range, baseX, baseZ,
                         visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
                         batch.lod, visibility.camera, visibility.shadow));

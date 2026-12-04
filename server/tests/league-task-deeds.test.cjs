@@ -3920,6 +3920,79 @@ test("Saradomin's light is spent once, after confirming", (t) => {
   assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
 });
 
+test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
+  const f = pactsCharacter(t);
+  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name, getName: () => name }, handled: false });
+  const inventory = f.player.getInventory();
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  /** Talk-to, taking the first listed option each menu offers, to the end of the chat. */
+  const talk = (name, ...picks) => {
+    manager.reset();
+    const npc = npcAt(t, f, name, 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => picks.includes(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
+  say("Arnold Lydspor", "_sNVIa");
+  assert.equal(inventory.getAmount(1965), 1);
+  assert.ok(done(f, "receive-a-gift-from-arnold"), `${f.messages}`);
+
+  talk("Camarst", "Got anything strong to drink?");
+  assert.ok(!done(f, "order-a-drink-at-the-old-nite"), "no coins, no beer");
+  inventory.adds(995, 10);
+  talk("Camarst", "Got anything strong to drink?");
+  assert.equal(inventory.getAmount(995), 8);
+  assert.equal(inventory.getAmount(1917), 1);
+  assert.ok(done(f, "order-a-drink-at-the-old-nite"));
+
+  inventory.resetItems();
+  f.player.setAttribute("quest.swan_song.stage", 190);
+  for (let i = 0; i < 19; i++) inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.equal(inventory.getAmount(995), 380);
+  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
+  inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.ok(done(f, "sell-20-iron-sheets"));
+
+  inventory.adds(2187, 1);
+  assert.ok(!done(f, "feed-longramble"));
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: 12466, stepId: "fVX5us", definition: { name: "Longramble", getName: () => "Longramble" }, handled: false });
+  assert.ok(done(f, "feed-longramble"), "The Path of Glouphrie's own trade");
+  say("Malignius Mortifer", "zYJA9e");
+  assert.ok(done(f, "become-a-mushroom"));
+});
+
+test("a deposit counts for Peer only through Peer's box", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInterfaceId = () => 192; // the fixture has no client to hold the box open
+  const deposit = (source) => {
+    PM.emitCustomEvent("bank:open-deposit-box", { player: f.player, source });
+    f.player.getInventory().adds(995, 5);
+    PM.emitInterfaceActionClick({ player: f.player, buttonId: (192 << 16) | 31, action: 1, handled: false });
+  };
+  deposit(undefined);
+  assert.ok(!done(f, "deposit-an-item-using-peer-the-seer"), "an ordinary box is not Peer");
+  deposit("peer-the-seer");
+  assert.ok(done(f, "deposit-an-item-using-peer-the-seer"), `${f.messages}`);
+});
+
+test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
+  const f = pactsCharacter(t);
+  await emote(f, 15);
+  assert.ok(!done(f, "headbang-with-ket-sal-k-uk"), "nobody to headbang with");
+  npcAt(t, f, "Ket'sal K'uk", 1, 0);
+  await emote(f, 15);
+  assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
+});
+
 test("a Penguin Agility lap needs all four sections in order", (t) => {
   const f = pactsCharacter(t, [2634, 4054, 0], [8]);
   const I = core.ObjectIdentifiers;

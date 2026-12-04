@@ -22,12 +22,14 @@
  * - The ledger (`TRANSMUTATION_LEDGER`), carried or worn in the shield slot, is an endless source
  *   of nature runes for every spell (`onSpellRuneBypass`; the client's magic_runecount counts it
  *   so). An item used on it opens the journal scroll with its row: the row's name, its tiers
- *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has is left
- *   to the game's own answer.
+ *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has gets the
+ *   item box "The book doesn't react to that item.".
+ *
+ * - Read: the item box "The book eminates energy, using items on it will show you more about your
+ *   new found power." (Wiki, Transcript:Transmutation ledger, spelling as recorded there).
  *
  * Not here, and why: Divergence on the highest tier (nothing records the answer; the cast does
- * nothing), the Read option of the ledger (no recording or Wiki text says what it shows), and
- * which skilling actions pause the automatic casts (the Wiki's strategy notes only).
+ * nothing), and which skilling actions pause the automatic casts (the Wiki's strategy notes only).
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");
@@ -225,18 +227,13 @@ function natureRunes(event) {
   if (event.runeId === core.ItemIdentifiers.NATURE_RUNE && event.player?.isPlayer?.() && holdsLedger(event.player)) event.bypass = true;
 }
 
-/** The journal scroll with the item's row, its own tier in red. */
-function showRow(player, itemId) {
-  const found = lookup(itemId);
-  const names = found.row.items.map((id) => core.ItemDefinition.forId(id).getName());
-  const lines = names.map((name, index) => (index === found.index
-    ? `<col=${effect.currentColour}>${index + 1}. ${name}${effect.messages.current}</col>`
-    : `${index + 1}. ${name}`));
+/** The journal scroll: a title and its lines. */
+function showScroll(player, title, lines) {
   const sender = player.getPacketSender();
   sender.sendConfig(PAGEPOS_VARP, lines.length);
   sender.sendVarbit(BUSY_VARBIT, 1);
   sender.sendInterfaceScript(SCRIPT_JOURNAL_RESET);
-  sender.sendString(found.row.name, (JOURNAL_SCROLL << 16) | SCROLL_TITLE);
+  sender.sendString(title, (JOURNAL_SCROLL << 16) | SCROLL_TITLE);
   lines.forEach((line, index) => sender.sendString(line, (JOURNAL_SCROLL << 16) | (SCROLL_FIRST_LINE + index)));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(JOURNAL_SCROLL);
@@ -244,12 +241,34 @@ function showRow(player, itemId) {
   sender.sendInterfaceScript(SCRIPT_JOURNAL_SHOW, [1, lines.length]);
 }
 
+/** With the item's row, its own tier in red. */
+function showRow(player, itemId) {
+  const found = lookup(itemId);
+  const names = found.row.items.map((id) => core.ItemDefinition.forId(id).getName());
+  showScroll(player, found.row.name, names.map((name, index) => (index === found.index
+    ? `<col=${effect.currentColour}>${index + 1}. ${name}${effect.messages.current}</col>`
+    : `${index + 1}. ${name}`)));
+}
+
+/** An item box beside the ledger: the Wiki's transcript lines for Read and for an item it does not react to. */
+function ledgerBox(player, text) {
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.ItemStatementDialogue(0, core.ItemIdentifiers[effect.ledger], text));
+  player.getDialogueManager().startDialogues(chain);
+}
+
+function readLedger(player) {
+  ledgerBox(player, effect.messages.read);
+  return true;
+}
+
 function itemOnLedger(event) {
   const ledger = core.ItemIdentifiers[effect.ledger];
   const other = event.usedItemId === ledger ? event.usedWithItemId : event.usedWithItemId === ledger ? event.usedItemId : -1;
-  if (other < 0 || !lookup(other)) return;
+  if (other < 0) return;
   event.handled = true;
-  showRow(event.player, other);
+  if (lookup(other)) showRow(event.player, other);
+  else ledgerBox(event.player, effect.messages.noReact);
 }
 
 module.exports = function attach(api) {
@@ -258,6 +277,7 @@ module.exports = function attach(api) {
   api.onSpellOnItem(spellOnItem);
   api.onSpellRuneBypass(natureRunes);
   api.onItemOnItem(itemOnLedger);
+  api.onItemAction("Transmutation ledger", { Read: ({ player }) => readLedger(player) });
 };
 
 Object.assign(module.exports, { lookup, cast });

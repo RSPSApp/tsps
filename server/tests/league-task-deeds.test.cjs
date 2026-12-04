@@ -3831,6 +3831,56 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a 6:30 Sepulchre", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
+  emit("agility-dispenser:tickets-redeemed", { count: 49 });
+  assert.ok(!done(f, "redeem-50-wilderness-agility-tickets"));
+  emit("agility-dispenser:tickets-redeemed", { count: 50 });
+  assert.ok(done(f, "redeem-50-wilderness-agility-tickets"), `${f.messages}`);
+  for (const tool of ["Hallowed grapple", "Hallowed focus", "Hallowed symbol"]) emit("collection-log:obtain", { itemId: item(tool), amount: 1 });
+  assert.ok(!done(f, "obtain-every-hallowed-tool"));
+  emit("collection-log:obtain", { itemId: item("Hallowed hammer"), amount: 1 });
+  assert.ok(done(f, "obtain-every-hallowed-tool"));
+  emit("league:area-unlocked", { league: 6, area: 5 });
+  assert.ok(done(f, "smuggle-some-rum"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 651 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 650 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+});
+
+test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  const inventory = f.player.getInventory();
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  const use = (itemId) => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(itemId), itemId, npcId: 7412, slot: 0, handled: false });
+  const said = () => f.player.getDialogueManager().getCurrent()?.getText();
+  inventory.adds(I.UNCHARGED_TRIDENT, 1);
+  for (let i = 0; i < 9; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+  use(I.UNCHARGED_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 0, "nine are not enough");
+  assert.match(said(), /Ya gotta bring me 10 tentacles/);
+  inventory.adds(noted, 1);
+  use(I.UNCHARGED_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 1);
+  assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE) + inventory.getAmount(noted), 0);
+  assert.equal(said().replace(/\s+/g, " "), "Lieve enhances your trident. She has no more tentacles stored for you.");
+  assert.ok(done(f, "enhance-a-trident-of-the-seas"), `${f.messages}`);
+  use(I.UNCHARGED_TRIDENT_E_);
+  assert.match(said(), /already been enhanced/);
+  inventory.resetItems();
+  inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+  inventory.adds(noted, 10);
+  use(I.UNCHARGED_TOXIC_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1);
+});
+
 test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a ghast, Saradomin's light", (t) => {
   const f = pactsCharacter(t);
   const inventory = f.player.getInventory();

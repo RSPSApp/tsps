@@ -554,8 +554,12 @@ function guardGuildTier(event) {
     if (!previous || previous.getZ() !== 0 || location.getZ() !== 0 || turningBack.has(player)) return;
     const tier = tierAt(location);
     // One tile inward along the lane's own axis, straight or diagonal: a teleport or a spirit tree arrival is not a step.
-    if (!tier || (tier.dx ? previous.getX() !== location.getX() + tier.dx : previous.getY() !== location.getY() + tier.dy)
-        || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= tier.level) return;
+    if (!tier || (tier.dx ? previous.getX() !== location.getX() + tier.dx : previous.getY() !== location.getY() + tier.dy)) return;
+    if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= tier.level) {
+        // "farming-guild:tier-entered" { player, level }: stepped in through a tier's gate.
+        core.PluginManager.emitCustomEvent("farming-guild:tier-entered", { player, level: tier.level });
+        return;
+    }
     // The rest of this tick's run goes on; the turn back is from wherever it ended.
     turningBack.add(player);
     core.TaskManager.submit(new (class extends core.Task {

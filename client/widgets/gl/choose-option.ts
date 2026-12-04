@@ -57,6 +57,8 @@ export type ChooseOptionMenuRuntime = {
     lastMouseY: number;
     mainRect?: MenuRect;
     subRect?: MenuRect;
+    /** What the open submenu was placed for; it is placed again only when this changes. */
+    subRectKey?: string;
     /** Scaled hover/close margin in canvas pixels (MENU_CLOSE_MARGIN_PX * uiScale). */
     closeMargin: number;
 };
@@ -312,6 +314,23 @@ export function getChooseOptionMenuRect(
  * flips to the left edge when it would overflow the canvas, and is vertically
  * anchored to the parent entry's row slot (offset by the parent's scroll).
  */
+/**
+ * The open submenu's rect, placed once: natively a submenu is positioned when it opens (and
+ * when its parent menu is placed again) and then stays there, also while the parent scrolls
+ * under it. `key` names what it was placed for.
+ */
+export function keepSubMenuRect(
+    rt: { subRect?: MenuRect; subRectKey?: string },
+    key: string,
+    place: () => MenuRect,
+): MenuRect {
+    if (!rt.subRect || rt.subRectKey !== key) {
+        rt.subRect = place();
+        rt.subRectKey = key;
+    }
+    return rt.subRect;
+}
+
 function computeSubMenuRect(
     fontLoader: FontLoader,
     parentRect: MenuRect,
@@ -425,6 +444,7 @@ function isMovingTowardSubMenu(
 function closeSubMenu(rt: ChooseOptionMenuRuntime): void {
     rt.openSubMenuIndex = -1;
     rt.subRect = undefined;
+    rt.subRectKey = undefined;
 }
 
 function createMenuRuntime(key: string): ChooseOptionMenuRuntime {
@@ -719,15 +739,23 @@ export function drawChooseOptionMenu(
         const entry =
             rt!.openSubMenuIndex !== -1 ? menu.entries[rt!.openSubMenuIndex] : undefined;
         if (entry) {
-            rt!.subRect = computeSubMenuRect(
-                opts.fontLoader,
-                menuRect,
-                entry,
-                rt!.openSubMenuIndex,
-                rt!.menuScroll,
-                hostW,
-                hostH,
-                s,
+            // Placed for this row, parent rect, canvas and content; the parent's scroll is
+            // deliberately not part of it.
+            const key = [
+                rt!.openSubMenuIndex, menuRect.x, menuRect.y, menuRect.w, menuRect.h, hostW, hostH, s,
+                entry.target || "", (entry.subEntries || []).map((e) => `${e.option || ""} ${e.target || ""}`).join("|"),
+            ].join(":");
+            keepSubMenuRect(rt!, key, () =>
+                computeSubMenuRect(
+                    opts.fontLoader,
+                    menuRect,
+                    entry,
+                    rt!.openSubMenuIndex,
+                    rt!.menuScroll,
+                    hostW,
+                    hostH,
+                    s,
+                ),
             );
         }
         return entry;

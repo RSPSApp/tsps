@@ -4443,3 +4443,18 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("a Gorak kill drops Big bones, and its gem table roll completes the task in league VI", (t) => {
+  const { addDrops } = require("../plugins/npcs/Goraks.plugin.js")._test;
+  const f = pactsCharacter(t);
+  const other = [];
+  addDrops({ player: f.player, npcId: 1, drops: other });
+  assert.deepEqual(other, [], "another NPC");
+  t.mock.method(Math, "random", () => 0.6); // past the table's 63/128 nothing, into the sapphire
+  for (const npcId of [1834, 3141]) {
+    const drops = [];
+    addDrops({ player: f.player, npcId, drops });
+    assert.deepEqual(drops.map((d) => d.itemId), [532, 1623], "Big bones and an uncut sapphire");
+  }
+  assert.ok(done(f, "get-a-gem-from-a-gorak"));
+});

@@ -317,4 +317,13 @@ test('tick manipulation: a skilling delay on the tick of a roll makes 3-tick woo
   assert.equal(s.attempts.length, 4);
   turn(s);
   assert.equal(s.attempts.at(-1), roll + 12, 'the first delay\'s 3 ticks');
+  // Used partway through the axe's interval a delay does nothing: the timer is still positive (Wiki: it is set "if the
+  // timer is not positive"), so a mistimed knife costs no ticks.
+  s.until(roll + 14);
+  delay(); s.interrupt();
+  await s.click(oak);
+  s.until(roll + 15);
+  assert.equal(s.attempts.length, 5);
+  turn(s);
+  assert.equal(s.attempts.at(-1), roll + 16, 'the axe\'s 4-tick beat, not 3 after the delay');
 });

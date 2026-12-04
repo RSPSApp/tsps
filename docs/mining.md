@@ -209,7 +209,9 @@ The pickaxe decides how often the game rolls, the Mining level decides the chanc
 - **Tick manipulation:** an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`; a
   knife on teak or mahogany logs, 3 ticks) clears the interval the last roll left and sets the timer to its own
   delay, so a rock clicked meanwhile rolls when it runs out, whatever the pickaxe (Wiki Tick manipulation: an adamant
-  pickaxe's 4 ticks become 3). A delay already running is not extended. Ash piles keep their own fresh timer.
+  pickaxe's 4 ticks become 3). While the timer is still running a delay does nothing (Wiki: it is set "if the
+  timer is not positive"), so a delay used partway through an interval doesn't push the roll back and one already
+  running is not extended; a roll's own tick counts as run out. Ash piles keep their own fresh timer.
 - **Chance per roll** (Wiki https://oldschool.runescape.wiki/w/Skilling_success_rate):
   `(1 + floor(low × (99 − L) / 98 + high × (L − 1) / 98 + 0.5)) / 256`, capped to 0-1. The visible level counts
   up to 99; invisible boosts (the celestial ring's +4) add on top and count past 99 (Wiki Skilling success rate,

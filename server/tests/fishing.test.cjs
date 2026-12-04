@@ -813,13 +813,16 @@ test("the skilling timer carries over a re-click: the next catch keeps the rod's
       assert.equal(caught(), 2 + Math.floor((tick + 1) / 5), `tick ${tick + 1} after the catch`);
     }
 
-    // A session that stopped on the old timer's last tick rolls on the click itself, with the start line; another
-    // spot keeps the timer too.
+    // A session that stopped, clicked again on the old timer's last tick, catches the tick after: a spot must be
+    // interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing). Another spot keeps
+    // the timer too.
     fire("player:interaction-cleared", { player: p });
     ticks(5);
     assert.equal(caught(), 4, "no session, no roll");
     start(p, spot(N.ROD_FISHING_SPOT_10, 31), "Lure");
-    assert.equal(caught(), 5, "the timer ran out this tick: the catch comes with the click");
+    assert.equal(caught(), 4, "never on the click's own tick");
+    ticks(1);
+    assert.equal(caught(), 5, "the tick after the click, not the clear timer's 4");
     const castLine = p.messages.lastIndexOf("You cast out your line...<br>You attempt to catch a fish.");
     assert.ok(castLine >= 0 && castLine < p.messages.findLastIndex((m) => /^You catch /.test(m)), "the start line, then the catch");
 
@@ -863,6 +866,15 @@ test("tick manipulation: a skilling delay on the tick of a catch makes 3-tick fi
     assert.equal(caught(), 4);
     ticks(1);
     assert.equal(caught(), 5, "the first delay's 3 ticks");
+    // Used partway through the rod's interval a delay does nothing: the timer is still positive (Wiki: it is set "if
+    // the timer is not positive"), so a mistimed one costs no ticks.
+    ticks(3);
+    delay();
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 5);
+    ticks(1);
+    assert.equal(caught(), 6, "the rod's 5-tick beat, not 3 after the delay");
   });
 });
 

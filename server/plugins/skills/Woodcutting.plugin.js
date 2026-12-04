@@ -79,8 +79,8 @@ const treeDespawnTimers = new Map();
 const BIRD_NEST_DROP_CHANCE = 256;
 // The tick each player's skilling timer next allows a roll, while it runs (see firstRollTick).
 const ROLL_READY_TICKS = new Map();
-// The tick a skilling delay ("skills:delay", a knife on teak logs) set that timer to, while it is the delay's.
-const DELAYED_TICKS = new Map();
+// The tick of each player's last roll, when a skilling delay may still replace the interval it left (delaySkillingTimer).
+const LAST_ROLL_TICKS = new Map();
 let woodcuttingTick = 0;
 let activeSessionsRef = null;
 let pluginApi;
@@ -1501,6 +1501,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     // Content may chop faster ("skills:action-interval", a league relic's 2-tick pace).
     state.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.WOODCUTTING, "chop", state.tree.actionTicks ?? WOODCUTTING_ACTION_INTERVAL_TICKS);
     ROLL_READY_TICKS.set(player, state.nextActionTick);
+    LAST_ROLL_TICKS.set(player, currentTick);
     // Content may turn a miss into a hit ("woodcutting:attempt", a league relic's second chance).
     const attempt = { player, object: activeTree, logId: state.tree.logId, success: rollLog(player, state.tree, state.axe, state) };
     pluginApi.emitCustomEvent("woodcutting:attempt", attempt);
@@ -1650,7 +1651,7 @@ function interruptForEmote({ player }) {
 
 function clearSkillingTimer(player) {
   ROLL_READY_TICKS.delete(player);
-  DELAYED_TICKS.delete(player);
+  LAST_ROLL_TICKS.delete(player);
 }
 
 function endWoodcuttingSession({ player }) {
@@ -1661,13 +1662,15 @@ function endWoodcuttingSession({ player }) {
 /**
  * A skilling delay (SkillActions.delaySkilling, a knife on teak logs) sets the timer to `ticks` from now, clearing
  * the interval the last roll left; a tree clicked meanwhile rolls when it runs out (Wiki Tick_manipulation: 3-tick
- * woodcutting turns the axe's 4 ticks into 3). A delay already running is not extended.
+ * woodcutting turns the axe's 4 ticks into 3).
+ * While the timer is positive a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used
+ * mid-interval doesn't push the roll back and a delay already running is not extended. A roll's own tick counts as
+ * run out: the Wiki's timer is 0 there, though the task has already set the next interval.
  */
 function delaySkillingTimer({ player, ticks }) {
   const ready = ROLL_READY_TICKS.get(player);
-  if (ready !== undefined && ready > woodcuttingTick && DELAYED_TICKS.get(player) === ready) return;
+  if (ready !== undefined && ready > woodcuttingTick && LAST_ROLL_TICKS.get(player) !== woodcuttingTick) return;
   ROLL_READY_TICKS.set(player, woodcuttingTick + ticks);
-  DELAYED_TICKS.set(player, woodcuttingTick + ticks);
 }
 
 module.exports = {

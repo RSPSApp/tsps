@@ -19,8 +19,9 @@ Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units wi
 - **Tick manipulation** (Wiki [Tick manipulation](https://oldschool.runescape.wiki/w/Tick_manipulation), the
   skilling timer): an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`; a knife
   on teak or mahogany logs, 3 ticks) replaces the interval the last roll left with its own, so a tree clicked
-  meanwhile rolls when it runs out: used on the tick of each log, 3-tick woodcutting. A delay already running is not
-  extended. Tests: `server/tests/woodcutting-emote-interruption.test.cjs`.
+  meanwhile rolls when it runs out: used on the tick of each log, 3-tick woodcutting. While the timer is still
+  running a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay used partway through the
+  axe's interval doesn't push the roll back and one already running is not extended. Tests: `server/tests/woodcutting-emote-interruption.test.cjs`.
 
 ## Not done
 

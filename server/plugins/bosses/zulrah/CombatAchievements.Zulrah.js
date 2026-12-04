@@ -47,6 +47,8 @@ function npcDeath({ npc, killer }) {
 function killed(player, fight, kills, ticks) {
   const complete = (task) => emit("combat-achievements:complete", { player, task });
   emit("combat-achievements:kill", { player, monster: "Zulrah", count: kills });
+  // Leagues' timed kills ("Defeat Zulrah at the Poison Waste in 1:30 or less").
+  emit("boss:timed", { player, boss: "Zulrah", ticks });
   if (!fight.avoidableDamage) complete("Perfect Zulrah");
   const slayer = { player, npc: fight.zulrah, onTask: false };
   emit("slayer:on-task", slayer);

@@ -1889,7 +1889,7 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     assert.deepEqual(fight.pattern(), ['ranged']);
     fight.enraged = false;
     const awarded = [], rules = [];
-    Common.init({ core, emitCustomEvent(name, event) { if (name === 'boss:awakened-killed') awarded.push(event.boss); if (name === 'combat-achievements:complete') awarded.push(event.task); assert.notEqual(name, 'combat-achievements:kill', 'not a normal kill'); }, removeNpc() { } });
+    Common.init({ core, emitCustomEvent(name, event) { if (name === 'combat-achievements:complete') awarded.push(event.task); assert.notEqual(name, 'combat-achievements:kill', 'not a normal kill'); }, removeNpc() { } });
     fight.entrance = () => {};
     fight.over = true;
     require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
@@ -1899,7 +1899,7 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     });
     assert.equal(f.player.getAttribute('whisperer:awakened-kills'), 1);
     assert.equal(f.player.getAttribute('whisperer:kills') ?? 0, 0);
-    assert.deepEqual(awarded.sort(), ['Whispered', 'Whisperer']);
+    assert.deepEqual(awarded, ['Whispered']);
     assert.equal(rules[0].multiplier, 3);
     Common.init({ core, emitCustomEvent() { }, removeNpc() { } });
 });

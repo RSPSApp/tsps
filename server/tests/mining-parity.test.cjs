@@ -981,6 +981,17 @@ test("tick manipulation: a skilling delay (knife on teak logs) replaces the pick
     assert.equal(player.added.length, 4, "the second delay did not restart the first");
     h.tick(1);
     assert.equal(player.added.length, 5, "the roll comes when the first delay runs out");
+
+    // Used partway through the pickaxe's interval a delay does nothing: the timer is still positive (Wiki: it is set
+    // "if the timer is not positive"), so a mistimed one costs no ticks.
+    h.tick(3);
+    delay();
+    mined.restore();
+    mined = mineRock(h, player, "Iron rocks", loc("ironrock2"), 3286, 3368);
+    h.tick(4);
+    assert.equal(player.added.length, 5, "not 3 after the delay");
+    h.tick(1);
+    assert.equal(player.added.length, 6, "the bronze pickaxe's 8 ticks");
   } finally {
     restoreRandom();
     mined.restore();

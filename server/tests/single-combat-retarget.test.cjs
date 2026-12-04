@@ -208,6 +208,36 @@ test("in multi-combat the NPC still turns on the first hit", (t) => {
   s.until(() => s.npc.getCombat().getTarget() === s.b, 2, "the mugger turns on B at once");
 });
 
+// Ours: an NPC out of combat flinches on any hit (docs/single-combat.md, Flinching), so one that turns in
+// multi-combat after 8 ticks without an attack due waits half its attack speed; one mid-fight does not.
+test("in multi-combat an out-of-combat NPC that turns flinches, one mid-fight does not", (t) => {
+  const idle = druidSafespottedByA(t);
+  for (let i = 0; i < 20; i++) idle.tick();
+  t.mock.method(AreaManager, "inMulti", () => true);
+  idle.b.getCombat().attack(idle.npc);
+  idle.until(() => idle.npc.getCombat().getAttacker() === idle.b, 10, "B's hit lands");
+  assert.equal(idle.npc.getCombat().getAttackDelay(), 2, "half its attack speed");
+  idle.until(() => idle.npc.getCombat().getTarget() === idle.b, 2, "the druid turns on B");
+
+  const fighting = muggerFightingA(t);
+  const combat = fighting.npc.getCombat();
+  let delayBefore = null, dueFor = null;
+  const original = CombatFactory.handleRetaliation;
+  t.mock.method(CombatFactory, "handleRetaliation", (attacker, target) => {
+    if (attacker === fighting.b && target === fighting.npc && delayBefore === null) {
+      delayBefore = combat.getAttackDelay();
+      dueFor = combat.ticksSinceAttackReady();
+      const result = original.call(CombatFactory, attacker, target);
+      assert.equal(combat.getAttackDelay(), delayBefore, "B's hit leaves its attack where it was");
+      return result;
+    }
+    return original.call(CombatFactory, attacker, target);
+  });
+  fighting.b.getCombat().attack(fighting.npc);
+  fighting.until(() => delayBefore !== null, 10, "B's hit lands");
+  assert.ok(dueFor < 8, `the mugger was mid-fight (${dueFor})`);
+});
+
 test("an NPC that ignores hits keeps its target", (t) => {
   const flagged = druidSafespottedByA(t);
   for (let i = 0; i < 20; i++) flagged.tick();

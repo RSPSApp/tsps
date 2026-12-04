@@ -4542,6 +4542,17 @@ test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks
   assert.ok(done(f, "enter-the-fishing-guild") && done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
 });
 
+for (const type of [2, 4, 5]) test(`enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313, league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3140, 3430, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  f.player.moveTo(new core.Location(3140, 3430, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(!done(f, "enter-the-cooks-guild"), "outside its door");
+  f.player.moveTo(new core.Location(3142, 3450, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(done(f, "enter-the-cooks-guild"), "inside its walls");
+});
+
 test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 2);
@@ -4553,6 +4564,17 @@ test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task 
   assert.ok(tasks.filter((task) => task.trigger).length > 600, "most tasks get a derived trigger");
   PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.WOODCUTTING, oldLevel: 1, newLevel: 2 });
   assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
+});
+
+test("Leagues II overlay: a task the Wiki words like a later league's takes its trigger (Cast Home Teleport, Bury Some Bones)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const { leagues } = require("../plugins/modes/data/league-tasks.json");
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.ok(Object.keys(overlay).length > 150);
+  const ids = new Set(leagues[2].tasks.map((task) => task.id));
+  for (const id of Object.keys(overlay)) assert.ok(ids.has(id), id);
+  assert.deepEqual(overlay["cast-home-teleport"], { kind: "deed", event: "magic:home-teleport-landed", count: 1 });
 });
 
 test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {

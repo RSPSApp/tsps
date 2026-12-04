@@ -682,9 +682,10 @@ test('Friendly Forester native NPC services', async (t) => {
   api.onCustomEvent('ironman:mode', (event) => { event.mode = event.player.getAttribute('ironman:mode') ?? 'none'; });
   const cache = core.CacheDefinitions;
   core.RegionManager.loadMapFiles(3096, 3238);
+  // The Wiki's four Foresters (Friendly_Forester): Draynor Village, Seers' Village, Prifddinas and Nemus Retreat (#7319).
   const spawn = require('../data/definitions/npc-spawns.json').filter((row) => row.id === 12119);
-  assert.equal(spawn.length, 1);
-  assert.deepEqual([spawn[0].x, spawn[0].y, spawn[0].level, spawn[0].wanderRadius], [3096, 3238, 0, 0]);
+  assert.deepEqual(spawn.map((row) => [row.x, row.y, row.level, row.wanderRadius]),
+    [[3096, 3238, 0, 0], [2728, 3478, 0, 0], [3303, 6125, 0, 0], [1352, 3298, 0, 0]]);
   let nextIndex = 1800;
 
   function harness({ mode = 'none', level = 70 } = {}) {

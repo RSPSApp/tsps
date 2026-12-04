@@ -195,7 +195,12 @@
         "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "amethyst", "glassblowing", "spinning"]
       },
-      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 }
+      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
+      "_leagueBatch": "Trailblazer 2020's Production Master (Wiki, Production Master (Trailblazer League 2020)) batches only smelting, smithing and cannonballs, fletching logs and cutting bolt tips, cleaning herbs and making potions (a stackable secondary too), cooking food and making wine, and crafting leather, uncut gems, glass, jewellery, pottery, battlestaves and spinning: no ammunition, stringing, pies or amethyst.",
+      "leagueBatch": { "2": { "mixStackable": true, "batch": {
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+        "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
+      }, "capped": {} } }
     },
     "friendlyForager": {
       "league": [5, 6], "key": "friendly-forager", "tool": "FORAGERS_POUCH", "toolName": "Forager's pouch",
@@ -258,7 +263,7 @@
     "_itemsComment": "The item and teleport relics (docs/leagues.md). Wiki numbers unless marked ours: the menus' grouping and wording, the tool leprechauns named after their nearest fairy ring, the banker's note's default quantities (all) and its Toggle (Activate between noting and unnoting) are ours; Reloaded's extra pick comes from tiers 1-3 (tier indexes 0-2).",
     "fairysFlight": { "league": [2, 4, 5, 6], "key": "fairys-flight", "aliases": ["nature-s-accord"], "toolName": "Fairy mushroom",
       "cast": { "tick": 0, "landTick": 3, "animation": "human_fairy_vanish", "graphic": "fairy_flower_ring", "sound": 1098, "source": "rsprox 234/3275: the spirit tree pick" },
-      "completes": ["Tree Gnome Village"], "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts)" },
+      "completes": { "4": ["Tree Gnome Village"], "5": ["Tree Gnome Village"], "6": ["Tree Gnome Village"] }, "completes$source": "Wiki: Fairy's Flight (Trailblazer Reloaded, Raging Echoes), Nature's Accord (Demonic Pacts); not Trailblazer 2020's, whose Tree Gnome Village completes with the Kandarin unlock (Trailblazer League (2020)/Guide/Quests)" },
     "globetrotter": { "league": 4, "key": "globetrotter", "toolName": "Globetrotter pendant" },
     "bankersNote": { "league": [4, 5], "key": "bankers-note", "toolName": "Banker's note" },
     "clueCompass": { "league": 5, "key": "clue-compass", "toolName": "Clue compass" },

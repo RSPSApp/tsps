@@ -374,7 +374,7 @@ fn hdWaterSpecular(viewDir: vec3<f32>, normals: vec3<f32>, gloss: f32, strength:
     fallbackDirection: vec3<f32>, fallbackColor: vec3<f32>) -> vec3<f32> {
     if (hd.u_hdSurfaceOptions.z <= 0.5) { return vec3<f32>(0.0); }
     let sun = hd.u_hdSky[0];
-    if (sun.w <= 0.5) {
+    if (abs(sun.w) <= 0.5) {
         return fallbackColor * waterSpecular(viewDir, reflect(-fallbackDirection, normals), gloss, strength);
     }
     let moon = hd.u_hdSky[1];

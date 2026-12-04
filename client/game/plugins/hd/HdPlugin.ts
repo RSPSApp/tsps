@@ -21,7 +21,8 @@ import lighting from "./hd-lighting.glsl";
 import { HdMaterials } from "./HdMaterials";
 import { HdMist } from "./HdMist";
 import { HdSceneInputs } from "./HdSceneInputs";
-import { HdSky, shouldReplaceHdScriptedSky } from "./HdSky";
+import { HdSky, HD_SKY_FLOATS, shouldReplaceHdScriptedSky } from "./HdSky";
+import { writeWeatherSkyReflections } from "./HdWeatherSky";
 import { resolveHdSkyArea } from "./HdSkyAreas";
 import { HD_VOID_TEXTURE } from "./HdVoidMaterial";
 import { resolveHdSceneCausticsLayer } from "./HdSurfaceEnvironment";
@@ -95,6 +96,7 @@ export class HdPlugin extends Plugin {
         replaceScriptedSky?: boolean;
         background: HdWebGLSky;
         weatherLighting: WeatherSceneLighting;
+        weatherReflections: Float32Array;
         lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
         lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number;
             roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile;
@@ -158,6 +160,7 @@ export class HdPlugin extends Plugin {
             lightGridMaxTexture: renderer.gl.getParameter(PicoGL.MAX_TEXTURE_SIZE) as number,
             lights: new HdLights(), inputs: new HdSceneInputs(), mist, sky, wind: new HdWind(),
             areaMask: new HdSceneAreaMask(), background: new HdWebGLSky(), weatherLighting: new WeatherSceneLighting(),
+            weatherReflections: new Float32Array(HD_SKY_FLOATS),
         });
     }
 
@@ -218,24 +221,25 @@ export class HdPlugin extends Plugin {
         set("u_hdVoid", [Number(environment.voidShader === true), renderer.textureIdIndexMap.get(HD_VOID_TEXTURE) ?? 0, 0, 0]);
         const area = resolveHdSkyArea(renderer, x, z, plane, this.options);
         const scriptedSkybox = renderer.skyboxModel >= 0;
-        state.replaceScriptedSky = scriptedSkybox && shouldReplaceHdScriptedSky(this.options, area);
+        const now = performance.now();
+        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
+        const weather = state.weatherLighting.update(renderer, environment, weatherOptions, now);
+        state.replaceScriptedSky = scriptedSkybox && (!!weather || shouldReplaceHdScriptedSky(this.options, area));
         const drawDistance = Math.max(1, renderer.getFrameRenderDistanceTiles());
         const fogOptions = { renderDistance: drawDistance, ...fogSettings(renderer, environment.fogDepth,
             scriptedSkybox && !state.replaceScriptedSky), hd: true };
         const fog = resolveFogRange(fogOptions);
         const skyColor = renderer.skyColor ?? environment.fogColor;
-        state.sky.update(this.options, environment, {
+        if (weather) writeWeatherSkyReflections(state.weatherReflections, weather);
+        else state.sky.update(this.options, environment, {
             now: Date.now(), perspective: renderer.osrsClient.camera.projectionType !== ProjectionType.ORTHO,
             scriptedSkybox, fogEnabled: fog.fogEnd > 0, fogHeight: fogOptions.fogHeight, fogColor: skyColor, area, position: [x, z], season,
         });
-        const now = performance.now();
         state.surfaceEnvironment.update(environment, { now, x, z, useLighting: !this.options.disableEnvironmentalLighting ||
             area.forceLighting === true, instantTransition: area.instantTransition,
-            fixedSun: this.options.daylightCycle === "off" ? undefined : state.sky.fixedSun });
-        const weatherOptions = renderer.osrsClient.isLoggedIn() ? renderer.osrsClient.clientPlugins.realWeather() : undefined;
-        const weather = state.weatherLighting.update(renderer, environment, weatherOptions, now);
+            fixedSun: weather ? false : this.options.daylightCycle === "off" ? undefined : state.sky.fixedSun });
         const direction = (weather ? state.weatherLighting.lightDirection : state.sky.lightDirection) as vec3;
-        set("u_hdSky[0]", state.sky.uniforms);
+        set("u_hdSky[0]", weather ? state.weatherReflections : state.sky.uniforms);
         set("u_hdLightDirection", direction);
         set("u_hdAmbient", weather ? state.weatherLighting.ambient : state.sky.ambient);
         set("u_hdDirectional", weather ? state.weatherLighting.directional : state.sky.directional);
@@ -417,6 +421,7 @@ export class HdPlugin extends Plugin {
     drawSceneBackground(renderer: WebGLOsrsRenderer): boolean {
         const state = this.renderers.get(renderer);
         if (!this.hdEnabled() || !state?.hd) return false;
+        if (state.weatherLighting.source) return true;
         if (state.sky.enabled && state.background.draw(renderer, this.inverseView, state.sky.uniforms)) return true;
         return !!state.replaceScriptedSky;
     }

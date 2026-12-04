@@ -954,7 +954,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const fogOptions = { renderDistance, ...fogSettings({
             osrsClient: this.osrsClient,
             autoFogDepth: true, autoFogDepthFactor: getPerformancePolicy().autoFogDepthFactor, fogDepth: 0,
-        }, environmentFogDepth, hd && this.shouldDrawScriptedSkybox()), hd };
+        }, environmentFogDepth, hd && !weatherSkyColor && this.shouldDrawScriptedSkybox()), hd };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);
         const fogHeight = fogEnd > 0 ? fogOptions.fogHeight : 0;
         let fogBaseHeight = 0;

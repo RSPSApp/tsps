@@ -6,6 +6,11 @@ import { HD_AUTHORED_LOOKUP_OFFSET, HD_AUTHORED_FORCE, HD_AUTHORED_NONE, HD_AUTH
     HD_AUTHORED_CACHE_LAYER_SHIFT } from "../game/plugins/hd/HdAuthoredMaterialLayout";
 import { HD_LOC_HIDDEN, HD_LOC_HIDE_EXCEPT_WINTER } from "../game/plugins/hd/HdFaceOverrides";
 import { HdConfig, migrateHdConfig, readHdOptions } from "../game/plugins/hd/HdConfig";
+import { HD_SKY_FLOATS } from "../game/plugins/hd/HdSky";
+import { readWeatherOptions, WeatherConfig, type WeatherOptions } from "../game/plugins/realweather/WeatherConfig";
+import { clearWeatherFrame, sampleWeatherSceneSky } from "../game/plugins/realweather/WeatherSceneLighting";
+import { environmentAt } from "../render/render/environment";
+import { ProjectionType } from "../game/Camera";
 import { HD_FULL_UNLIT_HSL, HD_LIGHT_SOURCE_FACE, packHdModelColor } from "../game/plugins/hd/HdModelShading";
 import { createHdProgram } from "../game/plugins/hd/HdShader";
 import { resolveHdEnvironment } from "../game/plugins/hd/HdEnvironment";
@@ -73,6 +78,7 @@ for (const kind of ["main", "npc", "projectile", "player"]) {
             assert.ok(fragment.includes("const bool hdWater = false;"), "Core water is vanilla without 117 HD");
             assert.ok(result[1].includes("bool hdWater = u_hdEnabled;"), "117 HD switches floor water on");
             assert.match(result[1], /lightSpecularOut = hdWaterSpecular\(viewDir, normals/);
+            assert.match(result[1], /if \(abs\(sun\.w\) <= 0\.5\)/, "Weather reflection-only flags use the celestial path");
             assert.match(result[1], /hdWaterColor\(WATER_COLOR_DARK, 0\.05\)/);
             assert.match(result[1], /caustics = u_hdWaterFeatures\.x > 0\.5 && u_hdSurfaceEnvironment\[1\]\.w > 0\.0 \? sampleCaustics/);
         }
@@ -136,6 +142,7 @@ assert.ok(HD_SCENE_SHADERS.world.declarations?.includes("if (hd.u_hdSurfaceOptio
     "WebGPU gates the reflection calculation");
 assert.ok(hdWaterShader.includes("hdWaterColor(WATER_COLOR_DARK, 0.05)"));
 assert.ok(hdWaterShader.includes("let lightSpecularOut = hdWaterSpecular("));
+assert.match(HD_SCENE_SHADERS.world.declarations, /if \(abs\(sun\.w\) <= 0\.5\)/, "Weather reflection-only flags use the celestial path");
 for (const slots of [HD_SCENE_SHADERS.world, HD_SCENE_SHADERS.actor]) {
     assert.match(slots.declarations, /let directional = hdSceneDirectionalLight\(position, dx\.xz, dy\.xz, diffuse\)/);
 }
@@ -220,6 +227,8 @@ let programBinds = 0;
 const program = { bind() { programBinds++; }, uniform: (name: string, value: unknown) => values.set(name, value), samplers: { u_textures: 0 } as Record<string, number> };
 let rebuilds = 0, terrainSamples = 0;
 let sceneryFog: import("../game/plugins/ScenePresentation").SceneryFog | undefined;
+let weatherOptions: WeatherOptions | undefined;
+const weatherDefaults = readWeatherOptions(plugin.configManager.getConfig(WeatherConfig));
 let finishRebuild = () => {};
 const app = {
     gl: textureGl,
@@ -232,12 +241,13 @@ const app = {
 const renderer = {
     app, gl: { getParameter: () => [0, 0, 640, 480], isEnabled: () => false, clear() {}, drawBuffers() {} },
     skyboxModel: -1,
+    stats: { frameCount: 1 },
     autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24,
     playerPosUni: [0, 0], getFrameRenderDistanceTiles: () => 50, getPlayerRawPlane: () => 0,
-    osrsClient: { isLoggedIn: () => true, clientPlugins: { gpuSettings: () => undefined, realWeather: () => undefined, hdSettings: () => plugin.hdSettings(),
+    osrsClient: { isLoggedIn: () => true, clientPlugins: { gpuSettings: () => undefined, realWeather: () => weatherOptions, hdSettings: () => plugin.hdSettings(),
         scenerySettings: () => sceneryFog ? { drawDistance: 50, detailDistance: 25, fog: sceneryFog, fogHeight: 16 } : undefined },
-        camera: { viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
-    mapManager: { visibleMapCount: 0, getGridTileBounds: () => ({ minX: -16, minY: -24, maxX: 80, maxY: 104 }) },
+        camera: { projectionType: ProjectionType.PERSPECTIVE, viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
+    mapManager: { visibleMaps: [], visibleMapCount: 0, getGridTileBounds: () => ({ minX: -16, minY: -24, maxX: 80, maxY: 104 }) },
     textureIdIndexMap: new Map(),
     sampleHeightAtExactPlane: () => { terrainSamples++; return 0; }, shouldUseDirectTextureScenePass: () => true,
     framebuffer: {}, textureFramebuffer: {},
@@ -346,6 +356,50 @@ plugin.beforeSceneRender(renderer, () => {});
 finishRebuild();
 plugin.beforeSceneRender(renderer, () => {});
 assert.equal(created - createdWhileDisabled, 7, "Re-enabling HD rebuilds the released scene resources");
+function checkWeatherReflections(host: typeof renderer, sky: Float32Array) {
+    const [x, z] = host.playerPosUni;
+    const frame = sampleWeatherSceneSky(host, environmentAt(host, x, z), weatherOptions);
+    assert.ok(frame, "Real Weather owns the outdoor sky");
+    assert.deepEqual(sky.slice(0, 4), new Float32Array([frame.sunDirection[0], -frame.sunDirection[1], frame.sunDirection[2], -1]));
+    assert.deepEqual(sky.slice(4, 8), new Float32Array([frame.moonDirection[0], -frame.moonDirection[1], frame.moonDirection[2], frame.moonPhase]));
+    const transmission = 1 - 0.78 * frame.cloud;
+    assert.equal(sky[16], Math.fround((1 - frame.night) * transmission));
+    assert.equal(sky[22], Math.fround(frame.night * transmission));
+    assert.equal(sky[23], 1);
+    assert.equal(sky[47], 0, "The independent HD lightning must not affect weather-owned reflections");
+    return frame;
+}
+
+renderer.playerPosUni = [3220, 3220];
+plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "day");
+plugin.configManager.setConfigValue(HdConfig, "waterSpecularReflections", true);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+plugin.beforeSceneRender(renderer, () => {});
+const glSky = () => values.get("u_hdSky[0]") as Float32Array;
+assert.equal(glSky()[3], 1, "117 HD supplies its own sky when Real Weather is off");
+weatherOptions = { ...weatherDefaults, previewTime: "Night", previewWeather: "Rain" };
+renderer.stats.frameCount++;
+renderer.skyboxModel = 61359;
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal(values.get("u_hdWeatherLighting"), true);
+assert.ok(checkWeatherReflections(renderer, glSky()).night > 0.9);
+assert.ok((values.get("u_hdFog") as number[])[1] > 0, "Weather-owned sky uses outdoor fog despite a scripted model");
+assert.equal(plugin.drawSceneBackground(renderer), true, "Weather owns the background even after an HD sky was visible");
+renderer.playerPosUni = [1288, 1240];
+renderer.stats.frameCount++;
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal(values.get("u_hdWeatherLighting"), false);
+assert.equal(glSky()[3], 0, "An authored indoor scripted sky is retained");
+assert.deepEqual(values.get("u_hdFog"), [0, -1, 0]);
+assert.equal(plugin.drawSceneBackground(renderer), false);
+weatherOptions = { ...weatherOptions, lighting: false };
+renderer.playerPosUni = [3220, 3220];
+renderer.skyboxModel = -1;
+renderer.stats.frameCount++;
+plugin.beforeSceneRender(renderer, () => {});
+assert.equal(glSky()[3], 1, "Pausing weather lighting restores HD's sky");
+weatherOptions = undefined;
+clearWeatherFrame(renderer);
 plugin.disposeRenderer(renderer);
 assert.equal(deleted, created, "Disposing the renderer releases both rebuilt resources and placeholders");
 assert.equal(new HdPlugin().isEnabled(), false, "Disabled by default");
@@ -579,12 +633,15 @@ gpuOptions.dynamicLights = "NONE";
 gpuOptions.textureResolution = "RES_256";
 gpuOptions.seasonalTheme = "SUMMER";
 let gpuLookup: Float32Array;
+let gpuUniforms: Float32Array;
 const uploadedGpuLayers = new Map<unknown, Set<number>>();
 const gpuDevice = {
     limits: { maxTextureDimension2D: 4096 },
     createBuffer: () => ({ destroy() {} }), createSampler: () => ({}),
     queue: {
-        writeBuffer() {},
+        writeBuffer(_buffer: unknown, _offset: number, data: ArrayBufferView) {
+            if (data instanceof Float32Array) gpuUniforms = data.slice();
+        },
         writeTexture(destination: { texture: unknown; origin?: number[] }, data: ArrayBufferView) {
             if (data instanceof Float32Array) gpuLookup = data.slice();
             const layer = destination.origin?.[2];
@@ -623,6 +680,7 @@ assert.equal(depthAtlas(), oldGpuAtlas);
 assert.equal(hdGpu.updateBindings(), false);
 
 const gpuRenderer = { ...renderer, getRoofPlaneLimit: () => 3, getSceneSkyColor: () => [0.6, 0.7, 1],
+    shouldDrawScriptedSkybox: () => gpuRenderer.skyboxModel >= 0,
     osrsClient: { ...renderer.osrsClient, clientPlugins: { ...renderer.osrsClient.clientPlugins,
         hdEnabled: () => hdGpuEnabled, hdSettings: () => gpuOptions } } };
 const newImagesAt = images.length;
@@ -646,6 +704,32 @@ hdGpu.prepareActorVisibility(gpuRenderer);
 assert.equal(gpuWinterRoof(), originalWinterGpuLayer, "The new atlas retains the selected winter texture");
 assert.ok(uploadedGpuLayers.get(hdGpuAtlas().texture)?.has(originalWinterGpuLayer), "The replacement atlas receives the ready pixels");
 assert.equal(hdGpu.updateBindings(), false);
+gpuOptions.daylightCycle = "day";
+gpuRenderer.playerPosUni = [3220, 3220];
+hdGpu.prepareActorVisibility(gpuRenderer);
+const gpuSky = () => gpuUniforms.slice(200, 200 + HD_SKY_FLOATS);
+assert.equal(gpuSky()[3], 1);
+weatherOptions = { ...weatherDefaults, previewTime: "Day", previewWeather: "Rain" };
+gpuRenderer.stats.frameCount++;
+gpuRenderer.skyboxModel = 61359;
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuUniforms[47], 1, "Real Weather owns scene fog");
+const rainyDay = checkWeatherReflections(gpuRenderer, gpuSky());
+assert.ok(rainyDay.cloud > 0.1 && rainyDay.night < 0.1);
+assert.ok(gpuUniforms[49] > 0, "Outdoor fog remains enabled while weather replaces the scripted model");
+hdGpu.drawBackground(gpuRenderer, {}, 1); // A weather-owned sky must not create or draw the HD sky pass.
+gpuRenderer.playerPosUni = [1288, 1240];
+gpuRenderer.stats.frameCount++;
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuUniforms[47], 0);
+assert.equal(gpuSky()[3], 0, "Preserve authored indoor skies");
+assert.equal(gpuUniforms[49], -1);
+weatherOptions = undefined;
+gpuRenderer.playerPosUni = [3220, 3220];
+gpuRenderer.skyboxModel = -1;
+hdGpu.prepareActorVisibility(gpuRenderer);
+assert.equal(gpuSky()[3], 1, "Disabling weather restores HD's sky");
+clearWeatherFrame(gpuRenderer);
 hdGpu.dispose();
 
 const { hdGroundMaterial, HdGroundMaterial } = require("../game/plugins/hd/HdGroundMaterials");

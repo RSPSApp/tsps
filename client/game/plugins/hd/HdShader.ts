@@ -140,7 +140,7 @@ vec3 hdWaterColor(vec3 fallback, float value) {
 vec3 hdWaterSpecular(vec3 viewDir, vec3 normals, float gloss, float strength, vec3 fallbackColor) {
     if (u_hdWaterFeatures.y <= 0.5) return vec3(0.0);
     vec4 sun = u_hdSky[0];
-    if (sun.w <= 0.5) {
+    if (abs(sun.w) <= 0.5) {
         return fallbackColor * waterSpecular(viewDir, reflect(-WATER_LIGHT_DIR, normals), gloss, strength);
     }
     vec4 moon = u_hdSky[1];

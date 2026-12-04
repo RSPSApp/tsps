@@ -672,7 +672,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         const fogOptions = {
             renderDistance,
-            ...fogSettings(host, environmentAt(host, playerX, playerZ).fogDepth, scriptedSky),
+            ...fogSettings(host, environmentAt(host, playerX, playerZ).fogDepth, scriptedSky && !weatherSky),
             hd: host.osrsClient.clientPlugins.hdEnabled(),
         };
         const { fogEnd, fogDepth } = resolveFogRange(fogOptions);

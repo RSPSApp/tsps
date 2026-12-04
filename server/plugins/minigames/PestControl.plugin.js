@@ -63,7 +63,12 @@ const SHIELD_INTERVAL_TICKS = 50;
 const PEST_SPAWN_INTERVAL_TICKS = 10;
 const MAX_PESTS = 100;
 const MIN_REWARD_ACTIVITY = 1;
-const MAX_ACTIVITY = 100;
+const INITIAL_ACTIVITY = 25;
+const MAX_ACTIVITY = 50;
+const FIRST_ACTIVITY_DECAY_TICK = 27;
+const ACTIVITY_DECAY_INTERVAL_TICKS = 3;
+// Live captures 4033 (rev 237) and 105512 (rev 241) show the counter starting at 25,
+// reaching 50, then first falling at tick 27 and once every 3 ticks after that.
 // Repair, from rsprox captures 4014/4020/4023/4025 (rev 237): each click takes one log, plays
 // pest_repair with synth 1728, lifts the barricade or gate one stage and adds 8 to
 // pest_activity_counter; the refusals and a destroyed gate's Open/Close answer with these lines.
@@ -551,7 +556,12 @@ class PestControlMatch {
       this.bots.set(bot, Bots.createBot(this, pluginApi, bot, assignments[index]));
     });
     for (const player of players) {
-      this.players.set(player, { activity: 100, damage: 0, sent: new Map() });
+      this.players.set(player, {
+        activity: INITIAL_ACTIVITY,
+        damage: 0,
+        rewardEligible: true,
+        sent: new Map()
+      });
       moveBetweenAreas(player, this.area, GAME_START.clone());
     }
   }
@@ -706,8 +716,12 @@ class PestControlMatch {
     const nextShieldTick = FIRST_SHIELD_TICK + this.shieldsDropped * SHIELD_INTERVAL_TICKS;
     if (this.shieldsDropped < 4 && this.elapsedTicks >= nextShieldTick) this.dropNextShield();
     if (this.elapsedTicks % PEST_SPAWN_INTERVAL_TICKS === 0) this.spawnWave();
-    if (this.elapsedTicks % 5 === 0) {
-      for (const state of this.players.values()) state.activity = clampActivity(state.activity - 1);
+    if (this.elapsedTicks >= FIRST_ACTIVITY_DECAY_TICK
+      && (this.elapsedTicks - FIRST_ACTIVITY_DECAY_TICK) % ACTIVITY_DECAY_INTERVAL_TICKS === 0) {
+      for (const state of this.players.values()) {
+        state.activity = clampActivity(state.activity - 1);
+        if (state.activity === 0) state.rewardEligible = false;
+      }
     }
     this.processBots();
   }
@@ -849,6 +863,7 @@ class PestControlMatch {
     const state = this.players.get(player);
     if (!state || damage <= 0 || target.getPrivateArea?.() !== this.area) return;
     state.damage += damage;
+    if (!state.rewardEligible) return;
     const priority = this.portalByNpc.has(target) || SPINNER_IDS.has(target.getId?.());
     state.activity = clampActivity(state.activity + damage * (priority ? 2 : 1));
   }
@@ -957,7 +972,7 @@ class PestControlMatch {
       this.replaceStructure(state);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 5);
       const activity = this.players.get(player);
-      if (activity) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
+      if (activity?.rewardEligible) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
       return true;
     }
     return false;
@@ -991,7 +1006,7 @@ class PestControlMatch {
     const players = [...this.players.keys()];
     for (const player of players) {
       const state = this.players.get(player);
-      if (won && state.activity >= MIN_REWARD_ACTIVITY) {
+      if (won && state.rewardEligible && state.activity >= MIN_REWARD_ACTIVITY) {
         const commendations = commendationsFor(player, this.boat.points);
         // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control").
         pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key });

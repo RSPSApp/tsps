@@ -413,7 +413,8 @@ function fillCharges(event) {
  * Wiki (Trident of the seas (e), Transcript:Lieve McCracken): 10 kraken tentacles, noted or not,
  * enhance a trident of the seas or swamp, keeping its charges. ponytail: all ten at once; Lieve's
  * tentacle storage is not kept, so her lines are the nothing-stored ones.
- * "trident:enhanced" { player } when a trident of the seas is enhanced.
+ * "trident:enhanced" { player, itemId } when a trident is enhanced, `itemId` the one handed over (seas 11908, 11907, 11905; the
+ * swamp's 12900, 12899 ... come too: Leagues II's task accepts either, the later leagues' only the seas).
  */
 const LIEVE = 7412;
 const TENTACLES = 10;
@@ -458,9 +459,7 @@ function enhance(event) {
   if (charges > 0) setCharges(item, charges);
   inventory.refreshItems();
   say(new core.ItemStatementDialogue(0, item.getId(), ENHANCED_TEXT));
-  if (itemId === I.UNCHARGED_TRIDENT || itemId === I.TRIDENT_OF_THE_SEAS || itemId === I.TRIDENT_OF_THE_SEAS_FULL_) {
-    api.emitCustomEvent("trident:enhanced", { player });
-  }
+  api.emitCustomEvent("trident:enhanced", { player, itemId });
 }
 
 module.exports = {

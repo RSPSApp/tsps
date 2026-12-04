@@ -2408,6 +2408,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Trailblazer Reloaded copies** (overlay, type 4): 23 tasks the league shares with Demonic Pacts word for word (Fishing Guild, Penguin course, Hallowed tools, ...) take the same trigger; the test pins each to its Pacts one.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

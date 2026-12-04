@@ -4449,3 +4449,17 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks", (t) => {
+  const triggers = require("../plugins/modes/data/league-task-triggers.json");
+  const shared = ["become-a-mushroom", "eat-a-magic-cabbage", "give-thurgo-a-redberry-pie", "deposit-an-item-using-peer-the-seer", "order-a-drink-at-the-old-nite", "enter-the-fishing-guild", "sell-20-iron-sheets", "feed-a-ghast-some-sweets", "ring-all-of-the-prifddinas-bells", "complete-the-penguin-agility-course", "headbang-with-ket-sal-k-uk", "smelt-a-mithril-bar-in-a-volcanic-fissure", "destroy-the-one-ring-to-rule-them-all", "feed-longramble", "obtain-every-hallowed-tool", "find-every-memoriam-crystal", "enter-the-farming-guild-s-high-tier", "add-a-jar-to-a-display-case", "travel-between-your-spirit-trees", "defeat-awakened-duke-sucellus", "defeat-vorkath-15-times-without-leaving", "enhance-a-trident-of-the-seas", "complete-the-hallowed-sepulchre-in-6-30"];
+  const leagues = require("../plugins/modes/data/league-tasks.json").leagues;
+  const theirs = (id) => [6, 5].map((n) => triggers[n][id] ?? leagues[n].tasks.find((task) => task.id === id)?.trigger).find(Boolean);
+  for (const id of shared) assert.deepEqual(triggers[4][id], theirs(id), id);
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("fishing-guild:entered", { player: f.player });
+  PM.emitCustomEvent("penguin-agility:lap", { player: f.player });
+  assert.ok(done(f, "enter-the-fishing-guild") && done(f, "complete-the-penguin-agility-course"), `${f.messages.slice(-3)}`);
+});
+

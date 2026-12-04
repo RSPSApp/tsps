@@ -48,7 +48,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -543,21 +542,6 @@ export async function initShaders(host: WebGLOsrsRendererHost, ): Promise<Progra
                 // Init may fail if cache not ready - will be reinitialized in initOverlays()
                 try {
                     tileText.init({ app: host.app, sceneUniforms: host.sceneUniformBuffer });
-                } catch {}
-            }
-        } catch {}
-
-        // Add click cross devoverlay (sprite id 299 frames 0..3)
-        try {
-            if (host.overlayManager && host.hitsplatProgram && host.sceneUniformBuffer) {
-                const cross = new ClickCrossOverlay(host.hitsplatProgram, {
-                    getCacheSystem: () => host.osrsClient.cacheSystem,
-                });
-                host.clickCrossOverlay = cross;
-                host.overlayManager.add(cross);
-                // Init may fail if cache not ready - will be reinitialized in initOverlays()
-                try {
-                    cross.init({ app: host.app, sceneUniforms: host.sceneUniformBuffer });
                 } catch {}
             }
         } catch {}

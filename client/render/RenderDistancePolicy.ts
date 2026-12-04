@@ -42,6 +42,8 @@ type FogRangeOptions = {
     /** False draws no fog at all, as the native client. Left out, the stock fog applies. */
     fogEnabled?: boolean;
     hdFogDepth?: number;
+    /** The GPU plugin's Fog depth is 0: no distance fog. */
+    gpuFogOff?: boolean;
 };
 
 /** RLHD scales the regional or static fog depth by view distance, up to 90 tiles. */
@@ -129,7 +131,7 @@ export function fogSettings(host: {
     osrsClient: {
         editorRenderDistance?: number;
         clientPlugins: {
-            gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
+            gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number; fogOff?: boolean } | undefined;
             hdEnabled?(): boolean;
             scenerySettings?(): ScenerySettings | undefined;
             hdSettings?(): Readonly<Pick<HdOptions, "fogDepthMode" | "fogDepth" | "fogHeight">> | undefined;
@@ -157,6 +159,7 @@ export function fogSettings(host: {
         autoFogDepthFactor: settings.autoFogDepthFactor,
         manualFogDepth: settings.fogDepth,
         hdFogDepth,
+        gpuFogOff: gpu?.fogOff === true,
         sceneryFog,
         // Edit mode keeps the stock fog: it marks the edge of the loaded area.
         fogEnabled: !!gpu || !!hd || !!osrsClient.clientPlugins.hdEnabled?.() || osrsClient.editorRenderDistance !== undefined,
@@ -185,6 +188,8 @@ export function resolveFogRange(options: FogRangeOptions): { fogEnd: number; fog
         if (options.hdFogDepth <= 0) return { fogEnd: -1, fogDepth: 0 };
         return { fogEnd: options.renderDistance, fogDepth: Math.max(0, options.renderDistance - 5) };
     }
+    // A negative fog end is no fog in both shader backends, as for HD's and Distant World's "off".
+    if (options.gpuFogOff) return { fogEnd: -1, fogDepth: 0 };
     if (options.fogEnabled === false && !options.hd) return { fogEnd: -1, fogDepth: 0 };
     // Short views keep most nearby scenery clear. Longer views spread haze
     // over the distance and leave a larger obscured margin for cheap culling.

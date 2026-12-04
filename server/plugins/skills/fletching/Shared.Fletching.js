@@ -133,6 +133,7 @@ function resolveRecipe(entry) {
     startSound: recipe.startSound === true,
     jewellersTicks: recipe.jewellersTicks ?? null,
     knifeBonus: recipe.knifeBonus === true,
+    skillDelay: recipe.skillDelay ?? null,
     tool: recipe.tool ?? null,
     held: (recipe.held ?? []).map((name) => ({ name, ids: toolIds[name] })),
     materials: recipe.materials.map(resolveMaterial),
@@ -560,6 +561,9 @@ function startFletching(player, recipe, requested, via, provenance) {
   if (available <= 0 || !Number.isInteger(requested) || requested <= 0) return;
   const batches = Math.min(requested === CREATION_ALL_SENTINEL ? available : Math.min(requested, available), recipe.maxSets);
   stopFletching(player);
+  // A knife on teak or mahogany logs delays the skilling timer (Wiki Tick_manipulation): a rock clicked next rolls
+  // when it runs out.
+  if (recipe.skillDelay) SkillActions.delaySkilling(api, player, recipe.skillDelay);
   if (recipe.ticks === 0) {
     makeBatch(player, recipe, via, provenance);
     return;

@@ -13,7 +13,7 @@ import { ExitConfirmDialog } from "../game/plugins/exitguard/ExitConfirmDialog";
 import { ExitGuardPlugin, type LeaveDialogView } from "../game/plugins/exitguard/ExitGuardPlugin";
 
 assert.equal(ExitGuardPlugin.descriptor.name, "Exit Guard");
-assert.equal(ExitGuardPlugin.descriptor.enabledByDefault, true, "protects players out of the box");
+assert.equal(ExitGuardPlugin.descriptor.enabledByDefault, false, "off until the player turns it on");
 assert.equal(ExitGuardPlugin.descriptor.configKey, "exitguardplugin");
 const registry = readFileSync(
     new URL("../runelite/client/plugins/index.ts", import.meta.url),

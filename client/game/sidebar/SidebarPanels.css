@@ -442,13 +442,17 @@
 }
 
 /* Scrollbars, as RuneLite's */
-.rl-sidebar-scrollable {
-    scrollbar-color: var(--rl-scroll-thumb) var(--rl-scroll-track);
-    scrollbar-width: thin;
+/* Browsers without the WebKit rules below; where both exist these would override the width. */
+@supports not selector(::-webkit-scrollbar) {
+    .rl-sidebar-scrollable {
+        scrollbar-color: var(--rl-scroll-thumb) var(--rl-scroll-track);
+        scrollbar-width: thin;
+    }
 }
 
+/* RuneLiteLAF: ScrollBar.width=7. */
 .rl-sidebar-scrollable::-webkit-scrollbar {
-    width: 8px;
+    width: 7px;
 }
 
 .rl-sidebar-scrollable::-webkit-scrollbar-track {

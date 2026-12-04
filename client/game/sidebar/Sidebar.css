@@ -264,3 +264,17 @@
         animation: none;
     }
 }
+
+/* Tooltips (SidebarTooltip): FlatLaf's, on RuneLite's menu background (the panel's, 4% lighter). */
+.rl-tooltip {
+    position: fixed;
+    z-index: 40;
+    max-width: 320px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-medium-gray);
+    background: #323232;
+    color: var(--rl-text);
+    white-space: pre-line;
+    pointer-events: none;
+}

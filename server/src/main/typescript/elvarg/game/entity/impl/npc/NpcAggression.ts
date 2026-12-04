@@ -133,10 +133,10 @@ export class NpcAggression {
             }
 
             // The Wiki's hunt range starts at the NPC's current south-west tile, not its spawn
-            // (Aggressiveness#Hunt range). A ranged or magic NPC can at least see as far as it
-            // can cast; the definition's huntRange is the floor (default 3, KQ 9).
+            // (Aggressiveness#Hunt range). An NPC with its own huntRange uses exactly that; one
+            // without still hunts as far as it can attack (NpcDefinition.getHuntRangeFor).
             const huntDistance = npc.getLocation().getDistance(player.getLocation());
-            const huntRange = Math.max(npcDefinition.getHuntRange(), attackDistance);
+            const huntRange = npcDefinition.getHuntRangeFor(attackDistance);
 
             if (huntDistance <= huntRange) {
                 // The hunt only finds a player the NPC can see: scenery that stops a projectile (a wall, not a

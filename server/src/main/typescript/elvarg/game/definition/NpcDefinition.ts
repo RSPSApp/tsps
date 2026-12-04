@@ -99,6 +99,8 @@ export class NpcDefinition {
     private combatFollowDistance: number = 7;
     /** Where an aggressive NPC searches for a target, from its current south-west tile. */
     private huntRange: number = 3;
+    /** Set once `setHuntRange` gave this NPC its own range (npc-combat-defs.json `huntRange`). */
+    private huntRangeSet: boolean = false;
     private actions: string[] = [];
     private cacheHydrated: boolean = false;
     
@@ -380,5 +382,17 @@ export class NpcDefinition {
 
     public setHuntRange(range: number): void {
         this.huntRange = Math.max(1, Math.trunc(range));
+        this.huntRangeSet = true;
+    }
+
+    /**
+     * How far this NPC searches for a target, given its combat method's reach. The hunt range is its own
+     * value (Wiki Aggressiveness#Hunt range): a range set for the NPC is used as it is, however far it can
+     * cast or shoot. Ours: an NPC without one still hunts as far as it can attack, never less than the
+     * default 3 (docs/npc-hunt-range.md).
+     */
+    public getHuntRangeFor(attackDistance: number): number {
+        if (this.huntRangeSet) return this.huntRange;
+        return Math.max(this.huntRange, Number.isFinite(attackDistance) ? Math.trunc(attackDistance) : 1);
     }
 }

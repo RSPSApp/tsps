@@ -37,7 +37,7 @@ export function Sidebar({
         useCallback((listener: () => void) => store.subscribe(listener), [store]),
         () => store.getState(),
     );
-    const mode = useSidebarMode(configManager, mobile);
+    const { mode, largeIcons } = useSidebarMode(configManager, mobile);
     const open = buttons.find((button) => button.tooltip === selected && button.panel);
 
     useEffect(
@@ -86,7 +86,7 @@ export function Sidebar({
     };
 
     return (
-        <div className={`rl-sidebar ${mode}${open ? " open" : ""}${mobile ? " mobile" : ""}`}>
+        <div className={`rl-sidebar ${mode}${open ? " open" : ""}${mobile ? " mobile" : ""}${largeIcons ? " large-icons" : ""}`}>
             {open ? <SidebarPanel button={open} /> : null}
             <SidebarRail
                 buttons={buttons}

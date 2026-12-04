@@ -88,13 +88,14 @@ function ConfigField({
     const value = parseConfigValue(item, raw ?? null);
     const update = (next: unknown) => configManager.setConfigValue(descriptor, property, next);
     const disabled = item.disabled?.() === true;
+    const warning = typeof item.warning === "function" ? item.warning(configManager) : item.warning;
     const notes = (
         <>
             {item.description ? <span className="rl-config-description">{item.description}</span> : null}
             {disabled && item.disabledReason ? (
                 <span className="rl-config-warning">{item.disabledReason}</span>
             ) : null}
-            {item.warning ? <span className="rl-config-warning">{item.warning}</span> : null}
+            {warning ? <span className="rl-config-warning">{warning}</span> : null}
         </>
     );
     // RuneLite's item: the name with the control to its right on one row; the description is the
@@ -386,6 +387,15 @@ export function ConfigPanel({
             if (event.getGroup() === descriptor.group) setVersion((version) => version + 1);
         });
     }, [configManager, descriptor]);
+
+    // A warning may depend on the window's size (the sidebar's own settings).
+    useEffect(() => {
+        const dynamic = Object.values(descriptor.items).some((item) => typeof item.warning === "function");
+        if (!dynamic || typeof window === "undefined") return undefined;
+        const onResize = (): void => setVersion((version) => version + 1);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, [descriptor]);
 
     const groups = useMemo(() => groupBySection(descriptor, orderItems(descriptor)), [descriptor]);
     // Sections fold like RuneLite's: closed at first when `closedByDefault`.

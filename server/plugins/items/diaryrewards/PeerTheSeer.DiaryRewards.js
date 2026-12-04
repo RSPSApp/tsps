@@ -33,7 +33,7 @@ function easyDiaryDone(player) {
 /** Opens the deposit box, or has Peer refuse without the easy Fremennik Diary. */
 function depositOrRefuse(player, npcId) {
   if (easyDiaryDone(player)) {
-    Rewards.api.emitCustomEvent("bank:open-deposit-box", { player });
+    Rewards.api.emitCustomEvent("bank:open-deposit-box", { player, source: "peer-the-seer" });
     return;
   }
   Rewards.api.emitCustomEvent("npc-dialogue:start", { player, npcId, variant: REFUSAL_VARIANT, exact: true, handled: false });

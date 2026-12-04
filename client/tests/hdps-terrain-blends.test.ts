@@ -43,18 +43,18 @@ function texturedUnderlay(textureId: number): UnderlayFloorType {
     return floor;
 }
 
-function terrain() {
+function terrain(level = 0) {
     const scene = new Scene(4, 6, 6);
     const paints = new Map<number, TerrainPaint>();
     const underlay = new UnderlayFloorType(14, CACHE);
     const paintAt = (plane: number, x: number, z: number) =>
-        plane === 0 && x >= 0 && x < scene.sizeX && z >= 0 && z < scene.sizeY ? paints.get(x * scene.sizeY + z) : undefined;
+        plane === level && x >= 0 && x < scene.sizeX && z >= 0 && z < scene.sizeY ? paints.get(x * scene.sizeY + z) : undefined;
     const add = (x: number, z: number, overlay?: OverlayFloorType, shape = 0, rotation = 0, floor = underlay,
         heights: readonly [number, number, number, number] = [0, -32, -64, -32]) => {
         const model = new SceneTileModel(overlay ? shape + 1 : 0, rotation, overlay?.textureId ?? -1, x, z,
             ...heights, 96, 96, 96, 96, 8284, 8284, 8284, 8284, 7728, 7728, 0, 0);
         model.applySurfaceTextures(floor.visualTexture);
-        scene.newTileModel(0, x, z, model);
+        scene.newTileModel(level, x, z, model);
         paints.set(x * scene.sizeY + z, { underlay: floor, overlay, shape, rotation });
         return model;
     };
@@ -83,6 +83,22 @@ test("a north neighbor uses the authored edge mask and follows a sloped host flo
     assert.ok(buffer.drawCommandsLodAlpha.some(command => command.elements === elements));
     assert.equal(buffer.drawCommandsInteractAlpha.length, 0);
     assert.ok(buffer.usedTextureIds.has(10003));
+});
+
+test("roof cutaway keeps native terrain fades with their upper-plane tiles at both LODs", () => {
+    const { scene, paintAt, add } = terrain(1);
+    add(2, 2);
+    add(2, 3, overlay(3, 8), 1, 1);
+    addHdosTerrainBlends(scene, paintAt);
+    const buffer = new SceneBuffer({} as TextureLoader, new Map([[10003, 17]]), 32, false, false, true, undefined, true);
+    buffer.addTerrain(scene, 1, 3, 4);
+    assert.equal(buffer.vertexBuf.stride, 20);
+    for (const list of [buffer.drawCommandsAlpha, buffer.drawCommandsLodAlpha]) {
+        assert.ok(list.length > 0);
+        assert.ok(list.every(command => command.instances[0].level === 1 && buffer.createDrawRange(command).roofTile));
+        assert.ok(list.some(command => command.roofTile?.join(",") === "1,1"));
+    }
+    assert.equal(buffer.drawCommandsInteractAlpha.length, 0);
 });
 
 test("diagonal fades use the diagonal tile's own corner through every shape and rotation", () => {

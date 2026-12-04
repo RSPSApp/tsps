@@ -36,6 +36,7 @@ import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
+import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
@@ -123,6 +124,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */
     private frameRoofPlaneLimit = 3;
+    readonly roofCutaway = new RoofCutaway<WebGPUMapSquare>();
     private frameScenery?: SceneryDrawContext;
     private depthTexture?: GPUTexture;
     private depthView?: GPUTextureView;
@@ -172,6 +174,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private pendingMapBuilds = 0;
     private mapLoadEpoch = 0;
     private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     private readonly sceneBuilds = new Map<AbortController, { current: () => boolean; mapId?: number }>();
 
     private skyColor = new Float32Array([0, 0, 0]);
@@ -228,6 +231,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
         this.hdMapMaterials = !!osrsClient.clientPlugins.hdSettings?.();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         this.interactionHost = new OverlayHost(this);
         this.editorOverlays = new EditorOverlays(this);
         this.mapManager.onMapRemoved = (mapX, mapY) => {
@@ -716,6 +720,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 {
                     ...input,
                     hdMaterials: this.hdMapMaterials,
+                    roofCutawayGeometry: this.roofCutawayGeometry,
                     loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
                 },
                 controller.signal,
@@ -1010,8 +1015,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
 
         const hdMaterials = !!this.osrsClient.clientPlugins.hdSettings?.();
-        if (hdMaterials !== this.hdMapMaterials) {
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hdMaterials !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hdMaterials;
+            this.roofCutawayGeometry = roofCutawayGeometry;
             this.cancelMapGeometryLoads();
             this.clearMaps();
             if (this.instanceActive) this.scheduleInstanceLocRebuild();
@@ -1107,7 +1114,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // Same point the WebGL frame loop flushes queued client packets (render.ts login
         // early-out and in-game path).
         flushPackets();
+        this.osrsClient.clientPlugins.updateInteractionPointer(this.osrsClient.camera);
         this.frameRoofPlaneLimit = drawScene ? this.interactionHost.getRoofPlaneLimit() : 3;
+        if (!drawScene) this.roofCutaway.update(this.mapManager, undefined);
         const actorShadow = world.extensionActive && extension?.shaders.depth
             ? (drawScene ? extension.prepareActorVisibility?.(this) : undefined)
             : null;
@@ -1149,6 +1158,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
             distance: resolveTerrainCutoff(resolveWebGPURenderDistance(this), world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
+            roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
                 environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
         };
@@ -1352,12 +1362,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (!world?.depthTextureBindGroup || !this.frameScenery) return;
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
-        const visibility = { ...this.frameScenery, shadow };
         const cycle = getClientCycle() | 0;
         const hd = this.osrsClient.clientPlugins.hdSettings();
         const [x, z] = this.playerPosUni;
-        const roof = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false
-            ? 3 : this.frameRoofPlaneLimit;
+        const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
+        const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;
+        const visibility = { ...this.frameScenery, shadow,
+            roofCutaway: showRoofShadows ? undefined : this.frameScenery.roofCutaway,
+        };
         const maps = hd?.conservativeShadowCulling ? this.mapManager.mapSquares.values() : this.mapManager.visibleMaps;
         for (const map of maps) {
             if (!this.mapManager.isRetainedSceneryMap(map.id) && map.canRender(this.stats.frameCount)) {

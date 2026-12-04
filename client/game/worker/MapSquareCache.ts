@@ -124,6 +124,8 @@ export function cacheKey(info: CacheInfo, input: SdMapLoaderInput, npcsHash: str
         input.smoothTerrain,
         input.minimizeDrawCalls,
         ...(input.hdMaterials ? ["hdMaterials"] : []),
+        // The opt-in geometry has its own cache entry. Stock and far geometry keep their keys.
+        ...(input.roofCutawayGeometry && !input.farOnly ? ["roofCutawayGeometry:v1"] : []),
         ...(input.farOnly ? ["farOnly:v2"] : []),
         input.loadNpcs ? npcsHash : "",
         ...(getCustomDefinitionKey() ? [`customDefinitions:${getCustomDefinitionKey()}`] : []),

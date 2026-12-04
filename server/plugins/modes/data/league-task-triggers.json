@@ -551,6 +551,9 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
   },
   "6": {
+    "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},
+    "travel-between-your-spirit-trees": {"kind": "deed", "event": "spirit-trees:travelled", "where": {"planted": true, "fromPlanted": true}, "count": 1},
+    "inferior-demonslaying": {"kind": "kill-any-with", "spells": ["inferior demonbane"], "count": 1},
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "sum": "amount", "count": 250},
     "grow-a-spirit-tree-on-karamja": {"kind": "check-health", "crops": ["SPIRIT_TREE"], "area": 2, "count": 1},
     "drink-a-cup-of-tea-in-auburn-valley": {"kind": "deed", "event": "food:eaten", "items": ["Cup of tea"], "place": "auburn-valley", "count": 1},
@@ -842,6 +845,19 @@
     "buy-jack-s-legendary-rod": {"kind": "deed", "event": "fishing-contest:rod-bought", "count": 1},
     "complete-the-corrupted-gauntlet-in-4-30": {"kind": "deed", "event": "gauntlet:timed", "where": {"corrupted": true}, "atMost": {"ticks": 449}, "count": 1},
     "cast-a-water-surge-spell-at-a-black-dragon-in-kandarin": {"kind": "hit", "min": 0, "spells": ["water surge"], "npcs": ["Black dragon"], "area": 4, "count": 1},
-    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1}
+    "exit-civitas-via-the-secret-passage": {"kind": "object-op", "objectIds": [52624], "area": 21, "count": 1},
+    "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
+    "receive-a-gift-from-arnold": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "arnold-gift"}, "count": 1},
+    "order-a-drink-at-the-old-nite": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "old-nite-drink"}, "count": 1},
+    "sell-20-iron-sheets": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "iron-sheet-sold"}, "count": 20},
+    "feed-longramble": {"kind": "deed", "event": "npc-errand:done", "where": {"errand": "longramble-fed"}, "count": 1},
+    "deposit-an-item-using-peer-the-seer": {"kind": "deed", "event": "bank:deposit-box-deposited", "where": {"source": "peer-the-seer"}, "count": 1},
+    "headbang-with-ket-sal-k-uk": {"kind": "emote", "slots": [15], "near": {"npcs": ["Ket'sal K'uk"], "distance": 3}, "count": 1},
+    "enter-level-3-of-the-chasm-of-fire": {"kind": "deed", "event": "chasm-of-fire:floor-entered", "where": {"plane": 0}, "count": 1},
+    "offend-some-bandits": {"kind": "deed", "event": "bandit:offended", "count": 1},
+    "step-onto-an-ent-trail": {"kind": "deed", "event": "vale-totems:ent-trail-stepped", "count": 1},
+    "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
+    "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
+    "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1}
   }
 }

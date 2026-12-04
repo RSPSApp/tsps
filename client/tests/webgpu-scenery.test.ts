@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Frustum } from "../game/Frustum";
 import { newDrawRange, type DrawRange } from "../render/DrawRange";
 import { VertexBuffer } from "../render/buffer/VertexBuffer";
+import { RoofCutaway } from "../render/RoofCutaway";
 import { MAP_UNIFORMS_GROUP } from "../render/webgpu/bindings";
 import { WebGPUMapSquare, type SceneryDrawContext } from "../render/webgpu/WebGPUMapSquare";
 
@@ -14,7 +15,7 @@ function range(offset: number, elements: number, x: number, chunk = true): DrawR
     return r;
 }
 
-function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
+function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array, span = 1) {
     const device = {
         queue: { writeBuffer() {}, writeTexture() {} },
         createBuffer: (descriptor: unknown) => ({ descriptor, destroy() {} }),
@@ -29,8 +30,8 @@ function fixture(full: DrawRange[], far: DrawRange[], planes?: Uint8Array) {
         drawRangesLod: far, drawRangesLodAlpha: [],
     };
     const data = {
-        ...geometry, mapX: 0, mapY: 0, borderSize: 0, heightMapSize: 1,
-        heightMapTextureData: new Int16Array(4), waterMaskTextureData: new Uint8Array(4),
+        ...geometry, mapX: 0, mapY: 0, borderSize: 0, heightMapSize: span,
+        heightMapTextureData: new Int16Array(4 * span * span), waterMaskTextureData: new Uint8Array(4 * span * span * 4),
         doorVertices: new Uint8Array(), doorIndices: new Int32Array(),
         doorDrawRanges: [], doorDrawRangesAlpha: [],
         collisionDatas: Array.from({ length: 4 }, () => ({
@@ -209,6 +210,23 @@ test("WebGPU coalesces identical contiguous terrain, but never across a hidden r
     f.square.drawOpaque(f.pass, 0, f.context);
     assert.deepEqual(f.draws.map(d => [d.first, d.count, d.uniform]), [[0, 12, 0], [18, 6, 768]]);
     f.square.delete();
+
+    const roofs = [range(0, 6, 0), range(24, 6, 0), range(48, 6, 0)];
+    roofs.forEach((r, i) => { r.batchKey = 1; r.roofTile = [i, 0]; });
+    const local = fixture(roofs, [], new Uint8Array([1, 1, 1]), 8);
+    const cutaway = new RoofCutaway<WebGPUMapSquare>();
+    cutaway.update({ getMapForWorldTile: () => local.square } as any, [{ x: 1, y: 0, plane: 0 }]);
+    const context = { ...local.context, roofCutaway: cutaway };
+    local.square.drawOpaque(local.pass, 3, context);
+    assert.deepEqual(local.draws.splice(0).map(d => [d.first, d.count]), [[0, 6], [12, 6]],
+        "a local plane cutoff must omit the whole hidden range and never merge across it");
+    local.square.drawDepth(local.pass, 3, context);
+    assert.deepEqual(local.draws.splice(0).map(d => [d.first, d.count]), [[0, 6], [12, 6]],
+        "the native depth filter also respects local roof visibility");
+    cutaway.update({} as any, undefined);
+    local.square.drawOpaque(local.pass, 3, context);
+    assert.deepEqual(local.draws.map(d => [d.first, d.count]), [[0, 18]], "restore all ranges when leaving a building");
+    local.square.delete();
 });
 
 test("WebGPU boat decks bypass world-coordinate culling and always use full geometry", () => {

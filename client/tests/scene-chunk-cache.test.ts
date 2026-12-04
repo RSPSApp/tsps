@@ -93,20 +93,20 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
                     return words.subarray(at, at + stride).join(",");
                 }).join("|"));
             }
-            return JSON.stringify({ instances: command.instances, chunk: command.chunk, triangles });
+            return JSON.stringify({ instances: command.instances, chunk: command.chunk, roofTile: command.roofTile, triangles });
         }).sort();
     }
     return out;
 }
 
-function direct(sceneModels: SceneModel[]): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function direct(sceneModels: SceneModel[], roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, false, undefined, roofCutawayGeometry);
     finishBuild(addSceneModels(hashBuf, textureLoader, buffer, sceneModels, false));
     return buffer;
 }
 
-function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, nativeLighting = false): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, nativeLighting);
+function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, nativeLighting = false, roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, nativeLighting, undefined, roofCutawayGeometry);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }
@@ -149,6 +149,41 @@ test("packing by chunk draws what packing everything at once draws, cold and reu
     assert.equal(warm.result.vertexCount(), cold.result.vertexCount());
     assert.equal(warm.result.indices.length, cold.result.indices.length);
     assert.deepEqual(Array.from(warm.result.usedTextureIds), Array.from(cold.result.usedTextureIds));
+});
+
+test("upper-plane scenery ranges keep a single placement tile for roof culling", () => {
+    const model = models[4];
+    const scene = Array.from({ length: 40 }, (_, i) => sceneModel(model, (i % 5) * 128 + 64, (i % 8) * 128 + 64, {
+        level: 1, planeCullLevel: 1, priority: 1, forceMerge: false, lowDetail: false, sceneHeight: 0,
+        roofTile: [i % 5 + 1, i % 8],
+    }));
+    const stock = direct(scene);
+    const buffer = direct(scene, true);
+    assert.ok(stock.drawCommands.length < buffer.drawCommands.length, "the stock client keeps upper-plane batches merged");
+    assert.ok(stock.drawCommandsLod.length < buffer.drawCommandsLod.length);
+    assert.ok(stock.drawCommands.every(command => !stock.createDrawRange(command).roofTile));
+    const cache = new SceneChunkCache();
+    byChunk(cache, scene);
+    const enabled = countPacking(() => byChunk(cache, scene, 1, false, true));
+    assert.ok(enabled.packed > 0, "a plugin toggle cannot reuse stock chunk geometry");
+    assert.deepEqual(canonical(enabled.result), canonical(buffer));
+    const disabled = countPacking(() => byChunk(cache, scene));
+    assert.ok(disabled.packed > 0, "disabling the plugin switches back to stock batches");
+    assert.deepEqual(canonical(disabled.result), canonical(stock));
+    for (const list of [buffer.drawCommands, buffer.drawCommandsLod]) {
+        for (const command of list) {
+            const range = buffer.createDrawRange(command);
+            assert.ok(range.roofTile, "the native cutoff needs the placement of every upper-plane range");
+            const [x, y] = range.roofTile!;
+            if (!command.roofTile) {
+                assert.ok(command.instances.every(instance => instance.roofTile?.[0] === x && instance.roofTile?.[1] === y),
+                    "a shared model may only be drawn in a batch whose instances share the same cutoff");
+            }
+        }
+        assert.ok(new Set(list.map(command => buffer.createDrawRange(command).roofTile?.join(","))).size > 1);
+        assert.ok(list.every(command => buffer.createDrawRange(command).roofTile![0] >= 1),
+            "use the original placement, even when the model centre is on another tile");
+    }
 });
 
 test("a changed model repacks only its own chunk", () => {

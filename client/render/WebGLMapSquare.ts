@@ -1087,6 +1087,7 @@ export class WebGLMapSquare {
             mapData.tileLocTypeRotByLevel,
             mapData.tilePresenceByLevel,
         );
+        mapSquare.roofLocPlanes = mapData.roofLocPlanes;
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
         mapSquare.tileOverlays = mapData.tileOverlays;
         mapSquare.tileGroundMaterials = mapData.groundMaterials;
@@ -1191,6 +1192,7 @@ export class WebGLMapSquare {
         public tileLocIdsByLevel?: Int32Array[],
         public tileLocTypeRotByLevel?: Uint8Array[],
         public tilePresenceByLevel?: Uint8Array[],
+        public roofLocPlanes?: Uint8Array,
     ) {
         this.id = getMapSquareId(mapX, mapY);
         /** When >= 0, all interaction/height queries on this map use this plane
@@ -2010,6 +2012,7 @@ export class WebGLMapSquare {
         }
 
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
@@ -2379,6 +2382,7 @@ export class WebGLMapSquare {
         }
 
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;

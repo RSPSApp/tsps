@@ -55,6 +55,13 @@ const db = {
 async function main(): Promise<void> {
     assert.ok(CACHE_FORMAT >= 20, "older squares lack cutout depth, shaped openings or native face provenance");
     const key = cacheKey(info, watchtower, "");
+    assert.notEqual(cacheKey(info, { ...watchtower, hdMaterials: true }, ""), key,
+        "compact and 117 HD geometry occupy different cache entries");
+    const cutawayKey = cacheKey(info, { ...watchtower, roofCutawayGeometry: true }, "");
+    assert.notEqual(cutawayKey, key, "tile-split geometry must have a separate cache entry");
+    assert.equal(cacheKey(info, { ...watchtower, roofCutawayGeometry: false }, ""), key);
+    assert.equal(cacheKey(info, { ...watchtower, farOnly: true, roofCutawayGeometry: true }, ""),
+        cacheKey(info, { ...watchtower, farOnly: true }, ""), "far geometry stays shared across plugin settings");
     const staleKeys = Array.from({ length: CACHE_FORMAT - 5 }, (_, i) => i + 5)
         .map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
     for (const staleKey of staleKeys) {

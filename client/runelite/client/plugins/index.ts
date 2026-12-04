@@ -21,6 +21,7 @@ import { TickCounterPlugin } from "../../../game/plugins/tickcounter/TickCounter
 import { WikiPlugin } from "../../../game/plugins/wiki/WikiPlugin";
 import { CombatLevelPlugin } from "../../../game/plugins/combatlevel/CombatLevelPlugin";
 import { CameraPlugin } from "../../../game/plugins/camera/CameraPlugin";
+import { ImmersiveRoofsPlugin } from "../../../game/plugins/immersiveroofs/ImmersiveRoofsPlugin";
 import { IsometricCameraPlugin } from "../../../game/plugins/isometric/IsometricCameraPlugin";
 import { WasdCameraPlugin } from "../../../game/plugins/wasdcamera/WasdCameraPlugin";
 import { QuestHelperPlugin } from "../../../game/plugins/questhelper/QuestHelperPlugin";
@@ -152,6 +153,7 @@ export const CORE_PLUGINS: ReadonlyArray<PluginClass> = [
     ShaderFxPlugin,
     CameraPlugin,
     IsometricCameraPlugin,
+    ImmersiveRoofsPlugin,
     WasdCameraPlugin,
     QuestHelperPlugin,
     XpTrackerPlugin,

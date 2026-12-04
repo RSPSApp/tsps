@@ -187,6 +187,7 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
+import { selectRoofCutaway } from "./roofCutaway";
 import { RENDER_CONSTANTS } from "../constants";
 
 export function getControlledPlayerEcsIndex(host: WebGLOsrsRendererHost, ): number | undefined {
@@ -315,6 +316,10 @@ export function getCameraPitchRs(host: WebGLOsrsRendererHost, ): number {
 }
 
 export function computeFrameRoofPlaneLimit(host: WebGLOsrsRendererHost, ): number {
+
+        const cutaway = selectRoofCutaway(host);
+        host.roofCutaway.update(host.mapManager, cutaway);
+        if (cutaway !== undefined) return host.maxLevel;
 
         const cameraTile = host.getCameraTileXY();
         let playerTile = host.getPlayerTileXY();

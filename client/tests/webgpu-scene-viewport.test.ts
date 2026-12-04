@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { Camera } from "../game/Camera";
 import { InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import { RoofCutaway } from "../render/RoofCutaway";
 import { SceneFrameHold } from "../render/SceneFrameHold";
 import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
 
@@ -48,6 +49,7 @@ Object.assign(renderer, {
         queue: { submit: noop },
     },
     hdMapMaterials: false,
+    roofCutawayGeometry: false,
     world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
@@ -72,6 +74,7 @@ Object.assign(renderer, {
     },
     stats: { frameCount: 1 },
     sceneFrameHold: new SceneFrameHold(),
+    roofCutaway: new RoofCutaway(),
     sceneBuilds: new Map(), mapLoadEpoch: 0,
     instances: { invalidate: noop }, mapsToLoad: { clear: noop }, worldEntityLoadTokens: new Map(),
     titleSceneryActive: false,
@@ -426,6 +429,17 @@ wheelInput.wheelDeltaY = 120;
 render();
 assert.equal(renderer.followCamWheel, 120, "native viewport zoom still forwards the original delta to HD");
 assert.equal(geometryReloads, geometryReloadsBeforeHD + 1, "continued HD frames keep the new scene");
+renderer.osrsClient.clientPlugins.roofCutawayEnabled = () => true;
+render();
+assert.equal(geometryReloads, geometryReloadsBeforeHD + 2, "enabling Immersive Roofs rebuilds the active scene");
+assert.equal(renderer.mapLoadEpoch, mapLoadEpochBeforeHD + 4, "cancel any map builds for the old batching mode");
+render();
+assert.equal(geometryReloads, geometryReloadsBeforeHD + 2, "steady immersive frames keep their geometry");
+renderer.osrsClient.clientPlugins.roofCutawayEnabled = () => false;
+render();
+assert.equal(geometryReloads, geometryReloadsBeforeHD + 3, "disabling Immersive Roofs restores stock batches");
+assert.equal(renderer.mapLoadEpoch, mapLoadEpochBeforeHD + 6);
+
 renderer.followCamWheel = 0;
 wheelInput.wheelDeltaY = 0;
 wheelInput.pinchZoomDelta = 0.25;

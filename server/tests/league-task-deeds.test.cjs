@@ -4481,3 +4481,17 @@ test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard 
   assert.ok(done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), f.messages.join(" | "));
 });
 
+test("Trailblazer Reloaded: cook inside Lumbridge Castle's walls (the Wiki's outline; rsprox 1718 tick 7634), not outside", (t) => {
+  const f = pactsCharacter(t, [3211, 3215, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  const cooked = () => PM.emitCustomEvent("skills:produced", { player: f.player, skill: core.Skill.COOKING, kind: "cook", itemId: 361, amount: 1, xp: 30 });
+  f.player.moveTo(new core.Location(3222, 3250, 0));
+  f.player.needsPlacement = false;
+  cooked();
+  assert.ok(!done(f, "use-the-range-in-lumbridge-castle"), "the village is outside");
+  f.player.moveTo(new core.Location(3211, 3215, 0));
+  f.player.needsPlacement = false;
+  cooked();
+  assert.ok(done(f, "use-the-range-in-lumbridge-castle"), f.messages.slice(-2).join(" | "));
+});
+

@@ -2415,6 +2415,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
 - **Gilded and wizard sets** (overlay, type 4): `equip-any-set` over the Gilded rune sets (full helm, platebody, legs or skirt, kiteshield), the Gilded dragonhide set (body, chaps, vambraces), and the blue/black gold- or plain-trimmed wizard hat, robe and skirt of one colour and trim (Wiki, Item sets).
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
+- **Lumbridge Castle** (overlay place `lumbridge-castle`, the Wiki's outline): type 4's "Use the Range in Lumbridge Castle" is a `cook` with that place.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

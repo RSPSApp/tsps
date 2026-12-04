@@ -2,7 +2,7 @@
 // See public/images/water/LICENSE-117HD.txt.
 in vec3 v_hdPosition;
 in vec3 v_hdNormal;
-flat in uint v_hdSurfaceMaterial;
+flat in highp uint v_hdSurfaceMaterial;
 flat in float v_hdTerrain;
 flat in int v_hdWorldEntity;
 uniform bool u_hdEnabled;
@@ -138,7 +138,7 @@ float hdShadow(vec3 position, vec3 normal) {
     return 1.0 - shadow * u_hdShadowStrength * smoothstep(0.0, 0.05, edge);
 }
 
-vec3 hdMappedNormal(vec3 normal, vec2 uv, float layer, vec3 dx, vec3 dy, vec2 ux, vec2 uy) {
+vec3 hdMappedNormal(vec3 normal, vec3 detail, vec3 dx, vec3 dy, vec2 ux, vec2 uy) {
     float determinant = ux.x * uy.y - ux.y * uy.x;
     if (abs(determinant) < 1e-8) return normal;
     vec3 tangent = (dx * uy.y - dy * ux.y) / determinant;
@@ -146,9 +146,6 @@ vec3 hdMappedNormal(vec3 normal, vec2 uv, float layer, vec3 dx, vec3 dy, vec2 ux
     tangent -= normal * dot(normal, tangent);
     bitangent -= normal * dot(normal, bitangent);
     if (min(dot(tangent, tangent), dot(bitangent, bitangent)) < 1e-10) return normal;
-    // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
-    vec3 detail = textureGrad(u_hdTextures, vec3(uv, layer), ux, uy).xyz;
-    detail.xy = detail.xy * 2.0 - 1.0;
     return normalize(normalize(tangent) * detail.x + normalize(bitangent) * detail.y + normal * detail.z);
 }
 
@@ -168,7 +165,8 @@ vec3 hdSceneDirectionalLight(vec3 position, vec2 dx, vec2 dy, float lightDotNorm
     return u_hdDirectional + caustics.rgb * (2.0 * pattern * caustics.w * lightDotNormal * pow(max(strength, 0.0), 1.5));
 }
 
-vec3 hdShade(vec3 surface, vec3 position, vec4 material, vec4 metadata, vec2 uv, float lightningStrength) {
+vec3 hdShade(vec3 surface, vec3 position, vec4 material, vec4 metadata, vec2 uv, float lightningStrength,
+    vec3 groundNormal) {
     if ((int(metadata.y) & 4) != 0) return pow(pow(max(surface, vec3(0.0)), vec3(2.2)) * 6.0, vec3(1.0 / 2.2));
     if ((int(metadata.y) & 1) != 0) return surface;
     // Architecture/effects use face normals; actors and terrain interpolate
@@ -192,8 +190,16 @@ vec3 hdShade(vec3 surface, vec3 position, vec4 material, vec4 metadata, vec2 uv,
     vec2 offset = abs(position.xz - u_playerPos);
     float detail = 1.0 - smoothstep(24.0, 48.0, max(offset.x, offset.y));
     float shadow = detail > 0.0 ? mix(1.0, hdShadow(position, faceNormal), detail) : 1.0;
-    if (u_hdMaterialFeatures.z > 0.5 && detail > 0.0 && metadata.x != 0.0 && metadata.z > 0.0)
-        normal = normalize(mix(normal, hdMappedNormal(normal, uv, metadata.z, dx, dy, ux, uy), detail));
+    if (u_hdMaterialFeatures.z > 0.5 && detail > 0.0) {
+        if (groundNormal.z > 0.0) {
+            normal = normalize(mix(normal, hdMappedNormal(normal, groundNormal, dx, dy, dx.xz, dy.xz), detail));
+        } else if (metadata.x != 0.0 && metadata.z > 0.0) {
+            // 117 HD maps encode signed tangent X/Y, with an unsigned normal Z.
+            vec3 sampledNormal = textureGrad(u_hdTextures, vec3(uv, metadata.z), ux, uy).xyz;
+            sampledNormal.xy = sampledNormal.xy * 2.0 - 1.0;
+            normal = normalize(mix(normal, hdMappedNormal(normal, sampledNormal, dx, dy, ux, uy), detail));
+        }
+    }
     vec3 base = pow(max(surface, vec3(0.0)), vec3(2.2));
     int shadingMode = u_hdShadingMode & 3;
     float diffuse = shadingMode == 1 || shadingMode == 2 ? 0.7 : max(dot(normal, u_hdLightDirection), 0.0);

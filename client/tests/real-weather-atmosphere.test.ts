@@ -6,7 +6,7 @@ import { DEFAULT_ENVIRONMENT } from "../game/plugins/hd/HdEnvironment";
 import { HdGroundMaterial } from "../game/plugins/hd/HdGroundMaterials";
 import { readWeatherOptions, WeatherConfig, type WeatherKind, type WeatherOptions } from "../game/plugins/realweather/WeatherConfig";
 import { weatherFogColor } from "../game/plugins/realweather/WeatherFogOptics";
-import { isSheltered, WeatherAtmosphere, weatherFogDensity } from "../game/plugins/realweather/WeatherAtmosphere";
+import { isOutdoorEnvironment, isSheltered, WeatherAtmosphere, weatherFogDensity } from "../game/plugins/realweather/WeatherAtmosphere";
 import { clearWeatherFrame, sampleWeatherFrame, sampleWeatherSceneSky, WeatherSceneLighting, weatherUsesSceneLighting } from "../game/plugins/realweather/WeatherSceneLighting";
 import { WEATHER_SURFACE_RESOLUTION, WEATHER_SURFACE_SIZE, WeatherGround } from "../game/plugins/realweather/WeatherGround";
 
@@ -101,8 +101,8 @@ test("the sky, fog and 117 HD share the night drizzle frame and release authored
 
     renderer.stats.frameCount++;
     assert.equal(sampleWeatherSceneSky(renderer, beige, { ...options, lighting: false }, 48, noon), undefined);
-    renderer.stats.frameCount++;
-    assert.equal(sampleWeatherSceneSky(renderer, { ...beige, name: "DUNGEON" }, options, 64, noon), undefined);
+    const dungeon = { ...renderer, playerPosUni: [3136, 10048] };
+    assert.equal(sampleWeatherSceneSky(dungeon, { ...beige, name: "DUNGEON" }, options, 64, noon), undefined);
 });
 
 test("manual presets control precipitation, fog and lightning independently", () => {
@@ -612,6 +612,23 @@ test("cache roofs and unknown ground shelter individual tiles", () => {
     assert.equal(underground.kind, "Clear");
     assert.equal(underground.groundFogWeight, 0);
     assert.equal(underground.brightness, 1);
+});
+
+test("authored areas determine whether weather reaches off-map skies and covered rooms", () => {
+    const options = { ...defaults, previewWeather: "Rain" as const };
+    const island = new WeatherAtmosphere().update(
+        { ...host, playerPosUni: [2500, 4750] }, DEFAULT_ENVIRONMENT, options, 0, noon,
+    );
+    assert.equal(island.surface, true);
+    assert.ok(island.rain > 0);
+
+    const entrance = new WeatherAtmosphere().update(
+        { ...host, playerPosUni: [1288, 1240] }, DEFAULT_ENVIRONMENT, options, 0, noon,
+    );
+    assert.equal(entrance.surface, false);
+    assert.equal(entrance.rain, 0);
+    assert.equal(isOutdoorEnvironment("CAVE", 3200, { name: "Unclassified" }), false);
+    assert.equal(isOutdoorEnvironment("OVERWORLD", 3200, { name: "Unclassified" }), true);
 });
 
 test("malformed stored choices fall back before reaching the simulation", () => {

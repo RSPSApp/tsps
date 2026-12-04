@@ -576,7 +576,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.uniforms.set(this.wind.params, OFF_WIND);
         this.uniforms.set(this.wind.actors, OFF_WIND + 4);
 
-        const weatherMist = isOutdoorEnvironment(environment.name, z) && weatherOwnsSurfaceFog(weatherOptions);
+        const weatherMist = isOutdoorEnvironment(environment.name, z, area) && weatherOwnsSurfaceFog(weatherOptions);
         const surfaceFog = options.surfaceFog && fogInput.sceneryFog?.mode !== "off" && !weatherMist;
         this.uniforms.set(this.mist.uniform(x, z, this.inputs.groundAt, now, surfaceFog, revision), OFF_MIST);
         if (maps && refreshShadow) {

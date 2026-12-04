@@ -9,8 +9,8 @@ import type { PlayerEcs } from "../../ecs/PlayerEcs";
 import { TILE_FLAG_BRIDGE, TILE_FLAG_UNDER_ROOF } from "../../scene/TileRenderFlags";
 import { resolveHdEnvironment } from "../hd/HdEnvironment";
 import { HdGroundMaterial, hdGroundMaterial } from "../hd/HdGroundMaterials";
-import { isOutdoorEnvironment, isRoofedTile, weatherPreviewPrecipitation,
-    type AtmosphereFrame, type ShelterMap } from "./WeatherAtmosphere";
+import { isOutdoorEnvironment, isRoofedTile, resolveWeatherArea, weatherPreviewPrecipitation,
+    type AtmosphereFrame, type ShelterMap, type WeatherAreaHost } from "./WeatherAtmosphere";
 import { climateAt, regionAllowsWeather, sourceWeatherPosition, type WeatherLocationHost } from "./WeatherClimate";
 import { climateEligibility, WeatherClimateMask } from "./WeatherClimateMask";
 import type { WeatherOptions } from "./WeatherConfig";
@@ -119,11 +119,11 @@ interface ObjectSource {
     readonly z: number;
 }
 
-interface GroundHost extends WeatherLocationHost {
+interface GroundHost extends WeatherAreaHost {
     playerPosUni: ArrayLike<number>;
     frameSnowActors?: { players: ReadonlySet<number>; npcs: ReadonlyMap<number, NpcGroundContact> } | null;
     getPlayerRawPlane?(): number;
-    osrsClient: {
+    osrsClient: NonNullable<WeatherAreaHost["osrsClient"]> & {
         loaderFactory?: {
             getOverlayTypeLoader(): { load(id: number): { textureId: number } | undefined };
         };
@@ -559,7 +559,9 @@ export class WeatherGround {
             const centerX = worldX + span * 0.5, centerZ = worldZ + span * 0.5;
             const scope = renderer.instanceActive ? playerScope : weatherScope(centerX, centerZ);
             const environment = resolveHdEnvironment(centerX, centerZ).name;
-            const outdoor = playerMap || renderer.instanceActive ? weather.surface : isOutdoorEnvironment(environment, centerZ);
+            const outdoor = playerMap || renderer.instanceActive ? weather.surface : isOutdoorEnvironment(
+                environment, centerZ, resolveWeatherArea(renderer, centerX, centerZ, cameraPlane),
+            );
             if (!outdoor) continue;
             const periodsByEligibility = Array.from({ length: DEPOSIT_ALL + 1 }, () => new Map<number, GroundWeatherPeriod[]>());
             const weatherSince = (since: number, eligibility: number) => {

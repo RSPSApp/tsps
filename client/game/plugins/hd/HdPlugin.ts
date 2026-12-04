@@ -244,7 +244,7 @@ export class HdPlugin extends Plugin {
             : skyColor.length === 3 ? skyColor : [skyColor[0], skyColor[1], skyColor[2]]);
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, resolveHdFogDensity(fogOptions)]);
         set("u_hdFogBounds", hdFogBounds(renderer.mapManager.getGridTileBounds?.()));
-        const weatherMist = isOutdoorEnvironment(environment.name, z) && weatherOwnsSurfaceFog(weatherOptions);
+        const weatherMist = isOutdoorEnvironment(environment.name, z, area) && weatherOwnsSurfaceFog(weatherOptions);
         const surfaceFog = this.options.surfaceFog && fogOptions.sceneryFog?.mode !== "off" && !weatherMist;
         const [groundFogStart, groundFogEnd, groundFogOpacity] = state.surfaceEnvironment.groundFog;
         set("u_hdGroundFog", [groundFogStart, groundFogEnd, surfaceFog ? groundFogOpacity : 0]);

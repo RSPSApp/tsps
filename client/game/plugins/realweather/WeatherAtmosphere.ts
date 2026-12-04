@@ -1,5 +1,7 @@
 import { TILE_FLAG_UNDER_ROOF } from "../../scene/TileRenderFlags";
+import { environmentViewPlane } from "../../../render/render/environment";
 import type { HdEnvironment } from "../hd/HdEnvironment";
+import { resolveHdSkyArea, type HdResolvedSkyArea, type HdSkyAreaHost, type HdSkyAreaOptions } from "../hd/HdSkyAreas";
 import { climateAt, regionAllowsWeather, sourceWeatherPosition, type ClimateProfile, type WeatherLocationHost } from "./WeatherClimate";
 import { weatherPresetEnabled, type WeatherKind, type WeatherOptions, type WeatherSeason } from "./WeatherConfig";
 import {
@@ -21,11 +23,18 @@ export interface ShelterMap {
     tileRenderFlags?: Uint8Array[][];
 }
 
-export interface AtmosphereHost extends WeatherLocationHost {
+export interface WeatherAreaHost extends Partial<HdSkyAreaHost> {
+    osrsClient?: NonNullable<HdSkyAreaHost["osrsClient"]> & {
+        getCameraTargetPosition?(): { level: number } | undefined;
+        clientPlugins?: { hdSettings?(): HdSkyAreaOptions | undefined };
+    };
+}
+
+export interface AtmosphereHost extends WeatherAreaHost {
     playerPosUni: ArrayLike<number>;
     getPlayerRawPlane(): number;
     mapManager: { visibleMaps: readonly ShelterMap[] };
-    osrsClient?: { camera: { cameraMatrix: ArrayLike<number> } };
+    osrsClient?: NonNullable<WeatherAreaHost["osrsClient"]> & { camera?: { cameraMatrix: ArrayLike<number> } };
 }
 
 export function isRoofedTile(map: ShelterMap, localX: number, localZ: number, plane: number, partialFloors = 0): boolean {
@@ -64,10 +73,16 @@ const smoothstep = (low: number, high: number, value: number) => {
 const approachHour = (hour: number, target: number, dt: number, seconds: number) =>
     wrapHour(hour + (((target - hour + 36) % 24) - 12) * (1 - Math.exp(-dt / seconds)));
 
-export function isOutdoorEnvironment(environment: string, z: number): boolean {
-    // Off-map interiors start at map-square row 65, including named rooms.
-    return z < 65 * 64 &&
-        !/DUNGEON|CAVE|CRYPT|TOMB|GAUNTLET|CATACOMB|INTERIOR|UNDERGROUND|UNDERWATER|TUNNEL/i.test(environment);
+export function resolveWeatherArea(host: WeatherAreaHost, x: number, z: number, plane: number): HdResolvedSkyArea {
+    return resolveHdSkyArea(host, x, z, plane, host.osrsClient?.clientPlugins?.hdSettings?.());
+}
+
+export function isOutdoorEnvironment(environment: string, z: number,
+    area?: Partial<Pick<HdResolvedSkyArea, "name" | "isOverworld" | "hasSky">>): boolean {
+    const authored = area?.name ? area.isOverworld ?? area.hasSky : undefined;
+    // Use the map row and environment name where there is no authored classification.
+    return authored ?? (z < 65 * 64 &&
+        !/DUNGEON|CAVE|CRYPT|TOMB|GAUNTLET|CATACOMB|INTERIOR|UNDERGROUND|UNDERWATER|TUNNEL/i.test(environment));
 }
 
 interface WeatherTarget {
@@ -278,7 +293,8 @@ export class WeatherAtmosphere {
         this.lastX = x;
         this.lastZ = z;
         this.lastInstance = instance;
-        const surface = isOutdoorEnvironment(base.name, sourceZ);
+        const area = resolveWeatherArea(host, x, z, environmentViewPlane(host));
+        const surface = isOutdoorEnvironment(base.name, sourceZ, area);
         const outdoor = surface && !isSheltered(host, x, z, plane);
         const date = new Date(wallTime);
         const season = seasonAt(options.season, date);
@@ -361,7 +377,7 @@ export class WeatherAtmosphere {
         const strikePrecipitation = snowLightning ? this.snow : this.rain;
         const lightning = this.lightning.update(
             weatherEnabled && storm && strikePrecipitation > 0.3 && !options.reducedEffects && !teleported,
-            dt, seed, kind !== "Storm", host.osrsClient?.camera.cameraMatrix,
+            dt, seed, kind !== "Storm", host.osrsClient?.camera?.cameraMatrix,
         );
         const flash = options.lightning ? lightning.flash : 0;
         const orbit = (hour - 6) / 24 * Math.PI * 2;

@@ -4481,3 +4481,18 @@ test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard 
   assert.ok(done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), f.messages.join(" | "));
 });
 
+test("Trailblazer Reloaded: tan a cowhide with the Al Kharid tanner (area 6), not elsewhere", (t) => {
+  const f = pactsCharacter(t, [3275, 3192, 0], [1, 6]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3213, 3424, 0));
+  f.player.needsPlacement = false;
+  PM.emitCustomEvent("tanning:done", { player: f.player, itemId: 1739, tanner: "Ellis", count: 1 });
+  assert.ok(!done(f, "tan-a-cow-hide-in-the-kharidian-desert"), "Varrock is Misthalin");
+  f.player.moveTo(new core.Location(3275, 3192, 0));
+  f.player.needsPlacement = false;
+  PM.emitCustomEvent("tanning:done", { player: f.player, itemId: 1741, tanner: "Ellis", count: 1 });
+  assert.ok(!done(f, "tan-a-cow-hide-in-the-kharidian-desert"), "leather is no cowhide");
+  PM.emitCustomEvent("tanning:done", { player: f.player, itemId: 1739, tanner: "Ellis", count: 1 });
+  assert.ok(done(f, "tan-a-cow-hide-in-the-kharidian-desert"), f.messages.slice(-2).join(" | "));
+});
+

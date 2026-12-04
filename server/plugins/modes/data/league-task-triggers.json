@@ -256,7 +256,8 @@
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
     "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
     "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
-    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
+    "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1},
+    "tan-a-cow-hide-in-the-kharidian-desert": {"kind": "deed", "event": "tanning:done", "items": ["Cowhide"], "area": 6, "count": 1}
   },
   "5": {
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},

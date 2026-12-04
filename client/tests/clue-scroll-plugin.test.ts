@@ -47,7 +47,7 @@ const descriptor = ClueScrollPlugin.descriptor;
 assert.equal(descriptor.name, "Clue Scroll");
 assert.equal(descriptor.description, "Show answers to clue scroll riddles, anagrams, ciphers, and cryptic clues");
 assert.deepEqual(descriptor.tags, ["arrow", "hints", "world", "map", "coordinates", "emotes"]);
-assert.equal(descriptor.enabledByDefault, false, "the repository's plugin default since #2521 (RuneLite's is on)");
+assert.equal(descriptor.enabledByDefault, true, "on by default, as RuneLite");
 assert.equal(descriptor.configKey, "cluescrollplugin");
 assert.equal(ClueScrollPlugin.config, ClueScrollConfig, "the hub's settings panel finds the group");
 

@@ -6,8 +6,11 @@ import { RegionManager } from '../../../collision/RegionManager';
 import { getWorldMapRegion } from '../../../collision/TemplateRegionData';
 import { GameObject } from '../../../entity/impl/object/GameObject';
 import { MapObjects } from '../../../entity/impl/object/MapObjects';
+import { TaskManager } from '../../../task/TaskManager';
+import { CountdownTask } from '../../../task/impl/CountdownTask';
 import { Boundary } from '../../Boundary';
 import { Location } from '../../Location';
+import type { Area } from '../Area';
 import { PrivateArea } from './PrivateArea';
 
 /** Shares the map's coordinates and cache terrain. Actors, floor items and loc changes belong to this phase. */
@@ -29,6 +32,24 @@ export abstract class PhasedMapArea extends PrivateArea {
     public override allowsAreaExit(entity: Entity): boolean {
         // Even a disconnected player can remain registered while combat logout is pending.
         return !(entity instanceof Mobile && entity.isPlayer() && entity.isRegistered());
+    }
+
+    public override onAreaEntryRefused(character: Mobile, destination: Area): void {
+        if (destination === this || !(destination instanceof PrivateArea) || this.allowsAreaExit(character)) return;
+
+        // Instance setup may keep attaching resources after enter() returns. Keep both areas
+        // intact until setup finishes, independently of tasks bound to either area or the player.
+        TaskManager.submit(new CountdownTask(undefined, 1, () => {
+            try {
+                if (!destination.isDestroyed() && destination.getPlayers().length === 0 &&
+                    !destination.entities.some(entity => entity instanceof Mobile && entity.isPlayer() && entity.getArea() === destination)) {
+                    TaskManager.cancelTasks(destination);
+                    destination.destroy();
+                }
+            } finally {
+                if (character.getArea() === this && !this.allowsAreaExit(character)) this.leave(character, false);
+            }
+        }));
     }
 
     public override leave(character: Mobile, logout: boolean): void {

@@ -88,5 +88,71 @@ test('animation playtests use one-use private clients and keep temporary rows ou
         World.getPlayers().remove(player);
         assert.equal(player.getPrivateArea(), null);
         assert.equal(room.hasMember(player), false);
+
+        const nextSession=bridge.operation({operation:'start',row,actor:{actorKind:'player',gender:'female',npcId:-1,equipment:Array(14).fill(-1)},duration:400});
+        const nextLogin=await connectHeadlessClient(nextSession.credentials.username,nextSession.credentials.password);
+        assert.ok(nextLogin.player,nextLogin.error);
+        player=nextLogin.player;
+        await new Promise(r=>setImmediate(r));
+        const phase=player.getPrivateArea();
+        const ordinary=new PrivateArea();
+        ordinary.enter(publicPlayer);
+        assert.equal(publicPlayer.getPrivateArea(), ordinary);
+        assert.equal(ordinary.hasMember(publicPlayer), true);
+        ordinary.leave(publicPlayer, false);
+        const occupied=new PrivateArea();
+        occupied.add(publicPlayer);
+        const abandoned=new core.TemplatedInstanceArea(1,1);
+        const allocated=abandoned.tile(1,1,0);
+        const pending=new core.NPC(core.NpcIdentifiers.LUMBRIDGE_GUIDE,allocated);
+        const phasePending=new core.NPC(core.NpcIdentifiers.LUMBRIDGE_GUIDE,player.getLocation().clone());
+        try {
+            // A synthetic instance initializer can still attach resources after refused entry, even if it throws.
+            assert.throws(()=>{
+                abandoned.enter(player);
+                abandoned.add(pending);
+                World.getAddNPCQueue().push(pending);
+                phase.add(phasePending);
+                World.getAddNPCQueue().push(phasePending);
+                throw new Error('Synthetic initialization failure');
+            }, /Synthetic initialization failure/);
+            core.TaskManager.cancelTasks(abandoned);
+            let lateSetupRan=false;
+            core.TaskManager.submit(new core.CountdownTask(abandoned,1,()=>{lateSetupRan=true;}));
+            const spawned=new core.GameObject(12348,allocated,0,0,abandoned);
+            ObjectManager.register(spawned,true);
+            const abandonedDrop=ItemOnGroundManager.registerLocation(publicPlayer,new Item(core.ItemIdentifiers.COINS,1),allocated,abandoned,{public:true});
+            occupied.enter(player);
+            assert.equal(abandoned.hasMember(player), false);
+            assert.equal(occupied.hasMember(player), false);
+            assert.equal(player.getPrivateArea(), phase);
+            assert.equal(abandoned.isDestroyed(), false, 'cleanup waits for initialization to finish');
+            assert.equal(phase.isDestroyed(), false, 'the phase keeps ownership of resources created during initialization');
+            core.TaskManager.process();
+            assert.equal(phase.isDestroyed(), true);
+            assert.equal(player.getPrivateArea(), phase);
+            assert.equal(World.isPlayerSessionConnected(player), false);
+            assert.equal(World.getRemovePlayerQueue().includes(player), true);
+            assert.throws(()=>bridge.operation({operation:'pause',id:nextSession.id}), /playtest has ended/);
+            assert.equal(abandoned.isDestroyed(), true);
+            assert.equal(lateSetupRan, false, 'abandoned area tasks cannot continue initialization');
+            assert.equal(World.getAddNPCQueue().includes(pending), false);
+            assert.equal(World.getAddNPCQueue().includes(phasePending), false);
+            assert.equal(World.getObjects().includes(spawned), false);
+            assert.equal(abandonedDrop.isPendingRemoval(), true);
+            ItemOnGroundManager.process();
+            assert.equal(World.getItems().includes(abandonedDrop), false);
+            assert.equal(occupied.isDestroyed(), false, 'a directly attached player also occupies an instance');
+            assert.equal(publicPlayer.getPrivateArea(), occupied);
+            const reusedSlot=new core.TemplatedInstanceArea(1,1);
+            try { assert.ok(reusedSlot.tile(1,1,0).equals(allocated), 'the abandoned allocation is reusable'); }
+            finally { reusedSlot.destroy(); }
+        } finally {
+            abandoned.destroy();
+            occupied.remove(publicPlayer);
+            occupied.destroy();
+            core.TaskManager.cancelTasks(abandoned);
+            core.TaskManager.cancelTasks(occupied);
+        }
     }finally{publicTicket?.close();if(publicNpc)core.World.getNpcs().remove(publicNpc);GameConstants.PLAYER_PERSISTENCE=persistence;bridge.stop();if(player){core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);}}
 });

@@ -25,8 +25,14 @@ export abstract class Area {
     allowsAreaEntry(_entity: Entity): boolean { return true; }
     allowsAreaExit(_entity: Entity): boolean { return true; }
 
+    /** Called on the current area when an attempted entry into another area is refused. */
+    onAreaEntryRefused(_character: Mobile, _destination: Area): void { }
+
     enter(character: Mobile) {
-        if (character.canSetArea?.(this) === false) return;
+        if (character.canSetArea?.(this) === false) {
+            character.getArea()?.onAreaEntryRefused?.(character, this);
+            return;
+        }
         // Code that moves an actor straight into another area (an instance claiming a player
         // mid-teleport) bypasses AreaManager, so the area it was in would never hear it left.
         const previous = character.getArea();

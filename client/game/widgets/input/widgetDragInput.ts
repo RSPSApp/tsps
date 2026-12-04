@@ -4,6 +4,33 @@ import { type WidgetInputControllerDeps, type WidgetInputFrame, cyclesSince } fr
 import { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 
+/**
+ * Where a dragged widget's top-left corner goes for a cursor position: the cursor less the
+ * offset it was picked up at, held inside the drag parent. Canvas pixels.
+ */
+export function clampDragTarget(
+    targetX: number,
+    targetY: number,
+    widget: { width?: number; height?: number },
+    parent: { width?: number; height?: number },
+    parentAbsX: number,
+    parentAbsY: number,
+    renderScaleX: number,
+    renderScaleY: number,
+): { x: number; y: number } {
+    const widgetW = (widget.width ?? 0) * renderScaleX;
+    const widgetH = (widget.height ?? 0) * renderScaleY;
+    const parentW = (parent.width ?? 0) * renderScaleX;
+    const parentH = (parent.height ?? 0) * renderScaleY;
+    let x = targetX;
+    let y = targetY;
+    if (x < parentAbsX) x = parentAbsX;
+    if (x + widgetW > parentAbsX + parentW) x = parentAbsX + parentW - widgetW;
+    if (y < parentAbsY) y = parentAbsY;
+    if (y + widgetH > parentAbsY + parentH) y = parentAbsY + parentH - widgetH;
+    return { x, y };
+}
+
 export function processWidgetDragInput(
     deps: WidgetInputControllerDeps,
     frame: WidgetInputFrame,
@@ -25,8 +52,26 @@ export function processWidgetDragInput(
         if (!widgetInteraction.isDraggingWidget) {
             // Dead zone is in logical UI pixels; mouse coords are canvas buffer pixels.
             const [renderScaleX, renderScaleY] = widgetInteraction.getUiRenderScale();
-            const dx = (mx - widgetInteraction.dragClickX) / renderScaleX;
-            const dy = (my - widgetInteraction.dragClickY) / renderScaleY;
+            let dx = (mx - widgetInteraction.dragClickX) / renderScaleX;
+            let dy = (my - widgetInteraction.dragClickY) / renderScaleY;
+            // Natively the dead zone is measured on where the widget would be drawn, held
+            // inside its drag parent: moving the cursor where the widget cannot follow (a
+            // scrollbar handle sideways, an item already at its parent's edge) starts no drag.
+            const held: any = widgetInteraction.clickedWidget;
+            if (!widgetInteraction.clickedWidgetParent) {
+                widgetInteraction.clickedWidgetParent = widgetInteraction.resolveClickedWidgetParent(held);
+            }
+            const dragParent: any = widgetInteraction.clickedWidgetParent;
+            if (dragParent && held._absX !== undefined && held._absY !== undefined &&
+                dragParent._absX !== undefined && dragParent._absY !== undefined) {
+                const target = clampDragTarget(
+                    mx - widgetInteraction.clickedWidgetX,
+                    my - widgetInteraction.clickedWidgetY,
+                    held, dragParent, dragParent._absX, dragParent._absY, renderScaleX, renderScaleY,
+                );
+                dx = (target.x - held._absX) / renderScaleX;
+                dy = (target.y - held._absY) / renderScaleY;
+            }
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             const zone = widgetInteraction.clickedWidget.dragZoneSize ?? 0;
             const threshold = widgetInteraction.clickedWidget.dragThreshold ?? 0;
@@ -94,8 +139,6 @@ export function processWidgetDragInput(
             const renderArea = widgetInteraction.clickedWidgetParent;
             const hasExplicitDragParent = renderArea !== null;
 
-            const widgetWidth = w.width ?? 0;
-            const widgetHeight = w.height ?? 0;
 
             // UI render scale: maps logical widget coordinates to canvas pixel coordinates.
             // All absolute positions (_absX/_absY, mouse coords) are in pixel space,
@@ -117,25 +160,17 @@ export function processWidgetDragInput(
             if (hasExplicitDragParent) {
                 parentAbsX = renderArea._absX ?? widgetInteraction.dragRenderAreaAbsX ?? 0;
                 parentAbsY = renderArea._absY ?? widgetInteraction.dragRenderAreaAbsY ?? 0;
-                const parentWidth = renderArea.width ?? 0;
-                const parentHeight = renderArea.height ?? 0;
                 parentScrollX = renderArea.scrollX ?? 0;
                 parentScrollY = renderArea.scrollY ?? 0;
 
                 // Clamp to parent bounds (only when explicit drag parent is set)
                 // parentAbsX/Y are in pixel space; widget dimensions are logical so
                 // scale them to pixel space for consistent clamping.
-                const widgetPixelW = widgetWidth * renderScaleX;
-                const widgetPixelH = widgetHeight * renderScaleY;
-                const parentPixelW = parentWidth * renderScaleX;
-                const parentPixelH = parentHeight * renderScaleY;
-                if (targetAbsX < parentAbsX) targetAbsX = parentAbsX;
-                if (targetAbsX + widgetPixelW > parentAbsX + parentPixelW)
-                    targetAbsX = parentAbsX + parentPixelW - widgetPixelW;
-
-                if (targetAbsY < parentAbsY) targetAbsY = parentAbsY;
-                if (targetAbsY + widgetPixelH > parentAbsY + parentPixelH)
-                    targetAbsY = parentAbsY + parentPixelH - widgetPixelH;
+                const target = clampDragTarget(
+                    targetAbsX, targetAbsY, w, renderArea, parentAbsX, parentAbsY, renderScaleX, renderScaleY,
+                );
+                targetAbsX = target.x;
+                targetAbsY = target.y;
             }
 
             // Calculate visual position relative to the widget's ACTUAL RENDER PARENT

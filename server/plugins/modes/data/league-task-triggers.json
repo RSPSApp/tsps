@@ -485,6 +485,7 @@
     "defeat-awakened-duke-sucellus": {"kind": "ca-complete", "task": "Duke Sucellus Sleeper"},
     "defeat-vorkath-15-times-without-leaving": {"kind": "kill-each", "npcs": {"Vorkath": 15}, "noLeave": true, "place": "ungael"},
     "complete-the-hallowed-sepulchre-in-6-30": {"kind": "deed", "event": "hallowed-sepulchre:floor-completed", "where": {"floor": 5}, "atMost": {"time": 650}, "count": 1},
+    "enhance-a-trident-of-the-seas": {"kind": "deed", "event": "trident:enhanced", "where": {"itemId": [11908, 11907, 11905]}, "count": 1},
     "go-through-the-al-kharid-gate": {"kind": "deed", "event": "al-kharid-gate:crossed", "count": 1},
     "enter-puro-puro-from-gielinor": {"kind": "deed", "event": "impetuous-impulses:entered", "where": {"mainland": true}, "count": 1},
     "pet-a-stray-dog-in-varrock": {"kind": "deed", "event": "stray-dogs:petted", "area": 1, "count": 1},

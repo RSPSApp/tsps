@@ -1703,6 +1703,8 @@ test("Evil Eye and Map of Alacrity: the data's areas are the items' submenus, ev
   }
   for (const destination of ALACRITY_DATA.areas.flatMap((entry) => entry.destinations)) {
     // A name can cover several entries (the Slayer Tower's chains, medium and advanced): one has the level.
+    // A row with no `shortcut` is one the server has no shortcut for: only the teleport is here (the data's note).
+    if (destination.shortcut === undefined) { assert.ok(destination.note, `${destination.name}: a row with no shortcut says why`); continue; }
     const named = SHORTCUTS.filter((entry) => entry.name === destination.shortcut);
     assert.ok(named.length > 0, `${destination.name}: the server's ${destination.shortcut}`);
     assert.ok(named.some((entry) => entry.level === destination.level), `${destination.name}: the shortcut's own level`);
@@ -1725,6 +1727,12 @@ test("Map of Alacrity: every destination is open floor to walk from, landed on a
   }
   const picked = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.note);
   assert.ok(picked.length >= 15, "the explicit picks keep their note");
+  assert.equal(ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).length, 141, "every row of the Wiki map is here");
+  const questRows = ALACRITY_DATA.areas.flatMap((entry) => entry.destinations).filter((destination) => destination.quest).map((destination) => `${destination.name}: ${destination.quest}`).sort();
+  assert.deepEqual(questRows, [
+    "Kharazi jungle: Vine: Legends' Quest", "Mokhaiotl ruins: Pillar: The Final Dawn", "Shaman caves: Crevice: Legends' Quest",
+    "Stalker den: Stepping stone: Shadows of Custodia", "Viyeldi caves: Rope: Legends' Quest",
+  ], "the Wiki's 'to use the teleport' quest notes");
 });
 
 test("Evil Eye: Teleport's area submenu, carried or worn, lists its destinations; a pick casts the eye's recorded teleport to the tile, and Last-destination goes back", () => {

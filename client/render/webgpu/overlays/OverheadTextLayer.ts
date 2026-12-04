@@ -286,7 +286,8 @@ export class OverheadTextLayer {
                 style.yOffsets !== undefined;
 
             if (!hasPerChar) {
-                font.draw(ctx, text, penX, baseline, baseColorHex);
+                // Overhead text carries the native black shadow in every effect.
+                font.drawWithShadow(ctx, text, penX, baseline, baseColorHex);
                 penX += font.measure(text);
                 charIndex += text.length;
                 continue;
@@ -301,7 +302,7 @@ export class OverheadTextLayer {
                         ? (style.perCharColours[charIndex] ?? style.colour)
                         : style.colour;
                 const hex = `#${(colour >>> 0).toString(16).padStart(6, "0")}`;
-                font.draw(ctx, ch, penX + xOff, baseline + yOff, hex);
+                font.drawWithShadow(ctx, ch, penX + xOff, baseline + yOff, hex);
                 penX += font.measure(ch);
                 charIndex++;
             }

@@ -168,23 +168,186 @@
     outline: 1px solid var(--rl-orange);
 }
 
-/* Generated settings (ConfigPanel) */
+/* Generated settings (ConfigPanel), measured on RuneLite's: rows 22 high and 5 apart, the name
+   with its control at the right, controls in the control colour with a darker edge. */
 .rl-config-panel {
+    --rl-control-border: #171717;
+    --rl-value: #c6c6c6;
+    color-scheme: dark;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 5px;
 }
 
-.rl-config-label {
+.rl-config-group,
+.rl-config-font-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.rl-config-item {
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
 }
 
-.rl-config-description,
+.rl-config-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 22px;
+    color: var(--rl-text);
+}
+
+.rl-config-row.below {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+}
+
+.rl-config-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rl-config-control {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 65%;
+}
+
+.rl-config-row.below .rl-config-control {
+    max-width: none;
+}
+
+.rl-config-control input[type="number"],
+.rl-config-control input[type="text"],
+.rl-config-control input[type="password"],
+.rl-config-control select,
+.rl-config-control textarea,
+.rl-config-control .rl-sidebar-keybind {
+    height: 22px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 5px;
+    border: 1px solid var(--rl-control-border);
+    border-radius: 0;
+    background-color: var(--rl-darker-gray);
+    color: var(--rl-value);
+    outline: none;
+}
+
+.rl-config-control input[type="number"] {
+    width: 88px;
+    padding-right: 0;
+    text-align: right;
+}
+
+.rl-config-control input[type="number"]::-webkit-inner-spin-button {
+    opacity: 1;
+    height: 20px;
+    margin-left: 5px;
+}
+
+.rl-config-control select {
+    max-width: 100%;
+    padding-right: 22px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath d='M.5.5l4 4 4-4' fill='none' stroke='%23999'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    text-overflow: ellipsis;
+}
+
+.rl-config-row.below .rl-config-control > input,
+.rl-config-row.below .rl-config-control > textarea {
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+.rl-config-control textarea {
+    height: auto;
+    padding: 5px;
+}
+
+.rl-config-control input[type="checkbox"] {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-control-border);
+    background: var(--rl-darker-gray) center no-repeat;
+    cursor: pointer;
+}
+
+.rl-config-control input[type="checkbox"]:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12' viewBox='0 0 14 12'%3E%3Cpath d='M1.5 6.5l3.5 3.5 7.5-8.5' fill='none' stroke='%23c6c6c6' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+.rl-config-control input[type="checkbox"]:hover {
+    opacity: 0.7;
+}
+
+.rl-config-control :disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.rl-config-control input:focus-visible,
+.rl-config-control select:focus-visible,
+.rl-config-control textarea:focus-visible,
+.rl-config-control .rl-sidebar-keybind:focus-visible {
+    border-color: var(--rl-orange);
+}
+
+.rl-config-control .rl-sidebar-color-input {
+    width: 40px;
+    min-width: 40px;
+    height: 22px;
+    border-color: var(--rl-control-border);
+}
+
+.rl-config-control .rl-sidebar-alpha-input {
+    width: 70px;
+    accent-color: var(--rl-orange);
+}
+
+/* The unit sits inside the field, at its left: RuneLite's spinners show it with the value. */
+.rl-config-number {
+    position: relative;
+    display: flex;
+}
+
 .rl-config-units {
+    position: absolute;
+    left: 5px;
+    top: 0;
+    line-height: 22px;
     font-family: var(--rl-font-small);
     color: var(--rl-light-gray);
+    pointer-events: none;
+}
+
+/* The description is the row's tooltip, as RuneLite's. Where nothing can hover it stays on
+   the page. */
+.rl-config-description {
+    display: none;
+    font-family: var(--rl-font-small);
+    color: var(--rl-light-gray);
+}
+
+@media (hover: none) {
+    .rl-config-description {
+        display: block;
+    }
 }
 
 .rl-config-warning {
@@ -217,12 +380,6 @@
     outline-offset: -1px;
 }
 
-.rl-config-font-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
 .rl-config-font-header {
     display: flex;
     align-items: center;
@@ -234,8 +391,8 @@
     align-items: center;
     gap: 6px;
     width: 100%;
-    margin: 12px 0 2px;
-    padding: 0 0 6px;
+    margin: 3px 0 0;
+    padding: 0 0 3px;
     border: none;
     border-bottom: 1px solid var(--rl-medium-gray);
     background: none;
@@ -284,19 +441,18 @@
     height: 28px;
 }
 
-.rl-sidebar-value-row {
-    align-items: center;
-    justify-content: space-between;
-}
-
 /* Scrollbars, as RuneLite's */
-.rl-sidebar-scrollable {
-    scrollbar-color: var(--rl-scroll-thumb) var(--rl-scroll-track);
-    scrollbar-width: thin;
+/* Browsers without the WebKit rules below; where both exist these would override the width. */
+@supports not selector(::-webkit-scrollbar) {
+    .rl-sidebar-scrollable {
+        scrollbar-color: var(--rl-scroll-thumb) var(--rl-scroll-track);
+        scrollbar-width: thin;
+    }
 }
 
+/* RuneLiteLAF: ScrollBar.width=7. */
 .rl-sidebar-scrollable::-webkit-scrollbar {
-    width: 8px;
+    width: 7px;
 }
 
 .rl-sidebar-scrollable::-webkit-scrollbar-track {

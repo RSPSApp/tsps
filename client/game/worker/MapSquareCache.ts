@@ -14,8 +14,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
  * 29: shared 117 HD ground metadata and repaired shoreline geometry.
+ * 30: the height map carries each tile's surface kind, which actors are grounded by.
  */
-export const CACHE_FORMAT = 29;
+export const CACHE_FORMAT = 30;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

@@ -813,6 +813,12 @@ const PLACE_DEFS: PlaceDef[] = [
   { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
   // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
   // round the page's own pin (it has no polygon).
+  // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is
+  // the map square block round the page's pin, the lair the server's Slayer area, the tower a box round it
+  // (its cage demon is on the top floor; no other lesser demon stands in the box).
+  { key: "zanaris", names: ["Zanaris"], page: "Zanaris", server: { rects: [[2368, 4352, 2495, 4479]], from: "the map squares round the page's pin" } },
+  { key: "kalphite-lair", unpinned: true, names: ["Kalphite Lair"], page: "Kalphite_Lair", slayerArea: "Kalphite Lair" },
+  { key: "wizards-tower", names: ["Wizards' Tower"], page: "Wizards'_Tower", server: { rects: [[3100, 3150, 3120, 3170]], from: "a box round the tower" } },
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },
   // Subjects' location lines (issue 6108's follow-ups): where the task's rocks, trees, sand pits and
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is

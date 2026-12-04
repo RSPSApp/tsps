@@ -638,8 +638,8 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.deepEqual(trigger("defeat-150-lizardmen-shaman"), { kind: "kill", npcs: ["Lizardman shaman"], count: 150 }, "helping the house is dealing with them");
   // A named place the server knows the bounds of.
   assert.deepEqual(trigger("enter-the-crafting-guild"), { kind: "enter", place: "crafting-guild" });
-  assert.deepEqual(require("../plugins/modes/data/league-task-triggers.json")["4"]["enter-draynor-manor"], { kind: "enter", place: "draynor-manor" }, "Leagues IV, the Wiki's outline");
-  assert.equal(catalog.places["draynor-manor"].source, "the Wiki's outline");
+  for (const type of ["2", "4"]) assert.deepEqual(require("../plugins/modes/data/league-task-triggers.json")[type]["enter-draynor-manor"], { kind: "deed", event: "draynor-manor:front-door", count: 1 }, "the front door, not the grounds");
+  assert.equal(catalog.places["draynor-manor"], undefined, "no outline: the grounds are not the house");
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });
   assert.equal(catalog.places["wizards-guild"].source, "the Wiki's outline");
   assert.deepEqual(trigger("cook-20-sharks-in-darkmeyer"), { kind: "produce", items: ["Shark"], count: 20, place: "darkmeyer-city" });

@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -217,11 +216,6 @@ export function initOverlays(host: WebGLOsrsRendererHost, ): void {
             host.overheadPrayerOverlay?.init(initArgs);
         } catch (e) {
             console.warn("Failed to init overhead prayer overlay", e);
-        }
-        try {
-            host.clickCrossOverlay?.init(initArgs);
-        } catch (e) {
-            console.warn("Failed to init click cross overlay", e);
         }
         try {
             host.tileTextOverlay?.init(initArgs);

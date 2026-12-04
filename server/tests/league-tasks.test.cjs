@@ -646,8 +646,11 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["check-a-grown-magic-tree-in-lumbridge"], { kind: "check-health", crops: ["MAGIC"], place: "lumbridge-tree-patch", count: 1 }, "rsprox rec 1844 t6077");
+  assert.deepEqual(overlay["4"]["win-a-game-of-soul-wars"], { kind: "deed", event: "soul-wars:won", count: 1 });
+  assert.deepEqual(overlay["4"]["locate-a-runecrafting-altar-with-a-talisman"], { kind: "deed", event: "runecrafting:located", count: 1 });
   assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
-  for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
+  for (const place of ["zanaris", "kalphite-lair", "wizards-tower", "lumbridge-tree-patch"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });
   assert.equal(catalog.places["wizards-guild"].source, "the Wiki's outline");
   assert.deepEqual(trigger("cook-20-sharks-in-darkmeyer"), { kind: "produce", items: ["Shark"], count: 20, place: "darkmeyer-city" });

@@ -1,3 +1,5 @@
+import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP } from "../../game/Camera";
+import { followPitchFloor } from "../CameraPitchFloor";
 import Denque from "denque";
 import { syncCameraViewportUnitScale } from "./quality";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -19,6 +21,7 @@ import {
 
 import {
     getClientCycle,
+    getClientCycleFloat,
     getCurrentTick,
     getServerTickPhaseNow,
     isServerConnected,
@@ -28,6 +31,7 @@ import {
     subscribeTick,
 } from "../../network/ServerConnection";
 import { sendLogin } from "../../network/ServerConnection";
+import { easeFollowFocal } from "../FollowFocal";
 import { flushPackets } from "../../network/packet";
 import { createTextureArray } from "../../picogl/PicoTexture";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
@@ -52,7 +56,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -132,7 +135,8 @@ import {
 } from "../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
-import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { playerFootprint } from "../../game/scene/ActorFootprint";
 import {
     BridgePlaneStrategy,
     resolveBridgePromotedPlane,
@@ -194,6 +198,7 @@ import { projectDeckToWorld } from "./worldEntityMotion";
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
 
         const pe = host.osrsClient.playerEcs;
+        host.osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;
         const playerEcsIndex = host.getControlledPlayerEcsIndex();
         if (playerEcsIndex === undefined) return;
 
@@ -220,56 +225,21 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         host.playerPosUni[0] = playerX;
         host.playerPosUni[1] = playerZ;
         const basePlane = cameraTarget ? cameraTarget.level : pe.getLevel(playerEcsIndex) | 0;
-        const playerHeightSample = sampleActorHeightForWorldTile(
+        // The height the player is drawn at: the highest ground under its footprint.
+        const playerHeightSample = sampleActorStandingHeightForWorldTile(
             host.mapManager,
             playerX,
             playerZ,
             basePlane,
-            BridgePlaneStrategy.RENDER,
+            cameraTarget ? 0 : playerFootprint(pe, playerEcsIndex),
         );
         // Login must finish while a cutscene owns the camera, too.
         markMapDataLoaded(host, playerHeightSample.valid);
         if (!host.osrsClient.followPlayerCamera) return;
 
-        // OSRS follow camera uses a smoothed focal point (oculusOrbFocalPointX/Y) that eases toward the player.
-        // Important: update is tick-based (integer math), not frame-delta based; otherwise the camera/focal timebase
-        // diverges from the tick interpolation timebase and introduces visible jitter at high refresh rates.
-        const clientCycle = getClientCycle() | 0;
-        const targetSubX = px;
-        const targetSubZ = py;
-
-        let smoothingCycles = 0;
-        if (!host.followCamFocalInitialized || host.followCamFocalLastClientCycle < 0) {
-            host.followCamFocalXSub = targetSubX;
-            host.followCamFocalZSub = targetSubZ;
-            host.followCamFocalLastClientCycle = clientCycle;
-            host.followCamFocalInitialized = true;
-        } else {
-            const cyclesElapsed = (clientCycle - host.followCamFocalLastClientCycle) | 0;
-            // If we fell behind a lot (tab background / stall), just resync.
-            if (cyclesElapsed < 0 || cyclesElapsed > 32) {
-                host.followCamFocalXSub = targetSubX;
-                host.followCamFocalZSub = targetSubZ;
-                host.followCamFocalLastClientCycle = clientCycle;
-                smoothingCycles = 1;
-            } else if (cyclesElapsed > 0) {
-                smoothingCycles = cyclesElapsed;
-                for (let i = 0; i < cyclesElapsed; i++) {
-                    const dxFocal = targetSubX - host.followCamFocalXSub;
-                    const dzFocal = targetSubZ - host.followCamFocalZSub;
-                    // OSRS: snap focal if >500 sub-units away.
-                    if (dxFocal < -500 || dxFocal > 500 || dzFocal < -500 || dzFocal > 500) {
-                        host.followCamFocalXSub = targetSubX;
-                        host.followCamFocalZSub = targetSubZ;
-                    } else {
-                        // OSRS: focal += (target - focal) / 16 (integer division).
-                        if (dxFocal !== 0) host.followCamFocalXSub += (dxFocal / 16) | 0;
-                        if (dzFocal !== 0) host.followCamFocalZSub += (dzFocal / 16) | 0;
-                    }
-                }
-                host.followCamFocalLastClientCycle = clientCycle;
-            }
-        }
+        // The focal point eases toward the player every frame, as natively. What still eases
+        // per client cycle (the pitch pressure below) gets the whole cycles that passed.
+        const smoothingCycles = easeFollowFocal(host, px, py, getClientCycleFloat());
 
         const focalSubX = host.followCamFocalXSub;
         const focalSubZ = host.followCamFocalZSub;
@@ -309,6 +279,7 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         ) {
             return;
         }
+        camera.nearClip = NATIVE_NEAR_CLIP;
         // OSRS uses the effective viewport height after viewport-shape clamping,
         // not the raw canvas height, to derive follow-camera distance.
         syncCameraViewportUnitScale(host);
@@ -321,23 +292,18 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         );
 
         // OSRS pitch -> distance mapping, with viewport-dependent zoom scaling
-        // zoom = (zoomWidth - zoomHeight) * clamp(viewportHeight - 334, 0..100) / 100 + zoomHeight
+        // zoom = (max - min) * clamp(viewportHeight - 334, 0..100) / 100 + min, the range being
+        // the one viewport_setzoom sets (256 to 320 unless a script changes it).
         const v = clamp(effectiveViewportHeight - 334, 0, 100);
-        const zoom =
-            (host.osrsClient.zoomWidth - host.osrsClient.zoomHeight) * (v / 100) +
-            host.osrsClient.zoomHeight;
-        let camAngleX = camera.getControlPitchAngle();
-        const terrainMinCamAngleX = (host.cameraTerrainPitchPressure | 0) >> 8;
-        if (terrainMinCamAngleX > camAngleX) {
-            camAngleX = terrainMinCamAngleX;
-        }
-        // active pitch-shake also raises the minimum camera angle for orbit distance.
-        if (host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled) {
-            const shakeMinCamAngleX = (host.cameraShakeWaveAmplitude[4] | 0) + 128;
-            if (shakeMinCamAngleX > camAngleX) {
-                camAngleX = shakeMinCamAngleX;
-            }
-        }
+        const zoomRange = camera.getViewportZoomRange();
+        const zoom = (zoomRange.max - zoomRange.min) * (v / 100) + zoomRange.min;
+        // Higher ground nearby and an active pitch shake raise the minimum camera angle.
+        const camAngleX = followPitchFloor(
+            camera.getControlPitchAngle(),
+            host.cameraTerrainPitchPressure,
+            host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled
+                ? host.cameraShakeWaveAmplitude[4] : undefined,
+        );
         // OSRS keeps the user-controlled pitch separate from cameraFpPitch. Terrain
         // pressure changes the rendered pitch as well as the orbit calculation so the
         // focal point remains fixed instead of sliding vertically beside hills.

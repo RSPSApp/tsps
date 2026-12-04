@@ -178,8 +178,9 @@ test("a group has its own channel: forming and joining enter it, chat goes to it
 
   // A line starting with / reaches the group's channel: Bob's words reach Alice, not Dave.
   social(bob, { type: "chat", messageType: "friends_chat", text: "pull at the next wave" });
-  assert.match(alice.texts(), /pull at the next wave/);
-  assert.doesNotMatch(dave.texts(), /pull at the next wave/);
+  // A Grouping channel is a chat-channel: its text is sentence-cased, as the client shows it.
+  assert.match(alice.texts(), /Pull at the next wave/);
+  assert.doesNotMatch(dave.texts(), /pull at the next wave/i);
   assert.equal(Manager.join(dave, key, true), false, "only members get in");
 
   group(alice, "invite", "Cara");

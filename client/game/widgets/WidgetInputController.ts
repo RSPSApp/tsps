@@ -17,7 +17,7 @@ import { processConstructionKeyboardInput, processWidgetKeyboardInput } from "./
 import { processWidgetMenuWheelInput } from "./input/widgetMenuWheelInput";
 import { processWidgetMinimapWheelInput } from "./input/widgetMinimapWheelInput";
 import { createPrimaryWidgetActionResolver } from "./input/widgetPrimaryAction";
-import { processWidgetReleaseInput } from "./input/widgetReleaseInput";
+import { processWidgetReleaseInput, storePickupAction } from "./input/widgetReleaseInput";
 import { processWidgetScrollWheelInput } from "./input/widgetScrollWheelInput";
 
 export type { WidgetInputControllerDeps } from "./input/widgetInputTypes";
@@ -169,6 +169,7 @@ export class WidgetInputController {
             getPrimaryWidgetAction,
             isNewClick,
         );
+        if (isNewClick) storePickupAction(widgetInteraction, getPrimaryWidgetAction);
         processWidgetDragInput(this.deps, frame, widgetManager, widgetInteraction, isHolding);
         processWidgetHoldInput(this.deps, frame, widgetInteraction, isHolding, isNewClick);
         processWidgetReleaseInput(

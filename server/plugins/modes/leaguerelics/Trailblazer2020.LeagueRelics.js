@@ -13,12 +13,10 @@
 const Common = require("./Common.LeagueRelics");
 
 let core;
-let skilling;
 let quick;
 let fluid;
 let cast;
 let bindSpells;
-let combat;
 
 const halved = (speed) => Math.max(1, Math.ceil(speed / 2));
 
@@ -85,16 +83,9 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
-/** Skilling Prodigy: every non-combat skill is boosted by 12, invisibly (it counts wherever a skill checks its level). */
-function levelBoost(request) {
-  if (!combat) combat = new Set([...skilling.combat.map((name) => core.Skill[name]), core.Skill.SAILING]);
-  if (!combat.has(request.skill) && Common.effectActive(request.player, skilling)) request.boost += skilling.levelBoost;
-}
-
 module.exports = function attach(api) {
   core = api.core;
-  api.onCustomEvent("skills:level-boost", levelBoost);
-  ({ skillingProdigy: skilling, quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
+  ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
   api.onAttackSpeed(attackSpeed);
   api.registerRangedAttackAccuracyModifier(rangedAccuracy);
   api.registerMeleeAttackAccuracyModifier(meleeAccuracy);

@@ -29,6 +29,8 @@ function harness(entries: { map: any; dataOffset: number; key: string; worldView
         getNpcModelYOffset: () => 10, getWorldEntityDeckHeight: () => 0,
         worldEntityAnimator: { getTransform: () => transform },
         dynamicNpcSingleDrawRange: [0, 0, 1],
+        // NPC draws of the opaque pass blend (a fading NPC carries its fade as alpha).
+        app: { enable() {}, disable() {} },
         draw(_call: any, ranges: any[]) {
             assert.equal(drawCall.numInstances[0], ranges[0][2], "the multi-draw backend must see the same instance count");
             draws.push({ first: uniforms.get("u_npcDataOffset"), instances: ranges[0][2], transform: uniforms.get("u_worldEntityTransform") });

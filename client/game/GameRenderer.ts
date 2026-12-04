@@ -398,6 +398,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
      */
     invalidateAnimationCaches(): void {}
 
+    /** The colour palette was rebuilt: drop interface models and chatheads drawn with the old one. */
+    invalidatePaletteCaches(): void {}
+
     /** Content definitions changed without replacing the cache or renderer. */
     invalidateDefinitionCaches(): void {
         // Loaded geometry/minimaps embed decoded types. The normal map loader

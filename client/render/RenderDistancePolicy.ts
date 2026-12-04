@@ -39,6 +39,8 @@ type FogRangeOptions = {
     manualFogDepth: number;
     hd?: boolean;
     sceneryFog?: SceneryFog;
+    /** False draws no fog at all, as the native client. Left out, the stock fog applies. */
+    fogEnabled?: boolean;
     hdFogDepth?: number;
 };
 
@@ -91,12 +93,44 @@ export function resolveNextEffectiveRenderDistanceTiles(
     return current;
 }
 
-/** Select one distance-fog source for the frame. */
+type AtmospherePlugins = {
+    gpuSettings(): unknown;
+    hdEnabled?(): boolean;
+    scenerySettings?(): Pick<ScenerySettings, "fog"> | undefined;
+};
+
+/**
+ * Whether anything asked for fog and a sky colour. The native client has neither: geometry
+ * stops at the draw distance and the void behind it is black. The GPU plugin, 117 HD and
+ * Distant World each bring their own, so the plain client draws none.
+ */
+export function sceneAtmosphereEnabled(plugins: AtmospherePlugins | undefined): boolean {
+    if (!plugins) return false;
+    if (plugins.gpuSettings() || plugins.hdEnabled?.()) return true;
+    const fog = plugins.scenerySettings?.()?.fog;
+    return !!fog && fog.mode !== "off";
+}
+
+/**
+ * Whether colours are interpolated as RGB between a face's vertices. The native client and
+ * RuneLite's GPU plugin interpolate the HSL value and look the palette up per pixel, which gives
+ * the game its lightness bands; the GPU plugin's "Smooth banding" option interpolates RGB
+ * instead. 117 HD lights vertices itself and always uses the RGB path.
+ */
+export function smoothBandingEnabled(plugins: {
+    gpuSettings(): { smoothBanding?: boolean } | undefined;
+    hdEnabled?(): boolean;
+}): boolean {
+    return !!plugins.hdEnabled?.() || !!plugins.gpuSettings()?.smoothBanding;
+}
+
+/** The fog options resolveFogRange takes: the GPU plugin's while it is on, else the renderer's own. */
 export function fogSettings(host: {
     osrsClient: {
         editorRenderDistance?: number;
         clientPlugins: {
             gpuSettings(): { autoFogDepth: boolean; autoFogDepthFactor: number; fogDepth: number } | undefined;
+            hdEnabled?(): boolean;
             scenerySettings?(): ScenerySettings | undefined;
             hdSettings?(): Readonly<Pick<HdOptions, "fogDepthMode" | "fogDepth" | "fogHeight">> | undefined;
         };
@@ -124,6 +158,8 @@ export function fogSettings(host: {
         manualFogDepth: settings.fogDepth,
         hdFogDepth,
         sceneryFog,
+        // Edit mode keeps the stock fog: it marks the edge of the loaded area.
+        fogEnabled: !!gpu || !!hd || !!osrsClient.clientPlugins.hdEnabled?.() || osrsClient.editorRenderDistance !== undefined,
         fogHeight: fogDisabled ? 0 : fogHeight ?? 0,
     };
 }
@@ -149,6 +185,7 @@ export function resolveFogRange(options: FogRangeOptions): { fogEnd: number; fog
         if (options.hdFogDepth <= 0) return { fogEnd: -1, fogDepth: 0 };
         return { fogEnd: options.renderDistance, fogDepth: Math.max(0, options.renderDistance - 5) };
     }
+    if (options.fogEnabled === false && !options.hd) return { fogEnd: -1, fogDepth: 0 };
     // Short views keep most nearby scenery clear. Longer views spread haze
     // over the distance and leave a larger obscured margin for cheap culling.
     const longView = clamp((options.renderDistance - 25) / 135, 0, 1);

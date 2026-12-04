@@ -4155,15 +4155,69 @@ test("Kaleb refuses before the purchase message when coins or ticket space are m
   assert.equal(f.player.getInventory().getAmount(619), 0);
 });
 
-test("Saradomin's light is spent once, after confirming", (t) => {
+test("Saradomin's light plays its effect, matches the item boxes, and restores its varbit on relog", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const f = pactsCharacter(t);
-  f.player.getInventory().adds(13256, 1);
-  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
-  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  const light = core.ItemIdentifiers.SARADOMINS_LIGHT;
+  const varbit = 4733; // GODWARS_SARADOMIN_LIGHT
+  const sender = f.player.getPacketSender();
+  const sentScripts = [];
+  const sentSounds = [];
+  const sendClientScript = sender.sendClientScript.bind(sender);
+  const sendSound = sender.sendSound.bind(sender);
+  sender.sendClientScript = (id, ...args) => {
+    if (id === 1068) sentScripts.push([id, ...args]);
+    return sendClientScript(id, ...args);
+  };
+  sender.sendSound = (...args) => {
+    if (args[0] === 1306) sentSounds.push(args);
+    return sendSound(...args);
+  };
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and enlighten your vision. If you submit, it will help you see through the darkness of Zamorak's evil.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "asked first");
+  assert.equal(sender.getVarbit(varbit), 0);
   assert.ok(!done(f, "consume-a-saradomin-s-light"));
-  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
-  assert.equal(f.player.getInventory().getAmount(13256), 0);
+
+  manager.advance();
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player), {
+    title: "Submit to the light of Saradomin?",
+    options: ["Yes, let the light in.", "No, cancel."],
+  });
+  assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({
+    player: f.player,
+    buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+    groupId: 219,
+    slot: 1,
+    action: 1,
+  }), true);
+
+  assert.equal(f.player.getInventory().getAmount(light), 0);
+  assert.equal(sender.getVarbit(varbit), 1);
+  assert.deepEqual(sentScripts, [[1068]]);
+  assert.deepEqual(sentSounds, [[1306, 1, 0]]);
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You submit to the light of Saradomin. Zamorak's darkness will henceforth have no effect on you.");
   assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You have already been enlightened by the light of Saradomin. Perhaps you could give it to someone else.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "an already-consumed light stays in the inventory");
+
+  const saved = PlayerSave.fromPlayer(f.player);
+  const fresh = pactsCharacter(t);
+  assert.equal(fresh.player.getPacketSender().getVarbit(varbit), 0, "fresh characters start without the light");
+  const relogged = pactsCharacter(t);
+  saved.applyToPlayer(relogged.player);
+  PM.emitPlayerLogin({ player: relogged.player, username: relogged.player.getUsername(), isNewAccount: false, profile: "league" });
+  assert.equal(relogged.player.getAttribute("saradomins-light:consumed"), true);
+  assert.equal(relogged.player.getPacketSender().getVarbit(varbit), 1, "the saved light is restored on login");
 });
 
 test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {

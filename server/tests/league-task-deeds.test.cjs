@@ -4497,3 +4497,16 @@ test("Leagues II has its own area map: Varrock is Misthalin (area 1) and an area
   assert.ok(!require("../plugins/modes/data/league-areas.json").leagues[2].areas.includes(20));
 });
 
+test("Leagues II: pickpocketing a Guard completes the Varrock one only in Misthalin (rsprox 95 tick 1219 awards it in Leagues IV)", (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1, 3]);
+  f.player.setAttribute("league:type", 2);
+  f.player.moveTo(new core.Location(2965, 3380, 0)); // Falador: Asgarnia
+  f.player.needsPlacement = false;
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "guard" });
+  assert.ok(!done(f, "pickpocket-a-varrock-guard"), "not in Falador");
+  f.player.moveTo(new core.Location(3213, 3424, 0));
+  f.player.needsPlacement = false;
+  PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "guard" });
+  assert.ok(done(f, "pickpocket-a-varrock-guard"), f.messages.slice(-2).join(" | "));
+});
+

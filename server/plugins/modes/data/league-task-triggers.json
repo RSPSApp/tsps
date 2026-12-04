@@ -203,7 +203,8 @@
     "equip-some-zenyte-jewelry": {"kind": "equip", "items": ["Amulet of torture", "Amulet of torture (or)", "Necklace of anguish", "Necklace of anguish (or)", "Tormented bracelet", "Tormented bracelet (or)", "Ring of suffering", "Ring of suffering (i)", "Ring of suffering (r)", "Ring of suffering (ri)"]},
     "complete-the-theatre-of-blood-100-times": {"kind": "tob", "modes": ["normal", "hard"], "count": 100},
     "enhance-a-trident-of-the-seas": {"kind": "deed", "event": "trident:enhanced", "count": 1},
-    "equip-all-zenyte-jewelry": {"kind": "equip-each", "items": [["Amulet of torture", "Amulet of torture (or)"], ["Necklace of anguish", "Necklace of anguish (or)"], ["Tormented bracelet", "Tormented bracelet (or)"], ["Ring of suffering", "Ring of suffering (i)", "Ring of suffering (r)", "Ring of suffering (ri)"]]}
+    "equip-all-zenyte-jewelry": {"kind": "equip-each", "items": [["Amulet of torture", "Amulet of torture (or)"], ["Necklace of anguish", "Necklace of anguish (or)"], ["Tormented bracelet", "Tormented bracelet (or)"], ["Ring of suffering", "Ring of suffering (i)", "Ring of suffering (r)", "Ring of suffering (ri)"]]},
+    "pickpocket-a-varrock-guard": {"kind": "pickpocket", "npcs": ["Guard"], "count": 1, "area": 1}
   },
   "4": {
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},

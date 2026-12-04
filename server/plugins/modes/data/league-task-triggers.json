@@ -471,6 +471,7 @@
     "pickpocket-a-h-a-m-member": {"kind": "pickpocket", "npcs": ["H.A.M. Member"], "count": 1},
     "pickpocket-a-hero": {"kind": "pickpocket", "npcs": ["Hero"], "count": 1},
     "pan-for-an-uncut-jade": {"kind": "deed", "event": "digsite:panned", "where": {"itemId": 1627}, "count": 1},
+    "cast-resurrect-crops": {"kind": "deed", "event": "farming:spell-cast", "where": {"spell": "resurrect crops", "success": true}, "count": 1},
     "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
     "eat-a-magic-cabbage": {"kind": "deed", "event": "food:eaten", "where": {"itemId": 1967}, "count": 1},
     "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},

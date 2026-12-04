@@ -4556,6 +4556,54 @@ for (const type of [4, 5]) test(`pan an uncut jade from the Digsite tray, pickpo
   assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-3).join(" | "));
 });
 
+test("Trailblazer Reloaded: Resurrect Crops completes its task only when the crop is restored (through the real spell)", (t) => {
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const Model = require("../plugins/skills/farming/Model.Farming");
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const FarmingCore = require("../plugins/skills/farming/Core.Farming");
+  const Spells = require("../plugins/skills/farming/Spells.Farming");
+  FarmingCore.init({ core });
+  Data.initializeFarmingData();
+  const spell = core.CacheDefinitions.getSpellByName("Resurrect Crops");
+  const patch = Data.CACHE.patches.find((each) => each.type === Data.CROPS.get("RANARR").type);
+  const setup = (status) => {
+    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7]);
+    f.player.setAttribute("league:type", 4);
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.MAGIC, 99, false).setExperiences(core.Skill.MAGIC, 13034431, false).setCurrentLevels(core.Skill.MAGIC, 78, false);
+    f.player.setSpellbook(core.MagicSpellbook.ARCEUUS);
+    for (const [name, count] of [["Earth rune", 25], ["Blood rune", 8], ["Nature rune", 12], ["Soul rune", 8]]) f.player.getInventory().add(new core.Item(Data.itemId(name), count), false);
+    const farm = { offset: 0, patches: {}, tools: {} };
+    farm.patches[Data.patchKey(patch)] = { ...Model.emptyPatch(Date.now(), farm), crop: "RANARR", stage: 2, status, resurrected: false, checked: false };
+    f.player.setAttribute(Patches.FARM_ATTRIBUTE, farm);
+    return f;
+  };
+  const cast = (f) => Spells.farmingSpell({ player: f.player, spellWidget: spell.widgetId, spellItemId: spell.itemId, spellId: spell.widgetId, handled: false }, patch);
+  t.mock.method(FarmingCore.MapObjects, "get", () => null);
+  const roll = t.mock.method(Math, "random", () => 0.99);
+  const failed = setup("dead");
+  cast(failed);
+  assert.ok(failed.messages.some((line) => /The spell fails/.test(line)), "the roll fails");
+  assert.ok(!done(failed, "cast-resurrect-crops"), "a failed cast clears the crop and does not count");
+  roll.mock.mockImplementation(() => 0);
+  const restored = setup("dead");
+  cast(restored);
+  assert.ok(restored.messages.some((line) => /You restore the crop to life/.test(line)));
+  assert.ok(done(restored, "cast-resurrect-crops"), restored.messages.join(" | "));
+  const order = restored.messages.findIndex((line) => /You restore the crop/.test(line)) < restored.messages.findIndex((line) => /Cast Resurrect Crops/.test(line));
+  assert.ok(order, "the task line follows the restore line");
+  const growing = setup("growing");
+  cast(growing);
+  assert.ok(growing.messages.includes("You cannot resurrect this crop."), "without the relic a living crop is refused");
+  assert.ok(!done(growing, "cast-resurrect-crops"));
+  // Farmer's Fortune (a tier 6 relic whose crops never die): the Wiki lets the spell be cast on any patch to complete the task.
+  const fortune = setup("growing");
+  const relic = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  t.mock.method(relic, "effectActive", (player, effect) => player === fortune.player && effect === relic.data.effects.farmersFortune);
+  cast(fortune);
+  assert.ok(done(fortune, "cast-resurrect-crops"), fortune.messages.join(" | "));
+});
+
 test("Trailblazer Reloaded shares the deeds of its identical Demonic Pacts tasks", (t) => {
   const triggers = require("../plugins/modes/data/league-task-triggers.json");
   const shared = ["become-a-mushroom", "give-thurgo-a-redberry-pie", "deposit-an-item-using-peer-the-seer", "order-a-drink-at-the-old-nite", "enter-the-fishing-guild", "sell-20-iron-sheets", "feed-a-ghast-some-sweets", "ring-all-of-the-prifddinas-bells", "complete-the-penguin-agility-course", "headbang-with-ket-sal-k-uk", "smelt-a-mithril-bar-in-a-volcanic-fissure", "destroy-the-one-ring-to-rule-them-all", "feed-longramble", "obtain-every-hallowed-tool", "find-every-memoriam-crystal", "enter-the-farming-guild-s-high-tier", "add-a-jar-to-a-display-case", "travel-between-your-spirit-trees", "defeat-awakened-duke-sucellus", "defeat-vorkath-15-times-without-leaving", "enhance-a-trident-of-the-seas", "complete-the-hallowed-sepulchre-in-6-30"];

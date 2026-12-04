@@ -748,6 +748,8 @@ function slashWeb(api, event, usedItem) {
     return;
   }
   player.sendMessage(WEB_SLASH_MESSAGE);
+  // "web:slashed" { player, object }: a web cut through, for the league tasks (Varrock sewers).
+  api.emitCustomEvent("web:slashed", { player, object });
   websBeingSlashed.add(key);
   api.getTaskManager().submit(new api.core.CountdownTask({}, WEB_SLASHED_DELAY_TICKS, () => turnWebSlashed(api, object, key)));
 }

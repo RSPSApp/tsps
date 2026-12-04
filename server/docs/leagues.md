@@ -2408,6 +2408,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Varrock deeds** (overlay, type 4, area 1): a Stray dog's `Pet` (`npc-op`), `stray-dogs:exotic-refused` { player, npc, itemId } (Shaikahan or marinated J'bones offered to a dog) and `web:slashed` { player, object } (Wilderness.plugin's web cut, whichever web).
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

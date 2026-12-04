@@ -4449,3 +4449,29 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3210, 3420, 0));
+  f.player.needsPlacement = false;
+  const dog = npcBeside(t, f, "Stray dog", "pet");
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(done(f, "pet-a-stray-dog-in-varrock"), `petted: ${f.messages}`);
+  const bones = item("Shaikahan bones");
+  f.player.getInventory().setItem(0, new core.Item(bones, 1));
+  assert.ok(!done(f, "try-and-feed-a-stray-dog-something-exotic"));
+  await send(f, { type: "item_on_npc", targetIndex: dog.npc.getIndex(), itemId: bones, slot: 0, widgetId: 149 << 16 }, 6);
+  assert.ok(done(f, "try-and-feed-a-stray-dog-something-exotic"), f.messages.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(bones), 1, "the bones are kept");
+  const web = new core.GameObject(733, new core.Location(3211, 3420, 0), 10, 0, null);
+  core.ObjectManager.register(web, true);
+  t.after(() => { try { core.ObjectManager.deregister(web, true); } catch { /* slashed */ } });
+  f.player.getInventory().add(new core.Item(item("Knife"), 1), true);
+  t.mock.method(Math, "random", () => 0);
+  PM.emitObjectInteraction({ player: f.player, objectId: 733, option: "Slash", clickType: 1, location: web.getLocation(), x: 3211, y: 3420, z: 0,
+    object: web, definition: core.ObjectDefinition.forId(733), handled: false });
+  assert.ok(done(f, "slash-a-web-in-varrock-sewers"), f.messages.join(" | "));
+});
+

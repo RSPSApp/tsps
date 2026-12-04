@@ -133,6 +133,8 @@ function feed(api, event) {
   const I = core.ItemIdentifiers;
   if ([I.SHAIKAHAN_BONES, I.MARINATED_J_BONES, I.MARINATED_J_BONES_2].includes(itemId)) {
     player.sendMessage("That's disgusting - you can't give it to the poor dog!");
+    // "stray-dogs:exotic-refused" { player, npc, itemId }: Shaikahan or marinated J'bones offered, for the league.
+    api.emitCustomEvent("stray-dogs:exotic-refused", { player, npc, itemId });
     return;
   }
   const bones = /\bbones$/i.test(item.getDefinition().getName());

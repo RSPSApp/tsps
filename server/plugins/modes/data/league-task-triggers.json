@@ -253,7 +253,10 @@
     "take-a-carpet-ride-from-pollnivneach-to-sophanem": {"kind": "deed", "event": "magic-carpets:arrived", "where": {"from": "pollnivneach-south", "to": "sophanem"}, "count": 1},
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
-    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1}
+    "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "pet-a-stray-dog-in-varrock": {"kind": "npc-op", "npcs": ["Stray dog"], "option": "pet", "area": 1, "count": 1},
+    "try-and-feed-a-stray-dog-something-exotic": {"kind": "deed", "event": "stray-dogs:exotic-refused", "area": 1, "count": 1},
+    "slash-a-web-in-varrock-sewers": {"kind": "deed", "event": "web:slashed", "area": 1, "count": 1}
   },
   "5": {
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},

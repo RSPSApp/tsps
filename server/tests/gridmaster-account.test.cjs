@@ -31,6 +31,7 @@ before(async () => {
     setWorldProfile: (profile) => { worldProfile = profile; },
     onPlayerLogin: (handler) => { hooks.login = handler; },
     onCanGainExperience: (handler) => { hooks.xp = handler; },
+    registerRunEnergyDrainModifier: (handler) => { hooks.drain = handler; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, payload) => hooks.events.push({ name, payload }),
   };
@@ -48,6 +49,7 @@ function makePlayer(profile = "gridmaster") {
       setMaxLevels: (skill, level) => levels.set(skill, { ...levels.get(skill), level }),
       setCurrentLevels() {},
     }),
+    isPlayer: () => true,
     getProfile: () => profile,
     getAttribute: () => undefined,
     getInventory: () => ({ add: (item) => items.push([item.getId(), item.getAmount()]) }),
@@ -92,4 +94,8 @@ test("5x experience, and the Ironman mode cannot be changed", () => {
   const change = { player: makePlayer(), allowed: true };
   hooks["ironman:change-mode"](change);
   assert.equal(change.allowed, false);
+});
+
+test("running never drains a Grid Master character's energy; a main character's drains", () => {
+  assert.deepEqual([hooks.drain(makePlayer(), 2), hooks.drain(makePlayer("main"), 2)], [0, 2]);
 });

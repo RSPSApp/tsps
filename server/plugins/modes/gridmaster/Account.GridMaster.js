@@ -64,7 +64,13 @@ function experienceRate(event) {
   event.multiplier *= Grid.xpMultiplier(event.player);
 }
 
+/** Run energy is never drained (the Wiki; the leagues' first relic tier does the same). */
+function runEnergyDrain(entity, amount) {
+  return entity?.isPlayer?.() && Common.isPlaying(entity) ? 0 : amount;
+}
+
 module.exports = function attach(api) {
+  api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onPlayerLogin(login);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
   api.onCanGainExperience(experienceRate);

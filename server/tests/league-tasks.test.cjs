@@ -646,6 +646,10 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  for (const [id, place] of [["pray-at-the-southern-chaos-temple", "southern-chaos-temple"], ["pray-at-the-western-chaos-temple", "western-chaos-temple"]]) {
+    assert.deepEqual(overlay["4"][id], { kind: "deed", event: "altars:prayed-at", place, count: 1 });
+    assert.ok(catalog.places[place].rects.length, place);
+  }
   assert.deepEqual(overlay["4"]["have-zahur-make-1-000-unfinished-potions"], { kind: "deed", event: "zahur:unfinished-made", sum: "amount", count: 1000 });
   assert.deepEqual(overlay["4"]["cast-full-sinister-offering"], { kind: "deed", event: "arceuus:offering-cast", where: { spell: "sinister" }, atLeast: { offered: 3 }, count: 1 });
   // Rsprox: Beginner log rec 1862 t8068; the Frozen Door and the Hard Mode raid have no award line (Wiki).

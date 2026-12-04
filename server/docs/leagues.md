@@ -2877,3 +2877,5 @@ music but does not draw a music polygon for this copy. The session owns unlockin
 so relog/return work and manual music modes remain respected. The generated Modern and Classic
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
+
+- **Leagues IV batch S**: Kill 6 cows in 10 seconds (`kill` window, 16 ticks); The Frozen Door (`quest`); the Natural History Quiz on `museum:natural-history-quiz` { player, varbit } (a finished case, once; also types 2 and 5).

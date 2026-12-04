@@ -209,6 +209,8 @@ test("Orlando's \"Sure thing.\" starts the quiz", () => {
 
 test("questions, answers and progress follow the capture", () => {
   const world = makeWorld();
+  const finished = [];
+  world.api.onCustomEvent("museum:natural-history-quiz", (event) => finished.push(event.varbit));
   const player = makePlayer({ [STATE]: { agreed: true } });
   const lizard = QUIZ.cases.find((entry) => entry.plaque === "vm_plaque_lizard");
   const varbit = CacheDefinitions.getVarbitId(lizard.varbit);
@@ -239,6 +241,7 @@ test("questions, answers and progress follow the capture", () => {
   assert.equal(player.varbit(varbit), 3);
   assert.equal(player.attrs.get(KUDOS), 2);
   assert.deepEqual(player.sounds, [3648, 3648, 3648, 3653]);
+  assert.deepEqual(finished, [lizard.varbit], "a finished case tells Leagues (once, with its varbit)");
   // Spam, as rsprox 227/01723.txt:300257.
   assert.ok(player.spam.includes("You have earned Kudos with the Museum!"));
   assert.ok(!player.messages.includes("You have earned Kudos with the Museum!"));

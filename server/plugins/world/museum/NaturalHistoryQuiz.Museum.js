@@ -213,6 +213,7 @@ function answer(player, choice) {
   }
   // The museum's award sends the Kudos message and sound 3653, as for every Kudos.
   api.emitCustomEvent(AWARD_KUDOS_EVENT, { player, amount: KUDOS_PER_CASE, source: `natural-history:${entry.varbit}` });
+  api.emitCustomEvent("museum:natural-history-quiz", { player, varbit: entry.varbit });
   orlandoSays(player, VARIANT.CASE_DONE, () => sender.sendInterfaceRemoval());
   return true;
 }

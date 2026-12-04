@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { Model } from "../rs/model/Model";
 import { Scene } from "../rs/scene/Scene";
+import { EntityType, calculateEntityTag } from "../rs/scene/entity/EntityTag";
 
 (globalThis as any).self = globalThis;
 const { SceneBuffer } = require("../render/buffer/SceneBuffer");
-const { createSceneModel } = require("../render/loc/SceneLocs");
+const { createSceneModel, getSceneLocs } = require("../render/loc/SceneLocs");
 const scene = new Scene(4, 8, 8);
 
 // A roof viewed from below must have an occluding underside without extra vertices.
@@ -35,5 +36,22 @@ const animatedRoofBuffer = new SceneBuffer({} as any, new Map(), 16);
 assert.equal(animatedRoofBuffer.addModelAnimFrame(roof, false, undefined, true)[1], 12);
 assert.equal(animatedRoofBuffer.addModelAnimFrame(roof, false)[1], 6);
 assert.equal(roof.faceCount, 2, "Shared cache models must remain unchanged");
+
+// The metadata uses the native plane cutoff and the source footprint, even
+// when a loc's centre differs from its anchor or its roof is on the base plane.
+scene.newLoc(0, 1, 1, 0, 3, 2, roof, 0, calculateEntityTag(1, 1, EntityType.LOC, true, 1), 12);
+scene.newWall(2, 4, 1, 0, roof, undefined, calculateEntityTag(4, 1, EntityType.LOC, true, 2), 0);
+const stock = getSceneLocs(locLoader, scene, 0, 3, 8, 0);
+assert.equal(stock.roofLocPlanes, undefined, "stock scene builds omit cutaway metadata");
+assert.ok(stock.locs.every((model: any) => !model.roofTile));
+const geometry = getSceneLocs(locLoader, scene, 0, 3, 8, 0, undefined, true);
+const sourceRoof = geometry.locs.find((model: any) => model.interactId === 1);
+assert.deepEqual(sourceRoof.roofTile, [1, 1]);
+assert.equal(sourceRoof.sceneX >> 7, 2);
+assert.equal(sourceRoof.planeCullLevel, 1);
+for (let y = 1; y <= 2; y++) for (let x = 1; x <= 3; x++) {
+    assert.equal(geometry.roofLocPlanes[y * 8 + x] & 0xf, 2, "roof occupancy includes every covered tile");
+}
+assert.equal(geometry.roofLocPlanes[1 * 8 + 4], 4 << 4, "upper walls are attachments at their native draw plane");
 
 console.log("Roof underside checks passed: reverse-facing indices, shared vertices, unchanged ordinary scenery and animation frames");

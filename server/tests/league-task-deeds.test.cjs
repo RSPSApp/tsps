@@ -3831,6 +3831,12 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+  assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
+});
+
 test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {
   const f = pactsCharacter(t);
   require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Duke Sucellus Sleeper");
@@ -3996,6 +4002,7 @@ test("statues of Ates (the pendant's activation) and Prifddinas bells count dist
   assert.equal(f.player.getInventory().getAmount(29897), 0);
   assert.equal(varbits.get(11178), 1);
   assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
+  assert.ok(done(f, "activate-the-statue-of-ates"), "the Aldarin statue is the quest's own");
   const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
     location: new core.Location(x, 3000, 0), x, y: 3000, z: 0,
     object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });
@@ -4392,6 +4399,15 @@ test("wyrm bones buried by the Colossal Wyrm Remains", (t) => {
   const f = pactsCharacter(t, [1640, 2915, 0], [21]);
   PM.emitCustomEvent("prayer:buried", { player: f.player, itemId: item("Wyrm bones") });
   assert.ok(done(f, "bury-some-wyrm-bones-near-a-wyrm-skeleton"), `${f.messages}`);
+});
+
+test("the League-only TzHaar-Ket-Rak challenge counts in leagues IV, V and VI", (t) => {
+  for (const [type, id] of [[4, "complete-tzhaar-ket-raks-special-challenge"], [5, "complete-tzhaar-ket-rak-s-special-challenge"]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    PM.emitCustomEvent("tzhaar-ket-rak:challenge-completed", { player: f.player, number: 8 });
+    assert.ok(done(f, id), `league ${type}`);
+  }
 });
 
 test("Galvek's Pool of Dreams rematch keeps all items through a real player death", (t) => {

@@ -1,4 +1,7 @@
 import { Region } from '../../../collision/Region';
+import type { Entity } from '../../../entity/Entity';
+import { Mobile } from '../../../entity/impl/Mobile';
+import type { Player } from '../../../entity/impl/player/Player';
 import { RegionManager } from '../../../collision/RegionManager';
 import { getWorldMapRegion } from '../../../collision/TemplateRegionData';
 import { GameObject } from '../../../entity/impl/object/GameObject';
@@ -17,6 +20,23 @@ export abstract class PhasedMapArea extends PrivateArea {
 
     constructor() {
         super([0, 1, 2, 3].map(plane => new Boundary(0, 16383, 0, 16383, plane)));
+    }
+
+    public override allowsAreaEntry(_entity: Entity): boolean {
+        return !this.isDestroyed();
+    }
+
+    public override allowsAreaExit(entity: Entity): boolean {
+        // Even a disconnected player can remain registered while combat logout is pending.
+        return !(entity instanceof Mobile && entity.isPlayer() && entity.isRegistered());
+    }
+
+    public override leave(character: Mobile, logout: boolean): void {
+        if (character.getArea() === this && !this.allowsAreaExit(character)) {
+            this.destroy();
+            return;
+        }
+        super.leave(character, logout);
     }
 
     public override isolatesWorldInteractions(): boolean {
@@ -76,10 +96,22 @@ export abstract class PhasedMapArea extends PrivateArea {
     }
 
     public override destroy(): void {
-        super.destroy();
-        this.regions.clear();
-        this.readyRegions.clear();
-        this.locs.clear();
+        if (this.isDestroyed()) return;
+        const players = new Set<Player>(this.getPlayers());
+        for (const entity of this.entities) {
+            if (entity instanceof Mobile && entity.isPlayer()) players.add(entity.getAsPlayer());
+        }
+        try {
+            super.destroy();
+            this.regions.clear();
+            this.readyRegions.clear();
+            this.locs.clear();
+        } finally {
+            // Keep the phase identity until World removes the player and calls leave on logout.
+            for (const player of players) {
+                if (player.getArea() === this && player.isRegistered()) player.requestLogout();
+            }
+        }
     }
 
     private region(id: number): Region {

@@ -27,6 +27,18 @@ test('quest playtests enter the real game through a transient login without load
         const {connectHeadlessClient}=await import('../src/main/typescript/elvarg/net/NetworkBuilder');
         const connected=await connectHeadlessClient(session.credentials.username,session.credentials.password);assert.ok(connected.player,connected.error);player=connected.player;
         assert.equal(player.getAttribute('bot-skip-persistence'),true);assert.equal(player.getPrivateArea().getName(),'Quest playtest');assert.deepEqual(loaded,[]);assert.equal(welcomeShown.includes(player),false,'temporary players bypass the queued welcome screen');
+        const room = player.getPrivateArea();
+        assert.equal(room.hasMember(player), true);
+        assert.equal(player.canSetArea(room), true);
+        assert.equal(player.canSetArea(null), false);
+        const destination = new core.Area();
+        assert.equal(player.canSetArea(destination), false);
+        destination.enter(player);
+        assert.equal(destination.hasMember(player), false);
+        assert.equal(room.hasMember(player), true);
+        player.setArea(destination);
+        assert.equal(player.getPrivateArea(), room);
+        const {AreaManager}=await import('../src/main/typescript/elvarg/game/model/areas/AreaManager');
         const snapshot=await bridge.operation({operation:'snapshot',id:session.id});assert.equal(snapshot.isolated,true);assert.equal(snapshot.connected,true);assert.equal(snapshot.stage,'not-started');assert.equal(snapshot.entities.length,2);const npcRecord=snapshot.entities.find(e=>e.npcIndex!==undefined),privateNpc=core.World.getNpcs().get(npcRecord.npcIndex);assert.equal(privateNpc.getDefinition().getName(),'Private courier');const chest=snapshot.entities.find(e=>e.objectId!==undefined);assert.equal(core.ObjectDefinition.forId(chest.objectId).getName(),'Private chest');assert.equal(core.CacheDefinitions.getCustomDefinitionDatasets().some(d=>d.rows?.some(r=>r.id===chest.objectId)),false,'temporary definitions stay out of public login datasets');bridge.dispatch('onObjectInteraction',{player,objectId:chest.objectId,object:{__questEditorProject:quest.id,__questEditorEntity:object.id},option:'Search',handled:false});await new Promise(r=>setTimeout(r,0));const awarded=await bridge.operation({operation:'snapshot',id:session.id});assert.equal(awarded.inventory.find(i=>i.name==='Private parcel')?.amount,1);
         const talk={player,npc:privateNpc,npcId:privateNpc.getId(),clickType:1,definition:privateNpc.getDefinition(),handled:false};bridge.dispatch('onNpcInteraction',talk);await new Promise(r=>setTimeout(r,0));assert.equal(player.getDialogueManager().isActive(),true);bridge.dispatch('custom:interface:close',{player});player.getPacketSender().sendInterfaceRemoval();await new Promise(r=>setTimeout(r,0));bridge.dispatch('onNpcInteraction',{...talk,handled:false});await new Promise(r=>setTimeout(r,0));player.getDialogueManager().advance();await new Promise(r=>setTimeout(r,0));assert.equal(player.getDialogueManager().isActive(),false,'a finished authoring conversation releases the native chatbox so completion scrolls can open');assert.equal((await bridge.operation({operation:'snapshot',id:session.id})).stage,'start','closing a conversation leaves its once-event retryable');
         const started=await bridge.operation({operation:'stage',id:session.id,stage:'start'});assert.equal(started.stage,'start');
@@ -42,11 +54,22 @@ test('quest playtests enter the real game through a transient login without load
         assert.equal(new Set(definitions.values()).size,3,'added cast members receive unused temporary IDs');
         const moved=await bridge.operation({operation:'teleport',id:session.id,location:{...quest.start,x:quest.start.x+6}});
         assert.deepEqual(moved.position,{...quest.start,x:quest.start.x+6});
+        AreaManager.process(player);
+        assert.equal(player.getPrivateArea(), room);
+        assert.equal(room.hasMember(player), true);
         await assert.rejects(()=>bridge.operation({operation:'stage',id:session.id,projectId:quest.id,revision:firstRevision,stage:'start'}),{code:'PLAYTEST_REVISION_CONFLICT'});
         const bad=await connectHeadlessClient(session.credentials.username,session.credentials.password);assert.equal(bad.player,undefined,'a temporary ticket is one-use');assert.deepEqual(loaded,[],'reused tickets never fall through into account creation');
         await bridge.operation({operation:'stop',id:session.id});assert.equal(player.getAttribute('bot-skip-persistence'),true,'the no-save guard survives cleanup');
         assert.equal(Q.getRegisteredQuests().some(q=>q.key===`editor-${quest.id}`),false,'test quests do not enter the published quest registry');
-        core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);player=undefined;
+        assert.equal(room.isDestroyed(), true);
+        assert.equal(player.getPrivateArea(), room, 'the closing player retains its phase until deregistration');
+        assert.equal(core.World.isPlayerSessionConnected(player), false);
+        assert.equal(core.World.getRemovePlayerQueue().includes(player), true);
+        core.World.getPlayers().remove(player);
+        core.TaskManager.cancelTasks(player);
+        assert.equal(player.getPrivateArea(), null);
+        assert.equal(room.hasMember(player), false);
+        player = undefined;
         // Real dialogue, cinematic cleanup, native production and route choices share the authored graph.
         const {initializeQuestWorkflow,setQuestGiver,addQuestStep,addQuestObjective,connectQuestSteps,stepOutputs}=await import('../../tools/content-builders/shared/quest-builder.mjs');
         const graph=newQuest('native-node-quest');initializeQuestWorkflow(graph,{fresh:true});const giver=newEntity('npc',{id:core.NpcIdentifiers.LUMBRIDGE_GUIDE,name:'Lumbridge Guide'},graph.start);giver.source='existing';graph.entities.push(giver);setQuestGiver(graph,giver.id).nodes[0].text='Will you help the village?';
@@ -82,7 +105,14 @@ test('quest playtests enter the real game through a transient login without load
         await bridge.operation({operation:'cutscene',id:nodeSession.id,cutsceneId:reading.id});await settle();assert.equal(player.getDialogueManager().isActive(),false,'timed narration has no interactive dialogue owner');assert.ok(player.getPacketSender().getChatboxGroupId()>0,'timed narration opens a real native chatbox');assert.ok(heldControls.some(row=>row[3]===0&&heldStrings.some(text=>text[0]===''&&text[1]===row[0])),'timed chatboxes blank and disable their native Continue control');sender.sendInterfaceFlagsRange=sendFlags;sender.sendString=sendString;
         await tick();await tick();assert.equal(player.getDialogueManager().isActive(),true);for(let n=0;n<25;n++)await tick();assert.equal(player.getMovementQueue().isMovementBlocked(),true,'reading does not exhaust the native scene');player.getDialogueManager().advance();await settle();for(let n=0;n<15;n++)await tick();assert.equal(player.getDialogueManager().isActive(),true,'the second line waits for its own Continue');player.getDialogueManager().advance();await settle();assert.equal(MultiChatboxPrompt.getPending(player).options[0],'Ready.');for(let n=0;n<15;n++)await tick();assert.equal(player.getMovementQueue().isMovementBlocked(),true);MultiChatboxPrompt.handleInterfaceActionClick({player,buttonId:MultiChatboxPrompt.OPTIONS_WIDGET_ID,slot:1} as any);await settle();
         await tick();assert.equal(player.getPacketSender().getChatboxGroupId(),-1,'the timed line two ticks later does not appear immediately after a long read');await tick();assert.ok(player.getPacketSender().getChatboxGroupId()>0,'the timed line opens at its authored scene tick');assert.equal(player.getDialogueManager().isActive(),false);for(let n=0;n<6;n++)await tick();assert.equal(player.getPacketSender().getChatboxGroupId(),-1);assert.equal(player.getMovementQueue().isMovementBlocked(),false);
-        await bridge.operation({operation:'stop',id:nodeSession.id});
+        const nodeArea = player.getPrivateArea();
+        assert.equal(nodeArea.hasMember(player), true, 'scripted cutscenes retain phase ownership');
+        nodeArea.leave(player, false);
+        assert.equal(nodeArea.isDestroyed(), true);
+        assert.equal(player.getPrivateArea(), nodeArea);
+        assert.equal(core.World.isPlayerSessionConnected(player), false);
+        assert.equal(core.World.getRemovePlayerQueue().includes(player), true);
+        await assert.rejects(() => bridge.operation({operation:'snapshot',id:nodeSession.id}), /playtest has ended/);
 
     }finally{GameConstants.PLAYER_PERSISTENCE=persistence;bridge.stop();if(player){core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);}}
 });

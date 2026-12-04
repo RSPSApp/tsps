@@ -34,15 +34,18 @@ export abstract class PrivateArea extends Area {
     }
 
     remove(entity: Entity) {
+        if (entity.getArea() === this && entity.canSetArea?.(null) === false) return;
         this.detach(entity);
-        entity.setArea(null);
+        if (entity.getArea() === this) entity.setArea(null);
     }
 
     detach(entity: Entity) {
+        if (entity.getArea() === this && entity.canSetArea?.(null) === false) return;
         this.entities = this.entities.filter((e) => e !== entity);
     }
 
     add(entity: Entity) {
+        if (entity.canSetArea?.(this) === false) return;
         const entered = !this.entities.includes(entity);
         if (entered) {
             this.entities.push(entity);

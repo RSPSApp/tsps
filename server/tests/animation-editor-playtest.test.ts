@@ -40,6 +40,23 @@ test('animation playtests use one-use private clients and keep temporary rows ou
         assert.equal(ItemOnGroundManager.canInteract(publicPlayer,drop),false);
 
         const doorTile=new Location(3207,3217,0),room=player.getPrivateArea();
+        assert.equal(room.hasMember(player), true);
+        assert.equal(player.canSetArea(room), true);
+        assert.equal(player.canSetArea(null), false);
+        const destination = new PrivateArea();
+        assert.equal(player.canSetArea(destination), false);
+        destination.add(player);
+        assert.deepEqual(destination.entities, []);
+        assert.equal(room.hasMember(player), true);
+        room.detach(player);
+        room.remove(player);
+        assert.ok(room.entities.includes(player));
+        assert.equal(player.getPrivateArea(), room);
+        const {AreaManager}=await import('../src/main/typescript/elvarg/game/model/areas/AreaManager');
+        player.moveTo(new Location(3221,3218,0));
+        AreaManager.process(player);
+        assert.equal(player.getPrivateArea(), room);
+        assert.equal(room.hasMember(player), true);
         const publicDoor=MapObjects.get(12348,doorTile,null);
         const playtestDoor=MapObjects.get(12348,doorTile,room);
         assert.ok(publicDoor);
@@ -58,11 +75,18 @@ test('animation playtests use one-use private clients and keep temporary rows ou
         bridge.operation({operation:'pause',id:session.id});assert.equal(player.getAnimation().getId(),65535);bridge.operation({operation:'resume',id:session.id});assert.equal(player.getAnimation().getId(),session.sequenceId);
         const reused=await connectHeadlessClient(session.credentials.username,session.credentials.password);assert.equal(reused.player,undefined);assert.deepEqual(touched,[]);
         bridge.operation({operation:'stop',id:session.id});assert.ok(!core.CacheDefinitions.getAuthoredAnimations(true).some(r=>r.id===session.sequenceId));assert.equal(player.getAttribute('bot-skip-persistence'),true);
+        assert.equal(room.isDestroyed(), true);
+        assert.equal(player.getPrivateArea(), room, 'the closed client remains phase-owned until removal');
+        assert.equal(World.isPlayerSessionConnected(player), false);
+        assert.equal(World.getRemovePlayerQueue().includes(player), true);
         assert.ok(drop.isPendingRemoval());
         ItemOnGroundManager.process();
         assert.ok(!World.getItems().includes(drop),'closing the phase removes its floor items');
         assert.ok(!World.getObjects().includes(playtestDoor),'closing the phase removes its registered locs');
         ObjectManager.register(playtestDoor,true);
         assert.ok(!World.getObjects().includes(playtestDoor),'a late respawn cannot restore scenery in a closed phase');
+        World.getPlayers().remove(player);
+        assert.equal(player.getPrivateArea(), null);
+        assert.equal(room.hasMember(player), false);
     }finally{publicTicket?.close();if(publicNpc)core.World.getNpcs().remove(publicNpc);GameConstants.PLAYER_PERSISTENCE=persistence;bridge.stop();if(player){core.World.getPlayers().remove(player);core.TaskManager.cancelTasks(player);}}
 });

@@ -46,8 +46,11 @@ export const TransientClients = {
       username,
       password,
       close() {
-        release(ticket);
-        ticket.player?.getSession().logout();
+        try {
+          release(ticket);
+        } finally {
+          ticket.player?.requestLogout();
+        }
       },
     };
   },

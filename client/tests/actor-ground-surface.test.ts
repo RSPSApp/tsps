@@ -102,10 +102,11 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
     const squash = (source: string) => source.replace(/\s+/g, " ");
     const glsl = squash(fs.readFileSync(path.join(__dirname, "../render/shaders/includes/height-map.glsl"), "utf8"));
     assert.ok(glsl.includes("ivec3(u_sceneBorderSize + x, u_sceneBorderSize + z, plane + 4u)"));
-    assert.ok(glsl.includes("if (getTileSurface(tile.x, tile.y, plane) == 1) { return offset.x + offset.y <= 1.0 "
-        + "? hSW + (hSE - hSW) * offset.x + (hNW - hSW) * offset.y "
-        + ": hNE + (hNW - hNE) * (1.0 - offset.x) + (hSE - hNE) * (1.0 - offset.y); }"));
-    assert.ok(glsl.includes("return mix(mix(hSW, hSE, offset.x), mix(hNW, hNE, offset.x), offset.y);"));
+    assert.ok(glsl.includes("if (surface == 1) { return offset.x + offset.y <= 1.0 "
+        + "? h.x + (h.y - h.x) * offset.x + (h.z - h.x) * offset.y "
+        + ": h.w + (h.z - h.w) * (1.0 - offset.x) + (h.y - h.w) * (1.0 - offset.y); }"));
+    assert.ok(glsl.includes("return mix(mix(h.x, h.y, offset.x), mix(h.z, h.w, offset.x), offset.y);"));
+    assert.ok(glsl.includes("return actorTileHeight(getTileCornerHeights(tile, plane), getTileSurface(tile.x, tile.y, plane), fract(tilePos));"));
     for (const alpha of [false, true]) {
         const kind = alpha ? "alpha" : "opaque";
         let code = "";
@@ -114,9 +115,10 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
         } as GPUDevice, { alpha });
         const wgsl = squash(code);
         assert.ok(wgsl.includes("i32(plane) + 4,"), kind);
-        assert.ok(wgsl.includes("if (getTileSurface(tile.x, tile.y, plane) == 1) { if (offset.x + offset.y <= 1.0) { "
-            + "return hSW + (hSE - hSW) * offset.x + (hNW - hSW) * offset.y; } "
-            + "return hNE + (hNW - hNE) * (1.0 - offset.x) + (hSE - hNE) * (1.0 - offset.y); }"), kind);
+        assert.ok(wgsl.includes("if (surface == 1) { if (offset.x + offset.y <= 1.0) { "
+            + "return h.x + (h.y - h.x) * offset.x + (h.z - h.x) * offset.y; } "
+            + "return h.w + (h.z - h.w) * (1.0 - offset.x) + (h.y - h.w) * (1.0 - offset.y); }"), kind);
+        assert.ok(wgsl.includes("return actorTileHeight(getTileCornerHeights(tile, plane), getTileSurface(tile.x, tile.y, plane), fract(tilePos));"), kind);
     }
 }
 

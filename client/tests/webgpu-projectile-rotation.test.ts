@@ -102,7 +102,10 @@ test("nonflat projectile compensation cancels the same native actor floor in bot
         [kind, code.indexOf(`fn ${actorVertexEntry(kind as any, false)}(`)] as const);
     for (const [kind, start] of entries) {
         const next = entries.map(([, index]) => index).filter((index) => index > start).sort((a, b) => a - b)[0] ?? code.length;
-        assert.match(code.slice(start, next), /localPos.y -= getActorHeightInterp\(info.tilePos, info.plane\)/,
+        // A projectile has no footprint; the others take the one packed with their actor data
+        // (0 for a graphic on the ground: the ground under its centre, as its CPU placement).
+        const footprint = kind === "projectile" ? "0.0" : "info.footprintHalf";
+        assert.ok(code.slice(start, next).includes(`localPos.y -= getActorFootprintHeight(info.tilePos, info.plane, ${footprint})`),
             `${kind} uses the same floor as its CPU placement and WebGL shader`);
     }
 });

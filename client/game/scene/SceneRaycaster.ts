@@ -15,6 +15,7 @@ import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
+import { npcFootprint, playerFootprint } from "./ActorFootprint";
 import { interpolateActorHeight, interpolateTerrainHeight, sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "./BridgeHeightSampler";
 import {
     BridgePlaneStrategy,
@@ -192,6 +193,24 @@ export class SceneRaycaster {
             return undefined;
         }
         return { x: localX | 0, y: localY | 0 };
+    }
+
+    /** Where an actor stands: the highest ground under its footprint (see ActorFootprint). */
+    private sampleStandingHeightAt(worldX: number, worldZ: number, basePlane: number, footprint: number): number {
+        let height = this.sampleHeightAt(worldX, worldZ, basePlane, true);
+        const half = (footprint / 2) | 0;
+        if (half <= 0) return height;
+        const fineX = Math.round(worldX * 128), fineZ = Math.round(worldZ * 128);
+        // Heights are negative-up: the highest ground is the smallest.
+        const take = (x: number, z: number) => { height = Math.min(height, this.sampleHeightAt(x, z, basePlane, true)); };
+        take((fineX - half) / 128, (fineZ - half) / 128);
+        take((fineX - half) / 128, (fineZ + half) / 128);
+        take((fineX + half) / 128, (fineZ - half) / 128);
+        take((fineX + half) / 128, (fineZ + half) / 128);
+        for (let tileX = ((fineX - half) >> 7) + 1; tileX <= (fineX + half) >> 7; tileX++) {
+            for (let tileZ = ((fineZ - half) >> 7) + 1; tileZ <= (fineZ + half) >> 7; tileZ++) take(tileX, tileZ);
+        }
+        return height;
     }
 
     private sampleHeightAt(worldX: number, worldZ: number, basePlane: number, actor = false): number {
@@ -774,7 +793,8 @@ export class SceneRaycaster {
                 // Retry after streamed definitions become available.
                 continue;
             }
-            const groundY = this.sampleHeightAt(worldX, worldZ, npcPlane | 0, true);
+            const groundY = this.sampleStandingHeightAt(worldX, worldZ, npcPlane | 0,
+                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             // ponytail: coarse cull before posing the model; assumes no animation reaches
             // further than the model's height past its footprint or above 1.5x its height.
             const reach = size * 0.5 + heightTiles;
@@ -894,7 +914,8 @@ export class SceneRaycaster {
             const deckY = npcEcs.getWorldY(ecsId) | 0;
             const projected = this.deckToWorldProvider?.(worldViewId, deckX, deckY);
             if (!projected) return;
-            const groundY = this.sampleHeightAt(deckX / 128.0, deckY / 128.0, npcPlane, true);
+            const groundY = this.sampleStandingHeightAt(deckX / 128.0, deckY / 128.0, npcPlane,
+                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             const worldX = projected.x / 128.0;
             const worldZ = projected.y / 128.0;
             const size = Math.max(1, npcEcs.getSize(ecsId) | 0);
@@ -966,7 +987,7 @@ export class SceneRaycaster {
                 const interactId = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
                 const playerPlane = pe.getLevel(pid) | 0;
                 // The deck scene gives the height; the box goes where the deck is drawn.
-                const groundY = this.sampleHeightAt(px / 128.0, py / 128.0, playerPlane | 0, true);
+                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid));
                 let worldX = px / 128.0;
                 let worldZ = py / 128.0;
                 const worldViewId = pe.getWorldViewId(pid) | 0;

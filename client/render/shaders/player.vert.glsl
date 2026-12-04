@@ -76,6 +76,7 @@ struct PlayerInfo {
     uint plane;
     uint rotation;
     vec4 hslOverride; // per-actor HSL override (hue, sat, lum, amount)
+    float footprintHalf; // half its footprint, in units (0: the ground under its centre)
 };
 
 ivec2 getDataTexCoordFromIndex(int index) {
@@ -94,6 +95,7 @@ PlayerInfo decodePlayerInfo(int offset) {
 
     PlayerInfo info;
     info.elevation = decodeSignedU16(data1.a);
+    info.footprintHalf = float(data1.b >> 8);
 
     info.tilePos = vec2(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
@@ -147,7 +149,7 @@ void main() {
 
     vec4 localPos = vec4(vertex.pos, 1.0) * rotationY(float(playerInfo.rotation) * RS_TO_RADIANS) + vec4(playerInfo.tilePos.x, 0, playerInfo.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(playerInfo.tilePos, playerInfo.plane);
+    localPos.y -= getActorFootprintHeight(playerInfo.tilePos, playerInfo.plane, playerInfo.footprintHalf);
     localPos.y += u_modelYOffset;
     localPos.y -= playerInfo.elevation;
     vec4 groundedPos = localPos;

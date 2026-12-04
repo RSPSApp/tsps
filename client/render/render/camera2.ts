@@ -134,7 +134,8 @@ import {
 } from "../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
-import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { playerFootprint } from "../../game/scene/ActorFootprint";
 import {
     BridgePlaneStrategy,
     resolveBridgePromotedPlane,
@@ -222,12 +223,13 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         host.playerPosUni[0] = playerX;
         host.playerPosUni[1] = playerZ;
         const basePlane = cameraTarget ? cameraTarget.level : pe.getLevel(playerEcsIndex) | 0;
-        const playerHeightSample = sampleActorHeightForWorldTile(
+        // The height the player is drawn at: the highest ground under its footprint.
+        const playerHeightSample = sampleActorStandingHeightForWorldTile(
             host.mapManager,
             playerX,
             playerZ,
             basePlane,
-            BridgePlaneStrategy.RENDER,
+            cameraTarget ? 0 : playerFootprint(pe, playerEcsIndex),
         );
         // Login must finish while a cutscene owns the camera, too.
         markMapDataLoaded(host, playerHeightSample.valid);

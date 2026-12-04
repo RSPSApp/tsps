@@ -61,6 +61,34 @@ export function sampleActorHeightForWorldTile<T extends MapSquare>(
     return sampleHeightForWorldTile(mapManager, worldX, worldY, basePlane, strategy, false, interpolateActorHeight);
 }
 
+/**
+ * Where an actor stands: the highest ground under its footprint (see ActorFootprint), as the
+ * actor shaders place it. `footprint` 0 is the ground under its centre.
+ */
+export function sampleActorStandingHeightForWorldTile<T extends MapSquare>(
+    mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number, footprint: number,
+    strategy: BridgePlaneStrategy = BridgePlaneStrategy.RENDER,
+): BridgeHeightSample {
+    const centre = sampleActorHeightForWorldTile(mapManager, worldX, worldY, basePlane, strategy);
+    const half = (footprint / 2) | 0;
+    if (!centre.valid || half <= 0) return centre;
+    const fineX = Math.round(worldX * 128), fineY = Math.round(worldY * 128);
+    // Heights are negative-up: the highest ground is the smallest.
+    let height = centre.height;
+    const take = (x: number, y: number) => {
+        const sample = sampleActorHeightForWorldTile(mapManager, x, y, basePlane, strategy);
+        if (sample.valid && sample.height < height) height = sample.height;
+    };
+    take((fineX - half) / 128, (fineY - half) / 128);
+    take((fineX - half) / 128, (fineY + half) / 128);
+    take((fineX + half) / 128, (fineY - half) / 128);
+    take((fineX + half) / 128, (fineY + half) / 128);
+    for (let tileX = ((fineX - half) >> 7) + 1; tileX <= (fineX + half) >> 7; tileX++) {
+        for (let tileY = ((fineY - half) >> 7) + 1; tileY <= (fineY + half) >> 7; tileY++) take(tileX, tileY);
+    }
+    return { plane: centre.plane, height, valid: true };
+}
+
 /** Scripted cameras keep getTileHeight's integer rounding; actor positions stay smooth. */
 export function sampleCameraHeightForWorldTile<T extends MapSquare>(
     mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number,

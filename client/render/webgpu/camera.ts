@@ -5,7 +5,8 @@ import { getClientCycleFloat } from "../../network/ServerConnection";
 import { easeFollowFocal } from "../FollowFocal";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
 import { ProjectionType } from "../../game/Camera";
-import { sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { playerFootprint } from "../../game/scene/ActorFootprint";
 import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import { LoadingRequirement } from "../../game/state/LoadingTracker";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
@@ -106,12 +107,13 @@ export function updateFollowCamera(
     renderer.playerPosUni[0] = playerX;
     renderer.playerPosUni[1] = playerZ;
     const basePlane = cameraTarget ? cameraTarget.level : playerEcs.getLevel(playerEcsIndex) | 0;
-    const playerHeightSample = sampleActorHeightForWorldTile(
+    // The height the player is drawn at: the highest ground under its footprint.
+    const playerHeightSample = sampleActorStandingHeightForWorldTile(
         renderer.mapManager,
         playerX,
         playerZ,
         basePlane,
-        BridgePlaneStrategy.RENDER,
+        cameraTarget ? 0 : playerFootprint(playerEcs, playerEcsIndex),
     );
     // Login must finish while a cutscene owns the camera, too.
     markMapDataLoaded(renderer, playerHeightSample.valid);

@@ -76,9 +76,10 @@ Fragments outside a point light's radius skip its lighting calculation, and matt
 materials skip specular calculations.
 
 Seasonal environments, foliage and selected ground materials use the upstream
-seasonal options. Ground blending interpolates dominant untextured tile materials
-and colors. Color-matched scenery looks up its authored anchor tile. Known
-vegetation receives wind and character displacement in the nearby scenery meshes.
+seasonal options. Ground blending shares material and color at matching terrain
+vertices, including shaped paths and map-square borders. Color-matched scenery
+looks up its authored anchor tile. Known vegetation receives wind and character
+displacement in the nearby scenery meshes.
 Authored baked shadows and water ripples can be hidden on both backends.
 Wind follows the active seasonal and quest-dependent environment. Regional water
 tint, ground fog, caustics, and underglow blend during ordinary area changes.

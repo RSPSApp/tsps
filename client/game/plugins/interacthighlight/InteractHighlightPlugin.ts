@@ -17,6 +17,7 @@ export class InteractHighlightPlugin extends Plugin {
         description: "Highlights hovered and interacted world objects.",
         tags: ["overlay"],
         configKey: "interacthighlightplugin",
+        enabledByDefault: false,
     };
 
     static config = InteractHighlightConfig;

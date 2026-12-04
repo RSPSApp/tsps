@@ -63,7 +63,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -170,7 +169,7 @@ import { DrawRange, NULL_DRAW_RANGE, newDrawRange } from "../../DrawRange";
 import { InteractType } from "../../InteractType";
 import { profiler } from "../../PerformanceProfiler";
 import { PlayerChatheadFactory } from "../../PlayerChatheadFactory";
-import { fogSettings, resolveFogRange, resolveMapLoadingPadding } from "../../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveMapLoadingPadding, smoothBandingEnabled } from "../../RenderDistancePolicy";
 import { WebGLMapSquare } from "../../WebGLMapSquare";
 import { WorldEntityAnimator } from "../../WorldEntityAnimator";
 import { SceneBuffer } from "../../buffer/SceneBuffer";
@@ -230,7 +229,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.healthBarOverlay.scale =
                         overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
                 }
-                if (host.clickCrossOverlay) host.clickCrossOverlay.scale = overlayScale;
                 if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
                 (host.canvas as any).__uiRenderScale = overlayScale;
                 host._overlaysScaleInitialized = true;
@@ -258,7 +256,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.healthBarOverlay.scale =
                         overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
                 }
-                if (host.clickCrossOverlay) host.clickCrossOverlay.scale = overlayScale;
                 if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
                 (host.canvas as any).__uiRenderScale = overlayScale;
             }
@@ -691,12 +688,15 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             .set(12, host.osrsClient.isNewTextureAnim as any)
             .set(13, host.frameFogHeight as any)
             .set(14, fogBaseHeight as any)
+            // Smooth terrain gives a tile's corners different hues, which only the RGB path can blend.
+            .set(15, (host.smoothTerrain || smoothBandingEnabled(host.osrsClient.clientPlugins) ? 1 : 0) as any)
             .update();
         profiler.endPhase();
 
         // CPU-side interactions with latest camera
         profiler.startPhase("interact");
         host.osrsClient.clientPlugins.updateInteractionPointer(camera);
+        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         const leftClickedNow = inputManager.leftClickX !== -1 && inputManager.leftClickY !== -1;
         const pickedNow = inputManager.pickX !== -1 && inputManager.pickY !== -1;
         const cycleChanged = (clientCycle | 0) !== (host.lastInteractionClientCycle | 0);
@@ -734,7 +734,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const playerDataTexture = npcDataTexture;
 
         profiler.startPhase("roof");
-        host.roofPlaneLimit = host.computeFrameRoofPlaneLimit();
         // The camera transform positions the scene within the full-window GL viewport;
         // scissoring also clips geometry that projects beyond the gameframe viewport.
         host.app.enable(PicoGL.SCISSOR_TEST).scissor(

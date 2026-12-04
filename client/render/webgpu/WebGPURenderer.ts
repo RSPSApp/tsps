@@ -35,8 +35,9 @@ import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
 import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
+import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
-import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../RenderDistancePolicy";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
 import { WorldResources } from "./WorldResources";
 import { WebGPUSkybox } from "./WebGPUSkybox";
 import { resolveHdResolutionScale, resolveSceneRenderSize } from "../SceneResolution";
@@ -55,6 +56,7 @@ import {
     type WorldEntityOverlay,
 } from "./worldEntity";
 import { environmentAt, environmentSkyColor, environmentViewPlane } from "../render/environment";
+import { skyColorTarget } from "../render/environment";
 import { getCanvasResolutionScale, syncCameraViewportUnitScale } from "../render/quality";
 import { getCameraViewportRect } from "../render/viewportRect";
 import { sceneryBuildOptions } from "../SceneryPolicy";
@@ -122,6 +124,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */
     private frameRoofPlaneLimit = 3;
+    readonly roofCutaway = new RoofCutaway<WebGPUMapSquare>();
     private frameScenery?: SceneryDrawContext;
     private depthTexture?: GPUTexture;
     private depthView?: GPUTextureView;
@@ -171,12 +174,15 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private pendingMapBuilds = 0;
     private mapLoadEpoch = 0;
     private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     private readonly sceneBuilds = new Map<AbortController, { current: () => boolean; mapId?: number }>();
 
     private skyColor = new Float32Array([0, 0, 0]);
     private skyColorOverride = false;
     private sceneHslOverride = new Float32Array([-1, -1, -1, 0]);
     private cameraPosUni = new Float32Array(2);
+    /** Minimum follow-camera pitch times 256 (../CameraPitchFloor). */
+    cameraTerrainPitchPressure = 0;
     readonly playerPosUni = new Float32Array(2);
 
     // Follow-camera state, same fields the WebGL renderer keeps for camera2.updateCameraFollow.
@@ -227,6 +233,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
         this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         this.interactionHost = new OverlayHost(this);
         this.editorOverlays = new EditorOverlays(this);
         this.mapManager.onMapRemoved = (mapX, mapY) => {
@@ -310,6 +317,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override invalidateAnimationCaches(): void {
         this.actors?.invalidateAnimations();
+    }
+
+    override invalidatePaletteCaches(): void {
+        this.ui?.invalidateDefinitionCaches();
     }
 
     private cancelMapGeometryLoads(): void {
@@ -477,7 +488,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 mapY,
                 maxLevel: Scene.MAX_LEVELS - 1,
                 loadNpcs: false,
-                smoothTerrain: true,
+                smoothTerrain: false,
                 ...this.osrsClient.clientPlugins.objectSettings(),
                 minimizeDrawCalls: true,
                 instance: { templateChunks, regionX: this.instanceRegionX, regionY: this.instanceRegionY },
@@ -516,7 +527,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             maxLevel: Math.max(0, Math.min(Scene.MAX_LEVELS - 1, Scene.MAX_LEVELS - 1)),
             loadNpcs: false,
             ...sceneryBuildOptions(this.osrsClient, mapX, mapY),
-            smoothTerrain: true,
+            smoothTerrain: false,
             ...this.osrsClient.clientPlugins.objectSettings(),
             minimizeDrawCalls: true,
             loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
@@ -688,6 +699,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 {
                     ...input,
                     hdMaterials: this.hdMapMaterials,
+                    roofCutawayGeometry: this.roofCutawayGeometry,
                     loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
                 },
                 controller.signal,
@@ -895,7 +907,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const playerX = this.playerPosUni[0];
         const playerZ = this.playerPosUni[1];
         // In an instance, the region its template chunk was copied from (environmentAt).
-        const target = environmentSkyColor(environmentAt(this, playerX, playerZ), this.osrsClient.clientPlugins.hdSettings?.());
+        const target = skyColorTarget(this, this.osrsClient.clientPlugins, playerX, playerZ);
         const blend = Math.min(1, SKY_BLEND_PER_FRAME * deltaFrames);
         for (let i = 0; i < 3; i++) {
             const delta = target[i] - this.skyColor[i];
@@ -964,6 +976,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         data[65] = this.osrsClient.isNewTextureAnim ? 1.0 : 0.0;
         data[66] = fogHeight;
         data[67] = fogBaseHeight;
+        data[68] = smoothBandingEnabled(this.osrsClient.clientPlugins) ? 1.0 : 0.0;
         this.world.flushSceneUniforms();
     }
 
@@ -980,8 +993,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
 
         const hdMaterials = this.osrsClient.clientPlugins.hdEnabled();
-        if (hdMaterials !== this.hdMapMaterials) {
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hdMaterials !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hdMaterials;
+            this.roofCutawayGeometry = roofCutawayGeometry;
             this.cancelMapGeometryLoads();
             this.clearMaps();
             if (this.instanceActive) this.scheduleInstanceLocRebuild();
@@ -1074,7 +1089,9 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // Same point the WebGL frame loop flushes queued client packets (render.ts login
         // early-out and in-game path).
         flushPackets();
+        this.osrsClient.clientPlugins.updateInteractionPointer(this.osrsClient.camera);
         this.frameRoofPlaneLimit = drawScene ? this.interactionHost.getRoofPlaneLimit() : 3;
+        if (!drawScene) this.roofCutaway.update(this.mapManager, undefined);
         const actorShadow = world.extensionActive && extension?.shaders.depth
             ? (drawScene ? extension.prepareActorVisibility?.(this) : undefined)
             : null;
@@ -1114,8 +1131,11 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const camera = this.osrsClient.camera;
         this.frameScenery = {
             tileX: this.playerPosUni[0], tileZ: this.playerPosUni[1],
+            // Slots 60 and 66 are the fog end and fog height. With fog off the end is negative,
+            // and scenery stops at the draw distance instead (as draw2.ts does on WebGL).
             distance: resolveTerrainCutoff(resolveWebGPURenderDistance(this), world.sceneData[60], world.sceneData[66]),
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
+            roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
                 environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
         };
@@ -1326,12 +1346,14 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         if (!world?.depthTextureBindGroup || !this.frameScenery) return;
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
-        const visibility = { ...this.frameScenery, shadow };
         const cycle = getClientCycle() | 0;
         const hd = this.osrsClient.clientPlugins.hdSettings();
         const [x, z] = this.playerPosUni;
-        const roof = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false
-            ? 3 : this.frameRoofPlaneLimit;
+        const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
+        const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;
+        const visibility = { ...this.frameScenery, shadow,
+            roofCutaway: showRoofShadows ? undefined : this.frameScenery.roofCutaway,
+        };
         const maps = hd?.conservativeShadowCulling ? this.mapManager.mapSquares.values() : this.mapManager.visibleMaps;
         for (const map of maps) {
             if (!this.mapManager.isRetainedSceneryMap(map.id) && map.canRender(this.stats.frameCount)) {
@@ -1551,6 +1573,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.mapsToLoad.clear();
         clearWorldEntities(this);
         this.followCamFocalInitialized = false;
+        this.cameraTerrainPitchPressure = 0;
         this.followCamFocalLastClientCycle = -1;
         this.followCamZoomTarget = 1;
         this.followCamZoom = 1;

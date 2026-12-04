@@ -8,10 +8,11 @@ const {PlayerSession} = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
 const Catching = require('../plugins/skills/hunter/Catching.Hunter');
 const core = PluginManager.getCoreApi(), I = core.ItemIdentifiers;
+const implings=[];
 before(async()=>{
   await core.CachePipeline.initialize(path.resolve(__dirname,'..'));
   C.H.core=core;C.H.data=require('../plugins/skills/hunter/Data.Hunter').build(core);
-  C.H.api={emitCustomEvent(name,payload){if(name==='hunter:barehand-caught')barehanded.push(payload);}};
+  C.H.api={emitCustomEvent(name,payload){if(name==='hunter:barehand-caught')barehanded.push(payload);if(name==='hunter:impling-caught')implings.push(payload);}};
 });
 function fixture(t,net=I.BUTTERFLY_NET,jar=false){
   const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
@@ -128,3 +129,16 @@ test('a ruby harvest boost adds to drained Attack, up to base + boost, like a po
     assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.ATTACK),after,'Attack '+before);
   }
 });
+
+// Leagues' "Catch a Lucky Impling bare-handed": the caught event says which impling and whether a net was used.
+for(const [net,expected] of [[null,true],[I.BUTTERFLY_NET,false]]){
+  test('a lucky impling caught '+(expected?'bare-handed':'with a net')+' says so',t=>{
+    const f=fixture(t,net);implings.length=0;if(net)f.p.getInventory().adds(I.IMPLING_JAR,1);
+    f.p.getSkillManager().setMaxLevel(core.Skill.HUNTER,99).setCurrentLevels(core.Skill.HUNTER,99);
+    const lucky=core.NPC.create(core.NpcIdentifiers.LUCKY_IMPLING,f.p.getLocation().clone());
+    lucky.setRegistered(true);lucky.setNeedsPlacement(false);f.p.setMobileInteraction(lucky);
+    t.after(()=>lucky.setRegistered(false));
+    f.hit();Catching.catchNpc({player:f.p,npc:lucky,npcId:lucky.getId()});ticks(6);
+    assert.deepEqual(implings.map(e=>[e.key,e.barehanded]),[['LUCKY',expected]],f.messages.join('|'));
+  });
+}

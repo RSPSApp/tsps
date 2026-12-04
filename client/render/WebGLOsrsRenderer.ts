@@ -56,7 +56,6 @@ import { Model } from "../rs/model/Model";
 import { ModelData } from "../rs/model/ModelData";
 import { Scene } from "../rs/scene/Scene";
 import { getUiScale } from "../ui/UiScale";
-import { ClickCrossOverlay } from "../ui/devoverlay/ClickCrossOverlay";
 import { SkyboxRenderer } from "./SkyboxRenderer";
 import { GroundItemOverlay } from "../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../ui/devoverlay/HealthBarOverlay";
@@ -172,6 +171,7 @@ import { resolveFogRange } from "./RenderDistancePolicy";
 import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
+import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
 import { WorldEntityAnimator } from "./WorldEntityAnimator";
 import { SceneBuffer } from "./buffer/SceneBuffer";
 import { getModelFaces, isModelFaceTransparent } from "./buffer/SceneBuffer";
@@ -202,7 +202,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
-import { RENDER_CONSTANTS, TextureFilterMode, HD_SKY_COLOR_VEC4, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
+import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
     BrowserQualityProfile,
     BrowserQualityProfileKey,
@@ -232,6 +232,7 @@ export type {
 export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public definitionContentEpoch = 0;
     private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     type: OsrsRendererType = WEBGL;
 
     dataLoader = new SdMapDataLoader();
@@ -389,6 +390,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     hoverLineProgram?: Program;
 
     public roofPlaneLimit?: number;
+    readonly roofCutaway = new RoofCutaway<WebGLMapSquare>();
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
@@ -532,7 +534,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     };
     public hitsplatOverlay?: HitsplatOverlay;
     public healthBarOverlay?: HealthBarOverlay;
-    public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
 
     /** Draws the server-scripted skybox before the world. */
@@ -600,14 +601,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // Settings
     maxLevel: number = Scene.MAX_LEVELS - 1;
 
-    // Clear color + fog tint. Starts as 117HD's blue sky (#B9D6FF); updateSkyColor follows the
-    // area's environment each frame (render/environment.ts).
-    skyColor: vec4 = vec4.fromValues(
-        HD_SKY_COLOR_VEC4[0],
-        HD_SKY_COLOR_VEC4[1],
-        HD_SKY_COLOR_VEC4[2],
-        HD_SKY_COLOR_VEC4[3],
-    );
+    // Clear color + fog tint. Starts as the native black void; updateSkyColor follows the area's
+    // environment each frame while a plugin draws an atmosphere (render/environment.ts).
+    skyColor: vec4 = vec4.fromValues(0, 0, 0, 1);
     /** Set once a sky colour is picked in the dev panel; otherwise the area's environment decides. */
     skyColorOverride: boolean = false;
     fogDepth: number = 24; // Manual fog start (tiles); used only when autoFogDepth is off
@@ -850,6 +846,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     constructor(public osrsClient: OsrsClient) {
         super(osrsClient);
         this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         // PERF: Initialize bound toCssEvent function once
         this.boundToCssEvent = (gx?: number, gy?: number) =>
             this.toCssEvent(gx, gy, this.currentFrameCount);
@@ -1487,6 +1484,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         this.clearDynamicNpcAnimRuntimeState();
     }
 
+    override invalidatePaletteCaches(): void {
+        this.chatheadFactory?.clear();
+        this.widgetsOverlay?.invalidateDefinitionCaches();
+    }
+
     private cancelMapGeometryLoads(): void {
         this.definitionContentEpoch++;
         this.worldEntityLoadTokens.clear();
@@ -1855,8 +1857,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     override render(time: number, deltaTime: number, resized: boolean): void {
         const hd = this.osrsClient.clientPlugins.hdEnabled();
-        if (hd !== this.hdMapMaterials) {
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hd !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hd;
+            this.roofCutawayGeometry = roofCutawayGeometry;
             this.cancelMapGeometryLoads();
             this.clearMaps();
             if (this.instanceActive) this.scheduleInstanceLocRebuild();
@@ -2460,8 +2464,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         lod: boolean = false,
         alpha = false,
         gearTexturesByOffset?: ReadonlyMap<number, readonly number[]>,
+        roofMask?: RoofPlaneMask,
     ): void {
-        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset);
+        return render.drawWithRoofPlaneFilter(this, drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, lod, alpha, gearTexturesByOffset, roofMask);
     }
 
     public getMapTileDistanceFromPoint(map: WebGLMapSquare, tileX: number, tileY: number): number {

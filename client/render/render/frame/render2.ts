@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -130,6 +129,7 @@ import {
     parseInteractionTarget,
 } from "../../../game/movement/NpcClientTick";
 import type { TileMarkersPluginConfig } from "../../../game/plugins/tilemarkers/types";
+import { roofRangeVisible } from "../../RoofCutaway";
 import { computeRoofPlaneLimit } from "../../../game/roof/RoofVisibility";
 import { sampleBridgeHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
 import {
@@ -195,8 +195,8 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
         const shadow = !!host.hdShadowFrustum;
         const hd = shadow ? host.osrsClient.clientPlugins.hdSettings() : undefined;
         const [x, z] = host.playerPosUni;
-        const roofPlaneLimit = hd?.roofShadows && environmentAt(host, x, z).allowRoofShadows !== false
-            ? 3 : host.getRoofPlaneLimit();
+        const showRoofShadows = hd?.roofShadows && environmentAt(host, x, z).allowRoofShadows !== false;
+        const roofPlaneLimit = showRoofShadows ? 3 : host.getRoofPlaneLimit();
         const cullTile = host.getRenderCullTile();
 
         // Shadow casters use the light volume, including loaded off-screen maps.
@@ -255,6 +255,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
             }
 
             const isWorldEntity = host.mapManager.worldEntityMapIds.has(map.id);
+            const roofMask = showRoofShadows ? undefined : host.roofCutaway.getMask(map);
             // Full and cached far ranges share the same 8-tile chunk identities.
             // The shared range filter selects exactly one mesh for each chunk.
             for (let detail = 0; detail < (shadow || isWorldEntity ? 1 : 2); detail++) {
@@ -277,7 +278,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                 drawCall.uniform("u_worldEntityTransform", weTransform);
                 drawCall.uniform("u_worldEntityOpacity", 1.0);
 
-                host.drawWithRoofPlaneFilter(drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, isLod, transparent);
+                host.drawWithRoofPlaneFilter(drawCall, drawRanges, drawRangePlanes, roofPlaneLimit, map, isLod, transparent, undefined, roofMask);
 
                 const locBatch = map.getLocDrawCall(transparent, isInteract, isLod);
                 if (locBatch) {
@@ -293,7 +294,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         locBatch.drawCall,
                         locBatch.drawRanges,
                         locDrawRangePlanes,
-                        roofPlaneLimit, map, isLod, transparent,
+                        roofPlaneLimit, map, isLod, transparent, undefined, roofMask,
                     );
                 }
 
@@ -312,7 +313,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         groundBatch.drawRanges,
                         groundDrawRangePlanes,
                         roofPlaneLimit, map, isLod, transparent,
-                        transparent ? map.getGroundItemGearTextures() : undefined,
+                        transparent ? map.getGroundItemGearTextures() : undefined, roofMask,
                     );
                 }
 
@@ -329,7 +330,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         doorBatch.drawCall,
                         doorBatch.drawRanges,
                         doorDrawRangePlanes,
-                        roofPlaneLimit, map, isLod, transparent,
+                        roofPlaneLimit, map, isLod, transparent, undefined, roofMask,
                     );
                 }
 
@@ -414,6 +415,7 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
             if (!hasSunkenLocs(map.locsAnimated) || host.mapManager.worldEntityMapIds.has(map.id)) continue;
             if (host.getMapTileDistanceFromPoint(map, cullTile.x, cullTile.y) > lodThresholdTiles) continue;
             if (!host.isMapWithinRenderDistance(map, cullTile.x, cullTile.y, renderDistanceTiles, 0)) continue;
+            const roofMask = host.roofCutaway.getMask(map);
             for (const alpha of [false, true]) {
                 const batch = map.getLocDrawCall(alpha, false, false);
                 if (!batch) continue;
@@ -421,7 +423,7 @@ function renderSunkenLocs(host: WebGLOsrsRendererHost): void {
                 const indices = sunkenRangeIndices(map.locsAnimated, alpha).filter((index) => {
                     const range = batch.drawRanges[index];
                     return !!range && hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
-                        !(roofPlaneLimit < 3 && planes && index < planes.length && planes[index] > roofPlaneLimit);
+                        roofRangeVisible(range, planes?.[index] ?? 0, roofPlaneLimit, roofMask);
                 });
                 if (indices.length === 0) continue;
                 if (alpha) {

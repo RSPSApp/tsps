@@ -247,7 +247,10 @@ function loot(player, chest, kind) {
   emptyChest(chest, kind, player);
   player.performAnimation(new core.Animation(resolveIds().seq));
   spam(player, MESSAGE.LOOT);
-  give(player, rollLoot(player, kind, chest.getLocation()));
+  const item = rollLoot(player, kind, chest.getLocation());
+  give(player, item);
+  // Leagues' "Steal a Diamond from a chest in Dorgesh-Kaan": what the chest gave (ours: no recording has the task).
+  api.emitCustomEvent("thieving:dorgesh-chest-looted", { player, kind, itemId: item.getId(), amount: item.getAmount() });
   player.getSkillManager().addExperiences(core.Skill.THIEVING, KINDS[kind].xp);
   const diary = KINDS[kind].diary;
   if (diary) api.emitCustomEvent("diary:task", { player, diary: diary.diary, task: diary.task });

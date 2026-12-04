@@ -1,3 +1,4 @@
+import { tileSurfaceKind } from "./TileSurface";
 import { getMapWarpActions } from "../../common/gamemode/GamemodeContentStore";
 import { mat4, vec3 } from "gl-matrix";
 
@@ -14,6 +15,7 @@ import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
+import { npcFootprint, playerFootprint } from "./ActorFootprint";
 import { interpolateActorHeight, interpolateTerrainHeight, sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "./BridgeHeightSampler";
 import {
     BridgePlaneStrategy,
@@ -73,6 +75,8 @@ export interface SceneRaycastOptions {
     basePlane?: number;
     /** If set, only pick locs on visible planes, with no actor or item hits. */
     locPlaneLimit?: number;
+    /** Include decorative scenery and ignore separate boat scenes for roof hover. */
+    roofHover?: boolean;
 }
 
 export class SceneRaycaster {
@@ -193,6 +197,24 @@ export class SceneRaycaster {
         return { x: localX | 0, y: localY | 0 };
     }
 
+    /** Where an actor stands: the highest ground under its footprint (see ActorFootprint). */
+    private sampleStandingHeightAt(worldX: number, worldZ: number, basePlane: number, footprint: number): number {
+        let height = this.sampleHeightAt(worldX, worldZ, basePlane, true);
+        const half = (footprint / 2) | 0;
+        if (half <= 0) return height;
+        const fineX = Math.round(worldX * 128), fineZ = Math.round(worldZ * 128);
+        // Heights are negative-up: the highest ground is the smallest.
+        const take = (x: number, z: number) => { height = Math.min(height, this.sampleHeightAt(x, z, basePlane, true)); };
+        take((fineX - half) / 128, (fineZ - half) / 128);
+        take((fineX - half) / 128, (fineZ + half) / 128);
+        take((fineX + half) / 128, (fineZ - half) / 128);
+        take((fineX + half) / 128, (fineZ + half) / 128);
+        for (let tileX = ((fineX - half) >> 7) + 1; tileX <= (fineX + half) >> 7; tileX++) {
+            for (let tileZ = ((fineZ - half) >> 7) + 1; tileZ <= (fineZ + half) >> 7; tileZ++) take(tileX, tileZ);
+        }
+        return height;
+    }
+
     private sampleHeightAt(worldX: number, worldZ: number, basePlane: number, actor = false): number {
         const sample = actor ? sampleActorHeightForWorldTile : sampleBridgeHeightForWorldTile;
         const tileX = Math.floor(worldX);
@@ -253,7 +275,7 @@ export class SceneRaycaster {
         const h01 = ((data[base + iy1 * size + ix] || 0) * Scene.UNITS_TILE_HEIGHT_BASIS) | 0;
         const h11 = ((data[base + iy1 * size + ix1] || 0) * Scene.UNITS_TILE_HEIGHT_BASIS) | 0;
         const interpolate = actor ? interpolateActorHeight : interpolateTerrainHeight;
-        const hWorld = interpolate(h00, h10, h01, h11, offX, offY);
+        const hWorld = interpolate(h00, h10, h01, h11, offX, offY, tileSurfaceKind(data, size, samplePlane, ix, iy));
         return -(hWorld / 128.0);
     }
 
@@ -325,7 +347,7 @@ export class SceneRaycaster {
 
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
-            if (!map || map.farOnly) continue;
+            if (!map || map.farOnly || (options?.roofHover && this.mapManager.worldEntityMapIds.has(map.id))) continue;
 
             // For world entity maps (ships), transform the ray to account for the
             // bobbing/rotation animation so loc hit-testing matches the rendered position.
@@ -354,7 +376,7 @@ export class SceneRaycaster {
             // Ground/OBJ hits via tile traversal in this map along the ray segment [tEnter, tExit]
             // Collect ground items and LOCs via efficient DDA tile traversal
             // (only visits tiles the ray actually passes through)
-            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit);
+            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
 
             // NPC hits for this map (3D AABB in world space)
             if (locPlaneLimit === undefined) this.collectNpcHitsForMap(map, effectiveRay, maxDistance, hits, basePlane);
@@ -433,6 +455,7 @@ export class SceneRaycaster {
         hits: SceneRaycastHit[],
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const baseX = map.getRenderBaseTileX();
         const baseY = map.getRenderBaseTileY();
@@ -483,6 +506,7 @@ export class SceneRaycaster {
                 resolvedLocTypes,
                 basePlane,
                 locPlaneLimit,
+                roofHover,
             );
             if (tileX === endTileX && tileY === endTileY) break;
             if (nextX < nextY) {
@@ -507,6 +531,7 @@ export class SceneRaycaster {
         resolvedLocTypes?: Map<number, LocType>,
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const local = this.getMapLocalTile(map, worldTileX, worldTileY);
         if (!local) {
@@ -626,7 +651,7 @@ export class SceneRaycaster {
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
-                        if (!locType || (!this.isLocTypeInteractive(locType) &&
+                        if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
                             !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
 
                         const packedTypeRot =
@@ -773,7 +798,8 @@ export class SceneRaycaster {
                 // Retry after streamed definitions become available.
                 continue;
             }
-            const groundY = this.sampleHeightAt(worldX, worldZ, npcPlane | 0, true);
+            const groundY = this.sampleStandingHeightAt(worldX, worldZ, npcPlane | 0,
+                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             // ponytail: coarse cull before posing the model; assumes no animation reaches
             // further than the model's height past its footprint or above 1.5x its height.
             const reach = size * 0.5 + heightTiles;
@@ -893,7 +919,8 @@ export class SceneRaycaster {
             const deckY = npcEcs.getWorldY(ecsId) | 0;
             const projected = this.deckToWorldProvider?.(worldViewId, deckX, deckY);
             if (!projected) return;
-            const groundY = this.sampleHeightAt(deckX / 128.0, deckY / 128.0, npcPlane, true);
+            const groundY = this.sampleStandingHeightAt(deckX / 128.0, deckY / 128.0, npcPlane,
+                npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             const worldX = projected.x / 128.0;
             const worldZ = projected.y / 128.0;
             const size = Math.max(1, npcEcs.getSize(ecsId) | 0);
@@ -965,7 +992,7 @@ export class SceneRaycaster {
                 const interactId = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
                 const playerPlane = pe.getLevel(pid) | 0;
                 // The deck scene gives the height; the box goes where the deck is drawn.
-                const groundY = this.sampleHeightAt(px / 128.0, py / 128.0, playerPlane | 0, true);
+                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid));
                 let worldX = px / 128.0;
                 let worldZ = py / 128.0;
                 const worldViewId = pe.getWorldViewId(pid) | 0;

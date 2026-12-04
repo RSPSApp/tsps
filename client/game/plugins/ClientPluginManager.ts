@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
 import type { HitsplatEventPayload } from "../GameRenderer";
@@ -26,6 +27,7 @@ import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
+import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
 import type { HdOptions } from "./hd/HdConfig";
 import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
@@ -218,6 +220,8 @@ export type CameraRotation = {
     keyPitch: number;
     dragYaw: number;
     dragPitch: number;
+    /** A mouse camera drag's sideways cursor travel this frame, in game pixels, signed like dragYaw. */
+    dragCursorX?: number;
 };
 
 export type GamepadContext = {
@@ -286,6 +290,8 @@ export interface ClientPlugin {
     handleCameraScroll?(context: CameraInputContext): boolean;
     updateInteractionPointer?(camera: Camera): void;
     transformCameraRotation?(rotation: CameraRotation): void;
+    /** Camera speed and inverted drag axes for the arrow keys and the middle-mouse drag. */
+    cameraTurnSettings?(): CameraTurnSettings | undefined;
     handleCameraFollow?(context: CameraFollowContext): boolean;
     /**
      * The tile roof hiding treats as the camera's (world tiles): roofs on the line from it to
@@ -296,6 +302,10 @@ export interface ClientPlugin {
         cameraTile: { x: number; y: number },
         playerTile: { x: number; y: number },
     ): { x: number; y: number } | undefined;
+    /** Whether map workers need tile-local roof geometry. */
+    roofCutawayEnabled?(): boolean;
+    /** Selects local roof cutaways. An empty result still overrides stock roof hiding. */
+    roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
     handleGamepad?(context: GamepadContext): boolean;
     /** A hitsplat arrived from the server (before it is drawn). */
@@ -551,6 +561,14 @@ export class ClientPluginManager {
         for (const plugin of this.plugins) plugin.transformCameraRotation?.(rotation);
     }
 
+    cameraTurnSettings(): Readonly<CameraTurnSettings> {
+        for (const plugin of this.plugins) {
+            const settings = plugin.cameraTurnSettings?.();
+            if (settings) return settings;
+        }
+        return DEFAULT_CAMERA_TURN_SETTINGS;
+    }
+
     handleCameraFollow(context: CameraFollowContext): boolean {
         return this.plugins.some((plugin) => plugin.handleCameraFollow?.(context) === true);
     }
@@ -565,6 +583,18 @@ export class ClientPluginManager {
             if (tile) return tile;
         }
         return cameraTile;
+    }
+
+    roofCutawayEnabled(): boolean {
+        return this.implementing("roofCutawayEnabled").some(plugin => plugin.roofCutawayEnabled!());
+    }
+
+    roofCutaway(context: RoofCutawayContext): RoofTile[] | undefined {
+        for (const plugin of this.implementing("roofCutaway")) {
+            const tiles = plugin.roofCutaway!(context);
+            if (tiles !== undefined) return tiles;
+        }
+        return undefined;
     }
 
     handleGamepad(context: GamepadContext): boolean {

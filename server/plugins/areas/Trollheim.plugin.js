@@ -2,8 +2,8 @@
  * Trollheim's thrower trolls (https://oldschool.runescape.wiki/w/Thrower_troll_(Trollheim)) throw
  * rocks from their ledge at anyone passing below it, every one of them at once (the path is
  * multi-combat, world.json). Rsprox 1633 ticks 193-206: each thrower stays on its tile while it
- * throws, starting when the player comes within about six tiles and stopping once they have
- * passed; one wanders a step or two when idle. This server's NPCs otherwise chase a target for
+ * throws and stops once the player has passed; one wanders a step or two when idle. They throw
+ * from up to eight tiles, their hunt and attack range (docs/npc-hunt-range.md). This server's NPCs otherwise chase a target for
  * as long as it stays in sight, so a thrower is held where it stands while it has a target.
  */
 let core = null;

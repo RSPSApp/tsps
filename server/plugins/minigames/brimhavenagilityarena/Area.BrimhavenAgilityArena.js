@@ -19,6 +19,7 @@ const BLADES_AFTER_SOUND = 2469;
 const KNOCKBACK = { ANIM: 1114, BLADES_DELAY: 11, DARTS_DELAY: 25, BLADES_SPEED: [30, 60], DARTS_SPEED: [44, 74] };
 const BLADES_HIT_SOUND = 1376;
 const DARTS_HIT_SOUND = 1382;
+const SPIKES_HIT_SOUND = 1383;
 /** rsprox 1735: pressure-pad tile graphic and darts projectile. */
 const PRESSURE_PAD_GRAPHIC = 271;
 const DARTS_PROJECTILE = 270;
@@ -167,9 +168,21 @@ function createArea() {
 }
 
 /** Checks the tile the player ended the tick on; a trap span sets off its obstacle once. */
+/**
+ * The bats round the arena hang over ground nothing walks on, and live's wander it freely
+ * (rsprox 1735, 1738). Flagged as they come into view: spawns load region by region.
+ */
+const GIANT_BAT = 5791;
+function fly(player) {
+  for (const npc of player.getLocalNpcs?.() ?? []) {
+    if (npc.getId() === GIANT_BAT) npc.setFlag("movement:flying");
+  }
+}
+
 function processPlayer(mobile) {
   if (!mobile.isPlayer()) return;
   const player = mobile.getAsPlayer();
+  fly(player);
   const at = player.getLocation();
   const key = Shared.tileKey(at.getX(), at.getY());
   const state = Shared.stateOf(player);
@@ -243,9 +256,18 @@ function trapSteps(player, span, outcome, dir) {
     return steps;
   }
   if (outcome === "fail") {
-    // ponytail: no capture shows a spike or pad failing (the captured players were 73-77); the
-    // hit is the Wiki's, the player stays put and walks on.
-    steps.push({ run: () => Shared.hit(player, Shared.trapDamage(player.getHitpoints())) });
+    // Floor spikes: rsprox 75 13586-13588, knocked back a tile as they rise, hit two ticks later.
+    // ponytail: no capture shows a pressure pad failing; same knock-back with its own rocks, no
+    // message or hit sound until one does.
+    const spikes = span.kind === "FLOOR_SPIKES";
+    // The cues share the knock-back's tick, so they go before the move (which waits a tick).
+    steps.push(
+      { run: spikes ? animateFloorSpikes : (ctx) => animatePressurePad(ctx, 0) },
+      ...(spikes ? [{ msg: { spam: Shared.SPIKES_FAIL_MESSAGE } }, { sound: SPIKES_HIT_SOUND }] : []),
+      { move: [...back, z], anim: KNOCKBACK.ANIM, delay: KNOCKBACK.BLADES_DELAY, speed: KNOCKBACK.BLADES_SPEED, ticks: 1 },
+      { wait: 1 },
+      { run: () => Shared.hit(player, Shared.trapDamage(player.getHitpoints())) },
+    );
     return steps;
   }
   steps.push({ sound: JUMP_SOUND[span.kind], delay: 20 });
@@ -275,7 +297,7 @@ function trapSteps(player, span, outcome, dir) {
 }
 
 /**
- * Rolls a trap and plays it. Below the obstacle's level the player is told and walks on. The
+ * Rolls a trap and plays it. Below the obstacle's level the player is told and always fails. The
  * pressure pads pay twice in a row, then nothing for eight ticks (Wiki, 2024); they still jump.
  */
 function stepTrap(player, span, previous = null) {
@@ -283,12 +305,11 @@ function stepTrap(player, span, previous = null) {
   const state = Shared.stateOf(player);
   const requirement = Shared.OBSTACLE_LEVEL[kind];
   const level = Shared.agilityLevel(player);
-  if (level < requirement) {
-    player.sendMessage(Shared.levelRefusal(requirement));
-    return null;
-  }
+  // Wiki: the level is "required to pass", so below it the trap always catches the player.
+  const underLevel = level < requirement;
+  if (underLevel) player.sendMessage(Shared.levelRefusal(requirement));
   let pays = true;
-  if (kind === "PRESSURE_PAD") {
+  if (kind === "PRESSURE_PAD" && !underLevel) {
     if (Shared.cycle.tick < state.padCooldownUntil) {
       pays = false;
     } else {
@@ -300,7 +321,7 @@ function stepTrap(player, span, previous = null) {
     }
   }
   state.lastTrap = kind;
-  const outcome = rollTrap(kind, level) ? "pass" : "fail";
+  const outcome = !underLevel && rollTrap(kind, level) ? "pass" : "fail";
   const at = player.getLocation();
   const dir = heading(span, { x: at.getX(), y: at.getY() }, previous);
   const core = Shared.core();

@@ -151,6 +151,18 @@ test("Raging Echoes gets its own costs and relics", () => {
   assert.equal(structs.get(205000 + 100 + 0)[879], "Power Miner");
 });
 
+test("Trailblazer League (2020) gets its own six tiers at the Wiki's points, with its relics' names", () => {
+  worldLeague = 2;
+  const blazer = character("blazer");
+  worldLeague = 4;
+  const structs = new Map(dataset(blazer, "structOverrides").map((row) => [row.structId, row.params]));
+  const tiers = dataset(blazer, "enumOverrides").find((row) => structs.get(row.entries[0]?.[1])?.[877] === 0 && row.entries.length === 6);
+  assert.ok(tiers, "a six-tier enum");
+  assert.deepEqual(tiers.entries.map(([, id]) => structs.get(id)[877]), [0, 500, 2000, 4000, 7500, 15000], "Wiki: Trailblazer 2020's tier points");
+  const names = [...structs.values()].map((params) => params[879]).filter(Boolean);
+  for (const name of ["Endless Harvest", "Production Master", "Skilling Prodigy", "Fairy's Flight", "Quick Shot", "Weapon Specialist"]) assert.ok(names.includes(name), name);
+});
+
 const ICON_PARAMS = { 881: "", 882: "_tli", 883: "_off", 884: "_large", 1853: "_medium", 1854: "_medium_off" };
 
 /** A relic struct's six icon params as sprite gameval names in this cache, one index shared by all. */

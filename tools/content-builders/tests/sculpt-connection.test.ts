@@ -207,8 +207,12 @@ test('Chrome renders dual-tone depth-occluded faces and performs the real Jad/Zu
                 assert.equal(await evaluate('document.querySelectorAll(".sculpt-guide-row").length'),3,'the conflict leaves every guide in the open session');
                 await clickText('Keep editing');
                 assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).some(b=>b.textContent==="Save a separate copy")'),true,'a revision conflict can be recovered without reopening or losing guides');
-                await clickText('Save a separate copy');await wait('document.querySelector("#save-state").textContent==="Saved"');
-                savedId=app.store.list().find(p=>p.id!==model.id&&p.name===model.name).id;
+                const existingIds=new Set(app.store.list().map(p=>p.id));
+                await clickText('Save a separate copy');
+                await wait(`document.querySelector("#status").textContent===${JSON.stringify(`Saved a separate copy of ${model.name}. Your guides are still open.`)}`);
+                const copy=app.store.list().find(p=>!existingIds.has(p.id)&&p.name===model.name);
+                assert.ok(copy?.revision,'recovery saves a new project before continuing the guide session');
+                savedId=copy.id;
                 assert.notEqual(savedId,model.id);assert.equal(app.store.read(model.id).project.name,'Other saved version','recovery never overwrites the newer saved project');
                 assert.equal(await evaluate('document.querySelectorAll(".sculpt-guide-row").length'),3,'the recovered copy keeps the pending guide session');
                 assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Apply connection").disabled'),false,'the recovered preview remains applicable');

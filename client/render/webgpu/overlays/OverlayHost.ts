@@ -128,6 +128,7 @@ import type { WebGPURenderer } from "../WebGPURenderer";
 import type { WebGLMapSquare } from "../../WebGLMapSquare";
 import { shouldRenderServerNpc } from "../actors/actorPacking";
 import { isMapWithinRenderDistance, getMapZoneDistanceFromPoint } from "../../render/draw2";
+import { selectRoofCutaway } from "../../render/camera/roofCutaway";
 import { computeWebGPURoofPlaneLimit, resolveWebGPURenderDistance } from "../frameConfig";
 import { headingIndicatorTriangles } from "../../../game/sailing/HeadingIndicator";
 
@@ -182,17 +183,6 @@ export class OverlayHost {
     lastInteractionMenuOptionCount = 0;
     hoverTileX = -1;
     hoverTileY = -1;
-    clickCrossOverlay?: {
-        spawn(
-            tileX: number,
-            tileY: number,
-            screenX: number,
-            screenY: number,
-            basePlane: number,
-            atTime?: number,
-            variant?: "yellow" | "red",
-        ): void;
-    };
     interactHighlightHoverTarget?: InteractHighlightTarget;
     interactHighlightActiveTarget?: InteractHighlightTarget;
     interactHighlightActiveFromInteraction = false;
@@ -818,9 +808,7 @@ export class OverlayHost {
 
     /** Hover + world interaction pass, run every frame before entry population (WebGL order). */
     updateInteractionFrame(): void {
-        // As WebGL's frame does: plugins (the backquote crosshair) move the interaction point
-        // first, so hover, the mouseover text and clicks use it rather than a pointer-locked mouse.
-        this.osrsClient.clientPlugins.updateInteractionPointer(this.osrsClient.camera);
+        // The renderer updates the plugin's interaction pointer before roof selection.
         this.currentFrameCount = this.renderer.stats.frameCount;
         if (!this.osrsClient.isLoggedIn() && !this.osrsClient.scenePreviewEnabled) return;
         try {
@@ -917,7 +905,9 @@ export class OverlayHost {
         const frame = this.renderer.stats.frameCount;
         if (this.roofPlaneLimitFrame !== frame) {
             this.roofPlaneLimitFrame = frame;
-            this.roofPlaneLimit = computeWebGPURoofPlaneLimit(this.renderer);
+            const cutaway = selectRoofCutaway(this.typedHost);
+            this.renderer.roofCutaway.update(this.mapManager, cutaway);
+            this.roofPlaneLimit = cutaway === undefined ? computeWebGPURoofPlaneLimit(this.renderer) : 3;
         }
         return this.roofPlaneLimit;
     }

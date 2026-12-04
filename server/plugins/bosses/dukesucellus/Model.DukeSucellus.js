@@ -16,14 +16,19 @@ function feed(meter, amount, maximum) {
   const next = Math.min(maximum, meter + amount);
   return { consumed: true, meter: next, awake: next >= maximum };
 }
-function gasCount(hitpoints) {
-  return hitpoints <= data.normal.hitpoints / 2 ? 2 : 1;
+/** The numbers of one encounter: normal, with the awakened ones over them. */
+const statsFor = (awakened) => (awakened ? { ...data.normal, ...data.awakened, awakened: true } : data.normal);
+function gasCount(hitpoints, stats = data.normal) {
+  // Awakened: four flares in a row below 76% health, one above (Wiki).
+  if (stats.awakened) return hitpoints < stats.hitpoints * 0.76 ? 4 : 1;
+  return hitpoints <= stats.hitpoints / 2 ? 2 : 1;
 }
-function attackTicks(hitpoints) {
-  return hitpoints <= data.normal.enrageHp ? data.normal.enrageTicks : data.normal.attackTicks;
+function attackTicks(hitpoints, stats = data.normal) {
+  return hitpoints <= stats.enrageHp ? stats.enrageTicks : stats.attackTicks;
 }
 class AttackClock {
-  constructor() {
+  constructor(stats = data.normal) {
+    this.stats = stats;
     this.autos = 0;
     this.gasAutos = 0;
     this.seenGaze = false;
@@ -39,8 +44,8 @@ class AttackClock {
     }
     if (this.seenGaze && this.gasAutos >= this.gasInterval && !this.justGazed) {
       this.gasAutos = 0;
-      this.gasInterval = hitpoints > data.normal.hitpoints * 0.75 ? 5 :
-        hitpoints > data.normal.enrageHp ? 4 : 3;
+      this.gasInterval = hitpoints > this.stats.hitpoints * 0.75 ? 5 :
+        hitpoints > this.stats.enrageHp ? 4 : 3;
       return "gas";
     }
     this.autos++;
@@ -91,4 +96,4 @@ function extremityHit(eye, [x, y]) {
   const depth = eye.face === 3 ? x - eye.tile[0] - 2 : eye.tile[0] - 1 - x;
   return depth >= 0 && depth <= 2 && Math.abs(y - (eye.tile[1] + 1)) <= depth;
 }
-module.exports = { powderYield, saltYield, feed, gasCount, attackTicks, AttackClock, hidden, melee, near, extremityHit };
+module.exports = { powderYield, saltYield, feed, statsFor, gasCount, attackTicks, AttackClock, hidden, melee, near, extremityHit };

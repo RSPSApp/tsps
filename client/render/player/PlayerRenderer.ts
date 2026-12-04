@@ -1,5 +1,6 @@
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { GearVisualRegistry, isGearTextureId } from "../../custom/items/GearVisualRegistry";
+import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { VertexBuffer as PackedVertexBuffer } from "../buffer/VertexBuffer";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
@@ -2227,7 +2228,7 @@ export class PlayerRenderer {
                     r.actorRenderData[offset + 4] = 0;
                     r.actorRenderData[offset + 5] = 0;
                 }
-                r.actorRenderData[offset + 6] = 0;
+                r.actorRenderData[offset + 6] = packFadeAndFootprint(0, playerFootprint(playerEcs, i));
                 r.actorRenderData[offset + 7] = 0;
                 r.actorRenderCount++;
             }

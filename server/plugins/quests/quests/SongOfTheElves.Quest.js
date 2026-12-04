@@ -500,7 +500,10 @@ module.exports = function registerSongOfTheElves(api) {
       const state = fragmentInstances.get(this);
       if (!state) return;
       state.finished = true;
-      if (state.player.getAttribute(FRAGMENT_AREA) === this) state.player.setAttribute(FRAGMENT_AREA, null);
+      if (state.player.getAttribute(FRAGMENT_AREA) === this) {
+        state.player.setAttribute(FRAGMENT_AREA, null);
+        state.player.setAttribute(FRAGMENT_REMATCH, false); // left by any route
+      }
       state.player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
       fragmentInstances.delete(this);
     }
@@ -813,6 +816,7 @@ module.exports = function registerSongOfTheElves(api) {
   function onPlayerLogout(event) {
     const player = event?.player;
     if (!player) return;
+    if (inRematch(player)) endRematch(player);
     clearWarEndActors(player);
     clearEarlyStoryActors(player);
     clearFallsActors(player);
@@ -2891,7 +2895,13 @@ module.exports = function registerSongOfTheElves(api) {
 
   function handleQuestPlayerDeath(event) {
     const player = event?.player;
-    if (!player || quest.isComplete(player)) return;
+    if (!player) return;
+    // The rematch is only fought once the quest is complete.
+    if (inRematch(player)) {
+      event.handled = true;
+      return endRematch(player);
+    }
+    if (quest.isComplete(player)) return;
     const aArea = player.getAttribute(LLETYA_BOSS);
     const aState = aArea && arianwynInstances.get(aArea);
     if (aState) {
@@ -3423,6 +3433,40 @@ module.exports = function registerSongOfTheElves(api) {
 
   const FRAGMENT_AREA = "quest.song_of_the_elves.fragment-area";
 
+  // Wiki "Memoriam Device": the Fragment again once the quest is done, a death there being safe.
+  const FRAGMENT_REMATCH = "quest.song_of_the_elves.fragment-rematch";
+  const REMATCH_RETURN = new Location(3264, 6076, 2);
+
+  function startRematch({ player }) {
+    if (!quest.isComplete(player)) return player.sendMessage("The device does nothing you understand.");
+    if (!startFragmentBattle(player)) return;
+    player.setAttribute(FRAGMENT_DEFEATED, true);
+    player.setAttribute(FRAGMENT_REMATCH, true);
+    player.sendMessage("Your mind becomes consumed by the darkness.");
+  }
+
+  const inRematch = (player) => Boolean(player?.getAttribute?.(FRAGMENT_REMATCH)) && player.getArea?.() instanceof FragmentArea;
+  /** A safe death (Wiki: Memoriam Device): nothing drops, no bones. */
+  function keepRematchItems(event) {
+    if (inRematch(event.player)) event.shouldDrop = false;
+  }
+  function noRematchBones(event) {
+    if (inRematch(event.player)) event.allow = false;
+  }
+  function endRematch(player) {
+    player.setAttribute(FRAGMENT_REMATCH, false);
+    const area = player.getAttribute(FRAGMENT_AREA);
+    const state = area && fragmentInstances.get(area);
+    if (state) {
+      state.finished = true;
+      for (const npc of [...state.beams, ...state.clones, state.boss]) api.removeNpc(npc);
+      fragmentInstances.delete(area);
+    }
+    area?.leave(player, false);
+    player.setAttribute(FRAGMENT_AREA, null);
+    player.moveTo(REMATCH_RETURN);
+  }
+
   function startArianwynBattle(player) {
     const existing = player.getAttribute(LLETYA_BOSS);
     if (existing && !existing.isDestroyed?.()) return true;
@@ -3686,6 +3730,12 @@ module.exports = function registerSongOfTheElves(api) {
       return true;
     }
     if (npc !== state.boss) return false;
+    if (state.player.getAttribute(FRAGMENT_REMATCH)) {
+      const { player } = state;
+      endRematch(player);
+      api.emitCustomEvent("song-of-the-elves:memory-of-seren-defeated", { player });
+      return true;
+    }
     state.finished = true;
     state.player.setAttribute(FRAGMENT_DEFEATED, true);
     removeFragmentBeams(state);
@@ -4154,6 +4204,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
   });
   api.onPlayerLogout(onPlayerLogout);
+  api.onCustomEvent("memoriam-device:challenge", startRematch);
   api.onNpcDialogueCondition((event) => {
     if (!event?.player) return null;
     const elenaResponse = elenaPreMeetingCondition(event);
@@ -4308,6 +4359,8 @@ module.exports = function registerSongOfTheElves(api) {
   api.onAnyNpcInteraction({ "Talk-to": onTalk });
   api.onNpcDeath(handleBattleDeath);
   api.onPlayerDeath(handleQuestPlayerDeath);
+  api.onShouldDropItemsOnDeath(keepRematchItems);
+  api.onCustomEvent("player:death-bones", noRematchBones);
   api.onCombatHitRoll(forceFragmentSpecialHit);
   api.onNpcHitModify(handleFragmentHit);
 };

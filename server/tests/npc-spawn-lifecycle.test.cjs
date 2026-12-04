@@ -113,6 +113,80 @@ test("login and a bot's registration activate nearby NPCs", () => {
   assert.equal(live(MAN).length, 1);
 });
 
+// A wanderer rolls 1/8 per tick for a new destination (docs/npc-spawns.md, "Wander rate").
+test("a wanderer picks a new destination on a roll under 1/8, and not above it", (t) => {
+  spawnFile([{ id: MAN, x: 3222, y: 3218 }]);
+  const [man] = live(MAN);
+  assert.ok(man, "the Man spawned");
+  assert.equal(man.getMovementCoordinator().getRadius(), 5, "with the default wander radius");
+  t.mock.method(World, "isLocationActive", () => true);
+  const steps = t.mock.method(man.getMovementQueue(), "addCheckpoint", () => {});
+  const rolls = (roll, ticks) => {
+    steps.mock.resetCalls();
+    // The same value serves the roll and both destination offsets (0.99: 5 tiles north-east of the spawn).
+    const random = t.mock.method(Math, "random", () => roll);
+    for (let tick = 0; tick < ticks; tick++) man.getMovementCoordinator().process();
+    random.mock.restore();
+    return steps.mock.callCount();
+  };
+  assert.equal(rolls(0.13, 100), 0, "0.13 is no wander");
+  assert.equal(rolls(0.99, 100), 0, "nor is a high roll");
+  assert.equal(rolls(0.12, 10), 10, "0.12 is one, every tick it comes up");
+});
+
+// A wander is walked at its destination, each step aimed at it afresh (docs/npc-spawns.md, "Wander route").
+// Edgeville: from 3097,3512 a walk to 3092,3509 meets a wall on its second diagonal and goes round by the west.
+const WANDER_FROM = { id: MAN, x: 3097, y: 3512 };
+const WANDER_ROUTE = ["3096,3512", "3095,3512", "3094,3511", "3093,3511", "3092,3511", "3092,3510", "3092,3509"];
+
+/** Rolls one wander to 5 west, 3 south of the spawn; every later roll fails. */
+function wanderWestSouth(t, man) {
+  t.mock.method(World, "isLocationActive", () => true);
+  const rolls = [0.1, 0, 0.2];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  man.getMovementCoordinator().process();
+  assert.equal(rolls.length, 0, "the roll and both offsets were drawn");
+}
+
+function walked(man, ticks) {
+  const tiles = [];
+  for (let i = 0; i < ticks; i++) {
+    man.process();
+    tiles.push(`${man.getLocation().getX()},${man.getLocation().getY()}`);
+  }
+  return tiles;
+}
+
+test("a wanderer slides along a wall to its destination", (t) => {
+  spawnFile([WANDER_FROM]);
+  const [man] = live(MAN);
+  wanderWestSouth(t, man);
+  assert.deepEqual(walked(man, 7), WANDER_ROUTE);
+  assert.deepEqual(walked(man, 2), ["3092,3509", "3092,3509"], "and stops there");
+  assert.equal(man.getMovementQueue().hasPendingWork(), false);
+});
+
+test("a blocked wanderer keeps its destination while someone can see it, and drops it once nobody can", (t) => {
+  spawnFile([WANDER_FROM]);
+  const [man] = live(MAN);
+  const blocker = NPC.create(MAN, new Location(3092, 3510, 0));
+  World.getNpcs().add(blocker);
+  wanderWestSouth(t, man);
+  assert.deepEqual(walked(man, 8).slice(4), ["3092,3511", "3092,3511", "3092,3511", "3092,3511"], "it stands before the NPC in its way");
+  assert.equal(man.getMovementQueue().hasPendingWork(), true, "with its destination kept");
+  blocker.moveTo(new Location(3100, 3509, 0));
+  assert.deepEqual(walked(man, 2), ["3092,3510", "3092,3509"], "and walks on once the way is clear");
+
+  // Blocked again on the way back north, in a region nobody is in.
+  blocker.moveTo(new Location(3092, 3510, 0));
+  man.getMovementQueue().addCheckpoint(new Location(3092, 3512, 0));
+  assert.deepEqual(walked(man, 2), ["3092,3509", "3092,3509"]);
+  assert.equal(man.getMovementQueue().hasPendingWork(), true);
+  World.isLocationActive.mock.mockImplementation(() => false);
+  walked(man, 1);
+  assert.equal(man.getMovementQueue().hasPendingWork(), false, "unseen, it gives the walk up");
+});
+
 test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   const woundedSoldier = NpcIdentifiers.SOLDIER_8;
   const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === woundedSoldier);
@@ -128,7 +202,7 @@ test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   assert.ok(soldier, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(soldier.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(soldier.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) soldier.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a visible wounded soldier never attempts to wander");
   assert.equal(soldier.getMovementCoordinator().getRadius(), 0);
@@ -153,7 +227,7 @@ for (const [label, id, walkSeq] of [
   assert.ok(npc, "the real loader activates the spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(npc.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(npc.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) npc.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a seated NPC never attempts to wander");
   assert.equal(npc.getMovementCoordinator().getRadius(), 0);
@@ -181,7 +255,7 @@ for (const id of [8573, 9193, 14227]) test(`NPC ${id} does not slide around in a
   assert.ok(npc, "the real loader activates the spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(npc.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(npc.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) npc.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a seated NPC never attempts to wander");
   assert.equal(npc.getMovementCoordinator().getRadius(), 0);
@@ -200,7 +274,7 @@ for (const [label, parentName] of [["Rimmington", "corsair_ferry_rimmington"], [
   assert.ok(ferry, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(ferry.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(ferry.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) ferry.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "the ferry must not attempt random walking");
   assert.equal(ferry.getMovementCoordinator().getRadius(), 0);
@@ -225,7 +299,7 @@ for (const [name, parentName, childName, stage, pose] of [
   assert.ok(captain, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(captain.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(captain.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) captain.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "the base captain must not attempt random walking");
   assert.equal(captain.getMovementCoordinator().getRadius(), 0);

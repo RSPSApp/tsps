@@ -1,7 +1,7 @@
 /**
  * One-off item uses the Wiki records and nothing else handled:
  * - Saradomin's light, Consume: confirmed, then spent for good (Wiki: Saradomin's light). The
- *   darkness it lifts in Zamorak's Fortress is not drawn here, so only the flag is kept.
+ *   godwars_saradomin_light varbit removes the Zamorak Fortress darkness.
  * - A gold ring used on the Volcanic Forge is lost ("My Precious!!! NOOOOO!!!", Wiki: Gold ring;
  *   the punching goblin is not spawned).
  * - A herring used on the Grand Tree's doors: "It can't be done!" (Wiki: Grand Tree).
@@ -10,6 +10,7 @@
  */
 const LIGHT = 13256; // Saradomin's light
 const LIGHT_ATTRIBUTE = "saradomins-light:consumed";
+const LIGHT_VARBIT = 4733; // GODWARS_SARADOMIN_LIGHT
 const PURPLE_SWEETS = [4561, 10476];
 
 const ASK = "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and "
@@ -23,10 +24,20 @@ function used(player, use) {
   api.emitCustomEvent("novelty:used", { player, use });
 }
 
+function syncLightVarbit(player) {
+  const value = player.getAttribute(LIGHT_ATTRIBUTE) === true ? 1 : 0;
+  player.getPacketSender().sendVarbit(LIGHT_VARBIT, value);
+}
+
+function restoreLight({ player }) {
+  syncLightVarbit(player);
+}
+
 function submit(player) {
   if (player.getAttribute(LIGHT_ATTRIBUTE) || player.getInventory().getAmount(LIGHT) < 1) return;
   player.getInventory().deleteNumber(LIGHT, 1);
   player.setAttribute(LIGHT_ATTRIBUTE, true);
+  syncLightVarbit(player);
   player.sendMessage(SUBMITTED);
   used(player, "saradomins-light");
 }
@@ -73,6 +84,7 @@ module.exports = {
     core = pluginApi.core;
     api.persistAttribute(LIGHT_ATTRIBUTE, false);
     api.onItemAction("Saradomin's light", { Consume: consumeLight });
+    api.onPlayerLogin(restoreLight);
     api.onItemOnObject("Gold ring", "Volcanic Forge", loseRing, { noted: false });
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
     api.onItemOnNpc(onNpc);

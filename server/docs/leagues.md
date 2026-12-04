@@ -2877,3 +2877,5 @@ music but does not draw a music polygon for this copy. The session owns unlockin
 so relog/return work and manual music modes remain respected. The generated Modern and Classic
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
+
+- **Trailblazer League (2020), siblings and timed runs** (overlay, type 2): Leagues IV's rows for the sawmill plank, the Varrock stray dog, the Taverley Dungeon, Steve's Slayer task, the Al Kharid gate, the desert cowhide and the juice hand-ins (100), `tob` 200 / 350 / 500, herbiboar 100 / 250 / 500; the Fight Caves in 35:00 / 25:00 on `fight-caves:completed` { player, seconds } (a won run, the clock the speed Combat Achievements use) and the Inferno in 75:00 on `inferno:completed` (`atMost` seconds).

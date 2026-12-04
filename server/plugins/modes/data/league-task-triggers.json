@@ -859,6 +859,8 @@
     "exchange-an-ent-seed-with-an-ent": {"kind": "deed", "event": "vale-totems:ent-seed-exchanged", "count": 1},
     "complete-the-penguin-agility-course": {"kind": "deed", "event": "penguin-agility:lap", "count": 1},
     "defeat-galvek-again": {"kind": "deed", "event": "dragon-slayer-ii:galvek-defeated-again", "count": 1},
+    "find-every-memoriam-crystal": {"kind": "deed", "event": "memoriam-device:completed", "count": 1},
+    "defeat-the-memory-of-seren": {"kind": "deed", "event": "song-of-the-elves:memory-of-seren-defeated", "count": 1},
     "obtain-runite-ore-at-the-blast-mine": {"kind": "deed", "event": "blast-mine:ore-collected", "where": {"itemId": 452}, "count": 1},
     "add-a-jar-to-a-display-case": {"kind": "deed", "event": "construction:item-stored", "where": {"hotspot": "BOSS_LAIR_DISPLAY"}, "count": 1},
     "activate-all-statues-of-ates": {"kind": "deed", "event": "ates-statues:activated", "atLeast": {"total": 6}, "count": 1},

@@ -23,6 +23,7 @@ module.exports = {
     require("./leaguerelics/UndyingRetribution.LeagueRelics")(api);
     require("./leaguerelics/ArchersEmbrace.LeagueRelics")(api);
     require("./leaguerelics/BrawlersResolve.LeagueRelics")(api);
+    require("./leaguerelics/Trailblazer2020.LeagueRelics")(api);
     require("./leaguerelics/SoulStealer.LeagueRelics")(api);
     require("./leaguerelics/WeaponMaster.LeagueRelics")(api);
     require("./leaguerelics/Executioner.LeagueRelics")(api);

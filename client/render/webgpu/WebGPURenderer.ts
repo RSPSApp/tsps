@@ -173,6 +173,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private pendingMapBuilds = 0;
     private mapLoadEpoch = 0;
     private hdMapMaterials: boolean;
+    private roofCutawayGeometry: boolean;
     private readonly sceneBuilds = new Map<AbortController, { current: () => boolean; mapId?: number }>();
 
     private skyColor = new Float32Array([0, 0, 0]);
@@ -229,6 +230,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
         this.hdMapMaterials = osrsClient.clientPlugins.hdEnabled();
+        this.roofCutawayGeometry = osrsClient.clientPlugins.roofCutawayEnabled();
         this.interactionHost = new OverlayHost(this);
         this.editorOverlays = new EditorOverlays(this);
         this.mapManager.onMapRemoved = (mapX, mapY) => {
@@ -690,6 +692,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 {
                     ...input,
                     hdMaterials: this.hdMapMaterials,
+                    roofCutawayGeometry: this.roofCutawayGeometry,
                     loadedTextureIds: this.world?.loadedTextureIds ?? new Set<number>(),
                 },
                 controller.signal,
@@ -982,8 +985,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         }
 
         const hdMaterials = this.osrsClient.clientPlugins.hdEnabled();
-        if (hdMaterials !== this.hdMapMaterials) {
+        const roofCutawayGeometry = this.osrsClient.clientPlugins.roofCutawayEnabled();
+        if (hdMaterials !== this.hdMapMaterials || roofCutawayGeometry !== this.roofCutawayGeometry) {
             this.hdMapMaterials = hdMaterials;
+            this.roofCutawayGeometry = roofCutawayGeometry;
             this.cancelMapGeometryLoads();
             this.clearMaps();
             if (this.instanceActive) this.scheduleInstanceLocRebuild();

@@ -1,3 +1,4 @@
+import "./browser-self";
 import assert from "node:assert/strict";
 import { ImmersiveRoofsPlugin } from "../game/plugins/immersiveroofs/ImmersiveRoofsPlugin";
 import { findCutawayTiles } from "../game/plugins/immersiveroofs/RoofFootprints";
@@ -5,6 +6,7 @@ import type { RoofTile } from "../game/roof/RoofVisibility";
 import { TILE_FLAG_UNDER_ROOF } from "../game/scene/TileRenderFlags";
 import { RoofCutaway, roofRangeVisible } from "../render/RoofCutaway";
 import { newDrawRange } from "../render/DrawRange";
+import { computeFrameRoofPlaneLimit } from "../render/render/camera/roof";
 
 const flag = TILE_FLAG_UNDER_ROOF;
 const tiles = new Set(["63,10,0", "64,10,0", "64,11,0", "66,10,0", "65,12,0", "64,11,1", "64,12,1", "70,10,1"]);
@@ -14,7 +16,9 @@ const find = (playerTile?: RoofTile, hover?: RoofTile, playerPlane = 0) =>
 const plugin = new ImmersiveRoofsPlugin();
 const openSky = { playerPlane: 0, hoverTile: () => undefined, tileFlags, columnGeometryAt: () => ({ surfacePlanes: 0, attachmentPlanes: 0 }) };
 assert.equal(plugin.roofCutaway(openSky), undefined, "a disabled plugin leaves stock roof handling active");
+assert.equal(plugin.roofCutawayEnabled(), false, "stock geometry is the default");
 plugin.setEnabledState(true);
+assert.equal(plugin.roofCutawayEnabled(), true, "enabling the plugin requests per-tile geometry");
 assert.deepEqual(plugin.roofCutaway(openSky), [], "an enabled plugin overrides stock hiding in open sky");
 
 const a = { x: 63, y: 10, plane: 0 };
@@ -135,5 +139,34 @@ assert.equal(cutaway.getMask(right)?.planes[10 * 64 + 2], 0, "the hovered roof r
 cutaway.update(manager, undefined);
 assert.equal(cutaway.getMask(left), undefined);
 assert.equal(cutaway.getMask(right), undefined);
+
+// Both renderers use selectRoofCutaway before applying their stock roof limit.
+// A native Hide roofs preference must take precedence over the plugin.
+let hookCalls = 0;
+const roofHost: any = {
+    maxLevel: 3,
+    mapManager: manager,
+    roofCutaway: cutaway,
+    getPlayerTileXY: () => a,
+    getCameraTileXY: () => a,
+    getPlayerBasePlane: () => 0,
+    getControlledPlayerWorldViewId: () => -1,
+    getCameraPitchRs: () => 350,
+    getRoofTargetTile: () => a,
+    osrsClient: {
+        isLoggedIn: () => true,
+        roofsHidden: false,
+        clientPlugins: { roofCutaway: () => { hookCalls++; return plugin.roofCutaway(openSky); } },
+    },
+};
+assert.equal(computeFrameRoofPlaneLimit(roofHost), 3);
+assert.equal(hookCalls, 1);
+cutaway.update(manager, find(a));
+roofHost.osrsClient.roofsHidden = true;
+assert.equal(computeFrameRoofPlaneLimit(roofHost), 0, "Hide roofs keeps the stock plane cutoff even with the plugin on");
+assert.equal(hookCalls, 1, "the plugin is bypassed when Hide roofs is on");
+assert.equal(cutaway.getMask(left), undefined, "the stock setting clears the previous local mask");
+roofHost.osrsClient.roofsHidden = false;
+assert.equal(computeFrameRoofPlaneLimit(roofHost), 3, "turning the native setting off restores the plugin");
 
 console.log("immersive roofs: ok");

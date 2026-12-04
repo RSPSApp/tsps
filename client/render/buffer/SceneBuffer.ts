@@ -162,6 +162,7 @@ export class SceneBuffer {
         initVertexCount: number,
         readonly smoothActor: boolean = false,
         readonly hdMaterials: boolean = smoothActor,
+        readonly roofCutawayGeometry: boolean = false,
     ) {
         const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
         this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
@@ -286,7 +287,7 @@ export class SceneBuffer {
         // Upper-floor scenery batches share a placement tile. Merged batches and
         // terrain record it explicitly, while instanced and animated locs retain it.
         const instance = command.instances[0];
-        if ((instance.planeCullLevel ?? instance.level) > 0) {
+        if (this.roofCutawayGeometry && (instance.planeCullLevel ?? instance.level) > 0) {
             range.roofTile = command.roofTile ??
                 (instance.contourGround !== ContourGroundType.TERRAIN ? modelRoofTile(instance) : undefined);
         }
@@ -427,7 +428,7 @@ export class SceneBuffer {
                         this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
                     }
                 };
-                if (level > 0 && !farOnly) {
+                if (this.roofCutawayGeometry && level > 0 && !farOnly) {
                     for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) {
                         const start = this.indexByteOffset();
                         addTerrainCell(this, scene, level, x, y, maxLevel, offset);
@@ -712,7 +713,7 @@ export class SceneBuffer {
                 elements: elements,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(sceneModel.sceneX / 1024) * 8, Math.floor(sceneModel.sceneZ / 1024) * 8],
-                roofTile: group.planeCullLevel > 0 ? modelRoofTile(sceneModel) : undefined,
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(sceneModel) : undefined,
                 instances: [
                     {
                         sceneX: 0,
@@ -750,7 +751,7 @@ export class SceneBuffer {
                 hdVoidDense: group.hdVoidDense,
                 hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
-                roofTile: group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
                     {
                         sceneX: 0,

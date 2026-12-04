@@ -17,8 +17,9 @@ export function roofRangeVisible(
     mask?: RoofPlaneMask,
 ): boolean {
     if (plane > planeLimit) return false;
+    if (!mask || plane === 0) return true;
     const tile = range.roofTile;
-    if (!mask || !tile || plane === 0) return true;
+    if (!tile) return true;
     const [x, y] = tile;
     if (x < 0 || y < 0 || x >= mask.span || y >= mask.span) return true;
     const hiddenPlane = mask.planes[y * mask.span + x];

@@ -97,14 +97,14 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
     return out;
 }
 
-function direct(sceneModels: SceneModel[]): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function direct(sceneModels: SceneModel[], roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
     finishBuild(addSceneModels(hashBuf, textureLoader, buffer, sceneModels, false));
     return buffer;
 }
 
-function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1): SceneBuffer {
-    const buffer = new SceneBuffer(textureLoader, new Map(), 1024);
+function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, roofCutawayGeometry = false): SceneBuffer {
+    const buffer = new SceneBuffer(textureLoader, new Map(), 1024, false, false, roofCutawayGeometry);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, buffer, sceneModels, false, cache, square));
     return buffer;
 }
@@ -155,7 +155,19 @@ test("upper-plane scenery ranges keep a single placement tile for roof culling",
         level: 1, planeCullLevel: 1, priority: 1, forceMerge: false, lowDetail: false, sceneHeight: 0,
         roofTile: [i % 5 + 1, i % 8],
     }));
-    const buffer = direct(scene);
+    const stock = direct(scene);
+    const buffer = direct(scene, true);
+    assert.ok(stock.drawCommands.length < buffer.drawCommands.length, "the stock client keeps upper-plane batches merged");
+    assert.ok(stock.drawCommandsLod.length < buffer.drawCommandsLod.length);
+    assert.ok(stock.drawCommands.every(command => !stock.createDrawRange(command).roofTile));
+    const cache = new SceneChunkCache();
+    byChunk(cache, scene);
+    const enabled = countPacking(() => byChunk(cache, scene, 1, true));
+    assert.ok(enabled.packed > 0, "a plugin toggle cannot reuse stock chunk geometry");
+    assert.deepEqual(canonical(enabled.result), canonical(buffer));
+    const disabled = countPacking(() => byChunk(cache, scene));
+    assert.ok(disabled.packed > 0, "disabling the plugin switches back to stock batches");
+    assert.deepEqual(canonical(disabled.result), canonical(stock));
     for (const list of [buffer.drawCommands, buffer.drawCommandsLod]) {
         for (const command of list) {
             const range = buffer.createDrawRange(command);

@@ -297,6 +297,8 @@ export interface ClientPlugin {
         cameraTile: { x: number; y: number },
         playerTile: { x: number; y: number },
     ): { x: number; y: number } | undefined;
+    /** Whether map workers need tile-local roof geometry. */
+    roofCutawayEnabled?(): boolean;
     /** Selects local roof cutaways. An empty result still overrides stock roof hiding. */
     roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
@@ -568,6 +570,10 @@ export class ClientPluginManager {
             if (tile) return tile;
         }
         return cameraTile;
+    }
+
+    roofCutawayEnabled(): boolean {
+        return this.implementing("roofCutawayEnabled").some(plugin => plugin.roofCutawayEnabled!());
     }
 
     roofCutaway(context: RoofCutawayContext): RoofTile[] | undefined {

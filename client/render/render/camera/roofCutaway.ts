@@ -7,7 +7,7 @@ import { pickSceneTerrain } from "../terrain/pick";
 
 export function selectRoofCutaway(host: WebGLOsrsRendererHost): RoofTile[] | undefined {
     const client = host.osrsClient;
-    if (!client.isLoggedIn()) return undefined;
+    if (!client.isLoggedIn() || client.roofsHidden) return undefined;
     return client.clientPlugins.roofCutaway?.({
         get playerTile() {
             const index = client.playerEcs.getIndexForServerId(client.controlledPlayerServerId);

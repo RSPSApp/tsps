@@ -23,7 +23,7 @@ export type SceneLocs = {
     locs: SceneModel[];
     locEntities: SceneLocEntity[];
     /** Low nibble: roof surface planes. High nibble: upper loc attachment planes. */
-    roofLocPlanes: Uint8Array;
+    roofLocPlanes?: Uint8Array;
 };
 
 const FIRST_ROOF_TYPE = LocModelType.ROOF_SLOPED;
@@ -272,6 +272,7 @@ export function getSceneLocs(
     coreSize: number = Scene.MAP_SQUARE_SIZE,
     worldTileOffset: number = borderSize,
     faceProfileAt?: HdLocFaceProfileResolver,
+    roofCutawayGeometry = false,
 ): SceneLocs {
     const locs: SceneModel[] = [];
     const locEntities: SceneLocEntity[] = [];
@@ -282,9 +283,9 @@ export function getSceneLocs(
     const endY = borderSize + coreSize;
 
     const sceneOffset = worldTileOffset * -128;
-    const roofLocPlanes = new Uint8Array(coreSize * coreSize);
-    const markGeometry = (loc: SceneLoc, anchor: [number, number], plane: number) => {
-        if (plane <= 0) return;
+    const roofLocPlanes = roofCutawayGeometry ? new Uint8Array(coreSize * coreSize) : undefined;
+    const markGeometry = (loc: SceneLoc, anchor: [number, number] | undefined, plane: number) => {
+        if (!roofLocPlanes || !anchor || plane <= 0) return;
         const isRoof = isRoofLocModelType(loc.flags & 0x3f);
         const bits = 1 << (plane + (isRoof ? 0 : 4));
         const [x, y] = anchor;
@@ -347,7 +348,8 @@ export function getSceneLocs(
             planeCullLevel: number,
             startLocsOverride?: Loc[],
         ) => {
-            const roofTile: [number, number] = [tileX - worldTileOffset, tileY - worldTileOffset];
+            const roofTile: [number, number] | undefined = roofCutawayGeometry
+                ? [tileX - worldTileOffset, tileY - worldTileOffset] : undefined;
             const firstModel = locs.length;
             const firstEntity = locEntities.length;
             // Use originalLevel for rendering bridge-demoted tiles
@@ -573,10 +575,9 @@ export function getSceneLocs(
             }
 
             // Wall and decoration models already passed the native visibility checks.
-            if (locs.length > firstModel || locEntities.length > firstEntity) {
-                if (planeCullLevel > 0) {
-                    roofLocPlanes[roofTile[1] * coreSize + roofTile[0]] |= 1 << (planeCullLevel + 4);
-                }
+            if (roofLocPlanes && roofTile && planeCullLevel > 0 &&
+                (locs.length > firstModel || locEntities.length > firstEntity)) {
+                roofLocPlanes[roofTile[1] * coreSize + roofTile[0]] |= 1 << (planeCullLevel + 4);
             }
 
             const originalLevel = sourceTile.originalLevel ?? renderLevel;
@@ -589,7 +590,7 @@ export function getSceneLocs(
                     originalLevel,
                     locModelType,
                 );
-                if (loc.entity instanceof Model || loc.entity instanceof LocEntity) {
+                if (roofTile && (loc.entity instanceof Model || loc.entity instanceof LocEntity)) {
                     markGeometry(loc, roofTile, locPlaneCullLevel);
                 }
                 if (loc.entity instanceof Model) {

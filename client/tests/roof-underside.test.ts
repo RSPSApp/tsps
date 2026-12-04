@@ -41,7 +41,10 @@ assert.equal(roof.faceCount, 2, "Shared cache models must remain unchanged");
 // when a loc's centre differs from its anchor or its roof is on the base plane.
 scene.newLoc(0, 1, 1, 0, 3, 2, roof, 0, calculateEntityTag(1, 1, EntityType.LOC, true, 1), 12);
 scene.newWall(2, 4, 1, 0, roof, undefined, calculateEntityTag(4, 1, EntityType.LOC, true, 2), 0);
-const geometry = getSceneLocs(locLoader, scene, 0, 3, 8, 0);
+const stock = getSceneLocs(locLoader, scene, 0, 3, 8, 0);
+assert.equal(stock.roofLocPlanes, undefined, "stock scene builds omit cutaway metadata");
+assert.ok(stock.locs.every((model: any) => !model.roofTile));
+const geometry = getSceneLocs(locLoader, scene, 0, 3, 8, 0, undefined, true);
 const sourceRoof = geometry.locs.find((model: any) => model.interactId === 1);
 assert.deepEqual(sourceRoof.roofTile, [1, 1]);
 assert.equal(sourceRoof.sceneX >> 7, 2);

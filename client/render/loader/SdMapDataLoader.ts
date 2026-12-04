@@ -612,6 +612,7 @@ function createModelGroups(
     sceneModels: SceneModel[],
     transparent: boolean,
     hdMaterials: boolean,
+    roofCutawayGeometry: boolean,
 ): void {
     for (const sceneModel of sceneModels) {
         const planeCullLevel = sceneModel.planeCullLevel ?? sceneModel.level;
@@ -628,7 +629,7 @@ function createModelGroups(
         const hdVoidDense = isLoc && hdVoidDenseLoc(sceneModel.interactId);
         const hdLocVisibility = isLoc ? hdLocVisibilityFlags(sceneModel.interactId, sceneModel.hdFaceProfile) : 0;
         // The native draw filter needs one placement tile per upper-plane range.
-        const tileKey = planeCullLevel > 0 ? `:${modelRoofTile(sceneModel).join(":")}` : "";
+        const tileKey = roofCutawayGeometry && planeCullLevel > 0 ? `:${modelRoofTile(sceneModel).join(":")}` : "";
         const chunkKey = `${key}:${Math.floor(sceneModel.sceneX / 1024)}:${Math.floor(sceneModel.sceneZ / 1024)}:${groundKey}:${Number(hdVoidDense)}:${hdLocVisibility}${tileKey}`;
         const group = modelGroupMap.get(chunkKey);
         if (group) {
@@ -683,7 +684,7 @@ function addWindModels(sceneBuf: SceneBuffer, models: SceneModel[], opaque: Mode
     const first = models[0];
     first.model.calculateBoundsCylinder();
     const wind = { flags, modelHeight: Math.max(1, first.model.height, first.model.bottomY) };
-    const groups = groupByLevelAndPlane(models, true);
+    const groups = groupByLevelAndPlane(models, sceneBuf.roofCutawayGeometry);
     for (const alpha of [false, true]) {
         const faces = alpha ? transparent : opaque;
         if (!faces.length) continue;
@@ -722,7 +723,7 @@ export function* addSceneModels(
         yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
         return;
     }
-    const hdMaterials = sceneBuf.hdMaterials;
+    const { hdMaterials, roofCutawayGeometry } = sceneBuf;
     const groupedModels = new Map<string, SceneModel[]>();
     for (const sceneModel of sceneModels) {
         const model = sceneModel.model;
@@ -784,9 +785,9 @@ export function* addSceneModels(
             }
         }
 
-        createModelGroups(modelGroupMap, mergeModels, false, hdMaterials);
+        createModelGroups(modelGroupMap, mergeModels, false, hdMaterials, roofCutawayGeometry);
         if (transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, mergeModels, true, hdMaterials);
+            createModelGroups(modelGroupMap, mergeModels, true, hdMaterials, roofCutawayGeometry);
         }
 
         const instanceCount = instancedModels.length;
@@ -808,20 +809,20 @@ export function* addSceneModels(
         // mergeTransparent = false;
 
         if (mergeOpaque) {
-            createModelGroups(modelGroupMap, instancedModels, false, hdMaterials);
+            createModelGroups(modelGroupMap, instancedModels, false, hdMaterials, roofCutawayGeometry);
         } else if (opaqueFaces.length > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
             sceneBuf.addModel(model, opaqueFaces, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
-            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, true);
-            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, true);
+            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, roofCutawayGeometry);
+            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, roofCutawayGeometry);
 
             for (const [key, models] of byLevelAndPlane.entries()) {
                 // Keep single upper-plane instances on the shared model mesh; grouping
                 // them by tile made each instance a separate native culling decision.
-                if (models.length === 1 && (models[0].planeCullLevel ?? models[0].level) === 0) {
+                if (models.length === 1 && (!roofCutawayGeometry || (models[0].planeCullLevel ?? models[0].level) === 0)) {
                     singleOpaque.push(models[0]);
                     continue;
                 }
@@ -846,18 +847,18 @@ export function* addSceneModels(
         }
 
         if (mergeTransparent && transparentFaces.length > 0) {
-            createModelGroups(modelGroupMap, instancedModels, true, hdMaterials);
+            createModelGroups(modelGroupMap, instancedModels, true, hdMaterials, roofCutawayGeometry);
         } else if (transparentFaces.length > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
             sceneBuf.addModel(model, transparentFaces, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
-            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, true);
-            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, true);
+            const byLevelAndPlane = groupByLevelAndPlane(instancedModels, roofCutawayGeometry);
+            const byLevelAndPlaneLod = groupByLevelAndPlane(lodModels, roofCutawayGeometry);
 
             for (const [key, models] of byLevelAndPlane.entries()) {
-                if (models.length === 1 && (models[0].planeCullLevel ?? models[0].level) === 0) {
+                if (models.length === 1 && (!roofCutawayGeometry || (models[0].planeCullLevel ?? models[0].level) === 0)) {
                     singleTransparent.push(models[0]);
                     continue;
                 }
@@ -881,8 +882,8 @@ export function* addSceneModels(
                 }
             }
         }
-        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false, hdMaterials);
-        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true, hdMaterials);
+        if (singleOpaque.length > 0) createModelGroups(modelGroupMap, singleOpaque, false, hdMaterials, roofCutawayGeometry);
+        if (singleTransparent.length > 0) createModelGroups(modelGroupMap, singleTransparent, true, hdMaterials, roofCutawayGeometry);
     }
 
     for (const group of modelGroupMap.values()) {
@@ -913,7 +914,7 @@ export function* addSceneModelsByChunk(
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}`;
+    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}:${Number(sceneBuf.roofCutawayGeometry)}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -947,7 +948,7 @@ export function* addSceneModelsByChunk(
         const stored = previous?.get(key);
         let fragment = stored?.signature === signature ? stored.fragment : undefined;
         if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials);
+            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
             yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
             fragment = chunkBuf.toFragment();
         }
@@ -1020,7 +1021,7 @@ function* appendFarSceneModels(modelHashBuf: ModelHashBuffer, textureLoader: Tex
         if (!mesh) { mesh = simplifyFarModel(model.model); simplified.set(model.model, mesh); }
         return { ...model, model: mesh, forceMerge: true };
     });
-    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials);
+    const farBuffer = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
     yield* addSceneModels(modelHashBuf, textureLoader, farBuffer, farModels, true, true);
     sceneBuf.appendFarScenery(farBuffer);
 }
@@ -1578,6 +1579,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             loadNpcs,
             smoothTerrain,
             hdMaterials = false,
+            roofCutawayGeometry: requestedRoofCutawayGeometry = false,
             smoothLocAnimations = false,
             smoothLocAnimationSteps = SMOOTHED_STEPS_PER_FRAME,
             minimizeDrawCalls,
@@ -1621,6 +1623,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         const shouldLoadPartial = shouldLoadDoorOnly || shouldLoadLocOnly;
         // Partial updates must preserve interaction metadata on an existing full square.
         const farOnly = requestedFarOnly && !shouldLoadPartial && !minimapOnly && !isInstance && !overrideRenderPos;
+        const roofCutawayGeometry = requestedRoofCutawayGeometry && !farOnly && !minimapOnly && !overrideRenderPos;
         const CHUNK_SIZE = 8;
         const INSTANCE_SIZE = 13 * CHUNK_SIZE; // 104
 
@@ -1881,9 +1884,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
 
         // Terrain does not change for LOC_ADD_CHANGE packets. Keep it in the
         // primary mesh and put mutable non-door locs in their own mesh.
-        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials);
-        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials);
-        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, hdMaterials);
+        const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, roofCutawayGeometry);
+        const locSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 100000, false, hdMaterials, roofCutawayGeometry);
+        const doorSceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, 20000, false, hdMaterials, roofCutawayGeometry);
         locSceneBuf.setHeightBounds(scene);
         doorSceneBuf.setHeightBounds(scene);
         const coreSize = isInstance ? INSTANCE_SIZE : Scene.MAP_SQUARE_SIZE;
@@ -1907,6 +1910,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             coreSize,
             usedBorderSize,
             faceProfileAt,
+            roofCutawayGeometry,
         );
         const sceneModels: SceneModel[] = [];
         const doorSceneModels: SceneModel[] = [];
@@ -2527,7 +2531,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             doorDrawRangesInteractLodAlphaPlanes.buffer,
             ...bridgeSurfaceFlags.flat().map((column) => column.buffer),
             ...tilePresenceByLevel.map((a) => a.buffer),
-            sceneLocs.roofLocPlanes.buffer,
+            ...(sceneLocs.roofLocPlanes ? [sceneLocs.roofLocPlanes.buffer] : []),
             ...tileLocOffsetsByLevel.map((a) => a.buffer),
             ...tileLocIdsByLevel.map((a) => a.buffer),
             ...tileLocTypeRotByLevel.map((a) => a.buffer),

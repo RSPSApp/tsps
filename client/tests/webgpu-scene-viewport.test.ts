@@ -50,6 +50,7 @@ Object.assign(renderer, {
         queue: { submit: noop },
     },
     hdMapMaterials: false,
+    roofCutawayGeometry: false,
     world: { selectExtension: noop, sceneData: new Float32Array(SCENE_UNIFORM_FLOATS) },
     osrsClient: {
         clientPlugins: new ClientPluginManager(),
@@ -409,6 +410,17 @@ wheelInput.wheelDeltaY = 120;
 render();
 assert.equal(renderer.followCamWheel, 120, "native viewport zoom still forwards the original delta to HD");
 assert.equal(geometryReloads, 1, "continued HD frames keep the new scene");
+renderer.osrsClient.clientPlugins.roofCutawayEnabled = () => true;
+render();
+assert.equal(geometryReloads, 2, "enabling Immersive Roofs rebuilds the active scene");
+assert.equal(renderer.mapLoadEpoch, 2, "cancel any map builds for the old batching mode");
+render();
+assert.equal(geometryReloads, 2, "steady immersive frames keep their geometry");
+renderer.osrsClient.clientPlugins.roofCutawayEnabled = () => false;
+render();
+assert.equal(geometryReloads, 3, "disabling Immersive Roofs restores stock batches");
+assert.equal(renderer.mapLoadEpoch, 3);
+
 renderer.followCamWheel = 0;
 wheelInput.wheelDeltaY = 0;
 wheelInput.pinchZoomDelta = 0.25;

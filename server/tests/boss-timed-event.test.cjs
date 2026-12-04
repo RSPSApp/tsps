@@ -15,13 +15,13 @@ const api = {
 const player = { getSkillManager: () => ({ getCurrentLevel: () => 70 }) };
 const timed = () => events.filter(([name]) => name === "boss:timed").map(([, event]) => [event.boss, event.ticks]);
 
-test("Vorkath's kill carries the ticks since she woke", () => {
+test("Vorkath's kill carries live's fight ticks, from her awake form to her death animation", () => {
   const Vorkath = require("../plugins/bosses/vorkath/CombatAchievements.Vorkath");
   Vorkath.attach(api);
   Vorkath.woke(player);
-  cycle += 95;
+  cycle += 56 + 7 + 6; // live's 56-tick fight (rec 1851), after the 7-tick wake and the 6-tick death
   Vorkath.killed(player);
-  assert.deepEqual(timed(), [["Vorkath", 95]]);
+  assert.deepEqual(timed(), [["Vorkath", 56]]);
 });
 
 test("Zulrah's kill carries the fight's ticks, on or off a Slayer task", () => {

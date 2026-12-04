@@ -235,3 +235,44 @@ test("Equilibrium (2020): a tenth of the total level on every gain, with no fift
   for (const player of others(who)) assert.equal(gain(player, Skill.COOKING), 0, player.getUsername());
 });
 
+test("Tier 6: all three give +10% accuracy and damage; Draining Strikes restores, Weapon Specialist cuts special costs and speeds regeneration", () => {
+  const { RANGED, MELEE, MAGIC } = core.CombatType;
+  const draining = cases({ 5: 1 });
+  const specialist = cases({ 5: 3 });
+  for (const who of [draining, specialist]) {
+    for (const name of ["meleeAccuracy", "rangedAccuracy", "magicAccuracy"]) assert.equal(Math.round(modify(name, who.relic, 1000)), 1100, name);
+    const struck = (player, combatType, accurate) => {
+      const damage = new core.HitDamage(20, core.HitMask.RED);
+      hooks.onCombatHitDamage({ attacker: player, target: who.main, combatType, hit: null, damage, accurate });
+      return damage.getDamage();
+    };
+    for (const type of [MELEE, RANGED, MAGIC]) assert.equal(struck(who.relic, type, true), 22);
+    assert.equal(struck(who.relic, MELEE, false), 20);
+    for (const player of others(who)) {
+      assert.equal(modify("meleeAccuracy", player, 1000), 1000);
+      assert.equal(struck(player, MELEE, true), 20, player.getUsername());
+    }
+  }
+  assert.equal(emit("combat-special:cost", { player: specialist.relic, cost: 50 }).cost, 20, "no special costs more than 20%");
+  assert.equal(emit("combat-special:cost", { player: specialist.relic, cost: 10 }).cost, 10);
+  assert.equal(emit("combat-special:regenerate", { player: specialist.relic, amount: 10 }).amount, 30);
+  for (const player of [...others(specialist), draining.relic]) {
+    assert.equal(emit("combat-special:cost", { player, cost: 50 }).cost, 50, player.getUsername());
+    assert.equal(emit("combat-special:regenerate", { player, amount: 10 }).amount, 10);
+  }
+  const hurt = draining.relic;
+  const skills = hurt.getSkillManager();
+  skills.setMaxLevels(Skill.HITPOINTS, 99, false);
+  specialist.relic.getSkillManager().setMaxLevels(Skill.HITPOINTS, 99, false);
+  Math.random = () => 0.2;
+  const hit = { getCombatType: () => MELEE, isAccurate: () => true, getTotalDamage: () => 30, getCombatMethod: () => core.CombatFactory.MELEE_COMBAT };
+  const resolved = (attacker) => {
+    attacker.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 50, false);
+    hooks.onCombatHitResolved({ attacker, target: draining.main, hit });
+    return attacker.getHitpoints();
+  };
+  assert.equal(resolved(hurt), 53, "10% of 30 restored");
+  assert.equal(resolved(specialist.relic), 50, "Weapon Specialist heals nothing");
+  Math.random = () => 0.7;
+  assert.equal(resolved(hurt), 50, "a 70 misses the 50%");
+});

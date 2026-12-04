@@ -209,7 +209,9 @@ The pickaxe decides how often the game rolls, the Mining level decides the chanc
 - **Tick manipulation:** an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`; a
   knife on teak or mahogany logs, 3 ticks) clears the interval the last roll left and sets the timer to its own
   delay, so a rock clicked meanwhile rolls when it runs out, whatever the pickaxe (Wiki Tick manipulation: an adamant
-  pickaxe's 4 ticks become 3). A delay already running is not extended. Ash piles keep their own fresh timer.
+  pickaxe's 4 ticks become 3). While the timer is still running a delay does nothing (Wiki: it is set "if the
+  timer is not positive"), so a delay used partway through an interval doesn't push the roll back and one already
+  running is not extended; a roll's own tick counts as run out. Ash piles keep their own fresh timer.
 - **Chance per roll** (Wiki https://oldschool.runescape.wiki/w/Skilling_success_rate):
   `(1 + floor(low × (99 − L) / 98 + high × (L − 1) / 98 + 0.5)) / 256`, capped to 0-1. The visible level counts
   up to 99; invisible boosts (the celestial ring's +4) add on top and count past 99 (Wiki Skilling success rate,
@@ -374,8 +376,9 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - Of the Wiki's skilling-timer delays only the knife on teak or mahogany logs sets Mining's timer; herb tar, food,
-  kebbit claws, the antelope antler and celastrus bark don't send `skills:delay` yet. Woodcutting and Fishing keep no
-  timer of their own, so they ignore it.
+  kebbit claws, the antelope antler and celastrus bark don't send `skills:delay` yet. Woodcutting and Fishing keep
+  their own timers and honour it too (docs/woodcutting.md, docs/fishing.md); the three timers are not one shared timer,
+  so mining a rock doesn't delay a tree clicked next.
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on

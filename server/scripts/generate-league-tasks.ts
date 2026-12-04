@@ -815,6 +815,9 @@ const PLACE_DEFS: PlaceDef[] = [
   // box of ours round it) and Chaos Temple (church) (level 38, west of the Lava Maze; its outline).
   { key: "southern-chaos-temple", names: ["Southern Chaos Temple"], page: "Chaos_Temple_(Wilderness)", server: { rects: [[3232, 3600, 3248, 3616]], from: "eight tiles round the page's pin" } },
   { key: "western-chaos-temple", names: ["Western Chaos Temple"], page: "Chaos_Temple_(church)", wikiPolygon: true },
+  // "Get your revenge against a Dark Wizard, south of Varrock": the dark wizards at the Varrock stone circle (the Wiki's
+  // spawn table, 3223-3232 x 3363-3374), a few tiles round them; the other dark wizards are elsewhere.
+  { key: "varrock-stone-circle", names: ["Varrock stone circle"], page: "Dark_wizard", server: { rects: [[3217, 3357, 3238, 3380]], from: "a few tiles round the dark wizards' spawns at the stone circle" }, spawns: ["Dark wizard#5086"] },
   // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is
   // the map square block round the page's pin, the lair the server's Slayer area, the tower a box round it
   // (its cage demon is on the top floor; no other lesser demon stands in the box).

@@ -751,8 +751,10 @@ test("take: a ground item picked up or telegrabbed where the task says (White be
   assert.ok(done(slepe, "telegrab-a-bloody-bracer"));
 });
 
-test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar)", async (t) => {
+for (const type of [null, 2]) {
+test(`pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a TzHaar${type ? `, league type ${type}` : ""})`, async (t) => {
   const f = pactsCharacter(t);
+  if (type) f.player.setAttribute("league:type", type); // 2020's text says "Diamond"; the pocket gives an Uncut diamond
   const skills = f.player.getSkillManager();
   skills.setMaxLevel(core.Skill.THIEVING, 99);
   skills.setCurrentLevel(core.Skill.THIEVING, 99);
@@ -770,6 +772,7 @@ test("pickpocket-loot: an item in the pocket's loot (Pickpocket a Diamond From a
   assert.equal(f.player.getInventory().getAmount(item("Uncut diamond")), 1, `the real Thieving picks it: ${f.messages}`);
   assert.ok(done(f, "pickpocket-a-diamond-from-a-tzhaar"));
 });
+}
 
 test("pickpocket-loot counts the loot as given: the wealthy citizen's 40th dry pick is the house key (Steal a House Key)", async (t) => {
   const f = pactsCharacter(t);
@@ -4155,15 +4158,69 @@ test("Kaleb refuses before the purchase message when coins or ticket space are m
   assert.equal(f.player.getInventory().getAmount(619), 0);
 });
 
-test("Saradomin's light is spent once, after confirming", (t) => {
+test("Saradomin's light plays its effect, matches the item boxes, and restores its varbit on relog", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const f = pactsCharacter(t);
-  f.player.getInventory().adds(13256, 1);
-  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
-  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  const light = core.ItemIdentifiers.SARADOMINS_LIGHT;
+  const varbit = 4733; // GODWARS_SARADOMIN_LIGHT
+  const sender = f.player.getPacketSender();
+  const sentScripts = [];
+  const sentSounds = [];
+  const sendClientScript = sender.sendClientScript.bind(sender);
+  const sendSound = sender.sendSound.bind(sender);
+  sender.sendClientScript = (id, ...args) => {
+    if (id === 1068) sentScripts.push([id, ...args]);
+    return sendClientScript(id, ...args);
+  };
+  sender.sendSound = (...args) => {
+    if (args[0] === 1306) sentSounds.push(args);
+    return sendSound(...args);
+  };
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "As you commune with the holy star, you feel the light of Saradomin preparing to fill your mind and enlighten your vision. If you submit, it will help you see through the darkness of Zamorak's evil.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "asked first");
+  assert.equal(sender.getVarbit(varbit), 0);
   assert.ok(!done(f, "consume-a-saradomin-s-light"));
-  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
-  assert.equal(f.player.getInventory().getAmount(13256), 0);
+
+  manager.advance();
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player), {
+    title: "Submit to the light of Saradomin?",
+    options: ["Yes, let the light in.", "No, cancel."],
+  });
+  assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({
+    player: f.player,
+    buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+    groupId: 219,
+    slot: 1,
+    action: 1,
+  }), true);
+
+  assert.equal(f.player.getInventory().getAmount(light), 0);
+  assert.equal(sender.getVarbit(varbit), 1);
+  assert.deepEqual(sentScripts, [[1068]]);
+  assert.deepEqual(sentSounds, [[1306, 1, 0]]);
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You submit to the light of Saradomin. Zamorak's darkness will henceforth have no effect on you.");
   assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+
+  f.player.getInventory().adds(light, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(light), itemId: light, slot: 0, clickType: 1, handled: false });
+  assert.equal(manager.getCurrent()?.getItemId(), light);
+  assert.equal(manager.getCurrent()?.getText(), "You have already been enlightened by the light of Saradomin. Perhaps you could give it to someone else.");
+  assert.equal(f.player.getInventory().getAmount(light), 1, "an already-consumed light stays in the inventory");
+
+  const saved = PlayerSave.fromPlayer(f.player);
+  const fresh = pactsCharacter(t);
+  assert.equal(fresh.player.getPacketSender().getVarbit(varbit), 0, "fresh characters start without the light");
+  const relogged = pactsCharacter(t);
+  saved.applyToPlayer(relogged.player);
+  PM.emitPlayerLogin({ player: relogged.player, username: relogged.player.getUsername(), isNewAccount: false, profile: "league" });
+  assert.equal(relogged.player.getAttribute("saradomins-light:consumed"), true);
+  assert.equal(relogged.player.getPacketSender().getVarbit(varbit), 1, "the saved light is restored on login");
 });
 
 test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
@@ -4466,13 +4523,130 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
-test("Trailblazer Reloaded: casting Resurrect Crops (not Cure Plant) completes its task", (t) => {
+test("Trailblazer Reloaded: Resurrect Crops completes its task only when the crop is restored (through the real spell)", (t) => {
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const Model = require("../plugins/skills/farming/Model.Farming");
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const FarmingCore = require("../plugins/skills/farming/Core.Farming");
+  const Spells = require("../plugins/skills/farming/Spells.Farming");
+  FarmingCore.init({ core });
+  Data.initializeFarmingData();
+  const spell = core.CacheDefinitions.getSpellByName("Resurrect Crops");
+  const patch = Data.CACHE.patches.find((each) => each.type === Data.CROPS.get("RANARR").type);
+  const setup = (status) => {
+    const f = pactsCharacter(t, [patch.x, patch.y, patch.z], [1, 2, 4, 7]);
+    f.player.setAttribute("league:type", 4);
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.MAGIC, 99, false).setExperiences(core.Skill.MAGIC, 13034431, false).setCurrentLevels(core.Skill.MAGIC, 78, false);
+    f.player.setSpellbook(core.MagicSpellbook.ARCEUUS);
+    for (const [name, count] of [["Earth rune", 25], ["Blood rune", 8], ["Nature rune", 12], ["Soul rune", 8]]) f.player.getInventory().add(new core.Item(Data.itemId(name), count), false);
+    const farm = { offset: 0, patches: {}, tools: {} };
+    farm.patches[Data.patchKey(patch)] = { ...Model.emptyPatch(Date.now(), farm), crop: "RANARR", stage: 2, status, resurrected: false, checked: false };
+    f.player.setAttribute(Patches.FARM_ATTRIBUTE, farm);
+    return f;
+  };
+  const cast = (f) => Spells.farmingSpell({ player: f.player, spellWidget: spell.widgetId, spellItemId: spell.itemId, spellId: spell.widgetId, handled: false }, patch);
+  t.mock.method(FarmingCore.MapObjects, "get", () => null);
+  const roll = t.mock.method(Math, "random", () => 0.99);
+  const failed = setup("dead");
+  cast(failed);
+  assert.ok(failed.messages.some((line) => /The spell fails/.test(line)), "the roll fails");
+  assert.ok(!done(failed, "cast-resurrect-crops"), "a failed cast clears the crop and does not count");
+  roll.mock.mockImplementation(() => 0);
+  const restored = setup("dead");
+  cast(restored);
+  assert.ok(restored.messages.some((line) => /You restore the crop to life/.test(line)));
+  assert.ok(done(restored, "cast-resurrect-crops"), restored.messages.join(" | "));
+  const order = restored.messages.findIndex((line) => /You restore the crop/.test(line)) < restored.messages.findIndex((line) => /Cast Resurrect Crops/.test(line));
+  assert.ok(order, "the task line follows the restore line");
+  const growing = setup("growing");
+  cast(growing);
+  assert.ok(growing.messages.includes("You cannot resurrect this crop."), "without the relic a living crop is refused");
+  assert.ok(!done(growing, "cast-resurrect-crops"));
+  // Farmer's Fortune (a tier 6 relic whose crops never die): the Wiki lets the spell be cast on any patch to complete the task.
+  const fortune = setup("growing");
+  const rules = { player: fortune.player, anyPatch: false };
+  const relic = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  t.mock.method(relic, "effectActive", (player, effect) => player === fortune.player && effect === relic.data.effects.farmersFortune);
+  cast(fortune);
+  void rules;
+  assert.ok(done(fortune, "cast-resurrect-crops"), fortune.messages.join(" | "));
+});
+
+test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const list = { player: f.player, league: null };
+  PM.emitCustomEvent("league:profile", list);
+  assert.equal(list.league, 2);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[2].tasks;
+  assert.equal(tasks.length, 963);
+  assert.ok(tasks.filter((task) => task.trigger).length > 600, "most tasks get a derived trigger");
+  PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.WOODCUTTING, oldLevel: 1, newLevel: 2 });
+  assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
+  core.RegionManager.loadMapFiles(3210, 3420);
+  const f = pactsCharacter(t, [3210, 3420, 0], [1]);
+  f.player.setAttribute("league:type", 4);
+  f.player.moveTo(new core.Location(3210, 3420, 0));
+  f.player.needsPlacement = false;
+  const dog = npcBeside(t, f, "Stray dog", "pet");
+  // Cat ears: the dog barks and backs away (Wiki), so no pet happens and the task is not awarded.
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(core.ItemIdentifiers.CAT_EARS, 1));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(!done(f, "pet-a-stray-dog-in-varrock"), `refused with cat ears: ${f.messages}`);
+  f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
+  await send(f, { type: "npc_option", index: dog.npc.getIndex(), clickType: dog.clickType }, 8);
+  assert.ok(done(f, "pet-a-stray-dog-in-varrock"), `petted: ${f.messages}`);
+  const bones = item("Shaikahan bones");
+  f.player.getInventory().setItem(0, new core.Item(bones, 1));
+  assert.ok(!done(f, "try-and-feed-a-stray-dog-something-exotic"));
+  await send(f, { type: "item_on_npc", targetIndex: dog.npc.getIndex(), itemId: bones, slot: 0, widgetId: 149 << 16 }, 6);
+  assert.ok(done(f, "try-and-feed-a-stray-dog-something-exotic"), f.messages.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(bones), 1, "the bones are kept");
+  const web = new core.GameObject(733, new core.Location(3211, 3420, 0), 10, 0, null);
+  core.ObjectManager.register(web, true);
+  t.after(() => { try { core.ObjectManager.deregister(web, true); } catch { /* slashed */ } });
+  f.player.getInventory().add(new core.Item(item("Knife"), 1), true);
+  t.mock.method(Math, "random", () => 0);
+  PM.emitObjectInteraction({ player: f.player, objectId: 733, option: "Slash", clickType: 1, location: web.getLocation(), x: 3211, y: 3420, z: 0,
+    object: web, definition: core.ObjectDefinition.forId(733), handled: false });
+  assert.ok(!done(f, "slash-a-web-in-varrock-sewers"), "live awards it when the web turns slashed, 2 ticks on (rsprox 1704 t659 -> t661)");
+  await ticks(f, 3);
+  assert.ok(done(f, "slash-a-web-in-varrock-sewers"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 800 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("blast-mine:ore-collected", { itemId: 452, amount: 1 });
+  assert.ok(!done(f, "obtain-adamantite-ore-at-the-blast-mine"), "runite is the other task");
+  emit("blast-mine:ore-collected", { itemId: 449, amount: 1 });
+  assert.ok(done(f, "obtain-adamantite-ore-at-the-blast-mine"));
+  const triggers = require("../plugins/modes/data/league-task-triggers.json")[4];
+  assert.deepEqual(triggers["kill-8-penguins-within-5-seconds"].window, { count: 8, ticks: 8 });
+  assert.deepEqual(triggers["kill-three-chickens-in-6-seconds"].window, { count: 3, ticks: 10 });
+});
+
+test("Trailblazer Reloaded: Inferior Demonbane kills a demon, but an Imp does not count (Wiki)", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 4);
-  PM.emitCustomEvent("farming:spell-cast", { player: f.player, spell: "cure plant" });
-  assert.ok(!done(f, "cast-resurrect-crops"));
-  PM.emitCustomEvent("farming:spell-cast", { player: f.player, spell: "resurrect crops" });
-  assert.ok(done(f, "cast-resurrect-crops"));
+  const spell = core.CombatSpells.INFERIOR_DEMONBANE;
+  killWith(f, "Imp", { spell });
+  assert.ok(!done(f, "inferior-demonbane-demon-kill"), "imps are excluded");
+  killWith(f, "Lesser demon", { spell });
+  assert.ok(done(f, "inferior-demonbane-demon-kill"), f.messages.join(" | "));
 });
 
 test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {

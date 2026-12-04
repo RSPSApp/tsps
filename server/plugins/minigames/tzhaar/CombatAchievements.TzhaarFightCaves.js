@@ -93,6 +93,8 @@ function finish(player, wonJad) {
   api.emitCustomEvent("combat-achievements:kill", { player, monster: "TzTok-Jad", announce: (total) => announceKill(player, total) });
   if (!run) return;
   const seconds = (tick() - run.startTick) * 0.6;
+  // Leagues' timed runs ("Complete the TzHaar Fight Cave in 35:00 or less"): a won run's length.
+  api.emitCustomEvent("fight-caves:completed", { player, seconds });
   for (const [task, limit] of SPEED) if (seconds < limit) complete(task);
   if (!run.nonMelee) complete("Facing Jad Head-on");
   if (!run.prayerLost) complete("No Time for a Drink");

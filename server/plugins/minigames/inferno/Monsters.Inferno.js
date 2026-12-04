@@ -323,7 +323,7 @@ module.exports = function registerInfernoMonsters(api, hooks) {
     }
   });
   api.registerNpcCombatMethodProvider(Npcs.JAL_AKREK_KET, meleeOnly(7582));
-  api.registerNpcCombatMethodProvider(Npcs.JAL_IMKOT, meleeOnly(7597));
+  api.registerNpcCombatMethodProvider([Npcs.JAL_IMKOT, Npcs.JAL_IMKOT_3], meleeOnly(7597));
   api.registerNpcCombatMethodProvider([Npcs.JAL_XIL, Npcs.JAL_XIL_2], class extends InfernoCombat {
     constructor() {
       super({ melee: 7604, ranged: { anim: 7605, projectile: 1377 }, zukWaveId: Npcs.JAL_XIL_2 });

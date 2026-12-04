@@ -1,6 +1,10 @@
 // Trailblazer League (2020), league type 2: its task list from the offline Wiki mirror, no live fetch.
 //
-//   node scripts/generate-league2-tasks.mjs <wiki.db> <out.json>
+//   node scripts/generate-league2-tasks.mjs <wiki.db> <out.json> [<rows.wikitext>]
+//
+// With a third argument it also writes the rows as `{{LeagueTaskRow|name|description|s=|id=|tier=|region=}}`
+// lines, the one-row-per-line file `yarn generate:league-tasks --from <dir>` reads for league type 2 as
+// `<dir>/trailblazer-league.wikitext` (region names as the other leagues' rows spell them).
 //
 // Reads every `Trailblazer League (2020)/Tasks/<region>` page's `LeagueTaskRow` rows under the tier
 // heading they sit in (Easy..Master), and writes one entry shaped like league-tasks.json's leagues:
@@ -83,6 +87,17 @@ export function parsePages(pages) {
   return tasks;
 }
 
+const REGION_NAMES = { "Kharidian Desert": "Desert", "Fremennik Provinces": "Fremennik" };
+const TIER_NAMES = Object.fromEntries(Object.entries(TIERS).map(([name, tier]) => [tier, name]));
+
+/** One line, and no pipe or brace that would end the template early. */
+const flat = (text) => text.replace(/\s+/g, " ").replace(/\|/g, "/").replace(/[{}]/g, "");
+
+/** The rows as one `{{LeagueTaskRow|...}}` per line, ids by position, for generate-league-tasks.ts. */
+export function rowsWikitext(tasks) {
+  return tasks.map((task, index) => `{{LeagueTaskRow|${flat(task.name)}|${flat(task.description)}|s=${flat(task.requirements)}|id=${index + 1}|tier=${TIER_NAMES[task.tier]}|region=${REGION_NAMES[task.region] ?? task.region}}}`).join("\n") + "\n";
+}
+
 /** The slug the catalog keys a task by (the Wiki name's slug, as league-tasks.json does). */
 export function slug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -105,13 +120,14 @@ export function withIds(tasks) {
 async function main() {
   // Loaded here so the parser can be imported without SQLite.
   const { DatabaseSync } = await import("node:sqlite");
-  const [dbPath, outPath] = process.argv.slice(2);
+  const [dbPath, outPath, rowsPath] = process.argv.slice(2);
   if (!dbPath || !outPath) throw new Error("usage: generate-league2-tasks.mjs <wiki.db> <out.json>");
   const db = new DatabaseSync(dbPath, { readOnly: true });
   const pages = db.prepare("select title, text from pages where title like ? order by title").all(`${PREFIX}%`);
   const tasks = withIds(parsePages(pages));
   const out = { key: "trailblazer-league", name: "Trailblazer League", source: "offline Wiki: Trailblazer_League_(2020)/Tasks", tasks };
   fs.writeFileSync(outPath, JSON.stringify(out, null, 1) + "\n");
+  if (rowsPath) fs.writeFileSync(rowsPath, rowsWikitext(tasks));
   console.log(`${tasks.length} tasks -> ${outPath}`);
 }
 

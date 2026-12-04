@@ -75,6 +75,8 @@ export interface SceneRaycastOptions {
     basePlane?: number;
     /** If set, only pick locs on visible planes, with no actor or item hits. */
     locPlaneLimit?: number;
+    /** Include decorative scenery and ignore separate boat scenes for roof hover. */
+    roofHover?: boolean;
 }
 
 export class SceneRaycaster {
@@ -345,7 +347,7 @@ export class SceneRaycaster {
 
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
-            if (!map || map.farOnly) continue;
+            if (!map || map.farOnly || (options?.roofHover && this.mapManager.worldEntityMapIds.has(map.id))) continue;
 
             // For world entity maps (ships), transform the ray to account for the
             // bobbing/rotation animation so loc hit-testing matches the rendered position.
@@ -374,7 +376,7 @@ export class SceneRaycaster {
             // Ground/OBJ hits via tile traversal in this map along the ray segment [tEnter, tExit]
             // Collect ground items and LOCs via efficient DDA tile traversal
             // (only visits tiles the ray actually passes through)
-            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit);
+            this.traverseMapTiles(map, effectiveRay, tEnter, tExit, maxDistance, hits, basePlane, locPlaneLimit, options?.roofHover);
 
             // NPC hits for this map (3D AABB in world space)
             if (locPlaneLimit === undefined) this.collectNpcHitsForMap(map, effectiveRay, maxDistance, hits, basePlane);
@@ -453,6 +455,7 @@ export class SceneRaycaster {
         hits: SceneRaycastHit[],
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const baseX = map.getRenderBaseTileX();
         const baseY = map.getRenderBaseTileY();
@@ -503,6 +506,7 @@ export class SceneRaycaster {
                 resolvedLocTypes,
                 basePlane,
                 locPlaneLimit,
+                roofHover,
             );
             if (tileX === endTileX && tileY === endTileY) break;
             if (nextX < nextY) {
@@ -527,6 +531,7 @@ export class SceneRaycaster {
         resolvedLocTypes?: Map<number, LocType>,
         basePlane?: number,
         locPlaneLimit?: number,
+        roofHover = false,
     ): void {
         const local = this.getMapLocalTile(map, worldTileX, worldTileY);
         if (!local) {
@@ -646,7 +651,7 @@ export class SceneRaycaster {
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
-                        if (!locType || (!this.isLocTypeInteractive(locType) &&
+                        if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
                             !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
 
                         const packedTypeRot =

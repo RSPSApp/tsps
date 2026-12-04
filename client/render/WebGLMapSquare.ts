@@ -13,7 +13,6 @@ import PicoGL, {
     VertexBuffer,
 } from "picogl";
 
-import { packGroundTextureData } from "./buffer/GroundTextureData";
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
 import { MapGeometryUpload, mapGeometrySources } from "./MapGeometryUpload";
 import { BasTypeLoader } from "../rs/config/bastype/BasTypeLoader";
@@ -538,10 +537,10 @@ export class WebGLMapSquare {
             },
         );
         const waterMaskTexture = app.createTextureArray(
-            packGroundTextureData(heightMapSize, mapData.groundMaterials, mapData.groundColors, mapData.waterMaskTextureData),
+            mapData.waterMaskTextureData,
             heightMapSize,
             heightMapSize,
-            Scene.MAX_LEVELS * 2,
+            Scene.MAX_LEVELS,
             {
                 internalFormat: PicoGL.RGBA8,
                 minFilter: PicoGL.NEAREST,
@@ -1068,6 +1067,7 @@ export class WebGLMapSquare {
             mapData.tileLocTypeRotByLevel,
             mapData.tilePresenceByLevel,
         );
+        mapSquare.roofLocPlanes = mapData.roofLocPlanes;
         mapSquare.objSurfaceHeights = mapData.objSurfaceHeights;
         mapSquare.tileOverlays = mapData.tileOverlays;
         mapSquare.tileGroundMaterials = mapData.groundMaterials;
@@ -1169,6 +1169,7 @@ export class WebGLMapSquare {
         public tileLocIdsByLevel?: Int32Array[],
         public tileLocTypeRotByLevel?: Uint8Array[],
         public tilePresenceByLevel?: Uint8Array[],
+        public roofLocPlanes?: Uint8Array,
     ) {
         this.id = getMapSquareId(mapX, mapY);
         /** When >= 0, all interaction/height queries on this map use this plane
@@ -1917,6 +1918,7 @@ export class WebGLMapSquare {
         }
 
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
@@ -2242,9 +2244,7 @@ export class WebGLMapSquare {
 
         this.heightMapData.set(mapData.heightMapTextureData);
         this.heightMapTexture.data(withSurfaceLayers(mapData.heightMapTextureData, this.heightMapSize));
-        this.waterMaskTexture.data(packGroundTextureData(
-            this.heightMapSize, mapData.groundMaterials, mapData.groundColors, mapData.waterMaskTextureData,
-        ));
+        this.waterMaskTexture.data(mapData.waterMaskTextureData);
         this.tileOverlays = mapData.tileOverlays;
         this.tileGroundMaterials = mapData.groundMaterials;
         this.tileOverlays = mapData.tileOverlays;
@@ -2283,6 +2283,7 @@ export class WebGLMapSquare {
         }
 
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         if (this.tileLocOffsetsByLevel && this.tileLocIdsByLevel && this.tileLocTypeRotByLevel) {
             this.tileLocOffsetsByLevel.length = 0;
             this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;

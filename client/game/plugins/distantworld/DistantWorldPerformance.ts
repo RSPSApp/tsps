@@ -12,30 +12,34 @@ export type QualityLoad = {
     terrainSettled?: boolean;
 };
 
-const FPS_WINDOW_MS = 100;
+const FPS_SAMPLE_MS = 200;
+const FPS_AVERAGE_MS = 600;
+const SUSTAINED_FLOOR_MISS_MS = 500;
+const PACED_CUT_DELAY_MS = 250;
 const DISTANCE_TIERS = {
     distance: Object.values(VIEW_DISTANCE_PRESETS),
     npcDistance: Object.values(NPC_DISTANCE_PRESETS),
 };
 const FULL_DISTANCE = { distance: Infinity, npcDistance: Infinity };
 const MODERATE_CUT_DELAY_MS = 4000;
-const PACED_CUT_DELAY_MS = 250;
 const RESTORE_FAILURE_WINDOW_MS = 2500;
-const MEMORY_CUT_DELAY_MS = 1500;
+const MAX_VISIBLE_RECOVERY_WAIT_MS = 8000;
+const RECOVERY_BACKOFF_STEP_MS = 1500;
 
 export class DistantWorldPerformance {
     private caps = { ...FULL_DISTANCE };
     private densityCap: NpcDensity = "full";
     private nextNpcCut: "density" | "npcDistance" = "density";
-    private frameSample?: { count: number; time: number; checkedAt: number };
+    private readonly frameSamples: { count: number; time: number; checkedAt: number }[] = [];
+    private reportedStallFrame?: number;
     private belowTargetSince?: number;
-    private belowMinimumSince?: number;
-    private overBudgetSince?: number;
+    private belowFloorSince?: number;
     private restoreAt = 0;
     private retryDelay = 0;
     private lastRestore = -Infinity;
     private recovering = false;
     private terrainProbe?: { previous: number; attempted: number; time: number };
+    private terrainRecoveryWaitingSince?: number;
 
     /** Earliest time at which the controller can attempt another recovery step. */
     get nextRecoveryAt(): number {
@@ -54,24 +58,39 @@ export class DistantWorldPerformance {
     }
 
     resetSample(): void {
-        this.frameSample = undefined;
-        this.belowTargetSince = this.belowMinimumSince = this.overBudgetSince = undefined;
+        this.frameSamples.length = 0;
+        this.reportedStallFrame = undefined;
+        this.belowTargetSince = undefined;
+        this.belowFloorSince = undefined;
+        this.terrainRecoveryWaitingSince = undefined;
     }
 
     measureFps(now: number, count: number, time: number | undefined): number | undefined {
         if (time === undefined || count <= 0) return;
-        const previous = this.frameSample;
-        if (!previous || count < previous.count || time < previous.time) {
-            this.frameSample = { count, time, checkedAt: now };
+        const previous = this.frameSamples.at(-1);
+        if (!previous || count < previous.count || time < previous.time || now < previous.checkedAt) {
+            this.resetSample();
+            this.frameSamples.push({ count, time, checkedAt: now });
             return;
         }
-        if (now - previous.checkedAt < FPS_WINDOW_MS) return;
-        this.frameSample = { count, time, checkedAt: now };
-        // Include time already spent waiting for a stalled frame.
-        if (now - time >= FPS_WINDOW_MS) {
-            return Math.min(1000 / (now - time), (count - previous.count) * 1000 / (now - previous.time));
+        if (now - previous.checkedAt < FPS_SAMPLE_MS) return;
+        this.frameSamples.push({ count, time, checkedAt: now });
+        // Average completed frames over elapsed wall time so an isolated late callback cannot
+        // decide quality. Retain the last checkpoint before the window's start.
+        while (this.frameSamples.length > 1 && this.frameSamples[1].checkedAt <= now - FPS_AVERAGE_MS) {
+            this.frameSamples.shift();
         }
-        if (count > previous.count && time > previous.time) return (count - previous.count) * 1000 / (time - previous.time);
+        const oldest = this.frameSamples[0];
+        const elapsed = now - oldest.checkedAt;
+        if (elapsed < FPS_AVERAGE_MS) return;
+        if (now - time >= FPS_SAMPLE_MS) {
+            // A long stall counts once until the renderer produces fresh frame data.
+            if (this.reportedStallFrame === count) return;
+            this.reportedStallFrame = count;
+        } else {
+            this.reportedStallFrame = undefined;
+        }
+        return (count - oldest.count) * 1000 / elapsed;
     }
 
     updateFps(now: number, fps: number, target: number, minimum: number, frameBudgetMs: number,
@@ -82,30 +101,16 @@ export class DistantWorldPerformance {
         minimum = Math.max(0, Math.min(minimum, rendererCap - 1));
         target = Math.min(Math.max(target, minimum), rendererCap);
         const atTarget = fps + 0.01 >= target;
-        const belowMinimumSince = fps + 0.01 < minimum ? this.belowMinimumSince ?? now : undefined;
-        this.belowMinimumSince = belowMinimumSince;
-        if (!load.geometryAtBudget || !ranges.distance) {
-            this.overBudgetSince = undefined;
-        } else {
-            this.overBudgetSince ??= now;
-            const distance = ranges.distance;
-            if (now - this.overBudgetSince >= MEMORY_CUT_DELAY_MS &&
-                this.lowerDistance("distance", this.limit("distance", distance), distance, distance.floor)) {
-                this.overBudgetSince = now;
-                this.restoreAt = now + MEMORY_CUT_DELAY_MS;
-                this.recovering = true;
-                this.terrainProbe = undefined;
-                return true;
-            }
-        }
-        if (belowMinimumSince !== undefined) {
+        if (fps + 0.01 < minimum + 1) this.terrainRecoveryWaitingSince = undefined;
+        if (fps + 0.01 < minimum) {
+            this.belowFloorSince ??= now;
             this.belowTargetSince = undefined;
-            // A short sample near the frame cap can measure a long interval before pacing catches up.
-            const pacedSampleFloor = rendererCap * FPS_WINDOW_MS / (FPS_WINDOW_MS + frameBudgetMs);
-            if (minimum > pacedSampleFloor && now - belowMinimumSince < PACED_CUT_DELAY_MS) return false;
+            // Intentional frame caps near the floor can cause a short missed pacing sample.
+            const pacedSampleFloor = rendererCap * FPS_SAMPLE_MS / (FPS_SAMPLE_MS + frameBudgetMs);
+            if (minimum > pacedSampleFloor && now - this.belowFloorSince < PACED_CUT_DELAY_MS) return false;
             if (!this.lower(ranges, load, true, now)) return false;
             if (now - this.lastRestore < RESTORE_FAILURE_WINDOW_MS) {
-                this.retryDelay = Math.min(8000, this.retryDelay + 1500);
+                this.retryDelay = Math.min(8000, this.retryDelay + RECOVERY_BACKOFF_STEP_MS);
                 this.lastRestore = -Infinity;
             }
             this.recovering = true;
@@ -113,6 +118,7 @@ export class DistantWorldPerformance {
             return true;
         }
 
+        this.belowFloorSince = undefined;
         if (fps + 0.01 < minimum + 1) {
             this.belowTargetSince = undefined;
             this.restoreAt = Math.max(this.restoreAt, now + 1200);
@@ -122,6 +128,10 @@ export class DistantWorldPerformance {
         if (this.recovering || atTarget) {
             this.belowTargetSince = undefined;
             if (now < this.restoreAt || !this.restore(ranges, load, now)) return false;
+            // A successfully sustained probe earns back the delay from earlier failures.
+            if (this.lastRestore !== -Infinity && now - this.lastRestore >= RESTORE_FAILURE_WINDOW_MS) {
+                this.retryDelay = Math.max(0, this.retryDelay - RECOVERY_BACKOFF_STEP_MS);
+            }
             this.lastRestore = now;
             this.restoreAt = now + (atTarget ? 1800 : 3200) + this.retryDelay;
             if (this.caps.distance === Infinity && this.caps.npcDistance === Infinity && this.densityCap === "full") {
@@ -132,6 +142,7 @@ export class DistantWorldPerformance {
             return true;
         }
 
+        this.terrainRecoveryWaitingSince = undefined;
         this.belowTargetSince ??= now;
         if (now - this.belowTargetSince < MODERATE_CUT_DELAY_MS || !this.lower(ranges, load, false, now)) return false;
         this.belowTargetSince = now;
@@ -170,7 +181,12 @@ export class DistantWorldPerformance {
         // A moderate miss gets one terrain step, with Far and Vanilla reserved for the floor.
         const nextFromRequested = DISTANCE_TIERS.distance.find(tier => tier < range.maximum) ?? range.maximum;
         const floor = urgent ? range.floor : Math.max(range.floor, nextFromRequested, VIEW_DISTANCE_PRESETS.Farther);
-        return this.lowerDistance("distance", current, range, floor) || skippedInvisiblePreviews;
+        // React immediately to floor misses but reserve large preset cuts for sustained
+        // render pressure. Map uploads and recent failed probes always use smaller steps.
+        const briefMiss = now - (this.belowFloorSince ?? now) < SUSTAINED_FLOOR_MISS_MS;
+        const stepFloor = urgent && (briefMiss || load.terrainSettled === false || this.retryDelay > 0)
+            ? Math.max(floor, current - MapManager.SCENE_EXPANDED_STEP_TILES * 2) : floor;
+        return this.lowerDistance("distance", current, range, stepFloor) || skippedInvisiblePreviews;
     }
 
     private lowerNpcDistance(ranges: ScalingRanges, load: QualityLoad, urgent: boolean): boolean {
@@ -202,8 +218,19 @@ export class DistantWorldPerformance {
     }
 
     private restore(ranges: ScalingRanges, load: QualityLoad, now: number): boolean {
-        // Expanding the terrain while its previous step is streaming can trigger another cut.
-        if (!load.geometryAtBudget && load.terrainSettled !== false && this.raiseDistance("distance", ranges.distance, now)) return true;
+        // Wait for visible terrain before expanding again. A failed optional map must
+        // not permanently block recovery while the actual frame rate remains healthy.
+        if (!load.geometryAtBudget && ranges.distance && this.caps.distance !== Infinity) {
+            if (load.terrainSettled === false) this.terrainRecoveryWaitingSince ??= now;
+            const waitedLongEnough = this.terrainRecoveryWaitingSince !== undefined &&
+                now - this.terrainRecoveryWaitingSince >= MAX_VISIBLE_RECOVERY_WAIT_MS;
+            if ((load.terrainSettled !== false || waitedLongEnough) && this.raiseDistance("distance", ranges.distance, now)) {
+                this.terrainRecoveryWaitingSince = undefined;
+                return true;
+            }
+        } else {
+            this.terrainRecoveryWaitingSince = undefined;
+        }
         if (this.raiseDistance("npcDistance", ranges.npcDistance, now)) return true;
         const requested = ranges.density;
         if (!requested) return false;

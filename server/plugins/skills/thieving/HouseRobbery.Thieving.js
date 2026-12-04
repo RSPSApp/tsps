@@ -542,6 +542,36 @@ function steal(player, visit, count, xp, line = true) {
   player.getSkillManager().addExperiences(core.Skill.THIEVING, xp);
 }
 
+/**
+ * Wiki (Stealing valuables: chest, wardrobe and jewellery case): the extra valuable, per 6,250 a
+ * successful search. rsprox 1104/1105 play found_gem (2655) with the find.
+ */
+const EXTRA_ROLL = 6250;
+const FOUND_GEM = 2655;
+const STATUETTES = [29338, 29340, 29342];
+const EXTRAS = [
+  ...STATUETTES.map((id) => [id, 12]),
+  ...[1654, 1692, 1635, 1696, 1694].map((id) => [id, 10]), // gold necklace, amulet, ring; emerald, sapphire amulet
+  [1658, 9], [1656, 9], // emerald, sapphire necklace
+  [1698, 5], [1660, 5], // ruby amulet, necklace
+  [1700, 3], // diamond amulet
+  [1641, 2], [1639, 2], [1637, 2], // ruby, emerald, sapphire ring
+  [1643, 1], [1662, 1], // diamond ring, necklace
+];
+
+function extraValuable(player, rng = Math.random) {
+  let roll = rng() * EXTRA_ROLL;
+  const found = EXTRAS.find(([, weight]) => (roll -= weight) < 0);
+  if (!found || player.getInventory().getFreeSlots() <= 0) return;
+  const [itemId] = found;
+  const statuette = STATUETTES.includes(itemId);
+  const name = statuette ? "Blessed bone statuette" : core.ItemDefinition.forId(itemId).getName();
+  player.getInventory().adds(itemId, 1);
+  player.sendMessage(`<col=229628>You find something extra valuable: ${name}`);
+  synth(player, FOUND_GEM);
+  if (statuette) pluginApi.emitCustomEvent("house-robbery:statuette", { player, itemId });
+}
+
 /** Every 3 ticks: one roll off the object, the animation again, and a valuable on a success. */
 function searchTask(player, visit) {
   const task = new (class extends core.Task {
@@ -563,7 +593,10 @@ function searchTask(player, visit) {
       visit.progress -= 1;
       setVarbit(player, "lootProgress", visit.progress);
       animate(player, "search");
-      if (Math.random() < successChance(player)) steal(player, visit, DATA.search.valuables, DATA.search.xp);
+      if (Math.random() < successChance(player)) {
+        steal(player, visit, DATA.search.valuables, DATA.search.xp);
+        extraValuable(player);
+      }
       if (visit.progress <= 0) this.stop();
     }
   })();
@@ -700,4 +733,5 @@ module.exports.LIFETIME_ATTRIBUTE = LIFETIME_ATTRIBUTE;
 module.exports._test = {
   DATA, houses, cycle, visits, start, processCycle, processShinies, openDoor, search, catchThieves, successChance,
   leftByWindow, windowQuestion, onLogin, onLogout, insideHouse, answerState, INSIDE_ATTRIBUTE,
+  extraValuable,
 };

@@ -19,17 +19,128 @@ function fixture() {
 
 test("large views publish the complete near scene without waiting for far server-scene or padding squares", () => {
     const f = fixture();
+    f.manager.setStreamingPolicy({ concurrency: 4, waitForVisible: false, preloadOffscreen: true, retainOffscreen: true });
     f.update(0);
+    assert.equal(f.manager.isSceneReady(0), false);
+    assert.equal(f.manager.hasPendingVisibleMapLoads(0), true);
     for (const n of f.near) f.add(n >> 8, n & 255);
     f.update(1);
     assert.equal(f.manager.isViewSquareReady(1), true, "the real loading UI's player square must be published");
     assert.equal(f.manager.isSceneReady(1), true, "camera and sparse prefetch readiness must not wait on distant work");
     assert.equal(f.manager.hasPendingMapLoads(1), true, "far maps must still stream");
+    assert.equal(f.manager.hasPendingVisibleMapLoads(1), true, "visible distant terrain is not settled");
     assert.deepEqual(new Set(f.manager.visibleMaps.map(m => id(m.mapX, m.mapY))), new Set(f.near));
     const revision = f.manager.getGridRevision();
     f.add(49, 50); f.update(2);
     assert.ok(f.manager.visibleMaps.some(m => id(m.mapX, m.mapY) === id(49, 50)), "a far server-scene square joins when ready");
     assert.equal(f.manager.getGridRevision(), revision, "optional completion keeps the published grid");
+});
+
+test("a reduced visible scene settles independently of incomplete background preloads", () => {
+    const f = fixture();
+    f.manager.setStreamingPolicy({ concurrency: 4, waitForVisible: false, preloadOffscreen: true, retainOffscreen: true });
+    f.update(0, 3240, 3240, 3180, 3180, 25);
+    for (const n of f.near) f.add(n >> 8, n & 255);
+    f.update(1, 3240, 3240, 3180, 3180, 25);
+    assert.equal(f.manager.isSceneReady(1), true);
+    assert.equal(f.manager.hasPendingMapLoads(1), true, "the background ring still needs loading");
+    assert.equal(f.manager.hasPendingVisibleMapLoads(1), false, "background work must not delay quality recovery");
+    const background = f.queued.find(map => !f.near.includes(map));
+    assert.ok(background !== undefined, "at least one offscreen preload is queued");
+    f.manager.deferFailedMapLoad(background >> 8, background & 255);
+    assert.equal(f.manager.hasPendingVisibleMapLoads(1), false, "an offscreen worker retry cannot prevent quality recovery");
+
+    const own = f.near[0];
+    f.manager.removeMap(own >> 8, own & 255);
+    f.manager.addMap(own >> 8, own & 255, { ...square(own >> 8, own & 255), farOnly: true });
+    f.update(2, 3240, 3240, 3180, 3180, 25);
+    assert.equal(f.manager.hasPendingVisibleMapLoads(2), true, "a near far-only mesh still needs full detail");
+});
+
+test("a short automatic terrain reduction keeps ready horizon maps for its recovery window", () => {
+    const manager = new MapManager(4, () => {});
+    const camera = { getPosX: () => 3239, getPosZ: () => 3204 } as any;
+    const update = (frame: number, range: number, retainUntil?: number) => manager.update(
+        3239, 3204, camera, frame, 1, 3152, 3152, MapManager.getSceneryPadding(range), range, retainUntil,
+    );
+    update(0, 90);
+    const horizon = square(52, 50);
+    for (const mapId of manager.getGridMapIdsSnapshot()) {
+        const map = mapId === id(52, 50) ? horizon : square(mapId >> 8, mapId & 255);
+        manager.addMap(map.mapX, map.mapY, map);
+    }
+    update(1, 90);
+    assert.ok(manager.visibleMaps.includes(horizon));
+
+    const regainUntil = performance.now() + 5000;
+    update(2, 25, regainUntil);
+    assert.equal(manager.visibleMaps.includes(horizon), false, "the requested terrain reduction culls immediately");
+    assert.equal(manager.isMapInTargetGrid(52, 50), false, "retention does not widen streaming requests");
+    assert.equal(manager.mapSquares.get(id(52, 50)), horizon, "the already-built region stays available");
+    assert.equal(manager.isRetainedSceneryMap(id(52, 50)), true, "conservative shadows can skip the parked region");
+    assert.equal(manager.isRetainedSceneryMap(id(50, 50)), false, "ordinary resident maps are not parked");
+    update(3, 90, regainUntil);
+    assert.ok(manager.visibleMaps.includes(horizon), "the recovered view reuses its ready horizon in the first frame");
+    assert.equal(manager.isRetainedSceneryMap(id(52, 50)), false, "the restored map can immediately cast shadows again");
+
+    update(4, 25, regainUntil);
+    update(5, 25, performance.now() - 1);
+    assert.equal(manager.mapSquares.has(id(52, 50)), false, "expired retention frees outer geometry without another range change");
+    assert.equal(manager.isRetainedSceneryMap(id(52, 50)), false);
+
+    update(6, 90);
+    manager.addMap(52, 50, horizon);
+    update(7, 90);
+    update(8, 25);
+    assert.equal(manager.mapSquares.has(id(52, 50)), false, "manual reductions use ordinary pruning");
+});
+
+test("HD's CPU limit issues only one terrain request until its slot is released", () => {
+    const f = fixture();
+    f.manager.setStreamingPolicy({ concurrency: 1, waitForVisible: false, preloadOffscreen: true, retainOffscreen: true });
+    f.update(0);
+    assert.equal(f.queued.length, 1);
+    assert.ok(f.near.includes(f.queued[0]));
+    f.update(1);
+    assert.equal(f.queued.length, 1, "Wherever the player looks, inflight work is not re-queued");
+    const [first] = f.queued;
+    f.add(first >> 8, first & 255);
+    f.update(2);
+    assert.equal(f.queued.length, 2);
+    assert.ok(f.near.includes(f.queued[1]));
+});
+
+test("disabling HD zone streaming waits for distant visible meshes, including far-only ones", () => {
+    const f = fixture();
+    f.manager.setStreamingPolicy({ concurrency: 4, waitForVisible: true, preloadOffscreen: true, retainOffscreen: true });
+    f.update(0);
+    for (const n of f.near) f.add(n >> 8, n & 255);
+    f.update(1);
+    assert.equal(f.manager.isViewSquareReady(1), false);
+    assert.equal(f.manager.isWaitingForFullScene(1), true);
+    assert.equal(f.manager.visibleMaps.length, 0, "An unfinished foreground grid is not presented");
+    for (const n of f.manager.getGridMapIdsSnapshot()) {
+        if (!f.near.includes(n)) f.manager.addMap(n >> 8, n & 255, { ...square(n >> 8, n & 255), farOnly: true });
+    }
+    f.update(2);
+    assert.equal(f.manager.isViewSquareReady(2), true);
+    assert.equal(f.manager.isWaitingForFullScene(2), false);
+    assert.ok(f.manager.visibleMaps.some(map => map.farOnly), "A deliberately simplified far mesh completes its visible slot");
+});
+
+test("HD low memory releases completed offscreen preloads and keeps the visible grid ready", () => {
+    const f = fixture();
+    f.manager.setStreamingPolicy({ concurrency: 1, waitForVisible: false, preloadOffscreen: false, retainOffscreen: false });
+    f.update(0);
+    const targets = f.manager.getGridMapIdsSnapshot();
+    for (const n of targets) f.add(n >> 8, n & 255);
+    f.update(1);
+    assert.ok(f.manager.mapSquares.size < targets.length, "No warm ring occupies browser memory");
+    assert.equal(f.manager.isViewSquareReady(1), true);
+    assert.equal(f.manager.hasPendingMapLoads(1), false, "Missing preloads are not treated as pending visible work");
+    const before = f.queued.length;
+    f.update(2);
+    assert.equal(f.queued.length, before, "Low memory does not reload the evicted preloads");
 });
 
 test("a near square hidden by camera sorting still queues before distant foreground", () => {
@@ -122,6 +233,24 @@ test("low-end culling and a zero range retain a required own square",()=>{
         f.add(50,50);f.update(1,3240,3240,3180,3180,0);assert.equal(f.manager.isViewSquareReady(1),true);
         assert.ok(f.manager.getGridMapIdsSnapshot().includes(id(50,50)));
     }finally{MapManager.lowEnd=old}
+});
+
+test("low-end streaming includes visible diagonal regions when the full footprint fits the budget", t => {
+    const oldLowEnd = MapManager.lowEnd;
+    MapManager.lowEnd = true;
+    t.after(() => { MapManager.lowEnd = oldLowEnd; });
+    const camera = { getPosX: () => 3239, getPosZ: () => 3239 } as any;
+    const requests: number[] = [];
+    const manager = new MapManager(4, (x, y) => requests.push(id(x, y)));
+    manager.setStreamingPolicy({ concurrency: 2, waitForVisible: false, preloadOffscreen: true, retainOffscreen: true });
+    let frame = 0;
+    for (const [budget, diagonalExpected] of [[16, true], [15, false]] as const) {
+        manager.setMaxResidentMaps(budget);
+        manager.update(3239, 3239, camera, frame++, 1, 3152, 3152, MapManager.getSceneryPadding(90), 90);
+        assert.equal(manager.isMapInTargetGrid(52, 52), diagonalExpected);
+        assert.equal(manager.gridMapCount, diagonalExpected ? budget : 19, "oversized footprints keep the existing circular target");
+        assert.equal(requests.length, 2, "the requested regions still use the streaming concurrency limit");
+    }
 });
 
 test("an unspecified view range keeps the entire target scene required",()=>{

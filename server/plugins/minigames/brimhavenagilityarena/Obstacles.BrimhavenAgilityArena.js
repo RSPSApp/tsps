@@ -154,7 +154,8 @@ function advancePlanks() {
   for (let bankIndex = 0; bankIndex < PLANK_BANKS.length; bankIndex++) {
     const lanes = PLANK_BANKS[bankIndex].lanes;
     const templates = plankTemplates[bankIndex];
-    const safeTemplate = templates[plankSafeLanes[bankIndex]];
+    // Templates are the cache's lanes: find the whole one by its tiles, not by where it is now.
+    const safeTemplate = templates.find((pattern) => !pattern.includes(BROKEN_PLANK_ID));
     const brokenTemplates = templates.filter((pattern) => pattern.some((id) => id === BROKEN_PLANK_ID));
     const shift = Shared.roll(0.5) ? 1 : 2;
     const nextSafeLane = (plankSafeLanes[bankIndex] + shift) % lanes.length;

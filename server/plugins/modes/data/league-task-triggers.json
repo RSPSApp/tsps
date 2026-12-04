@@ -257,6 +257,8 @@
     "build-a-waka-canoe": {"kind": "deed", "event": "canoes:shaped", "where": {"shape": "waka"}, "count": 1},
     "light-a-bullseye-lantern": {"kind": "deed", "event": "oil-lights:lit", "items": ["Bullseye lantern"], "count": 1},
     "craft-4-runes-with-1-essence": {"kind": "deed", "event": "runecrafting:success", "atLeast": {"amountPerEssence": 4}, "count": 1},
+    "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
+    "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
     "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "5": {

@@ -444,6 +444,8 @@
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "go-through-the-al-kharid-gate": {"kind": "deed", "event": "al-kharid-gate:crossed", "count": 1},
+    "enter-puro-puro-from-gielinor": {"kind": "deed", "event": "impetuous-impulses:entered", "where": {"mainland": true}, "count": 1},
     "pet-a-stray-dog-in-varrock": {"kind": "deed", "event": "stray-dogs:petted", "area": 1, "count": 1},
     "try-and-feed-a-stray-dog-something-exotic": {"kind": "deed", "event": "stray-dogs:exotic-refused", "area": 1, "count": 1},
     "slash-a-web-in-varrock-sewers": {"kind": "deed", "event": "web:slashed", "area": 1, "count": 1},

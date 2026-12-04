@@ -35,7 +35,9 @@ function leastExperienced(manager) {
 function gained({ player, skill }) {
   if (granting.has(player) || !active(player)) return;
   const manager = player.getSkillManager();
-  const fraction = skill === leastExperienced(manager) ? effect.leastExperiencedFraction : effect.bonusFraction;
+  // The least-experienced skill's 20% is Reloaded's and Raging Echoes'; Trailblazer 2020's is a flat 10%.
+  const least = effect.leastExperiencedLeagues.includes(Common.leagueOf(player)) && skill === leastExperienced(manager);
+  const fraction = least ? effect.leastExperiencedFraction : effect.bonusFraction;
   // The total level of the league skills (an untrained Sailing's 1 is not part of it).
   const total = leagueSkills().reduce((sum, each) => sum + manager.getMaxLevel(each), 0);
   const bonus = total * fraction;

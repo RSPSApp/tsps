@@ -146,6 +146,13 @@ export interface CameraTurnBuckets {
     keyPitch: number;
     dragYaw: number;
     dragPitch: number;
+    /**
+     * How far a mouse camera drag moved the cursor sideways this frame, in game pixels, signed
+     * like the turn it causes (so inverted with the yaw inversion). That turn arrives in dragYaw
+     * over the next cycles, 2 units per pixel, and what is left when the button comes up goes to
+     * keyYaw: a reader that counts a drag's length counts this instead.
+     */
+    dragCursorX?: number;
 }
 
 /** A finger turns the camera directly, this far per canvas pixel. */
@@ -164,7 +171,11 @@ export function turnCameraFromInput(turn: NativeCameraTurn, rotation: CameraTurn
         rotation.dragPitch += frame.dragDeltaY * -TOUCH_DRAG_SCALE * settings.speed * (settings.invertPitch ? -1 : 1);
     }
     const dragging = frame.dragging && !frame.touch;
-    if (dragging) turn.moveCursor(-frame.dragDeltaX / (frame.renderScaleX || 1), -frame.dragDeltaY / (frame.renderScaleY || 1));
+    if (dragging) {
+        const movedX = -frame.dragDeltaX / (frame.renderScaleX || 1);
+        turn.moveCursor(movedX, -frame.dragDeltaY / (frame.renderScaleY || 1));
+        rotation.dragCursorX = (rotation.dragCursorX ?? 0) + (settings.invertYaw ? -movedX : movedX);
+    }
     turn.advance(frame.cycle, frame.keys, dragging, settings);
     const turned = turn.integrate(rotation.deltaTime);
     const yaw = -turned.yaw;

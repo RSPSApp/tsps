@@ -217,6 +217,8 @@ export type CameraRotation = {
     keyPitch: number;
     dragYaw: number;
     dragPitch: number;
+    /** A mouse camera drag's sideways cursor travel this frame, in game pixels, signed like dragYaw. */
+    dragCursorX?: number;
 };
 
 export type GamepadContext = {

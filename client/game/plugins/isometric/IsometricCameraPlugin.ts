@@ -36,10 +36,12 @@ const FOLLOW_RATE = 16;
 const SNAP_DISTANCE = 6;
 /**
  * A sideways drag of about 180 pixels turns a quarter turn: middle mouse, or one finger on a
- * touch screen. Counted in the RS angle units the drag would have turned the classic camera:
- * 2 per pixel with a mouse (the native drag), 0.9 with a finger.
+ * touch screen. A mouse drag is counted in the cursor's own game pixels: the classic camera's
+ * turn trails the cursor and finishes after the button is up, so it would make a quick flick
+ * count for less than a slow drag. A finger is counted in the RS angle units it turns the
+ * classic camera, 0.9 per pixel.
  */
-const DRAG_TURN = 360;
+const DRAG_TURN_PIXELS = 180;
 const TOUCH_DRAG_TURN = 160;
 /** Controller (standard mapping): the bumpers, and how far a right-stick flick must go. */
 const PAD_LB = 4;
@@ -183,7 +185,7 @@ export class IsometricCameraPlugin extends Plugin implements ClientPlugin {
             if (this.driving) this.release(camera);
             return;
         }
-        this.dragTurn(rotation.dragYaw);
+        this.dragTurn(rotation);
         rotation.keyYaw = rotation.keyPitch = rotation.dragYaw = rotation.dragPitch = 0;
     }
 
@@ -191,14 +193,15 @@ export class IsometricCameraPlugin extends Plugin implements ClientPlugin {
      * A sideways middle-mouse or one-finger touch drag ratchets the view round a quarter turn
      * each time it travels far enough, the way the classic camera would have turned that way.
      */
-    private dragTurn(dragYaw: number): void {
+    private dragTurn(rotation: CameraRotation): void {
         if (!this.client.inputManager?.mouseWheelDown) {
             this.dragTravel = 0;
             return;
         }
         if (!this.rotateKeys) return;
-        const turnAt = this.client.inputManager?.isTouch ? TOUCH_DRAG_TURN : DRAG_TURN;
-        this.dragTravel += dragYaw;
+        const touch = !!this.client.inputManager?.isTouch;
+        const turnAt = touch ? TOUCH_DRAG_TURN : DRAG_TURN_PIXELS;
+        this.dragTravel += touch ? rotation.dragYaw : rotation.dragCursorX ?? 0;
         while (Math.abs(this.dragTravel) >= turnAt) {
             const direction = Math.sign(this.dragTravel);
             this.targetYaw += direction * QUARTER_TURN;

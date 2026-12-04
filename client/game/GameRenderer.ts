@@ -647,6 +647,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         rotation.camera = this.osrsClient.camera;
         rotation.deltaTime = deltaTime;
         rotation.keyYaw = rotation.keyPitch = rotation.dragYaw = rotation.dragPitch = 0;
+        rotation.dragCursorX = 0;
     }
 
     handleControllerInput(deltaTime: number) {

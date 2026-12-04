@@ -5,7 +5,8 @@ import { EventBus } from "../runelite/client/eventbus/EventBus";
 import { PluginManager } from "../runelite/client/plugins/PluginManager";
 import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { AntiAliasingMode, GpuConfig } from "../game/plugins/gpu/GpuConfig";
-import { getPerformancePolicy } from "../game/performance/PerformancePolicy";
+import { getPerformancePolicy, initPerformancePolicy } from "../game/performance/PerformancePolicy";
+import { fogSettings, resolveFogRange } from "../render/RenderDistancePolicy";
 import { freshGpuDefaults, GpuPlugin, resolveGpuSettings } from "../game/plugins/gpu/GpuPlugin";
 import { createScenePipeline, WEBGPU_MSAA_SAMPLES, withSampleCount } from "../render/webgpu/multisample";
 
@@ -45,6 +46,16 @@ assert.equal(GpuConfig.items.fpsLimit.default, 240, "desktop FPS default is pres
         return [s.autoFogDepth, s.fogDepth];
     };
     assert.deepEqual(fog(0), [false, 50], "0: no fog");
+    // What the shaders get: a negative fog end, which is no fog at all. A start at the draw
+    // distance would still fade the outermost tile.
+    const shaderFog = (fogDepth: number, renderDistance = 50) => {
+        const gpu = settings(AntiAliasingMode.DISABLED, { fogDepth, drawDistance: renderDistance });
+        const host = { osrsClient: { clientPlugins: { gpuSettings: () => gpu } }, autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24 };
+        return resolveFogRange({ renderDistance, ...fogSettings(host) });
+    };
+    assert.deepEqual(shaderFog(0), { fogEnd: -1, fogDepth: 0 }, "0: the shaders draw no fog");
+    assert.deepEqual(shaderFog(0, 160), { fogEnd: -1, fogDepth: 0 });
+    assert.deepEqual(shaderFog(10), { fogEnd: 50, fogDepth: 40 }, "10: fades over the last 10 tiles");
     assert.deepEqual(fog(10), [false, 40], "the last 10 tiles fade");
     assert.deepEqual(fog(100), [false, 0], "deeper than the view: fog from the player");
     assert.deepEqual(fog(500, 160), [false, 60], "clamped to 100");
@@ -181,7 +192,13 @@ test("fresh and migrated profiles", async () => {
         await manager.setPluginEnabled(GpuPlugin, true);
         return { plugin: manager.getPlugin(GpuPlugin)!, configManager };
     };
-    if (getPerformancePolicy().preset !== "high") return; // the test machine's own tier decides
+    // The High preset, whatever tier the test machine resolves to.
+    {
+        const configManager = new ConfigManager(new EventBus(), { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 } as any);
+        configManager.setConfiguration("performance", "mode", "high");
+        initPerformancePolicy(configManager);
+        assert.equal(getPerformancePolicy().preset, "high");
+    }
     const fresh = await make();
     const settings = fresh.plugin.gpuSettings()!;
     assert.deepEqual(

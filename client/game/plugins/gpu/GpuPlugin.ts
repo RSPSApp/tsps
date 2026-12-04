@@ -24,6 +24,8 @@ export interface GpuSettings {
     autoFogDepth: boolean;
     autoFogDepthFactor: number;
     fogDepth: number;
+    /** "Fog depth" is 0: no fog is drawn at all, as RuneLite's GPU plugin at 0. */
+    fogOff: boolean;
     /** These are the user's choices, so the mobile profile's distance caps must not lower them. */
     overrideDeviceCaps: boolean;
 }
@@ -83,11 +85,14 @@ export function resolveGpuSettings(config: {
             autoFogDepth: config.autoFog,
             autoFogDepthFactor: clamp(config.fogStart, 0, 100) / 100,
             fogDepth: clamp(config.manualFogStart, 0, 400),
+            fogOff: false,
         }
         : {
             autoFogDepth: false,
             autoFogDepthFactor: 1,
             fogDepth: Math.max(0, drawDistance - clamp(config.fogDepth | 0, 0, MAX_FOG_DEPTH)),
+            // A start at the draw distance would still fade the outermost tile.
+            fogOff: (config.fogDepth | 0) <= 0,
         };
     return {
         msaaSamples: MSAA_SAMPLES[config.antiAliasingMode] ?? 0,

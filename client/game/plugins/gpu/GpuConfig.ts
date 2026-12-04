@@ -86,7 +86,9 @@ export const GpuConfig = ConfigGroup("gpu", {
     }),
     fogDepth: ConfigItem({
         name: "Fog depth",
-        description: "Distance from the edge of the drawn scene the fog starts, in tiles. 0 is no fog.",
+        description:
+            "Distance from the edge of the drawn scene the fog starts, in tiles. 0 is no fog. Until this " +
+            "is set, an older fog choice or the Performance preset's fog applies.",
         position: 7,
         units: " tiles",
         range: { min: 0, max: MAX_FOG_DEPTH },

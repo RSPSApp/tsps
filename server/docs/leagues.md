@@ -2877,3 +2877,5 @@ music but does not draw a music polygon for this copy. The session owns unlockin
 so relog/return work and manual music modes remain respected. The generated Modern and Classic
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
+
+- **Leagues IV batch P**: Awakened Whisperer and Leviathan on a new `boss:awakened-killed` { player, boss } (emitted only by an awakened kill: the Whisperer's `wonAwakened`, the Leviathan's reward), also type 5 (and 6 for the Leviathan); Theatre of Blood Hardmode once and 50 times (`tob` modes `["hard"]`).

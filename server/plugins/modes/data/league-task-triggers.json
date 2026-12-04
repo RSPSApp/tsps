@@ -522,7 +522,11 @@
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
-    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1}
+    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "defeat-awakened-whisperer": {"kind": "deed", "event": "boss:awakened-killed", "where": {"boss": "Whisperer"}, "count": 1},
+    "defeat-awakened-leviathan": {"kind": "deed", "event": "boss:awakened-killed", "where": {"boss": "Leviathan"}, "count": 1},
+    "defeat-the-theatre-of-blood-hardmode": {"kind": "tob", "modes": ["hard"], "count": 1},
+    "defeat-the-theatre-of-blood-hardmode-50-times": {"kind": "tob", "modes": ["hard"], "count": 50}
   },
   "5": {
     "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},
@@ -829,7 +833,9 @@
     "pan-for-an-uncut-jade": {"kind": "deed", "event": "digsite:panned", "where": {"itemId": 1627}, "count": 1},
     "use-the-range-in-lumbridge-castle": {"kind": "deed", "event": "cooking:success", "where": {"objectId": 114}, "place": "lumbridge-castle", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
-    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1}
+    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "defeat-awakened-whisperer": {"kind": "deed", "event": "boss:awakened-killed", "where": {"boss": "Whisperer"}, "count": 1},
+    "defeat-awakened-leviathan": {"kind": "deed", "event": "boss:awakened-killed", "where": {"boss": "Leviathan"}, "count": 1}
   },
   "6": {
     "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},
@@ -1163,6 +1169,7 @@
     "feed-a-ghast-some-sweets": {"kind": "deed", "event": "novelty:used", "where": {"use": "ghast-fed"}, "count": 1},
     "smelt-a-mithril-bar-in-a-volcanic-fissure": {"kind": "produce", "items": ["Mithril bar"], "near": {"objects": ["Volcanic Furnace"], "distance": 2}, "count": 1},
     "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
-    "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1}
+    "sleep-in-paramaya-inn": {"kind": "deed", "event": "shop:purchase", "where": {"shopId": 1265, "itemId": 619}, "count": 1},
+    "defeat-awakened-leviathan": {"kind": "deed", "event": "boss:awakened-killed", "where": {"boss": "Leviathan"}, "count": 1}
   }
 }

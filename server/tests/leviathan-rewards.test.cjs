@@ -179,3 +179,13 @@ test('canonical conditional loot consumes actual fight grade without a copied dr
   h.kill();
   assert.equal(amount(), Math.floor(base * 1.5));
 });
+
+test('only an awakened kill tells Leagues (boss:awakened-killed)', t => {
+  for (const awakened of [false, true]) {
+    const h = H.harness(t, awakened);
+    require('../plugins/bosses/leviathan/Rewards.Leviathan').attach(h.api);
+    h.kill(); h.step(8);
+    const told = h.emitted.filter(([name]) => name === 'boss:awakened-killed').map(([, e]) => e.boss);
+    assert.deepEqual(told, awakened ? ['Leviathan'] : []);
+  }
+});

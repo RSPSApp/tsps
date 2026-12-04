@@ -560,6 +560,7 @@ function wonAwakened(fight) {
   player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
   sendBossKillCount(player, `Your Whisperer (Awakened) kill count is: <col=ff0000>${count}</col>.`);
   Common.api.emitCustomEvent('combat-achievements:complete', { player, task: 'Whispered' });
+  Common.api.emitCustomEvent('boss:awakened-killed', { player, boss: 'Whisperer' });
   leaveArenaOpen(fight);
 }
 function leaveArenaOpen(fight) {

@@ -51,6 +51,7 @@ function died({ npc, killer }) {
   if (!previous || ticks < previous) player.setAttribute(bestKey, ticks);
   if (!previous || ticks < previous) Common.api.emitCustomEvent('boss:personal-best', { player, boss: `${awakened ? 'Awakened ' : ''}${BOSS_NAME}`, ticks });
   Records.won(fight);
+  if (awakened) Common.api.emitCustomEvent('boss:awakened-killed', { player, boss: 'Leviathan' });
   // rsprox 227/00100.txt:78155 "Fight duration: <col=ff0000>0:34.20</col> (new personal best)", and :80961
   // "Fight duration: <col=ff0000>0:35.40</col>. Personal best: 0:34.20".
   player.sendMessage(!previous || ticks < previous

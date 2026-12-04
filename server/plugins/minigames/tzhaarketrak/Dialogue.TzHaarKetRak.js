@@ -132,10 +132,18 @@ function say(player, variant, fill = {}) {
  * (Wiki transcript; rsprox_transcripts/237/01161.txt: the menu before the first Sixth ends at it,
  * the one after lists the Infinite Challenge next).
  */
+function inLeague(player) {
+  const query = { player, league: null };
+  Common.api.emitCustomEvent("league:profile", query);
+  return Number(query.league) > 0;
+}
+
 function openMenu(player) {
   const labels = Common.data.ordinals.map((ordinal) => `${NAME}'s ${ordinal} Challenge`);
   const infinite = Common.completions(player, Common.SIX) > 0;
   if (infinite) labels.push(Common.data.infinite.menuLabel);
+  const special = infinite && inLeague(player);
+  if (special) labels.push(Common.data.special.menuLabel);
   labels.push("(Cancel)");
   const sender = player.getPacketSender();
   const menu = Common.ids.menu;
@@ -143,7 +151,7 @@ function openMenu(player) {
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, 1, MENU_TITLE, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
-  pendingMenus.set(player, { count: labels.length, infinite });
+  pendingMenus.set(player, { count: labels.length, infinite, special });
 }
 
 function chooseOption(event) {
@@ -157,6 +165,7 @@ function chooseOption(event) {
   event.player.getPacketSender().sendInterfaceRemoval();
   if (Number.isInteger(index) && index >= 0 && index < Common.SIX) startChallenge(event.player, index + 1);
   else if (index === Common.SIX && menu.infinite) startChallenge(event.player, Common.INFINITE);
+  else if (index === Common.SIX + 1 && menu.special) startChallenge(event.player, Common.SPECIAL);
 }
 
 function closeMenu({ player }) {

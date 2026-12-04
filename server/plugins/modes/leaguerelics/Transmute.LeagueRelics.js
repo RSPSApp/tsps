@@ -25,8 +25,10 @@
  *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has is left
  *   to the game's own answer.
  *
+ * - Read lists every row with its tiers (live's own screen is unrecorded).
+ *
  * Not here, and why: Divergence on the highest tier (nothing records the answer; the cast does
- * nothing), the Read option of the ledger (no recording or Wiki text says what it shows), and
+ * nothing), and
  * which skilling actions pause the automatic casts (the Wiki's strategy notes only).
  */
 const Common = require("./Common.LeagueRelics");
@@ -225,23 +227,34 @@ function natureRunes(event) {
   if (event.runeId === core.ItemIdentifiers.NATURE_RUNE && event.player?.isPlayer?.() && holdsLedger(event.player)) event.bypass = true;
 }
 
-/** The journal scroll with the item's row, its own tier in red. */
-function showRow(player, itemId) {
-  const found = lookup(itemId);
-  const names = found.row.items.map((id) => core.ItemDefinition.forId(id).getName());
-  const lines = names.map((name, index) => (index === found.index
-    ? `<col=${effect.currentColour}>${index + 1}. ${name}${effect.messages.current}</col>`
-    : `${index + 1}. ${name}`));
+/** The journal scroll: a title and its lines. */
+function showScroll(player, title, lines) {
   const sender = player.getPacketSender();
   sender.sendConfig(PAGEPOS_VARP, lines.length);
   sender.sendVarbit(BUSY_VARBIT, 1);
   sender.sendInterfaceScript(SCRIPT_JOURNAL_RESET);
-  sender.sendString(found.row.name, (JOURNAL_SCROLL << 16) | SCROLL_TITLE);
+  sender.sendString(title, (JOURNAL_SCROLL << 16) | SCROLL_TITLE);
   lines.forEach((line, index) => sender.sendString(line, (JOURNAL_SCROLL << 16) | (SCROLL_FIRST_LINE + index)));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(JOURNAL_SCROLL);
   sender.sendSubInterface(MAIN_MODAL, JOURNAL_SCROLL, 0);
   sender.sendInterfaceScript(SCRIPT_JOURNAL_SHOW, [1, lines.length]);
+}
+
+/** With the item's row, its own tier in red. */
+function showRow(player, itemId) {
+  const found = lookup(itemId);
+  const names = found.row.items.map((id) => core.ItemDefinition.forId(id).getName());
+  showScroll(player, found.row.name, names.map((name, index) => (index === found.index
+    ? `<col=${effect.currentColour}>${index + 1}. ${name}${effect.messages.current}</col>`
+    : `${index + 1}. ${name}`)));
+}
+
+// ponytail: Read lists every row, one line each; live's own screen is unrecorded (no rsprox covers it).
+function readLedger(player) {
+  const rows = new Set([...table().values()].map((found) => found.row));
+  showScroll(player, effect.messages.readTitle, [...rows].map((row) => `${row.name}: ${row.items.map((id) => core.ItemDefinition.forId(id).getName()).join(" > ")}`));
+  return true;
 }
 
 function itemOnLedger(event) {
@@ -258,6 +271,7 @@ module.exports = function attach(api) {
   api.onSpellOnItem(spellOnItem);
   api.onSpellRuneBypass(natureRunes);
   api.onItemOnItem(itemOnLedger);
+  api.onItemAction("Transmutation ledger", { Read: ({ player }) => readLedger(player) });
 };
 
 Object.assign(module.exports, { lookup, cast });

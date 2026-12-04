@@ -407,6 +407,7 @@
         "lowest": "The spell has no effect as this is the lowest tier item for that type.",
         "noRoom": "<col=ff3045>You do not have inventory space for anymore transmuted items of that type.",
         "current": " (Current)",
+        "readTitle": "Transmutation ledger",
         "_source": "237/01102 (nothing, on a bronze bar; noRoom), 238/04211 (lowest: an item box showing the item cast on)."
       }
     },

@@ -2374,6 +2374,10 @@ test("Transmute: the ledger, carried or worn, is endless nature runes; an item u
   const none = { player, usedItemId: I.BRONZE_BAR, usedWithItemId: I.TRANSMUTATION_LEDGER, handled: false };
   hooks.onItemOnItem(none);
   assert.equal(none.handled, false, "the game's own answer");
+  strings.clear();
+  assert.equal(itemActions.get("Transmutation ledger").Read({ player }), true, "Read opens the scroll");
+  assert.equal(strings.get(2), "Transmutation ledger");
+  assert.ok([...strings.values()].some((line) => line.startsWith("Logs (Normal): Logs > ")), "every row, its tiers in order");
 });
 
 test("Transmute: the spells are left alone for a character without the relic, another league's or a main character", (t) => {

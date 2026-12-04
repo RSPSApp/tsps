@@ -3,6 +3,8 @@
  * one per style: the style's weapons attack at half their speed rounded UP (the Wiki's wording; the
  * later leagues' relics round down above 4), with the style's accuracy and ammunition/rune saving.
  *
+ * Skilling Prodigy (tier 1): every non-combat skill +12.
+ *
  * Ours, where the Wiki's number needs a target or a hook this server does not have: Quick Shot's
  * accuracy is doubled against players too (the Wiki: +50% there); Double Cast's binding and ice
  * spells always land (the Wiki: at +60 Magic attack bonus, +20 in Void mage) and it has no
@@ -12,10 +14,12 @@
 const Common = require("./Common.LeagueRelics");
 
 let core;
+let skilling;
 let quick;
 let fluid;
 let cast;
 let bindSpells;
+let combat;
 
 const halved = (speed) => Math.max(1, Math.ceil(speed / 2));
 
@@ -65,9 +69,16 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
+/** Skilling Prodigy: every non-combat skill is boosted by 12, invisibly (it counts wherever a skill checks its level). */
+function levelBoost(request) {
+  if (!combat) combat = new Set([...skilling.combat.map((name) => core.Skill[name]), core.Skill.SAILING]);
+  if (!combat.has(request.skill) && Common.effectActive(request.player, skilling)) request.boost += skilling.levelBoost;
+}
+
 module.exports = function attach(api) {
   core = api.core;
-  ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
+  api.onCustomEvent("skills:level-boost", levelBoost);
+  ({ skillingProdigy: skilling, quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
   api.onAttackSpeed(attackSpeed);
   api.registerRangedAttackAccuracyModifier(rangedAccuracy);
   api.registerMeleeAttackAccuracyModifier(meleeAccuracy);

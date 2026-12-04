@@ -208,3 +208,11 @@ test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as com
   }
 });
 
+test("Skilling Prodigy: every non-combat skill is boosted by 12 (invisibly), combat skills are not", () => {
+  const who = cases({ 0: 3 });
+  const boost = (player, skill) => emit("skills:level-boost", { player, skill, boost: 0 }).boost;
+  for (const skill of [Skill.COOKING, Skill.HERBLORE, Skill.AGILITY, Skill.CONSTRUCTION]) assert.equal(boost(who.relic, skill), 12, String(skill));
+  for (const skill of [Skill.ATTACK, Skill.PRAYER, Skill.MAGIC, Skill.HITPOINTS]) assert.equal(boost(who.relic, skill), 0, String(skill));
+  for (const player of others(who)) assert.equal(boost(player, Skill.COOKING), 0, player.getUsername());
+});
+

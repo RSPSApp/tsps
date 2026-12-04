@@ -951,6 +951,42 @@ test("the skilling timer carries over to the next rock: no fresh roll before the
   }
 });
 
+test("tick manipulation: a skilling delay (knife on teak logs) replaces the pickaxe's interval with its 3 ticks", () => {
+  // Wiki Tick_manipulation: the delay clears the timer the last roll left and sets it to 3, so a rock clicked on that
+  // tick rolls 3 ticks later whatever the pickaxe; a delay already running is not extended.
+  const h = harness();
+  const player = createPlayer({ pickaxe: ItemIds.BRONZE_PICKAXE });
+  const restoreRandom = scriptRandom([], 0.5);
+  const delay = () => h.events["skills:delay"]({ player, ticks: 3 });
+  let mined = mineRock(h, player, "Iron rocks", loc("ironrock1"));
+  try {
+    h.tick(2);
+    assert.equal(player.added.length, 1, "first ore at +2");
+    for (const [x, ore] of [[3286, 2], [3284, 3], [3286, 4]]) {
+      delay();
+      mined.restore();
+      mined = mineRock(h, player, "Iron rocks", loc("ironrock2"), x, 3368);
+      h.tick(2);
+      assert.equal(player.added.length, ore - 1, "the delay has not run out");
+      h.tick(1);
+      assert.equal(player.added.length, ore, "a roll every 3 ticks, not the bronze pickaxe's 8");
+    }
+
+    delay();
+    h.tick(1);
+    delay();
+    mined.restore();
+    mined = mineRock(h, player, "Iron rocks", loc("ironrock1"), 3284, 3368);
+    h.tick(1);
+    assert.equal(player.added.length, 4, "the second delay did not restart the first");
+    h.tick(1);
+    assert.equal(player.added.length, 5, "the roll comes when the first delay runs out");
+  } finally {
+    restoreRandom();
+    mined.restore();
+  }
+});
+
 test("invisible boosts count past 99, a visible boost does not (Wiki Skilling success rate)", () => {
   // Runite: 19/256 at 99; a visible 105 still rolls as 99, an invisible +4 on 99 gives 20/256.
   const cases = [[105, 0, 0], [99, 4, 1]];

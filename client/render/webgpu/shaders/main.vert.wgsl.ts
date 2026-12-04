@@ -143,6 +143,7 @@ const GROUND_SNAP_RANGE: f32 = 4.0;
 const GROUND_SNAP_LIFT: f32 = 1.0;
 const CONTOUR_GROUND_VERTEX: f32 = 1.0;
 const CONTOUR_GROUND_NONE: f32 = 2.0;
+const CONTOUR_GROUND_TERRAIN: f32 = 3.0;
 const FOG_CORNER_ROUNDING: f32 = 0.0;
 
 const MATERIAL_FLAG_WATER: i32 = 1;
@@ -387,13 +388,16 @@ ${SCENE_FOG_WGSL}
 struct Vertex {
     pos: vec3<f32>,
     color: vec4<f32>,
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    hsl: f32,
     texCoord: vec2<f32>,
     textureId: u32,
     priority: u32,
 };
 
 fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
-    if (hslOverride.w <= 0.0) {
+    // Native: a signed byte amount, and -1 components (127 once packed in 7 bits) are left alone.
+    if (hslOverride.w <= 0.0 || hslOverride.w > 127.0) {
         return hsl;
     }
 
@@ -402,13 +406,13 @@ fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
     var lum = hsl & 127;
     let iAmount = i32(hslOverride.w);
 
-    if (hslOverride.x >= 0.0) {
+    if (hslOverride.x >= 0.0 && hslOverride.x < 127.0) {
         hue += (iAmount * (i32(hslOverride.x) - hue)) >> 7;
     }
-    if (hslOverride.y >= 0.0) {
+    if (hslOverride.y >= 0.0 && hslOverride.y < 127.0) {
         sat += (iAmount * (i32(hslOverride.y) - sat)) >> 7;
     }
-    if (hslOverride.z >= 0.0) {
+    if (hslOverride.z >= 0.0 && hslOverride.z < 127.0) {
         lum += (iAmount * (i32(hslOverride.z) - lum)) >> 7;
     }
 
@@ -427,17 +431,24 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let textureId = f32((hsl >> 7) | i32(((v2 >> 5u) & 0x1u) << 9u)) * isTextured;
 
     // Actor override first, then scene override, then hslToRgb (OSRS order).
-    hsl = applyHslOverride(hsl, actorHslOverride);
-    hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    // Textured faces are never overridden natively, and one override applies, not both.
+    let texturedLight = hsl & 0x7F;
+    // A negative actor amount marks terrain, which the native client draws without any override.
+    let sceneOverride = actorHslOverride.w >= 0.0 && scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
+    if (sceneOverride) {
+        hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    } else {
+        hsl = applyHslOverride(hsl, actorHslOverride);
+    }
 
     let z = f32(i32((v2 >> 17u) & 0x7FFFu) - 0x4000);
     let alpha = f32((v2 >> 9u) & 0xFFu) / 255.0;
     let priority = (v2 >> 6u) & 0x7u;
 
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
-        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 127.0), alpha);
+        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(texturedLight) / 128.0), alpha);
 
-    return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
+    return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }
 
 // multi-draw.glsl: the WebGPU backend draws one range at a time and bakes the former
@@ -486,7 +497,11 @@ struct VertexOutput {
     @location(4) @interpolate(flat) v_texId: u32,
     @location(5) @interpolate(flat) v_alphaCutOff: f32,
     @location(6) v_fogAmount: f32,
-    @location(7) @interpolate(flat) v_plane: f32,${ext?.world.varyings ?? ""}
+    @location(7) @interpolate(flat) v_plane: f32,
+    // Screen-space (noperspective) like the native rasteriser. An extension (117 HD) lights
+    // vertices itself and always takes the RGB path, so it gets no HSL varying: its own use
+    // locations up to 14 and the fragment stage has 16 inputs at most.
+    ${ext ? "" : "@location(12) @interpolate(linear, centroid) v_hsl: f32,"}${ext?.world.varyings ?? ""}
 };
 
 @vertex
@@ -500,17 +515,22 @@ fn vs_main(
     let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
     let offset = i32(drawInfo.r);
 
+    let modelInfo = decodeModelInfo(offset, instance_index);
+
+    // Terrain takes no colour override (the negative amount tells decodeVertex so).
+    let overrideAmount = select(0.0, -1.0, modelInfo.contourGround == CONTOUR_GROUND_TERRAIN);
     let vertex = decodeVertex(
         a_vertex.x,
         a_vertex.y,
         a_vertex.z,
         scene.u_brightness,
-        vec4<f32>(-1.0, -1.0, -1.0, 0.0),
+        vec4<f32>(-1.0, -1.0, -1.0, overrideAmount),
     );
 
     var out: VertexOutput;
 
     out.v_color = vertex.color;
+    ${ext ? "" : "out.v_hsl = vertex.hsl;"}
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
@@ -524,8 +544,6 @@ fn vs_main(
     }
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = material.alphaCutOff;
-
-    let modelInfo = decodeModelInfo(offset, instance_index);
 
     // Roof culling: use planeCullLevel for culling decision, not plane
     // planeCullLevel accounts for force-level-0 flags and bridge adjustments

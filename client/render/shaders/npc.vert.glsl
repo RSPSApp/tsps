@@ -36,6 +36,9 @@ layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 out vec2 v_worldUv;
 out vec3 v_worldPos;
@@ -63,6 +66,7 @@ struct NpcInfo {
     uint plane;
     uint rotation;
     vec4 hslOverride; // per-actor HSL override (hue, sat, lum, amount)
+    float footprintHalf; // half its footprint, in units (0: the ground under its centre)
     float transparency; // 0 opaque to 1 invisible
 };
 
@@ -81,6 +85,7 @@ NpcInfo decodeNpcInfo(int offset) {
 
     NpcInfo info;
     info.elevation = decodeSignedU16(data1.a);
+    info.footprintHalf = float(data1.b >> 8);
 
     info.tilePos = vec2(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
@@ -127,7 +132,7 @@ void main() {
 
     vec4 localPos = vec4(vertex.pos, 1.0) * rotationY(float(npcInfo.rotation) * RS_TO_RADIANS) + vec4(npcInfo.tilePos.x, 0, npcInfo.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(npcInfo.tilePos, npcInfo.plane);
+    localPos.y -= getActorFootprintHeight(npcInfo.tilePos, npcInfo.plane, npcInfo.footprintHalf);
     localPos.y -= u_modelYOffset;
     localPos.y -= npcInfo.elevation;
     vec4 groundedPos = localPos;
@@ -169,6 +174,7 @@ void main() {
     vec4 floorClipPos = u_projectionMatrix * floorViewPos;
     gl_Position = u_projectionMatrix * viewPos;
     gl_Position.z = floorClipPos.z * gl_Position.w / floorClipPos.w;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(npcInfo.plane);
     v_transparency = npcInfo.transparency;
 }

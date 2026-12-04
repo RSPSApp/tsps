@@ -4887,3 +4887,42 @@ for (const type of [2, 4]) test(`Enter Draynor Manor: only the front door's cros
   PM.emitCustomEvent("draynor-manor:front-door", { player: f.player });
   assert.ok(done(f, "enter-draynor-manor"), f.messages.slice(-2).join(" | "));
 });
+
+for (const type of [4, 5]) test(`Chop a log from a potato tree: the two trees in Lumbridge's potato fields, not another tree (rsprox 1718 t2287, 1000359; league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3146, 3273, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  const chop = (x, y) => {
+    f.player.moveTo(new core.Location(x, y, 0));
+    f.player.needsPlacement = false;
+    PM.emitCustomEvent("woodcutting:success", { player: f.player, logId: 1511, logAmount: 1 });
+  };
+  chop(3189, 3229); // an ordinary tree by the castle
+  assert.ok(!done(f, "chop-a-log-from-a-potato-tree"), "a tree outside the field");
+  chop(3262, 3301); // the oak at 3259,3300, from its east side
+  assert.ok(done(f, "chop-a-log-from-a-potato-tree"), f.messages.slice(-2).join(" | "));
+});
+
+for (const type of [4, 5]) test(`Chop a log from a potato tree: the lone tree at 3146,3274 (league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3146, 3273, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  f.player.moveTo(new core.Location(3145, 3274, 0));
+  f.player.needsPlacement = false;
+  PM.emitCustomEvent("woodcutting:success", { player: f.player, logId: 1511, logAmount: 1 });
+  assert.ok(done(f, "chop-a-log-from-a-potato-tree"), f.messages.slice(-2).join(" | "));
+});
+
+for (const type of [2, 4, 5]) test(`Check a grown Magic Tree in Lumbridge: the patch inside the Lumbridge tree box, not a Magic Tree elsewhere (rsprox 1844 t6077; league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3192, 3230, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  const check = (x, y, crop) => {
+    f.player.moveTo(new core.Location(x, y, 0));
+    f.player.needsPlacement = false;
+    PM.emitCustomEvent("farming:check-health", { player: f.player, crop, type: crop });
+  };
+  check(3192, 3230, "YEW");
+  assert.ok(!done(f, "check-a-grown-magic-tree-in-lumbridge"), "a yew is no magic tree");
+  check(3213, 3424, "MAGIC");
+  assert.ok(!done(f, "check-a-grown-magic-tree-in-lumbridge"), "a magic tree away from Lumbridge");
+  check(3193, 3233, "MAGIC");
+  assert.ok(done(f, "check-a-grown-magic-tree-in-lumbridge"), f.messages.slice(-2).join(" | "));
+});

@@ -866,6 +866,7 @@
     "defeat-the-memory-of-seren": {"kind": "deed", "event": "song-of-the-elves:memory-of-seren-defeated", "count": 1},
     "obtain-runite-ore-at-the-blast-mine": {"kind": "deed", "event": "blast-mine:ore-collected", "where": {"itemId": 452}, "count": 1},
     "add-a-jar-to-a-display-case": {"kind": "deed", "event": "construction:item-stored", "where": {"hotspot": "BOSS_LAIR_DISPLAY"}, "count": 1},
+    "activate-the-statue-of-ates": {"kind": "deed", "event": "death-on-the-isle:statue-activated", "count": 1},
     "activate-all-statues-of-ates": {"kind": "deed", "event": "ates-statues:activated", "atLeast": {"total": 6}, "count": 1},
     "ring-all-of-the-prifddinas-bells": {"kind": "deed", "event": "prifddinas-bell:rung", "atLeast": {"total": 8}, "count": 1},
     "trade-with-bardur": {"kind": "deed", "event": "bardur:traded", "count": 1},

@@ -3996,6 +3996,7 @@ test("statues of Ates (the pendant's activation) and Prifddinas bells count dist
   assert.equal(f.player.getInventory().getAmount(29897), 0);
   assert.equal(varbits.get(11178), 1);
   assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
+  assert.ok(done(f, "activate-the-statue-of-ates"), "the Aldarin statue is the quest's own");
   const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
     location: new core.Location(x, 3000, 0), x, y: 3000, z: 0,
     object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });

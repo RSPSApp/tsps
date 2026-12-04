@@ -26,3 +26,4 @@ Live wiki only if offline lacks it.
 Rules: no rsprox for Leagues II. Use the wiki, and say so in each PR body. Don't touch main ports; use worktree slots.
 
 Step 6 as built: `league-relics.json` entry `"2"` (six tiers, 0/500/2000/4000/7500/15000, 16 relics, Reloaded's closest icons). Endless Harvest, Production Master and Fairy's Flight reuse the later leagues' effects (their `league` lists gained 2); the other 13 are listed with a `_note` and no effect yet. `leagues.json` type 2 gained the passives (2x/3x drops at tiers 3/5, run energy).
+Tier 3 combat relics (Quick Shot, Fluid Strikes, Double Cast) are `Trailblazer2020.LeagueRelics.js`.

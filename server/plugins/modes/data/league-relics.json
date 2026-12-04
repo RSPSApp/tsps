@@ -134,6 +134,9 @@
       "recoilImmuneExceptions": ["Nex", "Hespori", "Vorkath", "Callisto", "Artio", "Vet'ion", "Calvar'ion", "Venenatis", "Spindel", "Scorpia", "Chaos Elemental", "Chaos Fanatic", "Crazy archaeologist", "King Black Dragon"]
     },
     "_combatComment": "The combat and XP relics (docs/leagues.md). Wiki numbers unless marked ours: Archer's Embrace and Brawler's Resolve halve the weapon's speed (above 4 rounded down, below 3 rounded up, so 3, 4 and 5 all become 2). Ours: Archer's extra projectile spends no ammunition and shows no projectile (a second hitsplat); Soul Stealer's venator bow bounces make its first hit a multi-target launch (the Wiki lets the first hit restore); Weapon Master's 25-hitpoint sacrifice needs more than 25 hitpoints; Executioner's reach is the relic page's 5/7 (the Sage's axe item page says 6/8, the later Demonic Pacts version) and the axe flies as a rune thrown axe (no spotanim of its own in the cache); Last Stand refuses food and undoes any other heal a tick later, and its closing heal is the damage dealt in the window capped at the max; Equilibrium's 20% goes to the first of equally least-experienced skills.",
+    "quickShot": {"league": 2, "key": "quick-shot", "accuracyMultiplier": 2, "damageMultiplier": 1.1, "saveChance": 0.9},
+    "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25},
+    "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
     "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
     "soulStealer": { "league": 4, "key": "soul-stealer", "minimumHitFraction": 0.1, "restoreChance": 0.5, "restoreFraction": 0.1 },
@@ -517,7 +520,7 @@
               "icon": 7,
               "description": "- Ranged weapons attack twice as fast, with +10% damage and double accuracy against NPCs (+50% against players).<br><br>- 90% of ammunition is saved.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Accuracy is doubled against players too (the Wiki: +50% there)."
             },
             {
               "key": "fluid-strikes",
@@ -525,7 +528,7 @@
               "icon": 6,
               "description": "- Melee weapons attack twice as fast, with +25% accuracy.<br><br>- 15% less damage taken from non-lethal sources, and hitpoints regenerate four times as fast.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "The 15% damage reduction and the faster hitpoint regeneration are not done."
             },
             {
               "key": "double-cast",
@@ -533,7 +536,7 @@
               "icon": 8,
               "description": "- Magic weapons and spells attack twice as fast, with binding and ice spells hitting far more often.<br><br>- 90% of runes are saved.",
               "grants": [],
-              "_note": "No effect yet."
+              "_note": "Binding and ice spells always land (the Wiki: at +60 Magic attack bonus), no accuracy bonus otherwise."
             }
           ]
         },

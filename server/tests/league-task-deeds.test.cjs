@@ -4053,6 +4053,20 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
   assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
 });
 
+test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II only (Wiki: Leagues II accepts either)", (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [type, swampCounts] of [[2, true], [6, false]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const inventory = f.player.getInventory();
+    inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+    for (let i = 0; i < 10; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+    PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TOXIC_TRIDENT), itemId: I.UNCHARGED_TOXIC_TRIDENT, npcId: 7412, slot: 0, handled: false });
+    assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1, `Lieve enhances the swamp trident (type ${type})`);
+    assert.equal(done(f, "enhance-a-trident-of-the-seas"), swampCounts, `type ${type}: ${f.messages.slice(-2)}`);
+  }
+});
+
 test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
   const f = pactsCharacter(t);
   const I = core.ItemIdentifiers;
@@ -4523,6 +4537,23 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
+test("Trailblazer Reloaded: through the Al Kharid gate and into Puro-Puro from a Gielinor crop circle (not Zanaris; rsprox 67 tick 78, 1000175 tick 1086)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  // The gate's own emit is driven in wooden-gate.test.cjs; here the event maps to the task.
+  PM.emitCustomEvent("al-kharid-gate:crossed", { player: f.player });
+  assert.ok(done(f, "go-through-the-al-kharid-gate"));
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"));
+  // Entering from Zanaris (the only circle here) is not "from Gielinor", whatever the place says.
+  f.player.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 9, 21]);
+  f.player.moveTo(new core.Location(2590, 4320, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: false });
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"), "Zanaris's circle does not count");
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: true });
+  assert.ok(done(f, "enter-puro-puro-from-gielinor"), f.messages.slice(-2).join(" | "));
+});
+
 for (const type of [2, 4, 5]) test(`enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313, league type ${type})`, (t) => {
   const f = pactsCharacter(t, [3140, 3430, 0], [1]);
   f.player.setAttribute("league:type", type);
@@ -4556,6 +4587,36 @@ test("Leagues II overlay: a task the Wiki words like a later league's takes its 
   const ids = new Set(leagues[2].tasks.map((task) => task.id));
   for (const id of Object.keys(overlay)) assert.ok(ids.has(id), id);
   assert.deepEqual(overlay["cast-home-teleport"], { kind: "deed", event: "magic:home-teleport-landed", count: 1 });
+});
+
+test("Leagues II overlay, second batch: differently worded twins take the later leagues' trigger (a Falador lap, Zenyte jewellery)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.deepEqual(overlay["complete-the-falador-agility-course"], { kind: "agility-laps", courses: ["falador"], count: 1 });
+  assert.equal(overlay["equip-all-zenyte-jewelry"].kind, "equip-each");
+  PM.emitCustomEvent("runecrafting:success", { player: f.player, rolls: 1, runeId: 556, amountPerEssence: 1, runeAmount: 1 });
+  assert.ok(done(f, "craft-any-rune"), f.messages.slice(-2).join(" | "));
+});
+
+test("Leagues II has its own area map: Varrock is Misthalin (area 1) and an area-bound trigger completes there", (t) => {
+  const f = pactsCharacter(t, [3213, 3424, 0], [1]);
+  f.player.setAttribute("league:type", 2);
+  const query = { x: 3213, y: 3424, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", query);
+  assert.equal(query.area, 1);
+  const kourend = { x: 1640, y: 3670, league: 2, area: null };
+  PM.emitCustomEvent("league:area-at", kourend);
+  assert.equal(kourend.area, 20, "Kourend's squares are owned, but the league offers no way to unlock it");
+  assert.ok(!require("../plugins/modes/data/league-areas.json").leagues[2].areas.includes(20));
+  f.player.setAttribute("league:areas", [1, 2]);
+  const steal = () => PM.emitCustomEvent("thieving:success", { player: f.player, method: "stall", stall: "Tea stall", itemId: item("Cup of tea"), objectId: 635 });
+  f.player.moveTo(new core.Location(2965, 3380, 0));
+  steal();
+  assert.ok(!done(f, "steal-from-the-varrock-tea-stall"), "a tea stall in Falador is not Varrock's");
+  f.player.moveTo(new core.Location(3270, 3410, 0));
+  steal();
+  assert.ok(done(f, "steal-from-the-varrock-tea-stall"), f.messages.join(" | "));
 });
 
 test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {

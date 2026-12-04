@@ -4053,6 +4053,20 @@ test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a
   assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
 });
 
+test("Enhance a Trident of the Seas: a trident of the swamp counts in Leagues II only (Wiki: Leagues II accepts either)", (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [type, swampCounts] of [[2, true], [6, false]]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const inventory = f.player.getInventory();
+    inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+    for (let i = 0; i < 10; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+    PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(I.UNCHARGED_TOXIC_TRIDENT), itemId: I.UNCHARGED_TOXIC_TRIDENT, npcId: 7412, slot: 0, handled: false });
+    assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1, `Lieve enhances the swamp trident (type ${type})`);
+    assert.equal(done(f, "enhance-a-trident-of-the-seas"), swampCounts, `type ${type}: ${f.messages.slice(-2)}`);
+  }
+});
+
 test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
   const f = pactsCharacter(t);
   const I = core.ItemIdentifiers;
@@ -4521,6 +4535,23 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   const quests = require("../plugins/quests/quests/DragonSlayerII.Quest")._test;
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
+});
+
+test("Trailblazer Reloaded: through the Al Kharid gate and into Puro-Puro from a Gielinor crop circle (not Zanaris; rsprox 67 tick 78, 1000175 tick 1086)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  // The gate's own emit is driven in wooden-gate.test.cjs; here the event maps to the task.
+  PM.emitCustomEvent("al-kharid-gate:crossed", { player: f.player });
+  assert.ok(done(f, "go-through-the-al-kharid-gate"));
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"));
+  // Entering from Zanaris (the only circle here) is not "from Gielinor", whatever the place says.
+  f.player.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 9, 21]);
+  f.player.moveTo(new core.Location(2590, 4320, 0));
+  PM.emitPlayerProcess({ player: f.player });
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: false });
+  assert.ok(!done(f, "enter-puro-puro-from-gielinor"), "Zanaris's circle does not count");
+  PM.emitCustomEvent("impetuous-impulses:entered", { player: f.player, mainland: true });
+  assert.ok(done(f, "enter-puro-puro-from-gielinor"), f.messages.slice(-2).join(" | "));
 });
 
 for (const type of [2, 4, 5]) test(`enter: the Cooks' Guild west of Varrock, by the Wiki's outline (Enter the Cooks' Guild; rsprox 75 tick 15313, league type ${type})`, (t) => {

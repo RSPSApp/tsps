@@ -19,7 +19,7 @@ Live wiki only if offline lacks it.
 5. Triggers: overlay `league-task-triggers.json` league `"2"`, by existing event kinds first, rsprox per task.
 6. Relics: `/Relics` tiers (0/500/2000/4000/7500/15000 points), reuse leaguerelics units where Trailblazer Reloaded
    has the same relic.
-7. (done, map only) Areas unlock: `league-areas.json` `"2"` = the nine areas of the Wiki's Areas page (Misthalin + Karamja free, picks at 60/140/300), on Trailblazer Reloaded's squares less Kourend. Region-page polygon refinements (Fossil Island, Zanaris, barriers) not done.
+7. (done, map only; per-area automatic quest completions and the Brimhaven starter house not done) Areas unlock: `league-areas.json` `"2"` = the nine areas of the Wiki's Areas page (Misthalin + Karamja free, picks at 60/140/300), on Trailblazer Reloaded's squares less Kourend. Region-page polygon refinements (Fossil Island, Zanaris, barriers) not done.
 8. Interfaces: task list and relic list for type 2.
 9. Verify in client (headless) per AGENTS.md worktree rules.
 

@@ -335,7 +335,25 @@ function closeRequest(event) {
   event.handled = true;
 }
 
+/**
+ * A new character's second welcome page (rsprox 3275, tick 36): bingo_welcome (925) as a modal over
+ * the main area with its first page hidden, as the character designer closes. The first page, shown
+ * before the designer, is not built: the client opens the designer itself. Opening the grid closes it.
+ */
+const WELCOME_GROUP = 925;
+const WELCOME_UID = (164 << 16) | 16;
+const welcomed = new WeakSet();
+
+function welcome(player) {
+  const sender = player.getPacketSender();
+  sender.sendSubInterface(WELCOME_UID, WELCOME_GROUP, 0);
+  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 3, true);
+  sender.sendInterfaceDisplayState((WELCOME_GROUP << 16) | 4, false);
+  welcomed.add(player);
+}
+
 function open(player) {
+  if (welcomed.delete(player)) player.getPacketSender().closeSubInterface(WELCOME_UID);
   const saved = state(player);
   if (saved.flash) player.setAttribute(STATE_ATTRIBUTE, { ...saved, flash: false });
   sync(player);
@@ -366,4 +384,4 @@ module.exports = function attach(api) {
   }, api.core.PlayerRights.DEVELOPER, "Completes a Grid Master tile: ::gridtile <0-48>.");
 };
 
-Object.assign(module.exports, { claimedRewards, relicKey, relicsQuery, pointsOf, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, closeRequest, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });
+Object.assign(module.exports, { welcome, claimedRewards, relicKey, relicsQuery, pointsOf, sync, xpMultiplier, variables, isComplete, isEarned, points, claim, claimedText, gridTrigger, closeRequest, progress, state, STATE_ATTRIBUTE, CLAIM_COMPONENT, TUTORIAL_COMPONENT });

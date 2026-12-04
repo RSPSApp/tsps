@@ -42,9 +42,20 @@ function ironman(player) {
   Common.api.emitCustomEvent("ironman:set-mode", { player, mode: DATA.ironmanMode, handled: false });
 }
 
+/** The character designer (make_over): live shows the welcome's second page as it closes (Grid.welcome). */
+const DESIGNER = 679;
+const designing = new WeakSet();
+
+function designerClosed({ player, interfaceId }) {
+  if (interfaceId === DESIGNER && designing.delete(player)) Grid.welcome(player);
+}
+
 function login({ player, isNewAccount }) {
   if (!Common.isPlaying(player)) return;
-  if (isNewAccount) start(player);
+  if (isNewAccount) {
+    start(player);
+    designing.add(player);
+  }
   ironman(player);
   Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false, announce: false });
   Grid.sync(player);
@@ -72,6 +83,7 @@ function runEnergyDrain(entity, amount) {
 module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onPlayerLogin(login);
+  api.onCustomEvent("interface:closed", designerClosed);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
   api.onCanGainExperience(experienceRate);
 };

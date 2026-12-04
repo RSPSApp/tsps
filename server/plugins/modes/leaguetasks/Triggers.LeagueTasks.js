@@ -25,7 +25,8 @@
  * death), `oneHit` (one blow of at least the target's hitpoints), `noDamage` (the target never hurt a
  * player), `solo` (no other player damaged it) and `window { count, ticks }` (the count of its kills
  * within that many ticks). A creature killed with a named weapon whatever it is ("5 creatures with a
- * mace as the final hit") is `kill-any-with { items?, spells?, count }`, counted on any attackable NPC's death;
+ * mace as the final hit") is `kill-any-with { items?, spells?, excluding?, count }`, counted on any attackable NPC's death
+ * (`excluding` lists names that do not count);
  * "any one of a group N times" (the God Wars bosses) is `kill-any-one { npcs, count }`, one of them
  * reaching N, not their total; and a `kill-each` may add `noLeave` (every one of its NPCs without
  * leaving, one after the other, reset when the player does).
@@ -420,7 +421,7 @@ function windowOf(player, taskId, ticks) {
 }
 function deleteWindow(player, taskId) { killWindows.get(player)?.delete(taskId); }
 
-/** `kill-any-with { items?, spells?, count }`: any NPC killed with one of the items, or spells, as the final blow. */
+/** `kill-any-with { items?, spells?, excluding?, count }`: any NPC killed with one of the items, or spells, as the final blow; `excluding` names NPCs that do not count (the Wiki's "Imps do not count"). */
 function creditAnyWith(player, type, npc, at) {
   const tasks = indexOf(type).anyWith;
   if (!tasks.length) return;
@@ -429,8 +430,10 @@ function creditAnyWith(player, type, npc, at) {
   const done = new Set(Common.completedIds(player));
   const progress = { ...killsOf(player) };
   const reached = [];
+  const name = String(npcName(npc) ?? "").toLowerCase();
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(task, type, at ?? tileOf(player))) continue;
+    if (task.trigger.excluding?.some((other) => String(other).toLowerCase() === name)) continue;
     if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
     if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
     const total = (Number(progress[task.id]) || 0) + 1;

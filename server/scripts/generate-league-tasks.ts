@@ -117,8 +117,10 @@ const POINTS_ENUM = 2671;
  *   identical.
  * The tier is param 1852 in Trailblazer Reloaded's task structs, 2044 in Raging Echoes' (876 before).
  */
-interface League { type: number; key: string; name: string; page: string; template: string; points: Record<number, number>; fromCache?: boolean; era?: EraCache }
+interface League { type: number; key: string; name: string; page: string; template: string; points: Record<number, number>; fromCache?: boolean; era?: EraCache; offline?: boolean }
 const LEAGUES: League[] = [
+  // Trailblazer League (2020) is read from the offline Wiki mirror: `node scripts/generate-league2-tasks.mjs <wiki.db> <out.json> <dir>/trailblazer-league.wikitext`, then `--from <dir>` (docs/plans/leagues-ii.md).
+  { type: 2, key: "trailblazer-league", name: "Trailblazer League", page: "Trailblazer_League_(2020)/Tasks", template: "LeagueTaskRow", points: { 1: 10, 2: 50, 3: 100, 4: 250, 5: 500 }, offline: true },
   { type: 4, key: "trailblazer-reloaded", name: "Trailblazer Reloaded", page: "Trailblazer_Reloaded_League/Tasks", template: "TRLTaskRow", points: { 1: 10, 2: 40, 3: 80, 4: 200, 5: 400 }, era: { openrs2: 1642, date: "2023-12-12", tierParam: 1852 } },
   { type: 5, key: "raging-echoes", name: "Raging Echoes", page: "Raging_Echoes_League/Tasks", template: "RELTaskRow", points: { 1: 10, 2: 30, 3: 80, 4: 200, 5: 400 }, era: { openrs2: 2023, date: "2025-01-15", tierParam: 2044 } },
   { type: 6, key: "demonic-pacts", name: "Demonic Pacts", page: "Demonic_Pacts_League/Tasks", template: "DPLTaskRow", points: {}, fromCache: true },
@@ -764,6 +766,7 @@ const PLACE_DEFS: PlaceDef[] = [
   // The cache's walls around the Wiki's point.
   { key: "crafting-guild", names: ["Crafting Guild"], page: "Crafting_Guild", flood: { cap: 400 } },
   { key: "farming-guild", names: ["Farming Guild"], page: "Farming_Guild", flood: { cap: 1500 } },
+  { key: "cooks-guild", names: ["Cooks' Guild"], page: "Cooks'_Guild", wikiPolygon: true },
   { key: "lumbridge-castle", names: ["Lumbridge Castle"], page: "Lumbridge_Castle", wikiPolygon: true },
   { key: "myths-guild", names: ["Myths' Guild"], page: "Myths'_Guild", flood: { from: [2457, 2848, 0], cap: 800 } },
   { key: "tree-gnome-stronghold", names: ["Tree Gnome Stronghold"], page: "Tree_Gnome_Stronghold", flood: { cap: 12000 } },
@@ -1637,7 +1640,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Enter the Crafting Guild", "Visit Ferox Enclave": the player inside a place the server knows
   // the bounds of (where its guild, dungeon or island lies, "in the Kebos Lowlands", says nothing more).
   if ((match = /^(?:Enter|Visit) (.+)$/.exec(name))) {
-    const said = /^(?:Enter|Visit) (.+?)(?: in (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
+    // A trailing " in <Place>" or a compass pointer ("west of Varrock") says where, not which place.
+    const said = /^(?:Enter|Visit) (.+?)(?: (?:in|(?:north|south|east|west) of) (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
     const place = placeNamed(match[1]);
     return place && said && placeNamed(said[1]) === place ? { trigger: { kind: "enter", place } } : {};
   }
@@ -2550,6 +2554,7 @@ function summarise(league: League, tasks: Task[], duplicateWikiIds: string[], un
 
 async function wikitextOf(league: League, options: { from?: string; save?: string }): Promise<string> {
   if (options.from) return fs.readFileSync(path.join(options.from, `${league.key}.wikitext`), "utf8");
+  if (league.offline) throw new Error(`${league.key}: no live source; pass --from <dir> holding ${league.key}.wikitext (see the LEAGUES entry)`);
   const url = `https://oldschool.runescape.wiki/w/${league.page}?action=raw`;
   const text = await wikiText(url);
   if (options.save) {
@@ -2565,7 +2570,7 @@ async function wikitextOf(league: League, options: { from?: string; save?: strin
  */
 function homePagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     const subject = /^(?:Defeat|Kill|Slay) (?:an? |the |some |\d+ )?\[\[([^\]|#]+)/.exec(description);
     if (subject && /\b(?:in|on|at|inside|within|beneath|underneath|under)\b (?:the )?(?:\[\[|[A-Z])/.test(description.slice(subject.index + subject[0].length))) pages.push(subject[1].trim());
   }
@@ -2575,7 +2580,7 @@ function homePagesOf(wikitext: string): string[] {
 /** The sets an equip task names by link ("a full set of [[Armadyl armour|...]]", "any piece of the [[Infinity robes]]"). */
 function setPagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, name, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|([^|]*)\|([^\n]*?)\|s=/g)) {
+  for (const [, name, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|([^|]*)\|([^\n]*?)\|s=/g)) {
     if (!/^Equip /i.test(name)) continue;
     const link = /\b(?:full set of|full|piece of)\s+(?:the |any )?(?:[a-z0-9]+ ){0,3}\[\[([^\]|#]+)/i.exec(description);
     if (link) pages.push(link[1].trim());
@@ -2624,7 +2629,7 @@ function wikiSection(wikitext: string, title: string): string | null {
  */
 function sectionRefsOf(wikitext: string): Array<{ page: string; section: string }> {
   const refs: Array<{ page: string; section: string }> = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     if (!/^Equip /i.test(description)) continue;
     for (const link of description.matchAll(/\[\[([^\]|#]+)(?:#([^\]|]+))?\|([^\]]+)\]\]/g)) {
       const section = (link[2] ?? (/weapon$/i.test(link[3].trim()) ? "Weapons" : "")).trim();
@@ -2646,7 +2651,7 @@ function sectionRefsOf(wikitext: string): Array<{ page: string; section: string 
 const SUBJECT_LINK = /^(?:Equip|Make|Create|Craft|Mine|Catch|Chop|Fletch|Blow|Smith|Cook|Brew|Successfully \w+|Trap|Snare|Smelt|Cut)(?: (?:either|any|a|an|the|some|\d+|pair of|chunks of))* \[\[([^\]|#]+)/i;
 function subjectPagesOf(wikitext: string, names: Names): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     const title = SUBJECT_LINK.exec(description)?.[1].trim();
     if (title && !names.items.has(title.toLowerCase()) && !names.npcs.has(title.toLowerCase())) pages.push(title.replace(/^./, (first) => first.toUpperCase()));
   }
@@ -2664,7 +2669,7 @@ function infoboxNames(wikitext: string, templates: string[]): string[] {
 /** The NPC pages the talk and pet tasks link to ("Talk to a [[Gladiator (Fortis Colosseum)]]"), saved as `<dir>/npcs/<page>.wikitext`. */
 function operatedPagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|(?:Talk to|Pet) [^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|(?:Talk to|Pet) [^|]*\|([^\n]*?)\|s=/g)) {
     const subject = /^(?:Talk to|Pet) (?:any |an? |the )?(?:\[\[[^\]]+\]\]'s )?\[\[([^\]|#]+)/i.exec(description);
     // A title's first letter is the Wiki's capital ("[[port master]]" is Port master).
     if (subject) pages.push(subject[1].trim().replace(/^./, (first) => first.toUpperCase()));

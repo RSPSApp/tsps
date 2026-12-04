@@ -876,6 +876,8 @@ class PestControlMatch {
     if (portal && !portal.dead) {
       portal.dead = true;
       portal.shielded = false;
+      // The heal must not hide a dip below the sampled lowest (a league's "without letting the Void Knight fall below 150").
+      this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
       this.knight.heal(50);
       this.burstSpinners(portal.key);
       return;

@@ -153,3 +153,22 @@ test("a won game says the Void Knight's lowest hitpoints (a league's veteran 150
     if (!match.ended) match.finish(false, "test over");
   }
 });
+
+test("a portal's 50-hitpoint heal does not hide a dip in the same tick from the lowest", () => {
+  const { player, match } = startMatch();
+  const events = [], emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => { if (name === "pest-control:won") events.push(payload); };
+  try {
+    match.players.get(player).rewardEligible = true;
+    tick(match);
+    match.knight.setHitpoints(140);
+    match.handleNpcDeath([...match.portalByNpc.keys()][0]);
+    tick(match);
+    assert.ok(match.knight.getHitpoints() > 140, "the portal healed the Knight");
+    match.finish(true, "test win");
+    assert.deepEqual(events.map((e) => e.knightLowest), [140]);
+  } finally {
+    api.emitCustomEvent = emit;
+    if (!match.ended) match.finish(false, "test over");
+  }
+});

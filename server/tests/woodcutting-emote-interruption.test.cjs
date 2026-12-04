@@ -198,3 +198,132 @@ for (const route of ['legacy', 'widget', 'equipment']) test('chopping responds t
   assert.deepEqual(a.gains,[25], 'fresh chop still succeeds');
   assert.equal(a.logs(),1); assert.ok(a.respawn()?.stumpObject);
 });
+
+// The skilling timer (Wiki Tick_manipulation) and what rsprox captures show of it: a re-click on a standing tree keeps
+// the timer the last roll left, a felled tree leaves none, and with it run out the first roll is 2 after the swing.
+const OAK = () => core.ObjectIdentifiers.OAK_TREE_10;
+const SWING = 'You swing your axe at the tree.';
+/** A level-99 chopper at (x, 3218) whose log rolls all miss unless `rolls.hit`; `plant` puts trees beside them. */
+function timerScene(t, x) {
+  const f = actor(t, x), attempts = [], swings = [], rolls = { hit: false };
+  const cycle = () => core.World.getProcessCycle();
+  const observer = 'WoodcutTimer' + f.p.getIndex();
+  PM.createApi(observer).onCustomEvent('woodcutting:attempt', e => { if (e.player === f.p) attempts.push(cycle()); });
+  t.after(() => { const hooks = PM.customEventHooks.get('woodcutting:attempt') ?? []; PM.customEventHooks.set('woodcutting:attempt', hooks.filter(h => h.pluginName !== observer)); });
+  const skills = f.p.getSkillManager();
+  skills.setMaxLevel(core.Skill.WOODCUTTING, 99); skills.setCurrentLevel(core.Skill.WOODCUTTING, 99);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE), true);
+  const random = Math.random;
+  t.mock.method(Math, 'random', () => {
+    const stack = new Error().stack;
+    if (stack.includes('rollLog')) return rolls.hit ? 0 : 0.999;
+    if (stack.includes('maybeDropBirdNest')) return 0.99;
+    return random();
+  });
+  const sender = f.p.getPacketSender(), typed = sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender, 'sendTypedMessage', (type, m, from) => { if (m === SWING) swings.push(cycle()); return typed(type, m, from); });
+  function plant(dx, dy, objectId) {
+    const tree = new core.GameObject(objectId, new core.Location(x + dx, 3218 + dy, 0), 10, 0, null);
+    core.ObjectManager.register(tree, true);
+    t.after(() => {
+      for (const task of [...core.TaskManager.pendingTasks.toArray(), ...core.TaskManager.activeTasks]) {
+        if (task.originalTreeObject === tree) { task.stop(); core.ObjectManager.deregister(task.stumpObject, true); }
+      }
+      core.ObjectManager.deregister(tree, true);
+    });
+    return tree;
+  }
+  const click = (tree) => f.c.dispatch([{ type: 'object_option', id: tree.getId(), x: tree.getLocation().getX(), y: tree.getLocation().getY(), action: core.CacheDefinitions.getObject(tree.getId()).actions[0] }]);
+  /** Ends the chop as an inventory action does, leaving the timer. */
+  const interrupt = () => PM.emitCustomEvent('player:interaction-cleared', { player: f.p });
+  /** Turns until `cycle()` is `target`. */
+  const until = (target) => { while (cycle() < target) turn(f); };
+  return { ...f, attempts, swings, rolls, cycle, plant, click, interrupt, until };
+}
+
+test('the skilling timer carries over a re-click: clicking a tree every other tick never rolls sooner than every 4 (rsprox 1540)', async t => {
+  const s = timerScene(t, 3222), oak = s.plant(1, 0, OAK());
+  await s.click(oak); turn(s);
+  assert.equal(s.swings.length, 1, 'the click swings at once');
+  const swing = s.swings[0];
+  for (let i = 1; i <= 16; i++) { if (i % 2 === 0) await s.click(oak); turn(s); }
+  assert.equal(s.swings.length, 9, 'every click swings');
+  assert.deepEqual(s.attempts.map(c => c - swing), [2, 6, 10, 14], 'a roll every 4 ticks, the first 2 after the swing');
+});
+
+test('a running timer is kept on another tree and runs out on the click itself; a run-out timer starts afresh', async t => {
+  const s = timerScene(t, 3222), oak = s.plant(1, 0, OAK()), other = s.plant(0, 1, OAK());
+  await s.click(oak); turn(s);
+  s.until(s.swings[0] + 2);
+  const roll = s.attempts[0];
+  assert.equal(roll, s.swings[0] + 2);
+
+  // Stopped, then another tree clicked a tick before the old timer runs out: the roll comes then, a tick after the
+  // swing (rsprox: re-clicks 3 ticks after a log roll 1 after the swing), not the clear timer's 2.
+  s.interrupt(); s.until(roll + 2);
+  await s.click(other); turn(s);
+  assert.equal(s.swings.at(-1), roll + 3);
+  s.until(roll + 4);
+  assert.deepEqual(s.attempts, [roll, roll + 4]);
+
+  // Stopped, then clicked on the tick the timer runs out: the swing and the roll together (rsprox 1540 t118, 105423 t862).
+  s.interrupt(); s.until(roll + 7);
+  await s.click(oak); turn(s);
+  assert.equal(s.swings.at(-1), roll + 8);
+  assert.deepEqual(s.attempts, [roll, roll + 4, roll + 8], 'the roll on the click tick');
+
+  // Once it has run out, a click is a fresh start: 2 after the swing.
+  s.interrupt(); s.until(roll + 12);
+  await s.click(oak); turn(s);
+  s.until(roll + 15);
+  assert.deepEqual(s.attempts, [roll, roll + 4, roll + 8, roll + 15]);
+});
+
+test('a felled tree leaves no timer: the next tree rolls 2 after its swing, even before the old interval ends', async t => {
+  const s = timerScene(t, 3222), first = s.plant(1, 0, core.ObjectIdentifiers.TREE), next = s.plant(0, 1, core.ObjectIdentifiers.TREE);
+  s.rolls.hit = true;
+  await s.click(first); turn(s);
+  s.until(s.swings[0] + 2);
+  const felled = s.attempts[0];
+  assert.ok(s.p.getInventory().getAmount(core.ItemIdentifiers.LOGS) === 1, 'the log');
+  assert.ok(!core.MapObjects.get(first.getId(), first.getLocation(), null), 'the tree fell');
+  s.rolls.hit = false;
+  s.until(felled + 2);
+  await s.click(next); turn(s);
+  assert.equal(s.swings.at(-1), felled + 3);
+  s.until(felled + 5);
+  assert.deepEqual(s.attempts, [felled, felled + 5], 'not on the felling roll\'s 4-tick beat');
+});
+
+test('tick manipulation: a skilling delay on the tick of a roll makes 3-tick woodcutting (Wiki Tick manipulation)', async t => {
+  const s = timerScene(t, 3222), oak = s.plant(1, 0, OAK());
+  const delay = () => PM.emitCustomEvent('skills:delay', { player: s.p, ticks: 3 });
+  await s.click(oak); turn(s);
+  s.until(s.swings[0] + 2);
+  const roll = s.attempts[0];
+  // A knife on teak logs on the roll's tick, then the tree.
+  for (const next of [3, 6, 9]) {
+    delay();
+    await s.click(oak);
+    s.until(roll + next - 1);
+    assert.equal(s.attempts.length, next / 3, 'the delay has not run out');
+    turn(s);
+    assert.equal(s.attempts.at(-1), roll + next, 'a roll every 3 ticks, not the axe\'s 4');
+  }
+  // A delay already running is not extended.
+  delay(); turn(s); delay();
+  await s.click(oak);
+  s.until(roll + 11);
+  assert.equal(s.attempts.length, 4);
+  turn(s);
+  assert.equal(s.attempts.at(-1), roll + 12, 'the first delay\'s 3 ticks');
+  // Used partway through the axe's interval a delay does nothing: the timer is still positive (Wiki: it is set "if the
+  // timer is not positive"), so a mistimed knife costs no ticks.
+  s.until(roll + 14);
+  delay(); s.interrupt();
+  await s.click(oak);
+  s.until(roll + 15);
+  assert.equal(s.attempts.length, 5);
+  turn(s);
+  assert.equal(s.attempts.at(-1), roll + 16, 'the axe\'s 4-tick beat, not 3 after the delay');
+});

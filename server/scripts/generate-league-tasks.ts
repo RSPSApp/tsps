@@ -811,8 +811,6 @@ const PLACE_DEFS: PlaceDef[] = [
   // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
   { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
   { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
-  // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
-  // round the page's own pin (it has no polygon).
   // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is
   // the map square block round the page's pin, the lair the server's Slayer area, the tower a box round it
   // (its cage demon is on the top floor; no other lesser demon stands in the box).
@@ -825,6 +823,8 @@ const PLACE_DEFS: PlaceDef[] = [
   // "Chop a log from a potato tree": the two trees the Wiki's Raging Echoes guide pins in potato fields, the Lonely tree
   // (3147,3273) and the Oak tree (3259,3300); three tiles round each, for the woodcutter beside it (ours).
   { key: "potato-trees", names: ["Potato field trees"], page: "Guide:Raging_Echoes_League/Varlamore_First_Region", server: { rects: [[3144, 3270, 3150, 3276], [3256, 3297, 3262, 3303]], from: "three tiles round the two trees the Wiki's guide pins (3147,3273 and 3259,3300)" } },
+  // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
+  // round the page's own pin (it has no polygon).
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },
   // Subjects' location lines (issue 6108's follow-ups): where the task's rocks, trees, sand pits and
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is

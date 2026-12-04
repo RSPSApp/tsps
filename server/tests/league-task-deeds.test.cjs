@@ -4466,6 +4466,37 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
 
+test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farming Guild mid tier, Blast Mine adamantite", (t) => {
+  const f = pactsCharacter(t, [2650, 3400, 0], [1, 2, 4, 7]);
+  f.player.setAttribute("league:type", 4);
+  const emit = (name, payload) => PM.emitCustomEvent(name, { player: f.player, ...payload });
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 801 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 800 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-8-00"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(done(f, "enter-the-farming-guild-s-mid-tier"));
+  emit("blast-mine:ore-collected", { itemId: 452, amount: 1 });
+  assert.ok(!done(f, "obtain-adamantite-ore-at-the-blast-mine"), "runite is the other task");
+  emit("blast-mine:ore-collected", { itemId: 449, amount: 1 });
+  assert.ok(done(f, "obtain-adamantite-ore-at-the-blast-mine"));
+  const triggers = require("../plugins/modes/data/league-task-triggers.json")[4];
+  assert.deepEqual(triggers["kill-8-penguins-within-5-seconds"].window, { count: 8, ticks: 8 });
+  assert.deepEqual(triggers["kill-three-chickens-in-6-seconds"].window, { count: 3, ticks: 10 });
+});
+
+test("Trailblazer Reloaded: Inferior Demonbane kills a demon, but an Imp does not count (Wiki)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const spell = core.CombatSpells.INFERIOR_DEMONBANE;
+  killWith(f, "Imp", { spell });
+  assert.ok(!done(f, "inferior-demonbane-demon-kill"), "imps are excluded");
+  killWith(f, "Lesser demon", { spell });
+  assert.ok(done(f, "inferior-demonbane-demon-kill"), f.messages.join(" | "));
+});
+
 test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 4);

@@ -2878,6 +2878,7 @@ so relog/return work and manual music modes remain respected. The generated Mode
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
 
+- **Leagues IV batch T**: Keep the veteran Void Knight at 150 hitpoints or more: `pest-control:won` now carries `knightLowest` (the Knight's lowest hitpoints in the game, tracked each tick); deed on a veteran win with `atLeast` `{knightLowest: 150}` (also types 2 and 5).
 - **Leagues IV batch S**: the Natural History Quiz on `museum:natural-history-quiz` { player } (Orlando's hand-in reward, once; also types 2 and 5).
 - **Leagues IV batch P**: Awakened Whisperer and Leviathan use the `ca-complete` kind on their awakened Combat Achievements ("Whispered", "Leviathan Sleeper"), so the task backfills at login and lands after the CA line; also type 5 (and 6 for the Leviathan).
 - **Leagues IV batch R**: Catch a Lucky Impling bare-handed (`hunter:impling-caught` now carries `key` and `barehanded`; deed `where` `{key: "LUCKY", barehanded: true}`, also types 2 and 5).

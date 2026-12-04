@@ -466,6 +466,7 @@
     "turn-in-100-mole-claws-to-wyson-the-gardener": {"kind": "deed", "event": "wyson:mole-claws-traded", "sum": "amount", "count": 100},
     "turn-in-10-spring-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "spring"}, "atLeast": {"amount": 10}, "count": 1},
     "turn-in-25-autumn-sq-irkjuices-to-osman": {"kind": "deed", "event": "sorceress-garden:juice-handed-in", "where": {"season": "autumn"}, "atLeast": {"amount": 25}, "count": 1},
+    "cast-resurrect-crops": {"kind": "deed", "event": "farming:spell-cast", "where": {"spell": "resurrect crops", "success": true}, "count": 1},
     "become-a-mushroom": {"kind": "deed", "event": "npc-dialogue:action", "where": {"stepId": "zYJA9e"}, "count": 1},
     "eat-a-magic-cabbage": {"kind": "deed", "event": "food:eaten", "where": {"itemId": 1967}, "count": 1},
     "give-thurgo-a-redberry-pie": {"kind": "deed", "event": "knights-sword:pie-given", "count": 1},

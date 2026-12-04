@@ -31,8 +31,9 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  * 35: distinguish stock, 117 HD and HDPS world layouts and store native words in every actor vertex.
  * 36: store each NPC buffer stride and key native squares by the cache mount identity.
  * 37: integrate shared 117 HD ground blending and shoreline repair with native layouts.
+ * 38: the height map carries each tile's surface kind, which actors are grounded by.
  */
-export const CACHE_FORMAT = 37;
+export const CACHE_FORMAT = 38;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

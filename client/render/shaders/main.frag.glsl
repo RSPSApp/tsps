@@ -6,6 +6,8 @@ layout(std140, column_major) uniform;
 
 #include "./includes/scene-uniforms.glsl";
 #include "./includes/brightness.glsl";
+#include "./includes/branchless-logic.glsl";
+#include "./includes/hsl-to-rgb.glsl";
 #include "./includes/hue-shift.glsl";
 uniform float u_visualHueShift;
 
@@ -20,6 +22,7 @@ uniform float u_worldEntityOpacity;
 #include "./includes/material.glsl";
 
 in vec4 v_color;
+centroid in vec2 v_hslScreen;
 in vec2 v_texCoord;
 in vec3 v_worldPos;
 flat in uint v_texId;
@@ -29,15 +32,6 @@ flat in float v_plane;
 #ifdef ACTOR_FADE
 // The NPC's fade (npc.vert.glsl): 0 opaque to 1 invisible.
 flat in float v_transparency;
-
-// A 4x4 ordered dither threshold for a screen pixel (0-1), so a fading model thins out evenly.
-float fadeThreshold(vec2 pixel) {
-    int x = int(mod(pixel.x, 4.0));
-    int y = int(mod(pixel.y, 4.0));
-    int index = x + y * 4;
-    int bayer[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-    return (float(bayer[index]) + 0.5) / 16.0;
-}
 #endif
 
 layout(location = 0) out vec4 fragColor;
@@ -294,13 +288,6 @@ vec4 sampleModelTexture(uint textureId, vec2 texCoord) {
 }
 
 void main() {
-#ifdef ACTOR_FADE
-    // A fading NPC (OSRS npc transparency) is screen-door dithered, which works in the opaque
-    // and the alpha passes alike.
-    if (v_transparency > 0.0 && v_transparency >= fadeThreshold(gl_FragCoord.xy)) {
-        discard;
-    }
-#endif
     vec4 textureColor = sampleModelTexture(v_texId, v_texCoord);
     float alpha = textureColor.a * v_color.a;
 
@@ -334,7 +321,12 @@ void main() {
 #endif
 
     float banding = max(u_colorBanding, 1.0);
-    vec3 paletteColor = round(v_color.rgb * banding) / banding;
+    vec3 vertexRgb = v_color.rgb;
+    if (v_texId == 0u && u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face and reads the palette per pixel.
+        vertexRgb = hslToRgb(int(v_hslScreen.x / v_hslScreen.y + 0.02), u_brightness);
+    }
+    vec3 paletteColor = round(vertexRgb * banding) / banding;
     vec3 surface;
     // Water shading is floor-only; water textures on models (fountains,
     // waterfalls) keep the vanilla texture path like OSRS. It is 117 HD's
@@ -359,5 +351,11 @@ void main() {
 
     vec3 finalRgb = mix(surface, u_skyColor.rgb, fog);
 
+#ifdef ACTOR_FADE
+    // A fading NPC is alpha blended as a whole, as the native client: every face's transparency
+    // moves toward 253 of 255 by the model's fade. NPC draws blend in the opaque pass too.
+    float fade = v_transparency * 255.0 / 256.0;
+    alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
+#endif
     fragColor = vec4(clamp(finalRgb, 0.0, 1.0), alpha * u_worldEntityOpacity);
 }

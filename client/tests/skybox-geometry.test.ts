@@ -65,11 +65,11 @@ const camera = {
     getPosX: () => 3200, getPosY: () => -5, getPosZ: () => 3400,
 } as any;
 skybox.setModel(61359);
-skybox.draw(pass, camera, "bgra8unorm", 1);
+skybox.draw(pass, camera, "bgra8unorm", 1, false);
 assert.deepEqual(drawn, [], "Wait for the streamed cache model without drawing stale geometry");
 available = true;
-skybox.draw(pass, camera, "bgra8unorm", 1);
-skybox.draw(pass, camera, "rgba16float", 4);
+skybox.draw(pass, camera, "bgra8unorm", 1, false);
+skybox.draw(pass, camera, "rgba16float", 4, true);
 assert.deepEqual(requestedModels, [61359, 61359], "Keep the full model id and build only once after the retry");
 assert.deepEqual(lit, [64, 768, -50, -10, -50], "Use the same light as the WebGL model");
 assert.deepEqual(drawn, [6, 6]);
@@ -80,7 +80,7 @@ assert.deepEqual(pipelines.map(pipeline => [
     ["fs_skybox", 1, false], ["fs_hdrSkybox", 1, false], ["fs_hdrSkybox", 4, false],
 ], "SD and HDR pipelines keep alpha blending and never write world depth");
 skybox.setModel(-1);
-skybox.draw(pass, camera, "bgra8unorm", 1);
+skybox.draw(pass, camera, "bgra8unorm", 1, false);
 assert.deepEqual(removed, ["scripted skybox positions", "scripted skybox colors"]);
 assert.deepEqual(drawn, [6, 6], "The signed clear value stops drawing immediately");
 skybox.dispose();

@@ -2,6 +2,7 @@ import { type HdEnvironment, resolveHdEnvironmentForArea, resolveHdEnvironmentFo
 import { resolveHdSkyArea, type HdSkyAreaHost, type HdSkyAreaOptions } from "../../game/plugins/hd/HdSkyAreas";
 import type { HdOptions } from "../../game/plugins/hd/HdConfig";
 import { resolveHdSeason, resolveHdSeasonalEnvironment, type HdSeasonOptions } from "../../game/plugins/hd/HdSeasons";
+import { sceneAtmosphereEnabled } from "../RenderDistancePolicy";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 
 /** What the environment lookup reads; both renderer backends satisfy it. */
@@ -70,14 +71,27 @@ export function environmentSkyColor(environment: HdEnvironment, hd?: Readonly<Hd
     return HD_SKY_COLORS[hd.defaultSkyColor];
 }
 
+const NATIVE_VOID = [0, 0, 0];
+
+/** The area's sky colour while a plugin draws an atmosphere; the native black void otherwise. */
+export function skyColorTarget(
+    host: EnvironmentHost,
+    plugins: (Parameters<typeof sceneAtmosphereEnabled>[0] & { hdSettings?(): Readonly<HdOptions> | undefined; sceneSkyColor?(): readonly [number, number, number] | undefined }) | undefined,
+    tileX: number, tileY: number,
+): readonly number[] {
+    const override = plugins?.sceneSkyColor?.();
+    if (override) return override;
+    if (!sceneAtmosphereEnabled(plugins)) return NATIVE_VOID;
+    return environmentSkyColor(environmentAt(host, tileX, tileY), plugins?.hdSettings?.());
+}
+
 /**
  * The void (clear colour) and fog tint follow the area's environment, unless a colour was
  * picked in the dev panel. Changes blend over a few frames rather than snapping.
  */
 export function updateSkyColor(host: WebGLOsrsRendererHost): void {
     if (host.skyColorOverride) return;
-    const environment = environmentAt(host, host.playerPosUni[0], host.playerPosUni[1]);
-    const target = host.osrsClient?.clientPlugins?.sceneSkyColor?.() ?? environmentSkyColor(environment, host.osrsClient?.clientPlugins?.hdSettings?.());
+    const target = skyColorTarget(host, host.osrsClient?.clientPlugins, host.playerPosUni[0], host.playerPosUni[1]);
     for (let i = 0; i < 3; i++) {
         const delta = target[i] - host.skyColor[i];
         host.skyColor[i] = Math.abs(delta) < 1 / 512 ? target[i] : host.skyColor[i] + delta * SKY_BLEND_PER_FRAME;

@@ -43,6 +43,99 @@ export function wheelNotches(delta: number): number {
     return Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / WHEEL_NOTCH_DELTA));
 }
 
+/** Wheel events further apart than this, or turning the other way, start a new gesture. */
+export const WHEEL_GESTURE_GAP_MS = 200;
+
+/**
+ * Turns browser wheel events into whole notches, the unit the native client scrolls in.
+ *
+ * A mouse wheel reports about 100 per notch on Windows and a few pixels per notch on macOS; a
+ * trackpad reports a stream of small pixel deltas, many per frame. Counting every frame that
+ * had any movement as a notch made a trackpad scroll a list several rows per frame.
+ *
+ * A wheel's clicks are told from a pixel stream per event (see discreteWheelNotches) and count
+ * as they come, however small their delta and however fast the spin. For a pixel stream the
+ * travel of one gesture is added up: its first event is a notch at once, and each further 100
+ * of travel is another.
+ */
+export class WheelNotchCounter {
+    private travel = 0;
+    private emitted = 0;
+    private lastEventMs = Number.NEGATIVE_INFINITY;
+
+    /** The whole notches (signed) a wheel event adds. */
+    addEvent(event: WheelEventDeltas, timeMs: number): number {
+        const clicks = discreteWheelNotches(event);
+        if (clicks === undefined) return this.add(event.deltaY, timeMs);
+        this.reset();
+        return clicks;
+    }
+
+    /** The whole notches (signed) this much pixel travel adds. */
+    add(deltaY: number, timeMs: number): number {
+        if (!deltaY || !Number.isFinite(deltaY)) return 0;
+        const sign = Math.sign(deltaY);
+        if (timeMs - this.lastEventMs > WHEEL_GESTURE_GAP_MS || sign !== Math.sign(this.travel)) {
+            this.travel = 0;
+            this.emitted = 0;
+        }
+        this.lastEventMs = timeMs;
+        this.travel += deltaY;
+        // Half a unit of slack: wheels report 100.0002 and the like.
+        const due = Math.max(1, Math.ceil((Math.abs(this.travel) - 0.5) / WHEEL_NOTCH_DELTA));
+        const notches = due - this.emitted;
+        this.emitted = due;
+        return notches === 0 ? 0 : notches * sign;
+    }
+
+    reset(): void {
+        this.travel = 0;
+        this.emitted = 0;
+        this.lastEventMs = Number.NEGATIVE_INFINITY;
+    }
+}
+
+export interface WheelEventDeltas {
+    deltaY: number;
+    /** 0 pixels, 1 lines, 2 pages. */
+    deltaMode?: number;
+    /** The legacy value Chrome and Safari still send: 120 per wheel click, upwards positive. */
+    wheelDeltaY?: number;
+}
+
+/** The lines a wheel click scrolls by default where the browser reports lines (Firefox). */
+const LINES_PER_WHEEL_CLICK = 3;
+const LEGACY_WHEEL_CLICK = 120;
+
+/**
+ * The clicks (signed, down positive) of an event that comes from a wheel with detents, or
+ * undefined for a pixel stream (a trackpad or a free-spinning wheel).
+ *
+ * - Lines or pages: a wheel; three lines a click, a page one.
+ * - Pixels with a legacy delta that is a whole number of 120s: Chrome and Safari send that for a
+ *   wheel click whatever the pixel delta (about 100 on Windows, a few on macOS). A trackpad's
+ *   legacy delta is three times its pixels, which is left to the pixel count even when it
+ *   happens to land on 120.
+ */
+export function discreteWheelNotches(event: WheelEventDeltas): number | undefined {
+    const { deltaY } = event;
+    if (!deltaY || !Number.isFinite(deltaY)) return undefined;
+    const sign = Math.sign(deltaY);
+    if (event.deltaMode === 1) return sign * Math.max(1, Math.round(Math.abs(deltaY) / LINES_PER_WHEEL_CLICK));
+    if (event.deltaMode === 2) return sign * Math.max(1, Math.round(Math.abs(deltaY)));
+    const legacy = Math.abs(event.wheelDeltaY ?? 0);
+    if (legacy === 0 || legacy % LEGACY_WHEEL_CLICK !== 0 || legacy === Math.abs(deltaY) * 3) return undefined;
+    return sign * (legacy / LEGACY_WHEEL_CLICK);
+}
+
+/**
+ * The whole notches the wheel turned this frame. An input source without a counter (a test
+ * double) falls back to one notch per 100 of delta, at least one.
+ */
+export function inputWheelNotches(input: { wheelDeltaY: number; wheelNotchesY?: number }): number {
+    return typeof input.wheelNotchesY === "number" ? input.wheelNotchesY : wheelNotches(input.wheelDeltaY);
+}
+
 /**
  * Forced-landscape portrait mode (useSafariLandscapeLock) rotates the root 90deg clockwise.
  * getBoundingClientRect then returns swapped (rotated) dimensions.
@@ -272,6 +365,18 @@ export class InputManager {
 
     /** Accumulated wheel delta for current frame */
     wheelDeltaY: number = 0;
+    private readonly wheelNotchCounter = new WheelNotchCounter();
+    private countedWheelNotches = 0;
+    /** The wheelDeltaY the counted notches belong to. */
+    private countedWheelDeltaY = 0;
+
+    /**
+     * The whole wheel notches of this frame (see WheelNotchCounter); cleared with the wheel. A
+     * wheelDeltaY set from outside the wheel events counts one notch per 100, at least one.
+     */
+    get wheelNotchesY(): number {
+        return this.wheelDeltaY === this.countedWheelDeltaY ? this.countedWheelNotches : wheelNotches(this.wheelDeltaY);
+    }
     /** Continuous wheel/pinch delta accepted by viewport zoom, after foreground UI ownership. */
     viewportWheelDeltaY: number = 0;
     wheelCamDeltaX: number = 0;
@@ -1128,7 +1233,9 @@ export class InputManager {
             this.wheelCamDeltaX += event.deltaX;
             this.wheelCamDeltaY += event.deltaY;
         } else {
+            this.addWheelNotches(this.wheelNotchCounter.addEvent(event as WheelEventDeltas, this.lastInputTimeMs));
             this.wheelDeltaY += event.deltaY;
+            this.countedWheelDeltaY = this.wheelDeltaY;
         }
     };
 
@@ -1226,7 +1333,9 @@ export class InputManager {
             this.pinchNotchRemainder += -delta;
             while (Math.abs(this.pinchNotchRemainder) >= PINCH_PX_PER_WHEEL_NOTCH) {
                 const sign = Math.sign(this.pinchNotchRemainder);
+                this.addWheelNotches(sign);
                 this.wheelDeltaY += sign * WHEEL_NOTCH_DELTA;
+                this.countedWheelDeltaY = this.wheelDeltaY;
                 this.pinchWheelDeltaY += sign * WHEEL_NOTCH_DELTA;
                 this.pinchNotchRemainder -= sign * PINCH_PX_PER_WHEEL_NOTCH;
             }
@@ -1490,8 +1599,16 @@ export class InputManager {
         return whole * Math.sign(this.getCameraZoomDelta());
     }
 
+    /** Adds counted notches; a delta set from outside before them is counted the simple way first. */
+    private addWheelNotches(notches: number): void {
+        if (this.wheelDeltaY !== this.countedWheelDeltaY) this.countedWheelNotches = wheelNotches(this.wheelDeltaY);
+        this.countedWheelNotches += notches;
+    }
+
     clearWheel(): void {
         this.wheelDeltaY = 0;
+        this.countedWheelDeltaY = 0;
+        this.countedWheelNotches = 0;
         this.pinchZoomDelta = 0;
         this.pinchWheelDeltaY = 0;
     }

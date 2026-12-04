@@ -36,7 +36,8 @@ struct VertexOut {
     out.color = color; out.uv = uv;
     let delta = abs(position.xz - scene.player);
     let start = min(scene.fogDepth, scene.renderDistance);
-    out.fog = clamp((max(delta.x, delta.y) - start) / max(scene.renderDistance - start, 0.0001), 0.0, 1.0);
+    out.fog = select(clamp((max(delta.x, delta.y) - start) / max(scene.renderDistance - start, 0.0001), 0.0, 1.0),
+        0.0, scene.renderDistance < 0.0);
     return out;
 }
 @fragment fn fs_world(in: VertexOut) -> @location(0) vec4<f32> {

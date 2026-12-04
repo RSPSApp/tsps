@@ -6,6 +6,7 @@ import { SpriteLoader } from "../rs/sprite/SpriteLoader";
 
 const oldImage = globalThis.Image, oldDocument = globalThis.document;
 const oldLoadSprite = SpriteLoader.loadIntoIndexedSprite;
+const oldLoadFrames = SpriteLoader.loadIntoIndexedSprites;
 (globalThis as any).Image = class {
     naturalWidth = 10; naturalHeight = 10; onload = () => {};
     set src(_url: string) { this.onload(); }
@@ -61,6 +62,33 @@ try {
     assert.deepEqual(Array.from(mask.xWidths), [3]);
     releaseCosmetic();
     assert.equal(cache.getWidgetSpriteMaskById(1017)!.width, 10, "normal overrides can still replace a mask");
+    // The shared UI pass uses archive/frame keys for the click cross on both renderers.
+    SpriteLoader.loadIntoIndexedSprites = () => Array.from({ length: 8 }, () => original);
+    const yellow = cache.getSpriteByArchiveFrame(299, 0);
+    const red = cache.getSpriteByArchiveFrame(299, 4);
+    assert.ok(yellow && red);
+    assert.notEqual(yellow, red);
+    const releaseYellow = pushSpriteOverride(299, "yellow cross", { frame: 0 });
+    const releaseRed = pushSpriteOverride(299, "red cross", { frame: 4 });
+    assert.equal(cache.getSpriteByArchiveFrame(299, 0), getSpriteOverride(299, 0)!.canvas);
+    assert.equal(cache.getSpriteByArchiveFrame(299, 4), getSpriteOverride(299, 4)!.canvas);
+    const stockFrame = cache.getSpriteByArchiveFrame(299, 1);
+    assert.notEqual(stockFrame, yellow, "an unthemed frame retains its own cache texture");
+    const textureCount = textures.size;
+    for (let i = 0; i < 5; i++) {
+        const release = pushSpriteOverride(299, `red-${i}`, { frame: 4 });
+        assert.equal(cache.getSpriteByArchiveFrame(299, 4), getSpriteOverride(299, 4)!.canvas);
+        release();
+        assert.equal(cache.getSpriteByArchiveFrame(299, 4), getSpriteOverride(299, 4)!.canvas);
+        assert.equal(textures.size, textureCount, "repeated frame overrides release obsolete GPU textures");
+    }
+    releaseYellow();
+    releaseRed();
+    assert.equal(cache.getSpriteByArchiveFrame(299, 0), yellow);
+    assert.equal(cache.getSpriteByArchiveFrame(299, 4), red);
+    assert.equal(cache.getSpriteByArchiveFrame(299, 1), stockFrame);
+    assert.equal(textures.size, textureCount - 2);
+
     const released: Uint8Array[] = [];
     const overlay = new SpriteOverrideTextures(pixels => pixels, texture => released.push(texture));
     const releaseCross = pushSpriteOverride(299, "second frame", { frame: 1 });
@@ -79,6 +107,7 @@ try {
 } finally {
     removeSpriteOverride(1017);
     SpriteLoader.loadIntoIndexedSprite = oldLoadSprite;
+    SpriteLoader.loadIntoIndexedSprites = oldLoadFrames;
     globalThis.Image = oldImage;
     globalThis.document = oldDocument;
 }

@@ -10,7 +10,7 @@ import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SkeletalSeqLoader } from "../../rs/model/skeletal/SkeletalSeqLoader";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
 import type { TextureMaterial } from "../../rs/texture/TextureMaterial";
-import { buildPalette, HSL_RGB_MAP } from "../../rs/util/ColorUtil";
+import { buildPalette, HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
 import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
 
 export type Model2DParams = {
@@ -467,15 +467,23 @@ export class Model2DRenderer {
         return { canvas: can, offsetX: fitted ? sw / 2 : dx, offsetY: fitted ? sh / 2 : dy };
     }
 
+    private texPaletteRevision = getPaletteRevision();
+
     private getTexture(id: number): { size: number; pixels: Int32Array; material?: TextureMaterial } {
         const revision = getVisualAssetRevision();
-        if (revision !== this.textureRevision) { this.texCache.clear(); this.textureRevision = revision; }
+        const paletteRevision = getPaletteRevision();
+        if (revision !== this.textureRevision || paletteRevision !== this.texPaletteRevision) {
+            this.texCache.clear();
+            this.textureRevision = revision;
+            this.texPaletteRevision = paletteRevision;
+        }
         const cached = this.texCache.get(id);
         if (cached) return cached;
         const size = 128;
         try {
-            const pixels = this.textureLoader.getPixelsArgb(id, size, true, 1.0);
-            const res = { size, pixels, material: this.textureLoader.getMaterial?.(id) } as const;
+            const material = this.textureLoader.getMaterial?.(id);
+            const pixels = this.textureLoader.getPixelsArgb(id, size, true, material?.alphaIsCoverage !== undefined ? 1.0 : getPaletteBrightness());
+            const res = { size, pixels, material } as const;
             this.texCache.set(id, res);
             return res;
         } catch {

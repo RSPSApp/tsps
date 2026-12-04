@@ -341,7 +341,13 @@ ${discardBlock}
     }
 
     let banding = max(scene.u_colorBanding, 1.0);
-    var paletteColor = round(input.v_color.rgb * banding) / banding;
+    var vertexRgb = input.v_color.rgb;
+${ext ? "" : `    if (input.v_texId == 0u && scene.u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face in screen space and reads the
+        // palette per pixel.
+        vertexRgb = hslToRgb(i32(input.v_hsl + 0.02), scene.u_brightness);
+    }`}
+    var paletteColor = round(vertexRgb * banding) / banding;
 ${slots?.palette ?? ""}
     var surface: vec3<f32>;
     // Water shading is floor-only; water textures on models (fountains,

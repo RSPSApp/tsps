@@ -56,7 +56,6 @@ import { Model } from "../rs/model/Model";
 import { ModelData } from "../rs/model/ModelData";
 import { Scene } from "../rs/scene/Scene";
 import { getUiScale } from "../ui/UiScale";
-import { ClickCrossOverlay } from "../ui/devoverlay/ClickCrossOverlay";
 import { SkyboxRenderer } from "./SkyboxRenderer";
 import { GroundItemOverlay } from "../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../ui/devoverlay/HealthBarOverlay";
@@ -204,7 +203,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
-import { RENDER_CONSTANTS, TextureFilterMode, HD_SKY_COLOR_VEC4, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
+import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
     BrowserQualityProfile,
     BrowserQualityProfileKey,
@@ -536,7 +535,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     };
     public hitsplatOverlay?: HitsplatOverlay;
     public healthBarOverlay?: HealthBarOverlay;
-    public clickCrossOverlay?: ClickCrossOverlay;
     private skyboxRenderer?: SkyboxRenderer;
 
     /** Draws the server-scripted skybox before the world. */
@@ -604,14 +602,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // Settings
     maxLevel: number = Scene.MAX_LEVELS - 1;
 
-    // Clear color + fog tint. Starts as 117HD's blue sky (#B9D6FF); updateSkyColor follows the
-    // area's environment each frame (render/environment.ts).
-    skyColor: vec4 = vec4.fromValues(
-        HD_SKY_COLOR_VEC4[0],
-        HD_SKY_COLOR_VEC4[1],
-        HD_SKY_COLOR_VEC4[2],
-        HD_SKY_COLOR_VEC4[3],
-    );
+    // Clear color + fog tint. Starts as the native black void; updateSkyColor follows the area's
+    // environment each frame while a plugin draws an atmosphere (render/environment.ts).
+    skyColor: vec4 = vec4.fromValues(0, 0, 0, 1);
     /** Set once a sky colour is picked in the dev panel; otherwise the area's environment decides. */
     skyColorOverride: boolean = false;
     fogDepth: number = 24; // Manual fog start (tiles); used only when autoFogDepth is off
@@ -1503,6 +1496,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     override invalidateAnimationCaches(): void {
         this.gfxRenderer?.clear();
         this.clearDynamicNpcAnimRuntimeState();
+    }
+
+    override invalidatePaletteCaches(): void {
+        this.chatheadFactory?.clear();
+        this.widgetsOverlay?.invalidateDefinitionCaches();
     }
 
     private cancelMapGeometryLoads(): void {

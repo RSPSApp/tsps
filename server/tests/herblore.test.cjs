@@ -823,6 +823,20 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
 });
 
+test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
+  world.diaries.add("desert:hard");
+  const made = [];
+  hooks.customEvents.set("zahur:unfinished-made", [(event) => made.push(event.amount)]);
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 3);
+  assert.deepEqual(made, [3]);
+  made.length = 0;
+  Zahur._test.makeUnfinished({ player: player([["coins", 1000]], 1), npcId: 4753 });
+  assert.deepEqual(made, [], "nothing made, nothing said");
+  hooks.customEvents.delete("zahur:unfinished-made");
+});
+
 // Amulet of chemistry (recordings 4211 and 4213, rev 238; Wiki Amulet_of_chemistry).
 const CHARGES = AmuletOfChemistry._test.CHARGES_ATTRIBUTE;
 const STOP = AmuletOfChemistry._test.STOP_ON_BREAK_ATTRIBUTE;

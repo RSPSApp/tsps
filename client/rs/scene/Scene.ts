@@ -426,7 +426,8 @@ export class Scene {
                     normalizedTileNormalX * LIGHT_DIR_X +
                     normalizedTileNormalY * LIGHT_DIR_Y +
                     normalizedTileNormalZ * LIGHT_DIR_Z;
-                const sunLight = (dot / lightIntensity + LIGHT_INTENSITY_BASE) | 0;
+                // Integer division first, then the base, as the native client: -12.02 + 96 is 84, not 83.
+                const sunLight = ((dot / lightIntensity) | 0) + LIGHT_INTENSITY_BASE;
 
                 // Now that we have the computed light contribution, take light occlusion from other objects
                 // into account. These tile light occlusions are computed dinamically based on walls, roofs
@@ -1045,15 +1046,22 @@ export class Scene {
     }
 
     light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number, nativeWorldLighting = false): void {
-        // Keep every ModelData alive until all cross-tile normal merges are complete.
-        // Lighting a tile converts ModelData to Model, which otherwise prevents later
-        // tiles from merging normals against already-lit neighbors.
+        if (nativeWorldLighting) {
+            // Native replacement geometry keeps every ModelData alive until all cross-tile
+            // normal merges are complete.
+            this.forEachLightingTile((tile, level, tileX, tileY) => {
+                this.mergeTileGeometryNormals(tile, level, tileX, tileY);
+            });
+            this.forEachLightingTile((tile) => {
+                this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, true);
+            });
+            return;
+        }
+        // The stock client merges and lights each tile in one walk, so a pair of locs
+        // is not merged twice after a multi-tile loc is lit from its first tile.
         this.forEachLightingTile((tile, level, tileX, tileY) => {
             this.mergeTileGeometryNormals(tile, level, tileX, tileY);
-        });
-
-        this.forEachLightingTile((tile) => {
-            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, nativeWorldLighting);
+            this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ, false);
         });
     }
 

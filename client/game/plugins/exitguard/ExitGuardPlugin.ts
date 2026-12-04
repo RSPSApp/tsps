@@ -55,7 +55,7 @@ export class ExitGuardPlugin extends Plugin {
         name: "Exit Guard",
         description: "Ask before the browser's back button leaves the game",
         tags: ["back", "exit", "leave", "disconnect", "navigation", "confirm", "accident"],
-        enabledByDefault: true,
+        enabledByDefault: false,
         configKey: "exitguardplugin",
     };
 

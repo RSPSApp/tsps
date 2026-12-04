@@ -1,3 +1,4 @@
+import { HEIGHT_MAP_LAYERS, TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, TILE_SURFACE_SHAPED } from "../../game/scene/TileSurface";
 import { resolveInstanceSourceTile } from "../../common/instance/InstanceTypes";
 import { BuildSteps } from "../../common/utils/BuildSteps";
 import { customMapElement } from "../../custom/sprites/CustomMapElement";
@@ -75,8 +76,24 @@ import { compactFarMap, mapTransferables } from "./FarMapData";
 import { buildHdpsTerrainShadow } from "../../game/plugins/hdps/src/HdpsTerrainShadow";
 import { buildHdpsUnderwaterMap } from "../../game/plugins/hdps/src/HdpsUnderwaterMap";
 
-function loadHeightMapTextureData(scene: Scene): Int16Array {
-    const heightMapTextureData = new Int16Array(Scene.MAX_LEVELS * scene.sizeX * scene.sizeY);
+/** Heights per level, then each tile's surface kind per level (game/scene/TileSurface.ts). */
+export function loadHeightMapTextureData(scene: Scene): Int16Array {
+    const layerSize = scene.sizeX * scene.sizeY;
+    const heightMapTextureData = new Int16Array(HEIGHT_MAP_LAYERS * layerSize);
+    for (let level = 0; level < scene.levels; level++) {
+        let surfaceIndex = (Scene.MAX_LEVELS + level) * layerSize;
+        for (let y = 0; y < scene.sizeY; y++) {
+            for (let x = 0; x < scene.sizeX; x++) {
+                const tileModel = scene.tiles[level]?.[x]?.[y]?.tileModel;
+                // Shapes 0 to 2 are the whole tile as two triangles. A tile whose ground is
+                // hidden (the invisible overlay under a rooftop tightrope) draws no faces and
+                // keeps the smooth blend.
+                heightMapTextureData[surfaceIndex++] = !tileModel || tileModel.faces.length === 0
+                    ? TILE_SURFACE_NONE
+                    : tileModel.shape <= 2 ? TILE_SURFACE_PLAIN : TILE_SURFACE_SHAPED;
+            }
+        }
+    }
 
     let dataIndex = 0;
     for (let level = 0; level < scene.levels; level++) {

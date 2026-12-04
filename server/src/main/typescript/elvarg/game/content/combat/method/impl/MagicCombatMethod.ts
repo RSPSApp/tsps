@@ -355,6 +355,7 @@ export class MagicCombatMethod extends CombatMethod {
     }
 
     public attackDistance(character: Mobile): number {
+        if (character.isNpc()) return character.getAsNpc().getCurrentDefinition()?.getAttackRange(10) ?? 10;
         return 10;
     }
 

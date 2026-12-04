@@ -409,6 +409,59 @@ function fillCharges(event) {
   recipeForTridentId(event.item?.getId?.())?.staff.fillCharges(event);
 }
 
+/**
+ * Wiki (Trident of the seas (e), Transcript:Lieve McCracken): 10 kraken tentacles, noted or not,
+ * enhance a trident of the seas or swamp, keeping its charges. ponytail: all ten at once; Lieve's
+ * tentacle storage is not kept, so her lines are the nothing-stored ones.
+ * "trident:enhanced" { player, itemId } when a trident is enhanced, `itemId` the one handed over (seas 11908, 11907, 11905; the
+ * swamp's 12900, 12899 ... come too: Leagues II's task accepts either, the later leagues' only the seas).
+ */
+const LIEVE = 7412;
+const TENTACLES = 10;
+const TOO_FEW = "Ya gotta bring me 10 tentacles before I'll enhance yer tridents for ya. Just hand 'em to me when ye've got 'em.";
+const ALREADY = "That trident's already been enhanced, ya ninny!";
+const ENHANCED_TEXT = "Lieve enhances your trident. She has no more tentacles stored for you.";
+
+function enhancements(I) {
+  return new Map([
+    [I.UNCHARGED_TRIDENT, I.UNCHARGED_TRIDENT_E_],
+    [I.TRIDENT_OF_THE_SEAS, I.TRIDENT_OF_THE_SEAS_E_],
+    [I.TRIDENT_OF_THE_SEAS_FULL_, I.TRIDENT_OF_THE_SEAS_E_],
+    [I.UNCHARGED_TOXIC_TRIDENT, I.UNCHARGED_TOXIC_TRIDENT_E_],
+    [I.TRIDENT_OF_THE_SWAMP, I.TRIDENT_OF_THE_SWAMP_E_],
+  ]);
+}
+
+function enhance(event) {
+  const { player, npcId, itemId } = event;
+  if (event.handled || npcId !== LIEVE) return;
+  const I = core.ItemIdentifiers;
+  const enhanced = enhancements(I).get(itemId);
+  const already = [...enhancements(I).values()].includes(itemId);
+  if (enhanced === undefined && !already) return;
+  event.handled = true;
+  const say = (entry) => player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(entry));
+  const line = (text) => say(new core.NpcDialogue(0, LIEVE, text));
+  if (already) return line(ALREADY);
+  const inventory = player.getInventory();
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  const loose = inventory.getAmount(I.KRAKEN_TENTACLE);
+  if (loose + inventory.getAmount(noted) < TENTACLES) return line(TOO_FEW);
+  const item = inventory.getItems()[event.slot]?.getId() === itemId
+    ? inventory.getItems()[event.slot]
+    : inventory.getItems().find((held) => held.getId() === itemId);
+  if (!item) return;
+  const fromLoose = Math.min(loose, TENTACLES);
+  if (fromLoose > 0) inventory.deleteNumber(I.KRAKEN_TENTACLE, fromLoose);
+  if (fromLoose < TENTACLES) inventory.deleteNumber(noted, TENTACLES - fromLoose);
+  const charges = getCharges(item);
+  item.setId(enhanced);
+  if (charges > 0) setCharges(item, charges);
+  inventory.refreshItems();
+  say(new core.ItemStatementDialogue(0, item.getId(), ENHANCED_TEXT));
+  api.emitCustomEvent("trident:enhanced", { player, itemId });
+}
+
 module.exports = {
   name: "Trident",
   description: "Adds the tridents of the seas and the swamp, with charging, uncharging, powered-staff casting and the swamp trident's chance to venom.",
@@ -434,6 +487,7 @@ module.exports = {
   },
   register(pluginApi) {
     initialize(pluginApi);
+    pluginApi.onItemOnNpc(enhance);
     pluginApi.onItemOnItem(chargeWithResources, { noted: false });
     for (const name of [
       "Trident of the Seas", "Trident of the Seas (full)", "Trident of the Seas (o)", "Trident of the Seas (full) (o)",

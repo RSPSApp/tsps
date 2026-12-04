@@ -10,7 +10,10 @@ const HUE_OFFSET = 0.0078125;
 const SATURATION_OFFSET = 0.0625;
 
 export function buildPalette(brightness: number, var2: number, var3: number): Int32Array {
-    const palette = new Int32Array(0xffff);
+    return fillPalette(new Int32Array(0xffff), brightness, var2, var3);
+}
+
+function fillPalette(palette: Int32Array, brightness: number, var2: number, var3: number): Int32Array {
 
     let paletteIndex = var2 * 128;
 
@@ -90,8 +93,35 @@ export function buildPalette(brightness: number, var2: number, var3: number): In
     return palette;
 }
 
-// Main color palette (brightness 0.8)
+// Main colour palette. It starts at the native default gamma (0.8) and is refilled in place by
+// setPaletteBrightness, so everything that imported it keeps reading the current colours.
 export const HSL_RGB_MAP = buildPalette(BRIGHTNESS_LOW, 0, 512);
+
+let paletteGamma = BRIGHTNESS_LOW;
+let paletteRevisionCounter = 0;
+
+/**
+ * The native client rebuilds its one palette whenever the brightness changes, and item icons,
+ * interface models and the minimap are drawn from it. Returns whether the palette changed, so the
+ * caller can drop what was drawn with the old one.
+ */
+export function setPaletteBrightness(gamma: number): boolean {
+    if (!Number.isFinite(gamma) || gamma <= 0 || gamma === paletteGamma) return false;
+    fillPalette(HSL_RGB_MAP, gamma, 0, 512);
+    paletteGamma = gamma;
+    paletteRevisionCounter++;
+    return true;
+}
+
+/** The gamma the palette was last built with; textures drawn beside it take the same one. */
+export function getPaletteBrightness(): number {
+    return paletteGamma;
+}
+
+/** Changes with every palette rebuild: part of the key of anything cached from palette colours. */
+export function getPaletteRevision(): number {
+    return paletteRevisionCounter;
+}
 
 // Minimap color palette (brightness ~0.95, appears brighter/lighter)
 export const MINIMAP_HSL_RGB_MAP = buildMinimapPalette();

@@ -6,6 +6,7 @@ import type { GLRenderer } from "./renderer";
 import { getSpriteOverride, hasSpriteOverride } from "./spriteOverrides";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
 import { getVisualAssetRevision } from "../../common/cache/VisualAssetRevision";
+import { getPaletteRevision } from "../../rs/util/ColorUtil";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { requestServerSprite } from "../../custom/sprites/ServerSprites";
@@ -207,6 +208,7 @@ const ITEM_ICON_TEXTURE_MAX = 2048;
 
 export class TextureCache {
     private readonly spriteOverrideKeys = new Map<number, string>();
+    private readonly frameOverrideKeys = new Map<string, string>();
     private readonly spriteOverrideMasks = new Map<number, { version: number; mask: SpriteMaskData }>();
     private glr: GLRenderer;
     /** Item icon texture keys, least recently drawn first. */
@@ -387,6 +389,17 @@ export class TextureCache {
         const archive = archiveId | 0;
         const frame = frameIndex | 0;
         const key = `sprf:${archive}:${frame}`;
+        const override = getSpriteOverride(archive, frame);
+        const overrideKey = override ? `${key}:override:${override.version}` : undefined;
+        const previousKey = this.frameOverrideKeys.get(key);
+        if (previousKey && previousKey !== overrideKey) {
+            this.glr.deleteTexture(previousKey);
+            this.frameOverrideKeys.delete(key);
+        }
+        if (override && overrideKey) {
+            this.frameOverrideKeys.set(key, overrideKey);
+            return this.glr.getTexture(overrideKey) ?? this.glr.createTextureFromCanvas(overrideKey, override.canvas);
+        }
         const cached = this.glr.getTexture(key);
         if (cached) return cached;
         try {
@@ -459,7 +472,7 @@ export class TextureCache {
         height: number = 32,
     ) {
         // key matches UserComparator7.getItemSprite var6 packing.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getVisualAssetRevision()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getVisualAssetRevision()}:${getPaletteRevision()}`;
         if (contentKey !== this.itemContentKey) {
             for (const key of this.itemIconKeys) this.glr.deleteTexture(key);
             this.itemIconKeys.clear();

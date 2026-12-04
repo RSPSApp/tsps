@@ -3,6 +3,7 @@ import { createHdpsSceneryDecorations, createHdpsTitleScenery } from "../plugins
 import { createHdpsTerrainAppearance } from "../plugins/hdps/src/HdpsTerrainAppearance";
 import { SampledAnimationRegistry } from "../../custom/animations/SampledAnimationRegistry";
 import { WorkerInputUpdates } from "./WorkerInputUpdates";
+import { setPaletteBrightness } from "../../rs/util/ColorUtil";
 import { BuildSteps } from "../../common/utils/BuildSteps";
 import JSZip from "jszip";
 import type { SdMapData } from "../../render/loader/SdMapData";
@@ -360,6 +361,10 @@ const worker = {
     }): void {
         setMapSquareCacheLimit(policy.mapSquareCacheLimit);
         setSceneChunkCacheLimits(policy.sceneChunkMaxSquares, policy.sceneChunkMaxBytes);
+    },
+    /** This worker's palette: minimap and world map tiles are drawn from it. */
+    setPaletteBrightness(gamma: number): void {
+        setPaletteBrightness(gamma);
     },
     cancelLoad(id: number): void { mapBuilds.get(id)?.abort(); },
     addCacheChunk(index: number, chunk: ArrayBuffer): void {

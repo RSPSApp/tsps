@@ -36,6 +36,9 @@ layout(location = 4) in uint a_nativeNormal;
 layout(location = 5) in uint a_nativeAmbientFlags;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 out vec2 v_worldUv;
 out vec3 v_worldPos;
@@ -171,5 +174,6 @@ void main() {
     applyPriorityDepthBias(viewPos, vertex.priority);
 
     gl_Position = u_projectionMatrix * viewPos;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(projInfo.plane);
 }

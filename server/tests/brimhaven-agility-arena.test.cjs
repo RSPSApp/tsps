@@ -23,11 +23,13 @@ const {
 } = plugin._test;
 
 const collectionAwards = [];
+const streakEvents = [];
 let voucherBoost = 1;
 init({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
+    if (event === "brimhaven-agility-arena:streak") streakEvents.push(award);
     if (event === "minigame:points" && award.minigame === "brimhaven-vouchers") award.points *= voucherBoost;
   },
 });
@@ -614,4 +616,26 @@ test("a missed pressure pad knocks the player back off it", () => {
   stepTrap(p, trapSpanAt(2800, 9557), { x: 2801, y: 9557 });
   settle();
   assert.deepEqual([p.x, p.y, p.hits.length, p.xp], [2801, 9557, 1, 0]);
+});
+
+test("30 tags in a row tell Leagues 30 tickets, and one missed pillar starts the count over", () => {
+  advanceCycle();
+  const runner = player({ agility: 50 });
+  streakEvents.length = 0;
+  setActive(tileOfId(3608));
+  for (let i = 0; i < 30; i++) {
+    tagActive(runner);
+    advanceCycle();
+    setActive(tileOfId(3608));
+  }
+  const mine = streakEvents.filter((event) => event.player === runner).map((event) => event.tickets);
+  assert.equal(mine.length, 30);
+  assert.equal(mine.at(-1), 30, "the 30th clean tag reports a streak of 30 (the task's threshold)");
+  assert.deepEqual(mine.slice(0, 3), [1, 2, 3]);
+
+  // A cycle that ends with no tag, then tags again: the run starts over at 1, not 31.
+  advanceCycle();
+  setActive(tileOfId(3608));
+  tagActive(runner);
+  assert.equal(streakEvents.filter((event) => event.player === runner).at(-1).tickets, 1);
 });

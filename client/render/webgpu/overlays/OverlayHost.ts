@@ -183,17 +183,6 @@ export class OverlayHost {
     lastInteractionMenuOptionCount = 0;
     hoverTileX = -1;
     hoverTileY = -1;
-    clickCrossOverlay?: {
-        spawn(
-            tileX: number,
-            tileY: number,
-            screenX: number,
-            screenY: number,
-            basePlane: number,
-            atTime?: number,
-            variant?: "yellow" | "red",
-        ): void;
-    };
     interactHighlightHoverTarget?: InteractHighlightTarget;
     interactHighlightActiveTarget?: InteractHighlightTarget;
     interactHighlightActiveFromInteraction = false;

@@ -4487,3 +4487,28 @@ test("Trailblazer Reloaded siblings of Demonic Pacts deeds: Sepulchre 8:00, Farm
   assert.deepEqual(triggers["kill-three-chickens-in-6-seconds"].window, { count: 3, ticks: 10 });
 });
 
+test("Trailblazer Reloaded: Inferior Demonbane kills a demon, but an Imp does not count (Wiki)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const spell = core.CombatSpells.INFERIOR_DEMONBANE;
+  killWith(f, "Imp", { spell });
+  assert.ok(!done(f, "inferior-demonbane-demon-kill"), "imps are excluded");
+  killWith(f, "Lesser demon", { spell });
+  assert.ok(done(f, "inferior-demonbane-demon-kill"), f.messages.join(" | "));
+});
+
+test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard set, worn for real", async (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.DEFENCE, core.Skill.RANGED]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Gilded d'hide body", "Gilded d'hide chaps"]);
+  assert.ok(!done(f, "equip-a-full-gilded-set"), "no vambraces yet");
+  await wearAll(f, ["Gilded d'hide vambraces"]);
+  assert.ok(done(f, "equip-a-full-gilded-set"), f.messages.join(" | "));
+  await wearAll(f, ["Blue wizard hat (t)", "Black wizard robe (t)", "Blue skirt (t)"]);
+  assert.ok(!done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), "two colours are no one set");
+  await wearAll(f, ["Blue wizard robe (t)"]);
+  assert.ok(done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), f.messages.join(" | "));
+});
+

@@ -4465,3 +4465,13 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Trailblazer Reloaded: casting Resurrect Crops (not Cure Plant) completes its task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 4);
+  PM.emitCustomEvent("farming:spell-cast", { player: f.player, spell: "cure plant" });
+  assert.ok(!done(f, "cast-resurrect-crops"));
+  PM.emitCustomEvent("farming:spell-cast", { player: f.player, spell: "resurrect crops" });
+  assert.ok(done(f, "cast-resurrect-crops"));
+});
+

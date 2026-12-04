@@ -2414,6 +2414,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
 - **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
+- **Farming spells** (overlay, type 4): `farming:spell-cast` { player, spell } from Spells.Farming once a Farming spell is paid and cast ("Cast Resurrect Crops"); those spells are not in CombatSpells/EffectSpells, so the `cast` kind can't name them.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

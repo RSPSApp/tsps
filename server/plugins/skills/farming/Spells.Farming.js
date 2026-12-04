@@ -64,6 +64,8 @@ function farmingSpell(event, patch) {
     }
     if (key === "resurrect crops" && (state.status !== "dead" || state.resurrected || ["REDWOOD", "HESPORI"].includes(patch.type))) { player.sendMessage("You cannot resurrect this crop."); return; }
     if (!new FarmingSpell(key, event.spellId).cast(player)) return;
+    // `farming:spell-cast` { player, spell }: a Farming spell paid for and cast (the league's "Cast Resurrect Crops").
+    core.PluginManager.emitCustomEvent("farming:spell-cast", { player, spell: key });
     if (key === "cure plant") {
         if (Patches.cure(player, patch, false)) Patches.award(player, 91.5, patch);
     }

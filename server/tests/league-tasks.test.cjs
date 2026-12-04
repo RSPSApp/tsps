@@ -646,6 +646,8 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
     assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
     assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
   }
+  assert.deepEqual(overlay["4"]["have-zahur-make-1-000-unfinished-potions"], { kind: "deed", event: "zahur:unfinished-made", sum: "amount", count: 1000 });
+  assert.deepEqual(overlay["4"]["cast-full-sinister-offering"], { kind: "deed", event: "arceuus:offering-cast", where: { spell: "sinister" }, atLeast: { offered: 3 }, count: 1 });
   // Rsprox: Beginner log rec 1862 t8068; the Frozen Door and the Hard Mode raid have no award line (Wiki).
   assert.deepEqual(overlay["4"]["buy-something-from-trader-crewmembers"], { kind: "deed", event: "shop:purchase", where: { shopName: "Trader Stan's Trading Post" }, count: 1 }, "rsprox rec 75 t13942");
   assert.deepEqual(overlay["4"]["visit-death-s-domain"], { kind: "deed", event: "deaths-office:entered", count: 1 }, "rsprox rec 1718 t581");

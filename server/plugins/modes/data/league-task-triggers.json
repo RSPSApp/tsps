@@ -545,6 +545,8 @@
     "enter-draynor-manor": {"kind": "deed", "event": "draynor-manor:front-door", "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
     "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "have-zahur-make-1-000-unfinished-potions": {"kind": "deed", "event": "zahur:unfinished-made", "sum": "amount", "count": 1000},
+    "cast-full-sinister-offering": {"kind": "deed", "event": "arceuus:offering-cast", "where": {"spell": "sinister"}, "atLeast": {"offered": 3}, "count": 1},
     "the-frozen-door": {"kind": "quest", "name": "The Frozen Door"},
     "defeat-the-theatre-of-blood-hardmode": {"kind": "tob", "modes": ["hard"], "count": 1},
     "defeat-the-theatre-of-blood-hardmode-50-times": {"kind": "tob", "modes": ["hard"], "count": 50},

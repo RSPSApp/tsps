@@ -177,6 +177,98 @@ test("hunt ranges load per NPC from npc-combat-defs.json, defaulting to 3", () =
   assert.equal(range(core.NpcIdentifiers.DAGANNOTH_16), 3, "one recorded sample is not enough to set one");
 });
 
+// A range set for an NPC is its hunt range, however far it can cast or shoot (docs/npc-hunt-range.md).
+// Before, a magic NPC hunted at its 10-tile casting distance and a ranged one at 6.
+test("an NPC with its own hunt range does not hunt as far as it can attack", (t) => {
+  const definition = new core.NpcDefinition();
+  assert.equal(definition.getHuntRangeFor(1), 3, "no entry, melee: the default");
+  assert.equal(definition.getHuntRangeFor(10), 10, "no entry, magic: still as far as it can cast");
+  definition.setHuntRange(3);
+  assert.equal(definition.getHuntRangeFor(10), 3, "an entry equal to the default still counts");
+  definition.setHuntRange(2);
+  assert.equal(definition.getHuntRangeFor(10), 2, "and one below it");
+  definition.setHuntRange(8);
+  assert.equal(definition.getHuntRangeFor(6), 8, "and may be further than the attack reaches");
+
+  const range = (id) => core.NpcDefinition.forId(id).getHuntRange();
+  for (const id of [512, 5086, 5087]) assert.equal(range(id), 3, `level 7 dark wizard ${id}`);
+  for (const id of [510, 5088, 5089]) assert.equal(range(id), 5, `level 20 dark wizard ${id}`);
+  assert.equal(range(5938), 4, "Wallasalki");
+  assert.equal(range(2259), 4, "level 88 dagannoth");
+  for (const id of [2, 3, 4, 5, 6, 7]) assert.equal(range(id), 2, `aberrant spectre ${id}`);
+  for (const id of [13787, 13788]) assert.equal(range(id), 5, `Frost Nagua ${id}`);
+  assert.equal(range(796), 7, "locust rider: further than its six-tile shot");
+});
+
+test("a level 7 dark wizard takes a player three tiles away, not four", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const wizard = scene(t, {
+    npcId: 5086,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 4, 0),
+  });
+  assert.equal(core.CombatFactory.getMethod(wizard.npc).attackDistance(wizard.npc), 10, "it casts from ten tiles");
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), null, "four tiles is beyond its hunt range");
+  wizard.player.setLocation(new core.Location(x + 3, y - 3, 0));
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player, "three tiles (Chebyshev) is inside it");
+});
+
+test("a magic NPC without its own hunt range still hunts as far as it can cast", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const UNMEASURED = 2058; // Dark wizard (level 11): no huntRange entry
+  assert.equal(core.NpcDefinition.forId(UNMEASURED).getHuntRangeFor(10), 10);
+  const wizard = scene(t, {
+    npcId: UNMEASURED,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 10, 0),
+  });
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player);
+});
+
+// Thrower trolls throw from up to eight tiles on the tick they turn (docs/npc-hunt-range.md): the
+// hunt range and the attack range are both 8, so a troll never holds a player it cannot hit.
+test("a thrower troll takes and can hit a player eight tiles away, not nine", (t) => {
+  const THROWER = core.NpcIdentifiers.THROWER_TROLL_6;
+  const definition = core.NpcDefinition.forId(THROWER);
+  for (const id of [4135, 4136, 4137, 4138, 4139]) {
+    assert.equal(core.NpcDefinition.forId(id).getHuntRange(), 8, `thrower ${id} hunt range`);
+    assert.equal(core.NpcDefinition.forId(id).getAttackRange(6), 8, `thrower ${id} attack range`);
+  }
+  assert.equal(definition.getHuntRangeFor(8), 8);
+
+  const x = FIELD.x, y = FIELD.y;
+  const troll = scene(t, {
+    npcId: THROWER,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x - 9, y, 0),
+  });
+  const method = core.CombatFactory.getMethod(troll.npc);
+  assert.equal(method.attackDistance(troll.npc), 8);
+  assert.equal(core.CombatRange.attackDistance(troll.npc, method, troll.player), 8);
+  NpcAggression.runAggression(troll.player, [troll.npc]);
+  assert.equal(troll.npc.getCombat().getTarget(), null, "nine tiles is beyond its hunt range");
+
+  troll.player.setLocation(new core.Location(x - 8, y + 4, 0));
+  NpcAggression.runAggression(troll.player, [troll.npc]);
+  assert.equal(troll.npc.getCombat().getTarget(), troll.player, "eight tiles (Chebyshev) is inside it");
+  assert.equal(core.CombatRange.canReach(troll.npc, method, troll.player), true, "and it can throw from there");
+});
+
+test("an NPC without an attack range keeps its combat method's reach", (t) => {
+  const definition = new core.NpcDefinition();
+  assert.equal(definition.getAttackRange(6), 6);
+  assert.equal(definition.getAttackRange(10), 10);
+  definition.setAttackRange(8);
+  assert.equal(definition.getAttackRange(6), 8);
+  const wizard = scene(t, { npcId: 5086 });
+  assert.equal(core.CombatFactory.getMethod(wizard.npc).attackDistance(wizard.npc), 10, "dark wizard: magic, no entry");
+  const horror = scene(t, { npcId: core.NpcIdentifiers.JUNGLE_HORROR_3 });
+  assert.equal(core.CombatFactory.getMethod(horror.npc).attackDistance(horror.npc), 1, "melee is untouched");
+});
+
 test("a jungle horror hunts a player five tiles away but not six", (t) => {
   const x = FIELD.x, y = FIELD.y;
   const horror = scene(t, {

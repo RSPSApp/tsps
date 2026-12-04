@@ -77,6 +77,14 @@ export const PerformanceConfig = ConfigGroup("performance", {
         step: 1,
         default: -1,
     }),
+    displayFps: ConfigItem({
+        name: "Display FPS",
+        description:
+            "Shows the frame rate at the top right of the game. The ::displayfps command switches " +
+            "this as well.",
+        position: 5,
+        default: false,
+    }),
 });
 
 export type PerformanceConfigValues = {
@@ -84,4 +92,5 @@ export type PerformanceConfigValues = {
     sceneResolution: number;
     drawDistance: number;
     fpsLimit: number;
+    displayFps: boolean;
 };

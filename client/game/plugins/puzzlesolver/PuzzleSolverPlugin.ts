@@ -44,7 +44,7 @@ export class PuzzleSolverPlugin extends Plugin implements ClientPlugin {
         name: "Puzzle Solver",
         description: "Show you where to click to solve puzzle boxes",
         tags: ["clues", "scrolls", "overlay"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "puzzlesolverplugin",
     };
 

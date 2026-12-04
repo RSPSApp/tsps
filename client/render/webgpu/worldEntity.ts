@@ -155,7 +155,7 @@ export async function loadWorldEntityScene(
         maxLevel: Scene.MAX_LEVELS - 1,
         // As for every WebGPU map, NPCs are drawn from the live ECS, not baked.
         loadNpcs: false,
-        smoothTerrain: true,
+        smoothTerrain: false,
         ...renderer.osrsClient.clientPlugins.objectSettings(),
         minimizeDrawCalls: true,
         instance: { templateChunks, regionX, regionY },

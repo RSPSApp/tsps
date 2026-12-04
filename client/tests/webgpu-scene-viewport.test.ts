@@ -148,6 +148,12 @@ WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(66, 68)), [16, -7], "WebGPU anchors the ring at the ground");
 assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4],
     "weather wind has its own aligned uniform slot");
+assert.equal(renderer.world.sceneData[68], 0, "wind does not enable smooth banding");
+scenePlugins.gpuSettings = () => ({ smoothBanding: true });
+WebGPURenderer.prototype.writeSceneUniforms.call(renderer, 1);
+assert.equal(renderer.world.sceneData[68], 1, "the smooth banding flag has its own scalar slot");
+assert.deepEqual(Array.from(renderer.world.sceneData.slice(SCENE_WEATHER_WIND_OFFSET)), [1, 2, 3, 4]);
+delete scenePlugins.gpuSettings;
 render();
 assert.equal(renderer.frameScenery.distance, 154, "scenery stays visible beyond the fog ring");
 scenePlugins.scenerySettings = () => ({ drawDistance: 154, detailDistance: 40, fog: { mode: "off" }, fogHeight: 16 });

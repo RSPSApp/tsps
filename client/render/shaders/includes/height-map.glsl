@@ -42,16 +42,73 @@ float getHeightInterp(vec2 pos, uint plane) {
     return max(h0, h1);
 }
 
-// Actors follow the native bilinear floor rather than the higher terrain diagonal.
+// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+int getTileSurface(int x, int z, uint plane) {
+    return texelFetch(u_heightMap, ivec3(u_sceneBorderSize + x, u_sceneBorderSize + z, plane + 4u), 0).r;
+}
+
+// The ground of one tile at `offset` (0-1 across it), from its corners (SW, SE, NW, NE), as the
+// native getTileHeight: on a plain tile the two triangles it is drawn with (split south-east to
+// north-west), otherwise the smooth blend of its four corners.
+float actorTileHeight(vec4 h, int surface, vec2 offset) {
+    if (surface == 1) {
+        return offset.x + offset.y <= 1.0
+            ? h.x + (h.y - h.x) * offset.x + (h.z - h.x) * offset.y
+            : h.w + (h.z - h.w) * (1.0 - offset.x) + (h.y - h.w) * (1.0 - offset.y);
+    }
+    return mix(mix(h.x, h.y, offset.x), mix(h.z, h.w, offset.x), offset.y);
+}
+
+vec4 getTileCornerHeights(ivec2 tile, uint plane) {
+    return vec4(
+        float(getTileHeight(tile.x, tile.y, plane)),
+        float(getTileHeight(tile.x + 1, tile.y, plane)),
+        float(getTileHeight(tile.x, tile.y + 1, plane)),
+        float(getTileHeight(tile.x + 1, tile.y + 1, plane)));
+}
+
+// The ground under one point, for an actor.
 float getActorHeightInterp(vec2 pos, uint plane) {
     vec2 tilePos = pos / float(tileSize);
     ivec2 tile = ivec2(floor(tilePos));
-    vec2 offset = fract(tilePos);
-    float row0 = mix(float(getTileHeight(tile.x, tile.y, plane)),
-        float(getTileHeight(tile.x + 1, tile.y, plane)), offset.x);
-    float row1 = mix(float(getTileHeight(tile.x, tile.y + 1, plane)),
-        float(getTileHeight(tile.x + 1, tile.y + 1, plane)), offset.x);
-    return mix(row0, row1, offset.y);
+    return actorTileHeight(getTileCornerHeights(tile, plane), getTileSurface(tile.x, tile.y, plane), fract(tilePos));
+}
+
+// Where an actor stands, as the native getMinTileHeightInRadius: on the highest ground under
+// its footprint. That is its centre, the four points `halfSize` units out on each diagonal, and
+// every tile corner inside that square. On a slope it stands on the high side, clear of the
+// ground under its centre. `halfSize` 0 is the ground under the centre alone.
+float getActorFootprintHeight(vec2 pos, uint plane, float halfSize) {
+    if (halfSize < 0.5) {
+        return getActorHeightInterp(pos, plane);
+    }
+    vec2 low = (pos - halfSize) / float(tileSize);
+    vec2 high = (pos + halfSize) / float(tileSize);
+    ivec2 lowTile = ivec2(floor(low));
+    ivec2 highTile = ivec2(floor(high));
+    if (lowTile == highTile) {
+        // The whole footprint is on one tile: its corners serve all five points.
+        vec4 h = getTileCornerHeights(lowTile, plane);
+        int surface = getTileSurface(lowTile.x, lowTile.y, plane);
+        vec2 a = fract(low);
+        vec2 b = fract(high);
+        float height = actorTileHeight(h, surface, fract(pos / float(tileSize)));
+        height = max(height, actorTileHeight(h, surface, a));
+        height = max(height, actorTileHeight(h, surface, vec2(a.x, b.y)));
+        height = max(height, actorTileHeight(h, surface, vec2(b.x, a.y)));
+        return max(height, actorTileHeight(h, surface, b));
+    }
+    float height = getActorHeightInterp(pos, plane);
+    height = max(height, getActorHeightInterp(pos + vec2(-halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2(-halfSize, halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2(halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2(halfSize, halfSize), plane));
+    for (int x = lowTile.x + 1; x <= highTile.x; x++) {
+        for (int z = lowTile.y + 1; z <= highTile.y; z++) {
+            height = max(height, float(getTileHeight(x, z, plane)));
+        }
+    }
+    return height;
 }
 
 // The floor's y (local units, y down) under a local x/z, moved by the ground offset an actor

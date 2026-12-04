@@ -20,5 +20,8 @@ uniform SceneUniforms {
     float u_isNewTextureAnim;
     float u_fogHeight;
     float u_fogBaseHeight;
+    // 0 = look the palette up per pixel from the interpolated HSL, as the native client and
+    // RuneLite's GPU plugin; 1 = interpolate the vertices' RGB ("Smooth banding", and 117 HD).
+    float u_smoothBanding;
     vec4 u_weatherWind; // horizontal force, travel, gust
 };

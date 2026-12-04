@@ -170,6 +170,8 @@ function enter(player, arrival) {
   if (session.death) player.setPositionToFace(session.death.getLocation());
   player.setAttribute(INSIDE_ATTRIBUTE, true);
   player.getPacketSender().sendSong(REST_IN_PEACE);
+  // Leagues' "Visit Death's Domain" (rsprox 1718, tick 581): the player is in the office.
+  Common.api().emitCustomEvent("deaths-office:entered", { player });
   return session;
 }
 

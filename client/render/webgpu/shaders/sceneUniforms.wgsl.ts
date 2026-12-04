@@ -15,6 +15,9 @@ struct SceneUniforms {
     u_isNewTextureAnim: f32,
     u_fogHeight: f32,
     u_fogBaseHeight: f32,
+    // 0 = per-pixel palette lookup from the interpolated HSL (native, RuneLite GPU);
+    // 1 = interpolate the vertices' RGB ("Smooth banding", and 117 HD).
+    u_smoothBanding: f32,
     u_weatherWind: vec4<f32>, // horizontal force, travel, gust
 };
 

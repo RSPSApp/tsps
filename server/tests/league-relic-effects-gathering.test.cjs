@@ -169,6 +169,16 @@ test("the skills' lookups: a bar only for a recipe's main ore, shafts only for a
   assert.equal(shafts(I.TEAK_LOGS).itemId, null, "a teak log makes a stock, not shafts");
 });
 
+test("Trailblazer 2020's Endless Harvest doubles and banks fishing, woodcutting and mining too", () => {
+  const who = cases(ENDLESS_HARVEST, 2);
+  assert.equal(gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35).stored, 1, "the inventory gets nothing");
+  assert.equal(banked(who.relic, I.IRON_ORE), 2);
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
+  assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).stored, 1);
+  assert.deepEqual([banked(who.relic, I.LOGS), banked(who.relic, I.RAW_SHRIMPS)], [2, 2]);
+  assert.equal(gather(who.without, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "no relic, no doubling");
+});
+
 test("Endless Harvest: twice the ore, log or fish, banked, with the second resource's XP", () => {
   const who = cases(ENDLESS_HARVEST);
   const before = xp(who.relic, Skill.MINING);

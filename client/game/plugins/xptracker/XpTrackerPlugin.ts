@@ -76,7 +76,7 @@ export class XpTrackerPlugin extends Plugin {
         name: "XP Tracker",
         description: "Enable the XP Tracker panel",
         tags: ["experience", "levels", "panel"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "xptrackerplugin",
     };
 

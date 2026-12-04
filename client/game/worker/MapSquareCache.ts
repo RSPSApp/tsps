@@ -14,11 +14,13 @@ import { BaseTypeLoader } from "../../rs/config/TypeLoader";
  *    (Edgeville's poll booth and loot chest, issue #4240).
  * 25: 117 HD texture slots, projected UVs, face routing, wind and terrain gap metadata.
  * 29: shared 117 HD ground metadata and repaired shoreline geometry.
+ * 30: the height map carries each tile's surface kind, which actors are grounded by.
  * 31: optional Real Weather ground coverage and foliage wind with compact stock and HD geometry.
  * 32: Real Weather roof, overhang and wall coverage masks, and NPC snow contact.
  * 33: combine the shared HD ground and shoreline layout with Real Weather coverage and wind.
+ * 34: combine native actor tile surface metadata with Real Weather coverage and wind.
  */
-export const CACHE_FORMAT = 33;
+export const CACHE_FORMAT = 34;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

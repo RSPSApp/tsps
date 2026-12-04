@@ -1099,3 +1099,8 @@ test('Inferno NPCs block and die with their own animations, not ones guessed fro
   assert.deepEqual(anims(Npcs.JAL_XIL_2), [7607, 7606], 'Jal-Xil does not die with its melee swing (7604)');
   assert.deepEqual(anims(Npcs.JAL_NIB), [7575, 7576]);
 });
+
+test('the League-only small Jal-ImKot uses the Inferno melee combat method', () => {
+  assert.equal(world.providers.get(Npcs.JAL_IMKOT_3), world.providers.get(Npcs.JAL_IMKOT));
+  assert.equal(typeof world.providers.get(Npcs.JAL_IMKOT_3), 'function');
+});

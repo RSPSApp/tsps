@@ -210,6 +210,11 @@
     background: currentColor;
 }
 
+/* The custom panel displays live status and conditional setting hints inline. */
+.rw-panel .rl-config-description {
+    display: block;
+}
+
 .rl-sidebar-panel .rw-status {
     margin: 0;
 }

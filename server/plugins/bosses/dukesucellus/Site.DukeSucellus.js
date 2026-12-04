@@ -1,5 +1,6 @@
 "use strict";
 const Common = require("./Common.DukeSucellus");
+const Model = require("./Model.DukeSucellus");
 const Preparation = require("./Preparation.DukeSucellus");
 const { Fight } = require("./Fight.DukeSucellus");
 const Records = require("./Records.DukeSucellus");
@@ -25,8 +26,13 @@ function areaClass() {
     }
     process(mobile) {
       const session = this.session;
-      if (session && !session.ended && mobile === session.player && !mobile.isNeedsPlacement() && mobile.getRunningDirection() !== Common.core.Direction.NONE)
-        session.ranSinceKill = true;
+      if (!session || session.ended || mobile !== session.player) return;
+      const run = mobile.getRunningDirection();
+      const ran = !mobile.isNeedsPlacement() && run !== Common.core.Direction.NONE;
+      if (ran) session.ranSinceKill = true;
+      // The run step's middle tile, for the awakened bile; the direction is reset before the session ticks.
+      const at = mobile.getLocation();
+      session.runVia = ran ? new Common.core.Location(at.getX() - run.getX(), at.getY() - run.getY(), at.getZ()) : null;
     }
     canAttack(attacker, target) {
       const session = this.session;
@@ -51,8 +57,10 @@ function areaClass() {
   return AreaClass;
 }
 class Session {
-  constructor(player) {
+  constructor(player, awakened = false) {
     this.player = player;
+    this.awakened = awakened;
+    this.stats = Model.statsFor(awakened);
     this.area = new (areaClass())();
     this.area.session = this;
     this.ended = false;
@@ -116,6 +124,11 @@ class Session {
   reset(respawn = false) {
     if (this.ended)
       return;
+    // An orb buys one awakened kill: he falls asleep again as himself.
+    if (respawn && this.awakened) {
+      this.awakened = false;
+      this.stats = Model.statsFor(false);
+    }
     this.fight?.stop();
     if (this.boss) {
       this.area.detach(this.boss);
@@ -135,8 +148,8 @@ class Session {
     this.boss.setFlag("combat:no-regen");
     this.boss.setScriptedMovement(true);
     this.boss.setNpcTransformationId(Common.data.npcs.asleep);
-    this.boss.setMaxHitpoints(Common.data.normal.meter);
-    this.boss.setHitpoints(Common.data.normal.meter);
+    this.boss.setMaxHitpoints(this.stats.meter);
+    this.boss.setHitpoints(this.stats.meter);
     this.area.add(this.boss);
     this.meter = 0;
     this.wakeAt = null;
@@ -153,7 +166,7 @@ class Session {
       this.player.getPacketSender().sendSong(Common.data.music.asylum);
     }
     // The health HUD shows the sleeping Duke's poison meter from his spawn (varp 1683 = 12167).
-    Common.api.emitCustomEvent("boss-hud:show", { player: this.player, npcId: Common.data.npcs.asleep, current: this.meter, maximum: Common.data.normal.meter });
+    Common.api.emitCustomEvent("boss-hud:show", { player: this.player, npcId: Common.data.npcs.asleep, current: this.meter, maximum: this.stats.meter });
   }
   process() {
     if (this.ended)
@@ -195,14 +208,14 @@ class Session {
       this.area.destroy();
   }
 }
-function enter(player) {
+function enter(player, awakened = false) {
   if (Common.sessionOf(player))
     return false;
   const request = { player, key: Common.data.quest, complete: false };
   Common.api.emitCustomEvent("quest:is-complete", request);
   if (!request.complete)
     return false;
-  const session = new Session(player);
+  const session = new Session(player, awakened);
   Common.sessions.set(player, session);
   try {
     player.getMovementQueue().reset();
@@ -277,7 +290,27 @@ function gate(event) {
     return leave(player);
   }
   const location = event.location ?? event.object?.getLocation();
-  return id === site.entry && atTile(location, site.gate) && enter(player);
+  if (id !== site.entry || !atTile(location, site.gate))
+    return false;
+  const orb = Common.data.items.awakenerOrb;
+  if (!player.getInventory().contains(orb))
+    return enter(player);
+  const request = { player, key: Common.data.quest, complete: false };
+  Common.api.emitCustomEvent("quest:is-complete", request);
+  if (!request.complete)
+    return false;
+  // Wiki (Awakener's orb): asked on entering the asylum. Wording as Vardorvis's.
+  Common.api.sendMultiChatboxPrompt(player, "Consume the awakener's orb to awaken Duke Sucellus?", "Yes.", () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (Common.sessionOf(player) || !player.getInventory().contains(orb))
+      return;
+    if (enter(player, true))
+      player.getInventory().delete(orb, 1);
+  }, "No.", () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    enter(player);
+  });
+  return true;
 }
 function preparationObject(event) {
   return Preparation.object(event);
@@ -296,6 +329,7 @@ function disconnect({ player }) {
   Common.sessionOf(player)?.end();
 }
 function login({ player }) {
+  player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
   if (!player.getAttribute(Common.INSIDE) || Common.sessionOf(player))
     return;
   player.setAttribute(Common.INSIDE, false);
@@ -322,7 +356,9 @@ function best(request) {
 function attach(api) {
   api.persistAttribute(Common.INSIDE, false);
   api.persistAttribute(Common.KILLS, 0);
+  api.persistAttribute(Common.AWAKENED_KILLS, 0);
   api.persistAttribute(Common.BEST, 0);
+  api.persistAttribute(Common.AWAKENED_BEST, 0);
   api.onObjectInteraction(postquestDoor);
   api.onObjectInteraction("Gate", { Open: gate, Escape: gate, "Quick-escape": gate, Leave: gate });
   api.onObjectInteraction("Arder mushrooms", { Pick: preparationObject });

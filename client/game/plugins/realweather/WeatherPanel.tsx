@@ -1,4 +1,3 @@
-import { runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { useEffect, useId, useReducer, useState, type ReactNode } from "react";
 import type { RealWeatherPlugin } from "./RealWeatherPlugin";
 import { regionAllowsWeather } from "./WeatherClimate";
@@ -226,7 +225,7 @@ export function WeatherPanel({ plugin }: { plugin: RealWeatherPlugin }) {
     const [, refresh] = useReducer((version: number) => version + 1, 0);
     useEffect(() => plugin.subscribePanel(refresh), [plugin]);
     const state = plugin.getPanelState();
-    const { enabled, frame, renderer, options } = state;
+    const { frame, renderer, options } = state;
     const selectedFits = fitsClimate(options.previewWeather, state);
     const followsForecast = options.previewWeather === "Automatic" || !selectedFits;
     const kind = followsForecast ? frame?.kind ?? "Automatic" : options.previewWeather;
@@ -246,14 +245,6 @@ export function WeatherPanel({ plugin }: { plugin: RealWeatherPlugin }) {
     const night = frame ? frame.night > 0.55 : options.previewTime === "Night" || options.previewTime === "Pre-dawn";
 
     return <div className="rl-config-panel rw-panel">
-        <div className="rl-sidebar-plugin-toggle">
-            <span>Enable Real Weather</span>
-            <button type="button" role="switch" aria-checked={enabled} aria-label="Enable Real Weather"
-                className={enabled ? "rl-switch on" : "rl-switch"} onClick={() => void plugin.toggleWeather(!enabled)}>
-                <img src={runeliteImage("switcher_on.png")} alt="" width={25} height={15} />
-            </button>
-        </div>
-
         <section className="rw-sky" aria-label={followsForecast ? "Current conditions" : "Selected weather"}
             data-tone={climateTone(kind)} data-night={night}>
             <h2>{condition}</h2>

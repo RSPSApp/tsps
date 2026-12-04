@@ -15135,6 +15135,9 @@ function questScene(name) {
 test('manor front doors close after entry and the back door crosses both ways', () => {
   const { api, handlers, player, tile, messages } = questScene('ErnestTheChicken');
   const { ObjectIdentifiers: O, GameObject } = api.core;
+  const front = [];
+  const emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => (name === 'draynor-manor:front-door' ? front.push(payload) : emit?.call(api, name, payload));
   const open = (id, x, y, face, from) => {
     player.moveTo(from);
     const object = new GameObject(id, tile(x, y), 0, face);
@@ -15150,13 +15153,17 @@ test('manor front doors close after entry and the back door crosses both ways', 
     return [player.getLocation().getX(), player.getLocation().getY()];
   };
   for (const [id, x] of [[O.LARGE_DOOR_5, 3108], [O.LARGE_DOOR_6, 3109]]) {
+    const before = front.length;
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3353)), [x, 3354]);
     assert.match(messages.at(-1), /slam shut/);
+    assert.equal(front.length, before + 1, "a league's Enter Draynor Manor: the front door crossed from the south");
     assert.deepEqual(open(id, x, 3353, 1, tile(x, 3354)), [x, 3354]);
     assert.match(messages.at(-1), /another way out/);
+    assert.equal(front.length, before + 1, "the doors that will not open award nothing");
   }
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3360)), [3123, 3362]);
   assert.deepEqual(open(O.DOOR_15, 3123, 3361, 3, tile(3123, 3361)), [3123, 3360]);
+  assert.equal(front.length, 2, "the back door is not the front door");
 });
 
 test('fortress sturdy doors and secret walls can be crossed and recrossed from their own tile', (t) => {

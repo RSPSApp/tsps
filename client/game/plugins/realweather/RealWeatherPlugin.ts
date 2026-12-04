@@ -138,10 +138,6 @@ export class RealWeatherPlugin extends Plugin {
         };
     }
 
-    async toggleWeather(enabled: boolean): Promise<void> {
-        await this.pluginManager.setPluginEnabled(this, enabled);
-    }
-
     setWeatherSetting<K extends WeatherSetting>(key: K, value: WeatherOptions[K]): void {
         this.configManager.setConfigValue(WeatherConfig, key, value);
     }

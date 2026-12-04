@@ -1066,7 +1066,8 @@ export class NpcEcs {
                 this.advanceSequence(id);
             }
             // Every NPC, also one with no server id: a stale start would be glided from forever.
-            for (let id = 1; id < this.nextId; id++) {
+            // Ids come from the free list as well as the counter, so walk every slot.
+            for (let id = 1; id < this.capacity; id++) {
                 if (this.active[id] !== 1) continue;
                 this.glideFromX[id] = this.cycleEndX[id];
                 this.glideFromY[id] = this.cycleEndY[id];

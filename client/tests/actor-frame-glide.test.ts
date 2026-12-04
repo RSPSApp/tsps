@@ -140,6 +140,25 @@ function standingPlayer(): { ecs: PlayerEcs; i: number } {
     ecs.setRenderFraction(1);
 }
 
+// --- After the ECS is reset (every login) ids come from the free list, not the counter. The
+// previous position must still be refreshed each cycle: left at the spawn tile, a wandering
+// NPC was pulled toward it between cycles and stuttered.
+{
+    const ecs = new NpcEcs();
+    ecs.reset();
+    const npc = ecs.createNpc(50, 53, 1, 1, 320, 320, 0, 0, 2, 2, 32);
+    ecs.setServerMapping(npc, 9);
+    ecs.enqueueStep(npc, 448, 320, 4);
+    ecs.updateClient(5);
+    const before = ecs.getX(npc);
+    ecs.updateClient(1);
+    const after = ecs.getX(npc);
+    assert.ok(after > before && after - before <= 16, "walking east");
+    ecs.setRenderFraction(0);
+    assert.equal(ecs.getX(npc), before, "drawn from the last cycle's position, not from its spawn");
+    ecs.setRenderFraction(1);
+}
+
 // --- The helpers.
 assert.equal(glideOffset(100, 116, 0.25), -12);
 assert.equal(glideOffset(116, 100, 0.25), 12);

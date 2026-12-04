@@ -2877,3 +2877,5 @@ music but does not draw a music polygon for this copy. The session owns unlockin
 so relog/return work and manual music modes remain respected. The generated Modern and Classic
 Wiki music maps are unchanged. The regression records server music output and unlock bits;
 it does not establish client audio rendering or a natural end-to-end World login playthrough.
+
+- **Trailblazer League (2020) clue caskets** (overlay, type 2): the beginner to master "Complete a ... clue scroll" rows reuse Leagues IV's `clue` kind (`treasure-trails:casket-opened`).

@@ -217,7 +217,13 @@
     "pickpocket-a-h-a-m-member": {"kind": "pickpocket", "npcs": ["H.A.M. Member"], "count": 1},
     "pickpocket-a-hero": {"kind": "pickpocket", "npcs": ["Hero"], "count": 1},
     "enter-zanaris": {"kind": "enter", "place": "zanaris", "count": 1},
-    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1}
+    "defeat-the-lesser-demon-in-the-wizards-tower": {"kind": "kill", "npcs": ["Lesser demon"], "place": "wizards-tower", "count": 1},
+    "complete-a-beginner-clue-scroll": {"kind": "clue", "tier": "beginner", "count": 1},
+    "complete-an-easy-clue-scroll": {"kind": "clue", "tier": "easy", "count": 1},
+    "complete-a-medium-clue-scroll": {"kind": "clue", "tier": "medium", "count": 1},
+    "complete-a-hard-clue-scroll": {"kind": "clue", "tier": "hard", "count": 1},
+    "complete-an-elite-clue-scroll": {"kind": "clue", "tier": "elite", "count": 1},
+    "complete-a-master-clue-scroll": {"kind": "clue", "tier": "master", "count": 1}
   },
   "4": {
     "fletch-250-redwood-logs-into-arrow-shafts": {"kind": "deed", "event": "fletching:made", "where": {"outputItemId": 52, "inputItemIds": 19669}, "count": 250},

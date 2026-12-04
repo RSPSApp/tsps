@@ -309,6 +309,21 @@ test('the portcullis leads out beside the winch, the cave back to Taverley Dunge
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2873, 9847]);
 });
 
+test('the arena emptying during her death animation still reports the souls she summoned', () => {
+  const arena = westArena();
+  const npc = arena.cerberus;
+  npc.setNpcTransformationId(Common.ids.npcs.attacking);
+  const fight = Fight.begin(arena, npc);
+  arena.fight = fight;
+  const player = fakePlayer(1240, 1244);
+  const killed = [];
+  (events['cerberus:killed'] ??= []).push((event) => killed.push(event.souls));
+  fight.summonSouls(player);
+  arena.reset();
+  Kills.cerberusDeath({ npc, killer: player });
+  assert.deepEqual(killed, [3]);
+});
+
 test('her death clears the fight and counts the kill; a task kill is worth 690 Slayer xp', () => {
   const arena = westArena();
   const npc = arena.cerberus;

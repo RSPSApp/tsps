@@ -3,7 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { resolveGpuSettings } from "../game/plugins/gpu/GpuPlugin";
+import { createHdSceneShaders } from "../game/plugins/hd/webgpu/hdSceneShaders";
 import { smoothBandingEnabled } from "../render/RenderDistancePolicy";
+import { createMainFragmentWgsl } from "../render/webgpu/shaders/main.frag.wgsl";
+import { createMainVertexWgsl } from "../render/webgpu/shaders/main.vert.wgsl";
 import { SCENE_UNIFORM_FLOATS } from "../render/webgpu/bindings";
 import { HSL_RGB_MAP } from "../rs/util/ColorUtil";
 
@@ -45,7 +48,13 @@ for (const file of ["render/webgpu/shaders/main.vert.wgsl.ts", "render/webgpu/sh
     const source = read(file);
     assert.match(source, /@interpolate\(linear, centroid\) v_hsl: f32/, `${file}: screen-space interpolation`);
     assert.match(source, /out\.v_hsl = vertex\.hsl;/, file);
-    assert.match(source, /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\};/, `${file}: uniform at the end of the block`);
+}
+assert.match(read("render/webgpu/shaders/sceneUniforms.wgsl.ts"), /u_fogBaseHeight: f32,\n[^}]*u_smoothBanding: f32,\n\};/, "uniform at the end of the shared block");
+// 117 HD always interpolates RGB and its own varyings fill the fragment inputs: no HSL varying there.
+{
+    const hd = createHdSceneShaders(true);
+    assert.doesNotMatch(createMainVertexWgsl(hd) + createMainFragmentWgsl(false, hd), /v_hsl/);
+    assert.match(createMainVertexWgsl() + createMainFragmentWgsl(false), /hslToRgb\(i32\(input\.v_hsl \+ 0\.02\), scene\.u_brightness\)/);
 }
 
 // The uniform block is declared the same way wherever it is written out.

@@ -1,7 +1,9 @@
 # 117 HD
 
 Opt in through **xRSPS → 117 HD**. Disabled on fresh installs; explicit choices
-persist in browser storage. No renderer restart is needed.
+persist in browser storage. Turning 117 HD on or off takes effect during play.
+117 HD targets 60 FPS by default. Turn off **Unlock FPS** to use the legacy
+50 FPS cap. The **Wireframe** setting takes effect after reloading the client.
 
 Lamp glass and torch flames use emissive source faces while their frames retain normal
 lighting. Source glow and nearby light spill are 25% dimmer than the initial preview.
@@ -9,18 +11,26 @@ WebGPU bloom picks up the bright source faces; WebGL keeps the same glowing core
 and warm light spill. `SMOKE_HD_LIGHTS=1` checks live lantern uniforms and screenshots.
 Set the test account to `3092 3502 0` via the worktree's MCP to view Edgeville's lamps.
 
-The plugin adapts 117 HD lighting, regional environments, fog, material parameters,
-textures, normal maps, animated object lights and directional shadows to PicoGL.
-Current materials/assets come from `117HD/RLHD` at
-`c4d9ac940e69a655c806efc1486e7a46dcccf219`. The environment/light data retains the
-existing `elvarg-web-client` port.
+The RSPS port follows [117HD/RLHD at `828a758e`](https://github.com/117HD/RLHD/tree/828a758e2f3bf16fcb73b8e4d7e62f8451004288).
+The settings follow the upstream section order. Both browser renderers support its
+day and night settings, authored skies, seasonal themes, color grading, point lights,
+directional shadows, and the port's mapped materials. Source and asset notices are
+in the [117 HD license](../../../public/images/water/LICENSE-117HD.txt).
 
-The plugin uses upstream colour and matching normal maps for all 29 supported
-cache materials and 18 ground recipes, at the upstream default of 256px. The
-material table contains no local photographic replacements. Stone patterns,
-Falador paving, jagged tiles and roof styles keep their separate upstream assets.
-Model materials retain cache UVs and upstream texture scales. The existing
-renderer lighting and performance settings remain in use.
+In areas where Distant World controls the scene, it sets terrain distance, NPC
+previews, and distance fog. 117 HD sets render detail, shaders, lighting, and sky.
+Distant World's fog ring applies to the scene in front of either sky renderer.
+Fog Off clears distance and ground fog. The Skybox replacement option preserves
+scripted models unless the area permits 117 HD to replace them.
+
+The plugin bundles upstream colour, normal and displacement maps at a default
+resolution of 256px. The atlas covers 30 cache material entries, 19 ground
+recipes and 355 authored material slots, including seasonal foliage variants.
+Stone patterns, Falador paving, jagged tiles and roof styles use distinct
+upstream assets. Cache textures keep their original UVs by default. Authored
+scenery can replace individual face materials and use box, model-axis, world-axis
+or custom UVs. Authored translucent materials blend after their images load.
+Before then, the original face draws in its usual pass.
 
 Natural ground retains the continuous, world-anchored UV warp; paved patterns
 retain straight courses.
@@ -32,10 +42,13 @@ Terrain normals interpolate neighbouring height-map normals. Player and NPC
 normals blend across shared body vertices and are rebuilt from each animated
 pose. Rest-pose vertex groups and normal storage are reused; opaque and alpha
 geometry share one normal calculation per pose. Actor vertices carry normals and
-their original unshaded colours in an extra four bytes; the HD toggle replaces
-baked shading with smooth lighting.
+the original unshaded colours. An additional four-byte word holds the authored
+material and UV data. The HD toggle replaces baked shading with smooth lighting.
 The local player reuses the existing pose cache across shadow and scene passes.
 Architecture uses geometric normals, with detail from material normal maps.
+In WebGPU, **Technical → Multithreaded model processing** uses web workers for
+animated NPC meshes that need CPU processing. Turning it off builds those meshes
+on the main thread. The change takes effect during play.
 The upstream texture array uses trilinear mipmaps and up to 8x anisotropic filtering.
 Dry grass, soil, sand, gravel and roofs are matte, including the wood-grain
 material used by wooden roofs. Rough planks and masonry use subtle highlights.
@@ -62,26 +75,42 @@ fetch only their own height-map normal instead of all four neighbouring normals.
 Fragments outside a point light's radius skip its lighting calculation, and matte
 materials skip specular calculations.
 
-Compatibility limits: architecture normals remain geometric; area-specific terrain
-recolouring, height fixes, seasonal themes and displacement maps are not ported.
-Default floor recipes retain the cache's blended colours.
+Seasonal environments, foliage and selected ground materials use the upstream
+seasonal options. Ground blending shares material and color at matching terrain
+vertices, including shaped paths and map-square borders. Color-matched scenery
+looks up its authored anchor tile. Known vegetation receives wind and character
+displacement in the nearby scenery meshes.
+Authored baked shadows and water ripples can be hidden on both backends.
+Wind follows the active seasonal and quest-dependent environment. Regional water
+tint, ground fog, caustics, and underglow blend during ordinary area changes.
+The Underwater caustics setting also lights terrain and models in the six
+upstream underwater areas.
+The Ocellus and reward rooms use animated void materials on their authored geometry.
 
-HD scenery distance supports up to 160 tiles through **Debug → Distance → View**.
+Architecture uses per-face lighting normals. Authored face rules for scenery
+use the placement's area and the copied source tile in instances. Normal and
+distant map builds use the same rules. Both HD renderers apply authored material
+projections and visibility to static, instanced and animated scenery in scene
+and shadow draws. Authored material projection also applies to NPCs, spot
+graphics and projectiles. NPCs and spot graphics resolve scoped materials using
+their current tile, including the original source tile in copied map regions.
+The browser owns display synchronization and validates GPU programs through
+WebGL or WebGPU.
+
+**117 HD → General → Draw distance** supports up to 184 tiles. Distant World can extend the horizon when it controls the scene.
 Static map loading expands to cover that view without widening the server's
 simulation window. Static scenery is grouped into 8×8-tile chunks, with cached
 bounds and separate full/far geometry selected per chunk. Visible ranges retain
 multi-draw batching; single-draw devices coalesce contiguous terrain ranges.
-The HD full-detail radius is capped at 48 tiles. Material normal maps, local
+The full-detail radius follows **Detail distance**. Material normal maps, local
 lights and detailed shadows fade between 24 and 48 tiles; distant surfaces use
 albedo, geometric/terrain normals and ambient/sun lighting.
-Automatic HD fog scales with the configured distance: a 25-tile view keeps
-scenery clear until 19.5 tiles and fades to the clear colour at 24.75 tiles;
-a 160-tile view uses a wider, stronger 24–120-tile fade. Intermediate distances
-blend continuously between these settings. The smooth ramp reduces distant
-texture detail gradually. Fully obscured chunks are culled on
-the CPU, and remaining fully fogged fragments skip texture/material work.
-Ready HD albedo replacements also skip the redundant cache-texture sample.
-Manual fog-start settings still apply.
+Dynamic fog uses the region's density and the current view distance. Static fog
+uses your depth setting. Fog height limits the ring around the player in tiles
+above ground and defaults to 16 tiles. Fog fades toward the top of the ring, and
+the sky draws behind it.
+A height of 0 applies fog at any elevation. The renderer keeps tall scenery
+within draw distance even beyond the ring's full density distance.
 Roof pieces include reverse-facing indices that reuse their original vertices
 and UVs, so looking up through the eaves sees the roof underside instead of
 sky. This also applies with HD disabled and to far/animated roof geometry.
@@ -99,19 +128,16 @@ existing low-detail decoration/interior categories. Nearby models are never
 mutated. Ground items remain in the full-detail tier. Larger distances require
 more loaded maps and extra cached mesh memory; actual FPS gains depend on the scene.
 
-Shadow passes cull against the light's frustum rather than the camera or scenery
-radius. They include loaded off-screen casters and retain full geometry. The
-shadow projection remains capped at 48 tiles, with cached world depth and current
-actor poses as before.
+Shadow passes cull against the light's frustum and retain full geometry. **Remove
+shadow pop-in** also includes loaded off-screen casters. The shadow distance and
+quality settings control the projection and map size, with cached world depth and
+current actor poses.
 
-WebGPU's **117 HD** settings also include three independent switches, on by default:
-**Texture filtering** enables mipmaps and 8× anisotropic filtering;
-turning it off restores 256px bilinear sampling. **Anti-aliasing** applies FXAA
-after tone mapping and before the HUD, with a shorter search span and half-strength blend
-to retain texture contrast. **Depth-aware AO** filters and upsamples
+Both renderers expose HD texture resolution, anisotropic filtering, scene resolution,
+and anti-aliasing. The device limits MSAA and filtering levels. WebGPU's **Depth-aware AO** filters and upsamples
 half-resolution ambient occlusion using scene depth to preserve object edges; turning it off
 restores the original half-resolution box blur. It requires **Ambient occlusion** to be on.
-These switches apply immediately and persist with the other plugin settings.
+These settings apply immediately and persist with the other plugin settings.
 
 WebGPU also uses the same 8-tile chunk bounds, fog/camera culling, full/far scenery meshes,
 terrain draw coalescing and distant-lighting fade as WebGL. Full and far draws share the
@@ -134,8 +160,22 @@ Add `SMOKE_HD_OPTIMISATIONS=1` on a desktop URL (omit `mobile=1`) to check defau
 scenery draw savings at 25/90/160 tiles and shadow-cache refreshes. Mobile profiles keep
 their existing distance caps.
 
-117HD-derived data/assets use the license at
-`textures/LICENSE-117HD.txt`; texture credits are in `textures/000_licenses.txt`.
-To refresh materials from a local upstream checkout:
-`python3 client/scripts/hd/import-materials.py /path/to/RLHD` from the repo root.
-The importer publishes upstream textures without applying local replacements.
+117HD-derived data and assets use the license at `textures/LICENSE-117HD.txt`.
+Texture credits are in `textures/000_licenses.txt`. Refresh the material atlas
+and face profiles together from the same RLHD checkout so their slot IDs agree.
+Run both commands from the repo root.
+
+```sh
+python3 client/scripts/hd/import-materials.py /path/to/RLHD
+python3 client/scripts/hd/import-face-overrides.py /path/to/RLHD
+```
+
+The material importer reads RLHD's material definitions, model overrides and
+textures. The face importer also reads the upstream game-value IDs and area
+bounds to match models to their rules and locations. Bump `CACHE_FORMAT` in
+`MapSquareCache.ts` when regenerated face profiles change packed materials or
+UVs so the client rebuilds stored map squares.
+
+Map geometry uses 12-byte vertices while 117 HD is off. Enabling the plugin
+rebuilds the loaded scene with a fourth word for authored materials and UVs.
+The map cache keeps the two layouts under separate keys.

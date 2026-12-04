@@ -45,6 +45,8 @@ const tileShapeFaces = [
 
 type SceneTileFace = {
     isOverlay: boolean;
+    /** Keep this hidden face available for picking, without filling it above model water. */
+    waterFillsGap?: true;
     vertices: [SceneTileVertex, SceneTileVertex, SceneTileVertex];
 };
 
@@ -61,6 +63,9 @@ type SceneTileVertex = {
 export class SceneTileModel {
     underlayId = 0;
     overlayId = 0;
+    /** On a floor-hole pit: the rim height and the pit bottom (terrain y grows downwards). */
+    floorHoleRimY?: number;
+    floorHoleBottomY?: number;
     underlayHslSw: number;
     underlayHslSe: number;
     underlayHslNe: number;
@@ -99,6 +104,8 @@ export class SceneTileModel {
     // rendered, but stay click-testable like every face of a drawn tile model
     // (invisible bridge decks rely on this).
     hiddenFaces: SceneTileFace[] = [];
+    /** A renderable dark pit added to a tile without floor underlay or overlay. */
+    isFloorHole?: boolean;
     // This can be less than faces.length due to hidden faces
     normalFaceCount: number;
 

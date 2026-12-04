@@ -24,7 +24,6 @@ uniform float u_worldEntityOpacity;
 in vec4 v_color;
 centroid in vec2 v_hslScreen;
 in vec2 v_texCoord;
-in vec2 v_worldUv;
 in vec3 v_worldPos;
 flat in uint v_texId;
 flat in float v_alphaCutOff;
@@ -84,7 +83,7 @@ float waterMaskDepth(vec4 texel) {
 
 WaterMaskSample sampleWaterMask(vec2 worldUv, float plane) {
     ivec3 maskSize = textureSize(u_waterMask, 0);
-    int layer = clamp(int(floor(plane + 0.5)), 0, maskSize.z - 1);
+    int layer = clamp(int(floor(plane + 0.5)), 0, min(3, maskSize.z - 1));
 
     vec2 maskPos = worldUv - u_mapPos * 64.0 + vec2(float(u_sceneBorderSize));
     ivec2 texel = ivec2(floor(maskPos));
@@ -329,12 +328,12 @@ void main() {
     bool isFloorWater = false;
     WaterMaskSample waterMask = WaterMaskSample(0.0, 0.0, 0.0, vec3(0.0));
     if (hdWater && (mat.flags & MATERIAL_FLAG_WATER) != 0) {
-        waterMask = sampleWaterMask(v_worldUv, v_plane);
+        waterMask = sampleWaterMask(v_worldPos.xz, v_plane);
         isFloorWater = waterMask.water > 0.5;
     }
     if (isFloorWater) {
         surface =
-            shadeWater(v_worldUv, v_texCoord, v_worldPos, mat, waterMask, u_currentTime) * u_brightness;
+            shadeWater(v_worldPos.xz, v_texCoord, v_worldPos, mat, waterMask, u_currentTime) * u_brightness;
     } else {
         surface = applyBrightness(textureColor.rgb, paletteColor);
     }

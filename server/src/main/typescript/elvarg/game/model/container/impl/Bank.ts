@@ -51,8 +51,12 @@ export class Bank extends ItemContainer {
     public static readonly MAX_SLOTS = 1410;
     /** Slots a tab starts with; it grows, up to MAX_SLOTS, as items are added. */
     private static readonly INITIAL_TAB_SLOTS = 352;
-    /** bank_locked_slots: the client's slots past the player's capacity. */
-    private static readonly LOCKED_SLOTS_VARP = 4611;
+    /**
+     * bank_locked_slots: the inventory's deposit locks, not bank space. The cache's varbits on it are
+     * bank_side_slot_overview (bits 0-27, one per locked slot), bank_side_slot_ignoreinvlocks (bit 30)
+     * and bank_side_slot_showop (bit 31); BankSettings' DepositLocks owns them.
+     */
+    private static readonly DEPOSIT_LOCKS_VARP = 4611;
     /**
      * `{ player, capacity }`, asked whenever the bank checks its room: a plugin sets `capacity`
      * to the player's bank space. Left alone, every slot is open (MAX_SLOTS).
@@ -1445,6 +1449,18 @@ export class Bank extends ItemContainer {
         return StackType.STACKS;
     }
 
+    /**
+     * The player's deposit locks as the whole bank_locked_slots varp, so opening the bank draws the
+     * locks Deposit inventory will keep ("bank:deposit-locks"); none without the plugin.
+     */
+    private static depositLocksVarp(player: Player): number {
+        const request: { player: Player; settings: { locks: number; ignoreLocks: boolean; showLockOps: boolean } | null } = { player, settings: null };
+        getPluginManager().emitCustomEvent("bank:deposit-locks", request);
+        const settings = request.settings;
+        if (!settings) return 0;
+        return (settings.locks & 0x0fffffff) | (settings.ignoreLocks ? 1 << 30 : 0) | (settings.showLockOps ? 1 << 31 : 0);
+    }
+
     public open(): Bank {
         const pluginCanBank = getPluginManager().emitCanBank(this.getPlayer(), "open");
         if (pluginCanBank === false) {
@@ -1464,7 +1480,7 @@ export class Bank extends ItemContainer {
         const varps = {
             548: 1,
             [Bank.SIDE_WEAR_OPS_VARP]: Bank.sideWearOpsMask(player),
-            [Bank.LOCKED_SLOTS_VARP]: Bank.MAX_SLOTS - Bank.getCapacity(player),
+            [Bank.DEPOSIT_LOCKS_VARP]: Bank.depositLocksVarp(player),
         };
         const varbits: Record<number, number> = {
             3755: player.isPlaceholders() ? 1 : 0,
@@ -1472,7 +1488,6 @@ export class Bank extends ItemContainer {
             3959: player.insertModeReturn() ? 1 : 0,
             [Bank.REQUESTED_QUANTITY_VARBIT]: player.getBankCustomQuantity(),
             4150: player.getCurrentBankTab(),
-            5450: 1,
             6590: player.getBankQuantityMode(),
         };
         for (let tab = 1; tab <= 9; tab++) {

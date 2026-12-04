@@ -135,6 +135,8 @@ const levelUp = (player, skill, level) => hooks.onPlayerLevelUp({ player, skill,
 
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
+    // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
+    2: { tiers: [202, 254, 223, 253, 31], medium: 50, total: 115770 },
     4: { tiers: [269, 390, 385, 390, 46], medium: 40, total: 145490 },
     5: { tiers: [224, 536, 437, 345, 47], medium: 30, total: 141080 },
     // Demonic Pacts: the cache's own list less its one row not in the league (Equip a Dragon Crossbow).
@@ -636,6 +638,16 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.deepEqual(trigger("defeat-150-lizardmen-shaman"), { kind: "kill", npcs: ["Lizardman shaman"], count: 150 }, "helping the house is dealing with them");
   // A named place the server knows the bounds of.
   assert.deepEqual(trigger("enter-the-crafting-guild"), { kind: "enter", place: "crafting-guild" });
+  for (const type of ["2", "4"]) assert.deepEqual(require("../plugins/modes/data/league-task-triggers.json")[type]["enter-draynor-manor"], { kind: "deed", event: "draynor-manor:front-door", count: 1 }, "the front door, not the grounds");
+  assert.equal(catalog.places["draynor-manor"], undefined, "no outline: the grounds are not the house");
+  const overlay = require("../plugins/modes/data/league-task-triggers.json");
+  // Zanaris and the Wizards' Tower's lesser demon are overlay rows; the Kalphite Lair is derived from its name (rsprox rec 1710 t6155, rec 95 t4965, rec 1710 t7984).
+  for (const type of ["2", "4", "5"]) {
+    assert.deepEqual(overlay[type]["enter-zanaris"], { kind: "enter", place: "zanaris", count: 1 });
+    assert.deepEqual(overlay[type]["defeat-the-lesser-demon-in-the-wizards-tower"], { kind: "kill", npcs: ["Lesser demon"], place: "wizards-tower", count: 1 });
+  }
+  assert.equal(catalog.leagues["4"].tasks.find((task) => task.id === "enter-the-kalphite-lair").trigger.place, "kalphite-lair");
+  for (const place of ["zanaris", "kalphite-lair", "wizards-tower"]) assert.ok(catalog.places[place].rects.length, place);
   assert.deepEqual(trigger("defeat-a-runite-golem"), { kind: "kill", npcs: ["Runite Golem"], count: 1, place: "resource-area" });
   assert.equal(catalog.places["wizards-guild"].source, "the Wiki's outline");
   assert.deepEqual(trigger("cook-20-sharks-in-darkmeyer"), { kind: "produce", items: ["Shark"], count: 20, place: "darkmeyer-city" });

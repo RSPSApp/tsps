@@ -15,7 +15,7 @@ import type { WebGPUSceneFrameTargets } from "../../../../render/webgpu/sceneExt
 import type { WebGPURenderer } from "../../../../render/webgpu/WebGPURenderer";
 import type { HdOptions } from "../HdConfig";
 import { HdBloomPass } from "./hd-bloom";
-import { HdDepthOfFieldPass } from "./hd-dof";
+import { HdDepthOfFieldPass, HD_DOF_STRENGTH_EPSILON } from "./hd-dof";
 import { ShaderFxPass } from "../../../../render/webgpu/shaderFxPass";
 import { HdSsaoPass } from "./hd-ssao";
 import { HdTonemapPass } from "./hd-tonemap";
@@ -30,9 +30,9 @@ const DOF_STRENGTH_PER_ZOOM = 3.0;
 const DOF_MAX_STRENGTH = 0.9;
 
 export class HdPostProcess {
-    private readonly ssao: HdSsaoPass;
-    private readonly bloom: HdBloomPass;
-    private readonly dof: HdDepthOfFieldPass;
+    private ssao?: HdSsaoPass;
+    private bloom?: HdBloomPass;
+    private dof?: HdDepthOfFieldPass;
     /** The Shader Effects plugin's pass: made when the plugin turns on, freed when it turns off. */
     private shaderFx?: ShaderFxPass;
     private readonly tonemap: HdTonemapPass;
@@ -41,21 +41,15 @@ export class HdPostProcess {
     private disposed = false;
 
     constructor(private readonly device: GPUDevice, private readonly canvasFormat: GPUTextureFormat) {
-        this.ssao = new HdSsaoPass(device);
-        this.bloom = new HdBloomPass(device);
-        this.dof = new HdDepthOfFieldPass(device);
         this.tonemap = new HdTonemapPass(device, canvasFormat);
     }
 
     /** Records the whole chain on the frame's encoder and leaves the result on the canvas. */
     encode(renderer: WebGPURenderer, encoder: GPUCommandEncoder, frame: WebGPUSceneFrameTargets,
-        options: HdOptions): void {
+        options: HdOptions, fxaaEnabled: boolean): void {
         if (this.disposed) return;
         const width = frame.colorTexture.width;
         const height = frame.colorTexture.height;
-        this.ssao.ensure(width, height, options.depthAwareAo);
-        this.bloom.ensure(width, height);
-        this.dof.ensure(width, height);
         // Shader Effects: nothing is allocated while the plugin is off.
         const fxRuntime = renderer.osrsClient.clientPlugins.shaderFx();
         if (fxRuntime) {
@@ -66,12 +60,6 @@ export class HdPostProcess {
             this.shaderFx = undefined;
         }
 
-        // Depth is non-reverse [0,1] NDC z; the GL-style inverse projection turns it into view space.
-        mat4.invert(this.inverseProjection, renderer.osrsClient.camera.projectionMatrix);
-        // A pass that is off records nothing; the tonemap falls back to no AO / no bloom.
-        const aoView = options.ambientOcclusion
-            ? this.ssao.encode(encoder, frame.depthView, this.inverseProjection) : undefined;
-        const bloomView = options.bloom ? this.bloom.encode(encoder, frame.colorView) : undefined;
         // Strength ramps in only once the wheel zoomed the follow camera closer than its default
         // distance multiplier: 0 at DOF_ZOOM_OFF, capped at DOF_MAX_STRENGTH by zoom ~0.7.
         const strength = options.depthOfField && renderer.osrsClient.followPlayerCamera
@@ -83,33 +71,65 @@ export class HdPostProcess {
                   ),
               )
             : 0;
-        const focusDistance =
-            renderer.followCamDistance > 0.5 ? renderer.followCamDistance : DOF_FALLBACK_FOCUS_TILES;
-        const dofView = this.dof.encode(
-            encoder,
-            frame.colorView,
-            frame.depthView,
-            this.inverseProjection,
-            focusDistance,
-            strength,
-        );
+        const dofActive = strength > HD_DOF_STRENGTH_EPSILON;
+        // Depth is non-reverse [0,1] NDC z; the GL-style inverse projection turns it into view space.
+        if (options.ambientOcclusion || dofActive) {
+            mat4.invert(this.inverseProjection, renderer.osrsClient.camera.projectionMatrix);
+        }
+        let aoView: GPUTextureView | undefined;
+        if (options.ambientOcclusion) {
+            const ssao = this.ssao ??= new HdSsaoPass(this.device);
+            ssao.ensure(width, height, options.depthAwareAo);
+            aoView = ssao.encode(encoder, frame.depthView, this.inverseProjection);
+        } else if (this.ssao) {
+            this.ssao.dispose();
+            this.ssao = undefined;
+        }
+        let bloomView: GPUTextureView | undefined;
+        if (options.bloom) {
+            const bloom = this.bloom ??= new HdBloomPass(this.device);
+            bloom.ensure(width, height);
+            bloomView = bloom.encode(encoder, frame.colorView);
+        } else if (this.bloom) {
+            this.bloom.dispose();
+            this.bloom = undefined;
+        }
+        let dofView = frame.colorView;
+        if (dofActive) {
+            const dof = this.dof ??= new HdDepthOfFieldPass(this.device);
+            const focusDistance = renderer.followCamDistance > 0.5 ? renderer.followCamDistance : DOF_FALLBACK_FOCUS_TILES;
+            dof.ensure(width, height);
+            dofView = dof.encode(encoder, frame.colorView, frame.depthView, this.inverseProjection, focusDistance, strength);
+        } else if (options.depthOfField) {
+            this.dof?.releaseTarget();
+        } else if (this.dof) {
+            this.dof.dispose();
+            this.dof = undefined;
+        }
         // The Shader Effects plugin's screen shaders; hands the DOF/scene view straight back when off or idle.
         // The player's silhouette for the prayer aura is only drawn while an aura is showing.
         const playerMask = this.shaderFx && fxRuntime?.wantsPlayerMask?.() === true
             ? renderer.encodePlayerMask(encoder, width, height) : undefined;
         const sceneView = this.shaderFx?.encode(encoder, dofView, fxRuntime, playerMask) ?? dofView;
-        const fxaa = options.antiAliasing ? (this.fxaa ??= new FxaaPass(this.device, this.canvasFormat)) : undefined;
-        this.tonemap.encode(encoder, fxaa?.ensure(width, height) ?? frame.canvasView,
-            sceneView, bloomView, aoView, width, height, options.hdr);
-        fxaa?.encode(encoder, frame.canvasView);
+        if (fxaaEnabled) this.fxaa ??= new FxaaPass(this.device, this.canvasFormat);
+        else if (this.fxaa) {
+            this.fxaa.dispose();
+            this.fxaa = undefined;
+        }
+        const outputWidth = renderer.canvas.width;
+        const outputHeight = renderer.canvas.height;
+        const scaling = width === outputWidth && height === outputHeight ? "LINEAR" : options.sceneScalingMode;
+        this.tonemap.encode(encoder, this.fxaa?.ensure(outputWidth, outputHeight) ?? frame.canvasView,
+            sceneView, bloomView, aoView, outputWidth, outputHeight, options.hdr, options, renderer.getSceneViewportClipRect(), scaling);
+        this.fxaa?.encode(encoder, frame.canvasView);
     }
 
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.ssao.dispose();
-        this.bloom.dispose();
-        this.dof.dispose();
+        this.ssao?.dispose();
+        this.bloom?.dispose();
+        this.dof?.dispose();
         this.shaderFx?.dispose();
         this.tonemap.dispose();
         this.fxaa?.dispose();

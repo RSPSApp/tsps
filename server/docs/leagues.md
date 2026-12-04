@@ -2408,6 +2408,30 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **TzHaar-Ket-Rak's Special challenge** (overlay): on a league character the menu lists the
   "League-only Challenge" once the Sixth is completed - six Unbound JalTok-Jads (Wiki stats, 700
   hitpoints) - and completing it emits `tzhaar-ket-rak:challenge-completed` number 8.
+- **Awakened Whisperer** (overlay): the Whispered combat achievement; an awakener's orb at the Odd
+  Figure now starts the awakened fight.
+- **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
+  the asylum gate now starts the awakened fight.
+- **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Aldarin statue** (overlay): `death-on-the-isle:statue-activated`, sent when the icon is placed on the Aldarin statue.
+- **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
+  Seren killed in the device's rematch.
+- **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).
+- **Boss jar** (overlay): a jar stored in the achievement gallery's boss lair display.
+- **Statues, bells and Bardur** (overlay): all six statues of Ates activated
+  (`ates-statues:activated` from the pendant; the Aldarin one is Death on the Isle's, so the single Aldarin task stays unmapped); all eight Prifddinas bells rung (`prifddinas-bell:rung`); Fremennik gear
+  traded to Bardur after The Fremennik Trials (`bardur:traded`).
+- **Tickets, tools, tiers and times** (overlay): 50 Wilderness agility tickets redeemed at once; all four
+  Hallowed tools obtained; rum smuggling, which the Wiki says completes on unlocking Morytania; the Farming
+  Guild's 85 tier gate; the Sepulchre's fifth floor within 6:30 of the run's start; a trident enhanced by
+  Lieve McCracken.
+- **One-off uses and places** (overlay): Saradomin's light consumed, a gold ring lost in the Volcanic
+  Forge, a herring on the Grand Tree, sweets to a ghast (`novelty:used`, `items/NoveltyUses`); a mithril
+  bar at Mount Karuulm's Volcanic Furnace; a dense Tai Bwo Wannai jungle cut to its last stage; buying a
+  Paramaya ticket (ours: no sleeping scene exists).
+- **NPC errands and Peer** (overlay): Arnold's cabbage, a beer at the Old Nite, 20 iron sheets sold to
+  Franklin (after Swan Song) and Longramble fed through The Path of Glouphrie (`npc-errand:done`, `npcs/NpcErrands`); Malignius' mushroom line; a deposit in
+  Peer the Seer's box (`bank:deposit-box-deposited` with `source`); the headbang emote by Ket'sal K'uk.
 - **Galvek again** (overlay): Galvek killed in the Pool of Dreams "Reminisce" rematch.
 - **Ents and penguins** (overlay): a step onto an ent trail flower; an ent seed exchanged with an ent for a
   nest; a Penguin Agility Course lap (the four sections in order).

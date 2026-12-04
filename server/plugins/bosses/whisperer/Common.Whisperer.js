@@ -1,6 +1,7 @@
 const data = require('../data/whisperer.json');
 const INSIDE_ATTRIBUTE = 'whisperer:inside';
 const KILLS_ATTRIBUTE = 'whisperer:kills';
+const AWAKENED_KILLS_ATTRIBUTE = 'whisperer:awakened-kills';
 const BEST_ATTRIBUTE = 'whisperer:best-ticks';
 const DEATHS_ATTRIBUTE = 'whisperer:deaths';
 const MONSTER = 'Whisperer, The';
@@ -139,4 +140,4 @@ module.exports = { data, init, get api() {
     return api;
   }, get core() {
     return api.core;
-  }, later, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };
+  }, later, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };

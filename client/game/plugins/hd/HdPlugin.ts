@@ -93,7 +93,7 @@ export class HdPlugin extends Plugin {
         background: HdWebGLSky;
         lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
         lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number;
-            roof: number | undefined; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile };
+            roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile };
     }>();
     private readonly shadowMatrix = mat4.create();
     private readonly inverseView = mat4.create();
@@ -236,8 +236,9 @@ export class HdPlugin extends Plugin {
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, resolveHdFogDensity(fogOptions)]);
         set("u_hdFogBounds", hdFogBounds(renderer.mapManager.getGridTileBounds?.()));
         const surfaceFog = this.options.surfaceFog && fogOptions.sceneryFog?.mode !== "off";
-        const [groundFogStart, groundFogEnd, groundFogOpacity] = state.surfaceEnvironment.groundFog;
-        set("u_hdGroundFog", [groundFogStart, groundFogEnd, surfaceFog ? groundFogOpacity : 0]);
+        const [groundFogStart, groundFogEnd, authoredGroundFogOpacity] = state.surfaceEnvironment.groundFog;
+        const groundFogOpacity = surfaceFog ? authoredGroundFogOpacity : 0;
+        set("u_hdGroundFog", [groundFogStart, groundFogEnd, groundFogOpacity]);
         set("u_hdGrading", [1, 1, 0.6, 0]);
         set("u_hdSpecular", 1);
         set("u_hdFastShadows", this.options.shadowMode === "FAST");
@@ -284,7 +285,7 @@ export class HdPlugin extends Plugin {
             }
             state.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources };
         }
-        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, surfaceFog, revision));
+        set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, groundFogOpacity, revision));
         set("u_hdLightGridInfo", state.lightGrid?.data.info ?? NO_LIGHT_GRID);
         set("u_hdLightCount", Math.min(state.lightCount, HD_FALLBACK_LIGHTS));
         set("u_hdLightPositions[0]", state.lightPositions.subarray(0, HD_FALLBACK_LIGHTS * 4));
@@ -299,6 +300,7 @@ export class HdPlugin extends Plugin {
         set("u_hdShadowStrength", shadowSize ? 0.5 : 0);
         const shadowDistance = Math.min(this.options.shadowDistance, drawDistance);
         const roof = roofShadows ? 3 : renderer.roofPlaneLimit;
+        const cutawayRevision = roofShadows ? 0 : renderer.roofCutaway.revision;
         const previous = state.lastShadow;
         const windMode = hdWindMode(this.options);
         const windProfile = resolveHdLightingEnvironment(environment, season,
@@ -309,7 +311,7 @@ export class HdPlugin extends Plugin {
             Math.abs(x - previous.x) < 2 && Math.abs(z - previous.z) < 2 &&
             plane === previous.plane && environment === previous.environment &&
             shadowDistance === previous.distance && roof === previous.roof && shadowMode === previous.mode &&
-            windMode === previous.windMode && windProfile === previous.windProfile;
+            cutawayRevision === previous.cutawayRevision && windMode === previous.windMode && windProfile === previous.windProfile;
         if (!shadowSize || !reuseWorldShadow) state.wind.update(renderer, this.options, now, windProfile, area.instantTransition, plane);
         set("u_hdWind", state.wind.params);
         set("u_hdWindActors[0]", state.wind.actors);
@@ -364,7 +366,7 @@ export class HdPlugin extends Plugin {
                 renderer.renderOpaquePass();
                 renderer.renderTransparentPass();
                 state.lastShadow = { time: now, x, z, plane, environment, distance: shadowDistance,
-                    roof, mode: shadowMode, windMode, windProfile };
+                    roof, cutawayRevision, mode: shadowMode, windMode, windProfile };
             }
             // Reset actor depth every frame so an old pose cannot shadow the
             // current pose. A native depth blit keeps world geometry cached.

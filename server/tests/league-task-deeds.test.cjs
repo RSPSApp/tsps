@@ -3831,6 +3831,414 @@ test("hand-in and field deeds: real glasses to Osman, then the other content eve
   }
 });
 
+test("ca-complete: Whispered is Defeat Awakened Whisperer", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Whispered");
+  assert.ok(done(f, "defeat-awakened-whisperer"), `${f.messages.slice(-3)}`);
+});
+
+test("ca-complete: Duke Sucellus Sleeper is Defeat Awakened Duke Sucellus", (t) => {
+  const f = pactsCharacter(t);
+  require("../plugins/achievements/combatachievements/Progress.CombatAchievements").complete(f.player, "Duke Sucellus Sleeper");
+  assert.ok(done(f, "defeat-awakened-duke-sucellus"), `${f.messages.slice(-3)}`);
+});
+
+test("stealing valuables can turn up the Wiki's extra items; a statuette completes the task in leagues V and VI", (t) => {
+  const { extraValuable } = require("../plugins/skills/thieving/HouseRobbery.Thieving")._test;
+  for (const type of [5, 6]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:type", type);
+    const sounds = t.mock.method(f.player.getPacketSender(), "sendSoundEffect");
+    extraValuable(f.player, () => 125 / 6250);
+    assert.ok(!done(f, "steal-a-blessed-bone-statuette"), "no extra find");
+    extraValuable(f.player, () => 124 / 6250);
+    assert.equal(f.player.getInventory().getAmount(1662), 1, "the last row: a diamond necklace");
+    assert.ok(!done(f, "steal-a-blessed-bone-statuette"), "not a statuette");
+    extraValuable(f.player, () => 0);
+    assert.equal(f.player.getInventory().getAmount(29338), 1);
+    assert.deepEqual(sounds.mock.calls.map((call) => call.arguments[0]), [2655, 2655]);
+    assert.ok(done(f, "steal-a-blessed-bone-statuette"), `league ${type}: ${f.messages.slice(-3)}`);
+  }
+});
+
+test("memoriam crystals fill the device; its rematch with the Fragment counts as the memory of Seren", (t) => {
+  const f = pactsCharacter(t, [3264, 6076, 0], [7]);
+  f.player.setLocation(new core.Location(3264, 6076, 2));
+  const use = (objectId) => PM.emitObjectInteraction({ player: f.player, objectId, option: "x", clickType: 1, location: f.player.getLocation(), object: { getId: () => objectId, getDefinition: () => undefined, getLocation: () => f.player.getLocation() }, handled: false });
+  for (const spot of [36604, 36605, 36606]) use(spot);
+  use(36491);
+  assert.ok(!done(f, "find-every-memoriam-crystal"), "three of four");
+  use(36607);
+  use(36491);
+  assert.ok(done(f, "find-every-memoriam-crystal"), `${f.messages.slice(-3)}`);
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("Song of the Elves");
+  quest.setStage(f.player, quest.completionValue);
+  use(36491);
+  f.player.getInventory().adds(item("Lobster"), 1);
+  for (const name of ["Abyssal whip", "Rune platebody", "Coins", "Shark"]) f.player.getInventory().adds(item(name), 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  for (const name of ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"]) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076], "a safe death beside the device");
+  PM.emitPlayerLogout({ player: f.player });
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  use(36491);
+  const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
+  assert.ok(boss, "the Fragment stands in the arena");
+  PM.emitNpcDeath({ killer: f.player, npc: boss });
+  assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+});
+
+test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
+  core.RegionManager.loadMapFiles(1471, 3870);
+  const f = pactsCharacter(t, [1470, 3870, 0], [20]);
+  const { rollOre } = require("../plugins/areas/BlastMine.plugin")._test;
+  t.mock.method(Math, "random", () => 0.999);
+  assert.equal(rollOre(74).id, 450);
+  assert.equal(rollOre(75).id, 452);
+  const skills = f.player.getSkillManager();
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  const inventory = f.player.getInventory();
+  for (const id of [1755, 590, 13573]) inventory.adds(id, 1);
+  const at = new core.Location(1471, 3870, 0);
+  const rock = core.MapObjects.get(28579, at, null);
+  assert.ok(rock, "the map's hard rock");
+  let standing = rock;
+  const interact = (object, option) => PM.emitObjectInteraction({ player: f.player, objectId: object.getId(), option, clickType: 1, location: at,
+    object, definition: core.CacheDefinitions.getObject(object.getId()) && { id: object.getId(), getName: () => core.CacheDefinitions.getObject(object.getId()).name, getInteractions: () => [option] }, handled: false });
+  const use = (id, option) => { standing = core.MapObjects.get(id, at, null) ?? standing; interact(standing, option); };
+  use(28579, "Excavate");
+  assert.ok(!core.MapObjects.get(28579, at, null), "the rock left the map");
+  use(28581, "Load");
+  assert.equal(inventory.getAmount(13573), 0, "dynamite loaded");
+  const dropped = t.mock.method(core.ItemOnGroundManager, "registerLocation");
+  use(28583, "Light");
+  assert.ok(!core.MapObjects.get(28583, at, null), "a second Light has nothing to click");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls.length, 3);
+  assert.deepEqual([dropped.mock.calls[0].arguments[2].getX(), dropped.mock.calls[0].arguments[2].getY()], [1471, 3870], "at the rock");
+  skills.setCurrentLevel(core.Skill.MINING, 43); // the level at spawn counts, not this
+  for (const call of dropped.mock.calls.slice(0, 2)) inventory.add(call.arguments[1].clone());
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  assert.equal(inventory.getAmount(13575), 0);
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  assert.equal(inventory.getAmount(452), 2, `${f.messages.slice(-4)}`);
+  assert.ok(done(f, "obtain-runite-ore-at-the-blast-mine"));
+  inventory.add(dropped.mock.calls[2].arguments[1].clone());
+  for (let i = 0; i < 100; i++) core.TaskManager.process();
+  inventory.adds(13573, 1);
+  use(28579, "Excavate"); use(28581, "Load"); use(28583, "Light");
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.equal(dropped.mock.calls.length, 6);
+  for (const call of dropped.mock.calls.slice(3)) inventory.add(call.arguments[1].clone());
+  core.ItemOnGroundManager.registers(f.player, dropped.mock.calls[0].arguments[1].clone()); // first batch, dropped again
+  const batch = dropped.mock.calls[0].arguments[1].getMetaValue("blast-mine:batch");
+  const lying = () => core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getMetaValue("blast-mine:batch") === batch).length;
+  assert.ok(lying() > 0, "the re-dropped ore is on the ground");
+  for (let i = 0; i < 192; i++) core.TaskManager.process();
+  assert.equal(inventory.getAmount(13575), 3, "the later blast does not refresh the first batch's expiry");
+  assert.equal(lying(), 0, "re-dropped ore disintegrates with its batch");
+  skills.setCurrentLevel(core.Skill.MINING, 75);
+  interact({ getId: () => 28592, getLocation: () => at }, "Deposit");
+  PM.emitNpcInteraction({ player: f.player, npc: npcAt(t, f, "Operator", 1, 0), npcId: 7072,
+    definition: { getName: () => "Operator", getActions: () => ["Talk-to", null, "Collect"] }, clickType: 3, handled: false });
+  assert.equal(inventory.getAmount(452), 2, "boosting at deposit cannot turn an earlier low-level blast into runite");
+  assert.equal(inventory.getAmount(448), 3);
+  inventory.add(dropped.mock.calls[3].arguments[1].clone());
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(inventory.getAmount(13575), 0, "logout destroys held blasted ore");
+});
+
+test("a jar stored in the boss lair display", (t) => {
+  const f = pactsCharacter(t);
+  PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "CAPE_RACK", itemId: 1 });
+  assert.ok(!done(f, "add-a-jar-to-a-display-case"));
+  PM.emitCustomEvent("construction:item-stored", { player: f.player, hotspot: "BOSS_LAIR_DISPLAY", itemId: 1 });
+  assert.ok(done(f, "add-a-jar-to-a-display-case"));
+});
+
+test("Aldarin migration counts an old placed icon but preserves inventory and bank icons", (t) => {
+  for (const held of ["inventory", "bank", "placed"]) {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("quest.death_on_the_isle.icon.found", true);
+    f.player.setAttribute("quest.death_on_the_isle.statue.migrated", false);
+    if (held === "inventory") f.player.getInventory().adds(29897, 1);
+    if (held === "bank") f.player.getBank(0).adds(29897, 1);
+    const request = { player: f.player, found: false };
+    PM.emitCustomEvent("death-on-the-isle:aldarin-statue", request);
+    assert.equal(request.found, held === "placed");
+    assert.equal(f.player.getAttribute("quest.death_on_the_isle.statue.migrated"), true);
+  }
+});
+
+test("statues of Ates (the pendant's activation) and Prifddinas bells count distinct ones; Bardur trades after the Trials", async (t) => {
+  const f = pactsCharacter(t);
+  const varbits = new Map();
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendVarbit", (id, value) => (varbits.set(id, value), sender));
+  t.mock.method(sender, "getVarbit", (id) => varbits.get(id) ?? 0);
+  const activate = async (id) => {
+    const destination = require("../plugins/items/PendantOfAtes.plugin").DESTINATIONS.find(d => d.statue === id);
+    const location = new core.Location(...destination.tile);
+    PM.emitObjectInteraction({ player: f.player, objectId: id, option: "Activate", clickType: 1,
+      location, x: location.getX(), y: location.getY(), z: location.getZ(),
+      object: { getId: () => id, getLocation: () => location }, definition: { id, getName: () => "Statue", getInteractions: () => ["Activate"] }, handled: false });
+    await ticks(f, 2); f.player.getDialogueManager().reset();
+  };
+  for (const statue of [54544, 54544, 54547, 54550, 56918, 56921]) await activate(statue);
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "five distinct");
+  // Death on the Isle's Aldarin statue, found last: nothing left to Activate.
+  PM.emitCustomEvent("death-on-the-isle:statue-activated", { player: f.player });
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "no icon yet");
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "1XIQ80", pages: [{ page: "Death on the Isle" }] });
+  assert.equal(f.player.getInventory().getAmount(29897), 1);
+  assert.equal(varbits.get(11178) ?? 0, 0, "finding the icon does not activate Aldarin");
+  PM.emitCustomEvent("death-on-the-isle:statue-activated", { player: f.player });
+  assert.ok(!done(f, "activate-all-statues-of-ates"), "unplaced icon does not count");
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "-1VVkQ", pages: [{ page: "Death on the Isle" }] });
+  assert.equal(f.player.getInventory().getAmount(29897), 0);
+  assert.equal(varbits.get(11178), 1);
+  assert.ok(done(f, "activate-all-statues-of-ates"), `${f.messages}`);
+  assert.ok(done(f, "activate-the-statue-of-ates"), "the Aldarin statue is the quest's own");
+  const ring = (x) => PM.emitObjectInteraction({ player: f.player, objectId: 36553, option: "Ring", clickType: 1,
+    location: new core.Location(x, 3000, 0), x, y: 3000, z: 0,
+    object: { getId: () => 36553, getLocation: () => new core.Location(x, 3000, 0) }, definition: { id: 36553, getName: () => "Bell", getInteractions: () => ["Ring"] }, handled: false });
+  for (const x of [1, 2, 3, 4, 5, 6, 7, 7]) ring(x);
+  assert.ok(!done(f, "ring-all-of-the-prifddinas-bells"), "seven distinct");
+  ring(8);
+  assert.ok(done(f, "ring-all-of-the-prifddinas-bells"));
+
+  const use = () => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(3748), itemId: 3748, npcId: 2263, slot: 0, handled: false });
+  f.player.getInventory().adds(3748, 1);
+  use();
+  assert.equal(f.player.getInventory().getAmount(385), 0, "not before The Fremennik Trials");
+  const trials = require("../plugins/quests/QuestRuntime").getRegisteredQuests().findLast((q) => q.key === "fremennik_trials");
+  trials.setStage(f.player, trials.completionStage ?? trials.completionValue);
+  f.player.getDialogueManager().reset();
+  use();
+  f.player.getDialogueManager().advance();
+  assert.equal(f.player.getInventory().getAmount(385), 0, "asked first");
+  const prompt = core.MultiChatboxPrompt;
+  prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
+  assert.equal(f.player.getInventory().getAmount(385), 1);
+  assert.ok(done(f, "trade-with-bardur"));
+});
+
+test("50 tickets at once, the Hallowed tools, Morytania's rum, the 85 gate and a 6:30 Sepulchre", (t) => {
+  const f = pactsCharacter(t);
+  const emit = (name, fields) => PM.emitCustomEvent(name, { player: f.player, ...fields });
+  emit("agility-dispenser:tickets-redeemed", { count: 49 });
+  assert.ok(!done(f, "redeem-50-wilderness-agility-tickets"));
+  emit("agility-dispenser:tickets-redeemed", { count: 50 });
+  assert.ok(done(f, "redeem-50-wilderness-agility-tickets"), `${f.messages}`);
+  for (const tool of ["Hallowed grapple", "Hallowed focus", "Hallowed symbol"]) emit("collection-log:obtain", { itemId: item(tool), amount: 1 });
+  assert.ok(!done(f, "obtain-every-hallowed-tool"));
+  emit("collection-log:obtain", { itemId: item("Hallowed hammer"), amount: 1 });
+  assert.ok(done(f, "obtain-every-hallowed-tool"));
+  emit("league:area-unlocked", { league: 6, area: 5 });
+  assert.ok(done(f, "smuggle-some-rum"));
+  emit("farming-guild:tier-entered", { level: 65 });
+  assert.ok(!done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("farming-guild:tier-entered", { level: 85 });
+  assert.ok(done(f, "enter-the-farming-guild-s-high-tier"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 651 });
+  assert.ok(!done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+  emit("hallowed-sepulchre:floor-completed", { floor: 5, time: 650 });
+  assert.ok(done(f, "complete-the-hallowed-sepulchre-in-6-30"));
+});
+
+test("Lieve McCracken enhances tridents for ten tentacles, noted or not, with the transcript's lines", (t) => {
+  const f = pactsCharacter(t);
+  const I = core.ItemIdentifiers;
+  const inventory = f.player.getInventory();
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  const use = (itemId) => PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(itemId), itemId, npcId: 7412, slot: 0, handled: false });
+  const said = () => f.player.getDialogueManager().getCurrent()?.getText();
+  inventory.adds(I.UNCHARGED_TRIDENT, 1);
+  for (let i = 0; i < 9; i++) inventory.adds(I.KRAKEN_TENTACLE, 1);
+  use(I.UNCHARGED_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 0, "nine are not enough");
+  assert.match(said(), /Ya gotta bring me 10 tentacles/);
+  inventory.adds(noted, 1);
+  use(I.UNCHARGED_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TRIDENT_E_), 1);
+  assert.equal(inventory.getAmount(I.KRAKEN_TENTACLE) + inventory.getAmount(noted), 0);
+  assert.equal(said().replace(/\s+/g, " "), "Lieve enhances your trident. She has no more tentacles stored for you.");
+  assert.ok(done(f, "enhance-a-trident-of-the-seas"), `${f.messages}`);
+  use(I.UNCHARGED_TRIDENT_E_);
+  assert.match(said(), /already been enhanced/);
+  inventory.resetItems();
+  inventory.adds(I.UNCHARGED_TOXIC_TRIDENT, 1);
+  inventory.adds(noted, 10);
+  use(I.UNCHARGED_TOXIC_TRIDENT);
+  assert.equal(inventory.getAmount(I.UNCHARGED_TOXIC_TRIDENT_E_), 1);
+});
+
+test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a ghast, Saradomin's light", (t) => {
+  const f = pactsCharacter(t);
+  const inventory = f.player.getInventory();
+  const useOn = (itemId, objectId) => {
+    const object = new core.GameObject(objectId, f.player.getLocation(), 10, 0);
+    const event = { player: f.player, item: new core.Item(itemId), itemId, slot: 0, object, objectId, handled: false };
+    PM.emitItemOnObject(event);
+  };
+  inventory.adds(1635, 1);
+  useOn(1635, core.CacheDefinitions.getLocId("wilderness_volcanoforge"));
+  assert.equal(inventory.getAmount(1635), 0, "the ring is gone");
+  assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
+  useOn(347, 1967);
+  assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
+  inventory.adds(10476, 1);
+  PM.emitItemOnNpc({ player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false });
+  assert.ok(done(f, "feed-a-ghast-some-sweets"));
+});
+
+test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the Volcanic Furnace only", (t) => {
+  const f = pactsCharacter(t);
+  const jungle = (type) => PM.emitCustomEvent("tai-bwo-wannai-cleanup:jungle-cleared", { player: f.player, jungle: type });
+  jungle("medium");
+  assert.ok(!done(f, "fully-clear-a-dense-jungle"));
+  jungle("dense");
+  assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  f.player.getInventory().adds(995, 100);
+  const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+  PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  for (let i = 0; i < 20 && f.player.getInventory().getAmount(619) === 0; i++) {
+    const options = prompt.getPending(f.player)?.options;
+    const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+    if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+    else manager.advance();
+  }
+  assert.equal(f.player.getInventory().getAmount(619), 1, "a ticket");
+  assert.equal(f.player.getInventory().getAmount(995), 65);
+  assert.ok(done(f, "sleep-in-paramaya-inn"));
+  PM.emitCustomEvent("skills:produced", { player: f.player, itemId: item("Mithril bar"), amount: 1 });
+  assert.ok(!done(f, "smelt-a-mithril-bar-in-a-volcanic-fissure"), "no volcanic furnace here");
+});
+
+test("Kaleb refuses before the purchase message when coins or ticket space are missing", (t) => {
+  for (const coins of [0, 34, 35]) {
+    const f = pactsCharacter(t);
+    if (coins) f.player.getInventory().adds(995, coins);
+    const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
+    PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
+    const manager = f.player.getDialogueManager(), prompt = core.MultiChatboxPrompt;
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      const line = manager.getCurrent()?.getText?.() ?? "";
+      seen.push(line);
+      if (/not have enough money/.test(line) || f.player.getInventory().getAmount(619)) break;
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => /anything for sale|night's rest/i.test(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else manager.advance();
+    }
+    assert.equal(f.player.getInventory().getAmount(619), coins === 35 ? 1 : 0);
+    if (coins < 35) {
+      assert.ok(seen.some((line) => line === "I'm afraid you do not have enough money for that, Bwana."));
+      assert.ok(!seen.some((line) => /You purchase/.test(line)), "no false purchase confirmation");
+      assert.ok(!done(f, "sleep-in-paramaya-inn"));
+    }
+  }
+  const f = pactsCharacter(t);
+  f.player.getInventory().setItems(Array.from({ length: 28 }, (_, i) => new core.Item(i === 0 ? 995 : 526, i === 0 ? 176 : 1)));
+  const event = { player: f.player, npcId: core.NpcIdentifiers.KALEB_PARAMAYA, stepId: "g2RMkS", kind: "message", handled: false };
+  PM.emitCustomEvent("npc-dialogue:action", event);
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.equal(f.player.getInventory().getAmount(995), 176);
+  assert.equal(f.player.getInventory().getAmount(619), 0);
+});
+
+test("Saradomin's light is spent once, after confirming", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInventory().adds(13256, 1);
+  PM.emitItemAction({ player: f.player, item: new core.Item(13256), itemId: 13256, slot: 0, clickType: 1, handled: false });
+  assert.equal(f.player.getInventory().getAmount(13256), 1, "asked first");
+  assert.ok(!done(f, "consume-a-saradomin-s-light"));
+  require("../plugins/items/NoveltyUses.plugin")._test.submit(f.player); // "Yes."
+  assert.equal(f.player.getInventory().getAmount(13256), 0);
+  assert.ok(done(f, "consume-a-saradomin-s-light"), `${f.messages}`);
+});
+
+test("NPC errands through real Talk-to: Arnold, the Old Nite, iron sheets, Longramble and the mushroom", (t) => {
+  const f = pactsCharacter(t);
+  const say = (name, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId, definition: { name, getName: () => name }, handled: false });
+  const inventory = f.player.getInventory();
+  const manager = f.player.getDialogueManager();
+  const prompt = core.MultiChatboxPrompt;
+  /** Talk-to, taking the first listed option each menu offers, to the end of the chat. */
+  const talk = (name, ...picks) => {
+    manager.reset();
+    const npc = npcAt(t, f, name, 1, 0);
+    const definition = npc.getDefinition();
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false });
+    for (let i = 0; i < 40; i++) {
+      const options = prompt.getPending(f.player)?.options;
+      const index = options?.findIndex((option) => picks.includes(option)) ?? -1;
+      if (index >= 0) prompt.handleInterfaceActionClick({ player: f.player, buttonId: prompt.OPTIONS_WIDGET_ID, groupId: 219, slot: index + 1, action: index + 1 });
+      else if (manager.isActive()) manager.advance();
+      else break;
+    }
+  };
+  say("Arnold Lydspor", "_sNVIa");
+  assert.equal(inventory.getAmount(1965), 1);
+  assert.ok(done(f, "receive-a-gift-from-arnold"), `${f.messages}`);
+
+  talk("Camarst", "Got anything strong to drink?");
+  assert.ok(!done(f, "order-a-drink-at-the-old-nite"), "no coins, no beer");
+  inventory.adds(995, 10);
+  talk("Camarst", "Got anything strong to drink?");
+  assert.equal(inventory.getAmount(995), 8);
+  assert.equal(inventory.getAmount(1917), 1);
+  assert.ok(done(f, "order-a-drink-at-the-old-nite"));
+
+  inventory.resetItems();
+  f.player.setAttribute("quest.swan_song.stage", 190);
+  for (let i = 0; i < 19; i++) inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.equal(inventory.getAmount(995), 380);
+  assert.ok(!done(f, "sell-20-iron-sheets"), "19 sheets are not 20");
+  inventory.adds(7941, 1);
+  talk("Franklin Caranos", "Yes, that'll do nicely.");
+  assert.ok(done(f, "sell-20-iron-sheets"));
+
+  inventory.adds(2187, 1);
+  assert.ok(!done(f, "feed-longramble"));
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: 12466, stepId: "fVX5us", definition: { name: "Longramble", getName: () => "Longramble" }, handled: false });
+  assert.ok(done(f, "feed-longramble"), "The Path of Glouphrie's own trade");
+  say("Malignius Mortifer", "zYJA9e");
+  assert.ok(done(f, "become-a-mushroom"));
+});
+
+test("a deposit counts for Peer only through Peer's box", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getInterfaceId = () => 192; // the fixture has no client to hold the box open
+  const deposit = (source) => {
+    PM.emitCustomEvent("bank:open-deposit-box", { player: f.player, source });
+    f.player.getInventory().adds(995, 5);
+    PM.emitInterfaceActionClick({ player: f.player, buttonId: (192 << 16) | 31, action: 1, handled: false });
+  };
+  deposit(undefined);
+  assert.ok(!done(f, "deposit-an-item-using-peer-the-seer"), "an ordinary box is not Peer");
+  deposit("peer-the-seer");
+  assert.ok(done(f, "deposit-an-item-using-peer-the-seer"), `${f.messages}`);
+});
+
+test("headbang beside Ket'sal K'uk (emote slot 15)", async (t) => {
+  const f = pactsCharacter(t);
+  await emote(f, 15);
+  assert.ok(!done(f, "headbang-with-ket-sal-k-uk"), "nobody to headbang with");
+  npcAt(t, f, "Ket'sal K'uk", 1, 0);
+  await emote(f, 15);
+  assert.ok(done(f, "headbang-with-ket-sal-k-uk"));
+});
+
 test("a Penguin Agility lap needs all four sections in order", (t) => {
   const f = pactsCharacter(t, [2634, 4054, 0], [8]);
   const I = core.ObjectIdentifiers;

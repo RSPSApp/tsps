@@ -42,14 +42,14 @@ function soulProjectile(fight, from, to, geometry, id) {
 function activate(fight, kind) {
   const [x, y] = centre(fight);
   const special = fight.special;
-  Object.assign(special, { active: true, switchAllowed: true, activeAge: special.age, left: kind === 'souls' ? 18 : kind === 'seeds' ? 40 : 12 });
+  Object.assign(special, { active: true, switchAllowed: true, activeAge: special.age, left: kind === 'souls' ? fight.awakened?.soulTicks ?? 18 : kind === 'seeds' ? fight.awakened?.seedTicks ?? 40 : 12 });
   if (kind === 'seeds') {
     const pattern = Common.random(0, 3);
     special.seeds = seedLayout(pattern).map(({ dx, dy, light }) => ({ x: x + 1 + dx, y: y + 1 + dy, light, active: true, materialX: x + 1 + dx + (fight.shadow ? Common.data.site.realmOffset : 0), object: null }));
     special.clean = true;
   }
   else if (kind === 'screech') {
-    special.blasts = 3;
+    special.blasts = fight.awakened?.screechBlasts ?? 3;
     const health = Array(8).fill(20), strongest = Common.random(0, 7);
     health[strongest] = 60;
     health[strongest === 7 ? 6 : strongest + 1] = 40;
@@ -74,14 +74,15 @@ function activate(fight, kind) {
   else {
     special.souls = [];
     special.rewarded = new Set();
-    const groups = Common.data.soulSets.flatMap((set, group) => Array(set.size).fill(group));
+    // Awakened: one more soul to each set, 16 in all (Wiki).
+    const groups = Common.data.soulSets.flatMap((set, group) => Array(set.size + (fight.awakened ? 1 : 0)).fill(group));
     for (let index = groups.length - 1; index > 0; index--) {
       const other = Common.random(0, index);
       [groups[index], groups[other]] = [groups[other], groups[index]];
     }
     // Capture 3281: the souls fly out of the boss on 668 now and appear next tick.
     const from = Common.core.Projectile.centreOf(fight.boss);
-    Common.data.specials.souls.forEach(([soulX, soulY], index) => {
+    [...Common.data.specials.souls, ...(fight.awakened?.extraSouls ?? [])].forEach(([soulX, soulY], index) => {
       const tileX = soulX - (fight.shadow ? Common.data.site.realmOffset : 0);
       soulProjectile(fight, from, new Common.core.Location(tileX, soulY, 0), Common.data.soulProjectiles.spawn, Common.data.projectiles.soulSpawn);
       special.souls.push({ npc: null, group: groups[index], materialX: soulX, y: soulY, dead: false });
@@ -161,7 +162,8 @@ function columnHealth(fight, column) {
  * tick from the pulse: seeds 40 ticks, screech 11, souls 17 starting a tick later. */
 function specialTimer(fight, special) {
   const timer = Common.data.specialTimer;
-  const start = special.activeAge + (special.kind === 'souls' ? 1 : 0), span = timer.ticks[special.kind];
+  const awakenedSpan = { souls: fight.awakened && fight.awakened.soulTicks - 1, seeds: fight.awakened?.seedTicks }[special.kind];
+  const start = special.activeAge + (special.kind === 'souls' ? 1 : 0), span = awakenedSpan || timer.ticks[special.kind];
   if (special.age <= start || special.timerDone)
     return;
   const remaining = start + span - special.age;
@@ -198,7 +200,7 @@ function resume(fight) {
   fight.nextAttack = fight.tick + 15;
   fight.setShadow(false);
   // A crossed health threshold replaces the bind with the next special.
-  if (fight.startedSpecials < 3 && fight.boss.getHitpoints() <= Common.data.thresholds[fight.startedSpecials]) {
+  if (fight.startedSpecials < fight.thresholds.length && fight.boss.getHitpoints() <= fight.thresholds[fight.startedSpecials]) {
     fight.nextAttack = fight.tick;
     return;
   }
@@ -293,12 +295,13 @@ function screechImpact(fight, special) {
   if (special.age !== pending.castAge + 2)
     return false;
   if (!pending.cover)
-    Common.damage(fight, 45, 45);
+    Common.damage(fight, fight.awakened?.screechDamage ?? 45, fight.awakened?.screechDamage ?? 45);
   for (const column of special.columns)
     if (column.active) {
-      column.hp -= 20;
+      const wear = 20; // Wiki: every screech, both modes
+      column.hp -= wear;
       column.npc.setHitpoints(Math.max(0, column.hp));
-      column.npc.addTickHit(new Common.core.HitDamage(20, Common.core.HitMask.RED));
+      column.npc.addTickHit(new Common.core.HitDamage(wear, Common.core.HitMask.RED));
       if (column === pending.cover || column.hp <= 0) {
         column.active = false;
         column.removeAt = special.age + 1;
@@ -381,7 +384,7 @@ function process(fight) {
       }
       if (!seed.light) {
         special.clean = false;
-        Common.damage(fight, Common.random(15, 25));
+        Common.damage(fight, Common.random(...(fight.awakened?.darkSeed ?? [15, 25])));
       }
       if (last) {
         if (special.clean)
@@ -420,7 +423,7 @@ function process(fight) {
     if (special.left <= 0) {
       animate(Common.data.animations.soulResolve);
       if (special.rewarded.size === 0) {
-        Common.damage(fight, 50);
+        Common.damage(fight, fight.awakened?.soulFailDamage ?? 50);
         fight.boss.heal(100);
       }
       const result = special.rewarded.size ? 'soulsPartial' : 'soulsFailed';

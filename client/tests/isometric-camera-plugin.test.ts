@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { inject } from "@runelite/client/plugins/PluginInjector";
 import { Camera, ProjectionType } from "../game/Camera";
+import { DEFAULT_CAMERA_TURN_SETTINGS, NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput } from "../game/input/NativeCameraTurn";
 import type { CameraRotation } from "../game/plugins/ClientPluginManager";
 import { IsometricCameraPlugin } from "../game/plugins/isometric/IsometricCameraPlugin";
 import { IsometricConfig } from "../game/plugins/isometric/IsometricConfig";
@@ -81,6 +82,45 @@ async function main(): Promise<void> {
 
     const drag = (dragYaw: number) =>
         plugin.transformCameraRotation({ camera, deltaTime: 16, keyYaw: 0, keyPitch: 0, dragYaw, dragPitch: 0 });
+    // A mouse drag is counted in the cursor's pixels, whatever of its turn has arrived so far.
+    const mouseDrag = (pixels: number, dragYaw = 0) =>
+        plugin.transformCameraRotation({ camera, deltaTime: 16, keyYaw: 0, keyPitch: 0, dragYaw, dragPitch: 0, dragCursorX: pixels });
+    client.inputManager.mouseWheelDown = true;
+    mouseDrag(-175, -350);
+    assert.equal(target(), start, "175 pixels of mouse drag doesn't turn yet");
+    mouseDrag(-5);
+    assert.equal(target(), start - 512, "180 pixels does");
+    mouseDrag(180, 20);
+    assert.equal(target(), start);
+    mouseDrag(0, 900);
+    assert.equal(target(), start, "the turn the drag would have made is not what counts");
+    client.inputManager.mouseWheelDown = false;
+    drag(0);
+
+    // Through the real drag: a 180 pixel flick let go as the mouse stops turns, however quick.
+    // The classic turn trails the cursor, so only part of it has arrived by then.
+    for (const flickMs of [100, 200, 600]) {
+        const turn = new NativeCameraTurn();
+        const before = target();
+        let arrived = 0;
+        for (let t = 0; t <= flickMs + 100; t += 1000 / 60) {
+            const dragging = t <= flickMs;
+            client.inputManager.mouseWheelDown = dragging;
+            const rotation = { camera, deltaTime: 1000 / 60, keyYaw: 0, keyPitch: 0, dragYaw: 0, dragPitch: 0, dragCursorX: 0 };
+            turnCameraFromInput(turn, rotation, {
+                cycle: Math.floor(t / 20), keys: NO_CAMERA_KEYS, settings: DEFAULT_CAMERA_TURN_SETTINGS, touch: false,
+                dragging, dragDeltaX: dragging ? (181 * (1000 / 60)) / flickMs : 0, dragDeltaY: 0,
+            });
+            if (dragging) arrived += rotation.dragYaw;
+            plugin.transformCameraRotation(rotation);
+        }
+        assert.ok(Math.abs(arrived) < 360, `${flickMs} ms: the classic turn is still catching up at release`);
+        assert.equal(target(), before - 512, `a 180 pixel flick over ${flickMs} ms turns`);
+        (plugin as any).targetYaw = before;
+    }
+    client.inputManager.mouseWheelDown = false;
+    drag(0);
+    client.inputManager.isTouch = true;
     client.inputManager.mouseWheelDown = true; // a one-finger touch drag holds the virtual middle button
     drag(-100);
     assert.equal(target(), start, "a short drag doesn't turn");

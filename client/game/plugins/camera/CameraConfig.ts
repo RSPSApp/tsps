@@ -106,10 +106,10 @@ export const CameraConfig = ConfigGroup(
         }),
         easing: ConfigItem({
             name: "Camera easing",
-            description: "Eases the camera into and out of turns instead of starting and stopping at once.",
+            description: "Extra smoothing on top of the game's own short ramp into and out of a turn.",
             position: 20,
             section: "easingSettings",
-            default: true,
+            default: false,
         }),
         easeIn: ConfigItem({
             name: "Ease in",

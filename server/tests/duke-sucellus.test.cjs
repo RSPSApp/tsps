@@ -134,11 +134,11 @@ test('perfect reward context only belongs to dead current boss and its owner',t=
   const copied={};F.context({player:h.p,npc:{__dukeSucellusFight:h.fight,getHitpoints:()=>0},context:copied});assert.deepEqual(copied,{});
   h.fight.perfect=false;F.context({player:h.p,npc:s.boss,context});assert.equal(context.perfectKill,false);
 });
-test('kill time runs from waking to the kill count message and reconciles existing generic kill counts',t=>{
+test('kill time runs from waking to the kill count message and adds to the existing kill count',t=>{
   const h=H.harness(t);let total=41;
   h.api.onCustomEvent('combat-achievements:count',e=>{if(e.monster==='Duke Sucellus')e.total=total;});
   const s=h.enter();s.fight.wake();s.fight.nextAttack=Infinity;h.step(3);s.fight.fell();
-  total=42;h.step(4);s.fight.won(h.p);
+  h.step(4);s.fight.won(h.p); // counted by event: the death itself adds nothing
   assert.equal(h.p.getAttribute(h.C.KILLS),42);
   assert.equal(h.p.getAttribute(h.C.BEST),7);
   assert.ok(h.messages.includes('Fight duration: <col=ff0000>0:04.20</col> (new personal best)'));
@@ -167,5 +167,73 @@ test('the asylum plays Eye See You from arrival; its copied map has no track of 
   const at=h.p.getLocation(),source=Music.instanceSourceTile(s.area,at.getX(),at.getY(),at.getZ());
   assert.deepEqual(Music.tracksAt(source.x,source.y,source.plane,false),[],'nothing to play from the tiles: the previous track would carry on');
   assert.equal(s.area.getMusicTrack(h.p),763);
+  h.Site.leave(h.p);
+});
+test("awakened: an orb at the gate, three poisons to wake 1,697 hitpoints, its own kill count",t=>{
+  const h=H.harness(t),i=h.C.data.items;
+  let yes;
+  h.api.sendMultiChatboxPrompt=(player,question,first,accept)=>{yes=accept;};
+  h.api.onCustomEvent('quest:is-complete',e=>{e.complete=true;});
+  const done=[];
+  h.api.onCustomEvent('combat-achievements:complete',e=>done.push(e.task));
+  h.add(i.awakenerOrb);
+  h.interact({player:h.p,objectId:49138,location:{x:3039,y:6433,z:0},handled:false});
+  assert.equal(h.C.sessionOf(h.p),null,'nothing before the answer');
+  yes();
+  const s=h.C.sessionOf(h.p);
+  assert.equal(s.awakened,true);
+  assert.equal(h.p.getInventory().getAmount(i.awakenerOrb),0);
+  h.add(i.poison,3);h.move([3039,6451]);
+  h.Prep.feed({player:h.p,npc:s.boss});h.Prep.feed({player:h.p,npc:s.boss});
+  assert.equal(s.wakeAt,null,'two doses are not enough');
+  h.Prep.feed({player:h.p,npc:s.boss});h.step();
+  assert.equal(s.boss.getHitpoints(),1697);
+  const fight=s.fight;
+  fight.nextAttack=Infinity;
+  const Model=require('../plugins/bosses/dukesucellus/Model.DukeSucellus');
+  assert.equal(Model.gasCount(1289,fight.stats),4);
+  assert.equal(Model.gasCount(1290,fight.stats),1);
+  const Hazards=require('../plugins/bosses/dukesucellus/Hazards.DukeSucellus');
+  Hazards.bile(fight);
+  s.boss.setHitpoints(500);
+  h.p.setHitpoints(99);
+  h.step(3);
+  assert.ok(fight.orb,'the orb crosses below 32%');
+  assert.ok(fight.pools.size>0);
+  assert.ok([...fight.pools.values()].every(pool=>pool.loc.getId()===30032),'acid pool locs');
+  assert.ok(h.p.isPoisoned(),'standing in bile poisons');
+  assert.equal(fight.orb.y,6451,'the row he is fought from');
+  // rsprox 1000277: a run drips on both tiles; each pool lasts 9 ticks and is not renewed.
+  Hazards.bile(fight);
+  for(const tile of [...fight.pools.keys()])fight.pools.get(tile).until=0;
+  h.step();
+  const [at]=[...fight.pools.keys()].slice(-1),born=fight.pools.get(at).until;
+  const here=h.p.getLocation();
+  h.step();
+  assert.equal(fight.pools.get(at).until,born,'standing on a pool does not renew it');
+  assert.equal(born-s.tick,8,'nine ticks of life, one gone');
+  const before=fight.pools.size;
+  // An L-shaped run step: the pool goes on the tile walked, not the arithmetic midpoint.
+  const {Location}=require('../dist/game/model/Location'),{Direction}=require('../dist/game/model/Direction');
+  const to=new Location(here.getX()+2,here.getY()+1,here.getZ());
+  h.p.setLocation(to);
+  h.p.setRunningDirection(Direction.EAST);
+  s.area.process(h.p);
+  h.p.setRunningDirection(Direction.NONE);
+  h.step();
+  assert.equal(fight.pools.size,before+2,'the run step and its middle tile');
+  const walked=require('../plugins/bosses/dukesucellus/Common.DukeSucellus').source(s,new Location(to.getX()-1,to.getY(),to.getZ()));
+  assert.ok(fight.pools.has(walked.join(',')),'the tile run through');
+  const rules=[],eligible={player:h.p,npc:s.boss,eligible:true};
+  h.api.emitCustomEvent('npc-drops:chance',{player:h.p,npc:s.boss,rules});
+  h.api.emitCustomEvent('slayer:target-eligible',eligible);
+  assert.equal(rules[0].multiplier,3);
+  assert.equal(eligible.eligible,false);
+  fight.fell();fight.won(h.p);
+  assert.ok(h.messages.some(line=>line.startsWith('Fight duration:')),'its own duration line');
+  assert.ok(h.packets.some(([name,id,value])=>name==='sendConfig'&&id===3974&&value===1));
+  assert.equal(h.p.getAttribute('duke-sucellus:awakened-kills'),1);
+  assert.equal(h.p.getAttribute('duke-sucellus:kills')??0,0);
+  assert.deepEqual(done,['Duke Sucellus Sleeper']);
   h.Site.leave(h.p);
 });

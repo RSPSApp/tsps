@@ -378,7 +378,7 @@ function feed(event) {
   const cycle = Common.core.World.getProcessCycle();
   if (item !== items.poison && session.lastPowderCycle === cycle)
     return true;
-  const result = Model.feed(session.meter, item === Common.data.items.poison ? Common.data.normal.poison : 5, Common.data.normal.meter);
+  const result = Model.feed(session.meter, item === Common.data.items.poison ? Common.data.normal.poison : 5, session.stats.meter);
   if (!result.consumed)
     return true;
   inventory.deleteNumber(item, 1);
@@ -389,7 +389,7 @@ function feed(event) {
   const splat = new Common.core.HitDamage(damage, Common.core.HitMask.GREEN).setSplatTypes(Common.data.meters.poisonSplat, Common.data.meters.poisonSplat);
   splat.setSource(event.player);
   session.boss.addTickHit(splat);
-  session.boss.setDisplayedHealth({ current: session.meter, max: Common.data.normal.meter, bar: Common.data.meters.poison });
+  session.boss.setDisplayedHealth({ current: session.meter, max: session.stats.meter, bar: Common.data.meters.poison });
   Common.api.emitCustomEvent('boss-hud:update', { player: event.player, current: session.meter });
   if (item !== items.poison)
     session.lastPowderCycle = cycle;

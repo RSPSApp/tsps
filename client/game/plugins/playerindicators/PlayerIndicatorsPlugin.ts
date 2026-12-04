@@ -37,7 +37,7 @@ export class PlayerIndicatorsPlugin extends Plugin {
         name: "Player Indicators",
         description: "Highlight players on-screen and/or on the minimap",
         tags: ["highlight", "minimap", "overlay", "players"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "playerindicatorsplugin",
     };
 

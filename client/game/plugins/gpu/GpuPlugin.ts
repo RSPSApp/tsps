@@ -7,7 +7,7 @@ import {
     getPerformancePolicy,
     subscribePerformancePolicy,
 } from "../../performance/PerformancePolicy";
-import { AntiAliasingMode, GpuConfig, MAX_DRAW_DISTANCE, MIN_DRAW_DISTANCE } from "./GpuConfig";
+import { AntiAliasingMode, DEFAULT_DRAW_DISTANCE, GpuConfig, MAX_DRAW_DISTANCE, MAX_FOG_DEPTH, MIN_DRAW_DISTANCE } from "./GpuConfig";
 
 /** What the renderers apply while the plugin is on. */
 export interface GpuSettings {
@@ -20,10 +20,14 @@ export interface GpuSettings {
     fpsLimit: number;
     /** The shaders' u_colorBanding: 255 is smooth, lower rounds colours into fewer steps. */
     colorBanding: number;
+    /** Interpolate RGB between vertices instead of the native per-pixel palette lookup. */
+    smoothBanding: boolean;
     /** Fog start follows the draw distance (autoFogDepthFactor) or sits at fogDepth tiles. */
     autoFogDepth: boolean;
     autoFogDepthFactor: number;
     fogDepth: number;
+    /** "Fog depth" is 0: no fog is drawn at all, as RuneLite's GPU plugin at 0. */
+    fogOff: boolean;
     /** These are the user's choices, so the mobile profile's distance caps must not lower them. */
     overrideDeviceCaps: boolean;
 }
@@ -38,26 +42,70 @@ const MSAA_SAMPLES: Readonly<Record<string, number>> = {
 const clamp = (value: number, min: number, max: number) =>
     Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
 
+/**
+ * What a profile that never touched the GPU settings gets. On an ordinary desktop (the "high"
+ * preset) these are RuneLite's GPU defaults: 50 tiles, MSAA x2, no fog. Weaker presets keep
+ * their own: no anti-aliasing, the client's draw distance under the preset's cap, and fog over
+ * the last part of a short view (no fog depth: the preset's share of the capped distance).
+ */
+export function freshGpuDefaults(
+    policy: { preset: string; sceneMsaaSamples: number; autoFogDepthFactor: number },
+    clientDrawDistance: number,
+): { antiAliasingMode: AntiAliasingMode; drawDistance: number; fogDepth: number | undefined } {
+    if (policy.preset === "high") {
+        return {
+            antiAliasingMode: AntiAliasingMode.MSAA_2,
+            // A distance chosen elsewhere in the client (above its 25 minimum) is a choice.
+            drawDistance: clientDrawDistance > MIN_DRAW_DISTANCE ? clientDrawDistance : DEFAULT_DRAW_DISTANCE,
+            fogDepth: 0,
+        };
+    }
+    return {
+        antiAliasingMode: policy.sceneMsaaSamples > 0 ? AntiAliasingMode.MSAA_2 : AntiAliasingMode.DISABLED,
+        drawDistance: clientDrawDistance,
+        fogDepth: undefined,
+    };
+}
+
 /** Reads the config into what the renderers apply. */
 export function resolveGpuSettings(config: {
     antiAliasingMode: string;
     drawDistance: number;
     fpsLimit: number;
     colorBanding: number;
+    /** RuneLite's fog depth: tiles in from the edge of the view; 0 is none. Wins when given. */
+    fogDepth?: number;
+    smoothBanding?: boolean;
     autoFog: boolean;
     fogStart: number;
     manualFogStart: number;
 }, overrideDeviceCaps = true): GpuSettings {
+    const drawDistance = clamp(config.drawDistance | 0, MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE);
+    // The shaders fade from a start, in tiles out from the player, to the draw distance. A start
+    // at the draw distance is no fog.
+    const fog = config.fogDepth === undefined
+        ? {
+            autoFogDepth: config.autoFog,
+            autoFogDepthFactor: clamp(config.fogStart, 0, 100) / 100,
+            fogDepth: clamp(config.manualFogStart, 0, 400),
+            fogOff: false,
+        }
+        : {
+            autoFogDepth: false,
+            autoFogDepthFactor: 1,
+            fogDepth: Math.max(0, drawDistance - clamp(config.fogDepth | 0, 0, MAX_FOG_DEPTH)),
+            // A start at the draw distance would still fade the outermost tile.
+            fogOff: (config.fogDepth | 0) <= 0,
+        };
     return {
         msaaSamples: MSAA_SAMPLES[config.antiAliasingMode] ?? 0,
         fxaa: config.antiAliasingMode === AntiAliasingMode.FXAA,
-        drawDistance: clamp(config.drawDistance | 0, MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE),
+        drawDistance,
         fpsLimit: clamp(config.fpsLimit | 0, 0, 1000),
         // The same mapping as the dev panel's Color Banding slider.
         colorBanding: 255 - clamp(config.colorBanding | 0, 0, 100) * 2,
-        autoFogDepth: config.autoFog,
-        autoFogDepthFactor: clamp(config.fogStart, 0, 100) / 100,
-        fogDepth: clamp(config.manualFogStart, 0, 400),
+        smoothBanding: !!config.smoothBanding,
+        ...fog,
         overrideDeviceCaps,
     };
 }
@@ -146,24 +194,26 @@ export class GpuPlugin extends Plugin {
         const stored = (key: string) =>
             this.configManager.getConfiguration(GpuConfig.group, key) !== undefined;
 
-        const antiAliasingMode = stored("antiAliasingMode")
-            ? config.antiAliasingMode()
-            : policy.sceneMsaaSamples > 0
-                ? AntiAliasingMode.MSAA_4
-                : AntiAliasingMode.DISABLED;
+        const fresh = freshGpuDefaults(policy, this.client.renderDistance);
+        const antiAliasingMode = stored("antiAliasingMode") ? config.antiAliasingMode() : fresh.antiAliasingMode;
         const drawDistance = policy.explicitDrawDistance
-            ?? (stored("drawDistance") ? config.drawDistance() : this.client.renderDistance);
+            ?? (stored("drawDistance") ? config.drawDistance() : fresh.drawDistance);
         const fpsLimit = policy.explicitFpsLimit
             ?? (stored("fpsLimit") ? config.fpsLimit() : policy.fpsLimit ?? config.fpsLimit());
         const colorBanding = stored("colorBanding")
             ? config.colorBanding()
             : policy.colorBanding === 255 ? 0 : 100;
+        // "Fog depth" once set; else a fog choice saved under the older settings; else the default.
+        const legacyFog = stored("autoFog") || stored("fogStart") || stored("manualFogStart");
+        const fogDepth = stored("fogDepth") ? config.fogDepth() : legacyFog ? undefined : fresh.fogDepth;
         const fogStart = stored("fogStart") ? config.fogStart() : policy.autoFogDepthFactor * 100;
         return resolveGpuSettings({
             antiAliasingMode,
             drawDistance,
             fpsLimit,
             colorBanding,
+            fogDepth,
+            smoothBanding: config.smoothBanding(),
             autoFog: stored("autoFog") ? config.autoFog() : true,
             fogStart,
             manualFogStart: config.manualFogStart(),

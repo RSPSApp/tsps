@@ -22,6 +22,8 @@ export type WidgetInputState = {
     lastHoverHitY: number;
     cachedHoverHits: any[] | null;
     lastHoverListenerCycle: number;
+    /** The client cycle the held-widget handlers last ran in. */
+    lastHeldInputCycle: number;
 };
 
 export type WidgetInputFrame = {
@@ -37,7 +39,23 @@ export type WidgetInputFrame = {
     getWidgetFlags: (w: any) => number;
     collectFromAllRoots: (px: number, py: number) => any[];
     invalidateHoverCache: () => void;
+    /**
+     * Client cycles (20 ms) since input was last handled. Natively a held widget's scripts and
+     * the old scrollbar arrows run once per cycle; frames are drawn more or less often than that.
+     * Absent is one.
+     */
+    cyclesDue?: number;
 };
+
+/** The most cycles one frame makes up for after a stall. */
+export const MAX_CYCLES_DUE = 10;
+
+/** Cycles passed since `lastCycle` (one the first time), for work the native client does per cycle. */
+export function cyclesSince(lastCycle: number, cycle: number): number {
+    if (lastCycle < 0) return 1;
+    const passed = (cycle | 0) - (lastCycle | 0);
+    return passed <= 0 ? 0 : Math.min(passed, MAX_CYCLES_DUE);
+}
 
 export type WidgetInputControllerDeps = {
     getInputManager: () => InputManager;
@@ -120,5 +138,6 @@ export function createWidgetInputState(): WidgetInputState {
         lastHoverHitY: -1,
         cachedHoverHits: null,
         lastHoverListenerCycle: -1,
+        lastHeldInputCycle: -1,
     };
 }

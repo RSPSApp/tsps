@@ -204,6 +204,7 @@
     "complete-the-theatre-of-blood-100-times": {"kind": "tob", "modes": ["normal", "hard"], "count": 100},
     "enhance-a-trident-of-the-seas": {"kind": "deed", "event": "trident:enhanced", "count": 1},
     "equip-all-zenyte-jewelry": {"kind": "equip-each", "items": [["Amulet of torture", "Amulet of torture (or)"], ["Necklace of anguish", "Necklace of anguish (or)"], ["Tormented bracelet", "Tormented bracelet (or)"], ["Ring of suffering", "Ring of suffering (i)", "Ring of suffering (r)", "Ring of suffering (ri)"]]},
+    "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},
     "pickpocket-a-diamond-from-a-tzhaar": {"kind": "pickpocket-loot", "npcs": ["TzHaar-Hur"], "items": ["Uncut diamond"], "count": 1},
     "equip-a-full-gilded-set": {"kind": "equip-any-set", "sets": [["Gilded full helm", "Gilded platebody", ["Gilded platelegs", "Gilded plateskirt"], "Gilded kiteshield"], ["Gilded d'hide body", "Gilded d'hide chaps", "Gilded d'hide vambraces"]]},
     "equip-a-full-gilded-or-trimmed-wizard-set": {"kind": "equip-any-set", "sets": [["Blue wizard hat (g)", "Blue wizard robe (g)", "Blue skirt (g)"], ["Blue wizard hat (t)", "Blue wizard robe (t)", "Blue skirt (t)"], ["Black wizard hat (g)", "Black wizard robe (g)", "Black skirt (g)"], ["Black wizard hat (t)", "Black wizard robe (t)", "Black skirt (t)"]]},
@@ -480,6 +481,7 @@
     "complete-tzhaar-ket-raks-special-challenge": {"kind": "deed", "event": "tzhaar-ket-rak:challenge-completed", "where": {"number": 8}, "count": 1}
   },
   "5": {
+    "pickpocket-a-varrock-guard": {"kind": "deed", "event": "thieving:success", "where": {"method": "pickpocket", "npcId": [11911, 11912, 11913, 11914, 11915, 11916, 11917]}, "area": 1, "count": 1},
     "recolour-a-piece-of-the-ancestral-robes": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Twisted ancestral colour kit"}, "count": 1},
     "attach-a-holy-ornament-kit-to-the-scythe-of-vitur": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Holy ornament kit", "result": [25736, 25738]}, "count": 1},
     "attach-a-sanguine-ornament-kit-to-the-scythe": {"kind": "deed", "event": "ornament-kits:applied", "where": {"kit": "Sanguine ornament kit", "result": [25739, 25741]}, "count": 1},

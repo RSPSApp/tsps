@@ -1133,10 +1133,6 @@ export class OsrsClient {
     // Camera behavior
     // When true, disables free-cam and keeps camera focused on Player[0]
     followPlayerCamera: boolean = true;
-    // OSRS-style zoom shape parameters (match vanilla defaults)
-    // Used to convert pitch into camera distance with viewport scaling
-    zoomHeight: number = 256;
-    zoomWidth: number = 320;
     // OSRS `camFollowHeight` (world units): height offset from tile height for camera focal Y.
     // Set via CAM_SETFOLLOWHEIGHT/CAM_GETFOLLOWHEIGHT opcodes.
     camFollowHeight: number = 50;

@@ -470,7 +470,7 @@ export function worldToScreen(host: WebGLOsrsRendererHost, x: number, y: number,
         const out = vec4.create();
         vec4.transformMat4(out, p, camera.viewMatrix);
         vec4.transformMat4(out, out, camera.projectionMatrix);
-        // Behind the camera (or nearer than its near plane, 0.1) w is not positive: dividing would
+        // Behind the camera (or within 0.1 of it) w is not positive: dividing would
         // mirror the point onto the screen, putting head icons and hitsplats in the sky.
         if (!(out[3] > 0.1)) return undefined;
         const ndcX = out[0] / out[3];

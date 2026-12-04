@@ -141,7 +141,13 @@ function terrainTestSetup(dir = fs.mkdtempSync(path.join(os.tmpdir(), "edit-terr
         if (!entry || !objects) return null;
         const header = Buffer.alloc(28);
         header.writeInt32BE(1, 0);
-        return Buffer.concat([header, Buffer.from(objects), Buffer.from(entry.terrainData)]);
+        header.writeInt32BE(objects.length, 20);
+        return Buffer.concat([header.subarray(0, 24), Buffer.from(objects), header.subarray(24), Buffer.from(entry.terrainData)]);
+      },
+      readRegionPack: (_regionId, file) => {
+        const pack = fs.readFileSync(file);
+        const objectEnd = 24 + pack.readInt32BE(20);
+        return { objectData: pack.subarray(24, objectEnd), terrainData: pack.subarray(objectEnd + 4) };
       },
       getRegionIds: () => [...stored.keys()].sort((a, b) => a - b),
     },
@@ -311,6 +317,23 @@ test("terrain validation", async () => {
   })).isError, true);
 });
 
+test("terrain preview writes nothing and erasing an overlay affects only the requested plane", async () => {
+  const t = terrainTestSetup();
+  const tile = { x1: 3222, y1: 3218, x2: 3222, y2: 3218 };
+  const review = await t.call("paint_ground", { ...tile, overlay: 5, dryRun: true });
+  assert.equal(review.dryRun, true);
+  assert.equal(review.regions[0].tiles, 1);
+  assert.equal(t.stored.size, 0);
+  assert.equal(fs.existsSync(path.join(t.dir, "regions")), false);
+  await t.call("paint_ground", { ...tile, overlay: 5, underlay: 2 });
+  await t.call("paint_ground", { ...tile, z: 1, overlay: 7 });
+  await t.call("paint_ground", { ...tile, overlay: 0, underlay: 0 });
+  const ground = await t.call("describe_tile", { x: 3222, y: 3218, z: 0 });
+  assert.equal(ground.overlay, null);
+  assert.equal(ground.underlay, null);
+  assert.equal((await t.call("describe_tile", { x: 3222, y: 3218, z: 1 })).overlay.id, 7);
+});
+
 // --- review follow-ups -------------------------------------------------------
 
 test("terrain writes leave exactly one region file, in the editor's pack format", async () => {
@@ -332,10 +355,15 @@ test("terrain saves and clears both sides of a region boundary in one layer", as
   const { call } = terrainTestSetup(data);
   const rect = { x1: 3263, y1: 3218, x2: 3264, y2: 3218 };
   const mapEdits = path.join(data, "map-edits");
+  const review = await call("paint_ground", { ...rect, overlay: 5, dryRun: true });
+  assert.equal(review.dryRun, true);
+  assert.equal(review.regions.length, 2);
+  assert.equal(readLayers(data).latest, undefined);
   const painted = await call("paint_ground", { ...rect, overlay: 5 });
   assert.equal(painted.regions.length, 2);
   const [layer] = fs.readdirSync(mapEdits);
   assert.deepEqual(fs.readdirSync(mapEdits), [layer]);
+  assert.equal(painted.layer, layer);
   const files = painted.regions.map(({ regionId, packFile }) => {
     const base = path.join(data, "regions", `${regionId}.pack`);
     assert.equal(packFile, path.join(mapEdits, layer, "regions", path.basename(base)));
@@ -347,6 +375,22 @@ test("terrain saves and clears both sides of a region boundary in one layer", as
   assert.equal(fs.existsSync(path.join(mapEdits, layer)), false);
   assert.equal(fs.readdirSync(mapEdits).length, 1);
   assert.deepEqual(files.map((file) => effectiveFile(file)), [null, null]);
+});
+
+test("terrain edits refuse a newer saved pack before touching live regions", async (t) => {
+  const data = worldDataFixture(t);
+  const { call, manager, stored } = terrainTestSetup(data);
+  const rect = { x1: 3263, y1: 3218, x2: 3264, y2: 3218 };
+  const painted = await call("paint_ground", { ...rect, overlay: 5 });
+  const id = painted.regions[0].regionId;
+  const live = stored.get(id);
+  const newer = Buffer.from(manager.getRegionPack(id));
+  newer[newer.length - 1] ^= 1;
+  const saved = commitMapEdit(new Map([[`regions/${id}.pack`, newer]]), data);
+  await assert.rejects(call("paint_ground", { ...rect, overlay: 6 }), /newer saved edit/);
+  assert.equal(stored.get(id), live);
+  assert.equal(readLayers(data).latest, path.basename(saved));
+  assert.throws(() => commitMapEdit(new Map([["definitions/map-warps.json", "[]"]]), data, { expectedLatest: painted.layer }), /saved during this edit/);
 });
 
 test("a failed second terrain region restores the first and saves no layer", async (t) => {

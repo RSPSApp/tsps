@@ -195,3 +195,16 @@ test("Double Cast: magic speed halved rounding up, 90% of runes and staff charge
   Math.random = () => 0.95;
   assert.equal(emit("magic:rune-saving", { player: who.relic, saved: false }).saved, false, "the 10% that is spent");
 });
+
+test("Treasure Seeker (2020): clue scrolls 1 in 20, clue vessels 10 times as common, the fewest steps; the Reloaded one's bonus casket is not here", () => {
+  const who = cases({ 3: 1 });
+  assert.deepEqual(emit("npc-drops:tertiary-chance", { player: who.relic, rules: [] }).rules.map((rule) => rule.outOf), [20]);
+  assert.equal(emit("hunter:impling-clue-chance", { player: who.relic, oneIn: 100 }).oneIn, 20);
+  assert.equal(emit("treasure-trails:vessel-chance", { player: who.relic, multiplier: 1 }).multiplier, 10);
+  assert.equal(emit("treasure-trails:trail-length", { player: who.relic, length: 5, minimum: 3 }).length, 3);
+  for (const player of others(who)) {
+    assert.deepEqual(emit("npc-drops:tertiary-chance", { player, rules: [] }).rules, [], player.getUsername());
+    assert.equal(emit("treasure-trails:vessel-chance", { player, multiplier: 1 }).multiplier, 1);
+  }
+});
+

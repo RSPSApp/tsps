@@ -4753,6 +4753,22 @@ test("Trailblazer Reloaded: a whole Gilded armour set or a whole (t)/(g) wizard 
   assert.ok(done(f, "equip-a-full-gilded-or-trimmed-wizard-set"), f.messages.join(" | "));
 });
 
+for (const type of [2, 4, 5]) test(`Use the Range in Lumbridge Castle (rsprox 1718 tick 7634, Leagues V): the range (object 114) inside the castle, not a fire in its courtyard or a range elsewhere (league type ${type})`, (t) => {
+  const f = pactsCharacter(t, [3211, 3215, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  const cook = (objectId, x, y) => {
+    f.player.moveTo(new core.Location(x, y, 0));
+    f.player.needsPlacement = false;
+    PM.emitCustomEvent("cooking:success", { player: f.player, itemId: 361, objectId, amount: 1 });
+  };
+  cook(26185, 3215, 3222); // a fire lit in the courtyard
+  assert.ok(!done(f, "use-the-range-in-lumbridge-castle"), "a fire is not the range");
+  cook(114, 3222, 3250); // a range outside the castle (the village)
+  assert.ok(!done(f, "use-the-range-in-lumbridge-castle"), "a range outside the castle");
+  cook(114, 3211, 3215);
+  assert.ok(done(f, "use-the-range-in-lumbridge-castle"), f.messages.slice(-2).join(" | "));
+});
+
 test("Trailblazer Reloaded: tan a cowhide with the Al Kharid tanner (area 6), not elsewhere", (t) => {
   const f = pactsCharacter(t, [3275, 3192, 0], [1, 6]);
   f.player.setAttribute("league:type", 4);

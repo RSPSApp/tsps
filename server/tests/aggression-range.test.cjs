@@ -177,6 +177,54 @@ test("hunt ranges load per NPC from npc-combat-defs.json, defaulting to 3", () =
   assert.equal(range(core.NpcIdentifiers.DAGANNOTH_16), 3, "one recorded sample is not enough to set one");
 });
 
+// A range set for an NPC is its hunt range, however far it can cast or shoot (docs/npc-hunt-range.md).
+// Before, a magic NPC hunted at its 10-tile casting distance and a ranged one at 6.
+test("an NPC with its own hunt range does not hunt as far as it can attack", (t) => {
+  const definition = new core.NpcDefinition();
+  assert.equal(definition.getHuntRangeFor(1), 3, "no entry, melee: the default");
+  assert.equal(definition.getHuntRangeFor(10), 10, "no entry, magic: still as far as it can cast");
+  definition.setHuntRange(3);
+  assert.equal(definition.getHuntRangeFor(10), 3, "an entry equal to the default still counts");
+  definition.setHuntRange(8);
+  assert.equal(definition.getHuntRangeFor(6), 8, "and may be further than the attack reaches");
+
+  const range = (id) => core.NpcDefinition.forId(id).getHuntRange();
+  for (const id of [512, 5086, 5087]) assert.equal(range(id), 3, `level 7 dark wizard ${id}`);
+  for (const id of [510, 5088, 5089]) assert.equal(range(id), 5, `level 20 dark wizard ${id}`);
+  assert.equal(range(5938), 4, "Wallasalki");
+  assert.equal(range(2259), 4, "level 88 dagannoth");
+  assert.equal(range(core.NpcIdentifiers.ABERRANT_SPECTRE), 3, "aberrant spectre");
+  assert.equal(range(core.NpcIdentifiers.THROWER_TROLL_6), 8);
+});
+
+test("a level 7 dark wizard takes a player three tiles away, not four", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const wizard = scene(t, {
+    npcId: 5086,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 4, 0),
+  });
+  assert.equal(core.CombatFactory.getMethod(wizard.npc).attackDistance(wizard.npc), 10, "it casts from ten tiles");
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), null, "four tiles is beyond its hunt range");
+  wizard.player.setLocation(new core.Location(x + 3, y - 3, 0));
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player, "three tiles (Chebyshev) is inside it");
+});
+
+test("a magic NPC without its own hunt range still hunts as far as it can cast", (t) => {
+  const x = FIELD.x, y = FIELD.y;
+  const UNMEASURED = 2058; // Dark wizard (level 11): no huntRange entry
+  assert.equal(core.NpcDefinition.forId(UNMEASURED).getHuntRangeFor(10), 10);
+  const wizard = scene(t, {
+    npcId: UNMEASURED,
+    spawn: new core.Location(x, y, 0),
+    playerAt: new core.Location(x, y - 10, 0),
+  });
+  NpcAggression.runAggression(wizard.player, [wizard.npc]);
+  assert.equal(wizard.npc.getCombat().getTarget(), wizard.player);
+});
+
 test("a jungle horror hunts a player five tiles away but not six", (t) => {
   const x = FIELD.x, y = FIELD.y;
   const horror = scene(t, {

@@ -4450,3 +4450,17 @@ test("Galvek's queued deck damage does not follow the player to the pool", (t) =
   quests.handleNpcDeath({ killer: f.player, npc: f.player.getAttribute("dragon-slayer-ii:instance-boss") });
   assert.equal(queue.getAccumulatedDamage?.() ?? queue.pendingDamage.length, 0);
 });
+
+test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task list, and a derived trigger completes a task", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const list = { player: f.player, league: null };
+  PM.emitCustomEvent("league:profile", list);
+  assert.equal(list.league, 2);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[2].tasks;
+  assert.equal(tasks.length, 963);
+  assert.ok(tasks.filter((task) => task.trigger).length > 600, "most tasks get a derived trigger");
+  PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.WOODCUTTING, oldLevel: 1, newLevel: 2 });
+  assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
+});
+

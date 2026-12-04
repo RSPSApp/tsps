@@ -4547,6 +4547,17 @@ test("Leagues II (Trailblazer League 2020): its Wiki catalog is the type 2 task 
   assert.ok(done(f, "achieve-your-first-level-up"), f.messages.join(" | "));
 });
 
+test("Leagues II overlay: a task the Wiki words like a later league's takes its trigger (Cast Home Teleport, Bury Some Bones)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 2);
+  const { leagues } = require("../plugins/modes/data/league-tasks.json");
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")["2"];
+  assert.ok(Object.keys(overlay).length > 150);
+  const ids = new Set(leagues[2].tasks.map((task) => task.id));
+  for (const id of Object.keys(overlay)) assert.ok(ids.has(id), id);
+  assert.deepEqual(overlay["cast-home-teleport"], { kind: "deed", event: "magic:home-teleport-landed", count: 1 });
+});
+
 test("Trailblazer Reloaded, Varrock: pet a stray dog (rsprox 1723 tick 10337), refuse exotic bones, slash a web in the sewers (rsprox 1704 tick 661)", async (t) => {
   core.RegionManager.loadMapFiles(3210, 3420);
   const f = pactsCharacter(t, [3210, 3420, 0], [1]);

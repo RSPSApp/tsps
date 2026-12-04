@@ -64,6 +64,12 @@ export const GpuConfig = ConfigGroup("gpu", {
         range: { min: 0, max: 100 },
         default: 0,
     }),
+    smoothBanding: ConfigItem({
+        name: "Smooth banding",
+        description: "Blends colours smoothly across each face. Off keeps the game's own lightness bands.",
+        position: 4,
+        default: false,
+    }),
     renderer: ConfigItem({
         name: "Renderer",
         description: "WebGL or WebGPU. Automatic prefers WebGPU when the browser has it. Takes effect after a reload.",

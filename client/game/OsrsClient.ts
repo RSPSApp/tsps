@@ -247,6 +247,8 @@ import {
     loadScreenBrightness,
     normalizeScreenBrightness,
     saveScreenBrightness,
+    applyPaletteBrightness,
+    WorkerPaletteSync,
 } from "../ui/ScreenBrightness";
 import {
     setHelmSteeringHandler,
@@ -632,6 +634,16 @@ export class OsrsClient {
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
     deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
+    /** The palette starts at the saved brightness too, before the first icon is drawn. */
+    private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
+    /** Minimap and world map tiles are drawn in the map workers, which keep their own palette. */
+    private readonly workerPalette = new WorkerPaletteSync(
+        (gamma) => this.workerPool.setPaletteBrightness(gamma),
+        () => {
+            this.clearMinimapImageUrls();
+            this.clearWorldMapImages();
+        },
+    );
 
     // Client-side gameplay/UI preferences that affect input semantics.
     // Exposed for UI semantics (e.g., tap-to-drop, left-click menu). Shift-click drop is
@@ -1121,10 +1133,6 @@ export class OsrsClient {
     // Camera behavior
     // When true, disables free-cam and keeps camera focused on Player[0]
     followPlayerCamera: boolean = true;
-    // OSRS-style zoom shape parameters (match vanilla defaults)
-    // Used to convert pitch into camera distance with viewport scaling
-    zoomHeight: number = 256;
-    zoomWidth: number = 320;
     // OSRS `camFollowHeight` (world units): height offset from tile height for camera focal Y.
     // Set via CAM_SETFOLLOWHEIGHT/CAM_GETFOLLOWHEIGHT opcodes.
     camFollowHeight: number = 50;
@@ -4929,7 +4937,11 @@ export class OsrsClient {
         const brightness = normalizeScreenBrightness(value);
         this.deviceOptions.set(DEVICE_OPTION_SCREEN_BRIGHTNESS, brightness);
         saveScreenBrightness(brightness);
-        if (this.renderer) this.renderer.brightness = gammaFromScreenBrightness(brightness);
+        const gamma = gammaFromScreenBrightness(brightness);
+        if (this.renderer) this.renderer.brightness = gamma;
+        // Item icons and interface models are drawn from the palette, which follows the setting too.
+        applyPaletteBrightness(gamma, this.renderer);
+        this.workerPalette.request(gamma);
         this.screenBrightnessListener?.(brightness);
     }
 
@@ -7143,6 +7155,9 @@ export class OsrsClient {
             this.workerPool.addCacheChunk(index, chunk));
 
         // Initialize worker pool early - it needs cache files but not indices
+        const paletteGamma = gammaFromScreenBrightness(loadScreenBrightness());
+        this.workerPalette.seed(paletteGamma);
+        void this.workerPool.setPaletteBrightness(paletteGamma).catch(() => {});
         this.workerPool.initCache(cache, []);
 
         this.initWorldMapController();

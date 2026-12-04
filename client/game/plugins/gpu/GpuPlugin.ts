@@ -20,6 +20,8 @@ export interface GpuSettings {
     fpsLimit: number;
     /** The shaders' u_colorBanding: 255 is smooth, lower rounds colours into fewer steps. */
     colorBanding: number;
+    /** Interpolate RGB between vertices instead of the native per-pixel palette lookup. */
+    smoothBanding: boolean;
     /** Fog start follows the draw distance (autoFogDepthFactor) or sits at fogDepth tiles. */
     autoFogDepth: boolean;
     autoFogDepthFactor: number;
@@ -44,6 +46,7 @@ export function resolveGpuSettings(config: {
     drawDistance: number;
     fpsLimit: number;
     colorBanding: number;
+    smoothBanding?: boolean;
     autoFog: boolean;
     fogStart: number;
     manualFogStart: number;
@@ -55,6 +58,7 @@ export function resolveGpuSettings(config: {
         fpsLimit: clamp(config.fpsLimit | 0, 0, 1000),
         // The same mapping as the dev panel's Color Banding slider.
         colorBanding: 255 - clamp(config.colorBanding | 0, 0, 100) * 2,
+        smoothBanding: !!config.smoothBanding,
         autoFogDepth: config.autoFog,
         autoFogDepthFactor: clamp(config.fogStart, 0, 100) / 100,
         fogDepth: clamp(config.manualFogStart, 0, 400),
@@ -164,6 +168,7 @@ export class GpuPlugin extends Plugin {
             drawDistance,
             fpsLimit,
             colorBanding,
+            smoothBanding: config.smoothBanding(),
             autoFog: stored("autoFog") ? config.autoFog() : true,
             fogStart,
             manualFogStart: config.manualFogStart(),

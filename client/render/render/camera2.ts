@@ -1,3 +1,5 @@
+import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP } from "../../game/Camera";
+import { followPitchFloor } from "../CameraPitchFloor";
 import Denque from "denque";
 import { syncCameraViewportUnitScale } from "./quality";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -197,6 +199,7 @@ import { projectDeckToWorld } from "./worldEntityMotion";
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
 
         const pe = host.osrsClient.playerEcs;
+        host.osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;
         const playerEcsIndex = host.getControlledPlayerEcsIndex();
         if (playerEcsIndex === undefined) return;
 
@@ -277,6 +280,7 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         ) {
             return;
         }
+        camera.nearClip = NATIVE_NEAR_CLIP;
         // OSRS uses the effective viewport height after viewport-shape clamping,
         // not the raw canvas height, to derive follow-camera distance.
         syncCameraViewportUnitScale(host);
@@ -289,23 +293,18 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         );
 
         // OSRS pitch -> distance mapping, with viewport-dependent zoom scaling
-        // zoom = (zoomWidth - zoomHeight) * clamp(viewportHeight - 334, 0..100) / 100 + zoomHeight
+        // zoom = (max - min) * clamp(viewportHeight - 334, 0..100) / 100 + min, the range being
+        // the one viewport_setzoom sets (256 to 320 unless a script changes it).
         const v = clamp(effectiveViewportHeight - 334, 0, 100);
-        const zoom =
-            (host.osrsClient.zoomWidth - host.osrsClient.zoomHeight) * (v / 100) +
-            host.osrsClient.zoomHeight;
-        let camAngleX = camera.getControlPitchAngle();
-        const terrainMinCamAngleX = (host.cameraTerrainPitchPressure | 0) >> 8;
-        if (terrainMinCamAngleX > camAngleX) {
-            camAngleX = terrainMinCamAngleX;
-        }
-        // active pitch-shake also raises the minimum camera angle for orbit distance.
-        if (host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled) {
-            const shakeMinCamAngleX = (host.cameraShakeWaveAmplitude[4] | 0) + 128;
-            if (shakeMinCamAngleX > camAngleX) {
-                camAngleX = shakeMinCamAngleX;
-            }
-        }
+        const zoomRange = camera.getViewportZoomRange();
+        const zoom = (zoomRange.max - zoomRange.min) * (v / 100) + zoomRange.min;
+        // Higher ground nearby and an active pitch shake raise the minimum camera angle.
+        const camAngleX = followPitchFloor(
+            camera.getControlPitchAngle(),
+            host.cameraTerrainPitchPressure,
+            host.cameraShakeEnabled[4] && !host.osrsClient.cameraShakeDisabled
+                ? host.cameraShakeWaveAmplitude[4] : undefined,
+        );
         // OSRS keeps the user-controlled pitch separate from cameraFpPitch. Terrain
         // pressure changes the rendered pitch as well as the orbit calculation so the
         // focal point remains fixed instead of sliding vertically beside hills.

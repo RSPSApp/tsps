@@ -19,22 +19,31 @@ function triangle(yOffset: number): ModelData {
     return model;
 }
 
-const shifted = triangle(1);
+// The native client merges two locs' normals only where their vertices coincide exactly (x, y and
+// z as integers). A vertex one unit off vertically is a different point and is left alone.
+const same = triangle(0);
 const base = triangle(0);
-ModelData.mergeNormals(shifted, base, 0, 0, 0, true);
+ModelData.mergeNormals(same, base, 0, 0, 0, true);
 
-assert.equal(shifted.mergedNormals?.filter(Boolean).length, 3);
+assert.equal(same.mergedNormals?.filter(Boolean).length, 3);
 assert.equal(base.mergedNormals?.filter(Boolean).length, 3);
-assert.equal(shifted.faceRenderTypes?.[0], 2);
+assert.equal(same.faceRenderTypes?.[0], 2);
 assert.equal(base.faceRenderTypes?.[0], 2);
 
-const outsideTolerance = triangle(3);
-const comparison = triangle(0);
-ModelData.mergeNormals(outsideTolerance, comparison, 0, 0, 0, true);
+// The height offset between the two tiles is taken off first, as natively.
+const raised = triangle(40);
+const ground = triangle(0);
+ModelData.mergeNormals(raised, ground, 0, 40, 0, true);
+assert.equal(raised.mergedNormals?.filter(Boolean).length, 3);
 
-assert.equal(outsideTolerance.mergedNormals, undefined);
-assert.equal(comparison.mergedNormals, undefined);
-assert.equal(outsideTolerance.faceRenderTypes, undefined);
-assert.equal(comparison.faceRenderTypes, undefined);
+for (const offset of [1, 2, -1, 3]) {
+    const shifted = triangle(offset);
+    const comparison = triangle(0);
+    ModelData.mergeNormals(shifted, comparison, 0, 0, 0, true);
+    assert.equal(shifted.mergedNormals, undefined, `${offset} unit(s) off is not the same vertex`);
+    assert.equal(comparison.mergedNormals, undefined);
+    assert.equal(shifted.faceRenderTypes, undefined);
+    assert.equal(comparison.faceRenderTypes, undefined);
+}
 
-console.log("model merge-normal vertical tolerance check passed");
+console.log("model merge-normal exact vertex check passed");

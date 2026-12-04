@@ -2405,6 +2405,8 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Crafting deeds** (overlay): Ancient essence sums `mining:success` `amount` (0 when the ore was
   not kept); any Shayzien (1) piece is a `produce`; the colossal pouch is
   `runecrafting:pouches-stitched` { player }.
+- **Awakened Whisperer** (overlay): the Whispered combat achievement; an awakener's orb at the Odd
+  Figure now starts the awakened fight.
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.

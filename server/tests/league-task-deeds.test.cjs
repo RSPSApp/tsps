@@ -4811,3 +4811,14 @@ test("Leagues II: the identically worded H.A.M. member and Hero pickpockets take
   PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target: "hero" });
   assert.ok(done(f, "pickpocket-a-h-a-m-member") && done(f, "pickpocket-a-hero"), f.messages.slice(-2).join(" | "));
 });
+
+for (const type of [2, 4]) test(`Enter Draynor Manor: only the front door's crossing awards it (rsprox: none; the Wiki's task text), league type ${type}`, (t) => {
+  const f = pactsCharacter(t, [3108, 3352, 0], [1]);
+  f.player.setAttribute("league:type", type);
+  f.player.moveTo(new core.Location(3108, 3352, 0)); // the teleport landing, inside the gate
+  f.player.needsPlacement = false;
+  PM.emitPlayerProcess({ player: f.player });
+  assert.ok(!done(f, "enter-draynor-manor"), "the grounds are not the front door");
+  PM.emitCustomEvent("draynor-manor:front-door", { player: f.player });
+  assert.ok(done(f, "enter-draynor-manor"), f.messages.slice(-2).join(" | "));
+});

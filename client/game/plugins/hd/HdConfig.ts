@@ -340,7 +340,7 @@ const items = {
     }),
     groundBlending: ConfigItem<HdGroundBlending>({
         keyName: "groundBlendingv2", name: "Ground blending",
-        description: "Smooths the edges between ground tiles. Textures only keeps the original tile colors.",
+        description: "Smooths natural ground where surfaces meet, including diagonal paths. Textures only keeps the original ground colors.",
         section: environment, position: 11,
         enum: { ON: "ON", TEXTURES_ONLY: "TEXTURES_ONLY", OFF: "OFF" },
         enumLabels: { ON: "On", TEXTURES_ONLY: "Textures only", OFF: "Off" }, default: "ON",

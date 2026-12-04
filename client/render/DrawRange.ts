@@ -3,6 +3,8 @@ export type DrawRange = [number, number, number] & {
     batchKey?: number; // identical terrain instance data, for contiguous batching
     bounds?: number[]; // min XYZ, max XYZ
     chunk?: [number, number]; // 8-tile chunk origin
+    /** Placement tile of upper-plane geometry, for local roof plane limits. */
+    roofTile?: [number, number];
     hdTerrainGap?: true; // Render-only HD terrain caps.
     /** Switches this stock-opaque subset to the alpha pass when the HD image is ready. */
     hdBlendSlot?: number;

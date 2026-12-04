@@ -3974,7 +3974,6 @@
       "object": [53238,53240],
       "at": [[2871,3007,0],[2871,3004,0]],
       "level": 79,
-      "unverified": "the reverse direction (only one direction was captured; it mirrors that one)",
       "requires": [
         {
           "skills": {"agility":79},
@@ -3982,12 +3981,31 @@
         }
       ],
       "between": {
-        "ends": [[2871,3007,0],[2871,3004,0]],
-        "cross": [
-          {"sound":2454,"loops":4,"delay":10},
-          {"move":"to","anim":"CRAWL_DOWN_ROCKS","delay":10,"speed":[0,90],"dir":"south","ticks":3},
-          {"anim":-1}
-        ]
+        "ends": [[2871,3008,0],[2871,3003,0]],
+        "via": [[2871,3007],[2871,3004]],
+        "cross": {
+          "forward": [
+            {"face":"via1"},
+            {"wait":1},
+            {"render":737},
+            {"sound":2454,"loops":4},
+            {"walk":[[2871,3006]],"tilesPerTick":2,"traversalType":1},
+            {"walk":["via1"],"tilesPerTick":2,"traversalType":1},
+            {"wait":2},
+            {"render":null},
+            {"walk":["to"]}
+          ],
+          "back": [
+            {"face":"via1"},
+            {"wait":1},
+            {"walk":["via0"]},
+            {"wait":1},
+            {"sound":2454,"loops":4,"delay":10},
+            {"move":"via1","anim":"CRAWL_DOWN_ROCKS","delay":10,"speed":[0,90],"dir":"south","ticks":3},
+            {"anim":-1},
+            {"walk":["to"]}
+          ]
+        }
       },
       "note": "rsprox captures 2950, 3030"
     },

@@ -66,6 +66,7 @@ export function compactFarMap(data: SdMapData): SdMapData {
     }
     data.farOnly = true;
     data.objSurfaceHeights = undefined;
+    data.roofLocPlanes = undefined;
     data.tileLocOffsetsByLevel = []; data.tileLocIdsByLevel = []; data.tileLocTypeRotByLevel = [];
     data.locsAnimated = []; data.npcs = [];
     data.npcVertices = new Uint8Array(0); data.npcIndices = new Int32Array(0);

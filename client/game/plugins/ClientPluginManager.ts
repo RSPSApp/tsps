@@ -26,6 +26,7 @@ import type { WebGLOsrsRendererHost } from "../../render/render/hostInterface";
 import type { OverheadTextEntry } from "../../ui/devoverlay/Overlay";
 import type { GpuSettings } from "./gpu/GpuPlugin";
 import type { CosmeticNpc, ScenerySettings } from "./ScenePresentation";
+import type { RoofCutawayContext, RoofTile } from "../roof/RoofVisibility";
 import type { HdOptions } from "./hd/HdConfig";
 import type { HdColorGradeOptions } from "./hd/HdColorGrade";
 import type { ShaderFxRuntime } from "./shaderfx/ShaderFxState";
@@ -296,6 +297,10 @@ export interface ClientPlugin {
         cameraTile: { x: number; y: number },
         playerTile: { x: number; y: number },
     ): { x: number; y: number } | undefined;
+    /** Whether map workers need tile-local roof geometry. */
+    roofCutawayEnabled?(): boolean;
+    /** Selects local roof cutaways. An empty result still overrides stock roof hiding. */
+    roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
     handleGamepad?(context: GamepadContext): boolean;
     /** A hitsplat arrived from the server (before it is drawn). */
@@ -565,6 +570,18 @@ export class ClientPluginManager {
             if (tile) return tile;
         }
         return cameraTile;
+    }
+
+    roofCutawayEnabled(): boolean {
+        return this.implementing("roofCutawayEnabled").some(plugin => plugin.roofCutawayEnabled!());
+    }
+
+    roofCutaway(context: RoofCutawayContext): RoofTile[] | undefined {
+        for (const plugin of this.implementing("roofCutaway")) {
+            const tiles = plugin.roofCutaway!(context);
+            if (tiles !== undefined) return tiles;
+        }
+        return undefined;
     }
 
     handleGamepad(context: GamepadContext): boolean {

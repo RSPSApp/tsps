@@ -100,6 +100,7 @@ import {
 } from "../../../common/utils/DeviceUtil";
 import { clamp } from "../../../common/utils/MathUtil";
 import { ClientState } from "../../../game/ClientState";
+import { showClickCross } from "../../../ui/ClickCross";
 import { GameRenderer } from "../../../game/GameRenderer";
 import type { HitsplatEventPayload } from "../../../game/GameRenderer";
 import { OsrsRendererType, WEBGL } from "../../../game/GameRenderers";
@@ -285,35 +286,16 @@ export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost,
     
 }
 
-export function spawnClickCross(host: WebGLOsrsRendererHost, 
-        tile: { tileX: number; tileY: number; plane?: number } | undefined,
-        xy: { sx: number; sy: number },
-        color: "red" | "yellow",
-    ): void {
-
-        if (!tile || !ClientState.showMouseCross) return;
-        const playerPlane = host.getPlayerBasePlane() | 0;
-        let plane = tile.plane ?? playerPlane;
-        let tileX = tile.tileX | 0;
-        let tileY = tile.tileY | 0;
-        // A click on a boat picks a tile in the boat's own scene; anchor the cross where that
-        // scene is drawn (it's aligned to the click position on screen when drawn).
-        const view = host.osrsClient.worldViewManager.findWorldViewAt(tileX, tileY);
-        if (view && view.id !== -1) {
-            const projected = projectDeckToWorld(host, view.id, (tileX << 7) + 64, (tileY << 7) + 64);
-            if (!projected) return;
-            tileX = Math.floor(projected.x / 128);
-            tileY = Math.floor(projected.y / 128);
-            plane = playerPlane;
-        }
-        host.clickCrossOverlay?.spawn(
-            tileX,
-            tileY,
-            xy.sx,
-            xy.sy,
-            plane,
-            undefined,
-            color,
-        );
-    
+/**
+ * Shows the click cross at a press position. Natively it is fixed on the screen, over the
+ * interfaces, so the tile clicked plays no part in where it is drawn.
+ */
+export function spawnClickCross(
+    _host: WebGLOsrsRendererHost,
+    _tile: { tileX: number; tileY: number; plane?: number } | undefined,
+    xy: { sx: number; sy: number },
+    color: "red" | "yellow",
+): void {
+    if (!ClientState.showMouseCross || !xy) return;
+    showClickCross(xy.sx, xy.sy, color);
 }

@@ -1643,17 +1643,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         sy,
                     );
                     // No client prediction on click - wait for server
-                    const playerPlane = host.getPlayerBasePlane() | 0;
-                    const clickedPlane = clicked.plane ?? playerPlane;
-                    host.clickCrossOverlay?.spawn(
-                        clicked.tileX | 0,
-                        clicked.tileY | 0,
-                        sx,
-                        sy,
-                        clickedPlane,
-                        undefined,
-                        "yellow",
-                    );
+                    host.spawnClickCross(clicked, { sx, sy }, "yellow");
                 } catch {}
             }
             host.osrsClient.menuOpen = false;

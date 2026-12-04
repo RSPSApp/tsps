@@ -24,11 +24,12 @@
  *   enchants them, 17 the blacksmith infuses them, 18 return to Neypotzli,
  *   19 Eyatlalli found, 20/21/22 her meeting lines, 23 gather scales/tail/paste,
  *   24/25/26 place them, 27 the ritual starts (fight the Moons), 28/29 fighting
- *   the Moons, 30 all three defeated (talk to Jessamine and Zuma), 31 finishing
- *   line, 36 complete (captured 31 -> 36).
+ *   the Moons (it stays 29 once all three are down), 30 the first finishing talk
+ *   (Jessamine's or Zuma's), 31 both heard, 36 complete (captured 31 -> 36).
  *
  * Sibling varbits driven here: 9820-9822 pmoon_camp_1..3 (one per camp),
- * 9823 pmoon_murals_inspected (bitmask: 1=Attala, 2=Zuma), 9858-9860
+ * 9823 pmoon_murals_inspected (a count: 1 after Attala, 2 after Zuma), 9826/9827
+ * pmoon_dwarf_jeering/jeering_cooldown (the first walk through Cam Torum), 9858-9860
  * pmoon_boss_blood/blue/eclipse_dead (varp 4157), 9871 pmoon_lizard_trap_set_1,
  * 16624 pmoon_eyatlalli_vis.
  *
@@ -60,11 +61,20 @@
  *    thrown back, and she goes at the end of the talk; the antechamber one is 12867.
  *    Both are pmoon_quest multinpcs, which carry the nagua's size and animations
  *    (12869, what they show as, has none). The Locate talk and the ritual send the
- *    captured camera shakes, and entering Neypotzli the captured fade/camera pull.
+ *    captured camera shakes.
+ *  - Rec 1693 scenes played here: the gate (the guard who walks up with news, the
+ *    builders' and guard's heads), Zuma leaving the gate, the first walk into Cam
+ *    Torum (the plank carrier and the jeering), Attala's and the trio's walks in
+ *    the antechamber, the blacksmith's forge, the ritual and the finishing fade.
+ *    Ours: a jeer comes from whichever citizen or guard is nearest, and the city's
+ *    own citizens and guards are the wiki's spawns, not the capture's.
+ *  - Not done: the Moons' HUD (869) that live keeps open in Neypotzli from the
+ *    glyph line on, and the glyph Eyatlalli draws when asked about it.
  *  - The Moons themselves are the MoonsOfPeril plugin's (bosses/MoonsOfPeril):
  *    during the fight stages it lets the player through the statues
  *    ("moons-of-peril:can-enter"), each kill ("moons-of-peril:killed")
- *    counts here and plays the defeat transcript, and from the camp stage on
+ *    counts here, and two ticks later Eyatlalli's voice speaks for that Moon (rec 1693:
+ *    no conversation), and from the camp stage on
  *    it runs the camps ("moons-of-peril:camps-open").
  *  - The talisman "Locate" step only acts within one tile of the target fitted
  *    to rec 1693 (1485,9694,0). Away from the spot each talisman pulls toward it ("The talisman pulls you
@@ -113,7 +123,13 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const PMOON_QUEST_VARBIT = 9819; // pmoon_quest, varp 4144 bits 0-5
   const PMOON_VARP = 4144;
   const CAMP_VARBITS = [9820, 9821, 9822]; // pmoon_camp_1..3
-  const MURALS_VARBIT = 9823; // pmoon_murals_inspected, bitmask (1=Attala, 2=Zuma)
+  // pmoon_murals_inspected: rec 1693 sends 1 at Attala's "fool priest" line and 2 at Zuma's
+  // "actual archaeologist" line - a count of the trio's steps, not a mask.
+  const MURALS_VARBIT = 9823;
+  // Varp 4145 (pmoon_temp): which street zone of Cam Torum the player is in (one bit each, bits
+  // 0-9) and how many times the city has jeered (bits 10-13), rec 1693 ticks 1143-1193.
+  const JEERING_ZONE_VARBIT = 9826;
+  const JEERING_COUNT_VARBIT = 9827;
   const EYATLALLI_VIS_VARBIT = 16624; // client-side visibility of Eyatlalli
   const BOSS_DEAD_VARBITS = { blood: 9858, blue: 9859, eclipse: 9860 }; // varp 4157
 
@@ -137,6 +153,25 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const NAHTA_NPC_ID = NpcIdentifiers.NAHTA; // 13036, static magic shop spawn
   const BLACKSMITH_NPC_ID = NpcIdentifiers.BLACKSMITH_2; // 13038, static forge spawn
   const SULPHUR_NAGUA_NPC_ID = NpcIdentifiers.SULPHUR_NAGUA; // 12879, combat 98
+  // Rec 1693: the cutscene's own blacksmith (in the forge's copy).
+  const SMITH_SCENE_NPC_ID = NpcIdentifiers.BLACKSMITH; // 12882
+  // The pmoon_quest multinpcs at Cam Torum (stages 5-7): Zuma and Attala by Jessamine.
+  const CITY_ZUMA_RAW_NPC_ID = 13364;
+  const CITY_ATTALA_RAW_NPC_ID = 13368;
+  // The builders: 12871 at the gate (12876, stages 0-5), 12874 the plank carrier walking into
+  // the city (12876, stages 6-7) and 12875 in Neypotzli (12877, stages 8-36). Talk-to arrives as
+  // the shown id. Their lines are said by 12872 ("Builder 1") and 12873 ("Builder 2").
+  const GATE_BUILDERS_NPC_ID = NpcIdentifiers.BUILDER_7; // 12876
+  const NEY_BUILDERS_NPC_ID = NpcIdentifiers.BUILDER_8; // 12877
+  const PLANK_CARRIER_RAW_NPC_ID = 12874;
+  // Rec 1693 tick 948: the guard who brings word of the escaped creature (12880 shows as 12881 at
+  // stage 0 only); his lines show the gate guards' head.
+  const MESSENGER_GUARD_RAW_NPC_ID = 12880;
+  const SPEAKER_HEADS = new Map([
+    ["Builder 1", NpcIdentifiers.BUILDER_5], // 12872
+    ["Builder 2", NpcIdentifiers.BUILDER_6], // 12873
+    ["Guard", NpcIdentifiers.GUARD_236], // 13054
+  ]);
 
   // Objects (ObjectIdentifiers; 62193 is unnamed in the identifier file).
   // pmoon_camp_supplies_1..3: the antechamber's Building Supplies, each with Take-from.
@@ -236,17 +271,46 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const MOONS_ATTRIBUTE = "perilous-moons:moons";
   const TRIO_ATTRIBUTE = "perilous-moons:trio-talked";
   const ECLIPSE_SEEN_ATTRIBUTE = "perilous-moons:eclipse-cutscene";
+  // The gate builders' "after Zuma departs" talk plays once, then their "again" one (not saved).
+  const GATE_BUILDERS_ATTRIBUTE = "perilous-moons:gate-builders-talked";
   // 0 = legacy save, 2 = this build. Old completed saves used stage 31; newer
   // saves reserve 31 for the finishing line and complete at 36.
   const STAGE_SCHEMA_ATTRIBUTE = "perilous-moons:stage-schema";
   const STAGE_SCHEMA_VERSION = 2;
 
   // Tiles.
-  const SURFACE_ATTALA_TILE = { x: 1435, y: 3124, z: 0 };
-  const SURFACE_ZUMA_TILE = { x: 1437, y: 3124, z: 0 };
-  const CITY_JESSAMINE_TILE = { x: 1441, y: 9596, z: 1 };
+  // Rec 1693 ticks 931-932: Attala faces south, Zuma west toward her (`face` is a Direction id).
+  const SURFACE_ATTALA_TILE = { x: 1435, y: 3124, z: 0, face: 6 };
+  const SURFACE_ZUMA_TILE = { x: 1436, y: 3123, z: 0, face: 3 };
+  const MESSENGER_GUARD_GATE = { x: 1435, y: 3128, z: 0 };
+  const MESSENGER_GUARD_POST = { x: 1435, y: 3125, z: 0 };
+  // Rec 1693 ticks 1188-1190 (stages 5-7): the three by the ruins' entrance in the north of the city.
+  const CITY_JESSAMINE_TILE = { x: 1441, y: 9596, z: 1, face: 5 };
+  const CITY_ATTALA_TILE = { x: 1438, y: 9596, z: 1, face: 7 };
+  const CITY_ZUMA_TILE = { x: 1438, y: 9592, z: 1, face: 4 };
+  // Rec 1693 tick 1215: Attala at the west mural facing it, Zuma at the east one.
   const NEY_ATTALA_TILE = { x: 1433, y: 9632, z: 1 };
   const NEY_ZUMA_TILE = { x: 1447, y: 9632, z: 1 };
+  // Rec 1693 ticks 1247-1259: Attala's way round the monolith to Zuma.
+  const ATTALA_TO_ZUMA_PATH = [[1434, 9632], [1437, 9629], [1444, 9629], [1446, 9631]];
+  const ATTALA_TO_ZUMA_TICKS = 13;
+  // Rec 1693 ticks 1143-1183: the plank carrier, from the gate up the main street.
+  const PLANK_CARRIER_START = { x: 1439, y: 9511, z: 1 };
+  const PLANK_CARRIER_END = { x: 1439, y: 9550, z: 1 };
+  const PLANK_CARRIER_TICKS = 40;
+  // Rec 1693 ticks 1143-1193: the rows (player y) where each street zone starts, and the counts
+  // 3-4 ticks after each new zone. The street is Cam Torum's main north-south road.
+  const JEER_ZONE_ROWS = [9509, 9523, 9541, 9561, 9583];
+  const JEER_STREET = [1424, 1456, 9505, 9600, 1];
+  const JEER_DELAY_TICKS = 3;
+  const JEER_COUNT_MAX = 4;
+  const JEER_RANGE = 5;
+  const ATTALA_BY_ZUMA_TILE = { x: 1446, y: 9631, z: 1 };
+  // Rec 1693 ticks 1266-1273, and every copy and the real map after: both by Jessamine's mural.
+  const NEY_ATTALA_CAMPS_TILE = { x: 1439, y: 9638, z: 1 };
+  const NEY_ZUMA_CAMPS_TILE = { x: 1441, y: 9638, z: 1 };
+  const NEY_TRIO_FACE = [1440, 9640];
+  const TRIO_WALK_TICKS = 8;
   const EYATLALLI_TILE = { x: 1443, y: 9633, z: 1 }; // rec 1693 tick 1972
   const NAGUA_TILE = { x: 1453, y: 3129, z: 0 };
   // Rec 1693 (ticks 1840-1921, fitted to every Locate click in it): the talismans' target is a
@@ -285,6 +349,47 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const MEETING_SOUND = 8929;
   const MEETING_STRIKE_SOUNDS = [3201, 513];
   const MOON_STRIKE_ANIMATION = 11022;
+  // Rec 1693 ticks 1766-1801: the forge's copy, 13 x 13 chunks from (1400, 9528); tiles here are
+  // the real ones they stand for. The scene's locs replace the map's anvils (51501), forge (51496)
+  // and door (51005), as [id, x, y, rotation] (shape 10).
+  const SMITH_SCENE = "blacksmith-forge";
+  const SMITH_INSTANCE = { sourceChunk: [175, 1191], size: 13 };
+  const SMITH_SCENE_LOCS = [[51502, 1446, 9582, 0], [51502, 1446, 9586, 0], [51497, 1453, 9582, 1], [51006, 1448, 9588, 2]];
+  const SMITH_PLAYER_TILE = [1448, 9582, 1];
+  const SMITH_START_TILE = [1448, 9583, 1];
+  const SMITH_FORGE_TILE = [1452, 9584, 1];
+  const SMITH_ANVIL_TILE = [1446, 9585, 1];
+  // Ticks from the copy (1766): the player turns to watch, and the smith works the forge then the anvil.
+  const SMITH_PLAYER_FACE_TICKS = [4, 8, 21, 33];
+  const SMITH_FORGE_ANIMATION = 899;
+  const SMITH_FORGE_SOUND = 2725;
+  const SMITH_ANVIL_ANIMATION = 8894;
+  const SMITH_SPARK_GRAPHIC = 199;
+  const SMITH_HAMMERING = [
+    { tick: 23, sound: 3770, sparks: [[1447, 9586, 0], [1445, 9585, 12], [1445, 9587, 21]] },
+    { tick: 27, sound: 3793, sparks: [[1444, 9585, 0], [1447, 9585, 12], [1447, 9586, 21]] },
+  ];
+  // Rec 1693: Neypotzli's doors and tunnels fade for 15 cycles, its way out to the city for 50.
+  const TUNNEL_FADE_CYCLES = 15;
+  const GATE_FADE_CYCLES = 50;
+  const TUNNEL_MESSAGE = "You follow a long and winding tunnel before emerging on the other side.";
+  // Rec 1693 ticks 2237-2246: placing the ritual items, then the Monolith's two animations.
+  const RITUAL_PLACE_ANIMATION = 827;
+  const RITUAL_PLACE_SOUND = 2739;
+  const RITUAL_LINE_TICKS = 4;
+  const MONOLITH_OBJECT_ID = ObjectIdentifiers.MONOLITH; // 51379, 5x5
+  const MONOLITH_TILE = { x: 1438, y: 9630, z: 1 };
+  const RITUAL_MONOLITH_ANIMATIONS = [11052, 11053];
+  // Rec 1693 tick 2256: the glyph line moves the quest to 28.
+  const LINE_GLYPHS = "Whilst you fight them, look for my glyphs. They will protect and guide you. If the Moons become too enraged, I will transport you out of their chambers.";
+  // Rec 1693 ticks 2814, 3046, 3350: two ticks after each landing at a camp, Eyatlalli speaks.
+  const MOON_VOICE_TICKS = 2;
+  // The Wiki transcript's words; rec 1693 (rev 226) ends it "..." instead (docs/moons-of-peril.md).
+  const MOON_VOICE_MESSAGE = "Eyatlalli's voice echoes through the surrounding earth.";
+  const MOONS_DONE_SAY = "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.";
+  // Rec 1693 ticks 3505-3511: the last line fades the screen; the quest completes as it fades back.
+  const COMPLETE_FADE_TICKS = 4;
+  const COMPLETE_TICKS = 6;
   // Rec 1693 tick 2095: knife on a raw bream.
   const SCALE_CUT_ANIMATION = 10937;
   const SCALE_CUT_SOUND = 2605;
@@ -400,6 +505,23 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const V_START_AGAIN = "ruins-in-cam-torum-talking-to-zuma-or-attala-talking-to-either-again";
   const V_KILLED_NAGUA = "ruins-in-cam-torum-killing-the-sulphur-nagua";
   const V_RETURN_ATTALA = "ruins-in-cam-torum-returning-to-attala";
+  const V_GATE_BUILDERS_AFTER = "ruins-in-cam-torum-talking-to-the-builders-after-zuma-departs";
+  const V_GATE_BUILDERS_AGAIN = "ruins-in-cam-torum-talking-to-the-builders-after-zuma-departs-talking-to-the-builders-again";
+  const V_JEER_GUARD = "ruins-in-cam-torum-walking-through-cam-torum-dialogue-2";
+  // In rec 1693's order: "Every day they let more of your kind in." (tick 1165), "Hmph!" (1193).
+  const JEER_VARIANTS = {
+    Citizen: [
+      "ruins-in-cam-torum-walking-through-cam-torum-dialogue-4",
+      "ruins-in-cam-torum-walking-through-cam-torum-dialogue-3",
+      "ruins-in-cam-torum-walking-through-cam-torum-dialogue-5",
+    ],
+    Guard: [V_JEER_GUARD],
+  };
+  const V_NEY_BUILDERS = "remnants-of-the-old-ones-talking-to-the-builders";
+  const V_NEY_BUILDERS_CAMPS = "remnants-of-the-old-ones-talking-to-the-builders-after-setting-up-all-three-camps";
+  const V_NEY_BUILDERS_MOONS = "the-moons-of-peril-talking-to-the-builders";
+  const V_FIN_ZUMA_AGAIN = "finishing-up-talking-to-zuma-again";
+  const V_FIN_BUILDERS_AGAIN = "finishing-up-talking-to-the-builders-again";
   const V_CAM_ATTALA = "ruins-in-cam-torum-talking-to-attala";
   const V_CAM_ZUMA = "ruins-in-cam-torum-talking-to-zuma";
   const V_CAM_JESS = "ruins-in-cam-torum-talking-to-jessamine";
@@ -442,11 +564,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const V_EYAT_AGAIN = "remnants-of-the-old-ones-talking-to-jessamine-after-meeting-eyatlalli-talking-to-eyatlalli-again";
   const V_EYAT_ITEMS = "remnants-of-the-old-ones-talking-to-eyatlalli-with-the-items";
   const V_EYAT_AFTER_PASTE = "remnants-of-the-old-ones-talking-to-eyatlalli-after-placing-the-grub-paste";
+  const V_EYAT_AFTER_SCALES = "remnants-of-the-old-ones-talking-to-eyatlalli-after-placing-the-scales";
+  const V_EYAT_AFTER_TAIL = "remnants-of-the-old-ones-talking-to-eyatlalli-after-placing-the-tail";
   const V_MOONS_JESS = "the-moons-of-peril-talking-to-jessamine";
   const V_MOONS_ATTALA = "the-moons-of-peril-talking-to-attala";
-  const V_MOON_BLOOD = "the-moons-of-peril-defeating-the-blood-moon";
-  const V_MOON_BLUE = "the-moons-of-peril-defeating-the-blue-moon";
-  const V_MOON_ECLIPSE = "the-moons-of-peril-defeating-the-eclipse-moon";
   const V_MOON_ECLIPSE_MEET = "the-moons-of-peril-encountering-the-eclipse-moon";
   const V_FIN_ATTALA = "finishing-up-talking-to-attala-after-defeating-the-moons";
   const V_FIN_JESS = "finishing-up-talking-to-jessamine-after-defeating-the-moons";
@@ -492,6 +613,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const CONDITION_ALL_MOONS_BLUE = "vW9v5h";
   const CONDITION_ALL_MOONS_BLOOD = "Az3yns";
   const CONDITION_ALL_MOONS_ECLIPSE = "6FlKDI";
+  const CONDITION_LOST_TAIL = "CwyH4j";
+  const CONDITION_LOST_PASTE = "UU0ZIa";
 
   // Action / message step ids on the page.
   const ACTION_ZUMA_DEPARTS = "P63EUg";
@@ -569,6 +692,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     CONDITION_ALL_MOONS_BLUE,
     CONDITION_ALL_MOONS_BLOOD,
     CONDITION_ALL_MOONS_ECLIPSE,
+    CONDITION_LOST_TAIL,
+    CONDITION_LOST_PASTE,
   ]);
 
   // Distinct dialogue lines the stage machine latches onto (no other event fires).
@@ -589,8 +714,21 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const LINE_FINISH_ATTALA = "Well it's not their choice, so they'll just have to suck it up. Who knows, maybe given long enough, you might start to grow on them!";
   const LINE_FINISH_ZUMA = "Interesting. Maybe there was some sort of connection between Ranul and this place after all.";
   const LINE_COMPLETE = "For now though, thank you for your help, iknil.";
+  const LINE_START_HUMANS = "No! We've more than enough humans in Cam Torum with this blasted Fortis mandated dig! I don't care how many deals it secured, it's not worth all this trouble!";
+  const LINE_START_WHAT = "What?!";
+  const LINE_START_BACK_TO_POST = "Argh! Get back to your post!";
+  const LINE_START_FINE = "Alright, fine! Human, you look like you've seen a fight or two. Deal with the escaped creature by the mountain outflow spring.";
+  const LINE_FINISH_JESS_FIRST = "Did you do it?";
+  const LINE_FINISH_ZUMA_FIRST = "I am a fool...";
 
   const LINES = new Map([
+    [LINE_START_HUMANS, handleStartHumansLine],
+    [LINE_START_WHAT, handleStartWhatLine],
+    [LINE_START_BACK_TO_POST, handleStartBackToPostLine],
+    [LINE_START_FINE, handleStartFineLine],
+    [LINE_FINISH_JESS_FIRST, handleFinishFirstLine],
+    [LINE_FINISH_ZUMA_FIRST, handleFinishFirstLine],
+    [LINE_GLYPHS, handleGlyphsLine],
     [LINE_MURALS_ATTALA, handleMuralsAttalaLine],
     [LINE_MURALS_ZUMA, handleMuralsZumaLine],
     [LINE_CAMPS_TASK, handleCampsTaskLine],
@@ -696,7 +834,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   /** Sends the sibling varbits the cache reads for camps, murals and boss deaths. */
   function syncSiblingVarbits(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(MURALS_VARBIT, muralMask(player) & 0x3);
+    sender.sendVarbit(MURALS_VARBIT, muralCount(player));
     CAMP_SITES.forEach((site, index) => {
       sender.sendVarbit(CAMP_VARBITS[index], (campMask(player) & site.bit) !== 0 ? 1 : 0);
     });
@@ -818,8 +956,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
       spawnCavernNpc(player, scene, row.id, { x: row.x, y: row.y, z: row.level ?? 0 }, row.wanderRadius ?? 0);
     }
     if (cavern.key === "antechamber") {
-      Scenes.actor(scene, ATTALA_NPC_ID, [NEY_ATTALA_TILE.x, NEY_ATTALA_TILE.y, NEY_ATTALA_TILE.z], [NEY_ATTALA_TILE.x - 1, NEY_ATTALA_TILE.y]);
-      Scenes.actor(scene, ZUMA_NEY_RAW_NPC_ID, [NEY_ZUMA_TILE.x, NEY_ZUMA_TILE.y, NEY_ZUMA_TILE.z], [NEY_ZUMA_TILE.x + 1, NEY_ZUMA_TILE.y]);
+      placeTrio(player, scene);
       if (stageOf(player) < STAGE_CAMPS_DONE && campsBuilt(player) < CAMP_SITES.length) {
         for (const [id, x, y] of CAMP_SUPPLIES_LOCS) Scenes.loc(scene, { id, x, y, z: 1 });
       }
@@ -830,6 +967,25 @@ module.exports = function registerPerilousMoonsQuest(api) {
       scene.campSpot = Scenes.loc(scene, { id: CAMP_SPOT_OBJECT_ID, x: site.spot[0], y: site.spot[1], z: site.z });
       scene.campRange = Scenes.loc(scene, { id: CAMP_RANGE_NOT_BUILT_OBJECT_ID, x: site.x, y: site.y, z: site.z, face: site.face });
     }
+  }
+
+  /**
+   * Attala and Zuma in the antechamber's copy (rec 1693): at their murals (tick 1215), Attala by
+   * Zuma once she has walked over to him, and both by Jessamine's mural once they have walked there
+   * (every copy from tick 1392 on).
+   */
+  function placeTrio(player, scene) {
+    const atJessamine = stageOf(player) >= STAGE_CAMPS || muralCount(player) >= 2;
+    const attalaWalked = !atJessamine && muralCount(player) >= 1;
+    const attalaTile = atJessamine ? NEY_ATTALA_CAMPS_TILE : attalaWalked ? ATTALA_BY_ZUMA_TILE : NEY_ATTALA_TILE;
+    const zumaTile = atJessamine ? NEY_ZUMA_CAMPS_TILE : NEY_ZUMA_TILE;
+    const attalaFace = atJessamine ? NEY_TRIO_FACE : attalaWalked ? [NEY_ZUMA_TILE.x, NEY_ZUMA_TILE.y] : [NEY_ATTALA_TILE.x - 1, NEY_ATTALA_TILE.y];
+    const zumaFace = atJessamine ? NEY_TRIO_FACE : [NEY_ZUMA_TILE.x + 1, NEY_ZUMA_TILE.y];
+    scene.attala = Scenes.actor(scene, ATTALA_NPC_ID, [attalaTile.x, attalaTile.y, attalaTile.z], attalaFace);
+    // Whether this copy's Attala has left her mural: the walk belongs to the copy, not the save, so a
+    // murals talk closed before her line still walks her when the line plays again.
+    scene.attalaWalked = atJessamine || attalaWalked;
+    scene.zuma = Scenes.actor(scene, ZUMA_NEY_RAW_NPC_ID, [zumaTile.x, zumaTile.y, zumaTile.z], zumaFace);
   }
 
   /**
@@ -879,10 +1035,18 @@ module.exports = function registerPerilousMoonsQuest(api) {
       wanted.add("surface-attala");
       wanted.add("surface-zuma");
     }
-    if (stage === STAGE_CITY_OPEN || stage === STAGE_IN_CITY) wanted.add("city-jessamine");
+    // Rec 1693 ticks 1188-1190: 12863 shows Jessamine up to stage 7; 13364/13368 show Zuma and
+    // Attala beside her from stage 5 to 7.
+    if (stage <= STAGE_IN_NEY) wanted.add("city-jessamine");
+    if (stage >= STAGE_CITY_OPEN && stage <= STAGE_IN_NEY) {
+      wanted.add("city-attala");
+      wanted.add("city-zuma");
+    }
+    // At the murals until the trio walks to Jessamine (stage 10 on), by her mural after.
+    const trioMoved = stage >= STAGE_CAMPS;
     if (stage >= STAGE_IN_NEY) {
-      wanted.add("ney-attala");
-      wanted.add("ney-zuma");
+      wanted.add(trioMoved ? "ney-attala-camps" : "ney-attala");
+      wanted.add(trioMoved ? "ney-zuma-camps" : "ney-zuma");
     }
     // 12867 shows from stage 20, and not at all once the quest is done.
     if (stage >= STAGE_EYAT_FOUND && stage < STAGE_COMPLETE) wanted.add("eyatlalli");
@@ -901,11 +1065,23 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (wanted.has("city-jessamine")) {
       spawnTracked(player, "city-jessamine", { id: JESSAMINE_CITY_NPC_ID, ...CITY_JESSAMINE_TILE, wanderRadius: 0 });
     }
+    if (wanted.has("city-attala")) {
+      spawnTracked(player, "city-attala", { id: CITY_ATTALA_RAW_NPC_ID, ...CITY_ATTALA_TILE, wanderRadius: 0 });
+    }
+    if (wanted.has("city-zuma")) {
+      spawnTracked(player, "city-zuma", { id: CITY_ZUMA_RAW_NPC_ID, ...CITY_ZUMA_TILE, wanderRadius: 0 });
+    }
     if (wanted.has("ney-attala")) {
       spawnTracked(player, "ney-attala", { id: ATTALA_NPC_ID, ...NEY_ATTALA_TILE, wanderRadius: 0 });
     }
     if (wanted.has("ney-zuma")) {
       spawnTracked(player, "ney-zuma", { id: ZUMA_NEY_RAW_NPC_ID, ...NEY_ZUMA_TILE, wanderRadius: 0 });
+    }
+    if (wanted.has("ney-attala-camps")) {
+      faceTrio(spawnTracked(player, "ney-attala-camps", { id: ATTALA_NPC_ID, ...NEY_ATTALA_CAMPS_TILE, wanderRadius: 0 }));
+    }
+    if (wanted.has("ney-zuma-camps")) {
+      faceTrio(spawnTracked(player, "ney-zuma-camps", { id: ZUMA_NEY_RAW_NPC_ID, ...NEY_ZUMA_CAMPS_TILE, wanderRadius: 0 }));
     }
     if (wanted.has("eyatlalli")) {
       spawnTracked(player, "eyatlalli", { id: EYATLALLI_NEY_RAW_NPC_ID, ...EYATLALLI_TILE, wanderRadius: 0 });
@@ -913,6 +1089,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (wanted.has("nagua")) {
       spawnTracked(player, "nagua", { id: SULPHUR_NAGUA_NPC_ID, ...NAGUA_TILE, wanderRadius: 0 });
     }
+  }
+
+  function faceTrio(npc) {
+    if (npc) npc.setPositionToFace(new Location(NEY_TRIO_FACE[0], NEY_TRIO_FACE[1], 1));
   }
 
   // ==========================================================================
@@ -952,7 +1132,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stage === STAGE_INFUSED) return V_ATTALA_INFUSED;
     if (stage <= STAGE_GATHER - 1) return V_ATTALA_INFUSED_AGAIN;
     if (stage <= STAGE_RITUAL - 1) return V_MEET_EYAT;
-    if (stage < STAGE_MOONS_DONE) return V_MOONS_ATTALA;
+    if (!allMoonsDead(player)) return V_MOONS_ATTALA;
     return V_FIN_ATTALA;
   }
 
@@ -970,8 +1150,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stage <= STAGE_ENCHANTED) return V_ZUMA_BEFORE_TALISMANS;
     if (stage <= STAGE_LOCATE) return V_ZUMA_AFTER_ATTALA;
     if (stage <= STAGE_RITUAL - 1) return V_MEET_EYAT;
-    if (stage < STAGE_MOONS_DONE) return null; // no stage-appropriate variant; standard page
-    return V_FIN_ZUMA;
+    if (!allMoonsDead(player)) return null; // no stage-appropriate variant; standard page
+    return hasMaskBit(player, TRIO_ATTRIBUTE, TRIO_BIT_ZUMA) ? V_FIN_ZUMA_AGAIN : V_FIN_ZUMA;
   }
 
   function selectJessamineVariant(player) {
@@ -987,7 +1167,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stage <= STAGE_ENCHANTED) return V_JESS_BEFORE_TALISMANS;
     if (stage <= STAGE_LOCATE) return V_JESS_AFTER_ATTALA;
     if (stage <= STAGE_RITUAL - 1) return V_MEET_EYAT;
-    if (stage < STAGE_MOONS_DONE) return V_MOONS_JESS;
+    if (!allMoonsDead(player)) return V_MOONS_JESS;
     return V_FIN_JESS;
   }
 
@@ -995,10 +1175,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_EYAT_FOUND) return null;
     if (stage < STAGE_GATHER) return V_EYAT_AGAIN;
-    if (stage < STAGE_RITUAL) {
-      return hasAllRitualItems(player) ? V_EYAT_ITEMS : V_EYAT_AGAIN;
-    }
-    if (stage < STAGE_MOONS_DONE) return V_EYAT_AFTER_PASTE;
+    // Each placement takes its own item (rec 1693): a talk left part-way picks up after the last one.
+    if (stage === STAGE_GATHER) return hasAllRitualItems(player) ? V_EYAT_ITEMS : V_EYAT_AGAIN;
+    if (stage === STAGE_GATHER + 1) return V_EYAT_AFTER_SCALES;
+    if (stage === STAGE_GATHER + 2) return V_EYAT_AFTER_TAIL;
+    if (!allMoonsDead(player)) return V_EYAT_AFTER_PASTE;
     return (trioMask(player) & FINISH_TRIO_MASK) === FINISH_TRIO_MASK ? V_FIN_EYAT : V_EYAT_AFTER_PASTE;
   }
 
@@ -1109,6 +1290,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
       case CONDITION_ALL_MOONS_BLOOD:
       case CONDITION_ALL_MOONS_ECLIPSE:
         return allMoonsDead(player);
+      case CONDITION_LOST_TAIL:
+        return !held(player, MOSS_LIZARD_TAIL_ITEM_ID);
+      case CONDITION_LOST_PASTE:
+        return !held(player, MOONLIGHT_GRUB_PASTE_ITEM_ID);
       default:
         return null;
     }
@@ -1140,6 +1325,45 @@ module.exports = function registerPerilousMoonsQuest(api) {
   // Start hook, actions and lines
   // ==========================================================================
 
+  /**
+   * The builders' own page has only their before- and after-quest talk; during the quest they say
+   * the quest page's lines. Before stage 5 the gate pair's own page is the same conversation.
+   */
+  function talkBuilder({ player, npcId, npc }) {
+    if (!player) return false;
+    const variant = npcId === GATE_BUILDERS_NPC_ID ? gateBuildersVariant(player)
+      : npcId === NEY_BUILDERS_NPC_ID ? neypotzliBuildersVariant(player) : null;
+    if (!variant) return false;
+    return startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
+  }
+
+  /**
+   * The quest's Zumas (13363-13365) show as 12860, which the generated dialogue index does not list
+   * (it has him as 13347 only), so by name they reach his own page and never the quest's variants.
+   */
+  function talkZuma({ player, npcId, npc }) {
+    if (!player || npcId !== ZUMA_NPC_ID) return false;
+    const variant = quest.isComplete(player) ? V_POST_ZUMA : selectZumaVariant(player);
+    if (!variant) return false;
+    return startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
+  }
+
+  function gateBuildersVariant(player) {
+    if (stageOf(player) !== STAGE_CITY_OPEN) return null;
+    if (player.getAttribute(GATE_BUILDERS_ATTRIBUTE) === true) return V_GATE_BUILDERS_AGAIN;
+    player.setAttribute(GATE_BUILDERS_ATTRIBUTE, true);
+    return V_GATE_BUILDERS_AFTER;
+  }
+
+  function neypotzliBuildersVariant(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_TRIO || stage >= STAGE_COMPLETE) return null;
+    if (stage < STAGE_CAMPS_DONE) return V_NEY_BUILDERS;
+    if (stage < STAGE_RITUAL) return V_NEY_BUILDERS_CAMPS;
+    if (!allMoonsDead(player)) return V_NEY_BUILDERS_MOONS;
+    return hasMaskBit(player, TRIO_ATTRIBUTE, TRIO_BIT_ZUMA) ? V_FIN_BUILDERS_AGAIN : V_FIN_ZUMA;
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (hook !== START_HOOK || !player) return;
     if (!ATTALA_NPC_IDS.has(npcId) && !ZUMA_NPC_IDS.has(npcId)) return;
@@ -1156,11 +1380,20 @@ module.exports = function registerPerilousMoonsQuest(api) {
     switch (stepId) {
       case ACTION_ZUMA_DEPARTS:
         event.handled = true;
-        if (stageOf(player) === STAGE_NAGUA_KILLED) quest.setStage(player, STAGE_CITY_OPEN);
+        if (stageOf(player) === STAGE_NAGUA_KILLED) event.wait = (resume) => playZumaDeparts(player, resume);
         return;
       case ACTION_ATTALA_WALKS:
+        // Rec 1693 plays the walk at the "fool priest" line itself (handleMuralsAttalaLine).
+        event.handled = true;
+        return;
       case ACTION_TRIO_WALKS:
+        event.handled = true;
+        playTrioWalk(player);
+        return;
       case ACTION_SMITH_CUTSCENE:
+        event.handled = true;
+        if (stageOf(player) === STAGE_ENCHANTED && !Scenes.get(player)) event.wait = (resume) => playSmithCutscene(player, resume);
+        return;
       case ACTION_EYAT_GLYPH:
       case ACTION_CUTSCENE_APPROACH:
         event.handled = true;
@@ -1271,17 +1504,16 @@ module.exports = function registerPerilousMoonsQuest(api) {
         }
         return;
       case MESSAGE_PLACE_SCALES:
-        if (stageOf(player) === STAGE_GATHER) quest.setStage(player, STAGE_GATHER + 1);
+        placeRitualItem(event, STAGE_GATHER, BREAM_SCALES_ITEM_ID);
         return;
       case MESSAGE_PLACE_TAIL:
-        if (stageOf(player) === STAGE_GATHER + 1) quest.setStage(player, STAGE_GATHER + 2);
+        placeRitualItem(event, STAGE_GATHER + 1, MOSS_LIZARD_TAIL_ITEM_ID);
         return;
       case MESSAGE_PLACE_PASTE:
-        if (stageOf(player) >= STAGE_GATHER && stageOf(player) < STAGE_RITUAL) {
-          player.getInventory().deleteNumber(BREAM_SCALES_ITEM_ID, 1);
-          player.getInventory().deleteNumber(MOSS_LIZARD_TAIL_ITEM_ID, 1);
-          player.getInventory().deleteNumber(MOONLIGHT_GRUB_PASTE_ITEM_ID, 1);
-          quest.setStage(player, STAGE_GATHER + 3);
+        if (placeRitualItem(event, STAGE_GATHER + 2, MOONLIGHT_GRUB_PASTE_ITEM_ID)) {
+          // Rec 1693 ticks 2242-2246: the continue starts the ritual; its line comes four ticks on.
+          event.box.pauseTicks = RITUAL_LINE_TICKS;
+          event.after = () => startRitual(player);
         }
         return;
       case MESSAGE_CRATE_NO_SPACE:
@@ -1302,6 +1534,39 @@ module.exports = function registerPerilousMoonsQuest(api) {
     }
   }
 
+  /**
+   * Rec 1693 ticks 2237-2241: each placement takes that one item, plays the placing animation and
+   * sound, steps the stage (24, 25, 26) and shows the item's box. True when it was placed.
+   */
+  function placeRitualItem(event, stage, itemId) {
+    const { player } = event;
+    if (stageOf(player) !== stage || !held(player, itemId)) return false;
+    player.getInventory().deleteNumber(itemId, 1);
+    quest.setStage(player, stage + 1);
+    player.performAnimation(new Animation(RITUAL_PLACE_ANIMATION));
+    player.getPacketSender().sendSoundEffect(RITUAL_PLACE_SOUND, 1, 0);
+    event.box = { items: [itemId] };
+    return true;
+  }
+
+  /** Rec 1693 ticks 2242-2246: stage 27, the Monolith stirs, the ground shakes, then settles. */
+  function startRitual(player) {
+    if (stageOf(player) !== STAGE_RITUAL - 1) return;
+    quest.setStage(player, STAGE_RITUAL);
+    playRitualStirs(player);
+  }
+
+  function playRitualStirs(player) {
+    const monolith = api.core.MapObjects.get(MONOLITH_OBJECT_ID, new Location(MONOLITH_TILE.x, MONOLITH_TILE.y, MONOLITH_TILE.z));
+    const sender = player.getPacketSender();
+    if (monolith) sender.sendObjectAnimation(monolith, new Animation(RITUAL_MONOLITH_ANIMATIONS[0]));
+    shakeCamera(player);
+    sender.sendSoundEffect(LOCATE_SHAKE_SOUND, LOCATE_SHAKE_SOUND_LOOPS, 0);
+    Scenes.later(player, 3, () => {
+      if (monolith) player.getPacketSender().sendObjectAnimation(monolith, new Animation(RITUAL_MONOLITH_ANIMATIONS[1]));
+    });
+  }
+
   function giveCrateSupplies(player, supplies, withTools) {
     if (supplies > 0) player.getInventory().adds(BUILDING_SUPPLIES_ITEM_ID, supplies);
     if (withTools) {
@@ -1316,26 +1581,148 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   const DIALOGUE_NPC_IDS = new Set([...ATTALA_NPC_IDS, ...ZUMA_NPC_IDS, ...JESSAMINE_NPC_IDS, ...EYATLALLI_NPC_IDS]);
 
+  /** A line of this page: the variant hook's pages, or a named playback of it (startTranscript). */
+  function onQuestPage(event) {
+    return DIALOGUE_NPC_IDS.has(event.npcId) || (event.pages ?? []).some((entry) => entry?.page === PAGE);
+  }
+
   function handleLine(event) {
-    if (!event.player || !DIALOGUE_NPC_IDS.has(event.npcId)) return;
+    if (!event.player || !onQuestPage(event)) return;
+    setSpeakerHead(event);
     const handler = LINES.get(event.text);
     if (handler) handler(event);
   }
 
-  function handleMuralsAttalaLine({ player }) {
+  /**
+   * Rec 1693: the gate's "Guard" lines show 13054's head, "Builder 1" 12872's and "Builder 2"
+   * 12873's (ticks 948-958, 1137); a citizen or guard jeering in the city shows their own.
+   */
+  function setSpeakerHead(event) {
+    const speaker = event.step?.speaker;
+    if (!speaker || event.definition?.getName?.() === speaker) return;
+    const head = SPEAKER_HEADS.get(speaker);
+    if (head) event.speakerId = head;
+  }
+
+  /**
+   * The line event comes when the conversation is built, all its lines at once; what the scene
+   * shows has to wait for its own line, so it goes in the line's `before`.
+   */
+  function whenShown(event, show) {
+    const earlier = event.before;
+    event.before = () => {
+      earlier?.();
+      if (event.player.isRegistered?.() !== false) show();
+    };
+  }
+
+  /** Rec 1693 tick 948: the guard comes up from the gate (1435,3128) to stand by Attala. */
+  function handleStartHumansLine(event) {
+    const { player } = event;
+    if (stageOf(player) !== 0) return;
+    whenShown(event, () => {
+      if (tracked(player).get("messenger-guard")) return;
+      const guard = spawnTracked(player, "messenger-guard", { id: MESSENGER_GUARD_RAW_NPC_ID, ...MESSENGER_GUARD_GATE, wanderRadius: 0 });
+      if (!guard) return;
+      guard.__skipDefaultRespawn = true;
+      Scenes.walk(guard, [MESSENGER_GUARD_POST.x, MESSENGER_GUARD_POST.y, MESSENGER_GUARD_POST.z]);
+    });
+  }
+
+  /** Attala turns to the guard (1435,3125) to answer him. */
+  function handleStartWhatLine(event) {
+    const { player } = event;
+    whenShown(event, () => {
+      const attala = tracked(player).get("surface-attala");
+      if (attala && tracked(player).get("messenger-guard")) Scenes.face(attala, [MESSENGER_GUARD_POST.x, MESSENGER_GUARD_POST.y]);
+    });
+  }
+
+  /** Rec 1693 ticks 959-961: the guard walks back through the gate and is gone. */
+  function handleStartBackToPostLine(event) {
+    const { player } = event;
+    whenShown(event, () => {
+      const guard = tracked(player).get("messenger-guard");
+      if (!guard) return;
+      Scenes.later(player, 1, () => Scenes.walk(guard, [MESSENGER_GUARD_GATE.x, MESSENGER_GUARD_GATE.y, MESSENGER_GUARD_GATE.z]));
+      Scenes.later(player, 4, () => removeTracked(player, "messenger-guard"));
+    });
+  }
+
+  /** And back to the player. */
+  function handleStartFineLine(event) {
+    const { player } = event;
+    whenShown(event, () => {
+      const attala = tracked(player).get("surface-attala");
+      if (attala) Scenes.face(attala, player.getLocation());
+    });
+  }
+
+  /**
+   * Rec 1693 ticks 1131-1137: the screen fades out, the minimap goes, Zuma and Attala leave the
+   * gate (stage 5), the screen fades back in, and two ticks on the builders speak.
+   */
+  function playZumaDeparts(player, resume) {
+    Scenes.fade(player, true);
+    Scenes.later(player, 1, () => Scenes.controls(player, true));
+    Scenes.later(player, 3, () => {
+      if (stageOf(player) === STAGE_NAGUA_KILLED) quest.setStage(player, STAGE_CITY_OPEN);
+      syncNpcs(player);
+    });
+    Scenes.later(player, 4, () => {
+      Scenes.fade(player, false);
+      Scenes.controls(player, false);
+    });
+    Scenes.later(player, 6, resume);
+  }
+
+  function muralCount(player) {
+    const mask = muralMask(player);
+    return ((mask & MURAL_BIT_ATTALA) ? 1 : 0) + ((mask & MURAL_BIT_ZUMA) ? 1 : 0);
+  }
+
+  function antechamberScene(player) {
+    const scene = cavernScene(player);
+    return scene?.name === CAVERN_SCENE_PREFIX + "antechamber" ? scene : null;
+  }
+
+  /** Rec 1693 ticks 1247-1259: at this line Attala walks round the monolith to Zuma's mural. */
+  function handleMuralsAttalaLine(event) {
+    const { player } = event;
     const stage = stageOf(player);
     if (stage < STAGE_IN_NEY || stage >= STAGE_CAMPS) return;
     if (stage === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
     addMaskBit(player, MURALS_ATTRIBUTE, MURAL_BIT_ATTALA);
-    player.getPacketSender().sendVarbit(MURALS_VARBIT, muralMask(player) & 0x3);
+    whenShown(event, () => {
+      player.getPacketSender().sendVarbit(MURALS_VARBIT, muralCount(player));
+      const scene = antechamberScene(player);
+      const attala = scene?.attala;
+      if (!attala || scene.attalaWalked) return;
+      scene.attalaWalked = true;
+      for (const [x, y] of ATTALA_TO_ZUMA_PATH) Scenes.walk(attala, [x, y, 1]);
+      Scenes.later(scene, ATTALA_TO_ZUMA_TICKS, () => Scenes.face(attala, [NEY_ZUMA_TILE.x, NEY_ZUMA_TILE.y]));
+    });
   }
 
-  function handleMuralsZumaLine({ player }) {
+  function handleMuralsZumaLine(event) {
+    const { player } = event;
     const stage = stageOf(player);
     if (stage < STAGE_IN_NEY || stage >= STAGE_CAMPS) return;
     if (stage === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
     addMaskBit(player, MURALS_ATTRIBUTE, MURAL_BIT_ZUMA);
-    player.getPacketSender().sendVarbit(MURALS_VARBIT, muralMask(player) & 0x3);
+    whenShown(event, () => player.getPacketSender().sendVarbit(MURALS_VARBIT, muralCount(player)));
+  }
+
+  /** Rec 1693 ticks 1266-1273: Attala and Zuma walk over to Jessamine's mural. */
+  function playTrioWalk(player) {
+    const scene = antechamberScene(player);
+    if (!scene) return;
+    scene.attalaWalked = true;
+    for (const [npc, tile] of [[scene.attala, NEY_ATTALA_CAMPS_TILE], [scene.zuma, NEY_ZUMA_CAMPS_TILE]]) {
+      if (!npc) continue;
+      Scenes.walk(npc, [tile.x, tile.y, tile.z]);
+      Scenes.later(scene, TRIO_WALK_TICKS, () => Scenes.face(npc, NEY_TRIO_FACE));
+    }
   }
 
   function handleCampsTaskLine({ player }) {
@@ -1352,9 +1739,16 @@ module.exports = function registerPerilousMoonsQuest(api) {
     if (stageOf(player) === STAGE_CAMPS_DONE + 1) quest.setStage(player, STAGE_CAMPS_DONE + 2);
   }
 
-  function handleRitualBeginsLine({ player }) {
-    if (stageOf(player) === STAGE_GATHER + 3) quest.setStage(player, STAGE_RITUAL);
-    shakeCamera(player);
+  /** The paste's continue starts the ritual (startRitual); a conversation resumed at 26 starts it here. */
+  function handleRitualBeginsLine(event) {
+    const { player } = event;
+    if (stageOf(player) !== STAGE_RITUAL - 1) return;
+    quest.setStage(player, STAGE_RITUAL);
+    whenShown(event, () => playRitualStirs(player));
+  }
+
+  function handleGlyphsLine({ player }) {
+    if (stageOf(player) === STAGE_RITUAL) quest.setStage(player, STAGE_MOONS);
   }
 
   /** Jessamine's "Argh!": the antechamber's Eyatlalli shows from this stage (rec 1693 tick 1972). */
@@ -1391,35 +1785,56 @@ module.exports = function registerPerilousMoonsQuest(api) {
     quest.setStage(player, STAGE_GATHER);
   }
 
+  /** With all three Moons down, the first finishing line moves 29 to 30 (rec 1693 tick 3483, Jessamine's). */
+  function handleFinishFirstLine({ player }) {
+    const stage = stageOf(player);
+    if (stage >= STAGE_RITUAL && stage < STAGE_MOONS_DONE && allMoonsDead(player)) quest.setStage(player, STAGE_MOONS_DONE);
+  }
+
   function handleFinishJessLine({ player }) {
-    if (stageOf(player) !== STAGE_MOONS_DONE) return;
-    addMaskBit(player, TRIO_ATTRIBUTE, TRIO_BIT_JESSAMINE);
-    maybeFinishTrio(player);
+    finishTalk(player, TRIO_BIT_JESSAMINE);
   }
 
   function handleFinishAttalaLine({ player }) {
-    if (stageOf(player) !== STAGE_MOONS_DONE) return;
-    addMaskBit(player, TRIO_ATTRIBUTE, TRIO_BIT_ATTALA);
-    maybeFinishTrio(player);
+    finishTalk(player, TRIO_BIT_ATTALA);
   }
 
   function handleFinishZumaLine({ player }) {
-    if (stageOf(player) !== STAGE_MOONS_DONE) return;
-    addMaskBit(player, TRIO_ATTRIBUTE, TRIO_BIT_ZUMA);
-    maybeFinishTrio(player);
-    if ((trioMask(player) & FINISH_TRIO_MASK) === FINISH_TRIO_MASK) {
+    finishTalk(player, TRIO_BIT_ZUMA);
+  }
+
+  /** Jessamine's and Zuma's last lines; with both heard, 31 (rec 1693 tick 3495, Zuma's). */
+  function finishTalk(player, bit) {
+    if (!allMoonsDead(player) || stageOf(player) < STAGE_RITUAL || quest.isComplete(player)) return;
+    if (stageOf(player) < STAGE_MOONS_DONE) quest.setStage(player, STAGE_MOONS_DONE);
+    addMaskBit(player, TRIO_ATTRIBUTE, bit);
+    if ((trioMask(player) & FINISH_TRIO_MASK) === FINISH_TRIO_MASK && stageOf(player) < STAGE_FINISHED) {
       quest.setStage(player, STAGE_FINISHED);
     }
   }
 
-  /** The Jessamine and Zuma bits gate Eyatlalli's final conversation. */
-  function maybeFinishTrio(player) {
-    void player;
-  }
-
-  function handleCompleteLine({ player }) {
+  /**
+   * Eyatlalli's "For now though, thank you for your help, iknil.": rec 1693 ticks 3505-3511, after
+   * the continue the screen fades out and the minimap goes, four ticks on the fade in, and two ticks
+   * after that the quest scroll. Ours sets stage 36 with the scroll (live sends it with the fade in).
+   */
+  function handleCompleteLine(event) {
+    const { player } = event;
     if (stageOf(player) < STAGE_MOONS_DONE || quest.isComplete(player)) return;
     if ((trioMask(player) & FINISH_TRIO_MASK) !== FINISH_TRIO_MASK) return;
+    event.after = () => {
+      Scenes.fade(player, true);
+      Scenes.controls(player, true);
+      Scenes.later(player, COMPLETE_FADE_TICKS, () => {
+        Scenes.fade(player, false);
+        Scenes.controls(player, false);
+      });
+      Scenes.later(player, COMPLETE_TICKS, () => completeQuest(player));
+    };
+  }
+
+  function completeQuest(player) {
+    if (quest.isComplete(player)) return;
     player.setAttribute(STAGE_SCHEMA_ATTRIBUTE, STAGE_SCHEMA_VERSION);
     if (stageOf(player) < STAGE_FINISHED) quest.setStage(player, STAGE_FINISHED);
     if (!quest.complete(player)) return;
@@ -1466,6 +1881,68 @@ module.exports = function registerPerilousMoonsQuest(api) {
       if (eyatlalli) player.setPositionToFace(eyatlalli.getLocation());
       startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, V_LOCATE);
     });
+  }
+
+  /**
+   * "Give me a moment...": rec 1693 ticks 1764-1804, from the continue. The screen fades and the
+   * forge is rebuilt as the player's own copy, its anvils, forge and door swapped for the scene's
+   * versions; the player stands at the counter, the camera looks down on the forge from above, and
+   * the scene's blacksmith works the talismans at the forge and then the anvil before coming back.
+   * Then a fade back to the real map and, two ticks on, the conversation carries on.
+   */
+  function playSmithCutscene(player, resume) {
+    Scenes.controls(player, true, true);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => {
+      const [chunkX, chunkY] = SMITH_INSTANCE.sourceChunk;
+      const size = SMITH_INSTANCE.size * 8;
+      const scene = Scenes.open(player, SMITH_SCENE, [[chunkX * 8, chunkX * 8 + size - 1, chunkY * 8, chunkY * 8 + size - 1, 1]], {
+        beforeEnd: () => {
+          Scenes.closeFade(player);
+          Scenes.restoreTabs(player);
+          player.getPacketSender().sendCameraReset();
+        },
+      }, { instance: SMITH_INSTANCE, at: SMITH_PLAYER_TILE, exit: SMITH_PLAYER_TILE });
+      Scenes.controls(player, true, true);
+      Scenes.hideTabs(player);
+      for (const [id, x, y, face] of SMITH_SCENE_LOCS) {
+        clearTemplateLoc(scene, [x, y, 1]);
+        Scenes.loc(scene, { id, x, y, z: 1, face });
+      }
+      Scenes.face(player, [SMITH_PLAYER_TILE[0], SMITH_PLAYER_TILE[1] + 1]);
+      const smith = Scenes.actor(scene, SMITH_SCENE_NPC_ID, SMITH_START_TILE, [SMITH_START_TILE[0], SMITH_START_TILE[1] - 1]);
+      Scenes.later(scene, 1, () => Scenes.camera(player, [1448, 9580, 1400], [1448, 9581, 10], { rate: 100, rate2: 100 }));
+      Scenes.later(scene, 2, () => Scenes.fade(player, false));
+      for (const tick of SMITH_PLAYER_FACE_TICKS) Scenes.later(scene, tick, () => smith && player.setPositionToFace(smith.getLocation()));
+      Scenes.later(scene, 5, () => Scenes.walk(smith, SMITH_FORGE_TILE));
+      Scenes.later(scene, 9, () => Scenes.face(smith, [SMITH_FORGE_TILE[0] + 1, SMITH_FORGE_TILE[1]]));
+      for (const tick of [11, 13]) {
+        Scenes.later(scene, tick, () => {
+          smith?.performAnimation(new Animation(SMITH_FORGE_ANIMATION));
+          player.getPacketSender().sendSoundEffect(SMITH_FORGE_SOUND, 1, 0);
+        });
+      }
+      Scenes.later(scene, 16, () => Scenes.walk(smith, SMITH_ANVIL_TILE));
+      Scenes.later(scene, 22, () => Scenes.face(smith, [SMITH_ANVIL_TILE[0], SMITH_ANVIL_TILE[1] + 1]));
+      SMITH_HAMMERING.forEach(({ tick, sound, sparks }) => {
+        Scenes.later(scene, tick, () => {
+          smith?.performAnimation(new Animation(SMITH_ANVIL_ANIMATION));
+          player.getPacketSender().sendSoundEffect(sound, 1, 0);
+          for (const [x, y, delay] of sparks) {
+            player.getPacketSender().sendGraphic(api.core.Graphic.delayed(SMITH_SPARK_GRAPHIC, delay, 0), Scenes.tileFor(scene, [x, y, 1]));
+          }
+        });
+      });
+      Scenes.later(scene, 32, () => Scenes.walk(smith, SMITH_START_TILE));
+      Scenes.later(scene, 33, () => Scenes.fade(player, true));
+      Scenes.later(scene, 35, () => {
+        Scenes.end(player, false);
+        Scenes.place(player, SMITH_PLAYER_TILE);
+        Scenes.controls(player, false);
+      });
+    });
+    Scenes.later(player, 38, () => Scenes.fade(player, false));
+    Scenes.later(player, 40, resume);
   }
 
   function knockBack(player, to) {
@@ -1652,7 +2129,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
       return;
     }
     if (entrance.kind === "cam-torum-exit") {
-      player.moveTo(new Location(SURFACE_LANDING.x, SURFACE_LANDING.y, SURFACE_LANDING.z));
+      passThroughGate(player, SURFACE_LANDING);
       return;
     }
     if (entrance.kind === "ney-enter") {
@@ -1664,11 +2141,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
       return;
     }
     if (entrance.kind === "ney-exit") {
-      travelTo(player, CAM_TORUM_EXIT);
+      passThroughTunnel(player, CAM_TORUM_EXIT, { toCity: true });
       return;
     }
     if (entrance.kind === "cavern-exit") {
-      travelTo(player, entrance.landing);
+      passThroughTunnel(player, entrance.landing);
       return;
     }
     if (entrance.kind === "cavern") {
@@ -1680,22 +2157,22 @@ module.exports = function registerPerilousMoonsQuest(api) {
     }
   }
 
+  /**
+   * Rec 1693 ticks 1213-1217 (and 1824-1827 later): a fade out, the minimap off, the move (the
+   * first time pmoon_quest 7->8 just before the antechamber's copy is built), then the fade in.
+   */
   function enterNeypotzli(player) {
-    // Rec 1693: pmoon_quest 7->8 goes before the map is rebuilt as the antechamber's copy.
-    if (stageOf(player) === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
-    travelTo(player, NEYPOTZLI_LANDING);
+    player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
-    Scenes.controls(player, true, true);
-    syncNpcs(player);
-    Scenes.later(player, 3, () => {
-      if (!player.isRegistered()) return;
+    Scenes.later(player, 1, () => Scenes.controls(player, true));
+    Scenes.later(player, 2, () => {
+      if (stageOf(player) === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
+      travelTo(player, NEYPOTZLI_LANDING);
+      syncNpcs(player);
+    });
+    Scenes.later(player, 4, () => {
       Scenes.fade(player, false);
-      Scenes.camera(player, [1448, 9580, 1400], [1448, 9581, 10], { rate: 100, rate2: 100 });
-      Scenes.later(player, 6, () => {
-        if (!player.isRegistered()) return;
-        player.getPacketSender().sendCameraReset();
-        Scenes.controls(player, false);
-      });
+      Scenes.controls(player, false);
     });
   }
 
@@ -1706,15 +2183,25 @@ module.exports = function registerPerilousMoonsQuest(api) {
       destination: { x: landing.x, y: landing.y, z: landing.z },
     };
     api.emitCustomEvent("perilous-moons:transport", transport);
-    travelTo(player, transport.destination ?? landing);
-    Scenes.fade(player, true);
-    Scenes.controls(player, true, true);
-    player.sendMessage("You follow a long and winding tunnel before emerging on the other side.");
-    Scenes.later(player, 3, () => {
-      if (!player.isRegistered()) return;
-      Scenes.fade(player, false);
-      Scenes.later(player, 2, () => {
-        if (player.isRegistered()) Scenes.controls(player, false);
+    passThroughTunnel(player, transport.destination ?? landing);
+  }
+
+  /**
+   * Every Neypotzli door and tunnel in rec 1693 (51375-51377; ticks 1301-1303, 1391-1393 and on):
+   * a 15-cycle fade out, the next tick the message and the move, the tick after the fade in. The
+   * way out to Cam Torum (`toCity`, ticks 1680-1683) fades for 50 cycles, moves two ticks on and
+   * fades in a tick after that, with no message.
+   */
+  function passThroughTunnel(player, destination, { toCity = false } = {}) {
+    player.getMovementQueue().reset().setBlockMovement(true);
+    const cycles = toCity ? GATE_FADE_CYCLES : TUNNEL_FADE_CYCLES;
+    Scenes.fade(player, true, cycles);
+    Scenes.later(player, toCity ? 2 : 1, () => {
+      if (!toCity) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, TUNNEL_MESSAGE);
+      travelTo(player, destination);
+      Scenes.later(player, 1, () => {
+        Scenes.fade(player, false, cycles);
+        player.getMovementQueue().setBlockMovement(false);
       });
     });
   }
@@ -1724,14 +2211,106 @@ module.exports = function registerPerilousMoonsQuest(api) {
       startTranscript(api, player, ATTALA_NPC_ID, PAGE, V_PASS_GATE);
       return;
     }
-    player.moveTo(new Location(CAM_TORUM_LANDING.x, CAM_TORUM_LANDING.y, CAM_TORUM_LANDING.z));
-    handleCamTorumArrival({ player });
+    passThroughGate(player, CAM_TORUM_LANDING, () => handleCamTorumArrival({ player, gate: true }));
+  }
+
+  /**
+   * The city gate both ways, as rec 2278 ticks 137-142 (from the last step): a fade out, the minimap
+   * off, the move, then the fade back in. Our loc handler runs a tick after the last step.
+   */
+  function passThroughGate(player, landing, arrived) {
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.later(player, 1, () => Scenes.fade(player, true));
+    Scenes.later(player, 2, () => Scenes.controls(player, true));
+    Scenes.later(player, 3, () => {
+      player.moveTo(new Location(landing.x, landing.y, landing.z));
+      arrived?.();
+    });
+    Scenes.later(player, 4, () => {
+      Scenes.fade(player, false);
+      Scenes.controls(player, false);
+    });
   }
 
   /** In Cam Torum once the city is open: through the surface entrance, or a calcified moth ("cam-torum:arrived"). */
-  function handleCamTorumArrival({ player }) {
-    if (stageOf(player) === STAGE_CITY_OPEN) quest.setStage(player, STAGE_IN_CITY);
+  function handleCamTorumArrival({ player, gate = false }) {
+    const first = stageOf(player) === STAGE_CITY_OPEN;
+    if (first) quest.setStage(player, STAGE_IN_CITY);
     syncNpcs(player);
+    // Rec 1693 tick 1143: the first time through the gate a builder carries planks up the street
+    // ahead of the player, and the city starts jeering.
+    if (first && gate) {
+      spawnPlankCarrier(player);
+      watchJeering(player);
+    }
+  }
+
+  /** Rec 1693 ticks 1143-1183: 12874 (a builder from stage 6) walks a tile a tick up the main street. */
+  function spawnPlankCarrier(player) {
+    removeTracked(player, "plank-carrier");
+    const carrier = spawnTracked(player, "plank-carrier", { id: PLANK_CARRIER_RAW_NPC_ID, ...PLANK_CARRIER_START, face: 1, wanderRadius: 0 });
+    if (!carrier) return;
+    Scenes.walk(carrier, [PLANK_CARRIER_END.x, PLANK_CARRIER_END.y, PLANK_CARRIER_END.z]);
+    Scenes.later(player, PLANK_CARRIER_TICKS, () => removeTracked(player, "plank-carrier"));
+  }
+
+  /**
+   * Rec 1693 ticks 1143-1193, the first walk up Cam Torum's main street at stage 6: pmoon_dwarf_jeering
+   * marks the street zone the player is in (a bit each, from the rows in JEER_ZONE_ROWS) and a few
+   * ticks after each new zone pmoon_jeering_cooldown counts up and someone nearby jeers: the
+   * transcript's "walking through Cam Torum" dialogues, said by a citizen or guard close by, who
+   * turns to the player. The capture's first count (tick 1156) had nobody jeer; ours jeers whenever
+   * someone is close enough and the player is not already talking.
+   */
+  function watchJeering(player) {
+    const state = { zone: 0, count: 0, due: -1, ticks: 0, citizen: 0 };
+    const sender = player.getPacketSender();
+    sender.sendVarbit(JEERING_ZONE_VARBIT, 0);
+    sender.sendVarbit(JEERING_COUNT_VARBIT, 0);
+    const step = () => {
+      const at = player.getLocation();
+      if (stageOf(player) !== STAGE_IN_CITY || !inBox(JEER_STREET, { x: at.getX(), y: at.getY(), z: at.getZ() })) return;
+      state.ticks++;
+      let row = -1;
+      JEER_ZONE_ROWS.forEach((y, index) => { if (at.getY() >= y) row = index; });
+      const zone = row >= 0 ? 1 << row : 0;
+      if (zone && zone !== state.zone) {
+        state.zone = zone;
+        sender.sendVarbit(JEERING_ZONE_VARBIT, zone);
+        if (row > 0) state.due = state.ticks + JEER_DELAY_TICKS;
+      }
+      if (state.ticks === state.due) {
+        state.count = Math.min(state.count + 1, JEER_COUNT_MAX);
+        sender.sendVarbit(JEERING_COUNT_VARBIT, state.count);
+        jeer(player, state);
+        if (state.count >= JEER_COUNT_MAX) return;
+      }
+      Scenes.later(player, 1, step);
+    };
+    Scenes.later(player, 1, step);
+  }
+
+  function jeer(player, state) {
+    if (player.getDialogueManager?.()?.getCurrent?.()) return;
+    const at = player.getLocation();
+    let nearest = null, best = Infinity;
+    for (const npc of player.getLocalNpcs?.()?.values?.() ?? []) {
+      const name = npc.getDefinition?.()?.getName?.();
+      if (!JEER_VARIANTS[name] || (npc.isOwnerOnly?.() && npc.getOwner?.() !== player)) continue;
+      const where = npc.getLocation();
+      if (where.getZ() !== at.getZ()) continue;
+      const distance = Math.max(Math.abs(where.getX() - at.getX()), Math.abs(where.getY() - at.getY()));
+      if (distance <= JEER_RANGE && distance < best) {
+        nearest = npc;
+        best = distance;
+      }
+    }
+    if (!nearest) return;
+    const name = nearest.getDefinition().getName();
+    const variants = JEER_VARIANTS[name];
+    const variant = variants[name === "Citizen" ? state.citizen++ % variants.length : 0];
+    nearest.setPositionToFace(at);
+    startTranscript(api, player, nearest.getId(), PAGE, variant, undefined, nearest);
   }
 
   function handleCavernEntrance(player, entrance, event, location) {
@@ -1750,14 +2329,18 @@ module.exports = function registerPerilousMoonsQuest(api) {
       destination: { x: landing.x, y: landing.y, z: landing.z },
     };
     api.emitCustomEvent("perilous-moons:transport", transport);
-    travelTo(player, transport.destination ?? landing);
+    passThroughTunnel(player, transport.destination ?? landing);
   }
 
   function handleBossEntrance(player, entrance) {
     const stage = stageOf(player);
     if (stage < STAGE_RITUAL) {
-      const variant = stage >= STAGE_EYAT_FOUND ? V_GUARD_BOSS_MID : V_GUARD_BOSS_BEFORE;
-      startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, variant);
+      startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, V_GUARD_BOSS_BEFORE);
+      return;
+    }
+    // The transcript's "attempting to enter the boss chambers" once all three are distracted.
+    if (stage < STAGE_COMPLETE && allMoonsDead(player)) {
+      startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, V_GUARD_BOSS_MID);
       return;
     }
     travelTo(player, entrance.landing);
@@ -1964,9 +2547,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
     });
   }
 
+  /** From the ritual until all three Moons are down (the stage stays 29 after the last, rec 1693). */
   function isMoonFightActive(player) {
     const stage = stageOf(player);
-    return stage >= STAGE_RITUAL && stage < STAGE_COMPLETE && stage < STAGE_MOONS_DONE;
+    return stage >= STAGE_RITUAL && stage < STAGE_COMPLETE && !allMoonsDead(player);
   }
 
   /** The MoonsOfPeril statues let the player in while the quest needs the Moons fought. */
@@ -1997,19 +2581,29 @@ module.exports = function registerPerilousMoonsQuest(api) {
     startTranscript(api, player, ATTALA_NPC_ID, PAGE, V_KILLED_NAGUA);
   }
 
+  // Each Moon's line, as rec 1693 sends it (the Eclipse Moon's is the transcript's, no capture has it first or second).
   const MOON_BY_KEY = {
-    blood: { bit: MOON_BLOOD_BIT, variant: V_MOON_BLOOD },
-    blue: { bit: MOON_BLUE_BIT, variant: V_MOON_BLUE },
-    eclipse: { bit: MOON_ECLIPSE_BIT, variant: V_MOON_ECLIPSE },
+    blood: { bit: MOON_BLOOD_BIT, say: "Thank you, iknil. The Blood Moon of Peril is sufficiently distracted. You should now proceed on to the next one." },
+    blue: { bit: MOON_BLUE_BIT, say: "Thank you, iknil. The Blue Moon of Peril is sufficiently distracted. You should now proceed on to the next one." },
+    eclipse: { bit: MOON_ECLIPSE_BIT, say: "Thank you, iknil. Eclipse Moon of Peril is sufficiently distracted. You should now proceed on to the next one." },
   };
 
-  /** A Moon subdued (the MoonsOfPeril plugin has already moved the player to a camp). */
+  /**
+   * A Moon subdued (the MoonsOfPeril plugin has already moved the player to a camp). Rec 1693 ticks
+   * 2814, 3046 and 3350: no conversation, two chat lines two ticks after the landing - the
+   * transcript's message, then Eyatlalli's line for that Moon, or with all three down her "return
+   * to me". The stage stays 29 until the finishing talks (tick 3483).
+   */
   function handleMoonKilled({ player, moon: key }) {
     const moon = MOON_BY_KEY[key];
     if (!player || !moon || !isMoonFightActive(player) || moonDead(player, moon.bit)) return;
     addMaskBit(player, MOONS_ATTRIBUTE, moon.bit);
-    if (allMoonsDead(player)) quest.setStage(player, STAGE_MOONS_DONE);
-    startTranscript(api, player, EYATLALLI_NPC_ID, PAGE, moon.variant);
+    const say = allMoonsDead(player) ? MOONS_DONE_SAY : moon.say;
+    Scenes.later(player, MOON_VOICE_TICKS, () => {
+      const sender = player.getPacketSender();
+      sender.sendTypedMessage(api.core.ChatType.SPAM, MOON_VOICE_MESSAGE);
+      sender.sendTypedMessage(api.core.ChatType.NPC_SAY, say, "Eyatlalli");
+    });
   }
 
   // ==========================================================================
@@ -2103,7 +2697,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
         "I should finish speaking to <col=800000>Eyatlalli</col>.",
       ];
     }
-    if (stage >= STAGE_MOONS_DONE) {
+    // The stage stays 29 after the last kill (rec 1693); the journal moves on with the kills.
+    if (stage >= STAGE_MOONS_DONE || (stage >= STAGE_RITUAL && allMoonsDead(player))) {
       return [
         ...history,
         "<str>I gathered the ritual items and distracted all three Moons of Peril while</str>",
@@ -2295,6 +2890,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Camp spot", { Build: handleBuildCamp });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcInteraction("Builder", { "Talk-to": talkBuilder });
+  api.onNpcInteraction("Zuma", { "Talk-to": talkZuma });
   api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
   api.onCustomEvent("player:world-input", protectMeeting);
   api.onCustomEvent("player:movement-input", holdMeetingKeyboard);

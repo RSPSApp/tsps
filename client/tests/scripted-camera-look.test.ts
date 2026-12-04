@@ -222,7 +222,7 @@ assert.equal(sampleBridgeHeightForWorldTile(slopeManager, 3200.5, 3328.5, 0).hei
     'terrain sampling stays unchanged');
 
 assert.equal(sampleActorHeightForWorldTile(slopeManager, 3200.5, 3328.5, 0).height, -32 / 128,
-    'actor and scripted camera origins use native bilinear grounding');
+    'actor and scripted camera origins share the blended grounding on a map with no surface layers');
 
 let terrainReady = false, terrainPlane = 0;
 const delayedCamera = new Camera(10, -2, 20, 256, 0);

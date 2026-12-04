@@ -44,10 +44,13 @@ function dealt({ player, hit }) {
 }
 
 /** Jad's Magic or Ranged hit survived with no protection prayer on: Leagues IV's "Survive a hit from TzTok-Jad without prayer" (rsprox 83, tick 8892). */
+// The hit is only queued when it resolves: HP drops later, so count what is queued against it.
+const survives = (player) => player.getHitpoints() > Number(player.getCombat?.()?.getHitQueue?.()?.getQueuedDamage?.() ?? 0);
+
 function unprotectedHit(attacker, target, hit) {
   if (!target?.isPlayer?.() || !attacker?.isNpc?.() || npcName(attacker) !== "TzTok-Jad") return;
   const kind = typeName(hit);
-  if ((kind !== "MAGIC" && kind !== "RANGED") || !(hit.getTotalDamage() > 0) || !(target.getHitpoints() > 0)) return;
+  if ((kind !== "MAGIC" && kind !== "RANGED") || !(hit.getTotalDamage() > 0) || !survives(target)) return;
   const { PrayerHandler } = api.core;
   if (Object.values(PROTECTION).some((name) => PrayerHandler.isActivated(target, PrayerHandler[name]))) return;
   api.emitCustomEvent("fight-caves:jad-hit-unprotected", { player: target });

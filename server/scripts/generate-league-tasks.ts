@@ -814,14 +814,20 @@ const PLACE_DEFS: PlaceDef[] = [
   // "Get your revenge against a Dark Wizard, south of Varrock": the dark wizards at the Varrock stone circle (the Wiki's
   // spawn table, 3223-3232 x 3363-3374), a few tiles round them; the other dark wizards are elsewhere.
   { key: "varrock-stone-circle", names: ["Varrock stone circle"], page: "Dark_wizard", server: { rects: [[3217, 3357, 3238, 3380]], from: "a few tiles round the dark wizards' spawns at the stone circle" }, spawns: ["Dark wizard#5086"] },
-  // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
-  // round the page's own pin (it has no polygon).
   // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is
   // the map square block round the page's pin, the lair the server's Slayer area, the tower a box round it
   // (its cage demon is on the top floor; no other lesser demon stands in the box).
   { key: "zanaris", names: ["Zanaris"], page: "Zanaris", server: { rects: [[2368, 4352, 2495, 4479]], from: "the map squares round the page's pin" } },
   { key: "kalphite-lair", unpinned: true, names: ["Kalphite Lair"], page: "Kalphite_Lair", slayerArea: "Kalphite Lair" },
   { key: "wizards-tower", names: ["Wizards' Tower"], page: "Wizards'_Tower", server: { rects: [[3100, 3150, 3120, 3170]], from: "a box round the tower" } },
+  // Lumbridge's tree patch (Leagues IV's "Check a grown Magic Tree in Lumbridge"): the Wiki's Tree patch table pins it
+  // at 3193,3231 (a square of radius 2.5); the box is eight tiles round it.
+  { key: "lumbridge-tree-patch", names: ["Lumbridge tree patch"], page: "Tree_patch/Patches", server: { rects: [[3185, 3223, 3201, 3239]], from: "eight tiles round the Wiki's pin for the patch" } },
+  // "Chop a log from a potato tree": the two trees the Wiki's Raging Echoes guide pins in potato fields, the Lonely tree
+  // (3147,3273) and the Oak tree (3259,3300); three tiles round each, for the woodcutter beside it (ours).
+  { key: "potato-trees", names: ["Potato field trees"], page: "Guide:Raging_Echoes_League/Varlamore_First_Region", server: { rects: [[3144, 3270, 3150, 3276], [3256, 3297, 3262, 3303]], from: "three tiles round the two trees the Wiki's guide pins (3147,3273 and 3259,3300)" } },
+  // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
+  // round the page's own pin (it has no polygon).
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },
   // Subjects' location lines (issue 6108's follow-ups): where the task's rocks, trees, sand pits and
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is

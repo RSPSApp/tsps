@@ -1539,7 +1539,7 @@ export class SceneBuilder {
                     runningNumber -= num[ySouth];
                 }
 
-                if (yi < 0 || yi >= scene.sizeX) {
+                if (yi < 0 || yi >= scene.sizeY) {
                     continue;
                 }
 

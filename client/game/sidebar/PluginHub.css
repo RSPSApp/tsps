@@ -199,14 +199,13 @@ button.rl-plugin-item-name {
 .rl-plugin-config-header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--rl-darker-gray);
+    /* ConfigPanel's topPanel: EmptyBorder(10, 10, 10, 10), a 22 wide back button. */
+    padding: 10px;
 }
 
 .rl-plugin-config-back {
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 16px;
     flex: 0 0 auto;
     display: flex;
     align-items: center;
@@ -235,15 +234,28 @@ button.rl-plugin-item-name {
 .rl-plugin-config-title {
     flex: 1 1 auto;
     min-width: 0;
-    font-family: var(--rl-font-bold);
     color: var(--rl-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+/* ConfigPanel's mainPanel: EmptyBorder(8, 10, 10, 10). */
 .rl-plugin-config-body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 4px 10px 10px;
+    padding: 8px 10px 10px;
+}
+
+/* "Reset" and "Back" below the settings, full width and stacked as RuneLite's. */
+.rl-plugin-config-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.rl-plugin-config-buttons .rl-sidebar-text-button {
+    height: 22px;
+    padding: 0;
+    border-color: #171717;
 }

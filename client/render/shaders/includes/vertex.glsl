@@ -1,6 +1,8 @@
 struct Vertex {
     vec3 pos;
     vec4 color;
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    float hsl;
     vec2 texCoord;
     uint textureId;
     uint priority;
@@ -11,20 +13,22 @@ struct Vertex {
 // override: vec4(hue, sat, lum, amount) — hue/sat/lum use -1 for "no override".
 // Reference: AbstractRasterizer.java lines 175-193
 int applyHslOverride(int hsl, vec4 override) {
-    if (override.w <= 0.0) return hsl;
+    // The amount is a signed byte natively and only a positive one is an override: 128-255 is none.
+    if (override.w <= 0.0 || override.w > 127.0) return hsl;
 
     int hue = (hsl >> 10) & 63;
     int sat = (hsl >> 7) & 7;
     int lum = hsl & 127;
     int iAmount = int(override.w);
 
-    if (override.x >= 0.0) {
+    // A component of -1 is left alone. Actor overrides arrive packed in 7 bits, where -1 is 127.
+    if (override.x >= 0.0 && override.x < 127.0) {
         hue += (iAmount * (int(override.x) - hue)) >> 7;
     }
-    if (override.y >= 0.0) {
+    if (override.y >= 0.0 && override.y < 127.0) {
         sat += (iAmount * (int(override.y) - sat)) >> 7;
     }
-    if (override.z >= 0.0) {
+    if (override.z >= 0.0 && override.z < 127.0) {
         lum += (iAmount * (int(override.z) - lum)) >> 7;
     }
 
@@ -46,19 +50,21 @@ Vertex decodeVertex(uint v0, uint v1, uint v2, float brightness, vec4 actorHslOv
     float isTextured = float((v1 >> 31) & 0x1u);
     float textureId = float((hsl >> 7) | int(((v2 >> 5u) & 0x1u) << 9u)) * isTextured;
 
-    // Apply per-actor HSL override (poison/freeze/venom tint) before scene override.
-    // Reference: Actor.colorOverride applied at model level before scene rasterization
-    hsl = applyHslOverride(hsl, actorHslOverride);
+    // Textured faces are never overridden natively: their lightness stays the vertex's own.
+    int texturedLight = hsl & 0x7F;
 
-    // Apply scene-level HSL override (Scene_cameraY / RasterizerClip.colorOverride)
-    hsl = applyHslOverride(hsl, u_sceneHslOverride);
+    // One override applies, not both: the scene's (RasterizerClip.colorOverride) when it has
+    // one, else the actor's own (poison/freeze/venom tint).
+    // A negative actor amount marks terrain, which the native client draws without any override.
+    bool sceneOverride = actorHslOverride.w >= 0.0 && u_sceneHslOverride.w > 0.0 && u_sceneHslOverride.w <= 127.0;
+    hsl = applyHslOverride(hsl, sceneOverride ? u_sceneHslOverride : actorHslOverride);
 
     float z = float(int((v2 >> 17u) & 0x7FFFu) - 0x4000);
     float alpha = float((v2 >> 9u) & 0xFFu) / 255.0;
     uint priority = (v2 >> 6u) & 0x7u;
 
     vec4 color = when_eq(textureId, 0.0) * vec4(hslToRgb(hsl, brightness), alpha)
-        + when_neq(textureId, 0.0) * vec4(vec3(float(hsl & 0x7F) / 127.0), alpha);
+        + when_neq(textureId, 0.0) * vec4(vec3(float(texturedLight) / 128.0), alpha);
 
-    return Vertex(vec3(x, y, z), color, vec2(u, v), uint(textureId), priority);
+    return Vertex(vec3(x, y, z), color, float(hsl), vec2(u, v), uint(textureId), priority);
 }

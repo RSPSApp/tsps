@@ -18,7 +18,7 @@ register({
 });
 
 const jad = (name = "TzTok-Jad") => ({ isNpc: () => true, getCurrentDefinition: () => ({ getName: () => name }) });
-const player = (prayers = [], hitpoints = 50) => ({ isPlayer: () => true, prayers: new Set(prayers), getHitpoints: () => hitpoints });
+const player = (prayers = [], hitpoints = 50, queued = 0) => ({ isPlayer: () => true, prayers: new Set(prayers), getHitpoints: () => hitpoints, getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => queued }) }) });
 const hit = (type, damage = 20) => ({ getCombatType: () => type, getTotalDamage: () => damage });
 
 function fires(attacker, target, h) {
@@ -38,5 +38,7 @@ test("a protection prayer, a melee hit, a zero hit, a death or another monster d
   assert.equal(fires(jad(), player(), hit(0)), false, "melee");
   assert.equal(fires(jad(), player(), hit(2, 0)), false, "a splash");
   assert.equal(fires(jad(), player([], 0), hit(2)), false, "not survived");
+  assert.equal(fires(jad(), player([], 10, 50), hit(2, 50)), false, "the queued hit kills: the HP only drops after it resolves");
+  assert.equal(fires(jad(), player([], 10, 5), hit(2, 5)), true, "queued damage that leaves the player alive");
   assert.equal(fires(jad("Tz-Kih"), player(), hit(2)), false, "another monster");
 });

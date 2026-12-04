@@ -267,7 +267,9 @@ class FriendsChatManager {
      * still apply; whether the sender may message them (friends list) is the caller's check.
      */
     static deliverPrivateMessage(sender, recipient, rawText) {
-        const text = this.cleanMessage(rawText, 160);
+        // The OSRS client sentence-cases private and friends chat messages as it decodes them
+        // (clan and group messages are shown as typed).
+        const text = Misc.sentenceCase(this.cleanMessage(rawText, 160));
         if (!text || !recipient?.getRelations?.().canReceivePrivateMessageFrom(sender))
             return false;
         recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, sender.getDisplayName(), "", sender.getIndex(), 3));
@@ -288,9 +290,10 @@ class FriendsChatManager {
             this.notification(player, "You are not currently in a chat-channel.");
             return;
         }
-        const text = this.cleanMessage(rawText, 160);
-        if (!text || !this.allowChat(player, text))
+        const typed = this.cleanMessage(rawText, 160);
+        if (!typed || !this.allowChat(player, typed))
             return;
+        const text = Misc.sentenceCase(typed);
         const rank = this.memberRank(channel.profile, player);
         if (rank !== FriendsChatRank.JagexModerator && rank < channel.profile.talkRank) {
             this.notification(player, "You are not a high enough rank to talk in this chat-channel.");

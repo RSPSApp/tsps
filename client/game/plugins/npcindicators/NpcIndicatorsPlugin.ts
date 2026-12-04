@@ -74,7 +74,7 @@ export class NpcIndicatorsPlugin extends Plugin {
         name: "NPC Indicators",
         description: "Highlight NPCs on-screen and/or on the minimap",
         tags: ["highlight", "minimap", "npcs", "overlay", "respawn", "tags"],
-        enabledByDefault: false,
+        enabledByDefault: true,
         configKey: "npcindicatorsplugin",
     };
 

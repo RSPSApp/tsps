@@ -55,4 +55,14 @@ function actionInterval(emitter, player, skill, kind, ticks, saving = 0) {
   return Math.max(1, (request.ticks | 0) - saving);
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval };
+/**
+ * An action that delays the shared skilling timer (Wiki Tick_manipulation, "The skilling timer": a knife on teak or
+ * mahogany logs, 3 ticks): asks each gathering skill ("skills:delay" { player, ticks }) to set it to `ticks` from now.
+ * Starting it clears the timer a different action left running; one the delay set itself is not extended (the Wiki:
+ * set to three "if it is not already positive"). A gathering action started meanwhile rolls when it runs out.
+ */
+function delaySkilling(emitter, player, ticks) {
+  emitter?.emitCustomEvent("skills:delay", { player, ticks });
+}
+
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling };

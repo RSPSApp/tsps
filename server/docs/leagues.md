@@ -2408,6 +2408,7 @@ of LeaguePoints' `league:tasks` (id -> points); the task's points are its tier's
 - **Awakened Duke Sucellus** (overlay): the Duke Sucellus Sleeper combat achievement; an awakener's orb at
   the asylum gate now starts the awakened fight.
 - **Bone statuette** (overlay): a blessed bone statuette found while stealing valuables.
+- **Trailblazer Reloaded siblings** (overlay, type 4): the Sepulchre in 8:00 (800 ticks), the Farming Guild's mid tier (65), Blast Mine adamantite (449), 8 penguins in 5 seconds, 3 chickens in 6 seconds, the Inferior Demonbane kill and a Port Sarim prisoner reuse their Pacts siblings' kinds.
 - **Memories of Seren** (overlay): all four memoriam crystals added to the Memoriam Device; the Fragment of
   Seren killed in the device's rematch.
 - **Blast mine** (overlay): runite ore collected from the operator at the blast mine (`areas/BlastMine`).

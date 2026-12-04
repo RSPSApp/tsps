@@ -1710,6 +1710,7 @@ export class CombatFactory {
         // 229/02787 t765 -> 769, 773 -> 777; 227/01718 t7873 -> 7880 -> 7885. docs/single-combat.md.
         // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8; and one that
         // never attacked (a safespotted one) has only its flinch to wait out, 8 ticks past it.
+        // The same 8 ticks put an NPC out of combat for the flinch below, whoever hits it.
         const npcOutOfCombat =
             target.isNpc() &&
             target.getCombat().ticksSinceAttackReady() >= CombatFactory.NPC_COMBAT_TIMER_TICKS;

@@ -14,7 +14,6 @@ import { LocAnimationUpdater, type LocAnimationGeometry } from "../loc/LocAnimat
 import { hasSunkenLocs, sunkenRangeIndices } from "../loc/SunkenLocs";
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
-import { packGroundTextureData } from "../buffer/GroundTextureData";
 import type { SdMapData } from "../loader/SdMapData";
 import {
     DRAW_RANGE_INDEX_BYTES,
@@ -232,30 +231,9 @@ function createWaterMaskTexture(
     return texture;
 }
 
-function createGroundMaterialTexture(
-    device: GPUDevice,
-    data: Pick<RenderMapData, "groundMaterials" | "groundColors">,
-    size: number,
-): GPUTexture {
-    const usable = size > 0 && !!(data.groundMaterials?.length || data.groundColors?.length);
-    const extent: [number, number, number] = usable ? [size, size, Scene.MAX_LEVELS] : [1, 1, 1];
-    const texture = device.createTexture({
-        size: extent,
-        format: "rgba8uint",
-        usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
-    });
-    device.queue.writeTexture(
-        { texture },
-        usable ? packGroundTextureData(size, data.groundMaterials, data.groundColors) : new Uint8Array(4),
-        { bytesPerRow: extent[0] * 4, rowsPerImage: extent[1] },
-        extent,
-    );
-    return texture;
-}
-
 function createMapTextureBindGroup(
     device: GPUDevice, resources: WorldResources, modelInfo: GPUTexture,
-    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture, groundMaterialTexture: GPUTexture,
+    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture,
 ): GPUBindGroup {
     return device.createBindGroup({
         layout: resources.mapTexturesLayout,
@@ -269,10 +247,6 @@ function createMapTextureBindGroup(
                 binding: MAP_TEXTURE_BINDINGS.waterMask,
                 resource: waterMaskTexture.createView({ dimension: "2d-array" }),
             },
-            {
-                binding: MAP_TEXTURE_BINDINGS.groundMaterial,
-                resource: groundMaterialTexture.createView({ dimension: "2d-array" }),
-            },
         ],
     });
 }
@@ -282,7 +256,6 @@ function createPendingGeometry(
     resources: WorldResources,
     heightMapTexture: GPUTexture,
     waterMaskTexture: GPUTexture,
-    groundMaterialTexture: GPUTexture,
     input: GeometryInput,
     prepared?: Map<ArrayBufferView, GPUBuffer>,
 ): PendingGeometry | undefined {
@@ -310,8 +283,8 @@ function createPendingGeometry(
         indexBuffer,
         opaqueTexture,
         alphaTexture,
-        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
-        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
+        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture),
+        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture),
         opaqueRanges: input.opaqueRanges,
         opaquePlanes: input.opaquePlanes,
         alphaRanges: input.alphaRanges,
@@ -440,7 +413,6 @@ export class WebGPUMapSquare implements MapSquare {
     readonly heightMapSize: number;
     private readonly heightMapTexture: GPUTexture;
     private readonly waterMaskTexture: GPUTexture;
-    private readonly groundMaterialTexture: GPUTexture;
     private readonly opaqueBatches: MapDrawBatch[] = [];
     private readonly alphaBatches: MapDrawBatch[] = [];
     private readonly groups = new Map<GeometryGroupKind, GeometryGroup>();
@@ -469,7 +441,6 @@ export class WebGPUMapSquare implements MapSquare {
         frameLoaded: number,
         heightMapTexture: GPUTexture,
         waterMaskTexture: GPUTexture,
-        groundMaterialTexture: GPUTexture,
     ) {
         this.device = device;
         this.resources = resources;
@@ -484,7 +455,6 @@ export class WebGPUMapSquare implements MapSquare {
         this.frameLoaded = frameLoaded;
         this.heightMapTexture = heightMapTexture;
         this.waterMaskTexture = waterMaskTexture;
-        this.groundMaterialTexture = groundMaterialTexture;
     }
 
     static load(
@@ -512,12 +482,6 @@ export class WebGPUMapSquare implements MapSquare {
             mapData.waterMaskTextureData ?? new Uint8Array(0),
             heightMapSize,
         );
-        const groundMaterialTexture = createGroundMaterialTexture(
-            device,
-            mapData,
-            heightMapSize,
-        );
-
         const square = new WebGPUMapSquare(
             device,
             resources,
@@ -531,7 +495,6 @@ export class WebGPUMapSquare implements MapSquare {
             frame,
             heightMapTexture,
             waterMaskTexture,
-            groundMaterialTexture,
         );
         for (const kind of GROUP_ORDER) square.setGroup(kind, mapData, prepared);
         for (const unused of prepared?.values() ?? []) unused.destroy();
@@ -630,7 +593,6 @@ export class WebGPUMapSquare implements MapSquare {
                   this.resources,
                   this.heightMapTexture,
                   this.waterMaskTexture,
-                  this.groundMaterialTexture,
                   input,
                   prepared,
               )
@@ -657,7 +619,7 @@ export class WebGPUMapSquare implements MapSquare {
                     key: alpha ? "alphaLod" : "opaqueLod", ranges,
                     planes: alpha ? input!.alphaLodPlanes : input!.opaqueLodPlanes,
                     bindGroup: createMapTextureBindGroup(this.device, this.resources, texture,
-                        this.heightMapTexture, this.waterMaskTexture, this.groundMaterialTexture),
+                        this.heightMapTexture, this.waterMaskTexture),
                     lod: true,
                 });
             }
@@ -1094,7 +1056,6 @@ export class WebGPUMapSquare implements MapSquare {
         for (const kind of GROUP_ORDER) this.destroyGroup(kind);
         this.heightMapTexture.destroy();
         this.waterMaskTexture.destroy();
-        this.groundMaterialTexture.destroy();
         this.opaqueBatches.length = 0;
         this.alphaBatches.length = 0;
     }

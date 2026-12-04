@@ -7,8 +7,7 @@
  *                                       u_heightMap, u_waterMask, filtering sampler; a scene
  *                                       extension's pipelines also get its bindings from 6
  * group(2) MapUniforms dynamic uniform  per draw range, MAP_UNIFORM_STRIDE-byte stride
- * group(3) map textures                 u_modelInfoTexture, u_heightMap, u_waterMask,
- *                                       u_mapGroundMaterial
+ * group(3) map textures                 u_modelInfoTexture, u_heightMap, u_waterMask
  *
  * Chrome's adapter caps maxBindGroups at 4, so a scene extension's resources (sceneExtension.ts)
  * extend group(1) instead of taking a fifth group; only its pipelines use the extended layout.
@@ -46,7 +45,6 @@ export const MAP_TEXTURE_BINDINGS = {
     modelInfo: 0,
     heightMap: 1,
     waterMask: 2,
-    groundMaterial: 3,
 } as const;
 
 /**

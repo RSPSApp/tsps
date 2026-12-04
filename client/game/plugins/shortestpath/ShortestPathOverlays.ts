@@ -1,5 +1,5 @@
 import { FONT_PLAIN_12 } from "../../../ui/fonts";
-import { drawTextGL } from "../../../widgets/components/TextRenderer";
+import { drawSceneText, sceneFont, sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import type { WidgetOverlay, WidgetOverlayDrawContext, WorldMapOverlayContext } from "../ClientPluginManager";
 import { argbToRgba } from "../npcindicators/NpcIndicatorsConfig";
 import type { ShortestPathPlugin } from "./ShortestPathPlugin";
@@ -8,7 +8,8 @@ import { distanceBetween, unpackWorldPlane, unpackWorldX, unpackWorldY } from ".
 type Rgba = [number, number, number, number];
 type Point = [number, number];
 type Shape = { points: Point[]; fill?: Rgba; stroke?: Rgba; width?: number; closed?: boolean };
-type Text = { text: string; x: number; y: number; color: number };
+/** `lift` is a distance above the point in interface pixels, which grows with the interface scale. */
+type Text = { text: string; x: number; y: number; lift?: number; color: number };
 type Frame = { shapes: Shape[]; texts: Text[]; signature: string };
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -24,7 +25,7 @@ function signatureOf(frame: Frame): string {
     if (frame.shapes.length + frame.texts.length === 0) return "";
     return JSON.stringify([
         frame.shapes.map((s) => [s.points.map(([x, y]) => [Math.round(x), Math.round(y)]), s.fill, s.stroke, s.width]),
-        frame.texts.map((t) => [t.text, Math.round(t.x), Math.round(t.y), t.color]),
+        frame.texts.map((t) => [t.text, Math.round(t.x), Math.round(t.y), t.color, t.lift ?? 0]),
     ]);
 }
 
@@ -40,14 +41,12 @@ function drawFrame(context: WidgetOverlayDrawContext, frame: Frame): Rect[] {
         if (shape.stroke) glr.drawPolyline?.(shape.points, shape.width ?? 1, shape.stroke, shape.closed ?? true);
         for (const [x, y] of shape.points) grow(x, y, shape.width ?? 1);
     }
-    const font = context.fontLoader(FONT_PLAIN_12);
+    const scale = sceneScale(context);
+    const font = sceneFont({ id: FONT_PLAIN_12, scale: 1 }, scale);
     for (const t of frame.texts) {
-        const w = font ? font.measure(t.text) : t.text.length * 7;
-        const h = 16;
-        const x = t.x - w / 2;
-        drawTextGL(context.renderer, context.fontLoader, t.text, x - 2, t.y - h + 3, w + 4, h, FONT_PLAIN_12, t.color & 0xffffff, 1, 2, true);
-        grow(x, t.y - h, 0);
-        grow(x + w, t.y + 4, 0);
+        const r = drawSceneText(context, font, t.text, t.x, t.y - (t.lift ?? 0) * scale.y, t.color & 0xffffff, { center: true });
+        grow(r.x, r.y, 0);
+        grow(r.x + r.w, r.y + r.h, 0);
     }
     return Number.isFinite(minX) ? [{ x: minX, y: minY, w: maxX - minX, h: maxY - minY }] : [];
 }
@@ -181,7 +180,7 @@ export class PathTileOverlay extends FrameOverlay {
                 const label = transportLabel(plugin, next.transport);
                 const tile = tiles[0];
                 const c = tile ? project(tile.x + 0.5, tile.y + 0.5) : undefined;
-                if (label && c) frame.texts.push({ text: label, x: c[0], y: c[1] - 14, color: textColor });
+                if (label && c) frame.texts.push({ text: label, x: c[0], y: c[1], lift: 14, color: textColor });
             }
         }
 
@@ -198,7 +197,7 @@ export class PathTileOverlay extends FrameOverlay {
 
         if (plugin.isPathUnreachable() && plugin.setting("showUnreachableText")) {
             const c = project(player.x + 0.5, player.y + 0.5);
-            if (c) frame.texts.push({ text: String(plugin.setting("unreachableText")), x: c[0], y: c[1] - 20, color: textColor });
+            if (c) frame.texts.push({ text: String(plugin.setting("unreachableText")), x: c[0], y: c[1], lift: 20, color: textColor });
         }
     }
 }

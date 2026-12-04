@@ -1,7 +1,7 @@
 import { GameState } from "@runelite/api/GameState";
 import { toRuneLiteGameState } from "../../../runelite/impl/GameStateMapping";
 import { type OverlayFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
-import { drawTextGL } from "../../../widgets/components/TextRenderer";
+import { drawSceneText, sceneFont, sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import { argbToRgba } from "./NpcIndicatorsConfig";
 import { convexHull } from "./npcMatching";
@@ -11,7 +11,8 @@ import { formatRespawn, respawnSecondsLeft } from "./respawn";
 type Rgba = [number, number, number, number];
 type Point = [number, number];
 type Shape = { points: Point[]; stroke: Rgba; fill: Rgba; width: number };
-type Text = { text: string; x: number; y: number; color: number; center: boolean };
+/** `dy` is a distance below the point in interface pixels, which grows with the interface scale. */
+type Text = { text: string; x: number; y: number; dy?: number; color: number; center: boolean };
 type Dot = { x: number; y: number; color: Rgba; radius: number };
 /** `font` is the dynamic overlay font, which every text here is drawn in. */
 type Frame = { shapes: Shape[]; texts: Text[]; dots: Dot[]; font: OverlayFont; signature: string };
@@ -57,17 +58,12 @@ export class NpcOverlay implements WidgetOverlay {
             glr.drawPolygon?.(circle(dot.x, dot.y, dot.radius), dot.color);
             grow(dot.x, dot.y, dot.radius + 1);
         }
-        const { id: fontId, scale } = frame.font;
+        const scale = sceneScale(context);
+        const font = sceneFont(frame.font, scale);
         for (const t of frame.texts) {
-            const font = context.fontLoader(fontId);
-            const w = (font ? font.measure(t.text) : t.text.length * 7) * scale;
-            const h = 16 * scale;
-            const x = t.center ? t.x - w / 2 : t.x;
-            // The point is the text baseline, as Graphics.drawString takes it.
-            drawTextGL(context.renderer, context.fontLoader, t.text, x - 2, t.y - h + 3 * scale, w + 4, h, fontId, t.color,
-                1, 2, true, 1, undefined, scale, scale);
-            grow(x, t.y - h, 0);
-            grow(x + w, t.y + 4 * scale, 0);
+            const r = drawSceneText(context, font, t.text, t.x, t.y + (t.dy ?? 0) * scale.y, t.color, { center: t.center });
+            grow(r.x, r.y, 0);
+            grow(r.x + r.w, r.y + r.h, 0);
         }
         if (!Number.isFinite(minX)) return [];
         return [{ x: minX, y: minY, w: maxX - minX, h: maxY - minY }];
@@ -133,7 +129,7 @@ export class NpcOverlay implements WidgetOverlay {
             ? ""
             : JSON.stringify([
                 frame.shapes.map((s) => s.points.map(([x, y]) => [Math.round(x), Math.round(y)])),
-                frame.texts.map((t) => [t.text, Math.round(t.x), Math.round(t.y)]),
+                frame.texts.map((t) => [t.text, Math.round(t.x), Math.round(t.y + (t.dy ?? 0))]),
                 frame.dots.map((d) => [Math.round(d.x), Math.round(d.y)]),
             ]);
         return frame;
@@ -179,7 +175,7 @@ export class NpcOverlay implements WidgetOverlay {
             const p = scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane), cy);
             if (!p) continue;
             const text = formatRespawn(respawnSecondsLeft(npc, plugin.getTickCount(), sinceTick));
-            frame.texts.push({ text, x: p[0], y: p[1] + 6, color: WHITE, center: true });
+            frame.texts.push({ text, x: p[0], y: p[1], dy: 6, color: WHITE, center: true });
         }
     }
 }

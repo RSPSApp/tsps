@@ -909,9 +909,13 @@ test('Leagues-only waves use recorded corners, small ImKots and six-tick delays,
   const due = first.at;
   assert.equal(due - held.startTick, 20);
   assert.equal(first.npc.target ?? null, null);
+  assert.equal(held.area.npcAggression(held.player, first.npc), false, 'engine aggression is vetoed while held');
+  assert.equal(held.area.npcAggression(held.player, held.jads[0].npc), null, 'a Jad is left to the default rule');
   atCycle(due - 1, () => tick(held));
   assert.equal(first.npc.target ?? null, null);
+  assert.equal(held.area.npcAggression(held.player, first.npc), false, 'still held a tick early');
   atCycle(due, () => tick(held));
+  assert.equal(held.area.npcAggression(held.player, first.npc), null, 'free once the hold ends');
   assert.equal(first.npc.target, held.player);
   // Four down, then both survivors on one tick: the sixth is not revived.
   for (const { npc } of held.jads.slice(0, 4)) npc.hp = 0;

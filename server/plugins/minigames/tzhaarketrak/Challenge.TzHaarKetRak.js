@@ -341,6 +341,11 @@ function defineArea() {
       super.postLeave(mobile, logout);
     }
 
+    /** A wave stands still until its hold ends: engine aggression must not pull it in early. */
+    npcAggression(player, npc) {
+      return this.challenge.holding.some((held) => held.npc === npc) ? false : null;
+    }
+
     canTeleport() {
       return null;
     }

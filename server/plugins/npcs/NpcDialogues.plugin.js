@@ -1687,6 +1687,11 @@ module.exports = {
         const choice = event.variant ?? PluginManager.emitNpcDialogueVariant(context);
         const wanted = typeof choice === "string" ? choice : choice?.variant;
         const wantedPage = typeof choice === "object" ? choice?.page : undefined;
+        // A trusted plugin may name the canonical quest page even when a new cache
+        // NPC id is absent from the imported index. Never infer unrelated pages by name.
+        if (wantedPage && Object.hasOwn(data, wantedPage) && !pages.some((entry) => entry.page === wantedPage)) {
+          pages.push({ page: wantedPage, variants: Object.keys(data[wantedPage]?.variants ?? {}) });
+        }
         if (wanted || wantedPage) {
           const page = wantedPage
             ? pages.find((entry) => entry.page === wantedPage)

@@ -5,14 +5,14 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-200 quests · ✅ passed: 25 · ⚠️ passed with issues: 36 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 68
+200 quests · ✅ passed: 25 · ⚠️ passed with issues: 37 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 55 · untested: 68
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
 | Quest | Status | Tested | By | Model | Open findings |
 | --- | --- | --- | --- | --- | --- |
 | [A Kingdom Divided](a-kingdom-divided/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
-| [A Night at the Theatre](a-night-at-the-theatre/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
+| [A Night at the Theatre](a-night-at-the-theatre/README.md) | ⚠️ passed with issues | 2026-12-05 | agent | claude-opus-5-5 | 2 |
 | [A Porcine of Interest](a-porcine-of-interest/README.md) | 🔁 needs recheck | 2026-11-09 | agent | claude-sonnet-5-5 | 1 |
 | [A Ruff Situation](a-ruff-situation/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 |  |
 | [A Soul's Bane](a-souls-bane/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash |  |
@@ -118,7 +118,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Olaf's Quest](olafs-quest/README.md) | ✅ passed | 2026-10-23 | agent |  |  |
 | One Small Favour | untested |  |  |  |  |
 | [Pandemonium](pandemonium/README.md) | ⚠️ passed with issues | 2026-11-12 | agent | claude-opus-5-5 | 5 |
-| [Perilous Moons](perilous-moons/README.md) | 🔄 in progress | 2026-12-03 | agent | claude-sonnet-5-5 | 2 |
+| [Perilous Moons](perilous-moons/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-sonnet-5-5 | 2 |
 | [Pirate's Treasure](pirates-treasure/README.md) | ✅ passed | 2026-10-25 | community |  |  |
 | [Plague City](plague-city/README.md) | ⚠️ passed with issues | 2026-11-10 | agent | claude-opus-5-5 | 1 |
 | [Priest in Peril](priest-in-peril/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 1 |

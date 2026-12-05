@@ -21,6 +21,7 @@ module.exports = {
     Common.init(api);
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Cycle.attachCycle(api);
+    require("./moonsofperil/Spectators.MoonsOfPeril").attach(api);
     Arena.attachArena(api);
     require("./moonsofperil/BloodMoon.MoonsOfPeril")(api);
     require("./moonsofperil/BlueMoon.MoonsOfPeril")(api);

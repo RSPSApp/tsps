@@ -917,7 +917,7 @@ export class World {
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
                 BoatManager.syncArea(npc) === privateArea &&
                 BoatManager.canSeeAboard(player, npc) &&
-                (!npc.isOwnerOnly?.() || npc.getOwner?.() === player)
+                (npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))
             ) {
                 localIndexes.add(npc.getIndex());
                 index++;
@@ -951,7 +951,7 @@ export class World {
             if (npc.isNeedsPlacement() && !World.staysInViewWhenPlaced(npc)) continue;
             if (BoatManager.syncArea(npc) !== privateArea) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
-            if (npc.isOwnerOnly?.() && npc.getOwner?.() !== player) continue;
+            if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
             if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());

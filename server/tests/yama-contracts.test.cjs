@@ -343,18 +343,42 @@ test("Forfeit Breath takes 25 run energy a tick and 100 a point of damage, and k
   assert.equal(waiting.player.energy, 10000);
 });
 
-test("the acquisition contracts halve healing and prayer restoration; Familiar leaves none", (t) => {
+test("the acquisition contracts halve all healing and prayer restoration; Familiar leaves none from food and potions only", (t) => {
   const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const player = { isPlayer: () => true };
+  const player = { isPlayer: () => true, hitpoints: 40, setHitpoints(value) { player.hitpoints = value; } };
   let key = "catalyst-acquisition";
-  t.mock.method(Domain, "sessionOf", () => ({ fight: { contract: key && { key }, rules: Common.rulesFor(key), stopped: false, over: false } }));
+  const fight = { tick: 10, stopped: false, over: false };
+  t.mock.method(Domain, "sessionOf", () => ({ fight: Object.assign(fight, { contract: key && { key }, rules: Common.rulesFor(key) }) }));
   const healed = (amount) => { const heal = { player, amount }; Contracts.lessHealing(heal); return heal.amount; };
   const restored = (amount, skill = "prayer") => { const restore = { player, skill, amount }; Contracts.lessPrayer(restore); return restore.amount; };
   assert.deepEqual([healed(20), healed(21), restored(33)], [10, 10, 16]);
   assert.equal(restored(10, "attack"), 10, "only Prayer");
+  Contracts.consuming({ player });
+  assert.deepEqual([healed(20), restored(33)], [10, 16], "a consumable is halved like the rest");
+  Contracts.consumed({ player });
+
   key = "familiar-acquisition";
-  assert.deepEqual([healed(20), restored(33)], [0, 0]);
+  // Wiki: "cannot heal or restore prayer via consumables": regeneration, blood spells, the horn are left alone.
+  assert.deepEqual([healed(1), healed(20), restored(33)], [1, 20, 33]);
+  Contracts.consuming({ player }); // the eat or drink goes ahead (onCanEat / onCanDrink)
+  assert.deepEqual([healed(20), restored(33), restored(10, "attack")], [0, 0, 10]);
+  Contracts.consumed({ player }); // food:eaten / potions:drunk
+  assert.deepEqual([healed(20), restored(33)], [20, 33]);
+  // A refused eat leaves the mark for its tick only.
+  Contracts.consuming({ player });
+  fight.tick++;
+  assert.equal(healed(20), 20);
+  // A food's later heal is taken back.
+  player.hitpoints = 48;
+  Contracts.delayedHeal({ player, hitpointsBefore: 40, heal: 8 });
+  assert.equal(player.hitpoints, 40);
+
+  key = "catalyst-acquisition";
+  player.hitpoints = 44; // 8 halved already by stats:heal
+  Contracts.delayedHeal({ player, hitpointsBefore: 40, heal: 4 });
+  assert.equal(player.hitpoints, 44);
   key = "divine-severance";
+  Contracts.consuming({ player });
   assert.deepEqual([healed(20), restored(33)], [20, 33]);
   key = null;
   assert.deepEqual([healed(20), restored(33)], [20, 33]);

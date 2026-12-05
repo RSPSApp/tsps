@@ -424,15 +424,46 @@ function specialRestoreDelay(entity, delayTicks) {
   return share ? Math.max(1, Math.floor(delayTicks * share)) : delayTicks;
 }
 
-/** The acquisition contracts halve what the challenger heals; Familiar leaves none. */
+/**
+ * The share of a heal or restoration the challenger keeps: the acquisition contracts halve all of
+ * it, Familiar leaves none of what food and potions give (Wiki: "via consumables").
+ */
+function restoreShare(player) {
+  const fight = fightOf(player);
+  if (!fight) return 1;
+  const { restoreShare: all, consumableShare } = fight.rules.player;
+  return fight.consumingTick === fight.tick ? all * consumableShare : all;
+}
+
+/** An eat or drink is about to go ahead: what it heals and restores this tick is a consumable's. */
+function consuming({ player }) {
+  const fight = fightOf(player);
+  if (fight) fight.consumingTick = fight.tick;
+}
+
+/** The eat or drink is done: healing after it (a blood spell the same tick) is no longer its own. */
+function consumed({ player }) {
+  const fight = fightOf(player);
+  if (fight) fight.consumingTick = null;
+}
+
+/** A food's later heal (a hunter meat's second) is a consumable's too: under Familiar it is taken back. */
+function delayedHeal({ player, hitpointsBefore, heal }) {
+  const fight = fightOf(player);
+  if (!fight || !(heal > 0)) return;
+  // The share every heal keeps has been applied already (stats:heal).
+  const { consumableShare } = fight.rules.player;
+  if (consumableShare < 1) player.setHitpoints(hitpointsBefore + Math.floor(heal * consumableShare));
+}
+
 function lessHealing(heal) {
-  const share = fightOf(heal.player)?.rules.player.restoreShare ?? 1;
+  const share = restoreShare(heal.player);
   if (share < 1) heal.amount = Math.floor(heal.amount * share);
 }
 
 function lessPrayer(restore) {
   if (restore.skill !== Common.core.Skill.PRAYER) return;
-  const share = fightOf(restore.player)?.rules.player.restoreShare ?? 1;
+  const share = restoreShare(restore.player);
   if (share < 1) restore.amount = Math.floor(restore.amount * share);
 }
 
@@ -472,6 +503,11 @@ function attachContracts(api) {
   api.onCustomEvent("npc-drops:add", noStandardLoot);
   api.onCustomEvent("stats:heal", lessHealing);
   api.onCustomEvent("skills:restore", lessPrayer);
+  api.onCanEat(consuming);
+  api.onCanDrink(consuming);
+  api.onCustomEvent("food:eaten", consumed);
+  api.onCustomEvent("potions:drunk", consumed);
+  api.onCustomEvent("food:delayed-heal", delayedHeal);
   api.onCombatAttackDistance(shortenReach);
   api.onCombatHitRoll(sureSpecials);
   api.onCombatHitDamage(challengerDamage);
@@ -482,5 +518,5 @@ function attachContracts(api) {
 
 module.exports = {
   attachContracts, byItem, fightOf, read, take, strengthen, process, hurt, fulfil, loot, showOverlay, closeOverlay, afterFade,
-  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer, assembleSigil, challengerDamage,
+  burning, missingPercent, drainRate, noStandardLoot, lessHealing, lessPrayer, consuming, consumed, delayedHeal, assembleSigil, challengerDamage,
 };

@@ -139,7 +139,7 @@
     "demonbaneVulnerability": 1.2
   },
   "rules": {
-    "about": "The numbers of a fight that a contract can change, as the fight without one has them (Wiki: Yama, Yama/Strategies, unless said). A protection prayer lets through a share of the hit rolled, rounded down: 14% of a swing (6 of 46) and nothing of a cast in phases 1 and 2, 48% (22) and 8% (3) in phase 3; the shares are fitted to the Wiki's maxima and the captured hits (22 prayed fire casts in phase 3 hit 0, 1 or 2; 70 in phases 1 and 2 all 0). stats is his combat override (levels attack, strength, defence, ranged, magic), null for the cache's own. Waves: 16-20 (captured 16, 18, 20; Wiki up to 20). Streak damage is an estimate. flares.reducedHitpoints: the share of their hitpoints the later half of a set of four start on, in phases 1 and 2.",
+    "about": "The numbers of a fight that a contract can change, as the fight without one has them (Wiki: Yama, Yama/Strategies, unless said). A protection prayer lets through a share of the hit rolled, rounded down: 14% of a swing (6 of 46) and nothing of a cast in phases 1 and 2, 48% (22) and 8% (3) in phase 3; the shares are fitted to the Wiki's maxima and the captured hits (22 prayed fire casts in phase 3 hit 0, 1 or 2; 70 in phases 1 and 2 all 0). stats is his combat override (levels attack, strength, defence, ranged, magic), null for the cache's own. Waves: 16-20 (captured 16, 18, 20; Wiki up to 20). Streak damage is an estimate. flares.reducedHitpoints: the share of their hitpoints the later half of a set of four start on, in phases 1 and 2. player.restoreShare: the share of any healing or prayer restoration the challenger keeps; player.consumableShare: the same for what food and potions give.",
     "hp": 2500,
     "thresholdShares": null,
     "thresholds": [
@@ -281,14 +281,15 @@
       "prayerBonusDamage": 0,
       "prayerDrainResistance": null,
       "restoreShare": 1,
-      "specials": null
+      "specials": null,
+      "consumableShare": 1
     },
     "loot": "standard",
     "returned": false,
     "petChance": 0
   },
   "contracts": {
-    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki).",
+    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
     "overlay": {
       "interface": 914,
       "script": 7879,
@@ -382,7 +383,7 @@
     "list": {
       "glyphic-attenuation": {
         "item": 30810,
-        "name": "Contract of glyphic attenuation",
+        "name": "Contract of Glyphic Attenuation",
         "model": 56228,
         "kind": "sigil",
         "terms": [
@@ -445,7 +446,7 @@
       },
       "sensory-clouding": {
         "item": 30813,
-        "name": "Contract of sensory clouding",
+        "name": "Contract of Sensory Clouding",
         "model": 56227,
         "kind": "sigil",
         "terms": [
@@ -486,7 +487,7 @@
       },
       "bloodied-blows": {
         "item": 30816,
-        "name": "Contract of bloodied blows",
+        "name": "Contract of Bloodied Blows",
         "model": 56230,
         "kind": "sigil",
         "terms": [
@@ -529,7 +530,7 @@
       },
       "divine-severance": {
         "item": 30819,
-        "name": "Contract of divine severance",
+        "name": "Contract of Divine Severance",
         "model": 56228,
         "kind": "sigil",
         "terms": [
@@ -581,7 +582,7 @@
       },
       "forfeit-breath": {
         "item": 30822,
-        "name": "Contract of forfeit breath",
+        "name": "Contract of Forfeit Breath",
         "model": 56227,
         "kind": "sigil",
         "terms": [
@@ -620,7 +621,7 @@
       },
       "oathplate-acquisition": {
         "item": 30825,
-        "name": "Contract of oathplate acquisition",
+        "name": "Contract of Oathplate Acquisition",
         "model": 56228,
         "kind": "acquisition",
         "terms": [
@@ -666,7 +667,7 @@
       },
       "shard-acquisition": {
         "item": 30828,
-        "name": "Contract of shard acquisition",
+        "name": "Contract of Shard Acquisition",
         "model": 56228,
         "kind": "acquisition",
         "terms": [
@@ -702,7 +703,7 @@
       },
       "catalyst-acquisition": {
         "item": 30831,
-        "name": "Contract of catalyst acquisition",
+        "name": "Contract of Catalyst Acquisition",
         "model": 56228,
         "kind": "acquisition",
         "terms": [
@@ -736,7 +737,7 @@
       },
       "worm-acquisition": {
         "item": 30834,
-        "name": "Contract of worm acquisition",
+        "name": "Contract of Worm Acquisition",
         "model": 56228,
         "kind": "acquisition",
         "terms": [
@@ -774,7 +775,7 @@
       },
       "harmony-acquisition": {
         "item": 30837,
-        "name": "Contract of harmony acquisition",
+        "name": "Contract of Harmony Acquisition",
         "model": 56228,
         "kind": "acquisition",
         "terms": [
@@ -808,7 +809,7 @@
       },
       "familiar-acquisition": {
         "item": 30840,
-        "name": "Contract of familiar acquisition",
+        "name": "Contract of Familiar Acquisition",
         "model": 56230,
         "kind": "pet",
         "terms": [
@@ -821,7 +822,7 @@
         ],
         "rewardText": "Increased chance to obtain a demonic companion.",
         "reward": [],
-        "about": "Wiki: his loot as usual and a 1/100 Yami; phase 3's flares have 81 hitpoints and one more of 81 keeps coming through the whole fight; phase 1's waves and streaks are phase 2's; no healing or prayer from consumables (here: from anything); special attack energy comes back twice as fast and special attacks always hit. The share through prayer has no source: Sensory Clouding's 17% (an estimate), as is the flare every 20 ticks (Divine's, captured).",
+        "about": "Wiki: his loot as usual and a 1/100 Yami; phase 3's flares have 81 hitpoints and one more of 81 keeps coming through the whole fight; phase 1's waves and streaks are phase 2's; no healing or prayer from consumables (food and potions; other healing is left alone); special attack energy comes back twice as fast and special attacks always hit. The share through prayer has no source: Sensory Clouding's 17% (an estimate), as is the flare every 20 ticks (Divine's, captured).",
         "rules": {
           "penetration": {
             "cast": {
@@ -838,11 +839,12 @@
             }
           },
           "player": {
-            "restoreShare": 0,
+            "restoreShare": 1,
             "specials": {
               "restoreDelayShare": 0.5,
               "sureHit": true
-            }
+            },
+            "consumableShare": 0
           },
           "loot": "standard",
           "returned": true,

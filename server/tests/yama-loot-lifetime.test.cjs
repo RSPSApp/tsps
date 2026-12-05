@@ -63,3 +63,20 @@ test("Yama's loot tile: tradeable loot lasts 200 ticks, an untradeable drop 300"
   assert.equal(on(COINS)[0].getDespawnDelay(), 200);
   assert.equal(on(ECUMENICAL_KEY)[0].getDespawnDelay(), 300, "untradeable: the Wiki's 3 minutes");
 });
+
+test("each contract's Read is registered on its item's cache name", () => {
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const hooks = new Map();
+  const Contracts = require("../plugins/bosses/yama/Contracts.Yama");
+  const noop = () => {};
+  const api = new Proxy({ onItemAction: (name, actions) => hooks.set(name, actions) }, { get: (target, key) => target[key] ?? noop });
+  Contracts.attachContracts(api);
+  const list = Object.values(Common.data.contracts.list);
+  assert.equal(list.length, 11);
+  for (const contract of list) {
+    const definition = CacheDefinitions.getItem(contract.item);
+    assert.equal(contract.name, definition.name, `item ${contract.item}`);
+    assert.ok(definition.inventoryActions.includes("Read"), contract.name);
+    assert.equal(typeof hooks.get(definition.name)?.Read, "function", contract.name);
+  }
+});

@@ -148,3 +148,14 @@ test('zombie axe Smash uses recorded battleaxe_crush while slash styles keep the
   p.setFightType(FightType.BATTLEAXE_SMASH);
   assert.equal(p.getAttackAnim(), 401, 'ordinary battleaxes keep their existing Smash animation');
 });
+
+test('Zombie axe defends with the captured human_axe_block animation', () => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { Equipment } = require('../dist/game/model/container/impl/Equipment');
+  const { Item } = require('../dist/game/model/Item');
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const p = new Player(null);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.ZOMBIE_AXE));
+  assert.equal(CacheDefinitions.getSeqId('human_axe_block'), 397);
+  assert.equal(p.getBlockAnim(), 397);
+});

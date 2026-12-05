@@ -116,10 +116,15 @@ The broken axe's Inspect message uses the Wiki transcript's below-70 / qualified
 Recipes and text live in `server/plugins/skills/data/smithing.json`; `Repairs.Smithing.js`
 uses the existing Smithing timeline rather than a separate timer.
 
-Movement, teleport, logout, death, loss/replacement of the input, hammer removal, Smithing
+Teleport, logout, death, loss/replacement of the input, hammer removal, Smithing
 drain and denied anvil access cancel or refuse the conversion; preset/restricted copies do
 not become ordinary tradeable items. Members-world access is checked both at admission and
 completion. No quest-completion gate is added: the recipe needs the skill, tools and item.
-The two hammering animation starts and generic refusal wording are unverified by capture;
-the 8-tick duration, requirements, output, XP and Inspect transcript are Wiki-sourced.
+The 8-tick duration, requirements, output, XP and Inspect transcript are Wiki-sourced;
+recording 232/03227 also confirms the prompt, item boxes, animation spacing, sounds and
+missing-hammer wording, as detailed below.
 Regression coverage is in the existing `server/tests/smithing.test.cjs`.
+
+### Zombie axe repair recording (232/03227)
+
+Use the broken axe on an anvil, or Smith with it carried: confirm “Repair your zombie axe?” with Yes/No. Yes starts the eight-tick action; ordinary walk clicks are ignored, while logout, death, teleport or lost requirements cancel safely. Hammering is at +0/+4, sounds 2396 and 2384 (delay 25, range 1 at the anvil) at +6, and conversion plus 500 base XP and the success item box at +8. Inspect uses an item box showing the broken axe. The recorded missing-hammer line is used. Level/members refusal wording and Smith priority with both bars and a broken axe are not capture-verified; this implementation offers the axe repair first. No closes the prompt without smithing anything.

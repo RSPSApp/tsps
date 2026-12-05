@@ -73,11 +73,12 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
 - **Revision 242 recheck (RSProx 105797, ticks 1107-2653):** a second full run agrees on every
   stage, dialogue line and the minotaur's cadence. From it: the test kebab is used on a
   connoisseur (`OpNpcT`, the Wiki's "give"), which now plays the taste test as Talk-to does; the
-  alpha's call howls (sequence 6559, sound 1736, in both captures); the shout plays sound 9707,
-  and the magic swing has no sound of its own (8035 is the player's weapon); the advert hides NPC
+  alpha's call plays sound 1736 (in both captures; its 6559 there is just its attack); the shout
+  plays sound 9707, and the magic swing has no sound of its own (8035 is the minotaur's defend
+  growl on the player's hits); the advert hides NPC
   and ground-item ops until the fight (`HideLocOps` has no packet here yet). A death in the fight
-  respawns in the Colosseum lobby to re-enter through Lelia (Wiki); items are kept, as a
-  gravestone in the private arena could not be reached (the Wiki's Colosseum fee is unconfirmed).
+  is a dangerous Fortis Colosseum death (Wiki): the respawn and the grave are in the lobby, and
+  Lelia lets the player back in.
 
 ## At First Light (ticks 5134-5763)
 

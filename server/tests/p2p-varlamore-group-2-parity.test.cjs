@@ -481,7 +481,7 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   hp(alpha, 66, 100); resolved(alpha);
   const pack = h.npcs.find(npc => npc.id === 13813); assert.ok(pack); assert.equal(pack.target, p); assert.equal(alpha.said, 'Aarrooooo!');
   assert.ok(p.messages.includes('<col=e00a19>The dire wolf calls to its pack!'));
-  assert.ok(alpha.animations.includes(6559), 'the howl, as both captures show');
+  assert.equal(alpha.animations.includes(6559), false, '6559 is its attack, not part of the call');
   assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 1736));
   hp(alpha, 30, 100); resolved(alpha); assert.equal(h.npcs.filter(npc => npc.id === 13813).length, 1, 'one call');
   hp(alpha, 0, 100); resolved(alpha); assert.equal(p.varbits.get(11184), 3); assert.equal(exitFrame().getOpFlags(), 1);
@@ -625,16 +625,16 @@ test("MAG minotaur: three melee swings then the Moo! magic, and each threshold's
   assert.deepEqual(target.log.filter(row => row[0] === 'sendSound').map(row => row[1]), [9707], 'the shout sound only: the magic swing has none of its own');
 });
 
-test('MAG a death in the minotaur fight keeps the items and respawns in the Colosseum lobby, where Lelia lets the player back in', () => {
+test('MAG a death in the minotaur fight puts the grave and the respawn in the Colosseum lobby, where Lelia lets the player back in', () => {
   const { h, p } = mag(); h.quest.setStage(p, 20); at(p, 1820, 9485);
   const lelia = { performAnimation: noop };
   talkMag(h, p, 'Lelia', N.LELIA, lelia); continueToMenu(h, p); h.choose(p, 'I think so.'); p.manager.advance(); h.tick(4);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
-  const drop = { player: p, shouldDrop: null }; h.hooks.onShouldDropItemsOnDeath[0](drop); assert.equal(drop.shouldDrop, false);
+  const grave = { player: p, tile: null }; h.emit('gravestones:grave-location', grave); assert.deepEqual(grave.tile, { x: 1820, y: 9484, z: 0 });
   const death = { player: p, handled: false }; h.hooks.onPlayerDeath[0](death);
   assert.equal(death.handled, true); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);
   assert.equal(h.npcs.find(npc => npc.id === N.MINOTAUR_7).removed, true);
-  const outside = { player: p, shouldDrop: null }; h.hooks.onShouldDropItemsOnDeath[0](outside); assert.equal(outside.shouldDrop, null, 'only inside the fight');
+  const outside = { player: p, tile: null }; h.emit('gravestones:grave-location', outside); assert.equal(outside.tile, null, 'only inside the fight');
 });
 
 test('MAG migrates the old 0-7 stage saves onto the captured stages once', () => {

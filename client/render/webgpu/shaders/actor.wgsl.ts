@@ -539,14 +539,18 @@ fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, ground
     return vec4<f32>(viewPos.xyz + towardEye * over, viewPos.w);
 }
 
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+fn textureScroll(animation: vec2<f32>) -> vec2<f32> {
+    if (scene.u_isNewTextureAnim > 0.5) {
+        return glslModVec2(glslMod(scene.u_currentTime, 128.0) * animation / 64.0, vec2<f32>(1.0));
+    }
+    return (scene.u_currentTime / 0.02) * animation * TEXTURE_ANIM_UNIT;
+}
+
 fn actorTextureAnimation(vertex: Vertex) -> vec2<f32> {
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
-    if (scene.u_isNewTextureAnim > 0.5) {
-        return vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    }
-    return vertex.texCoord + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
+    return vertex.texCoord + textureScroll(textureAnimation);
 }
 
 fn actorFogAmount(localPos: vec4<f32>) -> f32 {
@@ -715,7 +719,7 @@ ${ext?.actor.depthVertex ?? ""}
 function fragmentWgsl(alpha: boolean, ext?: WebGPUSceneShaders): string {
     const slots = ext?.actor;
     const textureId = slots?.textureId ?? "input.v_texId";
-    const textureUv = slots?.textureUv ?? "input.v_texCoord";
+    const textureUv = slots?.textureUv ?? "nativeTextureUv(input.v_texId, input.v_texCoord)";
     const textureAlpha = slots?.textureAlpha ?? "textureColor.a * input.v_color.a";
     const alphaTest = alpha
         ? slots?.transparentAlphaTest ?? `(${textureId} == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)`
@@ -742,6 +746,24 @@ fn shiftVisualHue(rgb:vec3<f32>,turns:f32)->vec3<f32>{
     return shifted+vec3<f32>(low);
 }
 
+// The native rasterizer clamps a texture's U to its first and last column and repeats only V, so
+// a face that runs past the edge keeps the edge column (the leaf texture's transparent fringe)
+// instead of starting the texture again. Scrolling textures move their pixels after that clamp:
+// v_texCoord already carries the scroll, so take it off, clamp, and put it back.
+fn nativeTextureUv(textureId: u32, texCoord: vec2<f32>) -> vec2<f32> {
+    if (textureId == 0u) {
+        return texCoord;
+    }
+    // The atlas is rgba8uint, but scroll velocities are signed bytes.
+    let animU = i32(textureLoad(u_textureMaterials, vec2<i32>(i32(textureId), 0), 0).r ^ 128u) - 128;
+    var scrollU = 0.0;
+    if (animU != 0) {
+        scrollU = textureScroll(vec2<f32>(f32(animU), 0.0)).x;
+    }
+    let halfTexel = 0.5 / f32(textureDimensions(u_textures).x);
+    return vec2<f32>(clamp(texCoord.x - scrollU, halfTexel, 1.0 - halfTexel) + scrollU, texCoord.y);
+}
+
 // World textures are read texel-exact (nearest, repeat-wrapped), like the software rasterizer and
 // the WebGL renderer's default filter: linear sampling blurs texels on close-up walls and floors.
 // The shared u_sampler stays linear for the water textures.
@@ -761,7 +783,7 @@ fn sampleModelTexture(textureId: u32, texCoord: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_actor(input: ActorVertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     var textureColor = vec4<f32>(1.0);
-${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
+${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord));"}
     var alpha = ${textureAlpha};
 ${discardBlock}
     let material = getMaterial(${textureId});
@@ -818,7 +840,7 @@ const ACTOR_MASK_WGSL = `
 fn fs_mask(input: ActorVertexOutput) -> @location(0) vec4<f32> {
     var coverage = input.v_color.a;
     if (input.v_texId != 0u) {
-        coverage = coverage * sampleModelTexture(input.v_texId, input.v_texCoord).a;
+        coverage = coverage * sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord)).a;
     }
     if (coverage < 0.3) {
         discard;

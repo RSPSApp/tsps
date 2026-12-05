@@ -18,7 +18,7 @@ export function createMainFragmentWgsl(
 ): string {
     const slots = ext?.world;
     const textureId = slots?.textureId ?? "input.v_texId";
-    const textureUv = slots?.textureUv ?? "input.v_texCoord";
+    const textureUv = slots?.textureUv ?? "nativeTextureUv(input.v_texId, input.v_texCoord)";
     const textureAlpha = slots?.textureAlpha ?? "textureColor.a * input.v_color.a";
     const alphaTest = alpha
         ? slots?.transparentAlphaTest ?? `(${textureId} == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)`
@@ -299,6 +299,24 @@ fn applyBrightness(texel: vec3<f32>, lit: vec3<f32>) -> vec3<f32> {
     return pow(max(texel, vec3<f32>(0.0)), vec3<f32>(scene.u_brightness)) * lit;
 }
 
+// The native rasterizer clamps a texture's U to its first and last column and repeats only V, so
+// a face that runs past the edge keeps the edge column (the leaf texture's transparent fringe)
+// instead of starting the texture again. Scrolling textures move their pixels after that clamp:
+// v_texCoord already carries the scroll, so take it off, clamp, and put it back.
+fn nativeTextureUv(textureId: u32, texCoord: vec2<f32>) -> vec2<f32> {
+    if (textureId == 0u) {
+        return texCoord;
+    }
+    // The atlas is rgba8uint, but scroll velocities are signed bytes.
+    let animU = i32(textureLoad(u_textureMaterials, vec2<i32>(i32(textureId), 0), 0).r ^ 128u) - 128;
+    var scrollU = 0.0;
+    if (animU != 0) {
+        scrollU = textureScroll(vec2<f32>(f32(animU), 0.0)).x;
+    }
+    let halfTexel = 0.5 / f32(textureDimensions(u_textures).x);
+    return vec2<f32>(clamp(texCoord.x - scrollU, halfTexel, 1.0 - halfTexel) + scrollU, texCoord.y);
+}
+
 // World textures are read texel-exact (nearest, repeat-wrapped), like the software rasterizer and
 // the WebGL renderer's default filter: linear sampling blurs texels on close-up walls and floors.
 // The shared u_sampler stays linear for the water textures.
@@ -318,7 +336,7 @@ fn sampleModelTexture(textureId: u32, texCoord: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_main(input: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     var textureColor = vec4<f32>(1.0);
-${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
+${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord));"}
     var alpha = ${textureAlpha};
 ${discardBlock}
     // Only fetch material and do animation if texture is animated

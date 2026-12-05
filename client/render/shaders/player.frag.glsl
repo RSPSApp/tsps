@@ -13,6 +13,7 @@ uniform highp sampler2DArray u_textures;
 uniform highp isampler2D u_textureMaterials;
 
 #include "./includes/material.glsl";
+#include "./includes/native-texture-uv.glsl";
 
 in vec4 v_color;
 centroid in vec2 v_hslScreen;
@@ -27,7 +28,8 @@ layout(location = 0) out vec4 fragColor;
 
 void main() {
     // Sample base texture first for early alpha discard
-    vec4 textureColor = texture(u_textures, vec3(v_texCoord, v_texId), -2.0).bgra;
+    vec2 texCoord = nativeTextureUv(v_texId, v_texCoord);
+    vec4 textureColor = texture(u_textures, vec3(texCoord, v_texId), -2.0).bgra;
     float alpha = textureColor.a * v_color.a;
 
 #ifdef DISCARD_ALPHA
@@ -46,8 +48,8 @@ void main() {
         float frame0 = floor(frameT);
         float frame1 = mod(frame0 + 1.0, float(frameCount));
         float tMix = fract(frameT);
-        vec4 tex0 = texture(u_textures, vec3(v_texCoord, float(v_texId) + frame0), -2.0).bgra;
-        vec4 tex1 = texture(u_textures, vec3(v_texCoord, float(v_texId) + frame1), -2.0).bgra;
+        vec4 tex0 = texture(u_textures, vec3(texCoord, float(v_texId) + frame0), -2.0).bgra;
+        vec4 tex1 = texture(u_textures, vec3(texCoord, float(v_texId) + frame1), -2.0).bgra;
         textureColor = mix(tex0, tex1, tMix);
         alpha = textureColor.a * v_color.a;
     }

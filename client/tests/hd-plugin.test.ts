@@ -358,6 +358,29 @@ plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.deepEqual(values.get("u_hdFog"), [30, 40, 0], "Distant World's fog range bypasses HD haze and edge fading");
 sceneryFog = undefined;
 renderer.skyboxModel = -1;
+// Verify the actual WebGL uniform update while switching between adjacent indoor areas.
+for (const [x, z] of [[1760, 5168], [1760, 5090], [1240, 1226], [3165, 9563]]) {
+    renderer.playerPosUni = [x, z];
+    plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "day");
+    plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 100);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    const baseline = Array.from(values.get("u_hdAmbient") as Float32Array);
+    plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "night");
+    plugin.configManager.setConfigValue(HdConfig, "nightBrightness", 200);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.deepEqual(Array.from(values.get("u_hdAmbient") as Float32Array), baseline);
+    plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 200);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.ok(Array.from(values.get("u_hdAmbient") as Float32Array)
+        .every((value, index) => Math.abs(value - 2 * baseline[index]) < 1e-6));
+}
+plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "default");
+plugin.configManager.setConfigValue(HdConfig, "nightBrightness", 100);
+plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 100);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
 frameTime = 136;
 renderer.renderOpaquePass = () => { throw new Error("draw failed"); };
 assert.throws(() => plugin.beforeSceneRender(renderer, () => {}), /draw failed/);

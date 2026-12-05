@@ -5,7 +5,9 @@ import { DEFAULT_ENVIRONMENT, resolveHdEnvironmentForArea } from "../game/plugin
 import { HdColorGrade } from "../game/plugins/hd/HdColorGrade";
 import { HdLegacyLightning } from "../game/plugins/hd/HdLegacyLightning";
 import { HdSky, shouldReplaceHdScriptedSky, type HdSkyFrame, type HdSkySettings } from "../game/plugins/hd/HdSky";
-import { resolveHdSkyArea } from "../game/plugins/hd/HdSkyAreas";
+import { resolveHdSkyArea, type HdResolvedSkyArea } from "../game/plugins/hd/HdSkyAreas";
+import { environmentAt } from "../render/render/environment";
+import authoredAreas from "../game/plugins/hd/skyAreas.json";
 import { resolveHdSeason, resolveHdSeasonalEnvironment } from "../game/plugins/hd/HdSeasons";
 import { HdSceneAreaMask } from "../game/plugins/hd/HdSceneArea";
 
@@ -47,20 +49,107 @@ test("real and accelerated daylight change sky and scene lighting, with controls
     assert.equal(sky.uniforms[34], 0, "nebulae are off");
 });
 
-test("unmatched underground rooms retain the upstream default indoor lighting at any time of day", () => {
-    for (const [x, z] of [[1240, 1226], [1304, 1290], [1368, 1226]]) {
-        const area = resolveHdSkyArea(world, x, z, 0);
-        assert.equal(area.hasSky, false, "Cerberus arenas are outside the authored overworld, despite their low coordinates");
-        const environment = resolveHdEnvironmentForArea(area, (x >> 6) << 8 | (z >> 6));
-        assert.equal(environment.ambient, 1);
-        assert.deepEqual(environment.ambientColor, [1, 1, 1]);
-        assert.equal(environment.lightStrength, 0.25);
+test("underground rooms use the authored environment or upstream indoor defaults, independently of daylight", () => {
+    const rooms = [
+        ["Cerberus west", 1240, 1226, 0, "interior", 1, 0.25],
+        ["Cerberus north", 1304, 1290, 0, "interior", 1, 0.25],
+        ["Cerberus east", 1368, 1226, 0, "interior", 1, 0.25],
+        ["Taverley Dungeon", 2884, 9797, 0, "interior", 1, 0.25],
+        ["Edgeville Dungeon", 3116, 9950, 0, "interior", 1, 0.25],
+        ["Brimhaven Dungeon", 2713, 9564, 0, "interior", 1, 0.25],
+        ["Mole Hole", 1760, 5168, 0, "interior", 1, 0.25],
+        ["Lunar Dream World", 1760, 5090, 0, "LUNAR_DREAM_WORLD", 3, 0.7],
+        ["Mos Le'Harmless cave", 3740, 9370, 0, "interior", 1, 0.25],
+        ["Lumbridge Swamp Caves", 3165, 9563, 0, "LUMBRIDGE_SWAMP_CAVES", 0.9, 0.85],
+        ["Lumbridge Castle basement", 3210, 9620, 0, "LUMBRIDGE_CASTLE_BASEMENT", 1.5, 1.5],
+        ["Barrows crypt", 3550, 9690, 3, "BARROWS_CRYPTS", 3.5, 0],
+        ["Barrows tunnel", 3550, 9690, 0, "BARROWS_TUNNELS", 3, 0.5],
+        ["Karamja volcano", 2844, 9620, 0, "KARAMJA_VOLCANO_DUNGEON", 0.5, 1],
+        ["Kourend catacombs", 1665, 10047, 0, "KOUREND_CATACOMBS", 3.5, 1],
+        ["God Wars Dungeon", 2881, 5308, 0, "GOD_WARS_DUNGEON", 1, 1.8],
+        ["Kalphite Lair", 3480, 9495, 2, "KALPHITE_LAIR", 1.5, 1],
+        ["King Black Dragon", 2272, 4680, 0, "NIGHTMARE_ZONE_AND_KING_BLACK_DRAGON", 0.9, 1],
+        ["Elid Cave", 3348, 9533, 0, "ELID_CAVE", 1.75, 1],
+        ["Monkey Madness II platform", 2060, 5380, 0, "MM2_AIRSHIP_PLATFORM", 1, 4],
+    ] as const;
+    for (const [name, x, z, plane, environmentName, ambient, directional] of rooms) {
+        const host = { ...world, getPlayerRawPlane: () => plane,
+            osrsClient: { clientPlugins: { hdSettings: () => ({ seasonalTheme: "SUMMER" as const }) } } };
+        const area = resolveHdSkyArea(host, x, z, plane);
+        assert.equal(area.hasSky, false, `${name} should not follow the outdoor sky`);
+        const environment = environmentAt(host, x, z);
+        assert.equal(environment.name, environmentName, `${name} environment`);
+        assert.equal(environment.ambient, ambient, `${name} ambient strength`);
+        assert.equal(environment.lightStrength, directional, `${name} directional strength`);
         const sky = new HdSky();
-        sky.update({ ...defaults, daylightCycle: "day" }, environment, { ...frame, area });
-        const day = [...sky.ambient];
-        sky.update({ ...defaults, daylightCycle: "night" }, environment, { ...frame, area });
-        assert.equal(sky.enabled, false);
-        assert.deepEqual([...sky.ambient], day, "interior lighting cannot follow the outdoor cycle");
+        const roomFrame = { ...frame, area };
+        sky.update({ ...defaults, daylightCycle: "day" }, environment, roomFrame);
+        const day = [...sky.ambient, ...sky.directional];
+        sky.update({ ...defaults, daylightCycle: "night", nightBrightness: 200 }, environment, roomFrame);
+        assert.equal(sky.enabled, false, `${name} sky stays disabled`);
+        assert.deepEqual([...sky.ambient, ...sky.directional], day, `${name} is independent of the outdoor cycle`);
+        sky.update({ ...defaults, darkAreaBrightness: 200 }, environment, roomFrame);
+        assert.ok([...sky.ambient, ...sky.directional].every((value, i) => Math.abs(value - day[i] * 2) < 1e-6),
+            `${name} responds to Indoor brightness without a reload`);
+    }
+});
+
+test("every authored non-overworld area preserves explicit lighting and uses RLHD defaults for omitted fields", () => {
+    const indoorDefaults = { ambient: 1, ambientColor: [1, 1, 1], lightStrength: 0.25, directionalColor: [1, 1, 1],
+        lightPitch: -52, lightYaw: 235, fogDepth: 25, fogColor: [0, 0, 0] } as const;
+    // Includes authored indoor skies such as the Cosmic Altar and the Nightmare arena.
+    for (const area of authoredAreas as unknown as readonly HdResolvedSkyArea[]) {
+        if (area.isOverworld) continue;
+        const resolved = resolveHdEnvironmentForArea(area);
+        for (const key of Object.keys(indoorDefaults) as (keyof typeof indoorDefaults)[]) {
+            assert.deepEqual(resolved[key], area.environment?.[key] ?? indoorDefaults[key], `${area.name}: ${key}`);
+        }
+    }
+});
+
+test("outdoor and explicitly authored skies remain independent of the indoor brightness control", () => {
+    const locations = [
+        ["Varrock", 3211, 3423], ["Falador", 2965, 3379], ["Karamja", 2783, 3065],
+        ["Wintertodt", 1630, 3940], ["Cosmic Altar", 2117, 4803], ["Nightmare arena", 3872, 9952],
+    ] as const;
+    for (const [name, x, z] of locations) {
+        const area = resolveHdSkyArea(world, x, z, 0);
+        assert.equal(area.hasSky, true, `${name} keeps its sky`);
+        const environment = resolveHdEnvironmentForArea(area);
+        const sky = new HdSky();
+        const options = { ...defaults, daylightCycle: "day" as const };
+        sky.update(options, environment, { ...frame, area });
+        const day = [...sky.ambient, ...sky.directional];
+        sky.update({ ...options, darkAreaBrightness: 0 }, environment, { ...frame, area });
+        assert.equal(sky.enabled, true);
+        assert.deepEqual([...sky.ambient, ...sky.directional], day, `${name} ignores the indoor brightness control`);
+        if (area.isOverworld) {
+            sky.update({ ...options, daylightCycle: "night" }, environment, { ...frame, area });
+            assert.notDeepEqual([...sky.ambient, ...sky.directional], day, `${name} still follows daylight`);
+        }
+    }
+});
+
+test("instance lighting uses the selected template plane, including unmatched indoor rooms", () => {
+    const settings = { seasonalTheme: "SUMMER" as const };
+    const client = { clientPlugins: { hdSettings: () => settings } };
+    for (const [sourceX, sourceZ, sourcePlane] of [[1760, 5168, 0], [1240, 1226, 0], [3550, 9690, 3], [2117, 4803, 0]]) {
+        const direct = { ...world, osrsClient: client, getPlayerRawPlane: () => sourcePlane };
+        const expectedArea = resolveHdSkyArea(direct, sourceX, sourceZ, sourcePlane);
+        const expected = environmentAt(direct, sourceX, sourceZ);
+        for (let rotation = 0; rotation < 4; rotation++) {
+            const chunks = createEmptyTemplateChunks();
+            // Another floor in the same instance chunk is copied from Varrock. It must not
+            // supply the environment for a room on the selected upper floor.
+            chunks[0][0][0] = packTemplateChunk(0, 3211 >> 3, 3423 >> 3, 0);
+            chunks[2][0][0] = packTemplateChunk(sourcePlane, sourceX >> 3, sourceZ >> 3, rotation);
+            const instance = { instanceActive: true, instanceRegionX: 1006, instanceRegionY: 506,
+                instanceTemplateChunks: chunks, osrsClient: client, getPlayerRawPlane: () => 2 };
+            const targetX = 8000 + rotateChunkX(sourceX & 7, sourceZ & 7, rotation);
+            const targetZ = 4000 + rotateChunkY(sourceX & 7, sourceZ & 7, rotation);
+            assert.equal(resolveHdSkyArea(instance, targetX, targetZ, 2), expectedArea);
+            assert.deepEqual(environmentAt(instance, targetX, targetZ), expected);
+        }
     }
 });
 

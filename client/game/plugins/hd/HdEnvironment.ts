@@ -164,8 +164,8 @@ for (const [environment, ids] of regions) {
     for (const id of ids) environments.set(id, environment);
 }
 /**
- * Rooms and dungeons sit at y 4160 and up, off the surface map. There is nothing around them, so
- * the void shows through their open edges: black in the real client, not the surface's sky (the
+ * Legacy region-based atmosphere fallback for the stock/GPU renderer. Many rooms sit at y 4160
+ * and up, off the surface map. The void shows through their open edges: black in the real client (the
  * Mime's theatre, region 8010, has no back wall and fades its stage into it; 117HD listed that
  * region for the Fishing Trawler, whose boats are in the region north of it).
  */
@@ -190,16 +190,15 @@ export function resolveHdEnvironment(worldX: number, worldZ: number): HdEnvironm
 const authoredEnvironments = new WeakMap<HdResolvedSkyArea, HdEnvironment>();
 const environmentsByName = new Map(regions.map(([environment]) => [environment.name, environment]));
 
-/** Fill omitted upstream fields from the corresponding local environment or local defaults. */
-export function resolveHdEnvironmentForArea(area: HdResolvedSkyArea, regionId: number): HdEnvironment {
-    if (!area.name || !area.environment) {
-        return environments.get(regionId) ?? (area.hasSky ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT);
-    }
+/** Resolve 117 HD's exact authored areas. Unmatched rooms use RLHD's default environment. */
+export function resolveHdEnvironmentForArea(area: HdResolvedSkyArea): HdEnvironment {
+    if (!area.name || !area.environment) return area.hasSky ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT;
     const existing = authoredEnvironments.get(area);
     if (existing) return existing;
     const overworld = area.isOverworld ?? area.hasSky;
-    const local = environmentsByName.get(area.name)
-        ?? (overworld ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT);
+    // A coarse legacy region can cover unrelated rooms. RLHD normalizes omitted indoor
+    // fields against Environment.DEFAULT, including rooms with an authored artificial sky.
+    const local = overworld ? environmentsByName.get(area.name) ?? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT;
     const environment: HdEnvironment = {
         ...local, ...area.environment, name: area.name,
         hasFogColorOverride: area.environment.fogColor !== undefined || !overworld,

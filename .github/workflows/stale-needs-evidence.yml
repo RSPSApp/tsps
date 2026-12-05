@@ -1,9 +1,10 @@
 name: Close issues awaiting evidence
 
-# Closes an issue labelled needs-evidence once it has had no activity for 14
-# days: we asked the reporter for repro steps or a recording and heard nothing
-# back. Only that label is touched; every other issue and all pull requests are
-# ignored. A reply before then resets the timer, and a reporter who comes back
+# Closes an issue labelled needs-evidence or question once it has had no
+# activity for 14 days: we asked the reporter for repro steps, a recording or
+# other details and heard nothing back. Only those labels are touched; every
+# other issue and all pull requests are ignored. Remove the label once the
+# reporter has answered, since the job can't tell who commented last. A reply before then resets the timer, and a reporter who comes back
 # later with evidence gets the issue reopened.
 
 on:
@@ -20,7 +21,7 @@ jobs:
         steps:
             - uses: actions/stale@v9
               with:
-                  only-labels: needs-evidence
+                  any-of-labels: needs-evidence,question
                   days-before-issue-stale: 14
                   days-before-issue-close: 0
                   days-before-pr-stale: -1
@@ -33,7 +34,7 @@ jobs:
                   # would be wrong here, and close-issue-message stays unset so the
                   # issue gets no second comment.
                   stale-issue-message: >
-                      Closing as not planned: this has been waiting on repro steps or
-                      evidence for 14 days with no reply. If it still happens on
+                      Closing as not planned: this has been waiting on repro steps,
+                      evidence or an answer for 14 days with no reply. If it still happens on
                       current main, reply with the details or attach a recording and
                       it will be reopened.

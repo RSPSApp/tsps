@@ -1,4 +1,5 @@
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
+import { toggleDisplayFps } from "./performance/DisplayFps";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
@@ -768,6 +769,11 @@ export class OsrsClient {
      * Default true per OSRS reference.
      */
     renderSelf: boolean = true;
+
+    /** `::displayfps`: shows or hides the frame-rate readout (kept as the Display FPS setting). */
+    toggleDisplayFps(): void {
+        toggleDisplayFps(this.runeLite.configManager);
+    }
 
     /** True while the first-person plugin renders the local player's arms and equipment. */
     firstPersonArmsVisible: boolean = false;

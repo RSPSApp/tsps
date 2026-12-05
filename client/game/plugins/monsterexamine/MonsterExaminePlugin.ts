@@ -19,7 +19,7 @@ export class MonsterExaminePlugin extends Plugin {
         name: "Monster Examine",
         description: "Examine monsters, browse the Bestiary and find known spawns on the minimap and world map",
         tags: ["npc", "combat", "stats", "drops", "examine", "bestiary", "find"],
-        enabledByDefault: true,
+        enabledByDefault: false,
         configKey: "monsterexamineplugin",
     };
 

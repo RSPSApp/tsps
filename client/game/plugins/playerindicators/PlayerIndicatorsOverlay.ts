@@ -1,12 +1,13 @@
 import { type OverlayFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
-import { drawTextGL } from "../../../widgets/components/TextRenderer";
+import { drawSceneText, sceneFont, sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import type { WidgetOverlay, WidgetOverlayDrawContext } from "../ClientPluginManager";
 import type { PlayerIndicatorsPlugin } from "./PlayerIndicatorsPlugin";
 
 type Rgba = [number, number, number, number];
 type Point = [number, number];
 type Shape = { points: Point[]; stroke: Rgba; fill: Rgba };
-type Text = { text: string; x: number; y: number; color: number; center: boolean };
+/** `dx` is a distance right of the point in interface pixels, which grows with the interface scale. */
+type Text = { text: string; x: number; y: number; dx?: number; color: number; center: boolean };
 type Frame = { shapes: Shape[]; texts: Text[]; font: OverlayFont; signature: string };
 
 /** OverlayUtil.renderPolygon: a 2px border, filled in the same colour at alpha 50. */
@@ -50,17 +51,12 @@ export class PlayerIndicatorsOverlay implements WidgetOverlay {
             glr.drawPolygon?.(shape.points, shape.fill);
             for (const [x, y] of shape.points) grow(x, y, BORDER_WIDTH);
         }
-        const { id: fontId, scale } = frame.font;
+        const scale = sceneScale(context);
+        const font = sceneFont(frame.font, scale);
         for (const t of frame.texts) {
-            const font = context.fontLoader(fontId);
-            const w = (font ? font.measure(t.text) : t.text.length * 7) * scale;
-            const h = 16 * scale;
-            const x = t.center ? t.x - w / 2 : t.x;
-            // The point is the text baseline, as Graphics.drawString takes it.
-            drawTextGL(context.renderer, context.fontLoader, t.text, x - 2, t.y - h + 3 * scale, w + 4, h, fontId, t.color,
-                1, 2, true, 1, undefined, scale, scale);
-            grow(x, t.y - h, 0);
-            grow(x + w, t.y + 4 * scale, 0);
+            const r = drawSceneText(context, font, t.text, t.x + (t.dx ?? 0) * scale.x, t.y, t.color, { center: t.center });
+            grow(r.x, r.y, 0);
+            grow(r.x + r.w, r.y + r.h, 0);
         }
         if (!Number.isFinite(minX)) return [];
         return [{ x: minX, y: minY, w: maxX - minX, h: maxY - minY }];
@@ -108,7 +104,8 @@ export class PlayerIndicatorsOverlay implements WidgetOverlay {
                     const right = position === "MODEL_RIGHT";
                     frame.texts.push({
                         text: player.name,
-                        x: right ? p[0] + ACTOR_HORIZONTAL_TEXT_MARGIN : p[0],
+                        x: p[0],
+                        dx: right ? ACTOR_HORIZONTAL_TEXT_MARGIN : 0,
                         y: p[1],
                         color: player.color,
                         center: !right,
@@ -130,7 +127,7 @@ export class PlayerIndicatorsOverlay implements WidgetOverlay {
             ? ""
             : JSON.stringify([
                 frame.shapes.map((s) => [s.stroke, s.points.map(([px, py]) => [Math.round(px), Math.round(py)])]),
-                frame.texts.map((t) => [t.text, t.color, Math.round(t.x), Math.round(t.y)]),
+                frame.texts.map((t) => [t.text, t.color, Math.round(t.x + (t.dx ?? 0)), Math.round(t.y)]),
             ]);
         return frame;
     }

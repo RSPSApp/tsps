@@ -569,3 +569,18 @@ test('door cancellation restores once, logout cancels restoration, and other que
     }
   }finally{obstacle.run=run;}
 });
+test('quest journal uses the live wording at each captured stage (capture 105338)',()=>{
+  const h=harness('MisthalinMystery'),p=player();
+  const journal=stage=>{h.quest.setStage(p,stage);return h.quest.buildJournal(p,h.quest).join('\n');};
+  assert.match(journal(10),/I agreed to sail to the island in search of the attacker, and/);
+  assert.match(journal(10),/<col=800000>Lumbridge swamp<col=000080>\.$/);
+  const scene=journal(25);
+  assert.match(scene,/<str>Using the boat in Lumbridge swamp, I found the island where/);
+  assert.match(scene,/<str>I witnessed the killer claim their first victim - Sid - around the\n<str>West side of the manor\./);
+  assert.match(scene,/I need to stop the killer, I'll have to find a way into the manor\.$/);
+  assert.match(journal(120),/<col=000080>find a way to <col=800000>take advantage of the situation<col=000080>\.$/);
+  assert.match(journal(130),/Mandy left to tend to her wounds, I should meet her outside\n<col=000080>the manor\.$/);
+  const done=journal(135);
+  assert.match(done,/<str>With help from Mandy, one of the apparent victims, I\n<str>defeated the killers\.\n<col=ff0000>QUEST COMPLETE!/);
+  assert.match(done,/<col=800000>1 Quest Point<col=000080> and <col=800000>600 Crafting XP<col=000080>\.$/);
+});

@@ -9,5 +9,10 @@ vec2 nativeTextureUv(uint textureId, vec2 texCoord) {
     int animU = texelFetch(u_textureMaterials, ivec2(textureId, 0), 0).r;
     float scrollU = animU != 0 ? textureScroll(vec2(float(animU), 0.0)).x : 0.0;
     float halfTexel = 0.5 / float(textureSize(u_textures, 0).x);
-    return vec2(clamp(texCoord.x - scrollU, halfTexel, 1.0 - halfTexel) + scrollU, texCoord.y);
+    float u = texCoord.x - scrollU;
+    // Inside the texture the coordinate is left alone, so filtered sampling still blends there.
+    if (u < 0.0 || u >= 1.0) {
+        u = clamp(u, halfTexel, 1.0 - halfTexel);
+    }
+    return vec2(u + scrollU, texCoord.y);
 }

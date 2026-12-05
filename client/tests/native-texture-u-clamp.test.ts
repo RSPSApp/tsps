@@ -62,6 +62,10 @@ for (const file of [
                 `${file}: u=${u} scrolled ${scrollTexels} texels reads the native column`,
             );
             assert.equal(outV, 2.62, `${file}: V is left to repeat`);
+            if (u >= 0 && u < 1) {
+                assert.equal(outU, u + scrollU - scrollU + scrollU, // the shader's own arithmetic
+                    `${file}: inside the texture U is untouched`);
+            }
         }
     }
     assert.deepEqual(
@@ -86,9 +90,15 @@ for (const file of ["render/webgpu/shaders/main.frag.wgsl.ts", "render/webgpu/sh
 }
 
 // The vertex and fragment stages must agree on the scroll, so there is one definition per language.
-for (const file of ["main", "npc", "player", "projectile"]) {
-    const source = read(`render/shaders/${file}.vert.glsl`);
-    assert.match(source, /v_texCoord = vertex\.texCoord \+ textureScroll\(textureAnimation\);/, `${file}.vert.glsl`);
+for (const file of [
+    "render/shaders/main.vert.glsl",
+    "render/shaders/npc.vert.glsl",
+    "render/shaders/player.vert.glsl",
+    "render/shaders/projectile.vert.glsl",
+    // Linked with main.frag.glsl for the edit-mode loc placement preview.
+    "game/plugins/editmode/loc-placement-preview.vert.glsl",
+]) {
+    assert.match(read(file), /v_texCoord = vertex\.texCoord \+ textureScroll\(textureAnimation\);/, file);
 }
 assert.equal(read("render/webgpu/shaders/main.vert.wgsl.ts").split("fn textureScroll(").length, 2);
 assert.equal(read("render/webgpu/shaders/actor.wgsl.ts").split("fn textureScroll(").length, 2);

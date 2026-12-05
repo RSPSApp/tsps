@@ -2,7 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-
 #define PI  3.141592653589793238462643383279
 #define TAU 6.283185307179586476925286766559
 // TAU / 2048.0

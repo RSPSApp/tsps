@@ -2,7 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-
 #define CONTOUR_GROUND_CENTER_TILE 0.0
 #define GROUND_SNAP_RANGE 4.0
 #define GROUND_SNAP_LIFT 1.0

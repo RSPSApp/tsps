@@ -314,7 +314,11 @@ fn nativeTextureUv(textureId: u32, texCoord: vec2<f32>) -> vec2<f32> {
         scrollU = textureScroll(vec2<f32>(f32(animU), 0.0)).x;
     }
     let halfTexel = 0.5 / f32(textureDimensions(u_textures).x);
-    return vec2<f32>(clamp(texCoord.x - scrollU, halfTexel, 1.0 - halfTexel) + scrollU, texCoord.y);
+    var u = texCoord.x - scrollU;
+    if (u < 0.0 || u >= 1.0) {
+        u = clamp(u, halfTexel, 1.0 - halfTexel);
+    }
+    return vec2<f32>(u + scrollU, texCoord.y);
 }
 
 // World textures are read texel-exact (nearest, repeat-wrapped), like the software rasterizer and

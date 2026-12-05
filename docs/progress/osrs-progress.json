@@ -12199,7 +12199,8 @@
             "No plugin exists yet; agility-obstacle then boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Mountain Daughter' page in npc-dialogues.json carries 59 variants ('entering-the-camp'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The mud/tree/rock/plank crossings are object interactions; the Kendal fight uses onNpcDeath.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3189 Mountain Camp: require 10 Agility for rope entry. #3166 Allow Mountain Daughter to start below Agility 20."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3189 Mountain Camp: require 10 Agility for rope entry. #3166 Allow Mountain Daughter to start below Agility 20.",
+            "Live parity against rsprox 105827 (rev 242, full playthrough): varp 423 sibling varbits 261-274 (completion 0xcfda7946), per-player burial site via the 5861 multiloc, captured landing tiles and animations, the cave's dead-tree passage, the flat-stone fall, statement boxes for the pool voice."
           ],
           "taskDetails": [
             {

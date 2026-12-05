@@ -19,7 +19,7 @@
  * - Devices: Ava's Devices interface.
  * - Journal: the quest journal as live writes it.
  */
-const { createCommon, KEY, VARP, VARBIT, STAGE } = require("../animalmagnetism/Common.AnimalMagnetism");
+const { createCommon, VARP, VARBIT, STAGE } = require("../animalmagnetism/Common.AnimalMagnetism");
 const { createDevices } = require("../animalmagnetism/Devices.AnimalMagnetism");
 const { createItems } = require("../animalmagnetism/Items.AnimalMagnetism");
 const { createJournal } = require("../animalmagnetism/Journal.AnimalMagnetism");
@@ -48,22 +48,23 @@ module.exports = function registerAnimalMagnetismQuest(api) {
   }
 
   const quest = registerQuest(api, {
-    key: KEY,
+    key: "animal_magnetism", // a literal: scripts/quest-docs.mjs reads it from this file
     name: "Animal Magnetism",
     varpId: VARP,
     varbitId: VARBIT,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
     questPoints: 1,
+    // The scroll's lines in the capture's order (3582): Woodcutting first, then "An Ava's Device".
     xpRewards: [
+      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
       { skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 1000, label: "Fletching" },
       { skillId: Skill.SLAYER.getIndex(), amount: 1000, label: "Slayer" },
-      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
     ],
     // The scroll shows the accumulator (model 10499, zoom 400) on the capture's 50+ Ranged account.
     scrollItemId: (player) => (common.level(player, Skill.RANGED) >= 50 ? ITEM.ACCUMULATOR : ITEM.ATTRACTOR),
-    rewardItemLabel: "Ava's attractor (or accumulator at 50 Ranged)",
+    rewardItemLabel: "An Ava's Device",
     journalAsSent: true,
     buildJournal: (player) => journal.build(player),
     onReward: grantReward,
@@ -96,6 +97,8 @@ module.exports = function registerAnimalMagnetismQuest(api) {
   api.onInterfaceActionButton(devices.DEVICE_BUTTONS, devices.handleDevicesButton);
   api.onCustomEvent("interface:closed", items.interfaceClosed);
   api.onCanEquip(items.canEquip);
+  api.onCustomEvent("interface:close", scene.protect);
+  api.onCustomEvent("player:world-input", scene.protect);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(loggedOut);
 };

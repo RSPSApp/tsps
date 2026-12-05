@@ -59,7 +59,7 @@ const VARIANT = {
 };
 
 function createItems(api, common, { random = () => Math.random() } = {}) {
-  const { Animation, ChatType, CountdownTask, Direction, Equipment, Item, NPC: NpcClass, NpcDefinition, TaskManager } = api.core;
+  const { Animation, ChatType, CountdownTask, Direction, Equipment, Item, NPC: NpcClass, NpcDefinition, TaskManager, World } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
   const { PAGE, STAGE, NPC, ITEM, Skill, has } = common;
 
@@ -180,11 +180,17 @@ function createItems(api, common, { random = () => Math.random() } = {}) {
     npc.isAggressiveTo = () => true;
   }
 
+  const chopped = new WeakMap();
+
   function chop(event) {
     const { player } = event;
     const stage = common.stage(player);
     if (stage < STAGE.TREE) return false;
     event.handled = true;
+    // One swing a tick, as a client sends one click a tick (ours: the recorded swings are 3 and 6 ticks apart).
+    const now = World.getProcessCycle();
+    if (chopped.get(player) === now) return;
+    chopped.set(player, now);
     if (stage >= STAGE.TWIGS && holdsBlessedAxe(player)) {
       if (random() >= 0.5) {
         player.performAnimation(new Animation(SEQ.MISS));

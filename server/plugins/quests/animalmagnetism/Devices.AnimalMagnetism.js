@@ -91,6 +91,8 @@ function createDevices(api, common) {
 
   /** The cost text for one row, striking through each part the player can't pay right now. */
   function deviceCostText(player, row) {
+    // Without its quest the row is this line alone (capture AnimalMagnetism, tick 3655).
+    if (row.quest && !questComplete(player, row.quest)) return `<col=ff0000>Requires completion of ${row.questName}</col>`;
     const inventory = player.getInventory();
     const part = (text, payable) => (payable ? text : `<str>${text}</str>`);
     const lines = [];

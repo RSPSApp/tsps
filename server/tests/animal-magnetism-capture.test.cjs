@@ -652,6 +652,18 @@ test("Turael makes the axe as he says so, refuses without both items, and replac
 // The notes and the container
 // -----------------------------------------------------------------------------------------------
 
+test("two Chop clicks in one tick are one swing", async (t) => {
+  const f = actor(t, "tree", 180, { items: [I.BLESSED_AXE] });
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.1;
+  ready(f);
+  const click = { type: "npc_option", index: f.npc.getIndex(), clickType: 1 };
+  await f.connection.dispatch([click, click]);
+  h.ticks(f, 4);
+  assert.equal(count(f, I.UNDEAD_TWIGS), 1);
+});
+
 test("Ava takes the twigs and hands out the notes when each talk ends (3494-3514)", async (t) => {
   const f = actor(t, "ava", 180, { items: [[I.UNDEAD_TWIGS, 2]] });
   await talk(f);
@@ -745,6 +757,9 @@ test("the pattern, the container (3577) and the reward (3580-3582)", async (t) =
   assert.equal(count(f, I.A_CONTAINER), 0);
   assert.equal(count(f, I.AVAS_ACCUMULATOR), 1);
   assert.deepEqual([Skill.CRAFTING, Skill.FLETCHING, Skill.SLAYER, Skill.WOODCUTTING].map((skill, index) => xp(f, skill) - skills[index]), [1000, 1000, 1000, 2500]);
+  // The scroll's lines in the recorded order (3582).
+  const scroll = f.calls.filter((call) => call.name === "sendString" && (call.args[1] >> 16) === 153).map((call) => call.args[0]).filter(Boolean);
+  assert.deepEqual(scroll.slice(-6), ["1 Quest Point", "2,500 Woodcutting XP", "1,000 Crafting XP", "1,000 Fletching XP", "1,000 Slayer XP", "An Ava's Device"]);
   assert.ok(texts(f).some((text) => /Congratulations, you've completed a quest/.test(text)));
 });
 
@@ -842,16 +857,61 @@ test("every effect hangs on a line of the dump, and every captured line has its 
 // Other owners and odd states
 // -----------------------------------------------------------------------------------------------
 
-test("a full pack buys no chickens and keeps its ecto-tokens", async (t) => {
+test("chickens bought into a full pack land at the player's feet; Malcolm's remarks on items (Wiki)", async (t) => {
   const f = actor(t, "malcolm", 100, { items: [[I.ECTO_TOKEN, 20]] });
+  // The token stack's slot is the only room: one bird fits it.
   while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new core.Item(I.POT, 1), false);
   await talk(f, ["Could I buy those chickens now, then?", "Could I buy 2 chickens?"]);
-  assert.equal(count(f, I.ECTO_TOKEN), 20);
-  assert.equal(count(f, I.UNDEAD_CHICKEN), 0);
-  f.player.getInventory().deleteNumber(I.POT, 1);
-  await talk(f, ["Could I buy those chickens now, then?", "Could I buy 2 chickens?"]);
-  assert.equal(count(f, I.UNDEAD_CHICKEN) * 10 + count(f, I.ECTO_TOKEN), 20, "each chicken delivered is 10 tokens");
+  assert.equal(count(f, I.ECTO_TOKEN), 0);
+  assert.equal(count(f, I.UNDEAD_CHICKEN), 1, "one fits");
+  const dropped = core.World.getItems().filter((entry) => entry.getItem().getId() === I.UNDEAD_CHICKEN && entry.getPosition().equals(f.player.getLocation()));
+  assert.equal(dropped.length, 1, "the other is on the ground under the player");
+
+  const use = async (id) => {
+    ready(f);
+    await f.connection.dispatch([{ type: "item_on_npc", targetIndex: f.npc.getIndex(), itemId: id, slot: slotOf(f, id), widgetId: 149 << 16 }]);
+    for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+    const line = h.shown(f)?.text ?? null;
+    if (line) await h.continueLine(f);
+    return line;
+  };
+  assert.equal(await use(I.UNDEAD_CHICKEN), "I sells but I dunt be a-buyin'.");
+  assert.equal(await use(I.POT), "Wot use is that there stuff to a ghosty like meself?");
 });
+
+test("Escape or a world click cannot strand the chase", async (t) => {
+  const f = actor(t, "malcolm", 80);
+  await h.talk(f, f.npc);
+  await until(f, "Stand back while I catches 'em, ya city slicker.");
+  await sceneContinue(f);
+  await sceneLine(f, "Here, chicky chicky!");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  sceneTick(f);
+  assert.equal(h.shown(f)?.text, "Here, chicky chicky!", "the line stays up");
+  const me = f.player.getLocation();
+  await f.connection.dispatch([{ type: "move", worldX: me.getX() + 2, worldY: me.getY(), modifierFlags: 0 }]);
+  for (let i = 0; i < 3; i++) sceneTick(f);
+  assert.equal(h.shown(f)?.text, "Here, chicky chicky!");
+  assert.ok(f.player.getLocation().equals(me));
+  await sceneContinue(f);
+  await sceneLine(f, "Git 'ere, yer pesky bird!");
+});
+
+test("Ava after the quest: her quiver sub-menu, the orbs and the cannonballs are not offered to a player without them", async (t) => {
+  const f = actor(t, "ava", 240);
+  await h.talk(f, f.npc);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, "Devices, please.|I'd like information, please.|More options...");
+  await h.choose(f, "More options...");
+  assert.equal(h.shown(f).text, "I'd like to see your stuff for sale, please.|I'll just head off, I think.|Previous options...");
+  await h.choose(f, "Previous options...");
+  await h.choose(f, "Devices, please.");
+  for (let i = 0; i < 4 && f.player.getInterfaceId() !== 67; i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }
+  assert.equal(f.player.getInterfaceId(), 67, "straight to Ava's Devices");
+  const assembler = f.calls.filter((call) => call.name === "sendString" && call.args[1] === ((67 << 16) | 16)).at(-1);
+  assert.equal(assembler.args[0], "<col=ff0000>Requires completion of Dragon Slayer II</col>", "as recorded (3655)");
+});
+
 
 test("a While Guthix Sleeps player gets Aya for the blessed axe, by her name", async (t) => {
   const f = actor(t, "turael", 160, { items: [I.MITHRIL_AXE, I.HOLY_SYMBOL] });

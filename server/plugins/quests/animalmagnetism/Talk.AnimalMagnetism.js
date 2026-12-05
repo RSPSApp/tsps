@@ -93,6 +93,7 @@ const ITEM_VARIANTS = {
   RAW_UNDEAD_CHICKEN: "starting-out-using-items-on-ava-raw-chicken-undead", // the Wiki's "Raw chicken (undead)": item 4289
   OTHER: "starting-out-using-items-on-ava-other-items",
 };
+const MALCOLM_ITEM = { CHICKEN: "using-items-on-malcolm-undead-chicken", OTHER: "using-items-on-malcolm-any-other-item" };
 const MALCOLM_PAGE = { page: "Malcolm", variant: "standard-dialogue" };
 const CRONE_PAGE = { page: "Old crone", variant: "standard-dialogue-after-animal-magnetism-and-ghosts-ahoy" };
 const WITCH_CURT = { page: "Witch", variant: "standard-dialogue-after-the-completion-of-animal-magnetism" };
@@ -108,6 +109,7 @@ const REQUIRED_QUESTS = [
 function createTalk(api, common, { scene, devices }) {
   const { loadTranscripts, giveReward, questStartMessage, startTranscript } = require("../QuestRuntime");
   const { PAGE, STAGE, NPC, ITEM, ALICES, MALCOLMS, MASTERS, Skill, has } = common;
+  const QUIVERS = [api.core.ItemIdentifiers.DIZANAS_QUIVER, api.core.ItemIdentifiers.BLESSED_DIZANAS_QUIVER];
   const REQUIRED_SKILLS = [[Skill.SLAYER, 18, "Slayer"], [Skill.CRAFTING, 19, "Crafting"], [Skill.RANGED, 30, "Ranged"], [Skill.WOODCUTTING, 35, "Woodcutting"]];
 
   // ---------------------------------------------------------------------------
@@ -276,6 +278,11 @@ function createTalk(api, common, { scene, devices }) {
       return null;
     }
     if (npcId === NPC.CRONE) return /^If the player has completed Ghosts Ahoy/i.test(prose) ? common.questComplete(player, "ghosts_ahoy") : null;
+    // Ava's own page after the quest: her quiver sub-menu is only for a player carrying one (Wiki, Transcript:Ava).
+    if (npcId === NPC.AVA && /Dizana's quiver/i.test(prose)) {
+      const quiver = QUIVERS.some((id) => has(player, id));
+      return /^If the player does not have/i.test(prose) ? !quiver : quiver;
+    }
     if (npcId === NPC.AVA) return /^If the player has level 50 Ranged/i.test(prose) ? common.level(player, Skill.RANGED) >= 50 : null;
     if (!MASTERS.has(npcId)) return null;
     const axe = has(player, ITEM.MITHRIL_AXE), symbol = has(player, ITEM.HOLY_SYMBOL);
@@ -309,14 +316,9 @@ function createTalk(api, common, { scene, devices }) {
 
   function buyChickens(player, count) {
     if (common.stage(player) < STAGE.CHICKENS || !has(player, ITEM.ECTO_TOKEN, count * 10)) return;
-    // The birds do not stack; spending the whole token stack frees its slot.
-    const freed = inventory(player).getAmount(ITEM.ECTO_TOKEN) === count * 10 ? 1 : 0;
-    if (inventory(player).getFreeSlots() + freed < count) {
-      player.sendMessage("You don't have enough inventory space."); // Ours
-      return;
-    }
     take(player, ITEM.ECTO_TOKEN, count * 10);
-    inventory(player).adds(ITEM.CHICKEN, count);
+    // The birds do not stack; one with no room lands at the player's feet, as every hand-over here (ours).
+    for (let i = 0; i < count; i++) giveReward(player, ITEM.CHICKEN, 1);
   }
 
   function handChickens(player) {
@@ -501,7 +503,8 @@ function createTalk(api, common, { scene, devices }) {
     if (who === "ava" && String(event.target ?? "").startsWith(devices.DEVICES_INTERFACE_NAME)) {
       event.handled = true;
       event.end = true;
-      devices.openDevices(player);
+      // After the dialogue's own close, which takes every open interface with it.
+      queueMicrotask(() => devices.openDevices(player));
       return;
     }
     if (who === "malcolm" && event.step?.action === "receive") {
@@ -542,6 +545,14 @@ function createTalk(api, common, { scene, devices }) {
       // Ghosts Ahoy in progress gives its own first option; hers as the dump has it means that quest is not in play.
       const untouched = options.length === 2 && own.length === 2 && JSON.stringify(options[0]) === JSON.stringify(own[0]);
       if (untouched && !common.questComplete(player, "ghosts_ahoy")) notice.select = options[1];
+      return;
+    }
+    if (npcId === NPC.AVA) {
+      // Two options of her page are other content's: the locator orbs are Dragon Slayer II's (its own talk hands
+      // them out) and the cannonball schematic needs Pandemonium (Wiki, Transcript:Ava). Neither is offered here.
+      const hidden = options.filter((entry) => /^Can I have more locator orbs/.test(entry.text)
+        || (/^Do you know anything about saving cannonballs/.test(entry.text) && !common.questComplete(player, "pandemonium")));
+      if (hidden.length) notice.options = options.filter((entry) => !hidden.includes(entry));
       return;
     }
     if (!MASTERS.has(npcId)) return;
@@ -585,9 +596,15 @@ function createTalk(api, common, { scene, devices }) {
     }
   }
 
-  /** Exotic items Ava has opinions about, until she has her chickens. */
+  /** Exotic items Ava has opinions about, until she has her chickens; Malcolm's two remarks (Wiki, Transcript:Malcolm). */
   function itemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
+    if (MALCOLMS.has(npcId)) {
+      if (!common.wearingGhostspeak(event.player) && common.stage(event.player) < STAGE.MALCOLM_AMULET) return;
+      event.handled = true;
+      startTranscript(api, event.player, npcId, "Malcolm", event.itemId === ITEM.CHICKEN ? MALCOLM_ITEM.CHICKEN : MALCOLM_ITEM.OTHER, undefined, event.target);
+      return;
+    }
     if (npcId !== NPC.AVA || common.stage(event.player) >= STAGE.WITCH) return;
     if (event.itemId === ITEM.CHICKEN) return; // the chickens she asked for are handed over by talking
     event.handled = true;

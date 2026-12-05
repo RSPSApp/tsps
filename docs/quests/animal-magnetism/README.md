@@ -1,14 +1,14 @@
 ---
 quest: Animal Magnetism
 key: animal_magnetism
-status: untested
-tested:
-tester:
-model:
-commit:
+status: passed
+tested: 2026-12-05
+tester: agent
+model: claude-fable-5-2
+commit: f6d4ec11d4
 cache: osrs-242_2026-11-03
-start:
-travel:
+start: fresh account, three prerequisite quests completed and levels set before the first talk
+travel: travel_to with walk legs skipped, glory, games necklace, charter ship
 ---
 
 # Animal Magnetism
@@ -90,10 +90,16 @@ None: where the Wiki states a value the capture agrees with it.
 - The chance of a twig per chop (one in two): the capture has two cuts and one miss, the Wiki no rate.
 - The journal's pages for stages 200-240 (never opened in the capture) and the wording of the requirement
   refusal at Ava.
-- Hand-overs into a full pack drop the item at the player's feet; buying chickens with no room buys none.
+- Hand-overs into a full pack drop the item at the player's feet, a bought chicken included.
+- One Chop a tick: a second click in the same tick is the same swing.
 - The research notes can be translated again at stage 210 when the translated notes are lost.
 
 ## Not covered
+
+- Ava's "Can I have more locator orbs, please?" is Dragon Slayer II's and is not offered from her page; the
+  cannonball question is offered after Pandemonium only (Wiki, Transcript:Ava).
+- The quest rating prompt in the chatbox beside the completion scroll (t3582): no quest sends it here.
+- Read on the translated notes: the Wiki lists Destroy only and no recording uses it.
 
 - **Commune** on Ava's attractor and accumulator: the device's own mechanic, not recorded on a device.
 - Whether the crone offers the farmers' option while Ghosts Ahoy is in progress and this quest is past stage
@@ -101,4 +107,16 @@ None: where the Wiki states a value the capture agrees with it.
 
 ## Runs
 
-No run yet.
+### 2026-12-05, agent (claude-fable-5-2), commit f6d4ec11d4
+
+Fresh account through the agent MCP, no quest, varbit or teleport command after the start. Completed 0 to 240
+with every stage on the action in the table above (110 not taken: both chickens were handed over at once).
+Rewards paid once (2,500 Woodcutting, 1,000 Crafting, Fletching and Slayer, 1 quest point, the accumulator);
+stage, XP and pack unchanged after a relog. The chase was logged out of twice and restarted by Malcolm both
+times. Seen on video: the start prompt, the first 15 seconds of the chase, the notes puzzle and the reward
+scroll; the rest of the chase (cow, Cow31337Killer, Alice, the end fade) is packet evidence only.
+
+Found and fixed after the run: the scroll's reward lines and their order, the assembler row without Dragon
+Slayer II, Ava's quiver sub-menu and two options that led nowhere, items used on Malcolm, a chicken bought
+with no room. Open: at the chase's start the fade leaves a strip of the world visible at each side of a wide
+client for about two seconds.

@@ -215,6 +215,10 @@ test("Ava's Devices: the cost text strikes through what the player can't pay, li
   assert.equal(texts.get(6), "<str>999 coins</str>", "refreshed after buying an attractor with 999 of the 1,000 coins");
   assert.equal(texts.get(11), "<str>999 coins</str> OR an Attractor,<br>AND <str>75 steel arrows</str>",
     "the new attractor can be traded in; preset arrows don't count");
+  // Without Dragon Slayer II the assembler's row is this line alone (capture AnimalMagnetism, tick 3655).
+  assert.equal(texts.get(16), "<col=ff0000>Requires completion of Dragon Slayer II</col>");
+  questStage(f, "dragon_slayer_ii");
+  avaDevices(f, 2, 1);
   assert.equal(texts.get(16), "<str>4999 coins</str> OR an <str>Accumulator</str>,<br>AND <str>75 mithril arrows</str>,<br>AND <str>the head of Vorkath</str>");
 });
 
@@ -876,6 +880,10 @@ test("Animal Magnetism: each undead twig cut gives 5 Woodcutting XP, with a twig
   assert.equal(xp.length, 1);
   assert.equal(xp[0][0], core.Skill.WOODCUTTING);
   assert.equal(xp[0][1], 5);
+  chop();
+  assert.equal(f.inv.getAmount(I.UNDEAD_TWIGS), 1, "a second click in the same tick is the same swing");
+  core.World.processCycle++;
+  t.after(() => { core.World.processCycle--; });
   chop();
   assert.equal(f.inv.getAmount(I.UNDEAD_TWIGS), 2, "a held twig does not stop the next");
   assert.equal(xp.length, 2);

@@ -203,7 +203,15 @@ function createScene(api, common) {
     Scenes.cancel(player);
   }
 
-  return { play, loggedOut, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
+  /**
+   * The chase moves on from the continue of its own lines: Escape or a click on the world that dropped the chat
+   * would leave the player in the copy with movement locked. Both are kept while a line is up.
+   */
+  function protect(event) {
+    if (playing.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
+  }
+
+  return { play, loggedOut, protect, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
 }
 
 module.exports = { createScene };

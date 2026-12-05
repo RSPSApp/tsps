@@ -15,7 +15,9 @@ let condition, variant;
 let membersWorld = true;
 const actions = [];
 const action = (event) => { for (const handler of actions) handler(event); };
+const traded = [];
 Wyson.register({
+    emitCustomEvent: (name, payload) => traded.push([name, payload.amount]),
     core: {
         Item,
         WorldDefinition: { isMembersWorld: () => membersWorld },
@@ -134,6 +136,7 @@ test('the parts come out and the nests fill the first free slots, as live', () =
     assert.equal(ids.filter((id) => id === COINS).length, 16, 'nothing else moves');
     assert.equal(p.refreshed, 1);
     assert.deepEqual(p.messages, []);
+    assert.deepEqual(traded.at(-1), ['wyson:mole-claws-traded', 3], 'claws only, not the skins');
 });
 
 test('an immaculate skin gives five nests; without room for them it stays', () => {

@@ -52,7 +52,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -202,15 +201,16 @@ export function resolveEffectiveLodThresholdTiles(host: WebGLOsrsRendererHost, f
         const renderDistance = host.getFrameRenderDistanceTiles() | 0;
         // The GPU plugin's draw distance keeps everything but its last 2 tiles in full detail.
         const gpu = host.osrsClient.clientPlugins.gpuSettings();
-        const base = clamp(gpu ? gpu.drawDistance - 2 : host.osrsClient.lodDistance | 0, 0,
-            Math.min(renderDistance, host.osrsClient.clientPlugins.hdEnabled() ? 48 : renderDistance));
+        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const base = clamp(hd?.detailDistance ?? (gpu ? gpu.drawDistance - 2 : host.osrsClient.lodDistance | 0), 0,
+            renderDistance);
         if ((host.effectiveLodThresholdFrame | 0) === (frameId | 0)) {
             return host.effectiveLodThresholdTiles | 0;
         }
         host.syncBrowserQualityProfile();
         const policy = getPerformancePolicy();
         if (policy.explicitDrawDistance !== null) {
-            const hdCap = host.osrsClient.clientPlugins.hdEnabled() ? 48 : renderDistance;
+            const hdCap = hd?.detailDistance ?? renderDistance;
             const target = Math.max(0, Math.min(renderDistance, hdCap, policy.explicitDrawDistance - 2));
             host.effectiveLodThresholdTiles = target | 0;
             host.effectiveLodThresholdFrame = frameId | 0;

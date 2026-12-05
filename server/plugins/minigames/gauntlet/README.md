@@ -1,16 +1,23 @@
-# Echo Hunllef placeholder
+# The Echo of the Corrupted Gauntlet
 
-Echo Hunllef uses the normal Corrupted Hunllef controller: normal style/prayer switching,
-stomp, tornadoes and floor patterns. It does **not** implement the live Echo triple-prayer
-or lightning mechanics. Echo models, HP, levels, bonuses, speed and maximum hit are supplied
-by the shared Echo boss service. Normal magic/ranged caps are scaled from the documented
-Echo 85 unarmoured maximum using the existing Corrupted armour/protection ratios, rounded
-down. These reduced caps are explicitly derived placeholder values. Stomp and hazard damage
-retain the normal encounter rules.
+The Leagues VI Corrupted Hunllef (Echo) is `EchoHunllef.Gauntlet.js`, a `HunllefFight` with
+the Echo's own attacks, prayer, tornadoes, floor and death; `Echo.Gauntlet.js` runs the
+encounter around it (entry, kit, leaving, the chest). Its header comments list the behaviour;
+the recorded facts and the calibration are in `docs/echo-corrupted-hunllef.md`.
 
-Echo entry skips preparation and supplies all three perfected corrupted weapons, perfected
-corrupted armour, fourteen paddlefish, two four-dose egniol potions and a perfected crystal
-dagger. Song of the Elves/Bryn, pet and pending-reward entry checks still apply.
+Entry: the Tirannwn echo orb at the entrance, Enter or Enter-corrupted (EchoBosses asks
+"Fight the Echo of the Hunllef?"). No preparation: the player arrives in the start room, on the tile at the boss
+room's door, with the perfected corrupted armour and halberd worn and the bow, staff, 14
+paddlefish, two egniol potions (4) and the perfected crystal dagger carried. Song of the
+Elves, Bryn, pet and pending-reward checks still apply. The fight starts through the barrier.
+Tool Storage stays open; the nodes light nothing ("There is only the echo hunllef in this
+Gauntlet. It awaits you.").
+`::gauntletecho` (developer) skips the checks and gives the orb on a Leagues VI world.
+
+The perfected crystal dagger's special, Crystalline Severance
+(`combat/specials/CrystalDagger.SpecialAttack.js`), emits `gauntlet:crystalline-severance`;
+the Echo takes its prayer down on it, and prays against the player's next attack as it starts
+(`combat:attack-started`).
 
 Normal, Corrupted and Echo runs share `Equipment.Gauntlet.js`: original inventory/equipment
 slots, quantities and deep-cloned metadata go into `gauntlet:equipment-escrow`. Entry waits for
@@ -20,12 +27,12 @@ record remains readable. Pre-replacement cancellations keep the actual carried c
 active-run recovery restores the stored originals. Write failures keep the record and lock,
 and malformed records require assistance. Disconnects during either fade end the run once.
 
-A successful Echo completion queues its unique roll once in the persisted normal corrupted
-reward chest, alongside ordinary corrupted loot. It does not roll another Echo orb. Ordinary
-corrupted completion counts remain credited; zero-preparation times and the supplied kit do
-not award ordinary personal bests or conditional/speed achievements. Temporary kit is removed
-before originals return, and instance hazards/NPCs disappear with the run.
+A completed Echo queues its unique roll once in the persisted normal corrupted reward chest,
+alongside ordinary corrupted loot (three rolls, 7-12 shards, the tertiaries with a league's
+boosted seeds). It does not roll another Echo orb. The Corrupted personal best is shared; there
+is no Corrupted completion count. Temporary kit is removed before originals return, and
+instance hazards/NPCs disappear with the run.
 
-Verification extends `server/tests/gauntlet.test.cjs` for escrow, supplies, all exit paths,
-save-shaped recovery, malformed data and chest overflow/replay. The ordinary Gauntlet suite
-continues covering the shared controller independently.
+Tests: `tests/gauntlet.test.cjs` (the fight, entry and every exit) and
+`tests/echo-corrupted-hunllef-drops.test.cjs` (the loot through the real reward path;
+`ECHO_CH_DROP_SIM=<kills>` prints long-run rates per relic tier).

@@ -113,6 +113,31 @@ function setReward({ player, parts }) {
   return true;
 }
 
+/**
+ * ::gauntletecho - a Leagues VI character goes straight into the Echo of the Corrupted Gauntlet,
+ * without Bryn's checks: the Tirannwn echo orb is given if missing, and carried items are stored
+ * as on a normal entry.
+ */
+function startEcho({ player }) {
+  if (Run.runOf(player)) {
+    player.sendMessage("Leave your Gauntlet run before using ::gauntletecho.");
+    return true;
+  }
+  const orb = Shared.core().ItemIdentifiers.TIRANNWN_ECHO_ORB;
+  const inventory = player.getInventory();
+  const given = !inventory.contains(orb);
+  if (given && inventory.getFreeSlots() <= 0) {
+    player.sendMessage("You need a free inventory space for the echo orb.");
+    return true;
+  }
+  if (given) inventory.adds(orb, 1).refreshItems();
+  player.moveTo(Shared.loc(Shared.LOBBY));
+  if (require("./Echo.Gauntlet").begin(player)) return true;
+  if (given) inventory.delete(orb, 1).refreshItems();
+  player.sendMessage("The Echo of the Hunllef needs a Leagues VI character.");
+  return true;
+}
+
 function toLobby({ player }) {
   if (Run.runOf(player)) {
     player.sendMessage("Leave your Gauntlet run before using ::gauntlet.");
@@ -132,4 +157,5 @@ module.exports = function registerGauntletCommands(api) {
   api.registerCommand("gauntlettime", setPrepTime, DEVELOPER, "Set Gauntlet preparation time");
   api.registerCommand("gauntletgear", gearUp, DEVELOPER, "Give Gauntlet equipment");
   api.registerCommand("gauntletreward", setReward, DEVELOPER, "Set Gauntlet rewards");
+  api.registerCommand("gauntletecho", startEcho, DEVELOPER, "Start the Echo of the Corrupted Gauntlet");
 };

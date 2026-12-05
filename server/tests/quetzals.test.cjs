@@ -249,6 +249,50 @@ test("Renu's map opens as captured, takes clicks on 874:12, and flies only once 
   tasks.length = 0;
 });
 
+for (const { site, x, y, aligned } of [
+  { site: "Fortis", x: 1696, y: 3141, aligned: false },
+  { site: "Hunter Guild", x: 1584, y: 3054, aligned: true },
+]) {
+  test("Pet at " + site + " follows the recorded step, headpat and busy timing (RSProx 237/1098)", () => {
+    const player = createPlayer({ at: new Location(x + Number(aligned), y - 1, 0) });
+    player.setPositionToFace = (target) => { player.facing = target; };
+    let step;
+    player.getMovementQueue().stepWhileHeld = (dx, dy) => { step = [dx, dy]; };
+    const renuAnims = [];
+    const renu = { getLocation: () => new Location(x, y, 0), getSize: () => 3, isRegistered: () => true, performAnimation: (animation) => renuAnims.push(animation.id) };
+    quetzalEvents.length = 0;
+    const petted = () => quetzalEvents.filter(([name]) => name === "quetzals:renu-petted");
+    assert.equal(Renu.pet({ player, npc: renu }), true);
+    assert.equal(player.blocked, true);
+    if (aligned) {
+      assert.equal(step, undefined);
+      assert.equal(petted().length, 1, "already aligned: headpat on click");
+      assert.equal(player.varbit("busy"), 0);
+      tick();
+    } else {
+      assert.equal(player.varbit("busy"), 1);
+      assert.deepEqual(step, [1, 0], "walk one tile east");
+      tick();
+      assert.equal(petted().length, 0);
+      player.moveTo(new Location(x + step[0], y - 1 + step[1], 0));
+      tick();
+    }
+    assert.deepEqual(player.sent.anims, [CacheDefinitions.getSeqId("human_quetzal_headpat")]);
+    assert.deepEqual(renuAnims, [CacheDefinitions.getSeqId("npc_quetzal_headpat")]);
+    assert.equal(player.facing.getX(), x + 1, "the player faces north toward her centre");
+    assert.equal(player.facing.getY(), y);
+    assert.equal(petted().length, 1, "the headpat's event, on which the league task completes");
+    assert.equal(petted()[0][1].npc, renu);
+    assert.deepEqual(player.sent.messages, [], "no message");
+    tick(aligned ? 3 : 4);
+    assert.equal(player.varbit("busy"), 1);
+    tick();
+    assert.equal(player.varbit("busy"), 0, "busy off five ticks after the headpat");
+    assert.equal(player.blocked, false);
+    tasks.length = 0;
+  });
+}
+
 test("Build needs Twilight's Promise and the materials, then marks the site built after six ticks", () => {
   completeQuests = new Set();
   const build = hooks.objects.find((hook) => hook.name === "Unbuilt Landing Site").actions.Build;
@@ -861,6 +905,7 @@ test("Varrock's Regulus: Talk-to plays the first trip, 'Sounds good.' moves it t
   const at = (x, y) => spawns.filter((spawn) => spawn.x === x && spawn.y === y && spawn.level === 0).map((spawn) => spawn.id);
   assert.deepEqual(at(3281, 3413), [13370], "Regulus stands outside the east gate as his multi-NPC (rev 242 capture tick 410)");
   assert.deepEqual(at(3277, 3411), [13371], "and Primio as hers, without Travel before the trip is agreed");
+  assert.deepEqual(at(1702, 3141), [12889], "Primio sits on his Fortis nest, where live adds him (#5740)");
 });
 
 // --- Pitri's Perfected quetzal whistle(i) (Imbue.Quetzals.js) ----------------------------------

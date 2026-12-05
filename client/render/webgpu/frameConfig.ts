@@ -5,6 +5,7 @@
  */
 import { syncSceneryDetail } from "../SceneryPolicy";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
+import { MAX_HD_DRAW_DISTANCE, resolveMapLoadingPadding } from "../RenderDistancePolicy";
 import { clamp } from "../../common/utils/MathUtil";
 import { ClientState } from "../../game/ClientState";
 import { MapManager } from "../../game/MapManager";
@@ -28,6 +29,7 @@ export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: n
     const streamAroundPlayer = preview || getControlledPlayerWorldViewId(renderer) >= 0;
     const distance = resolveWebGPURenderDistance(renderer);
     const padding = MapManager.getSceneryPadding(distance);
+    renderer.syncHdMapStreamingPolicy?.();
     renderer.mapManager.update(
         preview ? client.camera.getPosX() : renderer.playerPosUni[0],
         preview ? client.camera.getPosZ() : renderer.playerPosUni[1],
@@ -36,8 +38,9 @@ export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: n
         Math.max(client.mapRadius, Math.ceil((distance + 32) / 64)),
         streamAroundPlayer ? -1 : ClientState.baseX | 0,
         streamAroundPlayer ? -1 : ClientState.baseY | 0,
-        Math.max(client.expandedMapLoading | 0, padding),
+        resolveMapLoadingPadding(client, padding),
         distance,
+        client.editorRenderDistance === undefined ? client.clientPlugins.scenerySettings()?.retainReducedSceneryUntil : undefined,
     );
     syncSceneryDetail(renderer);
 }
@@ -57,15 +60,16 @@ export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
     const scenery = renderer.osrsClient.clientPlugins.scenerySettings?.();
     if (scenery) return clamp(scenery.drawDistance | 0, 25, 1024);
     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
-    const base = clamp((gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
-        renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
+    const hd = renderer.osrsClient.clientPlugins.hdSettings?.();
+    const base = clamp((hd?.drawDistance ?? gpu?.drawDistance ?? renderer.osrsClient.renderDistance) | 0, 25,
+        renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
     const policy = getPerformancePolicy();
     if (policy.explicitDrawDistance !== null) {
         return clamp(policy.explicitDrawDistance, 25,
-            renderer.osrsClient.clientPlugins.hdEnabled() ? 160 : 90);
+            renderer.osrsClient.clientPlugins.hdEnabled() ? MAX_HD_DRAW_DISTANCE : 90);
     }
     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
-    const target = capToProfile ? Math.min(base, policy.drawDistanceCap) : base;
+    const target = capToProfile ? Math.min(base, hd && policy.preset === "high" ? MAX_HD_DRAW_DISTANCE : policy.drawDistanceCap) : base;
     return Math.max(0, target | 0);
 }
 
@@ -75,11 +79,11 @@ export function resolveWebGPULodDistance(renderer: WebGPURenderer): number {
     const scenery = renderer.osrsClient.clientPlugins.scenerySettings?.();
     if (scenery) return Math.min(distance, scenery.detailDistance);
     const gpu = renderer.osrsClient.clientPlugins.gpuSettings();
-    const base = clamp(gpu ? gpu.drawDistance - 2 : renderer.osrsClient.lodDistance | 0, 0,
-        Math.min(distance, renderer.osrsClient.clientPlugins.hdEnabled() ? 48 : distance));
+    const hd = renderer.osrsClient.clientPlugins.hdSettings?.();
+    const base = clamp(hd?.detailDistance ?? (gpu ? gpu.drawDistance - 2 : renderer.osrsClient.lodDistance | 0), 0, distance);
     const policy = getPerformancePolicy();
     if (policy.explicitDrawDistance !== null) {
-        const hdCap = renderer.osrsClient.clientPlugins.hdEnabled() ? 48 : distance;
+        const hdCap = hd?.detailDistance ?? distance;
         return Math.max(0, Math.min(distance, hdCap, policy.explicitDrawDistance - 2));
     }
     const capToProfile = gpu ? gpu.overrideDeviceCaps === false : true;
@@ -164,7 +168,7 @@ function getPlayerTileXY(renderer: WebGPURenderer): TilePoint {
 }
 
 /** Port of getPlayerBasePlane (render/render/camera/roof.ts). */
-function getPlayerBasePlane(renderer: WebGPURenderer): number {
+export function getPlayerBasePlane(renderer: WebGPURenderer): number {
     let rawPlane = 0;
     const idx = getControlledPlayerEcsIndex(renderer);
     const cameraTarget = renderer.osrsClient.getCameraTargetPosition();

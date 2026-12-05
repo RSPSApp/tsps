@@ -7,7 +7,7 @@
  * tab). Like the altars and the magic cape it opens only unlocked books (the Trailblazer Reloaded
  * relics page: "providing players have unlocked them"; core SpellbookLocks). Any league character
  * holding one can use it: the item is untradeable and only a relic grants it, so no relic check is
- * made. Its Book of the Dead role (the resurrection spells' requirement) is not covered.
+ * made. Its Book of the Dead role (the resurrection spells' requirement) is core's ArceuusSpells.
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -50,7 +50,7 @@ function swap(player, book) {
   }
   const from = currentBook(player);
   const before = player.getSpellbook();
-  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook[book.key]);
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook[book.key], false, text("changed", { book: book.said ?? book.name, colour: effect.messageColours[Common.leagueOf(player)] ?? effect.messageColours.default }));
   if (player.getSpellbook() !== before) player.setAttribute(PREVIOUS_SPELLBOOK_ATTRIBUTE, from.key);
 }
 

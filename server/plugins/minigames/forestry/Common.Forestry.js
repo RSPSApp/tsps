@@ -141,6 +141,11 @@ function drop(player, id, amount = 1, despawnDelay = undefined) {
   core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), player.getLocation().clone(), undefined, { goesGlobal: false, despawnDelay });
 }
 
+/** Whether `id` is a members item on a free-to-play world. */
+function membersOnly(id) {
+  return !core.WorldDefinition.isMembersWorld() && core.CacheDefinitions.getItem(id)?.isMembers === true;
+}
+
 function hasKit(player) {
   return player.getInventory().contains(data.items.kit) || player.getEquipment().contains(data.items.kit);
 }
@@ -343,6 +348,7 @@ module.exports = {
   give,
   drop,
   award,
+  membersOnly,
   hasKit,
   distance,
   nearbyPlayers,

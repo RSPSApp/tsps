@@ -45,7 +45,9 @@ configuration. In particular, the Wiki identifies Outer Fortis sand crabs as
 [single-combat and non-aggressive](https://oldschool.runescape.wiki/w/Sand_Crab).
 
 **Resting** (every family):
-1. Out of combat for 20 ticks, a crab walks back to where it lay.
+1. Out of combat for 20 ticks, a crab walks back to where it lay. An approach-triggered crab
+   keeps its rest timer reset while a player within wake range can still wake it. A tolerated
+   player doesn't hold it awake.
 2. Back home, or after 10 more ticks, it sinks (seq 1314; a wyrm's 8269).
 3. When the sink is over (1 tick for crabs, as before; 2 for wyrms), it's dormant again, healed.
 

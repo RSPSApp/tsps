@@ -8,6 +8,11 @@
  * with door sound 62. The player waits that tick, then walks across the doorway a tile a tick:
  * onto the door's row, then the row past it. Five ticks after opening, the leaf is shut again.
  * The open leaves block like the closed ones, so the crossing is a forced walk.
+ *
+ * The Tree Gnome Stronghold's main gate (190) south of it is passed the same way (rsprox 1694, 2769 and 2916 going
+ * out; local 105974, 106172 and 106173 going in): the player lines up with the middle of the gate, two ticks later it
+ * opens into two leaves and an invisible wall, the player walks the three tiles through and it shuts four ticks after
+ * opening. No sound is sent for it.
  */
 
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
@@ -18,8 +23,19 @@ const TREE_DOOR_2_OPEN = 1970;
 const SCENERY_SHAPE = 10;
 const SHUT_TICKS = 5;
 
+/** The main gate, its passage's middle column and the row each side of it. */
+const GATE_CLOSED = { x: 2459, y: 3383, face: 2 };
+const GATE_PASSAGE_X = 2461;
+const GATE_SOUTH_ROW = 3382;
+const GATE_NORTH_ROW = 3385;
+const GATE_SHUT_TICKS = 4;
+/** The open gate, [id, x, y, face]: the nameless leaves 191 and 192 and inviswalls (38848) down the passage. */
+const GATE_OPEN = [[191, 2459, 3383, 2], [192, 2462, 3383, 0], [38848, 2461, 3383, 3], [38848, 2461, 3384, 1]];
+
+let api;
 let core;
 let OPEN_IDS;
+let mainGateOpen = false;
 
 /** Leaves swung open right now: [tile key, private area] pairs. */
 const openLeaves = [];
@@ -88,15 +104,70 @@ function crossTreeDoor(event) {
   ObstacleRunner.run({ player }, [{ wait: 1 }, { walk: crossingPath(player.getLocation(), x, y, face) }]);
 }
 
+/** Swaps the main gate open for everyone and shuts it again; one already open is just walked through. */
+function openMainGate(gateId) {
+  if (mainGateOpen) return;
+  mainGateOpen = true;
+  const closed = leaf(gateId, GATE_CLOSED.x, GATE_CLOSED.y, 0, GATE_CLOSED.face, null);
+  const opened = GATE_OPEN.map(([id, x, y, face]) => leaf(id, x, y, 0, face, null));
+  core.ObjectManager.deregister(closed, true);
+  for (const part of opened) core.ObjectManager.register(part, true);
+  const task = new core.Task(GATE_SHUT_TICKS, "grand-tree:main-gate");
+  task.execute = () => {
+    task.stop();
+    mainGateOpen = false;
+    for (const part of opened) core.ObjectManager.deregister(part, true);
+    core.ObjectManager.register(closed, true);
+  };
+  core.TaskManager.submit(task);
+}
+
+/** The steps from beside the main gate to its other side. */
+function mainGateSteps(from, gateId) {
+  const entering = from.getY() <= GATE_CLOSED.y;
+  const row = entering ? GATE_SOUTH_ROW : GATE_NORTH_ROW;
+  const lineUp = [];
+  if (from.getY() !== row) lineUp.push([from.getX(), row]);
+  if (from.getX() !== GATE_PASSAGE_X) lineUp.push([GATE_PASSAGE_X, row]);
+  return [
+    ...(lineUp.length ? [{ walk: lineUp }] : []),
+    { wait: 1 },
+    { run: () => openMainGate(gateId) },
+    { wait: 1 },
+    { walk: [[GATE_PASSAGE_X, entering ? GATE_NORTH_ROW : GATE_SOUTH_ROW]] },
+  ];
+}
+
+/**
+ * `door:toggle` for the main gate. On the way in, `stronghold-gate:enter` goes first: whoever takes it (Femi, the
+ * first time) keeps the gate shut.
+ */
+function passMainGate(event) {
+  const { player, object, objectId } = event;
+  if (event.handled || !player || !object || objectId !== core.ObjectIdentifiers.GATE_16) return;
+  const gate = object.getLocation();
+  if (gate.getX() !== GATE_CLOSED.x || gate.getY() !== GATE_CLOSED.y || player.getPrivateArea?.()) return;
+  event.handled = true;
+  if (ObstacleRunner.isBusy(player)) return;
+  if (player.getLocation().getY() <= GATE_CLOSED.y) {
+    const entry = { player, handled: false };
+    api.emitCustomEvent("stronghold-gate:enter", entry);
+    if (entry.handled) return;
+  }
+  ObstacleRunner.run({ player }, mainGateSteps(player.getLocation(), objectId));
+}
+
 module.exports = {
   name: "GrandTree",
-  description: "Opens and shuts the Grand Tree's front doors and walks the player through, as captured.",
+  description: "Opens and shuts the Grand Tree's front doors and the stronghold's main gate and walks the player through, as captured.",
   members: true,
   _test: { crossTreeDoor, crossingPath, openLeaves },
   register(pluginApi) {
+    api = pluginApi;
     core = pluginApi.core;
     defineDoors(core);
     ObstacleRunner.init(pluginApi);
     pluginApi.onCustomEvent("door:toggle", crossTreeDoor);
+    pluginApi.onCustomEvent("door:toggle", passMainGate);
   },
 };

@@ -77,6 +77,9 @@ function instanceClass() {
       return true;
     }
 
+    // OSRS: drops in private instances of the four original God Wars bosses last three hours.
+    groundItemDespawnDelay() { return 18_000; }
+
     allowSummonPet() {
       return false;
     }

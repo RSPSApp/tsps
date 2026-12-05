@@ -172,7 +172,8 @@ test("a new league character starts with Misthalin and Karamja; a main character
 });
 
 test("login leaves leagues without area rules untouched, including saved area state after reload", () => {
-  for (const type of [1, 2, 3]) {
+  // Leagues II (type 2) has area rules since its map was added (docs/plans/leagues-ii.md, step 7).
+  for (const type of [1, 3]) {
     for (const savedAreas of [null, [MISTHALIN, KARAMJA, ASGARNIA]]) {
       const name = `no-areas-${type}-${savedAreas ? "saved" : "new"}`;
       const player = character(name, "league", { login: false });
@@ -297,12 +298,31 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
       ["the Dagannoth Kings' lair", 2926, 4375, FREMENNIK], ["Waterbirth Island Dungeon's lower levels", 1830, 4380, FREMENNIK],
       ["the Ancient Cavern", 1760, 5340, KANDARIN], ["the Ancient Cavern's west end", 1620, 5320, KANDARIN],
       ["Fossil Island's Wyvern Cave", 3610, 10270, MISTHALIN],
+      // Taverley Dungeon's north-west and its upper level's west end lie under Kandarin's surface squares 44,53 and 43,53, but they are Asgarnia's.
+      ["the way into Cerberus's Lair in Taverley Dungeon", 2873, 9847, ASGARNIA], ["Taverley Dungeon's hellhounds", 2860, 9840, ASGARNIA],
+      ["Taverley Dungeon's black dragons", 2829, 9826, ASGARNIA], ["Taverley Dungeon's black demons", 2840, 9795, ASGARNIA],
+      ["Taverley Dungeon's upper-level black dragons", 2785, 9823, ASGARNIA],
     ]) assert.equal(areaAt(x, y, { league }), expected, `league ${league}: ${name} (${x}, ${y})`);
   }
   assert.equal(areaAt(1565, 5075), MISTHALIN, "the Lithkren Vault, Fossil Island's (Trailblazer Reloaded)");
   assert.equal(areaAt(1565, 5075, { league: 6 }), MISTHALIN, "and Demonic Pacts");
   assert.equal(areaAt(1565, 5075, { league: 5 }), FREMENNIK, "Raging Echoes: its metal dragons need the Fremennik Province");
   assert.equal(areaAt(3000, 3000, { league: 99 }), null, "no league, no areas");
+});
+
+test("Bank Heist's destinations all belong to an area but Zanaris, those off the surface map too (#7198)", () => {
+  const { destinations } = require("../plugins/modes/data/league-bank-heist.json");
+  const expected = {
+    "Blast Furnace": FREMENNIK, "Gauntlet": TIRANNWN, "Giants' Foundry": DESERT, "Guardians of the Rift": DESERT,
+    "Hallowed Sepulchre": MORYTANIA, "Motherload Mine": ASGARNIA, "Ourania": KANDARIN, "Rogues den": ASGARNIA,
+    "Sophanem": DESERT, "Tarn's Lair": MORYTANIA,
+  };
+  const areaOf = ({ name, x, y }) => [name, areaAt(x, y, { league: 6 })];
+  assert.deepEqual(Object.fromEntries(destinations.filter(({ name }) => name in expected).map(areaOf)), expected);
+  // Zanaris is General (Wiki): open to everyone.
+  assert.deepEqual(destinations.map(areaOf).filter(([, area]) => area === null).map(([name]) => name), ["Zanaris"]);
+  for (const name of ["Rogues den", "Gauntlet"]) assert.equal(destinations.find((bank) => bank.name === name).z, 1, name);
+  assert.equal(areaAt(3615, 9470, { league: 6 }), DESERT, "the Wizards' Tower portal's landing in the Temple of the Eye");
 });
 
 test("the Citharede Abbey's square (53,49) is the desert; the Abandoned Mine in the square below stays Morytania", () => {
@@ -404,10 +424,11 @@ test("a locked area refuses a walk, a teleport and a respawn; open ground and a 
 
 test("View Areas opens the interface as captured; an area's details show its state", () => {
   const league = character("viewer");
+  const sentAtLogin = league.sent.content.length;
   assert.equal(openAreas(league), true);
   assert.deepEqual(league.sent.subs.at(-1), ["main", AREAS], "opened as the main modal");
   assert.deepEqual(league.sent.flags.at(-1), [uid(AREAS, 7), 10, 18, 2], "if_setevents on league_menu_frame as captured");
-  assert.equal(league.sent.content.length, 2, "the league's content is sent again before the interface opens");
+  assert.equal(league.sent.content.length, sentAtLogin + 1, "the league's content is sent again before the interface opens");
 
   assert.equal(viewArea(league, MISTHALIN), true);
   assert.equal(league.sent.varbits.get(LAST_VIEWED), MISTHALIN);
@@ -1615,4 +1636,14 @@ test("the Echo boss tab's Locate (512:82) opens the world map on the viewed area
   const stranger = character("echostranger", "league");
   assert.equal(hooks[`button:${ECHO_BUTTON}`]({ player: stranger }), false);
   assert.equal(stranger.sent.mapToggles, 0);
+});
+
+test("a new character's world map does not shade its starting area", (t) => {
+  const before = worldLeague;
+  worldLeague = 6;
+  t.after(() => { worldLeague = before; });
+  const p = character("new-pacts-map");
+  const rects = p.sent.content.at(-1).find((entry) => entry.key === "leagueLockedAreas").rows;
+  const Regions = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  assert.deepEqual(rects, Regions.lockedRects(6, p), "the last payload is the one with the defaults granted");
 });

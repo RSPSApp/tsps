@@ -16,6 +16,13 @@ const Common = require("./hardcoreworld/Common.HardcoreWorld");
 
 module.exports = {
   name: "HardcoreWorld",
+  description: "Hardcore Worlds: every login is the account's Hardcore character, which resets or transfers out when it dies.",
+  config: {
+    "HardcoreWorld:enabled": {
+      type: "boolean", label: "Hardcore world", default: false,
+      help: "Every character on this world is Hardcore, with its own save (docs/hardcore-worlds.md).",
+    },
+  },
   register(api) {
     if (!Common.init(api)) return;
     require("./hardcoreworld/Account.HardcoreWorld")(api);

@@ -654,6 +654,19 @@ module.exports = function registerNatureSpiritQuest(api) {
     sound(player, GHAST.attackSound);
   }
 
+  /** What Filliman's camp says as it turns the swamp away: its ghasts and its decay (rsprox 1638 tick 3313). */
+  function fillimanAura(player) {
+    player.sendMessage("The aura of Fillimans camp protects you from the swamp.");
+    player.performGraphic(new Graphic(DRUIDS_SHIELD_GRAPHIC, 30));
+  }
+
+  /** `swamp-decay:protect` { player, protected }. */
+  function campWardsDecay(request) {
+    if (request.protected || !ISLAND_BOUNDS.inside(request.player.getLocation())) return;
+    fillimanAura(request.player);
+    request.protected = true;
+  }
+
   /**
    * A ghast's attack: on Filliman's island his camp's aura turns it away (Wiki "Whilst inside the
    * island"; capture 499); a filled druid pouch spends a charge to reveal the attacker instead
@@ -668,8 +681,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY
       + Math.floor(Math.random() * (GHAST_ATTACK_MAX_DELAY - GHAST_ATTACK_MIN_DELAY + 1)));
     if (ISLAND_BOUNDS.inside(player.getLocation())) {
-      player.sendMessage("The aura of Fillimans camp protects you from the swamp.");
-      player.performGraphic(new Graphic(DRUIDS_SHIELD_GRAPHIC, 30));
+      fillimanAura(player);
       return;
     }
     if (easyMorytaniaDiary(player) && Math.random() < GHAST_DIARY_IGNORE_CHANCE) return;
@@ -1825,6 +1837,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleSpiritLine);
   api.onCustomEvent("door:toggle", handleSwampGate);
+  api.onCustomEvent("swamp-decay:protect", campWardsDecay);
   api.onNpcDeath(handleGhastDeath);
   api.onItemOnNpc(handleMirrorOnFilliman);
   api.onItemOnNpc(handleJournalOnFilliman);

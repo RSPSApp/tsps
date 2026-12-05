@@ -61,6 +61,7 @@ function player(attributes = {}, bot = false) {
     sendString(text, uid) { strings.set(uid, text); writes.push([uid, text]); return this; },
     sendSubInterface(uid, group) { mounts.push([uid, group]); return this; },
     sendVarbit(id, value) { varbits.set(id, value); return this; },
+    sendClientScript() { return this; },
     getVarbit: id => varbits.get(id) ?? 0,
     sendMessage(message) { messages.push(message); return this; },
     sendTypedMessage(_type, message) { messages.push(message); return this; },
@@ -385,6 +386,40 @@ test("bot kills and deaths never affect real-player KDR or Elo", () => {
   assert.ok(!f.saves.includes(bot));
   assert.equal(f.defaults.get("pvp:bot-deaths"), 0);
   assert.equal(f.query(player(Object.fromEntries(p.attrs))).botDeaths, 1, "bot deaths survive a save/load");
+});
+
+test("the countBotKills world setting adds bot kills and deaths to the player totals, but never Elo", () => {
+  const f = fixture(), p = player({ "pvp:player-kills": 6, "pvp:deaths": 2, "pvp:elo": 1200 }), bot = player({}, true);
+  const config = new Map();
+  f.api.getPluginConfig = (key, fallback) => (config.has(key) ? config.get(key) : fallback);
+  let wilderness = true;
+  f.api.core.Wilderness = { isGeographicPvp: () => wilderness };
+  death(f, player({}, true), p);
+  assert.equal(f.query(p).playerKills, 6, "off by default");
+  config.set("PvpStatistics:countBotKills", true);
+  death(f, player({}, true), p);
+  death(f, player({}, true), p);
+  assert.equal(f.query(p).playerKills, 8);
+  assert.equal(f.query(p).playerKillstreak, 2);
+  assert.equal(f.query(p).botKills, 3, "bot totals are still kept");
+  assert.equal(f.query(p).botKillstreak, 3);
+  assert.equal(f.query(p).kdr, 4);
+  death(f, p, bot);
+  assert.equal(f.query(p).pvpDeaths, 3);
+  assert.equal(f.query(p).botDeaths, 1);
+  assert.equal(f.query(p).playerKillstreak, 0);
+  assert.equal(f.query(p).elo, 1200, "bots never move the rating");
+  assert.equal(f.query(bot), null);
+  assert.ok(!f.saves.includes(bot));
+  wilderness = false;
+  death(f, player({}, true), p);
+  assert.equal(f.query(p).playerKills, 8, "outside the Wilderness, only an area that claims the fight counts");
+  f.api.onCustomEvent("pvp:bot-fight-counts", request => { request.allowed = true; });
+  death(f, player({}, true), p);
+  assert.equal(f.query(p).playerKills, 9, "a claimed area (the Bounty Hunter crater) counts");
+  f.api.onCustomEvent("pvp:count-stats", event => { event.allow = false; });
+  death(f, player({}, true), p);
+  assert.equal(f.query(p).playerKills, 9, "an arena veto still excludes bot kills");
 });
 
 test("player and bot streaks advance independently, survive a save/load, and refresh their own rows", () => {

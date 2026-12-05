@@ -472,3 +472,15 @@ test("Apply Changes reads nodes zigzag-encoded, as the real client sends them: [
   hooks[`button:${uid(TREE, 11)}`]({ player: pacts, scriptTrigger: true, argsData: [1, 126] });
   assert.deepEqual(Common.pacts(pacts), [0, 63], "237/01098: [1, 126] set bit 63");
 });
+
+test("the first reset is announced in the singular, as live (237/01140)", () => {
+  const pacts = character("pactfirstreset");
+  pacts.setAttribute(Common.RESETS_ATTRIBUTE, 0);
+  for (const id of ["defeat-1-unique-echo-boss", "defeat-2-unique-echo-bosses"]) {
+    for (const handler of custom["league:complete-task"]) handler({ player: pacts, id });
+  }
+  assert.deepEqual(pacts.sent.messages.filter((line) => line.includes("Full Pact")), [
+    "<col=229628>Congratulations, you've earned a Full Pact reset! You now have 1 Full Pact reset</col>",
+    "<col=229628>Congratulations, you've earned a Full Pact reset! You now have 2 Full Pact resets</col>",
+  ]);
+});

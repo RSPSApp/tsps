@@ -22,8 +22,14 @@ facts.
 
 One run from "No." to the start menu to the completion scroll and the declined Contact! start (stages 0-26 in
 order), then the post-quest catspeak talk with the cat, Klenter's farewell, the Sphinx's Menaphite gods, and the
-Pollnivneach carpets. The recording account brought a bag of salt and a bucket of sap, already had willow logs,
+Pollnivneach carpets. The recording account brought a bag of salt, cut its bucket of sap at the Grand Exchange (t192-t203), already had willow logs,
 and got the Apmeken (intestines) jar.
+
+Sap is not the quest's own step: `plugins/items/BucketOfSap.plugin.js` fills a held bucket from a knife on any
+tree the Wiki's Bucket of sap page lists (evergreens; the pointy common, young and Prifddinas trees; Tirannwn and
+snowy trees), at any quest stage, since the Wiki has players bring it and The Eyes of Glouphrie needs it too
+(issue #7085). The recording collects it at the Grand Exchange (tree 1278, t192-t203): seq `human_collect_sap`
+2009 and sound 1159 the tick after arriving, the bucket of sap and its item box the tick after that.
 
 ## Facts the quest relies on
 

@@ -6,6 +6,10 @@ const OPEN = 1;
 const CLOSING = 2;
 const CLOSED = 3;
 const CONNECT_TIMEOUT_MS = 30_000;
+/** The server's MAX_CONTENT_RESPONSE_CHARS (WebRtcGameConnector.ts). */
+const MAX_CONTENT_RESPONSE_CHARS = 3_000_000;
+/** A content request fails when this long passes with no new chunk, however long the whole takes. */
+const CONTENT_IDLE_TIMEOUT_MS = 10_000;
 
 function signallingEndpoint(raw: string): string {
     const url = new URL(raw);
@@ -160,10 +164,7 @@ export class WebRtcGameSocket extends EventTarget implements GameSocket {
         if (this.contentRequests.size >= 16) throw new Error("Too many content requests");
         const id = ++this.nextContentId;
         return new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => {
-                this.contentRequests.delete(id);
-                reject(new Error("Content request timed out"));
-            }, 10_000);
+            const timeout = setTimeout(() => this.timeOutContent(id), CONTENT_IDLE_TIMEOUT_MS);
             this.contentRequests.set(id, { body: "", resolve, reject, timeout });
             try { this.contentChannel.send(JSON.stringify({ id, path })); }
             catch (error) {
@@ -172,6 +173,13 @@ export class WebRtcGameSocket extends EventTarget implements GameSocket {
                 reject(error);
             }
         });
+    }
+
+    private timeOutContent(id: number): void {
+        const request = this.contentRequests.get(id);
+        if (!request) return;
+        this.contentRequests.delete(id);
+        request.reject(new Error("Content request timed out"));
     }
 
     private receiveContent(raw: unknown): void {
@@ -184,8 +192,13 @@ export class WebRtcGameSocket extends EventTarget implements GameSocket {
             if (message.error) throw new Error(String(message.error));
             if (typeof message.chunk !== "string") throw new Error("Invalid content response");
             request.body += message.chunk;
-            if (request.body.length > 2_000_000) throw new Error("Content response too large");
-            if (!message.done) return;
+            if (request.body.length > MAX_CONTENT_RESPONSE_CHARS) throw new Error("Content response too large");
+            if (!message.done) {
+                // A large response over a slow relay takes longer than the timeout as a whole; only a stall fails it.
+                clearTimeout(request.timeout);
+                request.timeout = setTimeout(() => this.timeOutContent(message.id), CONTENT_IDLE_TIMEOUT_MS);
+                return;
+            }
             request.resolve(JSON.parse(request.body));
         } catch (error) {
             request.reject(error as Error);

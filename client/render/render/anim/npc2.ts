@@ -17,7 +17,8 @@ import {
     VertexBuffer,
 } from "picogl";
 
-import { ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "../../buffer/ActorNormals";
+import { resolveLiveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import {
     getClientCycle,
     getCurrentTick,
@@ -53,7 +54,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -389,6 +389,10 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                     type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
                     offset: 16, integer: true as any,
                 })
+                .vertexAttributeBuffer(4, host.dynamicNpcInterleavedBuffer, {
+                    type: PicoGL.UNSIGNED_INT, size: 1, stride: ACTOR_VERTEX_STRIDE,
+                    offset: ACTOR_AUTHORED_MATERIAL_OFFSET, integer: true as any,
+                })
                 .indexBuffer(host.dynamicNpcIndexBuffer);
 
             if (host.dynamicNpcVertexArray && host.sceneUniformBuffer) {
@@ -423,6 +427,7 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
 export function resolveUnbatchedNpcGeometry(
         host: WebGLOsrsRendererHost,
         ecsId: number,
+        map?: WebGLMapSquare,
     ): DynamicNpcFrameGeometry | undefined {
 
         const loader = host.dynamicNpcAnimLoader;
@@ -450,7 +455,9 @@ export function resolveUnbatchedNpcGeometry(
             overlaySeqId >= 0 ? ecs.getMovementFrameIndex?.(ecsId) | 0 : -1;
 
         let geometry: DynamicNpcFrameGeometry | undefined;
+        let faceProfile: number | undefined;
         try {
+            if (map) faceProfile = resolveLiveNpcFaceProfile(loader, host, map, ecsId);
             if (renderSeqId >= 0) {
                 geometry = loader.getFrameGeometry(
                     npcTypeId,
@@ -459,16 +466,17 @@ export function resolveUnbatchedNpcGeometry(
                     overlaySeqId,
                     overlayFrameId,
                     npcInterpolation(host.osrsClient, ecsId, renderSeqId, frameId, overlaySeqId, overlayFrameId),
+                    faceProfile,
                 );
             }
             const hasGraphics =
                 !!geometry &&
                 ((geometry.opaqueVertices.length > 0 && geometry.opaqueIndices.length > 0) ||
                     (geometry.alphaVertices.length > 0 && geometry.alphaIndices.length > 0));
-            if (!hasGraphics) geometry = loader.getBaseGeometry(npcTypeId);
+            if (!hasGraphics) geometry = loader.getBaseGeometry(npcTypeId, faceProfile);
         } catch {
             try {
-                geometry = loader.getBaseGeometry(npcTypeId);
+                geometry = loader.getBaseGeometry(npcTypeId, faceProfile);
             } catch {
                 geometry = undefined;
             }

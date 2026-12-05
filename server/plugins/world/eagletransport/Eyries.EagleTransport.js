@@ -1,11 +1,13 @@
 /**
  * Getting into the three far eyries on foot (Wiki: Eagle_transport_system, Growing_vine):
- * - each has a cave in and a cave out;
+ * - each has a cave in and a cave out: the line and the move a tick after reaching it (the Eagles' Peak capture).
+ *   Its big opening, the eagles' way, is only the player's "big drop" line (t2855, t2934, t2977);
  * - Feldip's entrance is up a vine: a garden cane, thatching spar or teasing stick stuck in by the
  *   young vine guides it, and after about 40 minutes it is tall enough to climb ("Those vines
  *   should be worth checking on now."). The cave's exit leads down by it whenever;
- * - Uzer's eagles are behind a boulder: 45 Strength (boosts count) pushes past it, either way.
- *   NPCs don't block players here, so its tiles are clipped;
+ * - Uzer's eagles are behind a boulder: from the cave's side, 45 Strength (boosts count) pushes it out of the way
+ *   as the capture plays it; from the eagles' side it doesn't move. NPCs don't block players here, so its tiles
+ *   are clipped where it stands;
  * - Rellekka's cliff is an Agility shortcut (plugins/skills/data/agility-shortcuts.json).
  * The vine grows while the player is logged in, counted in game ticks and banked every so often
  * (and at logout), so a server restart loses little of it.
@@ -24,18 +26,38 @@ function caveFor(objectId, end) {
   return Object.values(data.eyries).find((eyrie) => ids.locs[eyrie[end]] === objectId) ?? null;
 }
 
+/** Through a cave: the line and the move together, a tick after reaching it, with no fade. */
+function throughCave(player, tile, line) {
+  Common.travel(player, tile, Common.data.caveTicks,
+    () => player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, Common.message(line)), { fade: false });
+}
+
 function enterCave({ player, objectId }) {
   const eyrie = caveFor(objectId, "enter");
   if (!eyrie) return false;
-  Common.travel(player, eyrie.inside, Common.data.caveTicks);
+  throughCave(player, eyrie.inside, "caveEnter");
   return true;
 }
 
 function exitCave({ player, objectId }) {
+  const drop = caveFor(objectId, "drop");
+  if (drop) {
+    bigDrop(player);
+    return true;
+  }
   const eyrie = caveFor(objectId, "exit");
   if (!eyrie) return false;
-  Common.travel(player, eyrie.outside, Common.data.caveTicks);
+  throughCave(player, eyrie.outside, "caveExit");
   return true;
+}
+
+/** The eagles' big opening: the player's own line, and they stay (t2848-2859). */
+function bigDrop(player) {
+  const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = Common.core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new PlayerDialogue(0, Common.message("drop"), Common.ids.seqs.dropChat));
+  chain.add(new EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 // --- The Feldip vine
@@ -93,7 +115,7 @@ function climbVine({ player, objectId }) {
     player.sendMessage(Common.message("vineNotReady"));
     return true;
   }
-  Common.travel(player, Common.data.eyries.jungle.inside, Common.data.caveTicks);
+  Common.travel(player, Common.data.eyries.jungle.inside, Common.data.vineClimbTicks);
   return true;
 }
 
@@ -132,26 +154,143 @@ function vineLogin({ player }) {
 
 // --- The Uzer boulder
 
-/** Push: 45 Strength (boosts count) takes the player past it, whichever side they're on. */
+/** The one boulder: its NPC once seen, whether it stands pushed, and the watch that puts it back. */
+const boulder = { npc: null, pushed: false, watching: false };
+
+const boulderTiles = (pushed) => {
+  const shift = pushed ? Common.data.boulder.steps : 0;
+  return Common.data.boulder.tiles.map(([x, y]) => [x, y + shift]);
+};
+
+/** Its tiles block the passage where it stands (the Wiki's rule): Push is the way past. */
+function clipBoulder() {
+  const { RegionManager } = Common.core;
+  for (const [x, y] of boulderTiles(boulder.pushed)) RegionManager.addClipping(x, y, 0, RegionManager.BLOCKED_TILE, null);
+}
+
+function unclipBoulder() {
+  const { RegionManager } = Common.core;
+  for (const [x, y] of boulderTiles(boulder.pushed)) RegionManager.removeClipping(x, y, 0, RegionManager.BLOCKED_TILE, null);
+}
+
+/** Moves the boulder's clipping with it: pushed out of the passage, or back into it. */
+function setPushed(pushed) {
+  if (boulder.pushed === pushed) return;
+  unclipBoulder();
+  boulder.pushed = pushed;
+  clipBoulder();
+}
+
+/**
+ * Push, from the cave's side only (t3186-3193): the player slides five tiles north on the click's tick, the
+ * boulder goes a tile north a tick, and eaglepeak_unblocked_desert is set as the push ends. From the eagles' side,
+ * or once it is already out of the way, it is the wrong-side line (t2942; the second is Ours).
+ */
 function pushBoulder({ player, npc }) {
-  const { ids, data } = Common;
+  const { ids, data, core } = Common;
   if (npc?.getId?.() !== ids.npcs.boulder) return false;
-  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.STRENGTH) < data.boulder.strength) {
+  if (player.__eagleTravelling) return true;
+  if (boulder.pushed || player.getLocation().getY() > data.boulder.south) {
+    player.sendMessage(Common.message("boulderWrongSide"));
+    return true;
+  }
+  if (player.getSkillManager().getCurrentLevel(core.Skill.STRENGTH) < data.boulder.strength) {
     player.sendMessage(Common.message("boulderWeak"));
     return true;
   }
-  const north = player.getLocation().getY() >= data.boulder.north[1] - 1;
-  player.setAttribute(DESERT_ATTRIBUTE, true);
-  player.getPacketSender().sendVarbit(ids.varbits.unblockedDesert, 1);
-  player.sendMessage(Common.message("boulderPush"));
-  Common.travel(player, north ? data.boulder.south : data.boulder.north, 1);
+  boulder.npc = npc;
+  setPushed(true);
+  slidePast(player);
+  const [x, y, z] = data.boulder.home;
+  for (let step = 1; step <= data.boulder.steps; step++) {
+    Common.later(step, () => npc.teleportInView?.(new core.Location(x, y + step, z)));
+  }
+  watchBoulder();
   return true;
 }
 
-/** The boulder's tiles block the passage, so Push is the way past (the Wiki's rule). */
-function clipBoulder() {
-  const { RegionManager } = Common.core;
-  for (const [x, y] of Common.data.boulder.tiles) RegionManager.addClipping(x, y, 0, RegionManager.BLOCKED_TILE, null);
+/** The player's side of the push: on the landing tile at once, the slide drawn from where they stood. */
+function slidePast(player) {
+  const { ids, data, core } = Common;
+  const { slide } = data.boulder;
+  const from = player.getLocation().clone();
+  const to = Common.toLocation(data.boulder.landing);
+  const trip = {};
+  const movement = player.getMovementQueue();
+  player.__eagleTravelling = trip;
+  movement.setBlockMovement?.(true);
+  movement.reset?.();
+  player.moveTo(to);
+  // Saved with the move, so a logout mid-push still counts as past the boulder (boulderLogin); the varbit is live's,
+  // sent as the push ends.
+  player.setAttribute(DESERT_ATTRIBUTE, true);
+  const move = new core.ForceMovement(from, new core.Location(to.getX() - from.getX(), to.getY() - from.getY()),
+    slide.startCycle, slide.endCycle, 0, -1);
+  player.setForceMovement?.(move);
+  player.performAnimation(new core.Animation(ids.seqs.push, slide.seqDelay));
+  Common.later(data.boulder.endTicks, () => {
+    if (player.getForceMovement?.() === move) player.setForceMovement(null);
+    if (player.__eagleTravelling !== trip) return;
+    player.__eagleTravelling = null;
+    movement.setBlockMovement?.(false);
+    player.performAnimation(new core.Animation(-1));
+    player.getPacketSender().sendVarbit(ids.varbits.unblockedDesert, 1);
+  });
+}
+
+/** Once nobody is left in the eyrie, the boulder goes back across the passage (Ours: live's is a copy per visit). */
+function watchBoulder() {
+  if (boulder.watching) return;
+  boulder.watching = true;
+  const check = () => {
+    let occupied = false;
+    Common.core.World.getPlayers().forEach((other) => {
+      if (other && Common.inBox(other.getLocation(), Common.data.eyries.desert.box)) occupied = true;
+    });
+    if (occupied) {
+      Common.later(Common.data.boulder.resetCheckTicks, check);
+      return;
+    }
+    boulder.watching = false;
+    resetBoulder();
+  };
+  Common.later(Common.data.boulder.endTicks + Common.data.boulder.resetCheckTicks, check);
+}
+
+/** The boulder's NPC: the one pushed this run, else the spawn on its home tile (after a restart). */
+function findBoulder() {
+  if (boulder.npc?.isRegistered?.() !== false && boulder.npc) return boulder.npc;
+  const [x, y, z] = Common.data.boulder.home;
+  for (const npc of [...Common.core.World.getNpcs()]) {
+    const at = npc?.getLocation?.();
+    if (npc?.getId?.() === Common.ids.npcs.boulder && at?.getX() === x && at?.getY() === y && at?.getZ() === z) return npc;
+  }
+  return null;
+}
+
+/**
+ * Logging in past the boulder: live's eyrie is the player's own copy, so whoever got past it would still find it out
+ * of the way. Here the one boulder may have gone back while they were away, which would shut them in, so it is
+ * pushed again (Ours). That holds for anyone north of it, whether they pushed it, walked through someone else's push
+ * or came by eagle, as the shared boulder is already passable to anyone while pushed.
+ */
+function boulderLogin({ player }) {
+  const { data } = Common;
+  if (boulder.pushed) return;
+  const at = player.getLocation();
+  if (!Common.inBox(at, data.eyries.desert.box) || at.getY() <= data.boulder.south) return;
+  const npc = findBoulder();
+  if (!npc) return;
+  boulder.npc = npc;
+  setPushed(true);
+  const [x, y, z] = data.boulder.home;
+  npc.moveTo?.(new Common.core.Location(x, y + data.boulder.steps, z));
+  watchBoulder();
+}
+
+function resetBoulder() {
+  setPushed(false);
+  boulder.npc?.moveTo?.(Common.toLocation(Common.data.boulder.home));
 }
 
 function attach(api) {
@@ -169,9 +308,11 @@ function attach(api) {
   api.onPlayerProcess(tendVine);
   api.onPlayerLogout(vineLogout);
   api.onPlayerLogin(vineLogin);
+  api.onPlayerLogin(boulderLogin);
 }
 
 module.exports = {
-  attach, clipBoulder, enterCave, exitCave, guideVine, climbVine, tendVine, vineStage, vineTicks, vineLogout, vineLogin, pushBoulder,
+  attach, clipBoulder, resetBoulder, enterCave, exitCave, guideVine, climbVine, tendVine, vineStage, vineTicks, vineLogout, vineLogin,
+  pushBoulder, boulderLogin, boulder,
   VINE_ATTRIBUTE, DESERT_ATTRIBUTE,
 };

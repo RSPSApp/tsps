@@ -563,6 +563,36 @@ test("knife cuts: 2 ticks after the choice then every 3, each with its spam line
   }
 });
 
+test("a knife on one teak or mahogany log sets the skilling timer to 3 ticks; other logs don't (Wiki Tick manipulation)", () => {
+  const delays = [];
+  const listen = ({ player: who, ticks }) => delays.push([who, ticks]);
+  (hooks.events["skills:delay"] ??= []).push(listen);
+  try {
+    for (const logs of ["TEAK_LOGS", "MAHOGANY_LOGS"]) {
+      delays.length = 0;
+      const p = player({ level: 70, items: { KNIFE: 1, [logs]: 1 } });
+      assert.equal(use(p, "KNIFE", logs), true);
+      assert.equal(p.menu(), null, `${logs}: one log skips the menu`);
+      assert.deepEqual(delays, [[p, 3]], logs);
+    }
+    // Chosen from the menu too: the delay comes with the action, not the click.
+    delays.length = 0;
+    const many = player({ level: 70, items: { KNIFE: 1, TEAK_LOGS: 5 } });
+    use(many, "KNIFE", "TEAK_LOGS");
+    assert.deepEqual(delays, [], "nothing until a choice");
+    many.menu().execute(I.TEAK_STOCK, 1);
+    assert.deepEqual(delays, [[many, 3]]);
+
+    delays.length = 0;
+    const oak = player({ items: { KNIFE: 1, OAK_LOGS: 1 } });
+    use(oak, "KNIFE", "OAK_LOGS");
+    oak.menu().execute(I.OAK_STOCK, 1);
+    assert.deepEqual(delays, [], "an oak stock delays nothing");
+  } finally {
+    hooks.events["skills:delay"].splice(hooks.events["skills:delay"].indexOf(listen), 1);
+  }
+});
+
 test("shields: the animation a tick after the choice, the shield 6 ticks after it, then every 7", () => {
   const p = player({ items: { KNIFE: 1, MAPLE_LOGS: 4 } });
   use(p, "KNIFE", "MAPLE_LOGS");
@@ -603,7 +633,7 @@ test("arrows: sound 2605 and a spam line with every set; arrowtips use the compl
   answers.unlocks.add("Broader Fletching");
   use(q, "BROAD_ARROWHEADS", "HEADLESS_ARROW");
   assert.equal(q.menu().getTitle(), "How many sets of 15 do you wish to complete?");
-  q.menu().execute(I.BROAD_ARROWS, 28);
+  q.menu().execute(I.BROAD_ARROWS_2, 28);
   runTask();
   assert.deepEqual(q.spam, Array(2).fill("You attach broad arrowheads to 15 headless arrows."));
 });

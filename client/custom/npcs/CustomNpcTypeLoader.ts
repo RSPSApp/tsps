@@ -40,6 +40,18 @@ export class CustomNpcTypeLoader implements NpcTypeLoader {
         }
         if (type?.name !== undefined) clone.name = type.name;
         if (type?.combatLevel !== undefined) clone.combatLevel = type.combatLevel | 0;
+        // A multi NPC shows another type per player (a varbit picks it), so the name and level
+        // have to follow it there: live renames Scrambled!'s egg this way.
+        if (baseType.transforms && (type?.name !== undefined || type?.combatLevel !== undefined)) {
+            clone.transform = (varManager, loader) => {
+                const form = baseType.transform(varManager, loader);
+                if (!form) return form;
+                const shown = Object.assign(Object.create(Object.getPrototypeOf(form)), form) as NpcType;
+                if (type.name !== undefined) shown.name = type.name;
+                if (type.combatLevel !== undefined) shown.combatLevel = type.combatLevel | 0;
+                return shown;
+            };
+        }
         (clone as { id: number }).id = id | 0;
         this.customCache.set(id, clone);
         return clone;

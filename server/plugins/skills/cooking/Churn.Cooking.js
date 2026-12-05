@@ -162,7 +162,7 @@ function membersWorld() {
 /** Ours: on a free world Churn gets the members' item line (no capture), as the members-only recipes do. */
 function churnClick(event) {
   if (!membersWorld()) {
-    event.player.sendMessage(FreeToPlay.ITEM_MESSAGE);
+    FreeToPlay.refuseItem(event.player);
     return;
   }
   offer(event.player);

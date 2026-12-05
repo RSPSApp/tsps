@@ -7,7 +7,8 @@ import { VertexNormal } from "../rs/model/VertexNormal";
  * vertices only when needed. It must still merge exactly what the plain version did: this keeps
  * that version (every pair indexed by "x,z" strings) and compares the two on random models.
  */
-const TOLERANCE = (ModelData as unknown as { MERGE_NORMAL_Y_TOLERANCE: number }).MERGE_NORMAL_Y_TOLERANCE;
+// Vertices merge only where x, y and z coincide exactly, as the native client compares them.
+const TOLERANCE = 0;
 
 function referenceMerge(
     model0: ModelData,
@@ -91,7 +92,7 @@ function randomModel(): ModelData {
     model.verticesCount = vertices;
     model.usedVertexCount = vertices;
     model.faceCount = 2 + pick(10);
-    // A coarse grid, so vertices of two models often coincide; Y wobbles inside and outside the tolerance.
+    // A coarse grid, so vertices of two models often coincide; Y wobbles on and off the exact match.
     model.verticesX = Int32Array.from({ length: vertices }, () => pick(5) * 64);
     model.verticesZ = Int32Array.from({ length: vertices }, () => pick(5) * 64);
     model.verticesY = Int32Array.from({ length: vertices }, () => -pick(4) * 32 + pick(5) - 2);

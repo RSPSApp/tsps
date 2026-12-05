@@ -48,28 +48,44 @@ const MOBILE_TOPLEVEL_GAMEFRAME_UID = 0x02590014;
 const TRADE_INVENTORY_ROOT_UID = 336 << 16;
 const TRADE_INVENTORY_COLUMNS = 4;
 const TRADE_INVENTORY_COLUMN_PITCH = 42;
+const TRADE_INVENTORY_ROW_PITCH = 36;
 
 /**
- * The cache trade scripts position their fourth inventory column 16px too far
- * right. Apply the correction at the opcode boundary so later script refreshes
- * cannot restore the clipped coordinate.
+ * Stock cache container `336:0` already sits at `(rawX=16, rawY=8)` with size `162x250`,
+ * whereas CS2 script `3617 -> 3619` lays out its 4x7 slots at `x = 16 + col * 42,
+ * y = 8 + row * 36` assuming a full `(0, 0, 190, 261)` container like normal inventory `149:0`.
+ * Strip the doubled X/Y origin offsets at the opcode boundary whenever `336:0` carries them so
+ * trade inventory slots align pixel-for-pixel with `149:0` without shifting downward or clipping
+ * row 6 / column 3.
  */
-function getCorrectedTradeInventoryX(
+export function getCorrectedTradeInventoryPosition(
     widget: WidgetNode | null | undefined,
+    parent: WidgetNode | null | undefined,
     x: number,
+    y: number,
     xMode: number,
-): number {
+    yMode: number,
+): [number, number] {
     if (
         widget?.parentUid === TRADE_INVENTORY_ROOT_UID &&
         widget.groupId === 336 &&
-        xMode === 0 &&
         typeof widget.childIndex === "number" &&
         widget.childIndex >= 0 &&
         widget.childIndex < 28
     ) {
-        return (widget.childIndex % TRADE_INVENTORY_COLUMNS) * TRADE_INVENTORY_COLUMN_PITCH;
+        const parentX = parent?.rawX ?? 16;
+        const parentY = parent?.rawY ?? 8;
+        const correctedX =
+            xMode === 0 && parentX > 0
+                ? (widget.childIndex % TRADE_INVENTORY_COLUMNS) * TRADE_INVENTORY_COLUMN_PITCH
+                : x;
+        const correctedY =
+            yMode === 0 && parentY > 0
+                ? Math.floor(widget.childIndex / TRADE_INVENTORY_COLUMNS) * TRADE_INVENTORY_ROW_PITCH
+                : y;
+        return [correctedX, correctedY];
     }
-    return x;
+    return [x, y];
 }
 
 function getWidgetScriptHeight(ctx: HandlerContext, w: WidgetNode | null | undefined): number {
@@ -1237,24 +1253,35 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const xMode = ctx.intStack[ctx.intStackSize + 2];
         const yMode = ctx.intStack[ctx.intStackSize + 3];
         const w = getTargetWidget(ctx, intOp);
-        const correctedX = getCorrectedTradeInventoryX(w, x, xMode);
+        const tradeParent =
+            w?.parentUid === TRADE_INVENTORY_ROOT_UID
+                ? ctx.widgetManager.getWidgetByUid(TRADE_INVENTORY_ROOT_UID)
+                : null;
+        const [correctedX, correctedY] = getCorrectedTradeInventoryPosition(
+            w,
+            tradeParent,
+            x,
+            y,
+            xMode,
+            yMode,
+        );
         // PERF: Only invalidate if position actually changed
         if (
             w &&
             (w.rawX !== correctedX ||
-                w.rawY !== y ||
+                w.rawY !== correctedY ||
                 w.xPositionMode !== xMode ||
                 w.yPositionMode !== yMode)
         ) {
             ctx.widgetManager.beforeScriptLayoutChange(w);
             w.rawX = correctedX;
-            w.rawY = y;
+            w.rawY = correctedY;
             w.xPositionMode = xMode;
             w.yPositionMode = yMode;
             // For absolute positioning (mode 0), also update computed x/y immediately
             // This ensures the renderer sees the new position without waiting for layout
             if (xMode === 0) w.x = correctedX;
-            if (yMode === 0) w.y = y;
+            if (yMode === 0) w.y = correctedY;
             // PARITY: Invalidate instead of eager layout
             invalidateWidgetLayout(ctx, w);
         }

@@ -1,3 +1,7 @@
+import { HEIGHT_MAP_LAYERS } from "../../game/scene/TileSurface";
+import { roofRangeVisible, type RoofCutaway } from "../RoofCutaway";
+import { VertexBuffer } from "../buffer/VertexBuffer";
+import { prepareMapTriangleCorners } from "../buffer/MapTriangleCorners";
 import { objSurfaceHeightAt } from "../../rs/scene/ObjSurfaceHeights";
 import { CollisionMap } from "../../rs/scene/CollisionMap";
 import { MapGeometryUpload, mapGeometrySources } from "../MapGeometryUpload";
@@ -5,7 +9,7 @@ import type { MapSquare } from "../../game/MapManager";
 import type { Frustum } from "../../game/Frustum";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
-import type { DrawRange } from "../DrawRange";
+import { hdSceneryPassMatches, type DrawRange } from "../DrawRange";
 import { sceneryBoundsVisible, sceneryRangeVisible } from "../SceneryVisibility";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../loc/LocAnimationUpdater";
@@ -39,6 +43,7 @@ const WORLD_ENTITY_ENABLED = new Uint32Array([1]);
 type BatchKind = "opaque" | "alpha" | "opaqueLod" | "alphaLod";
 
 type MapDrawBatch = {
+    stride: number;
     lod: boolean;
     vertexBuffer: GPUBuffer;
     indexBuffer: GPUBuffer;
@@ -81,6 +86,7 @@ export type RenderMapData = Pick<SdMapData,
     "drawRangesLod" | "drawRangesLodAlpha"> & Partial<SdMapData>;
 
 type GeometryInput = {
+    stride: number;
     vertices: Uint8Array;
     indices: Int32Array;
     opaqueModelInfo: Uint16Array;
@@ -104,6 +110,8 @@ export interface SceneryDrawContext {
     lodDistance: number;
     camera: Frustum;
     shadow?: Frustum;
+    fillTerrainGaps?: boolean;
+    roofCutaway?: RoofCutaway<WebGPUMapSquare>;
 }
 
 type PendingGeometry = {
@@ -173,18 +181,22 @@ function createHeightMapTexture(
     data: Int16Array,
     size: number,
 ): GPUTexture {
+    // Heights, then the tiles' surface kinds (game/scene/TileSurface.ts); a height map
+    // without the kinds leaves those layers zero.
     const expected = size * size * Scene.MAX_LEVELS;
+    const usable = data.length >= expected && size > 0;
+    const layers = usable && data.length >= size * size * HEIGHT_MAP_LAYERS ? HEIGHT_MAP_LAYERS : Scene.MAX_LEVELS;
     const texture = device.createTexture({
-        size: data.length >= expected && size > 0 ? [size, size, Scene.MAX_LEVELS] : [1, 1, 1],
+        size: usable ? [size, size, HEIGHT_MAP_LAYERS] : [1, 1, 1],
         format: "r16sint",
         usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
     });
-    if (data.length >= expected && size > 0) {
+    if (usable) {
         device.queue.writeTexture(
             { texture },
-            new Uint8Array(data.buffer, data.byteOffset, expected * 2),
+            new Uint8Array(data.buffer, data.byteOffset, size * size * layers * 2),
             { bytesPerRow: size * 2, rowsPerImage: size },
-            { width: size, height: size, depthOrArrayLayers: Scene.MAX_LEVELS },
+            { width: size, height: size, depthOrArrayLayers: layers },
         );
     } else {
         device.queue.writeTexture(
@@ -226,53 +238,9 @@ function createWaterMaskTexture(
     return texture;
 }
 
-function createGroundMaterialTexture(
-    device: GPUDevice,
-    data: Uint8Array[][] | undefined,
-    size: number,
-): GPUTexture {
-    const expected = size * size * Scene.MAX_LEVELS;
-    const usable = !!data && data.length > 0 && size > 0;
-    const texture = device.createTexture({
-        size: usable ? [size, size, Scene.MAX_LEVELS] : [1, 1, 1],
-        format: "r8uint",
-        usage: GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_DST,
-    });
-    if (usable) {
-        // Grid is [level][x][y]; the GPU texture is layer-major rows of y then x, matching
-        // the height map upload so texel (x, y) is tile (x, y).
-        const flat = new Uint8Array(expected);
-        for (let level = 0; level < Math.min(Scene.MAX_LEVELS, data.length); level++) {
-            const columns = data[level];
-            if (!columns) continue;
-            const layerBase = level * size * size;
-            for (let x = 0; x < Math.min(size, columns.length); x++) {
-                const column = columns[x];
-                if (!column) continue;
-                const count = Math.min(size, column.length);
-                for (let y = 0; y < count; y++) flat[layerBase + y * size + x] = column[y];
-            }
-        }
-        device.queue.writeTexture(
-            { texture },
-            flat,
-            { bytesPerRow: size, rowsPerImage: size },
-            { width: size, height: size, depthOrArrayLayers: Scene.MAX_LEVELS },
-        );
-    } else {
-        device.queue.writeTexture(
-            { texture },
-            new Uint8Array(1),
-            { bytesPerRow: 1 },
-            { width: 1, height: 1, depthOrArrayLayers: 1 },
-        );
-    }
-    return texture;
-}
-
 function createMapTextureBindGroup(
     device: GPUDevice, resources: WorldResources, modelInfo: GPUTexture,
-    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture, groundMaterialTexture: GPUTexture,
+    heightMapTexture: GPUTexture, waterMaskTexture: GPUTexture,
 ): GPUBindGroup {
     return device.createBindGroup({
         layout: resources.mapTexturesLayout,
@@ -286,10 +254,6 @@ function createMapTextureBindGroup(
                 binding: MAP_TEXTURE_BINDINGS.waterMask,
                 resource: waterMaskTexture.createView({ dimension: "2d-array" }),
             },
-            {
-                binding: MAP_TEXTURE_BINDINGS.groundMaterial,
-                resource: groundMaterialTexture.createView({ dimension: "2d-array" }),
-            },
         ],
     });
 }
@@ -299,7 +263,6 @@ function createPendingGeometry(
     resources: WorldResources,
     heightMapTexture: GPUTexture,
     waterMaskTexture: GPUTexture,
-    groundMaterialTexture: GPUTexture,
     input: GeometryInput,
     prepared?: Map<ArrayBufferView, GPUBuffer>,
 ): PendingGeometry | undefined {
@@ -327,8 +290,8 @@ function createPendingGeometry(
         indexBuffer,
         opaqueTexture,
         alphaTexture,
-        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
-        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture, groundMaterialTexture),
+        opaqueBindGroup: createMapTextureBindGroup(device, resources, opaqueTexture, heightMapTexture, waterMaskTexture),
+        alphaBindGroup: createMapTextureBindGroup(device, resources, alphaTexture, heightMapTexture, waterMaskTexture),
         opaqueRanges: input.opaqueRanges,
         opaquePlanes: input.opaquePlanes,
         alphaRanges: input.alphaRanges,
@@ -368,6 +331,7 @@ export class WebGPUMapSquare implements MapSquare {
         { device: GPUDevice; upload: MapGeometryUpload<GPUBuffer> }>();
 
     static prepareLoad(device: GPUDevice, data: RenderMapData): boolean {
+        prepareMapTriangleCorners(data);
         let pending = this.pendingGeometry.get(data);
         if (!pending) {
             const sources = mapGeometrySources(data);
@@ -428,6 +392,7 @@ export class WebGPUMapSquare implements MapSquare {
     /** Loc CSR arrays for interaction queries (SceneRaycaster, hover highlights). */
     collisionMaps: CollisionMap[] = [];
     tilePresenceByLevel?: Uint8Array[];
+    roofLocPlanes?: Uint8Array;
     tileLocOffsetsByLevel?: Uint32Array[];
     tileLocIdsByLevel?: Int32Array[];
     tileLocTypeRotByLevel?: Uint8Array[];
@@ -456,7 +421,6 @@ export class WebGPUMapSquare implements MapSquare {
     readonly heightMapSize: number;
     private readonly heightMapTexture: GPUTexture;
     private readonly waterMaskTexture: GPUTexture;
-    private readonly groundMaterialTexture: GPUTexture;
     private readonly opaqueBatches: MapDrawBatch[] = [];
     private readonly alphaBatches: MapDrawBatch[] = [];
     private readonly groups = new Map<GeometryGroupKind, GeometryGroup>();
@@ -485,7 +449,6 @@ export class WebGPUMapSquare implements MapSquare {
         frameLoaded: number,
         heightMapTexture: GPUTexture,
         waterMaskTexture: GPUTexture,
-        groundMaterialTexture: GPUTexture,
     ) {
         this.device = device;
         this.resources = resources;
@@ -500,7 +463,6 @@ export class WebGPUMapSquare implements MapSquare {
         this.frameLoaded = frameLoaded;
         this.heightMapTexture = heightMapTexture;
         this.waterMaskTexture = waterMaskTexture;
-        this.groundMaterialTexture = groundMaterialTexture;
     }
 
     static load(
@@ -510,6 +472,7 @@ export class WebGPUMapSquare implements MapSquare {
         time: number,
         frame: number,
     ): WebGPUMapSquare {
+        prepareMapTriangleCorners(mapData);
         const prepared = this.pendingGeometry.get(mapData)?.upload.take();
         this.pendingGeometry.delete(mapData);
         const { mapX, mapY, borderSize } = mapData;
@@ -527,12 +490,6 @@ export class WebGPUMapSquare implements MapSquare {
             mapData.waterMaskTextureData ?? new Uint8Array(0),
             heightMapSize,
         );
-        const groundMaterialTexture = createGroundMaterialTexture(
-            device,
-            mapData.groundMaterials,
-            heightMapSize,
-        );
-
         const square = new WebGPUMapSquare(
             device,
             resources,
@@ -546,12 +503,12 @@ export class WebGPUMapSquare implements MapSquare {
             frame,
             heightMapTexture,
             waterMaskTexture,
-            groundMaterialTexture,
         );
         for (const kind of GROUP_ORDER) square.setGroup(kind, mapData, prepared);
         for (const unused of prepared?.values() ?? []) unused.destroy();
         square.collisionMaps = (mapData.collisionDatas ?? []).map(CollisionMap.fromData);
         square.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        square.roofLocPlanes = mapData.roofLocPlanes;
         square.tileRenderFlags = mapData.tileRenderFlags;
         square.objSurfaceHeights = mapData.objSurfaceHeights;
         square.tileOverlays = mapData.tileOverlays;
@@ -573,6 +530,7 @@ export class WebGPUMapSquare implements MapSquare {
     private static groupInput(kind: GeometryGroupKind, mapData: RenderMapData): GeometryInput | undefined {
         if (kind === "scene") {
             return {
+                stride: mapData.vertexStride ?? VertexBuffer.STRIDE,
                 vertices: mapData.vertices,
                 indices: mapData.indices,
                 opaqueModelInfo: mapData.modelTextureData,
@@ -592,6 +550,7 @@ export class WebGPUMapSquare implements MapSquare {
         if (kind === "door") {
             if (!mapData.doorVertices?.length || !mapData.doorIndices?.length) return undefined;
             return {
+                stride: mapData.vertexStride ?? VertexBuffer.STRIDE,
                 vertices: mapData.doorVertices,
                 indices: mapData.doorIndices,
                 opaqueModelInfo: mapData.doorModelTextureData!,
@@ -611,6 +570,7 @@ export class WebGPUMapSquare implements MapSquare {
         const loc = mapData.loc;
         if (!loc) return undefined;
         return {
+            stride: loc.vertexStride ?? VertexBuffer.STRIDE,
             vertices: loc.vertices,
             indices: loc.indices,
             opaqueModelInfo: loc.modelTextureData,
@@ -642,7 +602,6 @@ export class WebGPUMapSquare implements MapSquare {
                   this.resources,
                   this.heightMapTexture,
                   this.waterMaskTexture,
-                  this.groundMaterialTexture,
                   input,
                   prepared,
               )
@@ -669,7 +628,7 @@ export class WebGPUMapSquare implements MapSquare {
                     key: alpha ? "alphaLod" : "opaqueLod", ranges,
                     planes: alpha ? input!.alphaLodPlanes : input!.opaqueLodPlanes,
                     bindGroup: createMapTextureBindGroup(this.device, this.resources, texture,
-                        this.heightMapTexture, this.waterMaskTexture, this.groundMaterialTexture),
+                        this.heightMapTexture, this.waterMaskTexture),
                     lod: true,
                 });
             }
@@ -712,7 +671,7 @@ export class WebGPUMapSquare implements MapSquare {
                             }
                         }
                         group[batch.key] = {
-                            vertexBuffer: geometry.vertexBuffer, indexBuffer: geometry.indexBuffer,
+                            stride: input!.stride, vertexBuffer: geometry.vertexBuffer, indexBuffer: geometry.indexBuffer,
                             ranges: batch.ranges, bounds, planes: batch.planes, bindGroup: batch.bindGroup,
                             uniformsBindGroup, uniformBase: entry, uniformEntries: entries, lod: batch.lod,
                         };
@@ -755,8 +714,10 @@ export class WebGPUMapSquare implements MapSquare {
      * Callers must do this before the frame's visible list is built (see WebGPURenderer.render).
      */
     refreshPartial(mapData: SdMapData, seqTypeLoader: SeqTypeLoader, cycle: number): void {
+        prepareMapTriangleCorners(mapData);
         if (mapData.collisionDatas) this.collisionMaps = mapData.collisionDatas.map(CollisionMap.fromData);
         this.tilePresenceByLevel = mapData.tilePresenceByLevel;
+        this.roofLocPlanes = mapData.roofLocPlanes;
         this.tileLocOffsetsByLevel = mapData.tileLocOffsetsByLevel;
         this.tileLocIdsByLevel = mapData.tileLocIdsByLevel;
         this.tileLocTypeRotByLevel = mapData.tileLocTypeRotByLevel;
@@ -878,7 +839,8 @@ export class WebGPUMapSquare implements MapSquare {
     sampleHeightAtExactPlane(worldX: number, worldZ: number, plane: number): number {
         const data = this.heightMapData;
         if (!data) return 0;
-        const size = Math.max(1, Math.round(Math.sqrt(data.length / 4)));
+        // Not from the array's length: surface layers follow the four height layers.
+        const size = Math.max(1, this.heightMapSize | 0);
         const span = this.getLocalTileSpan();
         const border = Math.max(0, Math.floor((size - span) / 2));
 
@@ -1070,19 +1032,25 @@ export class WebGPUMapSquare implements MapSquare {
         const group = this.groups.get("loc");
         if (!group || this.worldEntity) return;
         const resources = this.resources;
+        const hdBlendReady = (slot: number) => resources.extensionActive && resources.extension?.authoredAlphaReady?.(slot) === true;
+        const hdEnabled = () => resources.extensionActive && !!resources.extension?.authoredAlphaReady;
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
+        const roofMask = visibility.roofCutaway?.getMask(this);
         for (const alpha of punch ? [false, true] : [false]) {
             const batch = alpha ? group.alpha : group.opaque;
             if (!batch) continue;
             const indices = sunkenRangeIndices(this.locsAnimated, alpha).filter((i) => {
                 const range = batch.ranges[i];
                 return !!range && range[1] > 0 && range[2] > 0 &&
-                    !(roofPlaneLimit < 3 && batch.planes && i < batch.planes.length && batch.planes[i] > roofPlaneLimit) &&
+                    hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
+                    roofRangeVisible(range, batch.planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     sceneryRangeVisible(range, baseX, baseZ, visibility.tileX, visibility.tileZ, visibility.distance,
                         visibility.lodDistance, false, visibility.camera, visibility.shadow);
             });
             if (indices.length === 0) continue;
-            pass.setPipeline(punch ? resources.punchPipelines[alpha ? 1 : 0] : resources.opaquePipeline);
+            const pipeline = resources.mapPipeline(batch.stride, alpha, false, punch);
+            if (!pipeline) continue;
+            pass.setPipeline(pipeline);
             pass.setBindGroup(SCENE_GROUP, resources.sceneBindGroup);
             pass.setBindGroup(WORLD_TEXTURES_GROUP, resources.mapWorldTextureBindGroup);
             pass.setBindGroup(MAP_TEXTURES_GROUP, batch.bindGroup);
@@ -1100,7 +1068,6 @@ export class WebGPUMapSquare implements MapSquare {
         for (const kind of GROUP_ORDER) this.destroyGroup(kind);
         this.heightMapTexture.destroy();
         this.waterMaskTexture.destroy();
-        this.groundMaterialTexture.destroy();
         this.opaqueBatches.length = 0;
         this.alphaBatches.length = 0;
     }
@@ -1116,17 +1083,17 @@ export class WebGPUMapSquare implements MapSquare {
         if (batches.length === 0) return;
 
         const resources = this.resources;
-        const depthPipelines = resources.depthPipelines;
-        if (depth && (!depthPipelines || !resources.depthTextureBindGroup)) return;
-        const pipeline = depth ? depthPipelines![alpha ? 1 : 0]
-            : alpha ? resources.alphaPipeline : resources.opaquePipeline;
+        const hdBlendReady = (slot: number) => resources.extensionActive && resources.extension?.authoredAlphaReady?.(slot) === true;
+        const hdEnabled = () => resources.extensionActive && !!resources.extension?.authoredAlphaReady;
+        if (depth && !resources.depthTextureBindGroup) return;
         const worldTextures = depth ? resources.depthTextureBindGroup! : resources.mapWorldTextureBindGroup;
 
-        const cullPlanes = roofPlaneLimit < 3;
-        const cullLimit = roofPlaneLimit | 0;
+        const roofMask = visibility.roofCutaway?.getMask(this);
 
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
         for (const batch of batches) {
+            const pipeline = resources.mapPipeline(batch.stride, alpha, depth);
+            if (!pipeline) continue;
             if (batch.lod && (depth || this.worldEntity)) continue;
             if (!this.worldEntity && batch.bounds && !sceneryBoundsVisible(batch.bounds, baseX, baseZ,
                 visibility.tileX, visibility.tileZ, visibility.distance, visibility.camera, visibility.shadow)) continue;
@@ -1137,7 +1104,9 @@ export class WebGPUMapSquare implements MapSquare {
             const visible = (i: number): boolean => {
                 const range = batch.ranges[i];
                 return !!range && range[1] > 0 && range[2] > 0 &&
-                    !(cullPlanes && planes && i < planes.length && planes[i] > cullLimit) &&
+                    hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
+                    (!range.hdTerrainGap || visibility.fillTerrainGaps === true && !this.worldEntity) &&
+                    roofRangeVisible(range, planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     (this.worldEntity || sceneryRangeVisible(range, baseX, baseZ,
                         visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
                         batch.lod, visibility.camera, visibility.shadow));

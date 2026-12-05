@@ -214,12 +214,14 @@ test("a giant rock crab wakes with the crab's hitpoints, not the boulder's", () 
 
 test("out of combat it rests, walks home, sinks and is scenery again, healed", () => {
   const crab = createCrab(5936, 1750, 3471);
-  wake(crab, createPlayer(1750, 3470));
+  const player = createPlayer(1750, 3470);
+  wake(crab, player);
   crab.setHitpoints(12);
   inCombat.add(crab);
   runTicks(30);
   assert.equal(crab.getId(), 5935, "never rests while fighting");
   inCombat.clear();
+  player.getLocation = () => new Location(1760, 3470, 0);
   crab.moveTo(new Location(1752, 3471, 0));
   runTicks(20);
   assert.deepEqual(routes.at(-1), [1750, 3471], "walks back to where it lay");
@@ -231,6 +233,23 @@ test("out of combat it rests, walks home, sinks and is scenery again, healed", (
   assert.equal(crab.getId(), 5936);
   assert.equal(crab.getHitpoints(), crab.getMaxHitpoints());
   assert.equal(awake.size, 0);
+});
+
+test("an aggressive player beside a crab keeps it awake; tolerance lets it rest", () => {
+  const crab = createCrab(5936, 1750, 3471);
+  const player = createPlayer(1750, 3470);
+  wake(crab, player);
+
+  runTicks(60);
+  assert.equal(crab.getId(), 5935, "it doesn't sink and immediately wake again in front of an aggressive player");
+  assert.deepEqual(crab.log, ["anim 1316"], "it doesn't replay the rise or start sinking");
+  assert.equal(awake.get(crab).idle, 0, "nearby aggression resets the rest timer");
+
+  player.getAggressionTolerance = () => ({ finished: () => true });
+  runTicks(21);
+  assert.equal(crab.getId(), 5936, "a tolerated player doesn't keep it awake");
+  assert.deepEqual(crab.log, ["anim 1316", "anim 1314"]);
+  assert.equal(awake.has(crab), false);
 });
 
 test("diary tasks: a sand crab kill, and the fifth rock crab", () => {

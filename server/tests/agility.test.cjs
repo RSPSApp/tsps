@@ -73,6 +73,7 @@ const agilityApi = {
 
 const { COURSES } = require("../plugins/skills/agility/courses/Courses.Agility");
 const { Anim } = require("../plugins/skills/agility/Constants.Agility");
+const { ShortcutAnim } = require("../plugins/skills/agility/shortcuts/Builders.Agility");
 const { SHORTCUTS } = require("../plugins/skills/agility/shortcuts/Shortcuts.Agility");
 const { build } = require("../plugins/skills/agility/shortcuts/ShortcutData.Agility");
 const SHORTCUT_DATA = require("../plugins/skills/data/agility-shortcuts.json");
@@ -396,6 +397,31 @@ test("every shortcut plays out from either side without leaving the player locke
   }
 });
 
+test("Rocks (Giants' Plateau) climb both ways between the cache's 62403/62404 rocks", () => {
+  const entries = SHORTCUT_DATA.shortcuts.filter((shortcut) => shortcut.name.startsWith("Rocks (Giants' Plateau)"));
+  assert.deepEqual(entries.map((shortcut) => [shortcut.object, shortcut.at]), [
+    [62403, [3392, 3155, 0]],
+    [62404, [3395, 3155, 0]],
+  ]);
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const [objectId, at] of [[62403, [3392, 3155, 0]], [62404, [3395, 3155, 0]]]) {
+      for (const [start, landing] of [[[3391, 3155, 0], [3396, 3155, 0]], [[3396, 3155, 0], [3391, 3155, 0]]]) {
+        const player = createPlayer(...start);
+        operate(player, objectId, at);
+        assert.deepEqual(tileOf(player), landing, `object ${objectId} from ${start}`);
+        assert.equal(player.state.blocked, false);
+        assert.ok(player.state.animations.includes(ShortcutAnim.CLIMB_LOOP), `object ${objectId}: human_climbing_loop`);
+        assert.deepEqual(player.state.soundDetails, [[2454, 5, 5]], `object ${objectId}: climbing_loop x5 delay 5`);
+        assert.deepEqual(player.state.varbitLog.filter(([id]) => id === 12393), [[12393, 1], [12393, 0]], `object ${objectId}: BUSY on, then off as it ends`);
+      }
+    }
+  } finally {
+    Math.random = random;
+  }
+});
+
 test("Karuulm Slayer Dungeon stepover rocks (34544) are shortcuts that cross two tiles in either direction", () => {
   const rocks = SHORTCUTS.filter((shortcut) => shortcut.object === 34544);
   assert.deepEqual(rocks.map((shortcut) => shortcut.at).sort(), [[1302, 10205, 0], [1311, 10215, 0], [1321, 10205, 0]]);
@@ -564,6 +590,21 @@ test("shortcut audit: current directional Agility gates and captured no-sequence
   const pyramid = entry("Climbing rocks (Agility Pyramid)", 11948);
   assert.equal(pyramid.level(context({ x: 3335, y: 2827 }, { x: 3334, y: 2827 })), 1);
   assert.equal(pyramid.level(context({ x: 3335, y: 2827 }, { x: 3336, y: 2827 })), 30);
+  // rsprox 2932, 101, 1757, 1788: the climber faces west, into the rock, both ways. Down (east) is the
+  // sequence 740 exact move with its direction west; up (west) is a walk a tile a tick in the climbing walk.
+  for (const [rocks, from] of [[{ x: 3335, y: 2827 }, { x: 3334, y: 2827 }], [{ x: 3349, y: 2828 }, { x: 3348, y: 2828 }]]) {
+    assert.deepEqual(pyramid.steps(context(rocks, from)), [
+      { move: [from.x + 4, from.y], anim: 740, dir: "west", speed: [0, 120], ticks: 3 },
+      { anim: -1 },
+    ]);
+  }
+  for (const [rocks, from] of [[{ x: 3337, y: 2828 }, { x: 3338, y: 2828 }], [{ x: 3351, y: 2828 }, { x: 3352, y: 2828 }]]) {
+    assert.deepEqual(pyramid.steps(context(rocks, from)), [
+      { render: 737 },
+      { walk: [[from.x - 4, from.y]], arrive: true },
+      { render: null },
+    ]);
+  }
 
   const middleRailing = entry("Railing (Arceuus Library, middle floor)", 28373);
   const topRailing = entry("Railing (Arceuus Library, top floor)", 28373);
@@ -2193,6 +2234,20 @@ test("a floor stack with ageing paused neither ages nor despawns", () => {
   assert.equal(stack.getTick(), 10);
 });
 
+test("agility:lap carries the lap's length in ticks, from its first obstacle (the league's timed laps)", (t) => {
+  const draynor = COURSES.find((course) => course.key === "draynor");
+  const player = createPlayer(3103, 3279, 0);
+  // The clock moves a tick (600 ms) each time it is read: the lap, started at its first obstacle, is a few ticks long.
+  let now = Date.UTC(2025, 0, 1);
+  t.mock.method(Date, "now", () => (now += 600));
+  hooks.events.length = 0;
+  runLap(draynor, player);
+  const lap = hooks.events.filter(({ name }) => name === "agility:lap").at(-1).payload;
+  assert.equal(lap.course, "draynor");
+  assert.equal(typeof lap.ticks, "number", "the lap's start was seen");
+  assert.ok(lap.ticks > 0, `${lap.ticks}`);
+});
+
 test("Grace's Toggle Counter hides the lap count message, and laps still count", () => {
   const draynor = COURSES.find((course) => course.key === "draynor");
   const player = createPlayer(3103, 3279, 0);
@@ -2529,6 +2584,21 @@ function timeline(player, objectId, objectTile) {
 function ticksWith(ticks, test) {
   return ticks.map((entry, index) => (test(entry) ? index : null)).filter((index) => index != null);
 }
+
+test("Troll Country rocks match captured message and animation timing (rsprox 3, local 1001676/1001997)", () => {
+  const { Equipment } = PluginManager.getCoreApi();
+  const RESET = require("../dist/game/model/Animation").Animation.DEFAULT_RESET_ANIMATION.getId();
+  const worn = new Array(14).fill(null);
+  worn[Equipment.FEET_SLOT] = { getId: () => 3105, getDefinition: () => ({ getName: () => "Climbing boots" }) };
+  const player = createPlayer(2911, 3687, 0, 99, { worn });
+  const ticks = timeline(player, 3748, [2910, 3686, 0]);
+
+  assert.deepEqual(ticks[0].messages, ["You climb onto the rock...", "...and step down the other side."]);
+  assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(839)), [0], "the captured sequence starts on the click tick");
+  assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(RESET)), [3], "the delayed sequence is reset after the captured move");
+  assert.deepEqual(ticksWith(ticks, (entry) => entry.moved), [0], "the captured teleport lands on the click tick");
+  assert.deepEqual(tileOf(player), [2909, 3686, 0]);
+});
 
 test("Coal Trucks log: captured feedback and five-tick crossing in both directions", () => {
   for (const [start, end] of [[[2598, 3477, 0], [2603, 3477, 0]], [[2603, 3477, 0], [2598, 3477, 0]]]) {

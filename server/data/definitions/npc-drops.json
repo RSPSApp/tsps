@@ -1,11 +1,11 @@
 {
   "meta": {
-    "generated": "2026-11-24",
+    "generated": "2026-11-28",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
     "npc_count": 3237,
-    "table_count": 1137,
+    "table_count": 1142,
     "table_refs": 3261,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
@@ -1131,6 +1131,293 @@
           "notes": [
             "The elite clue scroll drop rate increases to 1/1140 after unlocking the elite Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 4,
+            "out_of": 5
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 300,
+              "out_of": 2775,
+              "rarity": 0.1081081,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 300,
+              "out_of": 2775,
+              "rarity": 0.1081081,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 200,
+              "out_of": 2775,
+              "rarity": 0.0720721,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 200,
+              "out_of": 2775,
+              "rarity": 0.0720721,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 200,
+              "out_of": 2775,
+              "rarity": 0.0720721,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 200,
+              "out_of": 2775,
+              "rarity": 0.0720721,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 400,
+              "out_of": 2775,
+              "rarity": 0.1441441,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 100,
+              "out_of": 2775,
+              "rarity": 0.036036,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 100,
+              "out_of": 2775,
+              "rarity": 0.036036,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 20,
+              "out_of": 2775,
+              "rarity": 0.0072072,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 8,
+              "out_of": 2775,
+              "rarity": 0.0028829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 8,
+              "out_of": 2775,
+              "rarity": 0.0028829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 2,
+              "out_of": 2775,
+              "rarity": 0.0007207,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 2,
+              "out_of": 2775,
+              "rarity": 0.0007207,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
           ]
         }
       ]
@@ -8267,6 +8554,293 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 33,
+            "out_of": 50
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1650,
+              "out_of": 18500,
+              "rarity": 0.0891892,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1650,
+              "out_of": 18500,
+              "rarity": 0.0891892,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1100,
+              "out_of": 18500,
+              "rarity": 0.0594595,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1100,
+              "out_of": 18500,
+              "rarity": 0.0594595,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1100,
+              "out_of": 18500,
+              "rarity": 0.0594595,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1100,
+              "out_of": 18500,
+              "rarity": 0.0594595,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 2200,
+              "out_of": 18500,
+              "rarity": 0.1189189,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 550,
+              "out_of": 18500,
+              "rarity": 0.0297297,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 550,
+              "out_of": 18500,
+              "rarity": 0.0297297,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 110,
+              "out_of": 18500,
+              "rarity": 0.0059459,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 44,
+              "out_of": 18500,
+              "rarity": 0.0023784,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 44,
+              "out_of": 18500,
+              "rarity": 0.0023784,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 11,
+              "out_of": 18500,
+              "rarity": 0.0005946,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 11,
+              "out_of": 18500,
+              "rarity": 0.0005946,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "apparition": {
@@ -13131,55 +13705,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of.",
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 25,
-          "rarity": 0.04,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -13193,6 +13718,66 @@
           "notes": [
             "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
             "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of.",
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 75,
+              "rarity": 0.0133333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/25. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -19142,6 +19727,293 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 91,
+            "out_of": 100
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 13650,
+              "out_of": 111000,
+              "rarity": 0.122973,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 13650,
+              "out_of": 111000,
+              "rarity": 0.122973,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 18200,
+              "out_of": 111000,
+              "rarity": 0.163964,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4550,
+              "out_of": 111000,
+              "rarity": 0.040991,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4550,
+              "out_of": 111000,
+              "rarity": 0.040991,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 364,
+              "out_of": 111000,
+              "rarity": 0.0032793,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 364,
+              "out_of": 111000,
+              "rarity": 0.0032793,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 91,
+              "out_of": 111000,
+              "rarity": 0.0008198,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 91,
+              "out_of": 111000,
+              "rarity": 0.0008198,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "black_demon_drop_table172": {
@@ -19950,6 +20822,661 @@
         }
       ],
       "brimstone_key_roll": true
+    },
+    "black_dragon_drop_table_wilderness": {
+      "table_id": "black_dragon_drop_table_wilderness",
+      "label": "Wilderness Slayer Cave",
+      "table_name": "Black dragon Wilderness Slayer Cave",
+      "wiki_page": "Black dragon",
+      "main_max_roll": 134,
+      "entries": [
+        {
+          "item_id": 536,
+          "name": "Dragon bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1747,
+          "name": "Black dragonhide",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1123,
+          "name": "Adamant platebody",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 134,
+          "rarity": 0.1492537,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 868,
+          "name": "Rune knife",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 7,
+          "out_of": 134,
+          "rarity": 0.0522388,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 868,
+          "name": "Rune knife",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 6,
+          "out_of": 134,
+          "rarity": 0.0447761,
+          "section": "Weapons and armour",
+          "notes": [
+            "10 rune knives are only dropped if Monkey Madness II has not been completed.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_monkeymadness2, mode=RequiresNotCompleted)"
+          ]
+        },
+        {
+          "item_id": 1317,
+          "name": "Adamant 2h sword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 134,
+          "rarity": 0.0298507,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1371,
+          "name": "Adamant battleaxe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1359,
+          "name": "Rune axe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 868,
+          "name": "Rune knife",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1147,
+          "name": "Rune med helm",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 134,
+          "rarity": 0.0074627,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1201,
+          "name": "Rune kiteshield",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 134,
+          "rarity": 0.0074627,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1303,
+          "name": "Rune longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 134,
+          "rarity": 0.0074627,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 8,
+          "out_of": 134,
+          "rarity": 0.0597015,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 563,
+          "name": "Law rune",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 5,
+          "out_of": 134,
+          "rarity": 0.0373134,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            10,
+            10
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 1,
+          "out_of": 134,
+          "rarity": 0.0074627,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            500,
+            999
+          ],
+          "weight": 40,
+          "out_of": 134,
+          "rarity": 0.2985075,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1000,
+            1999
+          ],
+          "weight": 10,
+          "out_of": 134,
+          "rarity": 0.0746269,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            690,
+            690
+          ],
+          "weight": 1,
+          "out_of": 134,
+          "rarity": 0.0074627,
+          "section": "Coins"
+        },
+        {
+          "item_id": 19582,
+          "name": "Dragon javelin tips",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 6,
+          "out_of": 134,
+          "rarity": 0.0447761,
+          "section": "Other",
+          "notes": [
+            "Only dropped after completion of Monkey Madness II. If players have not completed the quest, they will receive 10 rune knives instead.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_monkeymadness2, mode=RequiresCompleted)"
+          ]
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 7946,
+          "name": "Monkfish",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 3,
+          "out_of": 134,
+          "rarity": 0.0223881,
+          "section": "Other"
+        },
+        {
+          "shared_table": "rareDrop",
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Rare drop table"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Gem drop table"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 13511,
+          "name": "Ensouled dragon head",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 35,
+          "rarity": 0.0285714,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 11286,
+          "name": "Draconic visage",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
+            "The hard clue scroll rarity changes to 1/64 if a Ring of wealth (i) is worn.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        },
+        {
+          "item_id": 12113,
+          "name": "Clue scroll (elite)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 500,
+          "rarity": 0.002,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The elite clue scroll drop rate increases to 1/475 after unlocking the elite Combat Achievements rewards tier.",
+            "The elite clue scroll rarity changes to 1/250 if a Ring of wealth (i) is worn.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 91,
+            "out_of": 100
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 13650,
+              "out_of": 111000,
+              "rarity": 0.122973,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 13650,
+              "out_of": 111000,
+              "rarity": 0.122973,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 9100,
+              "out_of": 111000,
+              "rarity": 0.081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 18200,
+              "out_of": 111000,
+              "rarity": 0.163964,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4550,
+              "out_of": 111000,
+              "rarity": 0.040991,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 4550,
+              "out_of": 111000,
+              "rarity": 0.040991,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 910,
+              "out_of": 111000,
+              "rarity": 0.0081982,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 364,
+              "out_of": 111000,
+              "rarity": 0.0032793,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 364,
+              "out_of": 111000,
+              "rarity": 0.0032793,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 91,
+              "out_of": 111000,
+              "rarity": 0.0008198,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 91,
+              "out_of": 111000,
+              "rarity": 0.0008198,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
+      ]
     },
     "black_guard_berserker": {
       "table_id": "black_guard_berserker",
@@ -68878,6 +70405,293 @@
           "rarity": 0.3333333,
           "section": "Tertiary"
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 16,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1200,
+              "out_of": 13875,
+              "rarity": 0.0864865,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1200,
+              "out_of": 13875,
+              "rarity": 0.0864865,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1600,
+              "out_of": 13875,
+              "rarity": 0.1153153,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 400,
+              "out_of": 13875,
+              "rarity": 0.0288288,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 400,
+              "out_of": 13875,
+              "rarity": 0.0288288,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 32,
+              "out_of": 13875,
+              "rarity": 0.0023063,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 32,
+              "out_of": 13875,
+              "rarity": 0.0023063,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 8,
+              "out_of": 13875,
+              "rarity": 0.0005766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 8,
+              "out_of": 13875,
+              "rarity": 0.0005766,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "dwarf": {
@@ -89730,6 +91544,293 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 17,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2550,
+              "out_of": 27750,
+              "rarity": 0.0918919,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2550,
+              "out_of": 27750,
+              "rarity": 0.0918919,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1700,
+              "out_of": 27750,
+              "rarity": 0.0612613,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 27750,
+              "rarity": 0.0612613,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 27750,
+              "rarity": 0.0612613,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 27750,
+              "rarity": 0.0612613,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3400,
+              "out_of": 27750,
+              "rarity": 0.1225225,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 850,
+              "out_of": 27750,
+              "rarity": 0.0306306,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 850,
+              "out_of": 27750,
+              "rarity": 0.0306306,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 27750,
+              "rarity": 0.0061261,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 68,
+              "out_of": 27750,
+              "rarity": 0.0024505,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 68,
+              "out_of": 27750,
+              "rarity": 0.0024505,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 17,
+              "out_of": 27750,
+              "rarity": 0.0006126,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 17,
+              "out_of": 27750,
+              "rarity": 0.0006126,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "greater_demon_drop_table92": {
@@ -90710,6 +92811,293 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 23,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 3450,
+              "out_of": 27750,
+              "rarity": 0.1243243,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 3450,
+              "out_of": 27750,
+              "rarity": 0.1243243,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2300,
+              "out_of": 27750,
+              "rarity": 0.0828829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 2300,
+              "out_of": 27750,
+              "rarity": 0.0828829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 2300,
+              "out_of": 27750,
+              "rarity": 0.0828829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 2300,
+              "out_of": 27750,
+              "rarity": 0.0828829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 4600,
+              "out_of": 27750,
+              "rarity": 0.1657658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1150,
+              "out_of": 27750,
+              "rarity": 0.0414414,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1150,
+              "out_of": 27750,
+              "rarity": 0.0414414,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 230,
+              "out_of": 27750,
+              "rarity": 0.0082883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 92,
+              "out_of": 27750,
+              "rarity": 0.0033153,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 92,
+              "out_of": 27750,
+              "rarity": 0.0033153,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 23,
+              "out_of": 27750,
+              "rarity": 0.0008288,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 23,
+              "out_of": 27750,
+              "rarity": 0.0008288,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "greater_skeleton_hellhound_calvarion": {
@@ -91140,6 +93528,293 @@
             "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "The hard clue scroll rarity changes to 1/64 if a ring of wealth (i) is worn.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 31,
+            "out_of": 50
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 4650,
+              "out_of": 55500,
+              "rarity": 0.0837838,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 4650,
+              "out_of": 55500,
+              "rarity": 0.0837838,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 3100,
+              "out_of": 55500,
+              "rarity": 0.0558559,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3100,
+              "out_of": 55500,
+              "rarity": 0.0558559,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3100,
+              "out_of": 55500,
+              "rarity": 0.0558559,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3100,
+              "out_of": 55500,
+              "rarity": 0.0558559,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 6200,
+              "out_of": 55500,
+              "rarity": 0.1117117,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1550,
+              "out_of": 55500,
+              "rarity": 0.0279279,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1550,
+              "out_of": 55500,
+              "rarity": 0.0279279,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 310,
+              "out_of": 55500,
+              "rarity": 0.0055856,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 124,
+              "out_of": 55500,
+              "rarity": 0.0022342,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 124,
+              "out_of": 55500,
+              "rarity": 0.0022342,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 31,
+              "out_of": 55500,
+              "rarity": 0.0005586,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 31,
+              "out_of": 55500,
+              "rarity": 0.0005586,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
           ]
         }
       ]
@@ -98977,6 +101652,293 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 17,
+            "out_of": 20
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2550,
+              "out_of": 22200,
+              "rarity": 0.1148649,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2550,
+              "out_of": 22200,
+              "rarity": 0.1148649,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1700,
+              "out_of": 22200,
+              "rarity": 0.0765766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 22200,
+              "rarity": 0.0765766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 22200,
+              "rarity": 0.0765766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1700,
+              "out_of": 22200,
+              "rarity": 0.0765766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3400,
+              "out_of": 22200,
+              "rarity": 0.1531532,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 850,
+              "out_of": 22200,
+              "rarity": 0.0382883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 850,
+              "out_of": 22200,
+              "rarity": 0.0382883,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 170,
+              "out_of": 22200,
+              "rarity": 0.0076577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 68,
+              "out_of": 22200,
+              "rarity": 0.0030631,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 68,
+              "out_of": 22200,
+              "rarity": 0.0030631,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 17,
+              "out_of": 22200,
+              "rarity": 0.0007658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 17,
+              "out_of": 22200,
+              "rarity": 0.0007658,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
+          ]
+        }
       ]
     },
     "hengel": {
@@ -102254,6 +105216,621 @@
           "clue_scroll_box": true,
           "notes": [
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "ice_giant_drop_table_wilderness": {
+      "table_id": "ice_giant_drop_table_wilderness",
+      "label": "Wilderness Slayer Cave",
+      "table_name": "Ice giant Wilderness Slayer Cave",
+      "wiki_page": "Ice giant",
+      "main_max_roll": 62,
+      "entries": [
+        {
+          "item_id": 532,
+          "name": "Big bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
+        },
+        {
+          "item_id": 1355,
+          "name": "Mithril axe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 62,
+          "rarity": 0.0645161,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1287,
+          "name": "Adamant shortsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 62,
+          "rarity": 0.0645161,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1071,
+          "name": "Mithril platelegs",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1211,
+          "name": "Adamant dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1430,
+          "name": "Adamant mace",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1183,
+          "name": "Adamant sq shield",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1199,
+          "name": "Adamant kiteshield",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 1213,
+          "name": "Rune dagger",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Weapons and armour"
+        },
+        {
+          "item_id": 890,
+          "name": "Adamant arrow",
+          "quantity": [
+            5,
+            14
+          ],
+          "weight": 6,
+          "out_of": 62,
+          "rarity": 0.0967742,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            6,
+            6
+          ],
+          "weight": 4,
+          "out_of": 62,
+          "rarity": 0.0645161,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 3,
+          "out_of": 62,
+          "rarity": 0.0483871,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 563,
+          "name": "Law rune",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 2,
+          "out_of": 62,
+          "rarity": 0.0322581,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            5,
+            5
+          ],
+          "weight": 2,
+          "out_of": 62,
+          "rarity": 0.0322581,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 564,
+          "name": "Cosmic rune",
+          "quantity": [
+            4,
+            4
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            100,
+            100
+          ],
+          "weight": 6,
+          "out_of": 62,
+          "rarity": 0.0967742,
+          "section": "Coins"
+        },
+        {
+          "item_id": 1993,
+          "name": "Jug of wine",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 62,
+          "rarity": 0.0483871,
+          "section": "Other"
+        },
+        {
+          "item_id": 447,
+          "name": "Mithril ore",
+          "quantity": [
+            3,
+            3
+          ],
+          "weight": 1,
+          "out_of": 62,
+          "rarity": 0.016129,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "shared_table": "gem",
+          "weight": 4,
+          "out_of": 62,
+          "rarity": 0.0645161,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "uncommonSeed",
+          "weight": 13,
+          "out_of": 62,
+          "rarity": 0.2096774,
+          "section": "Seeds"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 11941,
+          "name": "Looting bag",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 3,
+          "rarity": 0.3333333,
+          "section": "Tertiary",
+          "notes": [
+            "Only dropped in the Wilderness (looting bag)"
+          ]
+        },
+        {
+          "item_id": 13475,
+          "name": "Ensouled giant head",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 21,
+          "rarity": 0.047619,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10976,
+          "name": "Long bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 400,
+          "rarity": 0.0025,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 6800,
+          "name": "Giant champion scroll",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 10977,
+          "name": "Curved bone",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5013,
+          "rarity": 0.0001995,
+          "section": "Tertiary"
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 73,
+            "out_of": 100
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 10950,
+              "out_of": 111000,
+              "rarity": 0.0986486,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 10950,
+              "out_of": 111000,
+              "rarity": 0.0986486,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 7300,
+              "out_of": 111000,
+              "rarity": 0.0657658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 7300,
+              "out_of": 111000,
+              "rarity": 0.0657658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 7300,
+              "out_of": 111000,
+              "rarity": 0.0657658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 7300,
+              "out_of": 111000,
+              "rarity": 0.0657658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 14600,
+              "out_of": 111000,
+              "rarity": 0.1315315,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3650,
+              "out_of": 111000,
+              "rarity": 0.0328829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 3650,
+              "out_of": 111000,
+              "rarity": 0.0328829,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 730,
+              "out_of": 111000,
+              "rarity": 0.0065766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 292,
+              "out_of": 111000,
+              "rarity": 0.0026306,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 292,
+              "out_of": 111000,
+              "rarity": 0.0026306,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 73,
+              "out_of": 111000,
+              "rarity": 0.0006577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 73,
+              "out_of": 111000,
+              "rarity": 0.0006577,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
           ]
         }
       ]
@@ -109261,6 +112838,293 @@
             "The hard clue scroll drop rate increases to 1/60 after unlocking the hard Combat Achievements rewards tier.",
             "The hard clue scroll rarity changes to 1/32 if a ring of wealth (i) is worn.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 19,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2850,
+              "out_of": 27750,
+              "rarity": 0.1027027,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 2850,
+              "out_of": 27750,
+              "rarity": 0.1027027,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1900,
+              "out_of": 27750,
+              "rarity": 0.0684685,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1900,
+              "out_of": 27750,
+              "rarity": 0.0684685,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1900,
+              "out_of": 27750,
+              "rarity": 0.0684685,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1900,
+              "out_of": 27750,
+              "rarity": 0.0684685,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 3800,
+              "out_of": 27750,
+              "rarity": 0.1369369,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 950,
+              "out_of": 27750,
+              "rarity": 0.0342342,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 950,
+              "out_of": 27750,
+              "rarity": 0.0342342,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 190,
+              "out_of": 27750,
+              "rarity": 0.0068468,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 76,
+              "out_of": 27750,
+              "rarity": 0.0027387,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 76,
+              "out_of": 27750,
+              "rarity": 0.0027387,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 19,
+              "out_of": 27750,
+              "rarity": 0.0006847,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 19,
+              "out_of": 27750,
+              "rarity": 0.0006847,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
           ]
         }
       ]
@@ -118631,6 +122495,293 @@
           "section": "Tertiary",
           "notes": [
             "Only dropped if access to Champions' Guild is available, and the Lesser Demon Champion hasn't been previously killed in the Champions' Challenge."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 16,
+            "out_of": 25
+          },
+          "entries": [
+            {
+              "item_id": 24592,
+              "name": "Blighted anglerfish",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1200,
+              "out_of": 13875,
+              "rarity": 0.0864865,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24589,
+              "name": "Blighted manta ray",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 1200,
+              "out_of": 13875,
+              "rarity": 0.0864865,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24595,
+              "name": "Blighted karambwan",
+              "quantity": [
+                1,
+                2
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24615,
+              "name": "Blighted teleport spell sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24607,
+              "name": "Blighted ancient ice sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24621,
+              "name": "Blighted vengeance sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 800,
+              "out_of": 13875,
+              "rarity": 0.0576577,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24613,
+              "name": "Blighted entangle sack",
+              "quantity": [
+                1,
+                10
+              ],
+              "weight": 1600,
+              "out_of": 13875,
+              "rarity": 0.1153153,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24598,
+              "name": "Blighted super restore(4)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 400,
+              "out_of": 13875,
+              "rarity": 0.0288288,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 21802,
+              "name": "Revenant cave teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 400,
+              "out_of": 13875,
+              "rarity": 0.0288288,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12777,
+              "name": "Dareeyak teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24251,
+              "name": "Wilderness crabs teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12776,
+              "name": "Carrallanger teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12781,
+              "name": "Paddewwa teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12775,
+              "name": "Annakarl teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12780,
+              "name": "Lassar teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12779,
+              "name": "Kharyrll teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12782,
+              "name": "Senntisten teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12778,
+              "name": "Ghorrock teleport (tablet)",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24336,
+              "name": "Target teleport",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 80,
+              "out_of": 13875,
+              "rarity": 0.0057658,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12786,
+              "name": "Magic shortbow scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 32,
+              "out_of": 13875,
+              "rarity": 0.0023063,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 12783,
+              "name": "Ring of wealth scroll",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 32,
+              "out_of": 13875,
+              "rarity": 0.0023063,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24187,
+              "name": "Trouver parchment",
+              "quantity": [
+                2,
+                2
+              ],
+              "weight": 8,
+              "out_of": 13875,
+              "rarity": 0.0005766,
+              "section": "Wilderness Slayer Cave tertiary"
+            },
+            {
+              "item_id": 24585,
+              "name": "Looting bag note",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 8,
+              "out_of": 13875,
+              "rarity": 0.0005766,
+              "section": "Wilderness Slayer Cave tertiary"
+            }
           ]
         }
       ]
@@ -146044,55 +150195,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of.",
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 10,
-          "rarity": 0.1,
-          "section": "Tertiary",
-          "notes": [
-            "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
-            "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 13511,
           "name": "Ensouled dragon head",
           "quantity": [
@@ -146134,6 +150236,66 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 10
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of.",
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon. The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 30,
+              "rarity": 0.0333333,
+              "section": "Tertiary",
+              "notes": [
+                "Tattered pages and grubby keys are only dropped by those found in the Forthos Dungeon.",
+                "The drop rate to receive any tattered page is 1/10. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -165907,51 +170069,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23517,
           "name": "Giant egg sac(full)",
           "quantity": [
@@ -166043,6 +170160,62 @@
           "notes": [
             "The elite clue scroll drop rate increases to 1/57 after unlocking the elite Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 5
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 15,
+              "rarity": 0.0666667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/5. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ],
@@ -186263,6 +190436,427 @@
         }
       ]
     },
+    "spiritual_mage_drop_table_zaros": {
+      "table_id": "spiritual_mage_drop_table_zaros",
+      "label": "Zaros",
+      "table_name": "Spiritual mage Zaros",
+      "wiki_page": "Spiritual mage",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 556,
+          "name": "Air rune",
+          "quantity": [
+            250,
+            250
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Runes"
+        },
+        {
+          "item_id": 9075,
+          "name": "Astral rune",
+          "quantity": [
+            38,
+            98
+          ],
+          "weight": 15,
+          "out_of": 128,
+          "rarity": 0.1171875,
+          "section": "Runes"
+        },
+        {
+          "item_id": 565,
+          "name": "Blood rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes"
+        },
+        {
+          "item_id": 4699,
+          "name": "Lava rune",
+          "quantity": [
+            30,
+            60
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Runes"
+        },
+        {
+          "item_id": 560,
+          "name": "Death rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Runes"
+        },
+        {
+          "item_id": 4698,
+          "name": "Mud rune",
+          "quantity": [
+            40,
+            70
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Runes"
+        },
+        {
+          "item_id": 4697,
+          "name": "Smoke rune",
+          "quantity": [
+            100,
+            150
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes"
+        },
+        {
+          "item_id": 566,
+          "name": "Soul rune",
+          "quantity": [
+            25,
+            25
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes"
+        },
+        {
+          "item_id": 211,
+          "name": "Grimy avantoe",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 207,
+          "name": "Grimy ranarr weed",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 3051,
+          "name": "Grimy snapdragon",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 219,
+          "name": "Grimy torstol",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 6,
+          "out_of": 128,
+          "rarity": 0.046875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            6900,
+            6942
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 163,
+          "name": "Super defence(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Potions"
+        },
+        {
+          "item_id": 3026,
+          "name": "Super restore(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Potions"
+        },
+        {
+          "item_id": 26344,
+          "name": "Ancient brew(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 11,
+          "out_of": 128,
+          "rarity": 0.0859375,
+          "section": "Potions"
+        },
+        {
+          "item_id": 26342,
+          "name": "Ancient brew(3)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Potions"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 26390,
+          "name": "Blood essence",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            5,
+            9
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            46,
+            46
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "shared_table": "gem",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
+        },
+        {
+          "item_id": 26225,
+          "name": "Ancient ceremonial mask",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26221,
+          "name": "Ancient ceremonial top",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26223,
+          "name": "Ancient ceremonial legs",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26227,
+          "name": "Ancient ceremonial gloves",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26229,
+          "name": "Ancient ceremonial boots",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 19835,
+          "name": "Clue scroll (master)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Master clue scrolls and reward caskets are only dropped when completing a master clue scroll asking you to kill a spiritual mage."
+          ]
+        },
+        {
+          "item_id": 19836,
+          "name": "Reward casket (master)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Master clue scrolls and reward caskets are only dropped when completing a master clue scroll asking you to kill a spiritual mage."
+          ]
+        },
+        {
+          "item_id": 11840,
+          "name": "Dragon boots",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary"
+        },
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 96,
+          "rarity": 0.0104167,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/91 after unlocking the hard Combat Achievements rewards tier.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
     "spiritual_ranger": {
       "table_id": "spiritual_ranger",
       "label": "Drops",
@@ -186547,6 +191141,357 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "The hard clue scroll drop rate increases to 1/64 if a ring of wealth (i) is worn and fought in the Wilderness.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "spiritual_ranger_drop_table_zaros": {
+      "table_id": "spiritual_ranger_drop_table_zaros",
+      "label": "Zaros",
+      "table_name": "Spiritual ranger Zaros",
+      "wiki_page": "Spiritual ranger",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 9143,
+          "name": "Adamant bolts",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 128,
+          "rarity": 0.0234375,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            12,
+            12
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 892,
+          "name": "Rune arrow",
+          "quantity": [
+            50,
+            50
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Runes and ammunition"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            500,
+            500
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 6,
+          "out_of": 128,
+          "rarity": 0.046875,
+          "section": "Coins"
+        },
+        {
+          "item_id": 141,
+          "name": "Prayer potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 128,
+          "rarity": 0.0703125,
+          "section": "Potions"
+        },
+        {
+          "item_id": 171,
+          "name": "Ranging potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 11,
+          "out_of": 128,
+          "rarity": 0.0859375,
+          "section": "Potions"
+        },
+        {
+          "item_id": 167,
+          "name": "Super defence(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 128,
+          "rarity": 0.015625,
+          "section": "Potions"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 243,
+          "name": "Blue dragon scale",
+          "quantity": [
+            2,
+            2
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 1135,
+          "name": "Green d'hide body",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 7,
+          "out_of": 128,
+          "rarity": 0.0546875,
+          "section": "Other"
+        },
+        {
+          "item_id": 1299,
+          "name": "Mithril longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 15,
+          "out_of": 128,
+          "rarity": 0.1171875,
+          "section": "Other"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            2,
+            7
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            23,
+            23
+          ],
+          "weight": 8,
+          "out_of": 128,
+          "rarity": 0.0625,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 1617,
+          "name": "Uncut diamond",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 128,
+          "rarity": 0.03125,
+          "section": "Other"
+        },
+        {
+          "item_id": 385,
+          "name": "Shark",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Other"
+        },
+        {
+          "shared_table": "gem",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "usefulHerb",
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 26225,
+          "name": "Ancient ceremonial mask",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26221,
+          "name": "Ancient ceremonial top",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26223,
+          "name": "Ancient ceremonial legs",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26227,
+          "name": "Ancient ceremonial gloves",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26229,
+          "name": "Ancient ceremonial boots",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
@@ -186838,6 +191783,356 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "The hard clue scroll drop rate increases to 1/64 if a ring of wealth (i) is worn and fought in the Wilderness.",
+            "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ]
+    },
+    "spiritual_warrior_drop_table_zaros": {
+      "table_id": "spiritual_warrior_drop_table_zaros",
+      "label": "Zaros",
+      "table_name": "Spiritual warrior Zaros",
+      "wiki_page": "Spiritual warrior",
+      "main_max_roll": 130,
+      "entries": [
+        {
+          "item_id": 556,
+          "name": "Air rune",
+          "quantity": [
+            150,
+            150
+          ],
+          "weight": 2,
+          "out_of": 130,
+          "rarity": 0.0153846,
+          "section": "Runes"
+        },
+        {
+          "item_id": 562,
+          "name": "Chaos rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 3,
+          "out_of": 130,
+          "rarity": 0.0230769,
+          "section": "Runes"
+        },
+        {
+          "item_id": 558,
+          "name": "Mind rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 7,
+          "out_of": 130,
+          "rarity": 0.0538462,
+          "section": "Runes"
+        },
+        {
+          "item_id": 4698,
+          "name": "Mud rune",
+          "quantity": [
+            15,
+            15
+          ],
+          "weight": 7,
+          "out_of": 130,
+          "rarity": 0.0538462,
+          "section": "Runes"
+        },
+        {
+          "item_id": 561,
+          "name": "Nature rune",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 4,
+          "out_of": 130,
+          "rarity": 0.0307692,
+          "section": "Runes"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 130,
+          "rarity": 0.0153846,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            400,
+            499
+          ],
+          "weight": 9,
+          "out_of": 130,
+          "rarity": 0.0692308,
+          "section": "Coins"
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            1300,
+            1337
+          ],
+          "weight": 6,
+          "out_of": 130,
+          "rarity": 0.0461538,
+          "section": "Coins"
+        },
+        {
+          "item_id": 141,
+          "name": "Prayer potion(2)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 9,
+          "out_of": 130,
+          "rarity": 0.0692308,
+          "section": "Potions"
+        },
+        {
+          "item_id": 149,
+          "name": "Super attack(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 11,
+          "out_of": 130,
+          "rarity": 0.0846154,
+          "section": "Potions"
+        },
+        {
+          "item_id": 167,
+          "name": "Super defence(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 130,
+          "rarity": 0.0153846,
+          "section": "Potions"
+        },
+        {
+          "item_id": 161,
+          "name": "Super strength(1)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 2,
+          "out_of": 130,
+          "rarity": 0.0153846,
+          "section": "Potions"
+        },
+        {
+          "item_id": 1111,
+          "name": "Adamant chainbody",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 7,
+          "out_of": 130,
+          "rarity": 0.0538462,
+          "section": "Other"
+        },
+        {
+          "item_id": 2361,
+          "name": "Adamantite bar",
+          "quantity": [
+            1,
+            4
+          ],
+          "weight": 8,
+          "out_of": 130,
+          "rarity": 0.0615385,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 453,
+          "name": "Coal",
+          "quantity": [
+            1,
+            10
+          ],
+          "weight": 8,
+          "out_of": 130,
+          "rarity": 0.0615385,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "item_id": 379,
+          "name": "Lobster",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 130,
+          "rarity": 0.0076923,
+          "section": "Other"
+        },
+        {
+          "item_id": 1299,
+          "name": "Mithril longsword",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 15,
+          "out_of": 130,
+          "rarity": 0.1153846,
+          "section": "Other"
+        },
+        {
+          "item_id": 26231,
+          "name": "Nihil shard",
+          "quantity": [
+            2,
+            5
+          ],
+          "weight": 1,
+          "out_of": 130,
+          "rarity": 0.0076923,
+          "section": "Other"
+        },
+        {
+          "item_id": 3138,
+          "name": "Potato cactus",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 7,
+          "out_of": 130,
+          "rarity": 0.0538462,
+          "section": "Other"
+        },
+        {
+          "item_id": 7936,
+          "name": "Pure essence",
+          "quantity": [
+            23,
+            23
+          ],
+          "weight": 8,
+          "out_of": 130,
+          "rarity": 0.0615385,
+          "section": "Other",
+          "noted": true
+        },
+        {
+          "shared_table": "gem",
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Gem drop table"
+        },
+        {
+          "shared_table": "usefulHerb",
+          "weight": 10,
+          "out_of": 128,
+          "rarity": 0.078125,
+          "section": "Herbs"
+        },
+        {
+          "item_id": 26225,
+          "name": "Ancient ceremonial mask",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26221,
+          "name": "Ancient ceremonial top",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26223,
+          "name": "Ancient ceremonial legs",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26227,
+          "name": "Ancient ceremonial gloves",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        },
+        {
+          "item_id": 26229,
+          "name": "Ancient ceremonial boots",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "weight": 1,
+          "out_of": 640,
+          "rarity": 0.0015625,
+          "section": "Ancient ceremonial robes"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 2722,
+          "name": "Clue scroll (hard)",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 128,
+          "rarity": 0.0078125,
+          "section": "Tertiary",
+          "clue_scroll_box": true,
+          "notes": [
+            "The hard clue scroll drop rate increases to 1/121 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
@@ -191991,51 +197286,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 30,
-          "rarity": 0.0333333,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -192062,6 +197312,62 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/190 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 30
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 90,
+              "rarity": 0.0111111,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/30. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ]
@@ -204354,51 +209660,6 @@
       ],
       "tertiary": [
         {
-          "item_id": 23510,
-          "name": "Tattered moon page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23512,
-          "name": "Tattered sun page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
-          "item_id": 23514,
-          "name": "Tattered temple page",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 1,
-          "out_of": 20,
-          "rarity": 0.05,
-          "section": "Tertiary",
-          "notes": [
-            "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
-          ]
-        },
-        {
           "item_id": 23499,
           "name": "Grubby key",
           "quantity": [
@@ -204437,6 +209698,62 @@
           "notes": [
             "The hard clue scroll drop rate increases to 1/95 after unlocking the hard Combat Achievements rewards tier.",
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
+          ]
+        }
+      ],
+      "tertiary_groups": [
+        {
+          "type": "exclusive",
+          "source_access": {
+            "weight": 1,
+            "out_of": 20
+          },
+          "entries": [
+            {
+              "item_id": 23510,
+              "name": "Tattered moon page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23512,
+              "name": "Tattered sun page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            },
+            {
+              "item_id": 23514,
+              "name": "Tattered temple page",
+              "quantity": [
+                1,
+                1
+              ],
+              "weight": 1,
+              "out_of": 60,
+              "rarity": 0.0166667,
+              "section": "Tertiary",
+              "notes": [
+                "The drop rate to receive any page is 1/20. When rolled, the player will receive the page they have the fewest of."
+              ]
+            }
           ]
         }
       ]
@@ -246464,7 +251781,7 @@
       "cache_name": "Black dragon",
       "wiki_page": "Black dragon",
       "tables": [
-        "black_dragon"
+        "black_dragon_drop_table_wilderness"
       ]
     },
     "7862": {
@@ -246473,7 +251790,7 @@
       "cache_name": "Black dragon",
       "wiki_page": "Black dragon",
       "tables": [
-        "black_dragon"
+        "black_dragon_drop_table_wilderness"
       ]
     },
     "7863": {
@@ -246482,7 +251799,7 @@
       "cache_name": "Black dragon",
       "wiki_page": "Black dragon",
       "tables": [
-        "black_dragon"
+        "black_dragon_drop_table_wilderness"
       ]
     },
     "7864": {
@@ -246617,7 +251934,7 @@
       "cache_name": "Ice giant",
       "wiki_page": "Ice giant",
       "tables": [
-        "ice_giant"
+        "ice_giant_drop_table_wilderness"
       ]
     },
     "7879": {
@@ -246626,7 +251943,7 @@
       "cache_name": "Ice giant",
       "wiki_page": "Ice giant",
       "tables": [
-        "ice_giant"
+        "ice_giant_drop_table_wilderness"
       ]
     },
     "7880": {
@@ -246635,7 +251952,7 @@
       "cache_name": "Ice giant",
       "wiki_page": "Ice giant",
       "tables": [
-        "ice_giant"
+        "ice_giant_drop_table_wilderness"
       ]
     },
     "7881": {
@@ -250259,7 +255576,7 @@
       "cache_name": "Spiritual Warrior",
       "wiki_page": "Spiritual warrior",
       "tables": [
-        "spiritual_warrior"
+        "spiritual_warrior_drop_table_zaros"
       ]
     },
     "11291": {
@@ -250268,7 +255585,7 @@
       "cache_name": "Spiritual Ranger",
       "wiki_page": "Spiritual ranger",
       "tables": [
-        "spiritual_ranger"
+        "spiritual_ranger_drop_table_zaros"
       ]
     },
     "11292": {
@@ -250277,7 +255594,7 @@
       "cache_name": "Spiritual Mage",
       "wiki_page": "Spiritual mage",
       "tables": [
-        "spiritual_mage"
+        "spiritual_mage_drop_table_zaros"
       ]
     },
     "11293": {

@@ -23,7 +23,7 @@ function player() {
     getPacketSender: () => ({ sendSoundEffect: (id, loops, delay) => sent.push([id, loops, delay]) }),
   };
 }
-const npc = (id, deathSound = -1) => ({ getCurrentDefinition: () => ({ getId: () => id, getDeathSound: () => deathSound }) });
+const npc = (id, deathSound = -1, hitSound = -1) => ({ getCurrentDefinition: () => ({ getId: () => id, getDeathSound: () => deathSound, getHitSound: () => hitSound }) });
 const withKind = (kind) => Object.entries(data).find(([, v]) => v[kind]?.length)[0];
 
 test('the data is well formed: [sound, delay] pairs of positive ids', () => {
@@ -43,6 +43,12 @@ test('a hit NPC plays its hit sound to the attacker as a private synth', () => {
   NpcCombatSounds.hit(npc(Number(id)), p);
   assert.equal(p.sent.length, 1);
   assert.ok(data[id].hit.some(([sound, delay]) => sound === p.sent[0][0] && delay === p.sent[0][2]));
+});
+
+test("a definition's own hit sound wins over the captured one", () => {
+  const p = player();
+  NpcCombatSounds.hit(npc(Number(withKind('hit')), -1, 29), p);
+  assert.deepEqual(p.sent, [[29, 0, 0]]);
 });
 
 test('an attacking NPC plays its attack sound to its target', () => {

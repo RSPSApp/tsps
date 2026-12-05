@@ -909,7 +909,27 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
   // Supplied stage/actors/equipment and the existing scoped accuracy control;
   // actual decoded Attack, launch, delayed native impact and animation consumer.
   // This is server behavior, not a rendered-size or retail-animation claim.
-  await t.test('decoded ice-arrow impact uses the resolved defence instead of the entrance teleport', async st => {
+  await t.test('the Fire Warrior casts his recorded Fire Blast', async st => {
+    const {p,npc}=actors(st);
+    st.after(()=>npc.getCombat().reset());
+    const method=core.CombatFactory.getMethod(npc);
+    assert.equal(method.type(),core.CombatType.MAGIC);
+    const shots=[], animations=[], graphics=[];
+    st.mock.method(core.Projectile.prototype,'sendProjectile',function() {
+      shots.push({id:this.projectileId,delay:this.delay,speed:this.speed,heights:[this.startHeight,this.endHeight]});
+    });
+    st.mock.method(npc,'performAnimation',animation=>{ animations.push(animation.getId()); });
+    st.mock.method(npc,'performGraphic',graphic=>{ graphics.push([graphic.getId(),graphic.getHeight()]); });
+    method.start(npc,p);
+    // rsprox capture 106174, ticks 1842-1870.
+    assert.deepEqual(shots,[{id:130,delay:51,speed:90,heights:[43,31]}]);
+    assert.deepEqual(animations,[9144]);
+    assert.deepEqual(graphics,[[129,92]]);
+    assert.equal(method.hits(npc,p)[0].getDelay(),3);
+    assert.equal(core.DamageFormulas.getMagicMaxhit(npc),8);
+    assert.equal(method.attackSpeed(npc),4);
+  });
+  await t.test('a decoded ice-arrow impact plays no animation on the Warrior', async st => {
     const {p,npc,channel}=actors(st);
     st.after(()=>p.getCombat().reset());
     const method=equip(p,I.YEW_SHORTBOW,I.ICE_ARROWS,1); forceAccuracy(st,p,npc);
@@ -917,9 +937,6 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.equal(core.CombatFactory.canAttackPermission(p,npc,false,method),C.CAN_ATTACK);
     assert.equal(core.World.getNpcs().get(npc.getIndex()),npc);
     assert.equal(npc.getCurrentDefinition(p).getActions()[1],'Attack','active-cache option 2 is the ordinary attack');
-    const entrance=core.CacheDefinitions.getSeqId('human_smokepuff_tele_appear');
-    const defence=core.CacheDefinitions.getSeqId('human_unarmedblock');
-    assert.equal(entrance,803); assert.ok(Number.isInteger(defence) && defence>=0 && defence!==entrance);
     const hp=npc.getHitpoints(), maxHit=core.DamageFormulas.sourceMaxHit(p,core.CombatType.RANGED);
     assert.ok(hp>maxHit && maxHit>0,'one real ranged hit cannot kill this cache actor');
     const stage=quest.getStage(p), points=p.getAttribute('quest.points') ?? 0;
@@ -960,15 +977,12 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.equal(impact.type,core.CombatType.RANGED); assert.equal(impact.ammo,I.ICE_ARROWS);
     assert.ok(impact.damage>0 && impact.hp>impact.queued+impact.damage,'actual impact meets the nonfatal block guard');
     assert.ok(npc.getHitpoints()>0 && npc.getHitpoints()<hp,'actual queued damage was applied without death');
-    assert.equal(impact.animations.length,1); assert.equal(impact.animations[0].accepted,true,'real Mobile accepted the impact animation');
-    const block=impact.animations[0].id;
+    assert.deepEqual(impact.animations,[],'rsprox capture 106174: he plays nothing when an arrow hits him');
     assert.equal(quest.getStage(p),stage); assert.equal(p.getAttribute('quest.points') ?? 0,points);
     assert.deepEqual(p.getInventory().getItems().map(item=>item && [item.getId(),item.getAmount()]),carried);
     assert.deepEqual(p.getBanks().map(bank=>bank && bank.getItems().map(item=>item && [item.getId(),item.getAmount()])),banks);
     console.log(JSON.stringify({event:'ikov-warrior-ranged-impact',id:npc.getId(),currentPointer:core.World.getNpcs().get(index)===npc,
-      decodedAttack:true,ranged:true,ammo:impact.ammo,positiveDamage:true,nonfatal:true,accepted:true,animation:block}));
-    assert.notEqual(block,entrance,'nonfatal ice-arrow impact must not replay the entrance teleport');
-    assert.equal(block,defence,'the impact uses the existing resolved human-rig defence');
+      decodedAttack:true,ranged:true,ammo:impact.ammo,positiveDamage:true,nonfatal:true}));
   });
 });
 

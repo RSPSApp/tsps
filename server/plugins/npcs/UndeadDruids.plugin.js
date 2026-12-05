@@ -66,7 +66,7 @@ function methodClass() {
       this.style = CombatType.MAGIC;
       npc.performAnimation(new Animation(magic.animation));
       const cast = new Graphic(magic.launchGraphic);
-      cast.height = GraphicHeight.SURGE_CAST;
+      cast.height = GraphicHeight.SPELL_CAST;
       npc.performGraphic(cast);
 
       const distance = CombatPosition.projectileDistance(npc, target);

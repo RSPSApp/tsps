@@ -43,7 +43,21 @@ function dealt({ player, hit }) {
   if (run && typeName(hit) !== "MELEE") run.nonMelee = true;
 }
 
+/** Jad's Magic or Ranged hit survived with no protection prayer on: Leagues IV's "Survive a hit from TzTok-Jad without prayer" (rsprox 83, tick 8892). */
+// The hit is only queued when it resolves: HP drops later, so count what is queued against it.
+const survives = (player) => player.getHitpoints() > Number(player.getCombat?.()?.getHitQueue?.()?.getQueuedDamage?.() ?? 0);
+
+function unprotectedHit(attacker, target, hit) {
+  if (!target?.isPlayer?.() || !attacker?.isNpc?.() || npcName(attacker) !== "TzTok-Jad") return;
+  const kind = typeName(hit);
+  if ((kind !== "MAGIC" && kind !== "RANGED") || !(hit.getTotalDamage() > 0) || !survives(target)) return;
+  const { PrayerHandler } = api.core;
+  if (Object.values(PROTECTION).some((name) => PrayerHandler.isActivated(target, PrayerHandler[name]))) return;
+  api.emitCustomEvent("fight-caves:jad-hit-unprotected", { player: target });
+}
+
 function hitResolved({ attacker, target, hit }) {
+  unprotectedHit(attacker, target, hit);
   const run = target?.isPlayer?.() ? runs.get(target) : null;
   if (!run || !attacker?.isNpc?.()) return;
   const name = npcName(attacker);
@@ -79,6 +93,8 @@ function finish(player, wonJad) {
   api.emitCustomEvent("combat-achievements:kill", { player, monster: "TzTok-Jad", announce: (total) => announceKill(player, total) });
   if (!run) return;
   const seconds = (tick() - run.startTick) * 0.6;
+  // Leagues' timed runs ("Complete the TzHaar Fight Cave in 35:00 or less"): a won run's length.
+  api.emitCustomEvent("fight-caves:completed", { player, seconds });
   for (const [task, limit] of SPEED) if (seconds < limit) complete(task);
   if (!run.nonMelee) complete("Facing Jad Head-on");
   if (!run.prayerLost) complete("No Time for a Drink");

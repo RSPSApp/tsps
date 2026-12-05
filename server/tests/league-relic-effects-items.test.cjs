@@ -395,7 +395,18 @@ test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer a
   relic.setNeedsPlacement(false); // placed, as a tick after the move
   relic.getSkillManager().setCurrentLevel(Skill.PRAYER, 1, false);
   relic.setSpecialPercentage(0);
+  const rub = "You rub the Crystal of echoes and it brings you back to a place you remember.";
+  const checkReqs = core.TeleportHandler.checkReqs;
+  core.TeleportHandler.checkReqs = () => false;
+  const before = teleports.length;
+  try {
+    click("Crystal of Echoes", "Teleport-back", relic);
+  } finally {
+    core.TeleportHandler.checkReqs = checkReqs;
+  }
+  assert.deepEqual([teleports.length, relic.messages.includes(rub)], [before, false], "a refused teleport says nothing of bringing you back");
   click("Crystal of Echoes", "Teleport-back", relic);
+  assert.ok(relic.messages.includes(rub), "said with the move");
   assert.deepEqual(at(teleports.at(-1)), [3222, 3218, 0]);
   assert.equal(relic.getSkillManager().getCurrentLevel(Skill.PRAYER), 30);
   assert.equal(relic.getHitpoints(), 10, "the Hitpoints kept");

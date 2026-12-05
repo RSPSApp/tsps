@@ -124,7 +124,7 @@ function combatClass(api) {
       const target = hit.getTarget();
       if (!target) return;
       target.performGraphic(new Graphic(SPOTANIM.breathImpact));
-      if (hit.wyvernFreeze && target.isPlayer()) CombatFactory.freezeTicks(target.getAsPlayer(), FREEZE_TICKS);
+      if (hit.wyvernFreeze && target.isPlayer()) CombatFactory.freezeTicks(target.getAsPlayer(), FREEZE_TICKS, undefined, null, "icy-breath");
     }
 
     // Choosing in start() leaves nothing to carry from one attack to the next.

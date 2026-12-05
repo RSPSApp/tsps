@@ -8,7 +8,8 @@
  *
  * Infobox Item documents respawn in ticks. For rows with no tile override, apply the item's
  * explicit infobox value as the spawn's timer. This is an import policy, not automatic
- * inheritance supplied by the Wiki map template; untyped overrides never become guessed ticks.
+ * inheritance supplied by the Wiki map template; untyped overrides never become guessed ticks:
+ * a row carrying one stays held unless captures show the spawn, and then takes the infobox value.
  * Members rows use the existing row-membership loader gate.
  */
 import fs from "node:fs";
@@ -47,15 +48,10 @@ const OWNED_EXACT = new Map([
   ["532:1475:9498:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["532:1477:9499:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["532:1478:9497:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
-  ...[[3110,2430],[3118,2419],[3119,2443],[3102,2415],[3115,2407],[3131,2398]]
-    .map(([x,y]) => [String(31393)+":"+x+":"+y+":0", "TroubledTortugans.Quest.js stage-owned materials"]),
-  ...[[3161,2389],[3168,2388],[3179,2384],[3190,2379],[3191,2383],[3197,2376]]
-    .map(([x,y]) => [String(31395)+":"+x+":"+y+":0", "TroubledTortugans.Quest.js stage-owned materials"]),
-  ["401:2962:2600:0", "TroubledTortugans.Quest.js stage-owned seaweed"],
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
-  ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js per-player rod spawn"],
+  ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
   ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
   ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
   ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],
@@ -70,6 +66,34 @@ const OWNED_EXACT = new Map([
 // rsprox (https://rsprox.net/database) has an obj_add on both tiles in the same recordings.
 const SEPARATE_FROM_NEARBY_LEGACY = new Map([
   ["1511:2959:3205:0", "Rimmington logs: 2958,3205 and 2959,3205 both added in 37 recordings"],
+]);
+// Rows whose only problem is a tile `respawn:` value with no unit. rsprox (https://rsprox.net/database)
+// shows each of these spawns on its exact tile with the row's quantity, so it is imported with the
+// infobox timer like every other spawn. The only respawns timed (3194,3495, twice) took 95 ticks,
+// which fits the 100-tick infobox value scaled for population, not the row's 45.
+const CAPTURE_CONFIRMED_UNTYPED = new Set([
+  // Body runes
+  ...[[3021,3637,0],[3091,3865,0],[3194,3495,0],[3223,3583,0],[3229,3566,0],[3232,3574,0],[3290,3191,1]]
+    .map(([x,y,z]) => "559:"+x+":"+y+":"+z),
+  // Chaos runes
+  ...[[3021,3640],[3137,3833],[3139,3814],[3144,3826],[3145,3814],[3149,3823],[3151,3831]]
+    .map(([x,y]) => "562:"+x+":"+y+":0"),
+  // Cosmic runes
+  "564:2947:3898:0",
+]);
+// Rows whose tile holds a different legacy item: rsprox shows the Wiki's item there and never the
+// legacy one. Keyed by the row, valued by the legacy item id it replaces.
+// Coins at 3368,3238 stay held: the Wiki lists a bronze axe on that tile too, and only Leagues
+// captures show the coins.
+const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
+  // Lit candle, listed as the unlit candle
+  ...[[1500,3431,0],[2547,3114,0],[2598,3211,0],[3208,3395,1],[3644,3360,0],[3698,3339,1],[3715,3302,0],[3750,3339,1]]
+    .map(([x,y,z]) => ["33:"+x+":"+y+":"+z, 36]),
+  // Slice of cake, listed as the whole cake
+  ["1895:2691:3203:0", 1891],
+  ["1895:2691:3218:0", 1891],
+  // Half a redberry pie, listed as the whole pie
+  ["2333:3042:3952:0", 2325],
 ]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
@@ -124,6 +148,8 @@ function reconcilePickupReplacements(rows, existing) {
 function conflictingCaseAliases(rows) {
   const byTitle = new Map(), conflicts = new Set();
   for (const row of rows) {
+    // An empty coordinate names no tile. Compared as "any tile", it held every other row of the item.
+    if (row.coordinate_raw === "") continue;
     const title = row.page.toLowerCase();
     byTitle.set(title, [...(byTitle.get(title) ?? []), row]);
   }
@@ -169,6 +195,8 @@ export function importSpawns(source, existing) {
   for (const row of source.rows) {
     const entry = { source: row, status: null, reasons: [...row.unresolved_reasons] };
     const owner = ownerOf(row);
+    const confirmedUntyped = CAPTURE_CONFIRMED_UNTYPED.has(rowKey(row))
+      && row.unresolved_reasons.length === 1 && row.unresolved_reasons[0] === "untyped-tile-respawn";
     if (aliasConflicts.has(row)) {
       entry.status = "conflicting-source-alias-state";
       entry.reasons = [...new Set([...entry.reasons, "conflicting-source-alias-state"])];
@@ -180,14 +208,14 @@ export function importSpawns(source, existing) {
     } else if (owner) {
       entry.status = "area-owned-or-instance-integration";
       entry.owner = owner;
-    } else if (entry.reasons.length) {
+    } else if (entry.reasons.length && !confirmedUntyped) {
       entry.status = "unresolved-source";
     } else if (typeof row.members !== "boolean") {
       entry.status = "unresolved-source";
       entry.reasons.push("unknown-world-membership");
     } else if (![row.id,row.x,row.y,row.plane,row.quantity,row.infobox_respawn_ticks].every(Number.isInteger)
       || row.id < 0 || row.plane < 0 || row.plane > 3 || row.quantity <= 0
-      || row.infobox_respawn_ticks <= 0 || row.tile_respawn_raw != null) {
+      || row.infobox_respawn_ticks <= 0 || (row.tile_respawn_raw != null && !confirmedUntyped)) {
       throw new Error("Invalid source-complete row: "+JSON.stringify(row));
     } else {
       const key = rowKey(row);
@@ -245,6 +273,18 @@ export function importSpawns(source, existing) {
     const occupants = existing.filter(d => d.location?.x === row.x && d.location?.y === row.y
       && d.location?.z === row.plane && d.id !== row.id);
     if (occupants.length) {
+      if (occupants.length === 1 && occupants[0].id === CAPTURE_CONFIRMED_REPLACEMENTS.get(key)) {
+        const index = existing.indexOf(occupants[0]);
+        const { id, location, amt: _amt, respawn: _respawn, members: _members, ...rest } = definitions[index];
+        definitions[index] = { id:row.id, location, amt:row.quantity, respawn:row.infobox_respawn_ticks,
+          ...(row.members ? { members:true } : {}), ...rest };
+        exact.set(key, [definitions[index]]);
+        for (const entry of entries) {
+          entry.status = "replaced-capture-confirmed-id";
+          entry.previousId = id;
+        }
+        continue;
+      }
       for (const entry of entries) {
         entry.status = "possible-replaced-id-review";
         entry.existingOccupants = occupants;
@@ -275,7 +315,7 @@ export function importSpawns(source, existing) {
   const counts = {};
   for (const entry of report) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
   return { definitions, report: { schema:1, sourceInputSha256:source.input_sha256,
-    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
+    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
     counts, rows:report } };
 }
 

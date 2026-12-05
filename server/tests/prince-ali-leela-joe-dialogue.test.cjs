@@ -169,3 +169,54 @@ test("a quest reset forgets Leela's first visit", (t) => {
   quest.setStage(player, 20);
   assert.match(talkToLeela(player).join("\n"), /You must be Leela/, "a restarted quest hears the plan again");
 });
+
+test("after Dragon Slayer I, Ned takes four balls of wool for rope; the task lands on the Continue (rsprox 1718 t8379)", (t) => {
+  const player = actor(t);
+  const dragonSlayer = getRegisteredQuests().findLast((q) => q.key === "dragon_slayer_i");
+  dragonSlayer.setStage(player, dragonSlayer.completionStage ?? 100);
+  assert.ok(dragonSlayer.isComplete(player));
+  const tasks = [];
+  const emit = PluginManager.emitCustomEvent;
+  PluginManager.emitCustomEvent = (name, request, ...rest) => { if (name === "league:complete-task") tasks.push(request.id); return emit.call(PluginManager, name, request, ...rest); };
+  t.after(() => { PluginManager.emitCustomEvent = emit; });
+  player.getInventory().adds(I.BALL_OF_WOOL, 4);
+  talk(player, N.NED, new core.Location(3097, 3257, 0));
+  const choose = (pattern) => {
+    const options = pending(player)?.options ?? [];
+    const index = options.findIndex((option) => pattern.test(option));
+    assert.ok(index >= 0, `${pattern} in ${JSON.stringify(options)}`);
+    answer(player, index + 1);
+  };
+  choose(/some rope/);
+  spoken(player);
+  choose(/balls of wool/i);
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 20 && manager.isActive() && player.getInventory().getAmount(I.ROPE) === 0; i++) manager.advance();
+  assert.equal(player.getInventory().getAmount(I.ROPE), 1);
+  assert.equal(player.getInventory().getAmount(I.BALL_OF_WOOL), 0);
+  assert.deepEqual(tasks, [], "not while the hand-over box is up");
+  spoken(player);
+  assert.deepEqual(tasks, ["have-ned-make-you-some-rope"]);
+
+  // Coins buy rope without the task, and 3 wool is not offered as a hand-in.
+  tasks.length = 0;
+  player.getDialogueManager().reset();
+  player.getInventory().adds(I.COINS, 15);
+  player.getInventory().adds(I.BALL_OF_WOOL, 3);
+  talk(player, N.NED, new core.Location(3097, 3257, 0));
+  choose(/some rope/);
+  spoken(player);
+  assert.ok(!pending(player).options.some((option) => /I have some balls of wool/i.test(option)), JSON.stringify(pending(player).options));
+  choose(/sell me some rope/i);
+  for (let i = 0; i < 20 && player.getDialogueManager().isActive(); i++) player.getDialogueManager().advance();
+  assert.equal(player.getInventory().getAmount(I.ROPE), 2);
+  assert.equal(player.getInventory().getAmount(I.BALL_OF_WOOL), 3);
+  assert.deepEqual(tasks, []);
+
+  // Captain Ned keeps the standard page: no hand-over he can't honour.
+  player.getDialogueManager().reset();
+  core.MultiChatboxPrompt.close?.(player);
+  const captain = talk(player, N.CAPTAIN_NED_2, new core.Location(3048, 3208, 1));
+  assert.ok(!captain.some((line) => line.startsWith("Hello again")), captain.join("\n"));
+  assert.ok(!pending(player).options.some((option) => /How did you get back from Crandor/.test(option)), JSON.stringify(pending(player).options));
+});

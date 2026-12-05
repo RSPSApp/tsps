@@ -572,7 +572,8 @@ function configureWorld(t, members) {
                 spawn: { x: 3222, y: 3219, z: 0 },
                 zones: [{ tags: ["f2p"] }],
                 experienceMultiplier: 1,
-                membersWorld: members,
+                // A world is free-to-play when its FreeToPlay plugin switch is on (WorldPluginConfig.isFreeToPlayWorld).
+                plugins: { FreeToPlay: !members },
             }),
         );
         process.chdir(dir);

@@ -20,6 +20,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { Skill } = require("../dist/game/model/Skill");
 const { Location } = require("../dist/game/model/Location");
+const SkillActions = require("../plugins/skills/SkillActions");
+const Tempoross = require("../plugins/minigames/data/tempoross.json");
 
 let core;
 const hooks = {};
@@ -165,6 +167,16 @@ test("the skills' lookups: a bar only for a recipe's main ore, shafts only for a
   const shafts = (logId) => emit("fletching:shafts", { logId, itemId: null, amount: 0, xp: null });
   assert.deepEqual([shafts(I.LOGS).itemId, shafts(I.LOGS).amount], [I.ARROW_SHAFT, 15]);
   assert.equal(shafts(I.TEAK_LOGS).itemId, null, "a teak log makes a stock, not shafts");
+});
+
+test("Trailblazer 2020's Endless Harvest doubles and banks fishing, woodcutting and mining too", () => {
+  const who = cases(ENDLESS_HARVEST, 2);
+  assert.equal(gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35).stored, 1, "the inventory gets nothing");
+  assert.equal(banked(who.relic, I.IRON_ORE), 2);
+  assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
+  assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).stored, 1);
+  assert.deepEqual([banked(who.relic, I.LOGS), banked(who.relic, I.RAW_SHRIMPS)], [2, 2]);
+  assert.equal(gather(who.without, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "no relic, no doubling");
 });
 
 test("Endless Harvest: twice the ore, log or fish, banked, with the second resource's XP", () => {
@@ -436,6 +448,14 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   };
   assert.equal(attempt(who.relic), true);
   assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5 }).ticks, 4);
+  const temporossTicks = (player) => SkillActions.actionInterval(
+    { emitCustomEvent: emit }, player, Skill.FISHING, "tempoross", Tempoross.ticks.pool,
+  );
+  assert.equal(Tempoross.ticks.pool, 4, "the normal-world spirit pool interval");
+  assert.equal(temporossTicks(who.relic), 3, "Animal Wrangler takes one tick off the pool interval");
+  assert.equal(temporossTicks(who.without), 4, "a same-league player without Animal Wrangler keeps the base interval");
+  assert.equal(temporossTicks(who.other), 4, "the other league's character keeps the base interval");
+  assert.equal(temporossTicks(who.main), 4, "a main-world character keeps the base interval");
   assert.deepEqual(emit("fishing:tool", { player: who.relic, variants: [], variant: null }).variant, { ids: [I.ECHO_HARPOON], level: 1, bonus: 135 });
   for (const player of others(who)) {
     assert.equal(attempt(player), false, `${player.getUsername()} misses`);
@@ -465,6 +485,7 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   assert.equal(emit("hunter:jar-kept", { player: who.relic, kept: false }).kept, true);
   assert.deepEqual(emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 }).rewards, [[I.CHINCHOMPA, 2]]);
   who.relic.getInventory().deleteNumber(I.ECHO_HARPOON, 1);
+  assert.equal(temporossTicks(who.relic), 4, "the interval reduction requires the Echo harpoon");
   assert.equal(attempt(who.relic), false, "the harpoon's fishing effects need the harpoon");
   assert.equal(emit("cooking:burn", { player: who.relic, rawId: I.RAW_SHRIMPS, itemId: I.SHRIMPS, burn: true }).burn, false, "the others do not");
   for (const player of others(who)) {

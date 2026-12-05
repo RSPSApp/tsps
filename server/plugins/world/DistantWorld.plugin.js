@@ -191,6 +191,12 @@ function receive(api, event) {
       typeId: candidates.length === 1 ? candidates[0].getContentId(player) : -1 });
     return;
   }
+  if (data.radius === 0) {
+    state.coverage = state.snapshot = undefined;
+    state.full = -Infinity;
+    respond(api, player, { type: 'catalog', request: data.request, spawns: [], links: [], viewDistance: player.getNpcViewDistance(), supported: true });
+    return;
+  }
   sendCatalog(api, player, data, state, now);
 }
 function forget({ player }) { requests.delete(player); }

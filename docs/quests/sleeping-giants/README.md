@@ -2,20 +2,27 @@
 quest: Sleeping Giants
 key: sleeping_giants
 status: passed-with-issues
-tested: 2026-11-08
+tested: 2026-11-30
 tester: agent
 model: claude-sonnet-5-5
-commit: b75e1d090
-cache: osrs-241_2026-10-20
+commit: 7de402332
+cache: osrs-242_2026-11-03
 start: fresh
-travel: travel_to
+travel: walk_to
 ---
 
 # Sleeping Giants
 
-Run of 2026-11-08 played the quest live from the strike to the first preform pickup and tool use (tutorial varbit 50); the rest of the sword work and the hand-in were not replayed. Earlier run: fresh natural route to completion, reward persisted after relog.
+The first run of 2026-11-30 played the whole quest on a fresh account from the strike to the completion scroll, then the post-quest talk, exit, relog and journal. A second account replayed it with the new dialogue export. Behaviour was compared with RSProx captures 105403, 105410, 105407, 106220, 106222 (local recordings, revisions 241-242) and 96.
 
 ## Findings
+
+- **fixed** (2026-11-30, capture pass) Start refusal, surface Kovac (multi 11494, walks, waits until followed), start message, intro and cave fades, cutscene and workshop locs, hidden interface, cutscene replay after a relog.
+- **fixed** (2026-11-30) Repairs: offer marks the tool, second click goes to the offer, missing-chisel box, animations and sound, repaired tools' "Inspect", "What's left to fix" lists only unrepaired tools, drop warning.
+- **fixed** (2026-11-30) Sword: resumed talks, preform icon boxes, crucible check/refusal lines, bucket fill and throw, preform stance, no-preform and finished-sword lines, hand-in resume, journal, completion scroll and jingle.
+- **open** The talks live plays that the Wiki transcript lacks need the dumper's "Sleeping Giants" correction imported into `npc-dialogues.json`; until then the fuller variants play.
+- **open** Live Kovac sometimes walks after the player in the workshop; only the scripted walk to the trip hammer is played.
+- **open** Transcript lines OSRS appends to one chatbox ("Wait... / Do not attack!") show as separate pages (dialogue renderer).
 
 - **fixed** The cutscene slid the player (force movement) instead of walking; recording 96 shows one walking step per tick. Reported in [#3674](https://github.com/RSPSApp/tsps/issues/3674).
 - **fixed** Hover on the mould jig (a 3x3 multiloc with 1x1 forms) was click-tested a tile away: the client's raycaster sized it by its form while the scene places it by the map's id. [#3674](https://github.com/RSPSApp/tsps/issues/3674).
@@ -23,6 +30,21 @@ Run of 2026-11-08 played the quest live from the strike to the first preform pic
 - **fixed** Using a bucket of water on the poured mould did nothing, so the sword could not be cooled without ice gloves. It now empties the bucket and cools the jig, and Pick-up takes the preform. [#4249](https://github.com/RSPSApp/tsps/issues/4249).
 
 ## Runs
+
+### 2026-11-30 · agent · claude-sonnet-5-5 (recheck after review)
+
+- **Start:** the finished account from the run below, placed by `::tele`; bars and ore by command.
+- **Route:** only what the review of [#7090](https://github.com/RSPSApp/tsps/pull/7090) changed: the cave exit and entry, and the crucible filled to 28.
+- **Result:** both passages fade two ticks after the last step, move on the fourth and fade back on the fifth. On the full crucible iron ore gets "You cannot add this item to the crucible." and a bronze bar "The crucible is full...".
+- **Not checked:** the rest of the quest was not replayed.
+
+### 2026-11-30 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account placed beside the Hill Giant with `::tele`. Declared setup: Attack, Strength, Defence and Hitpoints 80 and `::infhp` (the plateau's Hill Giants attack a new account), Smithing 30, and the repair materials, bucket, chisel and a sword for the hand check by command.
+- **Route:** refused strike at Smithing 1; start; relog before following (Kovac still outside); cutscene; each repair, with one declined, one without a chisel and repaired tools inspected; briefing; crate with too little room; crucible, mould, Kovac's check, pour, molten and full-hands refusals, bucket filled and thrown; preform talk with icon boxes; a wrong-tool mistake; trip hammer, grindstone and polishing wheel to completion; hand-in closed part way and resumed; completion; exit, cave entry, relog, journal.
+- **Result:** varbit 13902 = 0, 5, 10, 15, 20, 25, 30; 13903 up to 65; repair varbits 0, 1, 2; 1 quest point; Smithing +6,000 XP; scroll lines as captured.
+- **Seen on screen:** the cutscene with its interface hidden, the surface Hill Giant's "Strike", the preform stance and HUD, the trip hammer icon box, the journal.
+- **Not checked:** the completion jingle and sounds by ear, animation timing against a live client side by side, death or teleport inside the workshop, the Obor kill-count branch.
 
 ### 2026-11-08 · agent · claude-sonnet-5-5
 

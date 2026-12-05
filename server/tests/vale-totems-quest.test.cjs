@@ -55,6 +55,7 @@ function fakeApi() {
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onPlayerLogout() {},
     onPlayerMapSquareChange() {},
+    onItemOnNpc() {},
     onServerStartup() {},
     onInterfaceActionButton() {},
     onCustomEvent: (name, handler) => {
@@ -117,8 +118,9 @@ function createPlayer({ fletching = 20, items = [] } = {}) {
     },
     sendCreationMenu: (menu) => { creationMenu = menu; return sender; },
     sendTypedMessage: (type, text) => {
-      if (type === PluginManager.getCoreApi().ChatType.SPAM) spam.push(text);
-      else messages.push(text);
+      const { SPAM, DIALOGUE } = PluginManager.getCoreApi().ChatType;
+      if (type === SPAM) spam.push(text);
+      else if (type !== DIALOGUE) messages.push(text); // dialogue history lines are not game messages (live logs them as chat)
       return sender;
     },
   }, { get: (target, key) => key in target ? target[key] : () => sender });

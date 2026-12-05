@@ -2,9 +2,13 @@ import { strict as assert } from "node:assert";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { getSceneLocs } from "../render/loc/SceneLocs";
 import { LocModelType } from "../rs/config/loctype/LocModelType";
+import { Model } from "../rs/model/Model";
 import { LocLoadType, SceneBuilder } from "../rs/scene/SceneBuilder";
 import { LOC_OVERRIDE_REMOVED } from "../rs/scene/LocOverride";
+import { Scene } from "../rs/scene/Scene";
+import { EntityType, calculateEntityTag } from "../rs/scene/entity/EntityTag";
 import { CachePipeline } from "../../server/src/main/typescript/elvarg/game/cache/CachePipeline";
 import { CacheMaps } from "../../server/src/main/typescript/elvarg/game/cache/CacheMaps";
 
@@ -82,6 +86,23 @@ function locsAddedToABuiltSceneStandOnTheBridge(): void {
     console.log("Bridge locs: locs added to a built scene stand on the bridge passed");
 }
 
+// Under a bridge column the map's upper floors are drawn from their replicas, which do not hold
+// locs the server adds afterwards (Damien's fires upstairs in the Sins of the Father manor copy).
+function locsAddedToAnUpperBridgeFloorAreDrawn(): void {
+    const scene = new Scene(4, 4, 4);
+    scene.tileRenderFlags[1][1][1] = 2;
+    const place = (level: number, id: number) => scene.newLoc(level, 1, 1, 0, 1, 1,
+        Object.create(Model.prototype), 0, calculateEntityTag(1, 1, EntityType.LOC, true, id), LocModelType.NORMAL);
+    place(2, 10); // the map's upper floor
+    scene.applyBridgeLinks();
+    place(1, 20); // the server's plane 1 is that floor once the bridge is linked
+    const loader = { load: () => ({ contourGroundType: 0, isInteractive: 0 }) } as any;
+    const drawn = getSceneLocs(loader, scene, 0, 3, 4, 0).locs.map(loc => loc.interactId).sort();
+    assert.deepEqual(drawn, [10, 20], "the map's loc and the added loc are each drawn once");
+    console.log("Bridge locs: locs added to an upper bridge floor are drawn passed");
+}
+
 bridgeLocsUseTheServerPlane()
     .then(locsAddedToABuiltSceneStandOnTheBridge)
+    .then(locsAddedToAnUpperBridgeFloorAreDrawn)
     .catch((error) => { console.error(error); process.exitCode = 1; });

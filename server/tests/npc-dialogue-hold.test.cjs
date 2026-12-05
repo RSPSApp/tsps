@@ -20,6 +20,8 @@ function scene() {
   };
   const npcWith = (id, at) => ({
     heldByDialogue: null,
+    flags: new Set(),
+    hasFlag(flag) { return this.flags.has(flag); },
     getId: () => id, getNpcTransformationId: () => -1, getContentId: () => id,
     getInteractingMobile: () => player,
     getLocation: () => at,
@@ -69,4 +71,24 @@ test("only the NPC speaking is held, not another NPC facing the player", () => {
   state.talkingTo = banker;
   assert.equal(held(goblin), false);
   assert.equal(held(banker), true, "also found by the player's interaction");
+});
+
+test("an NPC flagged to ignore conversations is never held (live's drunk Skippy)", () => {
+  const { state, held, npcWith } = scene();
+  const skippy = npcWith(3505, new Location(2490, 3306, 0));
+  skippy.flags.add(NPC.IGNORES_CONVERSATION_FLAG);
+  state.current = npcLine;
+  assert.equal(held(skippy), false);
+});
+
+test("an NPC flagged to be held when spoken to is held from the player's own opening line", () => {
+  const { state, held, npcWith } = scene();
+  const npc = npcWith(3505, new Location(2490, 3306, 0));
+  npc.flags.add(NPC.HELD_WHEN_SPOKEN_TO_FLAG);
+  state.current = playerLine;
+  assert.equal(held(npc), false, "not while the player is talking to someone else");
+  state.talkingTo = npc;
+  assert.equal(held(npc), true);
+  state.current = null;
+  assert.equal(held(npc), false, "released when the dialogue closes");
 });

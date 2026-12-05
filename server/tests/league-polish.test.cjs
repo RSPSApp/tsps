@@ -284,8 +284,25 @@ test("the Arcane grimoire changes spellbook, goes back to the previous one and r
   assert.deepEqual(MultiChatboxPrompt.getPending(league), { title: "Choose a spellbook", options: ["Ancient", "Lunar", "Arceuus", "Cancel"] }, "every book but the current");
   pick(league, "Ancient");
   assert.equal(league.getSpellbook(), MagicSpellbook.ANCIENT);
-  assert.equal(league.sent.messages.at(-1), "You have changed your magic spellbook.", "the altars' own swap");
+  assert.equal(league.sent.messages.at(-1), "The <col=FE206A>Arcane grimoire</col> refreshes your memory of the <col=FE206A>Ancient</col> spellbook.", "a Demonic Pacts character: its own colour (rsprox 237/01107)");
   assert.equal(league.getAttribute("league:grimoire-previous-spellbook"), "NORMAL");
+
+  // Every other league keeps the blue (rsprox 788).
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const leagueOf = Common.leagueOf;
+  for (const type of [4, 5]) {
+    Common.leagueOf = () => type;
+    try {
+      league.setSpellbook(MagicSpellbook.ANCIENT);
+      league.setAttribute("league:grimoire-previous-spellbook", "NORMAL");
+      click(league, 3);
+      assert.equal(league.sent.messages.at(-1), "The <col=20c2fe>Arcane grimoire</col> refreshes your memory of the <col=20c2fe>standard</col> spellbook.", `league ${type}`);
+    } finally {
+      Common.leagueOf = leagueOf;
+    }
+  }
+  league.setSpellbook(MagicSpellbook.ANCIENT);
+  league.setAttribute("league:grimoire-previous-spellbook", "NORMAL");
 
   assert.ok(league.getSkillManager().getMaxLevel(core.Skill.DEFENCE) < 40);
   click(league, 1);

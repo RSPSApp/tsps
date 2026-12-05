@@ -46,7 +46,7 @@ function noteCast(attacker) {
 
 function maxHit(request) {
   const { attacker, target } = request ?? {};
-  if (!attacker?.isPlayer?.() || !Common.isEchoes(attacker)) return;
+  if (!attacker?.isPlayer?.() || !Common.fights(attacker)) return;
   let percent = 0;
   if (Common.effect(attacker, "magic", 2)) percent += bonus.get(attacker) ?? 0;
   const sixth = Common.effect(attacker, "magic", 6);
@@ -89,7 +89,7 @@ function resolved({ attacker, hit }) {
 
 /** A magic roll: Magic II's cast, then Magic VI's execute (a target with fewer hitpoints than the max hit takes it, on an accurate roll). */
 function roll(event) {
-  if (event.combatType !== MAGIC() || !Common.isEchoes(event.attacker)) return;
+  if (event.combatType !== MAGIC() || !Common.fights(event.attacker)) return;
   noteCast(event.attacker);
   if (!Common.effect(event.attacker, "magic", 6)?.execute) return;
   if (event.target.getHitpoints() < Common.maxHit(event.attacker, MAGIC(), event.target)) event.forceMaxHit = true;

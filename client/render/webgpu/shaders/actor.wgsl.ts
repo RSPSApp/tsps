@@ -28,25 +28,11 @@
  * already posed on the CPU.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
+import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 const ACTOR_COMMON_WGSL = `
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-    u_brightness: f32,
-    u_colorBanding: f32,
-    u_isNewTextureAnim: f32,
-};
-
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
+${SCENE_UNIFORMS_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -228,43 +214,98 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// Actors follow native bilinear grounding; terrain-depth correction keeps its rendered floor.
+// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+    return textureLoad(
+        u_mapHeight,
+        vec2<i32>(actorU.u_sceneBorderSize + x, actorU.u_sceneBorderSize + z),
+        i32(plane) + 4,
+        0,
+    ).r;
+}
+
+// The ground of one tile at offset (0-1 across it), from its corners (SW, SE, NW, NE), as the
+// native getTileHeight: on a plain tile the two triangles it is drawn with (split south-east to
+// north-west), otherwise the smooth blend of its four corners.
+fn actorTileHeight(h: vec4<f32>, surface: i32, offset: vec2<f32>) -> f32 {
+    if (surface == 1) {
+        if (offset.x + offset.y <= 1.0) {
+            return h.x + (h.y - h.x) * offset.x + (h.z - h.x) * offset.y;
+        }
+        return h.w + (h.z - h.w) * (1.0 - offset.x) + (h.y - h.w) * (1.0 - offset.y);
+    }
+    return mix(mix(h.x, h.y, offset.x), mix(h.z, h.w, offset.x), offset.y);
+}
+
+fn getTileCornerHeights(tile: vec2<i32>, plane: u32) -> vec4<f32> {
+    return vec4<f32>(
+        f32(getTileHeight(tile.x, tile.y, plane)),
+        f32(getTileHeight(tile.x + 1, tile.y, plane)),
+        f32(getTileHeight(tile.x, tile.y + 1, plane)),
+        f32(getTileHeight(tile.x + 1, tile.y + 1, plane)),
+    );
+}
+
+// The ground under one point, for an actor. Terrain-depth correction keeps the rendered floor.
 fn getActorHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     let tilePos = pos / f32(tileSize);
     let tile = vec2<i32>(floor(tilePos));
-    let offset = fract(tilePos);
-    let row0 = mix(f32(getTileHeight(tile.x, tile.y, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y, plane)), offset.x);
-    let row1 = mix(f32(getTileHeight(tile.x, tile.y + 1, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y + 1, plane)), offset.x);
-    return mix(row0, row1, offset.y);
+    return actorTileHeight(getTileCornerHeights(tile, plane), getTileSurface(tile.x, tile.y, plane), fract(tilePos));
 }
 
-// fog.glsl
-fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
+// Where an actor stands, as the native getMinTileHeightInRadius: on the highest ground under
+// its footprint. That is its centre, the four points halfSize units out on each diagonal, and
+// every tile corner inside that square. On a slope it stands on the high side, clear of the
+// ground under its centre. halfSize 0 is the ground under the centre alone.
+fn getActorFootprintHeight(pos: vec2<f32>, plane: u32, halfSize: f32) -> f32 {
+    if (halfSize < 0.5) {
+        return getActorHeightInterp(pos, plane);
+    }
+    let low = (pos - vec2<f32>(halfSize)) / f32(tileSize);
+    let high = (pos + vec2<f32>(halfSize)) / f32(tileSize);
+    let lowTile = vec2<i32>(floor(low));
+    let highTile = vec2<i32>(floor(high));
+    if (lowTile.x == highTile.x && lowTile.y == highTile.y) {
+        // The whole footprint is on one tile: its corners serve all five points.
+        let h = getTileCornerHeights(lowTile, plane);
+        let surface = getTileSurface(lowTile.x, lowTile.y, plane);
+        let a = fract(low);
+        let b = fract(high);
+        var one = actorTileHeight(h, surface, fract(pos / f32(tileSize)));
+        one = max(one, actorTileHeight(h, surface, a));
+        one = max(one, actorTileHeight(h, surface, vec2<f32>(a.x, b.y)));
+        one = max(one, actorTileHeight(h, surface, vec2<f32>(b.x, a.y)));
+        return max(one, actorTileHeight(h, surface, b));
+    }
+    var height = getActorHeightInterp(pos, plane);
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(-halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(-halfSize, halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(halfSize, halfSize), plane));
+    for (var x = lowTile.x + 1; x <= highTile.x; x++) {
+        for (var z = lowTile.y + 1; z <= highTile.y; z++) {
+            height = max(height, f32(getTileHeight(x, z, plane)));
+        }
+    }
+    return height;
 }
 
-fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
-    let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
-    let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
-    let rounding = min(FOG_CORNER_ROUNDING, fogEnd);
-    let d = sdRoundedBox(playerOffset, vec2<f32>(fogEnd), rounding);
-    return clamp(d / (fogEnd - fogStart) + 1.0, 0.0, 1.0);
-}
+${SCENE_FOG_WGSL}
 
 // vertex.glsl
 struct Vertex {
     pos: vec3<f32>,
     color: vec4<f32>,
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    hsl: f32,
     texCoord: vec2<f32>,
     textureId: u32,
     priority: u32,
 };
 
 fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
-    if (hslOverride.w <= 0.0) {
+    // Native: a signed byte amount, and -1 components (127 once packed in 7 bits) are left alone.
+    if (hslOverride.w <= 0.0 || hslOverride.w > 127.0) {
         return hsl;
     }
 
@@ -273,13 +314,13 @@ fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
     var lum = hsl & 127;
     let iAmount = i32(hslOverride.w);
 
-    if (hslOverride.x >= 0.0) {
+    if (hslOverride.x >= 0.0 && hslOverride.x < 127.0) {
         hue += (iAmount * (i32(hslOverride.x) - hue)) >> 7;
     }
-    if (hslOverride.y >= 0.0) {
+    if (hslOverride.y >= 0.0 && hslOverride.y < 127.0) {
         sat += (iAmount * (i32(hslOverride.y) - sat)) >> 7;
     }
-    if (hslOverride.z >= 0.0) {
+    if (hslOverride.z >= 0.0 && hslOverride.z < 127.0) {
         lum += (iAmount * (i32(hslOverride.z) - lum)) >> 7;
     }
 
@@ -297,17 +338,23 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let textureId = f32((hsl >> 7) | i32(((v2 >> 5u) & 0x1u) << 9u)) * isTextured;
 
     // Actor override first, then scene override, then hslToRgb (OSRS order).
-    hsl = applyHslOverride(hsl, actorHslOverride);
-    hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    // Textured faces are never overridden natively, and one override applies, not both.
+    let texturedLight = hsl & 0x7F;
+    let sceneOverride = scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
+    if (sceneOverride) {
+        hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    } else {
+        hsl = applyHslOverride(hsl, actorHslOverride);
+    }
 
     let z = f32(i32((v2 >> 17u) & 0x7FFFu) - 0x4000);
     let alpha = f32((v2 >> 9u) & 0xFFu) / 255.0;
     let priority = (v2 >> 6u) & 0x7u;
 
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
-        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 127.0), alpha);
+        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(texturedLight) / 128.0), alpha);
 
-    return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
+    return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }
 
 fn getDataTexCoordFromIndex(index: i32) -> vec2<i32> {
@@ -322,12 +369,15 @@ fn decodeSignedU16(value: u32) -> f32 {
 }
 
 struct ActorInfo {
+    elevation: f32,
     tilePos: vec2<f32>,
     plane: u32,
     rotation: u32,
     hslOverride: vec4<f32>,
     // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
     transparency: f32,
+    // Half its footprint, in units (0: the ground under its centre).
+    footprintHalf: f32,
 };
 
 fn decodeActorInfo(index: i32) -> ActorInfo {
@@ -336,6 +386,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
     let data1 = textureLoad(u_actorData, getDataTexCoordFromIndex(baseTexel + 1), 0);
 
     var info: ActorInfo;
+    info.elevation = decodeSignedU16(data1.a);
     info.tilePos = vec2<f32>(decodeSignedU16(data.r), decodeSignedU16(data.g));
     info.plane = data.b & 0x3u;
     info.rotation = data.b >> 2u;
@@ -346,6 +397,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
         f32((i32(data1.g) >> 7) & 0xFF),
     );
     info.transparency = f32(data1.b & 0xFFu) / 255.0;
+    info.footprintHalf = f32(data1.b >> 8u);
     return info;
 }
 
@@ -487,14 +539,18 @@ fn actorFloorViewPos(viewPos: vec4<f32>, localPos: vec4<f32>, plane: u32, ground
     return vec4<f32>(viewPos.xyz + towardEye * over, viewPos.w);
 }
 
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+fn textureScroll(animation: vec2<f32>) -> vec2<f32> {
+    if (scene.u_isNewTextureAnim > 0.5) {
+        return glslModVec2(glslMod(scene.u_currentTime, 128.0) * animation / 64.0, vec2<f32>(1.0));
+    }
+    return (scene.u_currentTime / 0.02) * animation * TEXTURE_ANIM_UNIT;
+}
+
 fn actorTextureAnimation(vertex: Vertex) -> vec2<f32> {
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
-    if (scene.u_isNewTextureAnim > 0.5) {
-        return vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    }
-    return vertex.texCoord + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
+    return vertex.texCoord + textureScroll(textureAnimation);
 }
 
 fn actorFogAmount(localPos: vec4<f32>) -> f32 {
@@ -503,8 +559,7 @@ fn actorFogAmount(localPos: vec4<f32>) -> f32 {
     }
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - actorU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
-    let playerOffset = vec2<f32>(localPos.x - scene.u_playerPos.x, localPos.z - scene.u_playerPos.y);
-    var fogAmount = fogFactorOSRS(playerOffset);
+    var fogAmount = sceneFogFactor(localPos.xyz);
     fogAmount = isLoading * max(1.0 - loadAlpha, fogAmount) + (1.0 - isLoading) * fogAmount;
     return fogAmount;
 }
@@ -603,8 +658,9 @@ ${info}${pose}
         rotationY(f32(actorRotation) * RS_TO_RADIANS),
     ) + vec4<f32>(info.tilePos.x, 0.0, info.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(info.tilePos, info.plane);
-    localPos.y ${player ? "+=" : "-="} actorU.u_modelYOffset;${sinks ? `
+    localPos.y -= getActorFootprintHeight(info.tilePos, info.plane, ${projectile ? "0.0" : "info.footprintHalf"});
+    localPos.y ${player ? "+=" : "-="} actorU.u_modelYOffset;${!projectile ? `
+    localPos.y -= info.elevation;` : ""}${sinks ? `
     let groundedPos = localPos;` : ""}
 
     localPos /= vec4<f32>(128.0, 128.0, 128.0, 1.0);
@@ -614,20 +670,24 @@ ${info}${pose}
     viewPos.z += f32(info.plane) * PLANE_LAYER_EPSILON;${clip}`;
 }
 
-function vertexParams(kind: ActorKind): string {
+function vertexParams(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     const wide = WIDE_KINDS.has(kind);
-    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${wide ? ", @location(3) a_positionFraction: u32" : ""}${kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : ""}`;
+    const fraction = wide ? ", @location(3) a_positionFraction: u32" : "";
+    const pose = kind === "player" || kind === "npc" ? ", @location(1) a_label: u32" : "";
+    const material = ext?.actor.materialAttribute ? ", @location(4) a_hdMaterial: u32" : "";
+    return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${fraction}${pose}${material}`;
 }
 
 function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}(${vertexParams(kind)}) -> ActorVertexOutput {${placement(kind)}
+fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${placement(kind)}
     let extraWord = ${WIDE_KINDS.has(kind) ? "a_vertex.w" : "0u"};
 
     var out: ActorVertexOutput;
     out.position = clipPosition;
     out.v_color = vertex.color;
+    out.v_hsl = vertex.hsl;
     out.v_texCoord = actorTextureAnimation(vertex);
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = getMaterial(vertex.textureId).alphaCutOff;
@@ -640,15 +700,17 @@ ${ext?.actor.vertex ?? ""}
 `;
 }
 
-function depthVertexEntry(kind: ActorKind): string {
+function depthVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
-fn vs_${kind}_depth(${vertexParams(kind)}) -> DepthVertexOutput {${placement(kind)}
+fn vs_${kind}_depth(${vertexParams(kind, ext)}) -> DepthVertexOutput {${placement(kind)}
     var out: DepthVertexOutput;
     out.position = sceneDepthPosition(viewPos);
     out.v_color = vertex.color;
     out.v_texCoord = actorTextureAnimation(vertex);
     out.v_texId = vertex.textureId;
+    out.v_terrain = 0u;
+${ext?.actor.depthVertex ?? ""}
     return out;
 }
 `;
@@ -656,13 +718,13 @@ fn vs_${kind}_depth(${vertexParams(kind)}) -> DepthVertexOutput {${placement(kin
 
 function fragmentWgsl(alpha: boolean, ext?: WebGPUSceneShaders): string {
     const slots = ext?.actor;
-    const discardBlock = alpha
-        ? `
-    if ((input.v_texId == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)) {
-        discard;
-    }
-`
-        : "";
+    const textureId = slots?.textureId ?? "input.v_texId";
+    const textureUv = slots?.textureUv ?? "nativeTextureUv(input.v_texId, input.v_texCoord)";
+    const textureAlpha = slots?.textureAlpha ?? "textureColor.a * input.v_color.a";
+    const alphaTest = alpha
+        ? slots?.transparentAlphaTest ?? `(${textureId} == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)`
+        : slots?.opaqueAlphaTest;
+    const discardBlock = alphaTest ? `    if (${alphaTest}) { discard; }` : "";
 
     return `
 // brightness.glsl: textures are uploaded at gamma 1.0; apply native gamma once,
@@ -684,6 +746,28 @@ fn shiftVisualHue(rgb:vec3<f32>,turns:f32)->vec3<f32>{
     return shifted+vec3<f32>(low);
 }
 
+// The native rasterizer clamps a texture's U to its first and last column and repeats only V, so
+// a face that runs past the edge keeps the edge column (the leaf texture's transparent fringe)
+// instead of starting the texture again. Scrolling textures move their pixels after that clamp:
+// v_texCoord already carries the scroll, so take it off, clamp, and put it back.
+fn nativeTextureUv(textureId: u32, texCoord: vec2<f32>) -> vec2<f32> {
+    if (textureId == 0u) {
+        return texCoord;
+    }
+    // The atlas is rgba8uint, but scroll velocities are signed bytes.
+    let animU = i32(textureLoad(u_textureMaterials, vec2<i32>(i32(textureId), 0), 0).r ^ 128u) - 128;
+    var scrollU = 0.0;
+    if (animU != 0) {
+        scrollU = textureScroll(vec2<f32>(f32(animU), 0.0)).x;
+    }
+    let halfTexel = 0.5 / f32(textureDimensions(u_textures).x);
+    var u = texCoord.x - scrollU;
+    if (u < 0.0 || u >= 1.0) {
+        u = clamp(u, halfTexel, 1.0 - halfTexel);
+    }
+    return vec2<f32>(u + scrollU, texCoord.y);
+}
+
 // World textures are read texel-exact (nearest, repeat-wrapped), like the software rasterizer and
 // the WebGL renderer's default filter: linear sampling blurs texels on close-up walls and floors.
 // The shared u_sampler stays linear for the water textures.
@@ -700,40 +784,34 @@ fn sampleModelTexture(textureId: u32, texCoord: vec2<f32>) -> vec4<f32> {
     return loadWorldTexel(texCoord, i32(textureId)).bgra;
 }
 
-// A 4x4 ordered dither threshold for a screen pixel (0-1), so a fading model thins out evenly.
-fn fadeThreshold(pixel: vec2<f32>) -> f32 {
-    var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-    let x = u32(pixel.x) % 4u;
-    let y = u32(pixel.y) % 4u;
-    return (bayer[x + y * 4u] + 0.5) / 16.0;
-}
-
 @fragment
 fn fs_actor(input: ActorVertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
-    // A fading NPC (OSRS npc transparency) is screen-door dithered, in either pass.
-    if (input.v_transparency > 0.0 && input.v_transparency >= fadeThreshold(input.position.xy)) {
-        discard;
-    }
     var textureColor = vec4<f32>(1.0);
-${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
-    var alpha = textureColor.a * input.v_color.a;
+${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord));"}
+    var alpha = ${textureAlpha};
 ${discardBlock}
-    let material = getMaterial(input.v_texId);
+    let material = getMaterial(${textureId});
     let frameCount = max(material.frameCount, 1);
-    if (input.v_texId != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
+    if (${textureId} != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
         let frameSpeed = f32(max(material.animSpeed, 1));
         let frameT = glslMod(scene.u_currentTime * frameSpeed, f32(frameCount));
         let frame0 = floor(frameT);
         let frame1 = glslMod(frame0 + 1.0, f32(frameCount));
         let tMix = fract(frameT);
-        let tex0 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame0)).bgra;
-        let tex1 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame1)).bgra;
+        let tex0 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame0)).bgra;
+        let tex1 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame1)).bgra;
         textureColor = mix(tex0, tex1, tMix);
-        alpha = textureColor.a * input.v_color.a;
+        alpha = ${textureAlpha};
     }
 
     let banding = max(scene.u_colorBanding, 1.0);
-    var paletteColor = round(input.v_color.rgb * banding) / banding;
+    var vertexRgb = input.v_color.rgb;
+    if (input.v_texId == 0u && scene.u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face in screen space and reads the
+        // palette per pixel.
+        vertexRgb = hslToRgb(i32(input.v_hsl + 0.02), scene.u_brightness);
+    }
+    var paletteColor = round(vertexRgb * banding) / banding;
 ${slots?.palette ?? ""}
     var surface = applyBrightness(textureColor.rgb, paletteColor);
 
@@ -743,6 +821,11 @@ ${slots?.palette ?? ""}
     var fogColor = scene.u_skyColor.rgb;
 ${slots?.shade ?? ""}
     let finalRgb = mix(surface, fogColor, fog);
+
+    // A fading NPC is alpha blended as a whole, as the native client: every face's transparency
+    // moves toward 253 of 255 by the model's fade. The NPC pipelines blend in the opaque pass too.
+    let fade = input.v_transparency * 255.0 / 256.0;
+    alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
 
     // The extended pipeline feeds the extension's offscreen HDR target and must not clip;
     // the base pipeline writes the canvas display-referred as before.
@@ -761,7 +844,7 @@ const ACTOR_MASK_WGSL = `
 fn fs_mask(input: ActorVertexOutput) -> @location(0) vec4<f32> {
     var coverage = input.v_color.a;
     if (input.v_texId != 0u) {
-        coverage = coverage * sampleModelTexture(input.v_texId, input.v_texCoord).a;
+        coverage = coverage * sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord)).a;
     }
     if (coverage < 0.3) {
         discard;
@@ -802,6 +885,8 @@ struct ActorVertexOutput {
     @location(3) @interpolate(flat) v_alphaCutOff: f32,
     @location(4) v_fogAmount: f32,
     // The fade sits at the last location, clear of the extensions' (from 5 up).
+    // Screen-space (noperspective) like the native rasteriser.
+    @location(13) @interpolate(linear, centroid) v_hsl: f32,
     @location(14) @interpolate(flat) v_visualHueShift: f32,
     @location(15) @interpolate(flat) v_transparency: f32,${ext?.actor.varyings ?? ""}
 };
@@ -811,10 +896,12 @@ struct DepthVertexOutput {
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
     @location(2) @interpolate(flat) v_texId: u32,
+    @location(3) @interpolate(flat) v_terrain: u32,
+${ext?.actor.depthVaryings ?? ""}
 };
 `;
     const entries = depth
-        ? ACTOR_KINDS.map(depthVertexEntry).join("") + ext!.depth!(options.alpha)
+        ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, ext)).join("") + ext!.depth!(options.alpha)
         : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, ext)).join("");
     const code =
         (ext?.actor.declarations ?? "") +

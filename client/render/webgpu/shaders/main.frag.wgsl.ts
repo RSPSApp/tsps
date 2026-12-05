@@ -16,15 +16,16 @@ export function createMainFragmentWgsl(
     ext?: WebGPUSceneShaders,
     depth: boolean = false,
 ): string {
-    const discardBlock = alpha
-        ? `
-    // #ifdef DISCARD_ALPHA: early discard before expensive operations
-    if ((input.v_texId == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)) {
-        discard;
-    }
-`
-        : "";
     const slots = ext?.world;
+    const textureId = slots?.textureId ?? "input.v_texId";
+    const textureUv = slots?.textureUv ?? "nativeTextureUv(input.v_texId, input.v_texCoord)";
+    const textureAlpha = slots?.textureAlpha ?? "textureColor.a * input.v_color.a";
+    const alphaTest = alpha
+        ? slots?.transparentAlphaTest ?? `(${textureId} == 0u && alpha < 0.01) || (textureColor.a < input.v_alphaCutOff)`
+        : slots?.opaqueAlphaTest;
+    const discardBlock = alphaTest ? `    if (${alphaTest}) { discard; }` : "";
+    const reflectionColor = (color: string, intensity: string) => slots?.waterReflectionColor
+        ? `${slots.waterReflectionColor}(${color}, ${intensity})` : color;
     return `
 // ── Water constants (main.frag.glsl) ─────────────────────────────────────────────────────────
 
@@ -215,11 +216,10 @@ fn shadeWater(
     let dirLightColor = WATER_DIR_LIGHT_COLOR * WATER_DIR_LIGHT_STRENGTH;
     let lightOut = max(lightDotNormals, 0.0) * dirLightColor;
 
-    let lightReflectDir = reflect(-WATER_LIGHT_DIR, normals);
-    let lightSpecularOut = dirLightColor *
-        waterSpecular(viewDir, lightReflectDir, material.waterSpecularGloss, material.waterSpecularStrength);
+    let lightSpecularOut = ${slots?.waterSpecular ?? `dirLightColor * waterSpecular(viewDir, reflect(-WATER_LIGHT_DIR, normals),
+        material.waterSpecularGloss, material.waterSpecularStrength)`};
 
-    let skyLightOut = max(downDotNormals, 0.0) * scene.u_skyColor.rgb * WATER_SKY_LIGHT_STRENGTH;
+    let skyLightOut = max(downDotNormals, 0.0) * (${slots?.waterSkyColor ?? "scene.u_skyColor.rgb"}) * WATER_SKY_LIGHT_STRENGTH;
 
     // fresnel reflection
     let baseOpacity = 0.4;
@@ -227,13 +227,14 @@ fn shadeWater(
     var finalFresnel = clamp(mix(baseOpacity, 1.0, fresnel * 1.2), 0.0, 1.0);
     var surfaceColor: vec3<f32>;
     if (finalFresnel < 0.5) {
-        surfaceColor = mix(WATER_COLOR_DARK, WATER_COLOR_MID, finalFresnel * 2.0);
+        surfaceColor = mix(${reflectionColor("WATER_COLOR_DARK", "0.05")}, ${reflectionColor("WATER_COLOR_MID", "0.45")}, finalFresnel * 2.0);
     } else {
-        surfaceColor = mix(WATER_COLOR_MID, WATER_COLOR_LIGHT, (finalFresnel - 0.5) * 2.0);
+        surfaceColor = mix(${reflectionColor("WATER_COLOR_MID", "0.45")}, ${reflectionColor("WATER_COLOR_LIGHT", "0.8")}, (finalFresnel - 0.5) * 2.0);
     }
     let surfaceColorOut = surfaceColor * max(material.waterSpecularStrength, 0.2);
 
-    let compositeLight = ambientLightOut + lightOut + lightSpecularOut + skyLightOut + surfaceColorOut;
+    let compositeLight = ambientLightOut + lightOut + lightSpecularOut + skyLightOut + surfaceColorOut${slots?.waterLightning
+        ? ` + ${slots.waterLightning}` : ""}${slots?.waterUnderglow ? ` + ${slots.waterUnderglow}` : ""};
 
     var baseColor = material.waterSurfaceColor * compositeLight;
     baseColor = mix(baseColor, surfaceColor, material.waterFresnelAmount);
@@ -273,15 +274,16 @@ fn shadeWater(
         underwater = vec3<f32>(0.0);
     }
 
-    let causticsUv = waterWorldUvs(worldUv, 1.75) * 0.75;
-    let causticsDir = vec2<f32>(1.0, -2.0);
-    let causticsFlow1 = causticsUv + waterAnimationFrame(17.0, time) * causticsDir;
-    let causticsFlow2 = causticsUv * 1.5 - waterAnimationFrame(23.0, time) * causticsDir;
-    let caustics = sampleCaustics(causticsFlow1, causticsFlow2, 0.005);
-    var causticsDepthMultiplier = (depth - 512.0) / -512.0;
-    causticsDepthMultiplier *= causticsDepthMultiplier;
-    underwater *= 1.0 + caustics * WATER_DIR_LIGHT_STRENGTH * causticsDepthMultiplier *
-        max(-WATER_LIGHT_DIR.y, 0.0) * WATER_DIR_LIGHT_STRENGTH;
+    if (${slots?.waterCaustics ?? "true"}) {
+        let causticsUv = waterWorldUvs(worldUv, 1.75) * 0.75;
+        let causticsDir = vec2<f32>(1.0, -2.0);
+        let causticsFlow1 = causticsUv + waterAnimationFrame(17.0, time) * causticsDir;
+        let causticsFlow2 = causticsUv * 1.5 - waterAnimationFrame(23.0, time) * causticsDir;
+        let caustics = sampleCaustics(causticsFlow1, causticsFlow2, 0.005);
+        let causticsDepthMultiplier = (depth - 512.0) / -512.0;
+        underwater *= 1.0 + caustics${slots?.waterCausticsGain ? ` * (${slots.waterCausticsGain})` : ""} * WATER_DIR_LIGHT_STRENGTH * causticsDepthMultiplier * causticsDepthMultiplier *
+            max(-WATER_LIGHT_DIR.y, 0.0) * WATER_DIR_LIGHT_STRENGTH;
+    }
 
     baseColor = mix(underwater, baseColor, alpha);
 
@@ -295,6 +297,28 @@ fn shadeWater(
 // then ordinary vertex lighting. White untextured samples preserve the HSL palette.
 fn applyBrightness(texel: vec3<f32>, lit: vec3<f32>) -> vec3<f32> {
     return pow(max(texel, vec3<f32>(0.0)), vec3<f32>(scene.u_brightness)) * lit;
+}
+
+// The native rasterizer clamps a texture's U to its first and last column and repeats only V, so
+// a face that runs past the edge keeps the edge column (the leaf texture's transparent fringe)
+// instead of starting the texture again. Scrolling textures move their pixels after that clamp:
+// v_texCoord already carries the scroll, so take it off, clamp, and put it back.
+fn nativeTextureUv(textureId: u32, texCoord: vec2<f32>) -> vec2<f32> {
+    if (textureId == 0u) {
+        return texCoord;
+    }
+    // The atlas is rgba8uint, but scroll velocities are signed bytes.
+    let animU = i32(textureLoad(u_textureMaterials, vec2<i32>(i32(textureId), 0), 0).r ^ 128u) - 128;
+    var scrollU = 0.0;
+    if (animU != 0) {
+        scrollU = textureScroll(vec2<f32>(f32(animU), 0.0)).x;
+    }
+    let halfTexel = 0.5 / f32(textureDimensions(u_textures).x);
+    var u = texCoord.x - scrollU;
+    if (u < 0.0 || u >= 1.0) {
+        u = clamp(u, halfTexel, 1.0 - halfTexel);
+    }
+    return vec2<f32>(u + scrollU, texCoord.y);
 }
 
 // World textures are read texel-exact (nearest, repeat-wrapped), like the software rasterizer and
@@ -316,26 +340,32 @@ fn sampleModelTexture(textureId: u32, texCoord: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_main(input: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     var textureColor = vec4<f32>(1.0);
-${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, input.v_texCoord);"}
-    var alpha = textureColor.a * input.v_color.a;
+${slots?.textureSample ?? "    textureColor = sampleModelTexture(input.v_texId, nativeTextureUv(input.v_texId, input.v_texCoord));"}
+    var alpha = ${textureAlpha};
 ${discardBlock}
     // Only fetch material and do animation if texture is animated
-    let material = getMaterial(input.v_texId);
+    let material = getMaterial(${textureId});
     let frameCount = max(material.frameCount, 1);
-    if (input.v_texId != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
+    if (${textureId} != 0u && frameCount > 1 && (${slots?.animateTexture ?? "true"})) {
         let frameSpeed = f32(max(material.animSpeed, 1));
         let frameT = glslMod(scene.u_currentTime * frameSpeed, f32(frameCount));
         let frame0 = floor(frameT);
         let frame1 = glslMod(frame0 + 1.0, f32(frameCount));
         let tMix = fract(frameT);
-        let tex0 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame0)).bgra;
-        let tex1 = loadWorldTexel(input.v_texCoord, i32(f32(input.v_texId) + frame1)).bgra;
+        let tex0 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame0)).bgra;
+        let tex1 = loadWorldTexel(${textureUv}, i32(f32(${textureId}) + frame1)).bgra;
         textureColor = mix(tex0, tex1, tMix);
-        alpha = textureColor.a * input.v_color.a;
+        alpha = ${textureAlpha};
     }
 
     let banding = max(scene.u_colorBanding, 1.0);
-    var paletteColor = round(input.v_color.rgb * banding) / banding;
+    var vertexRgb = input.v_color.rgb;
+${ext ? "" : `    if (input.v_texId == 0u && scene.u_smoothBanding < 0.5) {
+        // Native interpolates the packed HSL across the face in screen space and reads the
+        // palette per pixel.
+        vertexRgb = hslToRgb(i32(input.v_hsl + 0.02), scene.u_brightness);
+    }`}
+    var paletteColor = round(vertexRgb * banding) / banding;
 ${slots?.palette ?? ""}
     var surface: vec3<f32>;
     // Water shading is floor-only; water textures on models (fountains,
@@ -345,12 +375,12 @@ ${slots?.palette ?? ""}
     var isFloorWater = false;
     var waterMask = WaterMaskSample(0.0, 0.0, 0.0, vec3<f32>(0.0));
     if (floorWater && (material.flags & MATERIAL_FLAG_WATER) != 0) {
-        waterMask = sampleWaterMask(input.v_worldUv, input.v_plane);
+        waterMask = sampleWaterMask(input.v_worldPos.xz, input.v_plane);
         isFloorWater = waterMask.water > 0.5;
     }
     if (isFloorWater) {
         surface = shadeWater(
-            input.v_worldUv,
+            input.v_worldPos.xz,
             input.v_texCoord,
             input.v_worldPos,
             material,

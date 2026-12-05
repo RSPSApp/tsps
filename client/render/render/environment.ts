@@ -1,4 +1,8 @@
-import { type HdEnvironment, resolveHdEnvironmentForRegion } from "../../game/plugins/hd/HdEnvironment";
+import { type HdEnvironment, resolveHdEnvironmentForArea, resolveHdEnvironmentForRegion } from "../../game/plugins/hd/HdEnvironment";
+import { resolveHdSkyArea, type HdSkyAreaHost, type HdSkyAreaOptions } from "../../game/plugins/hd/HdSkyAreas";
+import type { HdOptions } from "../../game/plugins/hd/HdConfig";
+import { resolveHdSeason, resolveHdSeasonalEnvironment, type HdSeasonOptions } from "../../game/plugins/hd/HdSeasons";
+import { sceneAtmosphereEnabled } from "../RenderDistancePolicy";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 
 /** What the environment lookup reads; both renderer backends satisfy it. */
@@ -33,8 +37,50 @@ export function environmentRegionAt(host: EnvironmentHost, tileX: number, tileY:
     return ((x >> 6) << 8) | (y >> 6);
 }
 
-export function environmentAt(host: EnvironmentHost, tileX: number, tileY: number): HdEnvironment {
-    return resolveHdEnvironmentForRegion(environmentRegionAt(host, tileX, tileY));
+type EnvironmentLookupHost = EnvironmentHost & {
+    getPlayerRawPlane?(): number;
+    osrsClient?: NonNullable<HdSkyAreaHost["osrsClient"]> & {
+        getCameraTargetPosition?(): { level: number } | undefined;
+        clientPlugins?: { hdSettings?(): Readonly<HdSeasonOptions & HdSkyAreaOptions> | undefined };
+    };
+};
+
+/** The view coordinates can follow another actor while the local player is on a different floor. */
+export function environmentViewPlane(host: Pick<EnvironmentLookupHost, "osrsClient" | "getPlayerRawPlane">): number {
+    return host.osrsClient?.getCameraTargetPosition?.()?.level ?? host.getPlayerRawPlane?.() ?? 0;
+}
+
+export function environmentAt(host: EnvironmentLookupHost, tileX: number, tileY: number): HdEnvironment {
+    const region = environmentRegionAt(host, tileX, tileY);
+    const settings = host.osrsClient?.clientPlugins?.hdSettings?.();
+    if (!settings) return resolveHdEnvironmentForRegion(region);
+    const area = resolveHdSkyArea(host, tileX, tileY, environmentViewPlane(host), settings);
+    return resolveHdSeasonalEnvironment(resolveHdEnvironmentForArea(area, region), resolveHdSeason(settings));
+}
+
+const HD_SKY_COLORS = {
+    DEFAULT: [185 / 255, 214 / 255, 1],
+    OSRS: [0, 0, 0],
+    HD2008: [200 / 255, 192 / 255, 169 / 255],
+};
+
+export function environmentSkyColor(environment: HdEnvironment, hd?: Readonly<HdOptions>): readonly number[] {
+    if (!hd?.defaultSkyColor || hd.defaultSkyColor === "RUNELITE") return environment.fogColor;
+    const authored = environment.hasFogColorOverride ?? (environment.name !== "default" && environment.name !== "OVERWORLD");
+    if (authored && (!hd.overrideSky || environment.allowSkyOverride === false)) return environment.fogColor;
+    return HD_SKY_COLORS[hd.defaultSkyColor];
+}
+
+const NATIVE_VOID = [0, 0, 0];
+
+/** The area's sky colour while a plugin draws an atmosphere; the native black void otherwise. */
+export function skyColorTarget(
+    host: EnvironmentHost,
+    plugins: (Parameters<typeof sceneAtmosphereEnabled>[0] & { hdSettings?(): Readonly<HdOptions> | undefined }) | undefined,
+    tileX: number, tileY: number,
+): readonly number[] {
+    if (!sceneAtmosphereEnabled(plugins)) return NATIVE_VOID;
+    return environmentSkyColor(environmentAt(host, tileX, tileY), plugins?.hdSettings?.());
 }
 
 /**
@@ -43,7 +89,7 @@ export function environmentAt(host: EnvironmentHost, tileX: number, tileY: numbe
  */
 export function updateSkyColor(host: WebGLOsrsRendererHost): void {
     if (host.skyColorOverride) return;
-    const target = environmentAt(host, host.playerPosUni[0], host.playerPosUni[1]).fogColor;
+    const target = skyColorTarget(host, host.osrsClient?.clientPlugins, host.playerPosUni[0], host.playerPosUni[1]);
     for (let i = 0; i < 3; i++) {
         const delta = target[i] - host.skyColor[i];
         host.skyColor[i] = Math.abs(delta) < 1 / 512 ? target[i] : host.skyColor[i] + delta * SKY_BLEND_PER_FRAME;

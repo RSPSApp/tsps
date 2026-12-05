@@ -4,6 +4,8 @@
  * - an Iron Winch opens each arena; only a player on a hellhound or Cerberus Slayer task is let
  *   in, and Peek counts who is inside;
  * - the Portcullis inside leads back to the winch, and the hall's cave back to Taverley Dungeon;
+ * - the Key Master's Listen names how many adventurers are in each arena (rsprox 3250 and local capture 101126);
+ *   other plugins ask for the same words through "cerberus:adventurers" ({ player, text });
  * - Cerberus sits, unattackable, while her arena is empty, stands when a player is in it, and
  *   when the last one leaves she sits again at full health with her summons gone;
  * - the arena is single combat; her fight lives in Fight.Cerberus.js, the fire wall that closes
@@ -196,6 +198,38 @@ function cerberusHit({ npc, hit }) {
   hit.updateTotalDamage?.();
 }
 
+/** The Key Master (speaking as "Keeper of Keys") reads the caves out in this order. */
+const LISTEN_ORDER = [["north", "northern"], ["west", "western"], ["east", "eastern"]];
+const LISTEN_QUESTION = "Can you hear many other people around here?";
+const LISTEN_SPEAKER = "Keeper of Keys";
+/** Chathead animations of the question and its answer (rsprox 3250 ticks 3130-3131). */
+const LISTEN_PLAYER_ANIMATION = 554;
+const LISTEN_NPC_ANIMATION = 590;
+
+/** "No adventurers are in the northern cave.<br>One adventurer is in the western cave.<br>..." */
+function adventurerReport() {
+  return LISTEN_ORDER.map(([name, side]) => {
+    const count = arenas.find((arena) => arena.name === name)?.players().length ?? 0;
+    // Captured: "No" and "One". No capture has a cave holding more, so the digits are ours.
+    if (count === 1) return `One adventurer is in the ${side} cave.`;
+    return `${count === 0 ? "No" : count} adventurers are in the ${side} cave.`;
+  }).join("<br>"); // one sentence a line (rsprox 3250 ticks 3131 and 3159)
+}
+
+function answerAdventurers(request) {
+  request.text = adventurerReport();
+}
+
+function listenToKeyMaster({ player }) {
+  const { DialogueChainBuilder, PlayerDialogue, NpcDialogue, EndDialogue, NpcIdentifiers } = Common.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new PlayerDialogue(0, LISTEN_QUESTION, LISTEN_PLAYER_ANIMATION),
+    new NpcDialogue(1, NpcIdentifiers.KEY_MASTER, adventurerReport(), LISTEN_SPEAKER, LISTEN_NPC_ANIMATION),
+    new EndDialogue(2),
+  ));
+  return true;
+}
+
 function attach(api) {
   for (const def of Common.data.arenas) arenas.push(new Arena(def));
   for (const arena of arenas) {
@@ -206,7 +240,9 @@ function attach(api) {
   api.onObjectInteraction("Portcullis", { Exit: leaveArena });
   api.onObjectInteraction("Cave", { Crawl: leaveLair });
   api.onNpcDialogueCondition(keyMasterCondition);
+  api.onNpcInteraction("Key Master", { Listen: listenToKeyMaster });
+  api.onCustomEvent("cerberus:adventurers", answerAdventurers);
   api.onNpcHitModify(cerberusHit);
 }
 
-module.exports = { attach, arenas, arenaAt, Arena, KEY_MASTER_CONDITIONS, keyMasterCondition, turnWinch, peekWinch, leaveArena, leaveLair };
+module.exports = { attach, arenas, arenaAt, Arena, KEY_MASTER_CONDITIONS, keyMasterCondition, adventurerReport, listenToKeyMaster, turnWinch, peekWinch, leaveArena, leaveLair };

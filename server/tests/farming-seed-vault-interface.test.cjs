@@ -103,6 +103,9 @@ function actor(t) {
         PluginManager.emitObjectInteraction({
             player: p,
             object: vaultObject,
+            objectId: vaultObject.getId(),
+            clickType: 1,
+            location: vaultObject.getLocation(),
             definition: core.ObjectDefinition.forPlayer(vaultObject.getId(), p),
             option: "Open",
             optionSlot: 1,

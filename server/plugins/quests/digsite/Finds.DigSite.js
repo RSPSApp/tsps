@@ -152,6 +152,8 @@ function searchTray({ player, itemId, slot }) {
   if (reward) {
     const [, id, text, boxId = id] = reward;
     inventory.adds(id, amount);
+    // "digsite:panned" { player, itemId }: what a searched tray gave (the league's "Pan for an Uncut Jade").
+    S.shared.api.emitCustomEvent("digsite:panned", { player, itemId: id });
     S.dialogue(player, S.itemBox(boxId, text));
   } else {
     inventory.refreshItems();
@@ -164,6 +166,11 @@ function searchTray({ player, itemId, slot }) {
 function filterWorkmanLoot(event) {
   if (event.target !== "workman" || !Exams.helped(event.player, "green")) return;
   event.loot = event.loot.filter((entry) => entry.id !== items().ANIMAL_SKULL);
+}
+
+/** The student's pickpocket sets itdigsiteteddy as it hands over the teddy (rsprox 3228 tick 2865). */
+function markStudentTeddy(event) {
+  if (event.target === "student") S.setFlag(event.player, S.STUDENT_TEDDY_ATTRIBUTE);
 }
 
 function replaceLoc(object, newId) {
@@ -341,6 +348,8 @@ function attach(api) {
   api.onObjectInteraction("Specimen tray", { Search: siftSpecimenTray });
   api.onItemOnObject(handleItemOnObject);
   api.onCustomEvent("thieving:loot", filterWorkmanLoot);
+  api.onCustomEvent("thieving:looted", markStudentTeddy);
+  api.persistAttribute(S.STUDENT_TEDDY_ATTRIBUTE, false);
 }
 
 module.exports = { attach };

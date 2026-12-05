@@ -650,5 +650,87 @@
       }
     ],
     "anotherCache": "You open the frozen cache and find... another frozen cache inside! How peculiar."
+  },
+  "strangeCreature": {
+    "$comment": "Secrets of the North's Strange Creature: the same fight in the quest's own copy of the lair; these replace the Muspah's values (capture 1694; stats and hits: Wiki). Switch thresholds are estimates inside what the capture allows.",
+    "npcs": {
+      "ranged": 12073,
+      "melee": 12074,
+      "shielded": 12075,
+      "final": 12076,
+      "teleport": 12081,
+      "cloud": 12083
+    },
+    "boss": {
+      "tile": [
+        2845,
+        4257,
+        0
+      ],
+      "hitpoints": 550,
+      "startForm": "melee",
+      "spawnAnim": null,
+      "spawnSound": null,
+      "attackableTicks": 1,
+      "firstAttackTicks": 6
+    },
+    "forms": {
+      "ranged": {
+        "speed": 6,
+        "rangedMax": 32,
+        "magicMax": 33
+      },
+      "melee": {
+        "speed": 5,
+        "meleeMax": 24
+      },
+      "shielded": {
+        "$comment": "wiki (Phantom Muspah, Quest infobox): attack speed 6, ranged 38; the capture shows 5 ticks (ticks 8176-8216); magic max is not listed, so 33 as in its other forms: estimate",
+        "speed": 6,
+        "rangedMax": 38,
+        "magicMax": 33
+      },
+      "final": {
+        "$comment": "wiki (Phantom Muspah, Quest infobox): attack speed 6, ranged 38, magic 33; the capture shows 5 ticks (ticks 8224-8249)",
+        "speed": 6,
+        "rangedMax": 38,
+        "magicMax": 33
+      }
+    },
+    "switch": {
+      "rangedDamage": 65,
+      "meleeDamage": 60,
+      "minHits": 3
+    },
+    "specials": {
+      "thresholds": [
+        412,
+        275
+      ],
+      "first": "clouds",
+      "message": "<col=6800bf>The strange creature floods the room with darkness...</col>"
+    },
+    "shockwave": {
+      "hitpoints": 110,
+      "maxHit": 40
+    },
+    "spikes": {
+      "knock": {
+        "maxDamage": 14
+      }
+    },
+    "homing": {
+      "maxDamage": 14
+    },
+    "clouds": {
+      "maxHit": 14
+    },
+    "shield": {
+      "message": "<col=e00a19>The strange creature's</col> <col=00ffff>prayer shield</col> <col=e00a19>mitigates regular damage.</col>"
+    },
+    "corruption": {
+      "start": "<col=ef0083>You have been corrupted!</col>",
+      "end": "<col=ef0083>You are no longer afflicted with corruption.</col>"
+    }
   }
 }

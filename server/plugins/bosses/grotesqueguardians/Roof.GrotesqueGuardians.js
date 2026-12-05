@@ -21,16 +21,11 @@
  */
 const Common = require("./Common.GrotesqueGuardians");
 const { Fight } = require("./Fight.GrotesqueGuardians");
+const { EchoFight, BOSS: ECHO_BOSS } = require("./EchoFight.GrotesqueGuardians");
 
 const ROOF_ATTRIBUTE = "grotesque-guardians:roof";
 
 let RoofClass = null;
-/** The Echo role (EchoBosses) of each normal Guardian form. */
-const ECHO_ROLES = Object.freeze({
-  dawnPhase1: "dawn", dawnFlying: "dawn", dawnPhase3: "dawn",
-  duskPhase1: "dusk", duskToPhase2: "dusk", duskPhase2: "dusk", duskPhase3: "dusk",
-  duskPhase4Spawn: "dusk-final", duskPhase4: "dusk-final",
-});
 
 class Roof {
   constructor(player, echo = null) {
@@ -42,6 +37,8 @@ class Roof {
     this.fight = null;
     this.dusk = null;
     this.dawn = null;
+    /** An Echo roof's bell, in its no-op form for the whole visit. */
+    this.bell = null;
     /** The bell rung, the statues not down yet. */
     this.waking = false;
     this.startedAt = -1;
@@ -85,7 +82,8 @@ class Roof {
     return this.player.isRegistered?.() !== false && this.area.getPlayers().includes(this.player) ? [this.player] : [];
   }
 
-  spawn(id, tile, role) {
+  /** A Guardian on this roof; an Echo roof dresses it as `role`'s Echo form (EchoBosses). */
+  spawn(id, tile, role, timeFromNow = false) {
     const { NPC, World } = Common.core;
     const npc = NPC.create(id, Common.toLocation(tile));
     npc.__skipDefaultRespawn = true;
@@ -94,33 +92,22 @@ class Roof {
     npc.getMovementCoordinator?.().setRadius?.(10);
     this.area.add(npc);
     World.getAddNPCQueue().push(npc);
-    if (this.echo) this.dressEcho(npc, role);
+    if (this.echo) this.dressEcho(npc, role, timeFromNow);
     return npc;
   }
 
-  /** An Echo roof's Guardian takes the Echo form of `role` (EchoBosses), once per role change. */
-  dressEcho(npc, role) {
+  /** An Echo roof's Guardian takes the Echo form of `role` (EchoBosses); `timeFromNow` starts the encounter's time. */
+  dressEcho(npc, role, timeFromNow = false) {
     if (npc.__ggRole === role) return;
-    const request = { player: this.player, boss: "grotesque-guardians", role, npc, token: this.echo.token, configured: false };
+    const request = { player: this.player, boss: ECHO_BOSS, role, npc, token: this.echo.token, configured: false, timeFromNow };
     Common.api.emitCustomEvent("echo-boss:configure", request);
     if (!request.configured) throw new Error(`Echo Guardians: ${role} could not be configured`);
     npc.__ggRole = role;
   }
 
-  /** Every phase is the normal form; an Echo roof re-dresses it when the Echo role changes. */
-  form(npc, ordinary) {
-    npc.setNpcTransformationId(Common.ids.npcs[ordinary]);
-    if (this.echo) this.dressEcho(npc, ECHO_ROLES[ordinary]);
-  }
-
   /** The bell: both statues come down and the fight starts. */
   start() {
-    if (this.echo && !this.echo.token) {
-      const claim = { player: this.player, boss: "grotesque-guardians", token: null };
-      Common.api.emitCustomEvent("echo-boss:claim", claim);
-      if (!claim.token) return;
-      this.echo.token = claim.token;
-    }
+    if (this.echo) return;
     const { ids, data } = Common;
     const sender = this.player.getPacketSender();
     sender.sendVarbit(ids.varbits.duskStatueHidden, 1);
@@ -138,12 +125,81 @@ class Roof {
     return Boolean(this.fight && !this.fight.stopped);
   }
 
+  /**
+   * The Echo: Dusk (Echo) is waiting in the roof's middle as the player arrives, with no bell to
+   * ring (its no-op form), and the fight runs from that tick (EchoFight.GrotesqueGuardians.js).
+   */
+  startEcho() {
+    const { GameObject, ObjectManager } = Common.core;
+    const { arena } = Common.data.echo;
+    const [bx, by] = arena.bell;
+    this.bell = new GameObject(Common.echoIds.locs.bell, Common.toLocation([bx, by, 0]), arena.bellShape, arena.bellRotation, this.area);
+    ObjectManager.register(this.bell, true);
+    this.dusk = this.spawn(Common.echoIds.npcs.dusk, arena.dusk, "dusk", true);
+    this.dusk.setFaceAngle?.(arena.duskFaceAngle);
+    this.dusk.getMovementQueue?.().setBlockMovement?.(true);
+    this.fight = new EchoFight(this, this.dusk);
+    this.startedAt = Common.core.World.getProcessCycle();
+    this.idleSince = null;
+  }
+
+  /**
+   * A dying Echo gargoyle in its Echo death form (the death stubs' models, as live sends them);
+   * a refusal leaves its last look rather than stopping the death.
+   */
+  redressEcho(npc, role) {
+    if (!this.echo?.token || !npc) return;
+    const request = { player: this.player, boss: ECHO_BOSS, role, npc, token: this.echo.token, configured: false };
+    Common.api.emitCustomEvent("echo-boss:configure", request);
+    if (request.configured) npc.__ggRole = role;
+  }
+
+  /** Every Guardian of this roof's fight, alive or dying. */
+  guardians() {
+    return [this.dusk, this.dawn, this.fight?.dawn, this.fight?.dnd].filter((npc, index, all) => npc && all.indexOf(npc) === index);
+  }
+
+  /** One Guardian out of the world (an Echo gargoyle that died with Dusk). */
+  removeNpc(npc) {
+    const addQueue = Common.core.World.getAddNPCQueue();
+    const removeQueue = Common.core.World.getRemoveNPCQueue();
+    for (let index = addQueue.indexOf(npc); index !== -1; index = addQueue.indexOf(npc)) addQueue.splice(index, 1);
+    if (npc.isRegistered?.() && !removeQueue.includes(npc)) removeQueue.push(npc);
+    this.area.detach?.(npc);
+  }
+
+  /**
+   * The Echo encounter complete, 7 ticks after Dusk's death: EchoBosses' kill count, time and Echo
+   * equipment, then, once it has accepted the completion, the Guardians' normal loot on his middle
+   * tile; the statues come back.
+   */
+  completeEcho(fight) {
+    if (this.fight !== fight || !this.dusk) return;
+    const token = this.echo?.token;
+    const dusk = this.dusk;
+    // His middle tile: half his size in from his south-west corner.
+    const half = Math.floor(Math.max(1, dusk.getSize?.() ?? 1) / 2);
+    const location = dusk.getLocation().transform(half, half);
+    if (token) {
+      // Timed to his death, as the fight's duration is.
+      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, endedAt: fight.downCycle,
+        completed: false };
+      Common.api.emitCustomEvent("echo-boss:completed", completion);
+      // The Guardians' table only for a completion the Echo service accepted (not a player who
+      // died, or whose encounter ended, in the ticks before it).
+      if (completion.completed) require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+      // Done with: the orb's next Yes claims a new encounter.
+      Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
+      this.echo.token = null;
+    }
+    this.clearGuardians();
+  }
+
   /** Both Guardians gone and the statues back (a refused bell, or after the kill). */
   clearGuardians() {
     const addQueue = Common.core.World.getAddNPCQueue();
     const removeQueue = Common.core.World.getRemoveNPCQueue();
-    for (const npc of [this.dusk, this.dawn]) {
-      if (!npc) continue;
+    for (const npc of this.guardians()) {
       // Spawned this tick (a refused bell): still waiting to be added.
       for (let index = addQueue.indexOf(npc); index !== -1; index = addQueue.indexOf(npc)) addQueue.splice(index, 1);
       if (npc.isRegistered?.() && !removeQueue.includes(npc)) removeQueue.push(npc);
@@ -165,8 +221,12 @@ class Roof {
   }
 
   destroy() {
+    // Dusk (Echo) already down: leaving during his death still completes the encounter.
+    if (this.fight instanceof EchoFight && this.fight.over) this.completeEcho(this.fight);
     this.fight?.stop();
     this.fight = null;
+    if (this.bell) Common.core.ObjectManager.deregister(this.bell, true);
+    this.bell = null;
     if (this.echo?.token) Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token: this.echo.token });
     this.area.destroy();
   }
@@ -212,6 +272,11 @@ function defineAreaClass() {
         return;
       }
       const players = roof.players();
+      // The Echo gargoyles attack on the fight's own tick, not the combat engine's.
+      if (roof.echo) {
+        roof.fight.tick(players);
+        return;
+      }
       for (const guardian of [roof.dusk, roof.dawn]) {
         // Dawn in the sky (phase 2) doesn't chase the player round the roof.
         if (guardian === roof.dawn && roof.fight.phase === 2) continue;
@@ -271,6 +336,17 @@ function goUp(player, echo = null) {
   const current = player.getArea?.();
   if (current && current !== roof.area) current.leave(player, false);
   roof.area.enter(player);
+  if (echo) {
+    try {
+      roof.startEcho();
+    } catch (error) {
+      Common.api.log?.(`Echo Guardians could not start: ${error.message}`);
+      player.moveTo(Common.toLocation(Common.data.roof.outside));
+      leaveRoof(player);
+      player.sendMessage(Common.message("echoFailed"));
+      return null;
+    }
+  }
   return roof;
 }
 
@@ -331,6 +407,8 @@ function ringBell({ player, objectId, object, option }) {
   if (!Common.ids.locs.bell.includes(objectId)) return false;
   const roof = roofOf(player);
   if (!roof) return true;
+  // An Echo visit's bell does nothing: a new Echo starts from the entrance.
+  if (roof.echo) return true;
   if (roof.fighting()) {
     player.sendMessage(Common.message("concentrate"));
     return true;
@@ -379,12 +457,21 @@ function guardianHit({ npc, hit }) {
   const type = hit.getCombatType?.();
   const { CombatType } = Common.core;
   let blocked = !fight || !fight.vulnerable(npc);
+  const parts = hit.getHits?.() ?? [];
+  // Echo gargoyles take every style (Wiki); only Dawn stays out of plain melee's reach.
+  if (fight instanceof EchoFight) {
+    if (attacker?.isPlayer?.() && npc === fight.dawn && type === CombatType.MELEE && !isHalberd(attacker.getAsPlayer())) blocked = true;
+    if (blocked) {
+      for (const part of parts) part.setDamage(0);
+      hit.updateTotalDamage?.();
+    }
+    return;
+  }
   if (attacker?.isPlayer?.()) {
     const player = attacker.getAsPlayer();
     if (dusk && type !== CombatType.MELEE) blocked = true;
     if (dawn && type === CombatType.MELEE && !isHalberd(player)) blocked = true;
   }
-  const parts = hit.getHits?.() ?? [];
   if (blocked) {
     for (const part of parts) part.setDamage(0);
     hit.updateTotalDamage?.();

@@ -17,6 +17,9 @@
  * inspects) all live in varp 4737/4738, so quest progress is varbit 16663.
  * The stub varp 7945 was a placeholder and is not used.
  *
+ * Walking into the temple in emissary robes starts the sermon, no click needed, in a
+ * private copy of the temple (captures 3128 ticks 295-342 and 1162 from tick 8033).
+ *
  * Stages (varbit 16663) match the captured sequence in transcripts/3128.txt:
  * 1 started, 3 Queen briefing, 4 temple sermon, 5 passphrase, 6 basement
  * cutscene (bed/key/canvas), 7 canvas placed, 8 Enforcer confiscates the scroll,
@@ -352,7 +355,40 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const POTATO_SACK_ITEM = 5424; // sack_potato_3
   const TEMPLE_ENTRY_OBJECTS = new Set([56528, 56539, 56540]); // chamber entry and door
   const TEMPLE_STAIRS_OBJECT = 54518; // twilight_temple_stairs
+  const TEMPLE_BASEMENT_STAIRS_OBJECT = 56518; // The basement's Climb-up staircase
+  /** Where captures 3128 and 1162 stand to use the stairs from above. */
+  const TEMPLE_STAIRS_TOP_TILE = { x: 1678, y: 3246, z: 0 };
   const TEMPLE_BASEMENT_ENTRY_TILE = { x: 1672, y: 9687, z: 0 };
+
+  // The sermon (captures 3128, 1162). Tiles are the real temple's; the scene plays in a copy of it.
+  // Both captured runs faded out as the player walked in as far as x 1691.
+  const SERMON_ZONE = { minX: 1688, maxX: 1691, minY: 3245, maxY: 3250, levels: [0] };
+  const SERMON_SCENE = "temple-sermon";
+  const SERMON_EXIT_ATTRIBUTE = "the-final-dawn:scene-exit";
+  const SERMON_INSTANCE = { sourceChunk: [205, 399] };
+  const SERMON_BOUNDS = [[1672, 1700, 3238, 3258, 0]];
+  const SERMON_PLAYER_TILE = [1691, 3247, 0];
+  const SERMON_WATCH_TILE = [1688, 3247, 0];
+  /** Outside the walk-in tiles, so an interrupted sermon plays again on the way back in. */
+  const SERMON_EXIT_TILE = [1692, 3247, 0];
+  const SERMON_MUSIC = 809; // Emissaries of Twilight
+  const SERMON_CAMERA = [[1693, 3245, 520], [1686, 3247, 519]];
+  const WEST = -1;
+  const EAST = 1;
+  const SERMON_METZLI = [14319, 1684, 3247, EAST];
+  /** [npc id, x, y, which way it faces]: the congregation faces the speakers at the west end. */
+  const SERMON_CAST = [
+    [13713, 1691, 3245, WEST], [13712, 1691, 3250, WEST], [13711, 1681, 3251, EAST], [13710, 1681, 3244, EAST],
+    [14275, 1688, 3245, WEST], [14273, 1689, 3246, WEST], [14272, 1688, 3248, WEST], [14273, 1688, 3250, WEST],
+    [14274, 1689, 3249, WEST], [14271, 1687, 3249, WEST], [14270, 1687, 3246, WEST], [14274, 1687, 3247, WEST],
+    [14335, 1684, 3249, EAST], [14325, 1684, 3246, EAST],
+  ];
+  /** Itzla is marched round to stand beside Metzli, an emissary stopping a step behind. */
+  const SERMON_PRISONER = { id: 14276, path: [[1678, 3245, 0], [1681, 3245, 0], [1681, 3248, 0], [1684, 3248, 0]] };
+  const SERMON_ESCORT = { id: 14269, path: [[1678, 3245, 0], [1681, 3245, 0], [1681, 3248, 0], [1683, 3248, 0]] };
+  const SERMON_PRISONER_START = [1678, 3246, 0];
+  /** Ticks between "Bring out the prisoner!" being continued and the next line (3128 ticks 310-324). */
+  const SERMON_PRISONER_TICKS = 14;
   // Janus safe house (captured base ids).
   const SAFEHOUSE_WINDOW_OBJECT = 56498;
   const SAFEHOUSE_DOOR_OBJECT = 56513;
@@ -580,7 +616,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Action/message step ids.
   const ACTION_MEETING_OPENS = "8udrXG";
   const ACTION_MEETING_ENDS = "EPLBr8";
-  const ACTION_SERMON_OPENS = "QNa_aF";
+  const ACTION_SERMON_PRISONER = "wjmcOW";
+  const ACTION_SERMON_ENDS = "dt9a48";
   const ACTION_BACKROOM_ENDS = "1cZjnd";
   const ACTION_CHEST_CUTSCENE = "eBkDUz";
   const ACTION_CHEST_FIGHT = "6XJh_e";
@@ -606,6 +643,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /** Transient passphrase selections, keyed per player. */
   const phraseWords = new WeakMap();
+  const sermonStarting = new WeakSet();
+  const loggedInAtSermon = new WeakSet();
   const patrolStates = new WeakMap();
   /** Per-player owner-only quest NPCs. */
   const trackedNpcs = new Map();
@@ -616,7 +655,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const teumoFireplace = new WeakMap();
   const strangeTileArrivals = new WeakMap();
   const moonKindlingPrompt = new WeakMap();
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { recoveryAttribute: SERMON_EXIT_ATTRIBUTE });
   let quest;
 
   // ==========================================================================
@@ -1568,11 +1607,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
     if (stage === STAGE_TASKED) {
-      play(player, npcId, "infiltration-ii-entering-the-twilight-temple");
+      enterTemple(player, npcId);
       return true;
     }
     if (stage === STAGE_SERMON) {
-      play(player, npcId, "infiltration-ii-attempting-to-climb-downstairs");
+      askPassphrase(player, npcId);
       return true;
     }
     if (stage >= STAGE_BASEMENT && stage < STAGE_REPORTED) {
@@ -1789,14 +1828,179 @@ module.exports = function registerTheFinalDawnQuest(api) {
     setStage(player, STAGE_UPSTAIRS);
   }
 
-  /** Claim the generic Ladders climb for the captured temple-stairs passphrase. */
+  /**
+   * Claim the generic Ladders climb for the temple stairs: the map's two staircases do not pair (the
+   * basement is not 6400 tiles north), and the first way down is behind the passphrase.
+   */
   function claimTempleStairs(request) {
-    if (!request || request.handled || request.objectId !== TEMPLE_STAIRS_OBJECT) return;
-    const { player } = request;
-    if (!player || quest.getStage(player) !== STAGE_SERMON) return;
+    if (!request || request.handled || !request.player) return;
+    const { player, objectId } = request;
+    if (objectId === TEMPLE_BASEMENT_STAIRS_OBJECT) {
+      request.handled = true;
+      climbTempleStairs(player, "ladders:climbUp", TEMPLE_STAIRS_TOP_TILE);
+      return;
+    }
+    if (objectId !== TEMPLE_STAIRS_OBJECT) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_SERMON) return;
     request.handled = true;
+    if (stage === STAGE_SERMON) askPassphrase(player, EMISSARY_TEMPLE_ID);
+    else climbTempleStairs(player, "ladders:climbDown", TEMPLE_BASEMENT_ENTRY_TILE);
+  }
+
+  function climbTempleStairs(player, event, { x, y, z }) {
+    api.emitCustomEvent(event, { player, destination: new Location(x, y, z), animate: false });
+  }
+
+  // ==========================================================================
+  // Twilight Temple: the sermon and the passphrase
+  // ==========================================================================
+
+  /** In robes the sermon cutscene plays; without them the transcript's emissary objects. */
+  function enterTemple(player, npcId = EMISSARY_TEMPLE_ID) {
+    if (!player || player.isPlayerBot?.() === true || quest.getStage(player) !== STAGE_TASKED) return;
+    if (sermonStarting.has(player) || Scenes.get(player)?.name === SERMON_SCENE) return;
+    if (!wearingEmissaryRobes(player)) {
+      play(player, npcId, "infiltration-ii-entering-the-twilight-temple");
+      return;
+    }
+    sermonStarting.add(player);
+    Scenes.controls(player, true, true);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => openSermon(player));
+  }
+
+  /**
+   * A login on the walk-in tiles enters the zone too, while the client is still loading: it closes the chat
+   * as it does, which loses the scene. That entry is skipped; walking back in or Talk-to plays it.
+   */
+  function handleSermonZoneEnter({ player }) {
+    if (loggedInAtSermon.delete(player)) return;
+    enterTemple(player);
+  }
+
+  function markSermonLogin(player) {
+    const at = player.getLocation();
+    const { minX, maxX, minY, maxY, levels } = SERMON_ZONE;
+    if (at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY && levels.includes(at.getZ())) {
+      loggedInAtSermon.add(player);
+    }
+  }
+
+  function openSermon(player) {
+    sermonStarting.delete(player);
+    const scene = Scenes.open(player, SERMON_SCENE, SERMON_BOUNDS, { musicTrack: SERMON_MUSIC }, {
+      instance: SERMON_INSTANCE, at: SERMON_PLAYER_TILE, exit: SERMON_EXIT_TILE,
+    });
+    Scenes.controls(player, true, true);
+    Scenes.hideTabs(player);
+    scene.metzli = sermonActor(scene, SERMON_METZLI);
+    for (const member of SERMON_CAST) sermonActor(scene, member);
+    Scenes.later(scene, 1, () => Scenes.camera(player, ...SERMON_CAMERA));
+    Scenes.later(scene, 2, () => {
+      Scenes.fade(player, false);
+      player.getMovementQueue().setBlockMovement(false);
+      Scenes.walk(player, SERMON_WATCH_TILE);
+    });
+    Scenes.later(scene, 4, () => Scenes.closeFade(player));
+    Scenes.later(scene, 6, () => {
+      player.getMovementQueue().setBlockMovement(true);
+      play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-entering-the-twilight-temple");
+      whenIdle(player, () => abandonSermon(player, scene));
+    });
+  }
+
+  function sermonActor(scene, [id, x, y, facing]) {
+    return Scenes.actor(scene, id, [x, y, 0], [x + facing, y]);
+  }
+
+  /** The conversation was lost before the sermon ended: back outside, to hear it again. */
+  function abandonSermon(player, scene) {
+    if (Scenes.get(player) !== scene) return;
+    Scenes.place(player, SERMON_EXIT_TILE);
+    closeSermon(player);
+    Scenes.closeFade(player);
+  }
+
+  function closeSermon(player) {
+    Scenes.end(player, false);
+    Scenes.restoreTabs(player);
+  }
+
+  function bringOutPrisoner(player, resume) {
+    const scene = Scenes.get(player);
+    const march = ({ id, path }) => {
+      const [x, y] = SERMON_PRISONER_START;
+      const npc = Scenes.actor(scene, id, SERMON_PRISONER_START, [x, y - 1]);
+      Scenes.later(scene, 1, () => {
+        for (const tile of path) Scenes.walk(npc, tile);
+      });
+    };
+    march(SERMON_PRISONER);
+    Scenes.later(scene, 1, () => march(SERMON_ESCORT));
+    Scenes.later(scene, SERMON_PRISONER_TICKS, resume);
+  }
+
+  /** Stage 4 as the screen goes black, the real temple three ticks on (3128 ticks 335-342). */
+  function endSermon(player, resume) {
+    const scene = Scenes.get(player);
+    Scenes.later(scene, 3, () => {
+      setStage(player, STAGE_SERMON);
+      Scenes.fade(player, true);
+    });
+    Scenes.later(scene, 6, () => {
+      closeSermon(player);
+      Scenes.controls(player, true, true);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => {
+        Scenes.closeFade(player);
+        Scenes.controls(player, false);
+        resume();
+      });
+    });
+  }
+
+  function askPassphrase(player, npcId) {
     phraseWords.delete(player);
-    play(player, EMISSARY_TEMPLE_ID, "infiltration-ii-attempting-to-climb-downstairs");
+    play(player, npcId, "infiltration-ii-attempting-to-climb-downstairs", passphraseSteps);
+  }
+
+  /**
+   * The Wiki writes what follows a menu once, under its last option, so every option leads on to the same
+   * steps. Both captures answer "Final." then "Dawn."; the other words are the Wiki's "was not Final Dawn" branch.
+   */
+  function passphraseSteps(steps) {
+    const first = steps.find((step) => step.type === "choice");
+    const opener = first?.options?.find((option) => option.steps?.length);
+    const second = opener?.steps.find((step) => step.type === "choice");
+    const verdict = second?.options?.find((option) => option.steps?.length);
+    if (!verdict) return steps;
+    const secondMenu = { ...second, options: second.options.map((option) => ({ ...option, steps: verdict.steps })) };
+    const onward = opener.steps.map((step) => (step === second ? secondMenu : step));
+    const firstMenu = { ...first, options: first.options.map((option) => ({ ...option, steps: onward })) };
+    return steps.map((step) => (step === first ? firstMenu : step));
+  }
+
+  /** Fills the Wiki's blanks with the chosen words, and goes downstairs after the guard's last line. */
+  function handlePassphraseLine(event) {
+    const { player } = event;
+    const [first, second] = (phraseWords.get(player) ?? []).map((word) => word.slice(0, -1));
+    if (event.text === "[phrase 1]..." && first) event.text = `${first}...`;
+    // Live says "Dawn...?" where the Wiki writes "[phrase 2]?".
+    if (event.text === "[phrase 2]?" && second) event.text = `${second}...?`;
+    if (event.text === "That's right. Go right ahead." && quest.getStage(player) === STAGE_BASEMENT) {
+      event.after = () => fadedStep(player, () => player.moveTo(new Location(
+        TEMPLE_BASEMENT_ENTRY_TILE.x, TEMPLE_BASEMENT_ENTRY_TILE.y, TEMPLE_BASEMENT_ENTRY_TILE.z)));
+    }
+  }
+
+  /** Metzli turns to the prisoner to answer him, then back to the congregation (3128 ticks 326, 330). */
+  function handleSermonLine(event) {
+    const metzli = Scenes.get(event.player)?.metzli;
+    if (!metzli) return;
+    const [, x, y] = SERMON_METZLI;
+    if (event.text.startsWith("People like you")) event.before = () => Scenes.face(metzli, [x, y + 1]);
+    if (event.text.startsWith("Listen to the anger")) event.before = () => Scenes.face(metzli, [x + EAST, y]);
   }
 
   // ==========================================================================
@@ -2594,6 +2798,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       const actor = tracked(player, "guard-dog");
       event.actors = actor ? [actor] : [];
     }
+    if (player && isEmissaryTempleNpc(npcId)) {
+      handlePassphraseLine(event);
+      handleSermonLine(event);
+    }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
@@ -2619,14 +2827,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const { player, npcId, option } = event;
     if (isEmissaryTempleNpc(npcId)) {
       if (PHRASE_WORDS.has(option)) {
-        const words = [...(phraseWords.get(player) ?? []), option].slice(-2);
-        phraseWords.set(player, words);
-        // Quest Helper enters "Final." then "Dawn." directly; the dump also nests
-        // a second menu under "Eclipse.", so award the good branch here too.
-        if (correctPassphrase(player)) {
-          setStage(player, STAGE_BASEMENT);
-          player.moveTo(new Location(TEMPLE_BASEMENT_ENTRY_TILE.x, TEMPLE_BASEMENT_ENTRY_TILE.y, TEMPLE_BASEMENT_ENTRY_TILE.z));
-        }
+        phraseWords.set(player, [...(phraseWords.get(player) ?? []), option].slice(-2));
       }
       if (option === "Enter the passage.") {
         player.moveTo(new Location(TEMPLE_HIDDEN_ROOM_TILE.x, TEMPLE_HIDDEN_ROOM_TILE.y, TEMPLE_HIDDEN_ROOM_TILE.z));
@@ -2728,10 +2929,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** The chosen condition branch; side effects only (the branch answer lives in answerCondition). */
   function handleCondition(event) {
     const { player, npcId, stepId } = event;
-    if (isEmissaryTempleNpc(npcId) && stepId === COND_GOOD_PHRASE) {
-      setStage(player, STAGE_BASEMENT);
-      player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
-    }
+    if (isEmissaryTempleNpc(npcId) && stepId === COND_GOOD_PHRASE) setStage(player, STAGE_BASEMENT);
   }
 
   function handleAction(event) {
@@ -2746,10 +2944,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         setStage(player, STAGE_TASKED);
         player.moveTo(new Location(PALACE_TILE.x, PALACE_TILE.y, PALACE_TILE.z));
         return;
-      case ACTION_SERMON_OPENS:
-        if (!isEmissaryTempleNpc(npcId) || quest.getStage(player) !== STAGE_TASKED) return;
-        cameraBeat(player, [1693, 3245, 520], [1686, 3247, 519], 50);
-        setStage(player, STAGE_SERMON);
+      case ACTION_SERMON_PRISONER:
+        if (!isEmissaryTempleNpc(npcId) || Scenes.get(player)?.name !== SERMON_SCENE) return;
+        event.wait = (resume) => bringOutPrisoner(player, resume);
+        return;
+      case ACTION_SERMON_ENDS:
+        if (!isEmissaryTempleNpc(npcId) || Scenes.get(player)?.name !== SERMON_SCENE) return;
+        event.wait = (resume) => endSermon(player, resume);
         return;
       case ACTION_CHEST_CUTSCENE:
       case ACTION_CHEST_FIGHT:
@@ -2894,6 +3095,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (quest.getStage(player) === 0 && questComplete(player, "the_heart_of_darkness")) {
       player.getPacketSender().sendVarbit(16668, 1);
     }
+    markSermonLogin(player);
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
     ensureSafehouseTopObjects(player);
@@ -3073,6 +3275,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const [x, y, z] = key.split(",").map(Number);
     api.onZoneEnter({ minX: x, maxX: x, minY: y, maxY: y, levels: [z] }, handleStrangeTileStep);
   }
+  api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);

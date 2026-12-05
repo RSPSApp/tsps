@@ -113,7 +113,7 @@ export class WebGPUInstances {
                     mapY: ((regionY * 8) / Scene.MAP_SQUARE_SIZE) | 0,
                     maxLevel: Scene.MAX_LEVELS - 1,
                     loadNpcs: false,
-                    smoothTerrain: true,
+                    smoothTerrain: false,
                     ...r.osrsClient.clientPlugins.objectSettings(),
                     minimizeDrawCalls: true,
                     instance: { templateChunks, regionX, regionY },

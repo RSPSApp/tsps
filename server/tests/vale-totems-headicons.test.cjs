@@ -18,6 +18,7 @@ let icon;
 before(async () => {
   await CachePipeline.initialize();
   const api = { ...PluginManager.createApi('ValeTotemsHeadIconTest'),
+    onItemOnNpc() {},
     onServerStartup: fn => starts.push(fn),
     onPlayerLogin: fn => login.push(fn), onPlayerLogout: fn => logout.push(fn),
   };

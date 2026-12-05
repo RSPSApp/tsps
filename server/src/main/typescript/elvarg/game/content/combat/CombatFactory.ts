@@ -962,7 +962,9 @@ export class CombatFactory {
         primaryTarget: Mobile,
         candidate: Mobile,
         /** Max distance from the primary target; omit when the caller already shaped the area. */
-        spellRadius?: number
+        spellRadius?: number,
+        /** Area attacks that hit in single-way land too (Sol Slam). */
+        anywhere: boolean = false
     ): boolean {
         if (!candidate || candidate === attacker || candidate === primaryTarget) {
             return false;
@@ -983,8 +985,16 @@ export class CombatFactory {
         if (spellRadius !== undefined && !CombatFactory.footprintWithin(primaryTarget.getLocation(), candidate, spellRadius)) {
             return false;
         }
-        if (!AreaManager.inMulti(candidate)) {
+        if (!anywhere && !AreaManager.inMulti(candidate)) {
             return false;
+        }
+        // Single-way land: an "anywhere" area attack still leaves a candidate another player is fighting alone
+        // (canAttack's TARGET_IN_COMBAT rule), or it would steal the kill and the drops.
+        if (anywhere && !AreaManager.inMulti(candidate)) {
+            const holder = candidate.getCombat().getAttacker();
+            if (holder && holder !== attacker && holder.isPlayer() && holder.getHitpoints() > 0) {
+                return false;
+            }
         }
         if (candidate.isNpc() && !candidate.getAsNpc().getCurrentDefinition().isAttackable()) {
             return false;
@@ -1653,8 +1663,12 @@ export class CombatFactory {
         }
     }
 
-    /** Ticks an NPC's own attack must have been due before a second player's hit turns it (single-way combat). */
-    private static readonly SINGLE_WAY_RETARGET_TICKS = 8;
+    /**
+     * Ticks an NPC's own attack must have been due before it counts as out of combat again: a hit then
+     * flinches it afresh, and in single-way combat a second player's hit turns it. Wiki (Flinching): "an
+     * 8-tick in-combat timer" from when its retaliation delay ends, or from when it can attack again if it did.
+     */
+    private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
     static handleRetaliation(attacker: Mobile, target: Mobile) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
@@ -1696,12 +1710,15 @@ export class CombatFactory {
         // 229/02787 t765 -> 769, 773 -> 777; 227/01718 t7873 -> 7880 -> 7885. docs/single-combat.md.
         // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8; and one that
         // never attacked (a safespotted one) has only its flinch to wait out, 8 ticks past it.
-        const npcTurnsInSingle =
+        // The same 8 ticks put an NPC out of combat for the flinch below, whoever hits it.
+        const npcOutOfCombat =
             target.isNpc() &&
+            target.getCombat().ticksSinceAttackReady() >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
+        const npcTurnsInSingle =
+            npcOutOfCombat &&
             attacker.isPlayer() &&
             currentTarget != null &&
-            currentTarget.isPlayer() &&
-            target.getCombat().ticksSinceAttackReady() >= CombatFactory.SINGLE_WAY_RETARGET_TICKS;
+            currentTarget.isPlayer();
 
         if (!hasActiveDifferentTarget || npcCanRetargetInMulti || npcLeavesNpcFight || npcTurnsInSingle) {
             let auto_ret = false;
@@ -1731,11 +1748,16 @@ export class CombatFactory {
             // on the very next tick regardless of weapon speed.
             // An NPC turning from one player to another in single-way combat flinches too (the captures above:
             // the turn at t182 and the attack at 184, 7885 and 7887).
+            // So does an NPC that still has its target but is out of combat: one that could not get at a
+            // player on a safespot, or has not reached them yet, flinches on each hit that lands once its
+            // attack has been due for 8 ticks, which is what lets a player hit and hide over and over.
+            // Wiki (Flinching): the flinch lasts floor(attack speed / 2) + 8 ticks from the hit, or
+            // attack speed + 8 from an attack the monster did make. docs/single-combat.md.
             if (
                 currentTarget == null ||
                 currentTarget.getHitpoints() <= 0 ||
                 !currentTarget.isRegistered() ||
-                (npcTurnsInSingle && hasActiveDifferentTarget && !npcCanRetargetInMulti)
+                npcOutOfCombat
             ) {
                 const attackSpeed = Math.max(
                     1,
@@ -1745,6 +1767,13 @@ export class CombatFactory {
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;
+                // Aggression may have selected a player since this NPC retaliation was queued.
+                // Opt-in player-priority hunters must not be pulled back into the NPC fight.
+                const liveTarget = target.getCombat().getTarget();
+                if (target.isNpc() && target.hasFlag("combat:prefer-players") && attacker.isNpc()
+                    && liveTarget?.isPlayer() && liveTarget.isRegistered() && liveTarget.getHitpoints() > 0) {
+                    return;
+                }
                 if (target.isPlayer() &&
                     (!target.getAsPlayer().autoRetaliateReturn() || playerIsBusy()
                         || target.hasFlag?.("combat:no-retaliate") === true)) {
@@ -1784,6 +1813,15 @@ export class CombatFactory {
         // (Tekton, "immune to binding effects"; DT2's Ancient Guardian).
         if (character.hasFlag?.("combat:unfreezable")) {
             return;
+        }
+
+        // A named freeze (an icy breath) may be refused outright, as poison is: content answers the same question.
+        if (kind) {
+            const status = { target: character, kind, allow: true };
+            PluginManager.emitCustomEvent("combat:status-apply", status);
+            if (status.allow === false) {
+                return;
+            }
         }
 
         // The target area owns movement restrictions here. A veto precedes all new freeze
@@ -2036,6 +2074,11 @@ export class CombatFactory {
             slot = Equipment.WEAPON_SLOT;
         }
         const ammoItem = player.getEquipment().get(slot);
+
+        // `ranged:ammo-fired` { player, itemId, amount }: worn ammunition or a thrown weapon leaving the
+        // player, kept or not (a league's "Shoot 6 iron arrows"). Plugin-owned ammunition and charged bows
+        // returned above, as did a shot `combat:ammo-saving` spared outright.
+        PluginManager.emitCustomEvent("ranged:ammo-fired", { player, itemId: ammoItem.getId(), amount });
 
         // Per shot: 20% break, (80 - recovery)% land on the floor where the target stood,
         // the rest is recovered by a plugin (Ava's devices).

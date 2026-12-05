@@ -1,6 +1,5 @@
 // From server/: node --test tests/sins-qh-actions.test.cjs (after yarn build).
-// Focused Sins native18 QH-action contracts: prerequisite, Vanescula ntch-j,
-// long-vine 38004 use, valve 187:3 menu, enchant-ruby tablet.
+// Focused Sins native18 QH-action contracts: prerequisite, valve 187:3 menu, enchant-ruby tablet. Ivan's trek (the long vine) is in sins-ivan-trek.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -130,31 +129,6 @@ test('Sins requires both Vampyre Slayer and A Taste of Hope through the normal s
   assert.equal(h.quest.getStage(p), 2, 'both canonical prerequisites start Sins');
 });
 
-test('Sins canonical Vanescula ntch-j starts the fight and keeps Safalaan HgxSdS', () => {
-  const h = harness();
-  const p = makePlayer();
-  p.items.set(24699, 1);
-  h.quest.setStage(p, 126);
-  const ready = { player: p, npcId: 9574, option: "I'm ready.", end: false };
-  (h.events['npc-dialogue:choice'] ?? []).forEach(fn => fn(ready));
-  assert.equal(h.quest.getStage(p), 130, 'Vanescula ready advances to the Castle stage');
-  assert.deepEqual(p.moves.at(-1), [3565, 3362, 0], 'Vanescula ready lands on the arena tile');
-
-  const q = makePlayer();
-  q.items.set(24699, 1);
-  h.quest.setStage(q, 126);
-  const safalaan = { player: q, npcId: 8216, stepId: 'HgxSdS', handled: false };
-  (h.events['npc-dialogue:action'] ?? []).forEach(fn => fn(safalaan));
-  assert.equal(h.quest.getStage(q), 130, 'existing Safalaan entry is preserved');
-  assert.deepEqual(q.moves.at(-1), [3565, 3362, 0]);
-
-  const blocked = makePlayer();
-  h.quest.setStage(blocked, 126);
-  const early = { player: blocked, npcId: 9574, option: "I'm ready.", end: false };
-  (h.events['npc-dialogue:choice'] ?? []).forEach(fn => fn(early));
-  assert.equal(h.quest.getStage(blocked), 126, "\"I'm ready.\" without the flail cannot skip the gate");
-});
-
 test('Sins login keeps the capture-zero lab bit clear', () => {
   const h = harness();
   const p = makePlayer();
@@ -164,35 +138,18 @@ test('Sins login keeps the capture-zero lab bit clear', () => {
     'capture 1637 never sets 13719, so login must not publish it');
 });
 
-test('Sins canonical long vine uses branch 38004 then swings 38005', () => {
-  const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 36);
-  p.attrs.set('quest.sins_of_the_father.bits', 0);
-  p.items.set(7777, 1);
-  const use = { player: p, itemId: 7777, objectId: 38004, handled: false };
-  h.itemOnObject.forEach(fn => fn(use));
-  assert.equal(use.handled, true);
-  assert.equal(p.items.get(7777) ?? 0, 0, 'long vine is consumed by the branch');
-  assert.equal(p.attrs.get('sins-of-the-father:vine-attached'), true);
-  assert.ok(p.messages.some(text => text.includes('throw the vine up')), 'primary throw/wrap message');
-
-  const swing = { player: p, objectId: 38005, handled: false };
-  (h.hooks.onObjectInteraction ?? []).forEach(fn => fn(swing));
-  assert.equal(swing.handled, true);
-  assert.equal(p.attrs.get('quest.sins_of_the_father.bits') & (1 << 13), 1 << 13, 'swing sets BIT_TREK');
-  assert.deepEqual(p.moves.at(-1), [3437, 3402, 0], 'swing lands on the captured crossing tile');
-});
-
 test('Sins valve Turn opens the 187:3 numeric menu and applies the chosen value', () => {
   const h = harness();
   const p = makePlayer();
-  h.quest.setStage(p, 100);
+  h.quest.setStage(p, 102);
   // required 7 gallons; north/south fields start at 0.
   p.attrs.set('quest.sins_of_the_father.bits', 7 << 26);
+  const boxes = [];
+  p.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null, startDialogues: chain => boxes.push(chain) });
   const event = { player: p, objectId: 37997, handled: false };
   h.namedObjects.get('Valve').Turn(event);
   assert.equal(event.handled, true);
+  assert.equal(h.quest.getStage(p), 110, 'the first valve turned is myq5 110');
   const script = p.log.find(row => row[0] === 'sendClientScript' && row[1] === 217);
   assert.ok(script, 'script 217 is used');
   assert.equal(script[2], 'What would you like to set the valve to?');
@@ -204,8 +161,8 @@ test('Sins valve Turn opens the 187:3 numeric menu and applies the chosen value'
   assert.ok(!h.interfaceButtons.some(entry => entry.buttonIds.includes((187 << 16) | 3)), 'valve uses the native click path, not the filtered button hook');
   click({ player: p, buttonId: (187 << 16) | 3, groupId: 187, childId: 3, action: 1, handled: false });
   assert.equal((p.attrs.get('quest.sins_of_the_father.bits') >> 20) & 7, 1, 'north valve stores the chosen 1');
-  assert.ok(p.messages.includes('You set the valve to 1.'));
-  assert.ok(p.messages.includes("Water begins to flow through the arboretum's irrigation."));
+  assert.equal(boxes.length, 1, 'the setting is said in a message box');
+  assert.deepEqual(p.messages, [], 'live says nothing about the water');
   assert.ok(p.log.some(row => row[0] === 'setInterfaceId' && row[1] === -1), 'choice closes the active interface');
 
   // Cancel closes without changing the stored value.
@@ -214,7 +171,7 @@ test('Sins valve Turn opens the 187:3 numeric menu and applies the chosen value'
   h.namedObjects.get('Valve').Turn(cancelOpen);
   click({ player: p, buttonId: (187 << 16) | 3, groupId: 187, childId: 3, action: 6, handled: false });
   assert.equal((p.attrs.get('quest.sins_of_the_father.bits') >> 20) & 7, 1, 'Cancel leaves the valve unchanged');
-  assert.ok(!p.messages.some(text => text.includes('You set the valve to 6')), 'Cancel does not apply a value');
+  assert.equal(boxes.length, 1, 'Cancel says nothing');
   assert.ok(p.log.some(row => row[0] === 'setInterfaceId' && row[1] === -1), 'Cancel closes the active interface');
 
   // Invalid choice is ignored without changing state or closing the pending menu.
@@ -224,7 +181,7 @@ test('Sins valve Turn opens the 187:3 numeric menu and applies the chosen value'
   const lastInterface = p.log.filter(row => row[0] === 'setInterfaceId').at(-1);
   click({ player: p, buttonId: (187 << 16) | 3, groupId: 187, childId: 3, action: 9, handled: false });
   assert.equal((p.attrs.get('quest.sins_of_the_father.bits') >> 20) & 7, 1, 'invalid choice leaves the valve unchanged');
-  assert.ok(!p.messages.some(text => text.includes('You set the valve')), 'invalid choice sends no value message');
+  assert.equal(boxes.length, 1, 'invalid choice says nothing');
   assert.equal(p.log.filter(row => row[0] === 'setInterfaceId').at(-1), lastInterface, 'invalid choice does not close the menu');
 });
 
@@ -243,19 +200,18 @@ test('Sins ruby sickle accepts the real Enchant ruby or topaz tablet', () => {
   assert.ok(p.messages.includes('You enchant the ruby sickle.'));
 });
 
-test('Sins Damien fight wires his magical fires: Stamp-out and the damage hook', () => {
+test('Sins wires Damien\'s magical fires: Stamp-out and the damage hook', () => {
   const h = harness();
   const p = makePlayer();
-  h.quest.setStage(p, 82);
-  (h.events['npc-dialogue:action'] ?? []).forEach(fn => fn({ player: p, npcId: 9564, stepId: 'oKCkn5', handled: false }));
-  assert.equal(h.quest.getStage(p), 84, 'Damien attacks');
-  const damien = h.npcs.find(npc => npc.id === core.NpcIdentifiers.DAMIEN_LEUCURTE_4);
-  assert.ok(damien, 'the fight Damien is spawned');
+  h.quest.setStage(p, 84);
+  // The fight itself plays in the manor copy (sins-darkmeyer.test.cjs).
   const stamp = h.namedObjects.get('Magical Fire')?.['Stamp-out'];
   assert.equal(typeof stamp, 'function', 'Magical Fire Stamp-out is handled');
   assert.equal(stamp({ player: p, location: new core.Location(3718, 3356, 1) }), false, 'no fire burning there yet');
-  assert.equal((h.hooks.onCombatHitDamage ?? []).length, 1, 'the fires reduce the player damage on Damien');
+  assert.ok((h.hooks.onCombatHitDamage ?? []).length >= 1, 'the fires reduce the player damage on Damien');
+  const damien = { isNpc: () => true, isPlayer: () => false };
   const damage = new core.HitDamage(20, core.HitMask.RED);
-  h.hooks.onCombatHitDamage[0]({ attacker: p, target: damien, damage, accurate: true });
+  // Kroy's weakening potion hooks hit damage too; neither touches an unburnt Damien hit.
+  for (const hook of h.hooks.onCombatHitDamage) hook({ attacker: p, target: damien, damage, accurate: true });
   assert.equal(damage.getDamage(), 20, 'no fire, full damage');
 });

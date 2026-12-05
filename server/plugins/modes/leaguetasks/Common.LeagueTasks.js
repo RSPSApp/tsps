@@ -3,7 +3,9 @@
  * cache ids and captured packets (data/league-task-list.json), the hand-written trigger overlay
  * (data/league-task-triggers.json), each league's name and colour (data/leagues.json), a
  * character's league (LeagueMode's `league:profile`) and its completed tasks (LeaguePoints'
- * `league:completed-tasks`).
+ * `league:completed-tasks`). Grid Master's tiles are one more catalog here (GRID_TYPE), so its
+ * tiles are completed by the same trigger kinds; its players, completion and progress are asked of
+ * the Grid Master plugin by event.
  */
 const fs = require("fs");
 const path = require("path");
@@ -12,6 +14,9 @@ const path = require("path");
 const FILTERS_ATTRIBUTE = "league:task-filters";
 /** Kills credited to open kill tasks: task id -> kills of any NPC the task accepts. */
 const KILLS_ATTRIBUTE = "league:task-kills";
+
+/** The catalog of Grid Master's tiles (modes/gridmaster/data/tile-triggers.json): no league's type. */
+const GRID_TYPE = 1001;
 
 let api = null;
 let core = null;
@@ -43,6 +48,34 @@ function init(pluginApi) {
     const slots = tasks.reduce((most, task) => Math.max(most, task.index + 1), 0);
     catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
   }
+  addGridCatalog(JSON.parse(fs.readFileSync(path.join(dir, "..", "gridmaster", "data", "tile-triggers.json"), "utf8")));
+}
+
+/**
+ * A tile is one task, or one per deed that completes it (`any`), or one per part of it (`parts`,
+ * each setting its own bit). A trigger's reach is a tile's progress: `advance` adds to it.
+ */
+function addGridCatalog({ tiles, places: gridPlaces }) {
+  places = { ...places, ...gridPlaces };
+  const tasks = tiles.flatMap(({ tile, name, trigger, any, parts }) => {
+    const task = (id, own, bit) => ({ id, index: tile, tile, bit, name, tier: 1, points: 0, trigger: own });
+    if (parts) return parts.map((part, bit) => task(`grid-${tile}-${bit}`, part, bit));
+    if (any) return any.map((one, index) => task(`grid-${tile}-${index}`, one));
+    return [task(`grid-${tile}`, trigger)];
+  });
+  const progress = (player, each, amount) => api.emitCustomEvent("gridmaster:progress", { player, tile: each.tile, amount, bit: each.bit });
+  catalogs.set(GRID_TYPE, {
+    key: "gridmaster", fromCache: false, tiers: [], tasks, slots: 0, byId: new Map(tasks.map((task) => [task.id, task])),
+    external: {
+      completed(player) {
+        const query = { player, complete: [], parts: {} };
+        api.emitCustomEvent("gridmaster:tiles", query);
+        return tasks.filter((task) => query.complete.includes(task.tile) || (task.bit !== undefined && ((query.parts[task.tile] >> task.bit) & 1) === 1)).map((task) => task.id);
+      },
+      complete: (player, each) => (progress(player, each, Number.MAX_SAFE_INTEGER), true),
+      advance: progress,
+    },
+  });
 }
 
 /** The league a character is in (its type), or null for a main character or a league without a catalog. */
@@ -50,7 +83,10 @@ function leagueOf(player) {
   const query = { player, league: null };
   api.emitCustomEvent("league:profile", query);
   const type = Number(query.league);
-  return query.league !== null && catalogs.has(type) && leagues[type] ? type : null;
+  if (query.league !== null) return catalogs.has(type) && leagues[type] ? type : null;
+  const grid = { player, playing: false };
+  api.emitCustomEvent("gridmaster:is-playing", grid);
+  return grid.playing === true ? GRID_TYPE : null;
 }
 
 /** Every league type with a catalog. */
@@ -72,6 +108,9 @@ function league(type) {
 
 /** The ids of the character's completed tasks (LeaguePoints keeps them). */
 function completedIds(player) {
+  const grid = { player, playing: false };
+  api.emitCustomEvent("gridmaster:is-playing", grid);
+  if (grid.playing === true) return catalogs.get(GRID_TYPE).external.completed(player);
   const query = { player, ids: [] };
   api.emitCustomEvent("league:completed-tasks", query);
   return Array.isArray(query.ids) ? query.ids : [];
@@ -102,7 +141,7 @@ function message(key, values = {}) {
 
 module.exports = {
   init, leagueOf, types, catalog, task, league, completedIds, rowId, tierName, colourOf, message, inPlace,
-  FILTERS_ATTRIBUTE, KILLS_ATTRIBUTE,
+  FILTERS_ATTRIBUTE, KILLS_ATTRIBUTE, GRID_TYPE,
   get data() { return data; },
   get api() { return api; },
   get core() { return core; },

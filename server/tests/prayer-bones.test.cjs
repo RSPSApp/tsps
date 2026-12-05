@@ -443,11 +443,15 @@ test("a scatter resolves on the click, with the sequence, synth, message and exp
     getPacketSender: () => ({ sendInterfaceRemoval() {}, sendTypedMessage: spamTo(who) }),
     performAnimation: (animation) => animations.push(animation),
   });
+  const scattered = [];
+  handlers.set("prayer:scattered", [(event) => scattered.push({ itemId: event.itemId, region: event.region })]);
   // This api has no CountdownTask or task manager, so a scatter that waited for a later tick throws.
   assert.deepEqual(firstActions.map((handler) => handler({ player: who, itemId: vile, slot: 0, handled: false })), [false, true]);
   assert.equal(slots[0], null);
   assert.equal(who.xp.get(Skill.PRAYER), 25);
   assert.deepEqual(who.messages, ["You scatter the ashes."]);
+  // The league task for Yama's lair reads the map square (1502,5593 is 23,87 -> 5975).
+  assert.deepEqual(scattered, [{ itemId: vile, region: (3222 >> 6 << 8) | (3218 >> 6) }]);
   assert.deepEqual(animations.map((animation) => animation.id), [2295]);
   assert.deepEqual(who.sounds.map((sound) => sound.getId()), [2444]);
 });

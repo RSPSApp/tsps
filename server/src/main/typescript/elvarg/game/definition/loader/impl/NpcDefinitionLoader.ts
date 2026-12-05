@@ -55,7 +55,7 @@ type CombatStats = {
 
 type CombatAnimation = {
     anims?: { spawn?: number | null; attack?: number; block?: number; death?: number };
-    sounds?: { death?: number };
+    sounds?: { death?: number; hit?: number };
     projectile?: number;
     /** The spotanim the npc plays on its own tick when it fires a ranged shot (an arrow drawn on a bow). */
     launchGraphic?: number;
@@ -67,6 +67,8 @@ type CombatAnimation = {
     respawn?: number;
     /** Tiles an aggressive NPC searches for a target from its current south-west tile; 3 when absent. */
     huntRange?: number;
+    /** Tiles its ranged or magic attack reaches; the combat method's 6 or 10 when absent. */
+    attackRange?: number;
     /** Manager-authored combat values, applied only to cloned custom NPC IDs. */
     maxHit?: number;
     attackType?: string;
@@ -572,6 +574,9 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             const huntRange = animationFile.npcs?.[key]?.huntRange;
             if (Number.isInteger(huntRange) && huntRange >= 1) definition.setHuntRange(huntRange);
 
+            const attackRange = animationFile.npcs?.[key]?.attackRange;
+            if (Number.isInteger(attackRange) && attackRange >= 1) definition.setAttackRange(attackRange);
+
             const animation = animations[key];
             if (animation) {
                 Object.assign(definition, {
@@ -580,6 +585,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
                     deathAnim: animation.anims?.death ?? definition.getDeathAnim(),
                     spawnAnim: animation.anims?.spawn ?? definition.getSpawnAnim(),
                     deathSound: animation.sounds?.death ?? definition.getDeathSound(),
+                    hitSound: animation.sounds?.hit ?? definition.getHitSound(),
                 });
             }
             // A hand-set deathTicks wins, then this NPC's captured timing, then the timing every

@@ -2346,6 +2346,19 @@ test("Transmute: with the bank toggle a stack's products go to the bank; with th
   assert.equal(inventory.getAmount(I.UNCUT_SAPPHIRE_2), 10, "no transmute");
 });
 
+test("Transmute: the spells' Swap-Effect op flips the alchemy toggle; their other ops do not", () => {
+  const player = cases(TRANSMUTE).relic;
+  const click = (child, action) => hooks[`button:${(218 << 16) | child}`]({ player, action });
+  const sent = player.sent.messages.length;
+  click(199, 1);
+  assert.equal(player.sent.messages.length, sent);
+  click(199, 10);
+  const first = player.sent.messages.at(-1);
+  assert.match(first, /Transmute - /);
+  click(200, 10);
+  assert.notEqual(player.sent.messages.at(-1), first, "flipped back");
+});
+
 test("Transmute: the ledger, carried or worn, is endless nature runes; an item used on it shows its row with its own tier in red", () => {
   const who = cases(TRANSMUTE);
   const bypass = (player) => {

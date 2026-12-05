@@ -268,8 +268,8 @@ function createTalk(api, common, { scene, devices }) {
   function answerCondition({ npcId, player, text }) {
     const prose = String(text ?? "");
     if (MALCOLMS.has(npcId)) {
-      if (/^Without the Ghostspeak amulet/i.test(prose)) return !common.wearingGhostspeak(player);
-      if (/^With the Ghostspeak amulet/i.test(prose)) return common.wearingGhostspeak(player);
+      if (/^Without the Ghostspeak amulet/i.test(prose)) return !common.hearsGhosts(player);
+      if (/^With the Ghostspeak amulet/i.test(prose)) return common.hearsGhosts(player);
       const tokens = /^If the player (has|does not have) (\d+) Ecto-tokens/i.exec(prose);
       if (tokens) {
         const enough = common.stage(player) >= STAGE.CHICKENS && has(player, ITEM.ECTO_TOKEN, Number(tokens[2]));
@@ -394,7 +394,7 @@ function createTalk(api, common, { scene, devices }) {
     after("alice", V.ALICE_BANK, moves(STAGE.MALCOLM_BANK, STAGE.CRONE));
 
     // Malcolm
-    after("malcolm", V.MALCOLM_LOVE, at(STAGE.STARTED, (player) => { if (common.wearingGhostspeak(player)) common.advance(player, STAGE.MALCOLM_LOVE); }));
+    after("malcolm", V.MALCOLM_LOVE, at(STAGE.STARTED, (player) => { if (common.hearsGhosts(player)) common.advance(player, STAGE.MALCOLM_LOVE); }));
     after("malcolm", V.MALCOLM_SAVINGS, moves(STAGE.ALICE_LOVE, STAGE.MALCOLM_SAVINGS));
     after("malcolm", V.MALCOLM_BANK, moves(STAGE.ALICE_SAVINGS, STAGE.MALCOLM_BANK));
     add(AFTER, "malcolm", lastLine(option(steps(V.MALCOLM_GIVE_AMULET), /^Okay, you need it more/).steps), at(STAGE.AMULET, (player) => {
@@ -600,7 +600,7 @@ function createTalk(api, common, { scene, devices }) {
   function itemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (MALCOLMS.has(npcId)) {
-      if (!common.wearingGhostspeak(event.player) && common.stage(event.player) < STAGE.MALCOLM_AMULET) return;
+      if (!common.hearsGhosts(event.player) && common.stage(event.player) < STAGE.MALCOLM_AMULET) return;
       event.handled = true;
       startTranscript(api, event.player, npcId, "Malcolm", event.itemId === ITEM.CHICKEN ? MALCOLM_ITEM.CHICKEN : MALCOLM_ITEM.OTHER, undefined, event.target);
       return;

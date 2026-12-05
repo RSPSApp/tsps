@@ -53,6 +53,8 @@ in osrsreboxed-db's `capture-sources.json`.
   is done (t158, t162, t2335), then her shop (Ava's Odds and Ends) and Ava's Devices (interface 67).
 - **Heads.** Every line carries the spawn's id as its chathead: 4408 Ava, 4410 the Witch, 4415 Malcolm, 13651
   the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture.
+- **Malcolm** is understood with a ghostspeak amulet worn or Morytania legs 2 or better (Wiki, Ghostspeak
+  amulet); the crone wants the amulet itself, which she makes hers from.
 - **Alice** greets and offers her shop menu before every quest line; "I'm here about a quest." is its fourth
   option until stage 80, after which she thanks the player and the menu has three (t1085-t1299, t1649).
 - **The crone.** The hair is a message box (t1418). A lost amulet is given again. From stage 80 she is thanked
@@ -121,5 +123,6 @@ scroll; the rest of the chase (cow, Cow31337Killer, Alice, the end fade) is pack
 
 Found and fixed after the run: the scroll's reward lines and their order, the assembler row without Dragon
 Slayer II, Ava's quiver sub-menu and two options that led nowhere, items used on Malcolm, a chicken bought
-with no room. Open: at the chase's start the fade leaves a strip of the world visible at each side of a wide
+with no room. The plugin changed after this run (playthrough and review fixes), so the index lists the quest as needing a
+recheck. Open: at the chase's start the fade leaves a strip of the world visible at each side of a wide
 client for about two seconds.

@@ -122,6 +122,12 @@ function createCommon(api) {
   const hasCroneAmulet = (player) => has(player, ITEM.CRONE_AMULET) || has(player, ITEM.CRONE_AMULET_2);
   const takeCroneAmulet = (player) => inventory(player).deleteNumber(has(player, ITEM.CRONE_AMULET) ? ITEM.CRONE_AMULET : ITEM.CRONE_AMULET_2, 1);
   const wearingGhostspeak = (player) => GHOSTSPEAK.has(player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.());
+  const MORYTANIA_LEGS = new Set([I.MORYTANIA_LEGS_2, I.MORYTANIA_LEGS_3, I.MORYTANIA_LEGS_4]);
+  /**
+   * Malcolm is understood with a ghostspeak amulet or, as anywhere one is required, Morytania legs 2 or better
+   * (Wiki, Ghostspeak amulet). The crone keeps wearingGhostspeak: she makes her amulet from the worn one.
+   */
+  const hearsGhosts = (player) => wearingGhostspeak(player) || MORYTANIA_LEGS.has(player.getEquipment().get(Equipment.LEG_SLOT)?.getId?.());
   const wieldingChicken = (player) => player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === ITEM.CHICKEN;
   const hasGoodAxe = (player) => [...GOOD_AXES].some((axe) => has(player, axe) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === axe);
   const level = (player, skill) => player.getSkillManager().getMaxLevel(skill);
@@ -145,7 +151,7 @@ function createCommon(api) {
     PAGE, KEY, STAGE, NPC, ITEM, ALICES, MALCOLMS, MASTERS, Skill,
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
-    stage, advance, has, hasCroneAmulet, takeCroneAmulet, wearingGhostspeak, wieldingChicken, hasGoodAxe, level,
+    stage, advance, has, hasCroneAmulet, takeCroneAmulet, wearingGhostspeak, hearsGhosts, wieldingChicken, hasGoodAxe, level,
     questComplete, ayaIsMaster, inMine,
   };
 }

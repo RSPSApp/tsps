@@ -173,6 +173,19 @@ test("Malcolm needs a ghostspeak amulet; his message moves the stage when the ta
   assert.equal(h.stage(f), 20, said.join(" / "));
 });
 
+test("Morytania legs 2 or better stand in for the ghostspeak amulet with Malcolm (Wiki)", async (t) => {
+  for (const legs of [I.MORYTANIA_LEGS_2, I.MORYTANIA_LEGS_4]) {
+    const f = actor(t, "malcolm", 10, { amulet: false });
+    f.player.getEquipment().setItem(core.Equipment.LEG_SLOT, new core.Item(legs, 1));
+    const said = await talk(f, ["Your animals don't look too healthy."]);
+    assert.equal(h.stage(f), 20, said.join(" / "));
+  }
+  const plain = actor(t, "malcolm", 10, { amulet: false });
+  plain.player.getEquipment().setItem(core.Equipment.LEG_SLOT, new core.Item(I.MORYTANIA_LEGS_1, 1));
+  assert.deepEqual(await talk(plain, ["Your animals don't look too healthy."]), ["Malcolm: Woo woo!"]);
+  assert.equal(h.stage(plain), 10);
+});
+
 test("Alice greets and offers her menu before every quest line; the stage moves on the last continue (1113-1129)", async (t) => {
   const f = actor(t, "alice", 20);
   await h.talk(f, f.npc);

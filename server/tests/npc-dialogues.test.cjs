@@ -109,6 +109,29 @@ test('a condition branch that continues reaches the next sibling check', () => {
   assert.deepEqual(steps.map((step) => step.npc).filter(Boolean), ['very strong', 'assigned']);
 });
 
+test('the generated Wise Old Man menu keeps its sibling options together', () => {
+  // The exporter keeps a post-option tcond with its preceding option instead of
+  // closing the menu; the runtime no longer repairs the split.
+  const wiseOldMan = talk('Wise Old Man').find((step) => step.type === 'choice');
+  assert.deepEqual(wiseOldMan.options.map((option) => option.text), [
+    'Can I get another hood for my Quest Point Cape?',
+    'Can I buy a Quest Point Cape, please?',
+    'More...',
+  ]);
+  const hood = wiseOldMan.options[0];
+  assert.equal(hood.steps.at(-1).type, 'condition');
+  assert.equal(hood.steps.at(-1).text, 'If the player has no inventory space:');
+  assert.equal(hood.steps.at(-1).steps[0].npc.startsWith("You don't appear to have enough space"), true);
+  const more = wiseOldMan.options[2];
+  const moreMenu = more.steps.find((step) => step.type === 'choice');
+  assert.deepEqual(moreMenu.options.map((option) => option.text), [
+    'Is there anything I can do for you?',
+    'What did you ask me to do?',
+    'Could you check my items for junk, please?',
+    "I'd just like to ask you something.",
+  ]);
+});
+
 test('a nested "jump above" reaches an unselected sibling instead of looping', () => {
   // The nested option's jump is written "above"; its target is the sibling of the
   // same text on the outer menu, which has not been selected yet.
@@ -201,6 +224,36 @@ test('action dialogue events carry their Wiki step id', () => {
   startDialogue(api, event, [{ type: 'action', text: 'The memory returns.', id: 'memory-restored' }], {},
     { ...event, pages: [] });
   assert.deepEqual(actions, ['memory-restored']);
+});
+
+test('a message handler can replace a hand-out box with transcript speech', () => {
+  const entries = [];
+  const player = {
+    getDialogueManager: () => ({
+      reset() {},
+      startDialogues(chain) {
+        for (const entry of [...chain.getDialogues().values()].sort((a, b) => a.getIndex() - b.getIndex())) {
+          entries.push({ name: entry.constructor.name, text: entry.text });
+          try { entry.send(player); } catch { /* unwired dialogue entries are fine here */ }
+        }
+      },
+    }),
+    getPacketSender: () => ({ sendInterfaceRemoval() {} }),
+    sendMessage() {},
+  };
+  const definition = { getName: () => 'Wise Old Man', getId: () => 1259 };
+  const event = { player, npc: { getId: () => 1259 }, npcId: 1259, definition };
+  const api = {
+    emitCustomEvent(name, request) {
+      if (name !== 'npc-dialogue:action' || request.kind !== 'message') return;
+      request.handled = true;
+      request.steps = [{ npc: 'You have no room.' }, { type: 'end' }];
+    },
+  };
+  startDialogue(api, event, [{ type: 'message', text: 'The Wise Old Man hands you a free hood.', id: 'hood' }], {},
+    { ...event, pages: [] });
+  assert.ok(entries.some((entry) => entry.text === 'You have no room.'));
+  assert.equal(entries.some((entry) => /Statement|Item/.test(entry.name)), false, 'no hand-out box');
 });
 
 test('a random alternative ending "same as above" repeats the previous alternative, not another menu', () => {

@@ -214,16 +214,80 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// Actors follow native bilinear grounding; terrain-depth correction keeps its rendered floor.
+// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
+fn getTileSurface(x: i32, z: i32, plane: u32) -> i32 {
+    return textureLoad(
+        u_mapHeight,
+        vec2<i32>(actorU.u_sceneBorderSize + x, actorU.u_sceneBorderSize + z),
+        i32(plane) + 4,
+        0,
+    ).r;
+}
+
+// The ground of one tile at offset (0-1 across it), from its corners (SW, SE, NW, NE), as the
+// native getTileHeight: on a plain tile the two triangles it is drawn with (split south-east to
+// north-west), otherwise the smooth blend of its four corners.
+fn actorTileHeight(h: vec4<f32>, surface: i32, offset: vec2<f32>) -> f32 {
+    if (surface == 1) {
+        if (offset.x + offset.y <= 1.0) {
+            return h.x + (h.y - h.x) * offset.x + (h.z - h.x) * offset.y;
+        }
+        return h.w + (h.z - h.w) * (1.0 - offset.x) + (h.y - h.w) * (1.0 - offset.y);
+    }
+    return mix(mix(h.x, h.y, offset.x), mix(h.z, h.w, offset.x), offset.y);
+}
+
+fn getTileCornerHeights(tile: vec2<i32>, plane: u32) -> vec4<f32> {
+    return vec4<f32>(
+        f32(getTileHeight(tile.x, tile.y, plane)),
+        f32(getTileHeight(tile.x + 1, tile.y, plane)),
+        f32(getTileHeight(tile.x, tile.y + 1, plane)),
+        f32(getTileHeight(tile.x + 1, tile.y + 1, plane)),
+    );
+}
+
+// The ground under one point, for an actor. Terrain-depth correction keeps the rendered floor.
 fn getActorHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     let tilePos = pos / f32(tileSize);
     let tile = vec2<i32>(floor(tilePos));
-    let offset = fract(tilePos);
-    let row0 = mix(f32(getTileHeight(tile.x, tile.y, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y, plane)), offset.x);
-    let row1 = mix(f32(getTileHeight(tile.x, tile.y + 1, plane)),
-        f32(getTileHeight(tile.x + 1, tile.y + 1, plane)), offset.x);
-    return mix(row0, row1, offset.y);
+    return actorTileHeight(getTileCornerHeights(tile, plane), getTileSurface(tile.x, tile.y, plane), fract(tilePos));
+}
+
+// Where an actor stands, as the native getMinTileHeightInRadius: on the highest ground under
+// its footprint. That is its centre, the four points halfSize units out on each diagonal, and
+// every tile corner inside that square. On a slope it stands on the high side, clear of the
+// ground under its centre. halfSize 0 is the ground under the centre alone.
+fn getActorFootprintHeight(pos: vec2<f32>, plane: u32, halfSize: f32) -> f32 {
+    if (halfSize < 0.5) {
+        return getActorHeightInterp(pos, plane);
+    }
+    let low = (pos - vec2<f32>(halfSize)) / f32(tileSize);
+    let high = (pos + vec2<f32>(halfSize)) / f32(tileSize);
+    let lowTile = vec2<i32>(floor(low));
+    let highTile = vec2<i32>(floor(high));
+    if (lowTile.x == highTile.x && lowTile.y == highTile.y) {
+        // The whole footprint is on one tile: its corners serve all five points.
+        let h = getTileCornerHeights(lowTile, plane);
+        let surface = getTileSurface(lowTile.x, lowTile.y, plane);
+        let a = fract(low);
+        let b = fract(high);
+        var one = actorTileHeight(h, surface, fract(pos / f32(tileSize)));
+        one = max(one, actorTileHeight(h, surface, a));
+        one = max(one, actorTileHeight(h, surface, vec2<f32>(a.x, b.y)));
+        one = max(one, actorTileHeight(h, surface, vec2<f32>(b.x, a.y)));
+        return max(one, actorTileHeight(h, surface, b));
+    }
+    var height = getActorHeightInterp(pos, plane);
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(-halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(-halfSize, halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(halfSize, -halfSize), plane));
+    height = max(height, getActorHeightInterp(pos + vec2<f32>(halfSize, halfSize), plane));
+    for (var x = lowTile.x + 1; x <= highTile.x; x++) {
+        for (var z = lowTile.y + 1; z <= highTile.y; z++) {
+            height = max(height, f32(getTileHeight(x, z, plane)));
+        }
+    }
+    return height;
 }
 
 ${SCENE_FOG_WGSL}
@@ -312,6 +376,8 @@ struct ActorInfo {
     hslOverride: vec4<f32>,
     // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
     transparency: f32,
+    // Half its footprint, in units (0: the ground under its centre).
+    footprintHalf: f32,
 };
 
 fn decodeActorInfo(index: i32) -> ActorInfo {
@@ -331,6 +397,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
         f32((i32(data1.g) >> 7) & 0xFF),
     );
     info.transparency = f32(data1.b & 0xFFu) / 255.0;
+    info.footprintHalf = f32(data1.b >> 8u);
     return info;
 }
 
@@ -587,7 +654,7 @@ ${info}${pose}
         rotationY(f32(actorRotation) * RS_TO_RADIANS),
     ) + vec4<f32>(info.tilePos.x, 0.0, info.tilePos.y, 0.0);
 
-    localPos.y -= getActorHeightInterp(info.tilePos, info.plane);
+    localPos.y -= getActorFootprintHeight(info.tilePos, info.plane, ${projectile ? "0.0" : "info.footprintHalf"});
     localPos.y ${player ? "+=" : "-="} actorU.u_modelYOffset;${!projectile ? `
     localPos.y -= info.elevation;` : ""}${sinks ? `
     let groundedPos = localPos;` : ""}

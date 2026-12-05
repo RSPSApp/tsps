@@ -21,6 +21,10 @@ const AT_WALL = [3222, 3380];
 /** A fence edge in the Lumbridge cow field: no step across it, but nothing stops a projectile. */
 const FENCE_SOUTH = [3242, 3298];
 const FENCE_NORTH = [3242, 3299];
+/** A Trollheim thrower troll's spawn on its ledge, and the path below it eight and nine tiles west. */
+const THROWER_LEDGE = [2893, 3700];
+const PATH_EIGHT = [2885, 3701];
+const PATH_NINE = [2884, 3701];
 
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
@@ -29,11 +33,12 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...INSIDE_WALL);
   core.RegionManager.loadMapFiles(...FENCE_SOUTH);
+  core.RegionManager.loadMapFiles(...THROWER_LEDGE);
 });
 
 const at = ([x, y]) => new core.Location(x, y, 0);
 
-function scene(t, npcAt, playerAt) {
+function scene(t, npcAt, playerAt, npcId = MUGGER) {
   t.mock.method(core.World, "getProcessCycle", () => 1000);
   t.mock.method(core.TaskManager, "submit", () => {});
   const player = new Player(null);
@@ -46,7 +51,7 @@ function scene(t, npcAt, playerAt) {
   player.setRegistered(true);
   player.setNeedsPlacement(false);
 
-  const npc = core.NPC.create(MUGGER, at(npcAt));
+  const npc = core.NPC.create(npcId, at(npcAt));
   npc.setSpawnPosition(at(npcAt));
   npc.isRegistered = () => true;
   npc.setNeedsPlacement(false);
@@ -92,4 +97,19 @@ test("an area rule that forces aggression is not held back by the wall", (t) => 
   t.mock.method(PluginManager, "callArea", (_area, hook) => hook === "npcAggression" ? true : null);
   NpcAggression.runAggression(player, [npc]);
   assert.equal(npc.getCombat().getTarget(), player);
+});
+
+// docs/npc-hunt-range.md: thrower trolls hunt and throw from eight tiles. The ledge's scenery must
+// leave that sight line open from the real spawn tile.
+test("a Trollheim thrower takes and can reach a player eight tiles down the path, not nine", (t) => {
+  const THROWER = 4137;
+  const far = scene(t, THROWER_LEDGE, PATH_NINE, THROWER);
+  NpcAggression.runAggression(far.player, [far.npc]);
+  assert.equal(far.npc.getCombat().getTarget(), null, "nine tiles");
+
+  const near = scene(t, THROWER_LEDGE, PATH_EIGHT, THROWER);
+  NpcAggression.runAggression(near.player, [near.npc]);
+  assert.equal(near.npc.getCombat().getTarget(), near.player, "eight tiles");
+  const method = core.CombatFactory.getMethod(near.npc);
+  assert.equal(core.CombatRange.canReach(near.npc, method, near.player), true, "and the rock has a clear line");
 });

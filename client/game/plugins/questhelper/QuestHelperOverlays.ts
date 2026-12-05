@@ -1,6 +1,7 @@
 import { BANKMAIN, INVENTORY } from "@runelite/api/gameval/InterfaceID";
 import { runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { boldFont, overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
+import { sceneScale } from "@runelite/client/ui/overlay/SceneOverlayText";
 import { drawTextGL } from "../../../widgets/components/TextRenderer";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import type { WidgetNode } from "../../../widgets/WidgetNode";
@@ -179,9 +180,12 @@ export class QuestHelperSceneOverlay implements WidgetOverlay {
             rects.push({ x: Math.min(...xs) - s.width, y: Math.min(...ys) - s.width, w: Math.max(...xs) - Math.min(...xs) + 2 * s.width, h: Math.max(...ys) - Math.min(...ys) + 2 * s.width });
         }
         const icon = frame.icons.length ? iconTexture(glr) : undefined;
+        // The icon sits over a scene target, so it grows with the interface as scene text does.
+        const scale = sceneScale(context);
+        const iconW = ICON_SIZE * scale.x, iconH = ICON_SIZE * scale.y;
         if (icon) for (const i of frame.icons) {
-            glr.drawTexture(icon, i.x - ICON_SIZE / 2, i.y - ICON_SIZE, ICON_SIZE, ICON_SIZE);
-            rects.push({ x: i.x - ICON_SIZE / 2, y: i.y - ICON_SIZE, w: ICON_SIZE, h: ICON_SIZE });
+            glr.drawTexture(icon, i.x - iconW / 2, i.y - iconH, iconW, iconH);
+            rects.push({ x: i.x - iconW / 2, y: i.y - iconH, w: iconW, h: iconH });
         }
         return rects;
     }

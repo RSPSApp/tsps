@@ -15,6 +15,13 @@ import { applyMenuSwaps } from "../game/plugins/menuswapper/menuSwaps";
 import { npcOpsVisibility } from "../game/NpcOpsVisibility";
 import { groundObjOpsVisibility } from "../game/GroundObjOpsVisibility";
 
+/** The plugin as a player who turned it on has it (it is off by default). */
+function touchControls(client: ConstructorParameters<typeof TouchControlsPlugin>[0]): TouchControlsPlugin {
+    const plugin = new TouchControlsPlugin(client);
+    plugin.setEnabledState(true);
+    return plugin;
+}
+
 type Move = { dx: number; dy: number; running: boolean; rotation: number };
 
 function makeClient(overrides: Partial<TouchControlsClient> = {}): {
@@ -44,7 +51,7 @@ const near = (actual: number, expected: number, message: string) =>
 // Stick forward walks away from the camera, facing north.
 {
     const { client, moves } = makeClient();
-    new TouchControlsPlugin(client).steer(1, 0);
+    touchControls(client).steer(1, 0);
     assert.equal(moves.length, 1, "steering sends one movement input");
     near(moves[0].dx, 0, "forward has no sideways component");
     near(moves[0].dy, 1, "forward walks north at yaw 0");
@@ -54,7 +61,7 @@ const near = (actual: number, expected: number, message: string) =>
 // The stick is analog and the player faces the way they walk.
 {
     const { client, moves } = makeClient();
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(0, 1);
     near(moves[0].dx, 1, "stick right walks east at yaw 0");
     assert.equal(moves[0].rotation, 1536, "the player faces east");
@@ -66,7 +73,7 @@ const near = (actual: number, expected: number, message: string) =>
 // Centring or releasing the stick stops walking.
 {
     const { client, stops } = makeClient();
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(1, 0);
     plugin.steer(0, 0);
     assert.equal(stops.length, 1, "a centred stick stands still");
@@ -79,7 +86,7 @@ const near = (actual: number, expected: number, message: string) =>
 // The run orb decides walk or run; the joystick has no toggle of its own.
 {
     const { client, moves } = makeClient({ runMode: true });
-    new TouchControlsPlugin(client).steer(1, 0);
+    touchControls(client).steer(1, 0);
     assert.equal(moves[0].running, true, "movement follows the run orb");
 }
 
@@ -91,7 +98,7 @@ const near = (actual: number, expected: number, message: string) =>
             isEffectivelyHidden: () => false,
         },
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(1, 0);
     plugin.release();
     assert.equal(moves.length, 0, "no movement input while a bank-style interface is open");
@@ -103,7 +110,7 @@ const near = (actual: number, expected: number, message: string) =>
     const { client, stops } = makeClient();
     let loggedIn = true;
     client.isLoggedIn = () => loggedIn;
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(1, 0);
     loggedIn = false;
     plugin.onClientTick();
@@ -114,7 +121,7 @@ const near = (actual: number, expected: number, message: string) =>
 {
     const { client, moves } = makeClient();
     client.camera = { yaw: 512, getYaw: () => 512 } as unknown as Camera;
-    new TouchControlsPlugin(client).steer(1, 0);
+    touchControls(client).steer(1, 0);
     near(moves[0].dx, 1, "forward follows the camera east");
     near(moves[0].dy, 0, "no northward drift at 90 degrees");
 }
@@ -169,7 +176,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
         getKeyboardMovementRefusal: () => blocked,
         menuAction: (...args) => sent.push(args),
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(1, 0);
     blocked = refusal(21, 19, 21, 20);
     plugin.onClientTick();
@@ -195,7 +202,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
         locTypeLoader: { load: (id: number) => TYPES[id] as never },
         getKeyboardMovementRefusal: () => blocked,
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.steer(0.5, 0.5); // north-east, along the door's wall
     blocked = refusal(10, 10, 10, 11);
     plugin.onClientTick();
@@ -235,7 +242,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
         npcTypeLoader: { load: (id: number) => npcTypes[id] as never },
         menuAction: (...args) => sent.push(args),
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.onClientTick();
     assert.deepEqual(plugin.getUiState().action, { kind: "npc", options: [{ option: "Attack", target: "Cow", id: 0 }] });
     plugin.interact(0);
@@ -285,7 +292,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
         },
         npcTypeLoader: { load: () => ({ id: 81, name: "Cow", actions: [null, "Attack"] }) as never },
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.onClientTick();
     assert.equal(plugin.getUiState().action, undefined, "no focus before LOGGED_IN");
     client.gameState = GameState.LOGGED_IN;
@@ -309,7 +316,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
         },
         npcTypeLoader: { load: () => ({ id: 90, name: "Banker", actions: ["Talk-to", null, "Bank", "Collect", null] }) as never },
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.onClientTick();
     assert.deepEqual(plugin.getUiState().action?.options.map((o) => o.option), ["Bank", "Talk-to", "Collect"]);
     setMenuTransform(undefined);
@@ -341,7 +348,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
             deprioritizeGroundItem: (stack) => stack.itemId === 526,
         },
     });
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     plugin.onClientTick();
     const options = plugin.getUiState().action?.options ?? [];
     assert.deepEqual(options.map((o) => `${o.option} ${o.target}`), ["Take Coins (250)", "Take Bones"],
@@ -373,7 +380,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
 // held stick stops; ticks don't arrive while stopped.
 void (async () => {
     const { client, stops } = makeClient();
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     await plugin.start();
     plugin.steer(1, 0);
     plugin.onClientTick();
@@ -392,7 +399,7 @@ void (async () => {
 // On a short landscape screen the stick can cover the All Settings categories.
 void (async () => {
     const { client } = makeClient();
-    const plugin = new TouchControlsPlugin(client);
+    const plugin = touchControls(client);
     await plugin.start();
     plugin.onClientTick();
     assert.equal(plugin.getUiState().visible, true);
@@ -428,7 +435,7 @@ void (async () => {
     } as Partial<TouchControlsClient>);
     setMobilePortraitLayoutActive(true);
     try {
-        const plugin = new TouchControlsPlugin(client);
+        const plugin = touchControls(client);
         await plugin.start();
         plugin.onClientTick();
         const state = plugin.getUiState();

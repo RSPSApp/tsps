@@ -3,6 +3,7 @@ import type { MapManager, MapSquare } from "../MapManager";
 import { clampPlane } from "../utils/PlaneUtil";
 import { BridgePlaneStrategy, resolveBridgePlaneForLocal } from "./PlaneResolver";
 import type { TileFlagMapSquare } from "./TileRenderFlags";
+import { TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, tileSurfaceKind } from "./TileSurface";
 
 type HeightMapBridgeMapSquare = TileFlagMapSquare & {
     borderSize?: number;
@@ -29,9 +30,17 @@ export function interpolateTerrainHeight(h00: number, h10: number, h01: number, 
     return Math.max(first, second);
 }
 
-/** Actor grounding uses getTileHeight's bilinear surface, independent of terrain triangles. */
+/**
+ * Actor grounding, as the native getTileHeight: on a plain tile the two triangles the ground is
+ * drawn with (split south-east to north-west), otherwise the smooth blend of the four corners.
+ */
 export function interpolateActorHeight(h00: number, h10: number, h01: number, h11: number,
-    x: number, y: number): number {
+    x: number, y: number, surface: number = TILE_SURFACE_NONE): number {
+    if (surface === TILE_SURFACE_PLAIN) {
+        return x + y <= 1
+            ? h00 + (h10 - h00) * x + (h01 - h00) * y
+            : h11 + (h01 - h11) * (1 - x) + (h10 - h11) * (1 - y);
+    }
     const row0 = h00 + (h10 - h00) * x;
     const row1 = h01 + (h11 - h01) * x;
     return row0 + (row1 - row0) * y;
@@ -52,6 +61,34 @@ export function sampleActorHeightForWorldTile<T extends MapSquare>(
     return sampleHeightForWorldTile(mapManager, worldX, worldY, basePlane, strategy, false, interpolateActorHeight);
 }
 
+/**
+ * Where an actor stands: the highest ground under its footprint (see ActorFootprint), as the
+ * actor shaders place it. `footprint` 0 is the ground under its centre.
+ */
+export function sampleActorStandingHeightForWorldTile<T extends MapSquare>(
+    mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number, footprint: number,
+    strategy: BridgePlaneStrategy = BridgePlaneStrategy.RENDER,
+): BridgeHeightSample {
+    const centre = sampleActorHeightForWorldTile(mapManager, worldX, worldY, basePlane, strategy);
+    const half = (footprint / 2) | 0;
+    if (!centre.valid || half <= 0) return centre;
+    const fineX = Math.round(worldX * 128), fineY = Math.round(worldY * 128);
+    // Heights are negative-up: the highest ground is the smallest.
+    let height = centre.height;
+    const take = (x: number, y: number) => {
+        const sample = sampleActorHeightForWorldTile(mapManager, x, y, basePlane, strategy);
+        if (sample.valid && sample.height < height) height = sample.height;
+    };
+    take((fineX - half) / 128, (fineY - half) / 128);
+    take((fineX - half) / 128, (fineY + half) / 128);
+    take((fineX + half) / 128, (fineY - half) / 128);
+    take((fineX + half) / 128, (fineY + half) / 128);
+    for (let tileX = ((fineX - half) >> 7) + 1; tileX <= (fineX + half) >> 7; tileX++) {
+        for (let tileY = ((fineY - half) >> 7) + 1; tileY <= (fineY + half) >> 7; tileY++) take(tileX, tileY);
+    }
+    return { plane: centre.plane, height, valid: true };
+}
+
 /** Scripted cameras keep getTileHeight's integer rounding; actor positions stay smooth. */
 export function sampleCameraHeightForWorldTile<T extends MapSquare>(
     mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number,
@@ -62,7 +99,9 @@ export function sampleCameraHeightForWorldTile<T extends MapSquare>(
 
 function sampleHeightForWorldTile<T extends MapSquare>(
     mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number,
-    strategy: BridgePlaneStrategy, cameraBilinear: boolean, interpolate = interpolateTerrainHeight,
+    strategy: BridgePlaneStrategy, cameraBilinear: boolean,
+    interpolate: (h00: number, h10: number, h01: number, h11: number, x: number, y: number, surface?: number) => number
+        = interpolateTerrainHeight,
 ): BridgeHeightSample {
     const map = mapManager.getMapForWorldTile(worldX, worldY) as HeightMapBridgeMapSquare | undefined;
     const result: BridgeHeightSample = {
@@ -113,7 +152,7 @@ function sampleHeightForWorldTile<T extends MapSquare>(
         const row0 = (h00 * (128 - fineX) + h10 * fineX) >> 7;
         const row1 = (h01 * (128 - fineX) + h11 * fineX) >> 7;
         hWorld = (row0 * (128 - fineY) + row1 * fineY) >> 7;
-    } else hWorld = interpolate(h00, h10, h01, h11, offX, offY);
+    } else hWorld = interpolate(h00, h10, h01, h11, offX, offY, tileSurfaceKind(data, size, resolvedPlane, ix, iz));
 
     return {
         plane: resolvedPlane,

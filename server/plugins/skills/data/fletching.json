@@ -1,5 +1,5 @@
 {
-  "//": "Every Fletching recipe (docs/fletching.md). Items are ItemIdentifiers names, animations seq gamevals, sounds Sound constants. Levels, XP (per action), ticks and amounts from each product's OSRS Wiki recipe; menus, messages, animations and sounds from rsprox captures where they exist. materials: [item, amount], '@feathers' takes any feather. tool: the tool used on materials[0] (the menu opens from that pair); otherwise materials[0] is used on materials[1]. held: tools that only need to be carried. ticks: one action every n ticks, the first firstTick (default 1) ticks after the choice; ticks 0 makes it at once with no menu. animation: false plays none. startTick: the tick the opening animation plays (default 0, the choice's own tick; null: none, the first action animates); startSound plays the sound with it. Menu titles and messages fill {amount} with the recipe's amount. Messages are spam lines. knifeBonus: a carried or worn fletching knife takes a tick off every action after the first. plainKnife: the wooden blowpipes need a plain knife (Wiki: Fletching knife 'cannot fletch wooden blowpipes'), the fletching knife only speeds them up. instantVarbit: one set per click while that setting varbit is 0, otherwise a Make-X menu of up to maxSets sets.",
+  "//": "Every Fletching recipe (docs/fletching.md). Items are ItemIdentifiers names, animations seq gamevals, sounds Sound constants. Levels, XP (per action), ticks and amounts from each product's OSRS Wiki recipe; menus, messages, animations and sounds from rsprox captures where they exist. materials: [item, amount], '@feathers' takes any feather. tool: the tool used on materials[0] (the menu opens from that pair); otherwise materials[0] is used on materials[1]. held: tools that only need to be carried. ticks: one action every n ticks, the first firstTick (default 1) ticks after the choice; ticks 0 makes it at once with no menu. animation: false plays none. startTick: the tick the opening animation plays (default 0, the choice's own tick; null: none, the first action animates); startSound plays the sound with it. Menu titles and messages fill {amount} with the recipe's amount. Messages are spam lines. knifeBonus: a carried or worn fletching knife takes a tick off every action after the first. skillDelay: starting the recipe sets the shared skilling timer to that many ticks (Wiki Tick_manipulation: a knife on teak or mahogany logs, 3), so a rock clicked next rolls when it runs out. plainKnife: the wooden blowpipes need a plain knife (Wiki: Fletching knife 'cannot fletch wooden blowpipes'), the fletching knife only speeds them up. instantVarbit: one set per click while that setting varbit is 0, otherwise a Make-X menu of up to maxSets sets.",
   "tools": {
     "knife": ["KNIFE", "FLETCHING_KNIFE"],
     "plainKnife": ["KNIFE"],
@@ -60,7 +60,7 @@
     { "group": "logs", "output": "WILLOW_STOCK", "level": 39, "xp": 22, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["WILLOW_LOGS", 1]] },
     { "group": "shields", "output": "WILLOW_SHIELD", "level": 42, "xp": 83, "materials": [["WILLOW_LOGS", 2]] },
 
-    { "group": "logs", "output": "TEAK_STOCK", "level": 46, "xp": 27, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["TEAK_LOGS", 1]] },
+    { "group": "logs", "output": "TEAK_STOCK", "level": 46, "xp": 27, "skillDelay": 3, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["TEAK_LOGS", 1]] },
     { "group": "logs", "output": "HUNTERS_SPEAR", "amount": 5, "level": 60, "xp": 9.5, "firstTick": 1, "materials": [["TEAK_LOGS", 1], ["JERBOA_TAIL", 5], ["HUNTER_SPEAR_TIPS", 5]] },
 
     { "group": "logs", "output": "ARROW_SHAFT", "amount": 60, "level": 45, "xp": 20, "message": "You carefully cut the wood into {amount} arrow shafts.", "materials": [["MAPLE_LOGS", 1]] },
@@ -69,7 +69,7 @@
     { "group": "logs", "output": "MAPLE_STOCK", "level": 54, "xp": 32, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["MAPLE_LOGS", 1]] },
     { "group": "shields", "output": "MAPLE_SHIELD", "level": 57, "xp": 116.5, "materials": [["MAPLE_LOGS", 2]] },
 
-    { "group": "logs", "output": "MAHOGANY_STOCK", "level": 61, "xp": 41, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["MAHOGANY_LOGS", 1]] },
+    { "group": "logs", "output": "MAHOGANY_STOCK", "level": 61, "xp": 41, "skillDelay": 3, "message": "You carefully cut the wood into a crossbow stock.", "materials": [["MAHOGANY_LOGS", 1]] },
 
     { "group": "logs", "output": "ARROW_SHAFT", "amount": 75, "level": 60, "xp": 25, "message": "You carefully cut the wood into {amount} arrow shafts.", "materials": [["YEW_LOGS", 1]] },
     { "group": "logs", "output": "YEW_SHORTBOW_U_", "level": 65, "xp": 67.5, "message": "You carefully cut the wood into a shortbow.", "materials": [["YEW_LOGS", 1]] },

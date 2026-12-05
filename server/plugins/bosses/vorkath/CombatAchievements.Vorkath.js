@@ -9,6 +9,8 @@
 const Shared = require("./Shared.Vorkath");
 
 const SPEED = [["Vorkath Speed-Chaser", 75], ["Vorkath Speed-Runner", 54]];
+// Ticks from her death animation to the NPC death that calls `killed` (the awake form).
+const DEATH_TICKS = 6;
 const EXTENDED_ENCOUNTER_KILLS = 10;
 const DODGING_KILLS = 5;
 const THE_WALK_HITS = 12;
@@ -77,6 +79,10 @@ function killed(player) {
   if (!fight) return;
   state.fight = null;
   const seconds = (tick() - fight.startTick) * 0.6;
+  // Leagues' timed kills ("Defeat Vorkath on Ungael in 2:00 or less"). Live's "Fight duration" runs from her awake
+  // form (WAKE_TICKS after the rise `woke` marks) to her death animation (DEATH_TICKS before `killed`): rsprox rec 1851.
+  const ticks = Math.max(0, tick() - fight.startTick - Shared.WAKE_TICKS - DEATH_TICKS);
+  api.emitCustomEvent("boss:timed", { player, boss: "Vorkath", ticks });
   for (const [task, limit] of SPEED) if (seconds < limit) complete(player, task);
   if (!fight.prayerLost) complete(player, "Faithless Encounter");
   state.kills++;

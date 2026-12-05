@@ -390,9 +390,69 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   statement goes with it, if the target closes it unanswered.
 - **Ending:** either player dismisses from the panel. Mortimer rolling a player's tasks while
   their partner is offline or on another world ends it for both (Slayer changelog, 19 August
-  2026): `Choice.Slayer.js` emits `slayer:tasks-rolled` and `Partner.Slayer.js` unpairs. Receiving
-  any new task while the partner is offline or in another world ends it too, after a warning
-  (Wiki); that belongs with shared assignments (below).
+  2026): `Choice.Slayer.js` emits `slayer:tasks-rolled` and `Partner.Slayer.js` unpairs. Asking any
+  other master for a task while the partner is offline or on another world ends it too, after a
+  warning (Wiki): the first ask is refused with the warning, and asking again unpairs both and gives
+  the task to the asker alone. The warning is per absence (not saved): a partner who comes back
+  clears it.
+- **Shared assignment** (Wiki, Slayer § Receiving a task; update post). Every master's assignment
+  goes through `Tasks.assign`, which first asks `slayer:assignment-partner`:
+  - **Same task, both players:** the row, boss, Konar's area and the rolled count (the asker's,
+    with the asker's extension unlocks) are written to both players' task varps, and both tasks are
+    marked with the other's key in the persisted `slayer:partner-task` attribute, which phase 3's
+    shared kills will read. The partner, who wasn't at the master, gets a game message naming it.
+  - **Which tasks:** rows the asker could get (their levels, quests, block list and unlocks, and
+    content's `slayer:task-available`) that the partner can also do with their own Slayer, combat
+    (their own combat-check setting) and stat levels and quests, with `slayer:task-available` asked
+    for the partner too (a league's unlocked areas: the task, a boss, and for Konar an area open to
+    both, which is the one picked). The partner's block list and
+    unlocks don't count, except Like a Boss: a boss task needs it on both sides (changelog, 14 August
+    2024), and a boss both can fight. At least 15 such rows (`MIN_PARTNER_TASKS`), or no task is
+    given to either.
+  - **Both without a task:** while the partner holds a task or an unpicked Mortimer roll, the asker
+    is refused ("both you and your partner must cancel to receive another one"). Turael's
+    replacement asks the partner gate and counts the shared tasks before taking the held task
+    away, so either refusal leaves the task and the streak in place.
+  - **Group Ironmen** are checked again at each assignment: a pair no longer in the same group is
+    unpaired and both are told.
+  - **Mortimer:** his pick is shared, modifier included, with a partner who has unlocked him
+    (`Tasks.meetsMaster`) and is without a task; it skips the both-can-do filter (Wiki). A new roll
+    waits while such a partner holds a task. An absent partner gets no warning there: the roll's own
+    rule above ends it.
+  - **Only the asker's task changes afterwards:** cancelling, blocking, completing, or storing it
+    drops the mark on that player's task only, and a task unstored or swapped back in is never a
+    partner task (Wiki: "stored tasks will no longer count as partner tasks when unstored").
+  - **Content's choice of tasks** (`slayer:task-offer`, a league relic) is not offered to a
+    partnered player, who gets the shared assignment instead (ours: the offer is one player's pick).
+  - The Wiki's "TzHaar but not TzTok-Jad or TzKal-Zuk" rule has nothing to act on here: no master
+    offers those two in tsps yet.
+- **Shared kills** (Wiki, Slayer § Getting kills; update post: "within 30 tiles of one another and on
+  the same world"). `Tasks.npcKilled` emits `slayer:partner-kill` after the killer's own count, and
+  `Partner.Slayer.js` takes one off the partner's count (`Tasks.creditPartnerKill`) when:
+  - both tasks still carry each other's partner mark and the two are still partners;
+  - the partner is on this world, on the same plane, within 30 tiles (the larger of the x and y
+    distances), and in the same private instance or both outside one;
+  - the partner's task isn't done, and the monster counts for it (Konar's area, Krystilia's
+    Wilderness included).
+  The partner's credit is one kill: none of the killer's unlocks or bracelets, and no XP — Slayer XP
+  stays the killer's (Wiki). A slaughter bracelet that keeps its wearer's count still lets the kill
+  count for the partner. A partner who has finished cannot contribute to the other's task (Wiki).
+  Too far (or another plane or instance) and the killer is told so, except in a solo private
+  instance (a `core.PrivateArea` with one player; Wiki: "such as Brutus"); a partner who is offline
+  or on another world gets no share and no line. A boss task's kill in a private instance is the
+  killer's alone ("instanced boss Slayer Tasks, where only one player's kills will count").
+- **Points split** (Wiki, Slayer § Reward points; update post). Each player keeps the count their
+  own kills took off the task (`slayer:task-own-kills`, saved; reset with each new task). On
+  completing a partner task:
+  - under a fifth of the task killed themself: no points, no streak increment, and no
+    `slayer:task-completed` (update post: "will only count as completed for both players if each of
+    them has killed at least 20%");
+  - otherwise the master's points times their share, a half rounded up (60% of 15 is 9, exactly 50%
+    is 8, 100 of 150 is 10), plus a streak milestone's bonus beyond the task's own points, whole
+    (Duradel's 10th task: 60 bonus "and up to 15 points from the shared task"); a league's points
+    multiplier applies to the sum. The Wiki's worked example (150 elves, 70/50 shared, then 30 each)
+    is a test and gives 10 and 68 points.
+  - Mortimer's points modifier is split the same way (derived: no source speaks of it).
 - **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
   (git-ignored, `TSPS_SLAYER_PARTNERS_FILE` for tests), keyed `profile|encoded` the way the
   grouping store keys accounts, so a dismissal by one player is the same fact for an offline
@@ -402,19 +462,27 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   partnership offer.`, the decliner's `You declined <name>'s partnership offer.` and the inviter's
   `<name> declined your partnership offer.` — the line when a Mortimer roll ends a partnership
   (`Your Slayer partner wasn't here when your tasks were rolled, so you are no longer partners.`),
+  the shared assignment's lines — the master's refusals `I don't have enough tasks that both you and
+  your Slayer partner can do. Try another Slayer master, or unlock more tasks.` and `Your Slayer
+  partner still has a task. You both need to be without one before I can give you a new task.`, the
+  warning `Your Slayer partner isn't on this world. If you ask me for a task again, you'll get one on
+  your own and your partnership will end.` (said by the master), and the game messages `Your Slayer
+  partner wasn't on this world when you took a new task, so you are no longer partners.`, `You and
+  your Slayer partner are no longer in the same Ironman group, so you are no longer partners.` and
+  `Your Slayer partner <name> got you both a new task: kill <amount> <monster>.` — the shared kills'
+  `Your Slayer partner is too far away to share this kill.` and `You didn't kill enough of this task
+  yourself to earn Slayer points or add to your task streak.` (in the completion's red; the capture
+  database has no partner or too-far game message: MESSAGE_GAME searches, 1 December 2026) —
   plus the redraw of the panel in place after a
   dismissal. No capture, Wiki page or transcript has any of them; nothing is said when a
   partnership is dismissed, since the panel itself redraws. The button's op is enabled with
   `if_setevents`, which live does not send: this client transmits an op only when its flag is set,
   and live's answers the click without one.
-- **Not built:** shared assignments (the 15 combined tasks, the primary's block list, both varps
-  written), shared kills (30 tiles and the same world, with the too-far line), the contribution
-  split of points and streaks, ending the partnership on a new task while the partner is offline
-  or in another world (and the warning before it), and showing how many kills a partner has on the
-  current task. Changelog rules for those phases: Mortimer tasks are not shared with a partner who
-  hasn't unlocked him, the 5,000 XP boss task bonus needs the player's own boss kills, a partner
-  must meet every task's quest and other requirements, and a Group Ironman who has left the group
-  since partnering is checked again when a task is assigned. Offers don't check the target's
+- **Not built:** showing how many kills a partner has on the current task; a partner's bracelets
+  activating on a kill whose XP is split between the two (Wiki — tsps credits a kill to one player);
+  the Slayer helper opening for a partner's kill (it redraws from the varps if already open; no
+  source says it opens). The changelog's "5,000 XP boss task bonus needs the player's own boss
+  kills" has nothing to act on: tsps doesn't pay that bonus yet. Offers don't check the target's
   ignore list; no source says whether live does.
 
 ## Captured messages (rsprox captures)
@@ -577,5 +645,5 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
   making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
 - **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
-  Zygomites don't regenerate. Slayer Partners' shared tasks, kills and points are not built
-  (its panel, invitation and partnership are; Slayer Partners above).
+  Zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
+  above).

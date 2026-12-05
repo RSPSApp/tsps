@@ -212,26 +212,28 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         profiler.startFrame();
 
-        // One-time initialization of overlay scales. onResize fires before host.app is
-        // initialized (early-return guard at the top of onResize), so overlay scales may not
-        // have been set yet. We set them here on the first render frame where host.app exists.
-        if (!host._overlaysScaleInitialized && host.app) {
+        // Keep the in-world overlay scales and the published UI scale on the interface's current
+        // render scale. It changes without a resize: on login (the login screen has its own scale),
+        // when Stretched Mode is switched or its Resizable scaling moves, and with the in-game
+        // Interface scaling. onResize fires before host.app exists, so the first frame sets it too.
+        if (host.app) {
             const bufW = host.canvas.width;
             const bufH = host.canvas.height;
             if (bufW > 0 && bufH > 0) {
-                const metrics = host.computeUiRenderMetrics(bufW, bufH);
-                const overlayScale = metrics.renderScaleX;
-                if (host.overheadTextOverlay) host.overheadTextOverlay.scale = overlayScale;
-                if (host.hitsplatOverlay) host.hitsplatOverlay.scale = overlayScale;
-                if (host.overheadPrayerOverlay) host.overheadPrayerOverlay.scale = overlayScale;
-                if (host.tutorialHintOverlay) host.tutorialHintOverlay.scale = overlayScale;
-                if (host.healthBarOverlay) {
-                    host.healthBarOverlay.scale =
-                        overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
+                const overlayScale = host.computeUiRenderMetrics(bufW, bufH).renderScaleX;
+                if (!host._overlaysScaleInitialized || (host.canvas as any).__uiRenderScale !== overlayScale) {
+                    if (host.overheadTextOverlay) host.overheadTextOverlay.scale = overlayScale;
+                    if (host.hitsplatOverlay) host.hitsplatOverlay.scale = overlayScale;
+                    if (host.overheadPrayerOverlay) host.overheadPrayerOverlay.scale = overlayScale;
+                    if (host.tutorialHintOverlay) host.tutorialHintOverlay.scale = overlayScale;
+                    if (host.healthBarOverlay) {
+                        host.healthBarOverlay.scale =
+                            overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
+                    }
+                    if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
+                    (host.canvas as any).__uiRenderScale = overlayScale;
+                    host._overlaysScaleInitialized = true;
                 }
-                if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
-                (host.canvas as any).__uiRenderScale = overlayScale;
-                host._overlaysScaleInitialized = true;
             }
         }
 
@@ -239,27 +241,6 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const loggedIn = host.osrsClient.isLoggedIn();
         if (!loggedIn) host.osrsClient.clientPlugins.updateInteractionPointer(host.osrsClient.camera);
         const loginLikeState = !loggedIn;
-        // When transitioning from login→gameplay, re-sync overlay scales. The first-frame sync
-        // runs during login state (renderScaleX≈1) but gameplay uses a different scale formula.
-        // No onResize fires on this transition so we must re-compute here.
-        if (host._lastLoginLikeState === true && !loginLikeState && host.app) {
-            const bufW = host.canvas.width;
-            const bufH = host.canvas.height;
-            if (bufW > 0 && bufH > 0) {
-                const metrics = host.computeUiRenderMetrics(bufW, bufH);
-                const overlayScale = metrics.renderScaleX;
-                if (host.overheadTextOverlay) host.overheadTextOverlay.scale = overlayScale;
-                if (host.hitsplatOverlay) host.hitsplatOverlay.scale = overlayScale;
-                if (host.overheadPrayerOverlay) host.overheadPrayerOverlay.scale = overlayScale;
-                if (host.tutorialHintOverlay) host.tutorialHintOverlay.scale = overlayScale;
-                if (host.healthBarOverlay) {
-                    host.healthBarOverlay.scale =
-                        overlayScale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
-                }
-                if (host.groundItemOverlay) host.groundItemOverlay.scale = overlayScale;
-                (host.canvas as any).__uiRenderScale = overlayScale;
-            }
-        }
         host._lastLoginLikeState = loginLikeState;
         const desiredImageRendering = loginLikeState && isMobileMode ? "pixelated" : "";
         if (host.canvas.style.imageRendering !== desiredImageRendering) {

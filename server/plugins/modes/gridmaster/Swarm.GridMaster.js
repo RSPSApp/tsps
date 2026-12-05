@@ -51,21 +51,37 @@ function freeTiles({ z, rect }) {
   return picked.map(([x, y]) => ({ x, y, z }));
 }
 
-function died({ npc, killer }) {
+/** The demons that said the line; their death spawns the swarm. */
+const swarmers = new WeakSet();
+
+/**
+ * The first top-floor demon's death starts (before its death animation, while it is still in the world: a line said
+ * from `onNpcDeath` is never encoded, its removal being queued on the same tick).
+ */
+function dying({ npc }) {
+  if (!isLesserDemon(npc) || swarm.has(npc) || swarmed) return;
+  const killer = npc.getCombat?.().getKiller?.(true);
+  if (!Common.isPlaying(killer) || !inTower(npc.getLocation())) return;
+  swarmed = true;
+  swarmers.add(npc);
+  npc.forceChat(LINE);
+}
+
+function died({ npc }) {
   if (!isLesserDemon(npc)) return;
   const at = npc.getLocation();
   if (swarm.has(npc)) {
     spawnAt(npc, at.getX(), at.getY(), at.getZ());
     return;
   }
-  if (swarmed || !Common.isPlaying(killer) || !inTower(at)) return;
-  swarmed = true;
-  npc.forceChat(LINE);
+  if (!swarmers.has(npc)) return;
+  swarmers.delete(npc);
   for (const floor of FLOORS) for (const tile of freeTiles(floor)) spawnAt(npc, tile.x, tile.y, tile.z);
 }
 
 module.exports = function attach(api) {
+  api.onNpcBeforeDeath(dying);
   api.onNpcDeath(died);
 };
 
-module.exports._test = { died, reset: () => { swarmed = false; } };
+module.exports._test = { dying, died, reset: () => { swarmed = false; } };

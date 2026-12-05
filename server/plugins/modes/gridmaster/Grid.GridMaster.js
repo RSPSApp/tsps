@@ -341,7 +341,9 @@ function closeRequest(event) {
  * before the designer, is not built: the client opens the designer itself. Opening the grid closes it.
  */
 const WELCOME_GROUP = 925;
-const WELCOME_UID = (164 << 16) | 16;
+// On the 161 root like every gameframe mount (both clients redirect it to their layout's own); 164:16 exists only in the
+// classic-resizable layout.
+const WELCOME_UID = (161 << 16) | 16;
 const welcomed = new WeakSet();
 
 function welcome(player) {
